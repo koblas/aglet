@@ -1,0 +1,174 @@
+/* The landing page (docs/index.md). Everything is scoped to .landing so no
+   other page changes. Colors come from the theme's variables, so light and
+   dark both work. The look borrows a spec-sheet register: tracked uppercase
+   labels, numbered sections and a key/value "project record". */
+
+.landing {
+  max-width: 58rem;
+  margin: 0 auto;
+}
+
+/* Hero */
+
+.landing-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 2rem;
+  align-items: start;
+  padding: 2rem 0 1.5rem;
+}
+
+.md-typeset h1.landing-title {
+  font-family: var(--md-code-font-family);
+  font-size: 3.2rem;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  margin: 0 0 0.75rem;
+  color: var(--md-default-fg-color);
+}
+
+.landing-tagline {
+  font-size: 1.35rem;
+  line-height: 1.35;
+  font-weight: 600;
+  margin: 0 0 0.75rem;
+}
+
+.landing-strip {
+  font-family: var(--md-code-font-family);
+  font-size: 0.7rem;
+  letter-spacing: 0.02em;
+  color: var(--md-default-fg-color--light);
+  margin: 0 0 1rem;
+}
+
+.landing-lead {
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--md-default-fg-color--light);
+  margin: 0 0 1.25rem;
+}
+
+.landing-hero .md-button,
+.landing-close .md-button {
+  margin: 0.25rem 0.5rem 0.25rem 0;
+}
+
+/* Project record panel */
+
+.landing-record {
+  border: 1px solid var(--md-default-fg-color--lighter);
+  border-radius: 0.3rem;
+  padding: 1rem 1.1rem;
+  font-size: 0.75rem;
+  background: var(--md-code-bg-color);
+}
+
+.landing-record p {
+  margin: 0;
+}
+
+.landing-label,
+.md-typeset .landing-kicker {
+  font-family: var(--md-code-font-family);
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--md-typeset-a-color);
+}
+
+.md-typeset .landing-kicker {
+  display: block;
+  margin: 3rem 0 0.25rem;
+}
+
+.landing-record .landing-label {
+  display: block;
+  margin-bottom: 0.6rem;
+}
+
+.md-typeset .landing-record table:not([class]) {
+  display: table;
+  width: 100%;
+  font-size: 0.75rem;
+  border: none;
+  box-shadow: none;
+  margin: 0;
+  background: transparent;
+}
+
+.md-typeset .landing-record table:not([class]) th {
+  display: none;
+}
+
+.md-typeset .landing-record table:not([class]) td {
+  padding: 0.3rem 0;
+  border-top: 1px solid var(--md-default-fg-color--lightest);
+  vertical-align: top;
+}
+
+.md-typeset .landing-record table:not([class]) td:first-child {
+  color: var(--md-default-fg-color--light);
+  white-space: nowrap;
+  padding-right: 1rem;
+}
+
+.landing-record .landing-note {
+  margin-top: 0.75rem;
+}
+
+/* Sections */
+
+.md-typeset h2.landing-h2 {
+  margin-top: 0;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.landing-sub,
+.landing-caption,
+.landing-note {
+  font-size: 0.8rem;
+  color: var(--md-default-fg-color--light);
+}
+
+.md-typeset .landing table:not([class]) {
+  font-size: 0.75rem;
+}
+
+.md-typeset .landing-callouts table:not([class]) td:first-child {
+  font-family: var(--md-code-font-family);
+  white-space: nowrap;
+  color: var(--md-typeset-a-color);
+}
+
+.landing .mermaid {
+  text-align: center;
+}
+
+.landing-close {
+  margin: 3rem 0 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--md-default-fg-color--lightest);
+}
+
+.landing-motto {
+  text-align: center;
+  font-style: italic;
+  color: var(--md-default-fg-color--light);
+  margin-top: 2rem;
+}
+
+@media screen and (max-width: 56em) {
+  .landing-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media screen and (max-width: 44.9375em) {
+  .md-typeset h1.landing-title {
+    font-size: 2.4rem;
+  }
+}

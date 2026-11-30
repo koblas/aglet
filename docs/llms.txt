@@ -1,0 +1,24 @@
+# aglet
+
+> aglet is the bootstrap compiler, written in Rust, for AGL (a working name): a programming language designed for code that agents write and people review. aglet is a spike aimed at gate G1, the passing Phase 1 conformance suite. The language specification (draft 0.1) is normative and lives outside this repository.
+
+Status: the lexer is done; the parser handles valid input; error recovery, the formatter, types, the interpreter and most tools are not built yet. `agl check` runs lexical checks only. `agl explain <code>` and `--json` output work.
+
+Do not treat these pages as a language reference for writing AGL. The specification is the reference; `agl guide`, which will print a compact one, is not built yet.
+
+## Docs
+
+- [Home](https://koblas.github.io/aglet/): what AGL is, a source example, deliberate omissions, toolchain, status, install
+- [The language in brief](https://koblas.github.io/aglet/language/): types, functions, capabilities, contracts and tests, with pointers into the specification
+- [Deliberate omissions](https://koblas.github.io/aglet/language/omissions/): the foreign-idiom catalog (E0020-E0042) and what the language leaves out
+- [Toolchain](https://koblas.github.io/aglet/toolchain/): every `agl` command, what aglet builds, exit statuses, the JSON diagnostic shape
+- [Diagnostics](https://koblas.github.io/aglet/toolchain/diagnostics/): code ranges, `agl explain`, provisional codes
+- [Status](https://koblas.github.io/aglet/status/): the Phase 1 build order and where each step stands
+- [Conformance suite](https://koblas.github.io/aglet/contributing/conformance/): case layout, accepting and rejecting cases, expected files
+
+## Source
+
+- [Repository](https://github.com/koblas/aglet)
+- [Implementation decisions](https://github.com/koblas/aglet/blob/main/docs/decisions.md): choices made where the specification is silent, each pinned by a conformance case
+- [Design notes](https://github.com/koblas/aglet/tree/main/docs/design)
+- [Language specification](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76)

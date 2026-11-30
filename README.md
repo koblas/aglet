@@ -5,12 +5,15 @@ agent-authored code. The design lives in the
 [design brief and language specification](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76).
 Its "Language specification" tab (DOC-SPEC) is normative.
 
+User documentation: <https://koblas.github.io/aglet/> (source in `mkdocs.yml` and
+`docs/`; build with `docs`, preview with `docs-serve`).
+
 ## Status
 
 | Area (DOC-SPEC 15 build order) | State |
 | --- | --- |
 | Lexer (section 1) | Done. Conformance cases in `conformance/lex` |
-| Parser (DOC-SPEC 2) | Designed and reviewed: docs/design/002-parser.md |
+| Parser (DOC-SPEC 2) | Phase A (valid input) done; cases in `conformance/parse`. Phase B (recovery, foreign idioms) next: docs/design/002-parser.md |
 | Formatter | Not started (slice 003) |
 | Names, types, generics | Not started |
 | Interpreter, `agl test` | Not started |
@@ -57,7 +60,7 @@ To regenerate the conformance expectations after an intended change, run the
 command below, then review the diff before committing:
 
 ```bash
-UPDATE_EXPECT=1 cargo test --test conformance
+UPDATE_EXPECT=1 cargo test -p agl-syntax --test conformance --test conformance_parse
 ```
 
 ## Layout
