@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0008",
+    "docs": "agl explain E0008",
+    "fixes": [],
+    "message": "byte 9 is not valid UTF-8; source files are UTF-8",
+    "related": [],
+    "rule": "not-utf8",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 10,
+        "line": 1
+      }
+    }
+  }
+]

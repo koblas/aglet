@@ -20,3 +20,10 @@ unsafe_code = "forbid"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+# The front end must never panic on input. These make the gate enforce that
+# instead of leaving it to review. clippy.toml exempts test code.
+string_slice = "warn"
+indexing_slicing = "warn"
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"

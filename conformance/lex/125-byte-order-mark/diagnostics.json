@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0007",
+    "docs": "agl explain E0007",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 2,
+                "line": 1
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 1,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "remove it"
+      }
+    ],
+    "message": "byte order mark; source is UTF-8 without one",
+    "related": [],
+    "rule": "unexpected-character",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 2,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 1
+      }
+    }
+  }
+]

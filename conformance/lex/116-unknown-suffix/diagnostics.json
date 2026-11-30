@@ -43,7 +43,7 @@
     "code": "E0006",
     "docs": "agl explain E0006",
     "fixes": [],
-    "message": "unknown suffix `z` on a number literal: hex and binary literals take no suffix",
+    "message": "unknown suffix `z` on a number literal: only decimal Int literals take a duration unit, and hex and binary take no other suffix",
     "related": [],
     "rule": "unknown-literal-suffix",
     "severity": "error",

@@ -21,7 +21,7 @@
             }
           }
         ],
-        "title": "close the text at the end of the line"
+        "title": "close it at the end of the line with `\"`"
       }
     ],
     "message": "text literal is not closed before the end of the line",

@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0001",
+    "docs": "agl explain E0001",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "\\r",
+            "span": {
+              "end": {
+                "col": 4,
+                "line": 1
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 3,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "remove carriage returns (a lone one becomes LF, or `\\r` in text)"
+      }
+    ],
+    "message": "carriage return in source",
+    "related": [],
+    "rule": "tab-or-carriage-return",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 1
+      }
+    }
+  }
+]

@@ -23,7 +23,7 @@
     "code": "E0022",
     "docs": "agl explain E0022",
     "fixes": [],
-    "message": "`--` is not an operator; write `x = x + 1`",
+    "message": "`--` is not an operator; write `x = x - 1`",
     "related": [],
     "rule": "foreign-compound-assignment",
     "severity": "error",

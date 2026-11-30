@@ -11,11 +11,36 @@ pub mod span;
 pub mod token;
 
 pub use diag::{Applicability, Diagnostic, Severity};
-pub use lexer::{Lexed, lex};
+pub use lexer::{Lexed, MAX_SOURCE_LEN, lex};
 pub use span::{LineCol, SourceFile, Span};
 pub use token::{Keyword, Punct, Token, TokenKind};
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
+
+/// Turns raw file bytes into a `SourceFile`. When the bytes are not UTF-8
+/// (E0008) or are too large (E0009), the diagnostic comes back beside a
+/// lossy copy of the file, and the caller must not lex it.
+pub fn load_source(name: &str, bytes: Vec<u8>) -> (SourceFile, Option<Diagnostic>) {
+    if bytes.len() > MAX_SOURCE_LEN {
+        let d = lexer::too_large(bytes.len());
+        return (SourceFile::new(name, String::new()), Some(d));
+    }
+    match String::from_utf8(bytes) {
+        Ok(text) => (SourceFile::new(name, text), None),
+        Err(e) => {
+            let at = e.utf8_error().valid_up_to();
+            let text = String::from_utf8_lossy(e.as_bytes()).into_owned();
+            let d = Diagnostic::error(
+                "E0008",
+                Span::new(at, at + char::REPLACEMENT_CHARACTER.len_utf8()),
+                format!("byte {at} is not valid UTF-8; source files are UTF-8"),
+            );
+            // The lossy copy matches the original up to `at`, where the first
+            // replacement character stands for the bad bytes.
+            (SourceFile::new(name, text), Some(d))
+        }
+    }
+}
 
 /// The token dump used by `agl lex --json` and `conformance/lex/*/tokens.json`.
 /// One object per token: kind, the source text, its start position, and the
@@ -26,17 +51,17 @@ pub fn tokens_json(file: &SourceFile, tokens: &[Token]) -> Value {
             .iter()
             .map(|t| {
                 let at = file.line_col(t.span.start);
-                let mut o = json!({
-                    "kind": t.kind.name(),
-                    "text": file.slice(t.span),
-                    "at": format!("{}:{}", at.line, at.col),
-                });
+                let text = file.slice(t.span);
+                let mut o = Map::new();
+                o.insert("kind".into(), json!(t.kind.name()));
+                o.insert("text".into(), json!(text));
+                o.insert("at".into(), json!(format!("{}:{}", at.line, at.col)));
                 if let Some(v) = &t.value
-                    && v != file.slice(t.span)
+                    && v != text
                 {
-                    o["value"] = json!(v);
+                    o.insert("value".into(), json!(v));
                 }
-                o
+                Value::Object(o)
             })
             .collect(),
     )

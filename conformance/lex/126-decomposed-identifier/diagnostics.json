@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0002",
+    "docs": "agl explain E0002",
+    "fixes": [],
+    "message": "identifier `café` uses characters outside ASCII",
+    "related": [],
+    "rule": "identifier-shape",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 1
+      }
+    }
+  }
+]

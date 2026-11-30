@@ -4,7 +4,7 @@
 //! Every other spec command is present and reports that it is not built yet,
 //! with exit status 2.
 
-use agl_syntax::{SourceFile, codes, diag, lex, tokens_json};
+use agl_syntax::{Diagnostic, SourceFile, Token, codes, diag, lex, load_source, tokens_json};
 use clap::{Parser, Subcommand};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -61,7 +61,7 @@ fn main() -> ExitCode {
     let status = match cli.command {
         Command::Check { path } => check(path.as_deref().unwrap_or(Path::new(".")), cli.json),
         Command::Lex { file } => lex_file(&file, cli.json),
-        Command::Explain { code } => explain(&code),
+        Command::Explain { code } => explain(&code, cli.json),
         Command::Fix { .. }
         | Command::Fmt
         | Command::Test { .. }
@@ -76,37 +76,57 @@ fn main() -> ExitCode {
     ExitCode::from(status)
 }
 
-fn read(path: &Path) -> Result<SourceFile, u8> {
-    match std::fs::read(path) {
-        Ok(bytes) => match String::from_utf8(bytes) {
-            Ok(text) => Ok(SourceFile::new(path.display().to_string(), text)),
-            Err(_) => {
-                eprintln!("agl: {}: not valid UTF-8", path.display());
-                Err(REPORTED)
-            }
-        },
-        Err(e) => {
-            eprintln!("agl: {}: {e}", path.display());
-            Err(USAGE)
+/// Reads and lexes one file: its tokens (empty when it could not be decoded)
+/// and its diagnostics, sorted. `Err` is an I/O failure, already reported.
+fn read_and_lex(path: &Path) -> Result<(SourceFile, Vec<Token>, Vec<Diagnostic>), u8> {
+    let bytes = std::fs::read(path).map_err(|e| {
+        eprintln!("agl: {}: {e}", path.display());
+        USAGE
+    })?;
+    let (file, load_error) = load_source(&path.display().to_string(), bytes);
+    let (tokens, mut diags) = match load_error {
+        Some(d) => (Vec::new(), vec![d]),
+        None => {
+            let lexed = lex(file.text());
+            (lexed.tokens, lexed.diagnostics)
+        }
+    };
+    diag::sort(&mut diags);
+    Ok((file, tokens, diags))
+}
+
+fn print_diags(file: &SourceFile, diags: &[Diagnostic], json: bool, to_stderr: bool) {
+    for d in diags {
+        let line = if json {
+            format!("{}\n", d.to_json(file))
+        } else {
+            d.render(file)
+        };
+        if to_stderr {
+            eprint!("{line}");
+        } else {
+            print!("{line}");
         }
     }
 }
 
+/// Every `.agl` file under `root`, sorted. Symlinked directories are not
+/// followed, so a link cycle cannot repeat files.
 fn agl_files(root: &Path) -> Vec<PathBuf> {
     fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
         let Ok(entries) = std::fs::read_dir(dir) else {
             return;
         };
         for e in entries.flatten() {
-            let p = e.path();
+            let Ok(kind) = e.file_type() else { continue };
             let name = e.file_name();
             let name = name.to_string_lossy();
-            if p.is_dir() {
+            if kind.is_dir() {
                 if !name.starts_with('.') && name != "target" {
-                    walk(&p, out);
+                    walk(&e.path(), out);
                 }
             } else if name.ends_with(".agl") {
-                out.push(p);
+                out.push(e.path());
             }
         }
     }
@@ -128,79 +148,59 @@ fn check(root: &Path, json: bool) -> u8 {
     }
     let mut status = OK;
     for path in files {
-        let file = match read(&path) {
-            Ok(f) => f,
-            Err(s) => {
-                status = status.max(s);
-                continue;
+        match read_and_lex(&path) {
+            Ok((file, _, diags)) => {
+                if !diags.is_empty() {
+                    status = status.max(REPORTED);
+                }
+                print_diags(&file, &diags, json, false);
             }
-        };
-        let mut diags = lex(file.text()).diagnostics;
-        diag::sort(&mut diags);
-        if !diags.is_empty() {
-            status = status.max(REPORTED);
-        }
-        for d in &diags {
-            if json {
-                println!("{}", d.to_json(&file));
-            } else {
-                print!("{}", d.render(&file));
-            }
+            Err(s) => status = status.max(s),
         }
     }
     status
 }
 
 fn lex_file(path: &Path, json: bool) -> u8 {
-    let file = match read(path) {
-        Ok(f) => f,
+    let (file, tokens, diags) = match read_and_lex(path) {
+        Ok(r) => r,
         Err(s) => return s,
     };
-    let lexed = lex(file.text());
-    let dump = tokens_json(&file, &lexed.tokens);
+    let dump = tokens_json(&file, &tokens);
     if json {
         println!("{dump}");
     } else {
         for t in dump.as_array().into_iter().flatten() {
+            let field = |k: &str| t.get(k).and_then(|v| v.as_str()).unwrap_or_default();
             let value = t
                 .get("value")
                 .map(|v| format!("  = {v}"))
                 .unwrap_or_default();
             println!(
-                "{:>7} {:<12} {}{}",
-                t["at"].as_str().unwrap_or(""),
-                t["kind"].as_str().unwrap_or(""),
-                t["text"],
+                "{:>7} {:<12} {:?}{}",
+                field("at"),
+                field("kind"),
+                field("text"),
                 value
             );
         }
     }
-    let mut diags = lexed.diagnostics;
-    diag::sort(&mut diags);
-    for d in &diags {
-        if json {
-            eprintln!("{}", d.to_json(&file));
-        } else {
-            eprint!("{}", d.render(&file));
-        }
-    }
+    print_diags(&file, &diags, json, true);
     if diags.is_empty() { OK } else { REPORTED }
 }
 
-fn explain(code: &str) -> u8 {
-    match codes::lookup(&code.to_ascii_uppercase()) {
-        Some(c) => {
-            println!("{} {}: {}\n\n{}", c.code, c.rule, c.summary, c.explain);
-            if c.provisional {
-                println!(
-                    "\n(Provisional code assigned by the bootstrap compiler; see docs/decisions.md.)"
-                );
-            }
-            OK
-        }
-        None => {
-            eprintln!("agl: no diagnostic {code} is defined yet");
-            USAGE
-        }
+fn explain(code: &str, json: bool) -> u8 {
+    let Some(c) = codes::lookup(&code.to_ascii_uppercase()) else {
+        eprintln!("agl: no diagnostic {code} is defined yet");
+        return USAGE;
+    };
+    if json {
+        println!("{}", c.to_json());
+        return OK;
     }
+    println!("{} {}: {}\n\n{}", c.code, c.rule, c.summary, c.explain);
+    if c.provisional {
+        println!("\n(Provisional code assigned by the bootstrap compiler; see docs/decisions.md.)");
+    }
+    OK
 }

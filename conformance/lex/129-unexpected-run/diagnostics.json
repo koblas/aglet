@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0007",
+    "docs": "agl explain E0007",
+    "fixes": [],
+    "message": "unexpected characters `@@@@`",
+    "related": [],
+    "rule": "unexpected-character",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 5,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 1
+      }
+    }
+  }
+]

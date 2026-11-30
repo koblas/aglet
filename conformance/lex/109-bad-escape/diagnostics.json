@@ -49,53 +49,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 19,
-        "line": 1
-      },
-      "file": "input.agl",
-      "start": {
-        "col": 16,
-        "line": 1
-      }
-    }
-  },
-  {
-    "code": "E0004",
-    "docs": "agl explain E0004",
-    "fixes": [
-      {
-        "applicability": "safe",
-        "edits": [
-          {
-            "replace": "\\}",
-            "span": {
-              "end": {
-                "col": 20,
-                "line": 1
-              },
-              "file": "input.agl",
-              "start": {
-                "col": 19,
-                "line": 1
-              }
-            }
-          }
-        ],
-        "title": "escape it"
-      }
-    ],
-    "message": "a literal `}` in text is written `\\}`",
-    "related": [],
-    "rule": "invalid-text-escape",
-    "severity": "error",
-    "span": {
-      "end": {
         "col": 20,
         "line": 1
       },
       "file": "input.agl",
       "start": {
-        "col": 19,
+        "col": 16,
         "line": 1
       }
     }

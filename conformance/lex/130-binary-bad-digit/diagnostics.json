@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0005",
+    "docs": "agl explain E0005",
+    "fixes": [],
+    "message": "`0b12` is not a binary literal: its digits are 0 and 1",
+    "related": [],
+    "rule": "malformed-number",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 5,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 1
+      }
+    }
+  }
+]

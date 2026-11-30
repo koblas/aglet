@@ -35,7 +35,7 @@
             }
           }
         ],
-        "title": "remove each carriage return"
+        "title": "remove carriage returns (a lone one becomes LF, or `\\r` in text)"
       }
     ],
     "message": "carriage return in source (2 occurrences)",

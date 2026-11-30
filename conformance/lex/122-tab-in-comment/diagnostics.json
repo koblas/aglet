@@ -21,7 +21,7 @@
             }
           }
         ],
-        "title": "replace each tab"
+        "title": "replace tabs (two spaces in code and comments, `\\t` in text)"
       }
     ],
     "message": "tab in source",

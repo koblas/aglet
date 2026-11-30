@@ -4,7 +4,7 @@
     "docs": "agl explain E0005",
     "fixes": [
       {
-        "applicability": "safe",
+        "applicability": "review",
         "edits": [
           {
             "replace": "7",
@@ -45,7 +45,7 @@
     "docs": "agl explain E0005",
     "fixes": [
       {
-        "applicability": "safe",
+        "applicability": "review",
         "edits": [
           {
             "replace": "0.5",

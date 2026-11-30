@@ -73,17 +73,6 @@ impl DurationUnit {
             _ => return None,
         })
     }
-
-    pub fn nanos(self) -> u64 {
-        match self {
-            Self::Ns => 1,
-            Self::Us => 1_000,
-            Self::Ms => 1_000_000,
-            Self::S => 1_000_000_000,
-            Self::Min => 60_000_000_000,
-            Self::H => 3_600_000_000_000,
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -143,11 +132,6 @@ impl TokenKind {
             TokenKind::Error => "error",
             TokenKind::Eof => "eof",
         }
-    }
-
-    /// Comments are trivia: kept for the formatter, skipped by the parser.
-    pub fn is_trivia(self) -> bool {
-        matches!(self, TokenKind::Comment)
     }
 }
 

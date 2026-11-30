@@ -7,7 +7,7 @@
         "applicability": "review",
         "edits": [
           {
-            "replace": "\"",
+            "replace": "}\"",
             "span": {
               "end": {
                 "col": 14,
@@ -21,10 +21,10 @@
             }
           }
         ],
-        "title": "close the text at the end of the line"
+        "title": "close it at the end of the line with `}\"`"
       }
     ],
-    "message": "text literal is not closed before the end of the line",
+    "message": "interpolation is not closed before the end of the line",
     "related": [],
     "rule": "unterminated-text",
     "severity": "error",
@@ -35,7 +35,7 @@
       },
       "file": "input.agl",
       "start": {
-        "col": 9,
+        "col": 12,
         "line": 1
       }
     }

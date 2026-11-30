@@ -1,0 +1,63 @@
+[
+  {
+    "code": "E0002",
+    "docs": "agl explain E0002",
+    "fixes": [],
+    "message": "type-level name `Self_` must be `[A-Z][A-Za-z0-9]*`",
+    "related": [],
+    "rule": "identifier-shape",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 1
+      }
+    }
+  },
+  {
+    "code": "E0002",
+    "docs": "agl explain E0002",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "sel_f",
+            "span": {
+              "end": {
+                "col": 9,
+                "line": 2
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 5,
+                "line": 2
+              }
+            }
+          }
+        ],
+        "title": "rename to `sel_f`"
+      }
+    ],
+    "message": "value-level name `selF` must be `[a-z_][a-z0-9_]*`",
+    "related": [],
+    "rule": "identifier-shape",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 2
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 2
+      }
+    }
+  }
+]

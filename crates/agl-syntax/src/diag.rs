@@ -114,14 +114,6 @@ impl Diagnostic {
         )
     }
 
-    pub fn with_related(mut self, span: Span, message: impl Into<String>) -> Self {
-        self.related.push(Related {
-            span,
-            message: message.into(),
-        });
-        self
-    }
-
     pub fn rule(&self) -> &'static str {
         codes::lookup(self.code).map_or("unknown", |c| c.rule)
     }
@@ -151,27 +143,34 @@ impl Diagnostic {
 
     /// Text form. Carries the same fields as the JSON form.
     pub fn render(&self, file: &SourceFile) -> String {
-        let start = file.line_col(self.span.start);
         let mut out = format!(
-            "{}:{}:{}: {}[{}] {} ({})\n",
+            "{}:{}: {}[{}] {} ({})\n",
             file.name(),
-            start.line,
-            start.col,
+            range_text(file, self.span),
             self.severity.as_str(),
             self.code,
             self.message,
             self.rule(),
         );
         for r in &self.related {
-            let at = file.line_col(r.span.start);
-            let _ = writeln!(out, "  related {}:{}: {}", at.line, at.col, r.message);
+            let _ = writeln!(out, "  related {}: {}", range_text(file, r.span), r.message);
         }
         for f in &self.fixes {
             let _ = writeln!(out, "  fix ({}): {}", f.applicability.as_str(), f.title);
+            for e in &f.edits {
+                let _ = writeln!(out, "    {} -> {:?}", range_text(file, e.span), e.replace);
+            }
         }
         let _ = writeln!(out, "  docs: agl explain {}", self.code);
         out
     }
+}
+
+/// `line:col-line:col`, both 1-based.
+fn range_text(file: &SourceFile, span: Span) -> String {
+    let a = file.line_col(span.start);
+    let b = file.line_col(span.end);
+    format!("{}:{}-{}:{}", a.line, a.col, b.line, b.col)
 }
 
 fn span_json(file: &SourceFile, span: Span) -> Value {

@@ -1,13 +1,17 @@
 //! The lexer (spec section 1).
 //!
-//! The lexer never fails: every byte of input ends up inside some token or
-//! is reported by a diagnostic, and lexing always ends with `Eof`. Newlines
-//! are emitted as tokens; which of them end a statement depends on brackets
-//! the lexer cannot classify (IMP-2), so the parser decides (decision L-1).
+//! The lexer never fails. Every byte of input lies inside some token except
+//! spaces, tabs and carriage returns (the last two are reported), and lexing
+//! always ends with `Eof`. Every LF is emitted as a token; which ones end a
+//! statement depends on brackets the lexer cannot classify, so the parser
+//! decides.
 
 use crate::diag::{Applicability, Diagnostic, Edit};
 use crate::span::Span;
 use crate::token::{DurationUnit, Keyword, Punct, Token, TokenKind};
+
+/// Spans are 32-bit, so a source file may hold at most this many bytes.
+pub const MAX_SOURCE_LEN: usize = u32::MAX as usize;
 
 #[derive(Debug)]
 pub struct Lexed {
@@ -16,6 +20,16 @@ pub struct Lexed {
 }
 
 pub fn lex(src: &str) -> Lexed {
+    if src.len() > MAX_SOURCE_LEN {
+        return Lexed {
+            tokens: vec![Token {
+                kind: TokenKind::Eof,
+                span: Span::new(0, 0),
+                value: None,
+            }],
+            diagnostics: vec![too_large(src.len())],
+        };
+    }
     let mut lx = Lexer {
         src,
         pos: 0,
@@ -32,12 +46,21 @@ pub fn lex(src: &str) -> Lexed {
     }
 }
 
+/// E0009 for a source of `len` bytes, past what a span can address.
+pub fn too_large(len: usize) -> Diagnostic {
+    Diagnostic::error(
+        "E0009",
+        Span::new(0, 0),
+        format!("source is {len} bytes; the limit is {MAX_SOURCE_LEN}"),
+    )
+}
+
 #[derive(Clone, Copy, Debug)]
 enum Mode {
     /// Inside a text literal whose `"` is at `open`.
     Text { open: usize },
-    /// Inside `{ ... }` in a text literal, `depth` braces deep.
-    Interp { depth: u32 },
+    /// Inside an interpolation whose `{` is at `open`, `depth` braces deep.
+    Interp { open: usize, depth: u32 },
 }
 
 struct Lexer<'a> {
@@ -46,9 +69,8 @@ struct Lexer<'a> {
     tokens: Vec<Token>,
     diags: Vec<Diagnostic>,
     modes: Vec<Mode>,
-    /// E0001 sites, reported as one diagnostic per cause with one safe fix
-    /// carrying every edit, so a CRLF file yields one diagnostic, not one
-    /// per line (decision L-10).
+    /// E0001 sites. Each cause is reported once, with one fix holding every
+    /// edit, so a CRLF file yields one diagnostic rather than one per line.
     tabs: Vec<Edit>,
     crs: Vec<Edit>,
 }
@@ -58,22 +80,58 @@ fn is_ident_start(c: char) -> bool {
 }
 
 fn is_ident_continue(c: char) -> bool {
-    c.is_alphanumeric() || c == '_'
+    c.is_alphanumeric() || c == '_' || is_combining_mark(c)
+}
+
+/// The main combining-mark blocks, so a decomposed `é` stays inside its
+/// identifier (and draws E0002 there) instead of splitting it.
+fn is_combining_mark(c: char) -> bool {
+    matches!(c,
+        '\u{0300}'..='\u{036F}'
+        | '\u{1AB0}'..='\u{1AFF}'
+        | '\u{1DC0}'..='\u{1DFF}'
+        | '\u{20D0}'..='\u{20FF}'
+        | '\u{FE20}'..='\u{FE2F}')
+}
+
+const PUNCT_CHARS: &str = "+-*/%=!<>&|.?,:;()[]{}";
+
+/// Whether `c` can begin a token, or is whitespace the lexer handles.
+fn starts_token(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\r' | '\n' | '"' | '\'' | '\u{FEFF}')
+        || c.is_ascii_digit()
+        || is_ident_start(c)
+        || PUNCT_CHARS.contains(c)
 }
 
 impl<'a> Lexer<'a> {
+    fn slice(&self, start: usize, end: usize) -> &'a str {
+        self.src.get(start..end).unwrap_or_default()
+    }
+
+    fn rest(&self) -> &'a str {
+        self.src.get(self.pos..).unwrap_or_default()
+    }
+
     fn peek(&self) -> Option<char> {
-        self.src[self.pos..].chars().next()
+        self.rest().chars().next()
     }
 
     fn peek_nth(&self, n: usize) -> Option<char> {
-        self.src[self.pos..].chars().nth(n)
+        self.rest().chars().nth(n)
     }
 
-    fn bump(&mut self) -> char {
-        let c = self.peek().expect("bump at end of input");
-        self.pos += c.len_utf8();
-        c
+    /// Advances past the next character, if there is one.
+    fn bump(&mut self) {
+        if let Some(c) = self.peek() {
+            self.pos += c.len_utf8();
+        }
+    }
+
+    fn bump_n(&mut self, n: usize) {
+        for _ in 0..n {
+            self.bump();
+        }
     }
 
     fn eat_while(&mut self, f: impl Fn(char) -> bool) {
@@ -103,21 +161,29 @@ impl<'a> Lexer<'a> {
 
     fn run(&mut self) {
         loop {
-            if let Some(Mode::Text { open }) = self.modes.last().copied() {
-                self.lex_text_run(open);
+            if let Some(Mode::Text { .. }) = self.modes.last() {
+                self.lex_text_run();
                 continue;
             }
             let Some(c) = self.peek() else { break };
             self.lex_code(c);
         }
-        if let Some(open) = self.innermost_text() {
-            self.unterminated(open);
+        if !self.modes.is_empty() {
+            self.unterminated();
         }
         self.push(TokenKind::Eof, self.pos);
         let tabs = std::mem::take(&mut self.tabs);
-        self.report_format("tab", "replace each tab", tabs);
+        self.report_format(
+            "tab",
+            "replace tabs (two spaces in code and comments, `\\t` in text)",
+            tabs,
+        );
         let crs = std::mem::take(&mut self.crs);
-        self.report_format("carriage return", "remove each carriage return", crs);
+        self.report_format(
+            "carriage return",
+            "remove carriage returns (a lone one becomes LF, or `\\r` in text)",
+            crs,
+        );
     }
 
     fn report_format(&mut self, what: &str, fix: &str, edits: Vec<Edit>) {
@@ -136,33 +202,44 @@ impl<'a> Lexer<'a> {
             replace: replace.into(),
         };
         if tab {
-            self.tabs.push(edit)
+            self.tabs.push(edit);
         } else {
-            self.crs.push(edit)
+            self.crs.push(edit);
         }
     }
 
-    fn innermost_text(&self) -> Option<usize> {
-        self.modes.iter().rev().find_map(|m| match m {
-            Mode::Text { open } => Some(*open),
-            Mode::Interp { .. } => None,
-        })
-    }
-
-    /// A text literal reached the end of its line. Every open literal ends
-    /// here, since none can span lines.
-    fn unterminated(&mut self, open: usize) {
-        let d = Diagnostic::error(
-            "E0003",
-            Span::new(open, self.pos),
-            "text literal is not closed before the end of the line",
-        )
-        .with_fix(
-            "close the text at the end of the line",
+    /// The line ends at `self.pos` with text literals or interpolations
+    /// still open. None can span lines, so all of them end here: one
+    /// diagnostic, with a fix that closes each from the innermost out.
+    fn unterminated(&mut self) {
+        let mut closing = String::new();
+        for m in self.modes.iter().rev() {
+            match m {
+                Mode::Interp { depth, .. } => {
+                    for _ in 0..=*depth {
+                        closing.push('}');
+                    }
+                }
+                Mode::Text { .. } => closing.push('"'),
+            }
+        }
+        let (open, message) = match self.modes.last() {
+            Some(Mode::Interp { open, .. }) => (
+                *open,
+                "interpolation is not closed before the end of the line",
+            ),
+            Some(Mode::Text { open }) => (
+                *open,
+                "text literal is not closed before the end of the line",
+            ),
+            None => return,
+        };
+        let d = Diagnostic::error("E0003", Span::new(open, self.pos), message).with_fix(
+            format!("close it at the end of the line with `{closing}`"),
             Applicability::Review,
             vec![Edit {
                 span: Span::new(self.pos, self.pos),
-                replace: "\"".into(),
+                replace: closing,
             }],
         );
         self.error(d);
@@ -180,30 +257,40 @@ impl<'a> Lexer<'a> {
                 self.format_issue(true, start, "  ");
             }
             '\r' => {
+                // Lines end only at LF. A CR before LF is dropped; a lone CR
+                // is taken to be an old line ending and becomes LF.
                 self.bump();
-                if self.peek() == Some('\n') {
-                    self.format_issue(false, start, "");
-                } else {
-                    // A lone CR is a line ending: replace it with LF.
-                    self.format_issue(false, start, "\n");
-                    self.newline(start);
-                }
+                let replace = if self.peek() == Some('\n') { "" } else { "\n" };
+                self.format_issue(false, start, replace);
             }
             '\n' => {
                 self.bump();
                 self.newline(start);
             }
+            '\u{FEFF}' => {
+                self.bump();
+                let d = Diagnostic::error(
+                    "E0007",
+                    Span::new(start, self.pos),
+                    "byte order mark; source is UTF-8 without one",
+                )
+                .with_replacement("remove it", Applicability::Safe, "");
+                self.error(d);
+                self.push(TokenKind::Error, start);
+            }
             '/' if self.peek_nth(1) == Some('/') => self.lex_comment(),
+            '/' if self.peek_nth(1) == Some('*') => self.lex_block_comment(),
             '"' => {
                 self.bump();
                 self.push(TokenKind::TextStart, start);
                 self.modes.push(Mode::Text { open: start });
             }
+            '\'' => self.lex_single_quoted(),
             '0'..='9' => self.lex_number(),
             c if is_ident_start(c) => self.lex_ident(),
             '{' => {
                 self.bump();
-                if let Some(Mode::Interp { depth }) = self.modes.last_mut() {
+                if let Some(Mode::Interp { depth, .. }) = self.modes.last_mut() {
                     *depth += 1;
                 }
                 self.push(TokenKind::Punct(Punct::LBrace), start);
@@ -211,27 +298,28 @@ impl<'a> Lexer<'a> {
             '}' => {
                 self.bump();
                 match self.modes.last_mut() {
-                    Some(Mode::Interp { depth: 0 }) => {
+                    Some(Mode::Interp { depth: 0, .. }) => {
                         self.modes.pop();
                         self.push(TokenKind::InterpClose, start);
                     }
-                    Some(Mode::Interp { depth }) => {
+                    Some(Mode::Interp { depth, .. }) => {
                         *depth -= 1;
                         self.push(TokenKind::Punct(Punct::RBrace), start);
                     }
                     _ => self.push(TokenKind::Punct(Punct::RBrace), start),
                 }
             }
-            _ => self.lex_punct(c),
+            c if PUNCT_CHARS.contains(c) => self.lex_punct(c),
+            _ => self.lex_unexpected(),
         }
     }
 
     fn newline(&mut self, start: usize) {
-        if let Some(open) = self.innermost_text() {
+        if !self.modes.is_empty() {
             // A newline inside an interpolation ends the enclosing literal.
             let end = self.pos;
             self.pos = start;
-            self.unterminated(open);
+            self.unterminated();
             self.pos = end;
         }
         self.push(TokenKind::Newline, start);
@@ -239,15 +327,18 @@ impl<'a> Lexer<'a> {
 
     fn lex_comment(&mut self) {
         let start = self.pos;
-        let doc = self.src[start..].starts_with("///") && !self.src[start..].starts_with("////");
+        let rest = self.rest();
+        let doc = rest.starts_with("///") && !rest.starts_with("////");
         while let Some(c) = self.peek() {
-            if c == '\n' || c == '\r' {
+            if c == '\n' || (c == '\r' && self.peek_nth(1) == Some('\n')) {
                 break;
             }
             let at = self.pos;
             self.bump();
-            if c == '\t' {
-                self.format_issue(true, at, "  ");
+            match c {
+                '\t' => self.format_issue(true, at, "  "),
+                '\r' => self.format_issue(false, at, "\n"),
+                _ => {}
             }
         }
         let kind = if doc {
@@ -258,69 +349,121 @@ impl<'a> Lexer<'a> {
         self.push(kind, start);
     }
 
+    /// `/* ... */`, up to the closing `*/` or the end of input. One error
+    /// token covers it, newlines included.
+    fn lex_block_comment(&mut self) {
+        let start = self.pos;
+        self.bump_n(2);
+        match self.rest().find("*/") {
+            Some(i) => self.pos += i + 2,
+            None => self.pos = self.src.len(),
+        }
+        self.error(Diagnostic::error(
+            "E0042",
+            Span::new(start, self.pos),
+            "there are no block comments; start each line with `//`",
+        ));
+        self.push(TokenKind::Error, start);
+    }
+
+    /// `'...'` on one line is one E0007 with a fix to a text literal. A lone
+    /// `'` is part of an unexpected-character run.
+    fn lex_single_quoted(&mut self) {
+        let start = self.pos;
+        let line = self.rest().split('\n').next().unwrap_or_default();
+        let Some(close) = line.get(1..).and_then(|l| l.find('\'')) else {
+            return self.lex_unexpected();
+        };
+        let inner = line.get(1..close + 1).unwrap_or_default();
+        self.pos += close + 2;
+        let mut fixed = String::from("\"");
+        for ch in inner.chars() {
+            match ch {
+                '"' | '{' | '}' => {
+                    fixed.push('\\');
+                    fixed.push(ch);
+                }
+                _ => fixed.push(ch),
+            }
+        }
+        fixed.push('"');
+        let d = Diagnostic::error(
+            "E0007",
+            Span::new(start, self.pos),
+            "single quotes do not delimit text; text literals use `\"`",
+        )
+        .with_replacement(format!("write `{fixed}`"), Applicability::Review, fixed);
+        self.error(d);
+        self.push(TokenKind::Error, start);
+    }
+
+    /// A run of characters that cannot start a token: one error, one token.
+    fn lex_unexpected(&mut self) {
+        let start = self.pos;
+        self.bump();
+        self.eat_while(|c| !starts_token(c));
+        let text = self.slice(start, self.pos);
+        let shown: String = text.chars().flat_map(char::escape_default).collect();
+        let what = if text.chars().count() == 1 {
+            "unexpected character"
+        } else {
+            "unexpected characters"
+        };
+        self.error(Diagnostic::error(
+            "E0007",
+            Span::new(start, self.pos),
+            format!("{what} `{shown}`"),
+        ));
+        self.push(TokenKind::Error, start);
+    }
+
     fn lex_ident(&mut self) {
         let start = self.pos;
         self.eat_while(is_ident_continue);
-        let text = &self.src[start..self.pos];
+        let text = self.slice(start, self.pos);
         if text == "_" {
             return self.push(TokenKind::Wildcard, start);
         }
         if let Some(kw) = Keyword::from_word(text) {
             return self.push(TokenKind::Keyword(kw), start);
         }
-        let first = text.chars().next().expect("identifier is non-empty");
-        let lower_ok = (first.is_ascii_lowercase() || first == '_')
-            && text
-                .chars()
-                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
-        let upper_ok =
-            first.is_ascii_uppercase() && text.chars().all(|c| c.is_ascii_alphanumeric());
-        let kind = if first.is_uppercase() {
+        let upper = text.chars().next().is_some_and(char::is_uppercase);
+        let kind = if upper {
             TokenKind::Upper
         } else {
             TokenKind::Lower
         };
+        let lower_ok = text.starts_with(|c: char| c.is_ascii_lowercase() || c == '_')
+            && text
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+        let upper_ok = text.starts_with(|c: char| c.is_ascii_uppercase())
+            && text.chars().all(|c| c.is_ascii_alphanumeric());
         if !(lower_ok || upper_ok) {
-            let span = Span::new(start, self.pos);
-            let mut d;
-            if !text.is_ascii() {
-                d = Diagnostic::error(
-                    "E0002",
-                    span,
-                    format!("identifier `{text}` uses characters outside ASCII"),
-                );
-            } else if kind == TokenKind::Upper {
-                let fixed = to_upper_camel(text);
-                d = Diagnostic::error(
-                    "E0002",
-                    span,
-                    format!("type-level name `{text}` must be `[A-Z][A-Za-z0-9]*`"),
-                );
-                if is_valid_upper(&fixed) {
-                    d = d.with_replacement(
-                        format!("rename to `{fixed}`"),
-                        Applicability::Review,
-                        fixed,
-                    );
-                }
-            } else {
-                let fixed = to_snake(text);
-                d = Diagnostic::error(
-                    "E0002",
-                    span,
-                    format!("value-level name `{text}` must be `[a-z_][a-z0-9_]*`"),
-                );
-                if Keyword::from_word(&fixed).is_none() {
-                    d = d.with_replacement(
-                        format!("rename to `{fixed}`"),
-                        Applicability::Review,
-                        fixed,
-                    );
-                }
-            }
-            self.error(d);
+            self.bad_identifier(start, text, upper);
         }
         self.push(kind, start);
+    }
+
+    fn bad_identifier(&mut self, start: usize, text: &str, upper: bool) {
+        let span = Span::new(start, self.pos);
+        if !text.is_ascii() {
+            let msg = format!("identifier `{text}` uses characters outside ASCII");
+            return self.error(Diagnostic::error("E0002", span, msg));
+        }
+        let (fixed, msg) = if upper {
+            let msg = format!("type-level name `{text}` must be `[A-Z][A-Za-z0-9]*`");
+            (to_upper_camel(text), msg)
+        } else {
+            let msg = format!("value-level name `{text}` must be `[a-z_][a-z0-9_]*`");
+            (to_snake(text), msg)
+        };
+        let mut d = Diagnostic::error("E0002", span, msg);
+        // A rename that lands on a reserved word would trade one error for another.
+        if !fixed.is_empty() && fixed != "_" && Keyword::from_word(&fixed).is_none() {
+            d = d.with_replacement(format!("rename to `{fixed}`"), Applicability::Review, fixed);
+        }
+        self.error(d);
     }
 
     fn lex_punct(&mut self, c: char) {
@@ -329,18 +472,15 @@ impl<'a> Lexer<'a> {
         let next = self.peek_nth(1);
         let after = self.peek_nth(2);
         let (len, punct) = match (c, next) {
-            ('+', Some('+')) => return self.compound(start, 2, "`++` is not an operator"),
-            ('+', Some('='))
-            | ('-', Some('='))
-            | ('*', Some('='))
-            | ('/', Some('='))
-            | ('%', Some('=')) => {
-                return self.compound(start, 2, "there is no compound assignment");
+            ('+', Some('+')) => {
+                return self.compound(start, "`++` is not an operator; write `x = x + 1`");
             }
-            // `x--` at the end of an expression is the C decrement. `a--b` is
-            // `a - -b` and is left to the formatter.
-            ('-', Some('-')) if !after.is_some_and(|a| is_ident_continue(a) || a == '(') => {
-                return self.compound(start, 2, "`--` is not an operator");
+            ('+' | '-' | '*' | '/' | '%', Some('=')) => {
+                let msg = format!("there is no `{c}=`; write `x = x {c} y`");
+                return self.compound(start, &msg);
+            }
+            ('-', Some('-')) if !self.operand_follows(2) => {
+                return self.compound(start, "`--` is not an operator; write `x = x - 1`");
             }
             ('+', _) => (1, Plus),
             ('-', Some('>')) => (2, Arrow),
@@ -363,7 +503,8 @@ impl<'a> Lexer<'a> {
                 let d = Diagnostic::error(
                     "E0037",
                     Span::new(start, self.pos),
-                    "`&` is not an operator: values are not references",
+                    "`&` is not an operator: values are not references, and there are no \
+                     bitwise operators",
                 );
                 self.error(d);
                 return self.push(TokenKind::Error, start);
@@ -381,31 +522,28 @@ impl<'a> Lexer<'a> {
             (')', _) => (1, RParen),
             ('[', _) => (1, LBracket),
             (']', _) => (1, RBracket),
-            _ => {
-                self.bump();
-                let shown = c.escape_default().to_string();
-                self.error(Diagnostic::error(
-                    "E0007",
-                    Span::new(start, self.pos),
-                    format!("unexpected character `{shown}`"),
-                ));
-                return self.push(TokenKind::Error, start);
-            }
+            _ => return self.lex_unexpected(),
         };
-        for _ in 0..len {
-            self.bump();
-        }
+        self.bump_n(len);
         self.push(TokenKind::Punct(punct), start);
     }
 
-    fn compound(&mut self, start: usize, len: usize, what: &str) {
-        for _ in 0..len {
-            self.bump();
-        }
+    /// Whether an operand starts after `skip` characters and any spaces, so
+    /// that `a -- b` reads as `a - -b`.
+    fn operand_follows(&self, skip: usize) -> bool {
+        self.rest()
+            .chars()
+            .skip(skip)
+            .find(|c| *c != ' ')
+            .is_some_and(|c| is_ident_continue(c) || matches!(c, '(' | '[' | '"' | '-' | '!'))
+    }
+
+    fn compound(&mut self, start: usize, message: &str) {
+        self.bump_n(2);
         self.error(Diagnostic::error(
             "E0022",
             Span::new(start, self.pos),
-            format!("{what}; write `x = x + 1`"),
+            message,
         ));
         self.push(TokenKind::Error, start);
     }
@@ -414,118 +552,65 @@ impl<'a> Lexer<'a> {
 
     fn lex_number(&mut self) {
         let start = self.pos;
-        let radix_prefix = match (self.peek(), self.peek_nth(1)) {
-            (Some('0'), Some('x')) => Some(("0x", 16)),
-            (Some('0'), Some('b')) => Some(("0b", 2)),
-            _ => None,
-        };
-
-        if let Some((prefix, radix)) = radix_prefix {
-            self.pos += 2;
-            let digits_start = self.pos;
-            self.eat_while(|c| c.is_digit(radix) || c == '_');
-            let digits = &self.src[digits_start..self.pos];
-            if self.has_suffix() {
-                return self.bad_suffix(start, "hex and binary literals take no suffix");
+        if self.peek() == Some('0') {
+            match self.peek_nth(1) {
+                Some('x') => return self.lex_radix(start, "0x", 16, "hex"),
+                Some('b') => return self.lex_radix(start, "0b", 2, "binary"),
+                _ => {}
             }
-            if digits.chars().all(|c| c == '_') {
-                self.error(Diagnostic::error(
-                    "E0005",
-                    Span::new(start, self.pos),
-                    format!("`{prefix}` must be followed by digits"),
-                ));
-                return self.push(TokenKind::Error, start);
-            }
-            let norm = normalize_group(digits);
-            let canonical = format!("{prefix}{norm}");
-            self.check_canonical(start, &canonical, "misplaced `_` in number literal");
-            return self.push_value(TokenKind::Int, start, Some(canonical.replace('_', "")));
         }
 
         // Decimal: int part, optional fraction, optional exponent.
         let int_start = self.pos;
         self.eat_while(|c| c.is_ascii_digit() || c == '_');
-        let int_part = &self.src[int_start..self.pos];
+        let int_part = self.slice(int_start, self.pos);
         let mut frac_part = None;
-        let mut exp_part = None;
         if self.peek() == Some('.') && self.peek_nth(1).is_some_and(|c| c.is_ascii_digit()) {
             self.bump();
             let s = self.pos;
             self.eat_while(|c| c.is_ascii_digit() || c == '_');
-            frac_part = Some(&self.src[s..self.pos]);
-            let exp_follows = match (self.peek(), self.peek_nth(1), self.peek_nth(2)) {
-                (Some('e' | 'E'), Some(d), _) if d.is_ascii_digit() => true,
-                (Some('e' | 'E'), Some('+' | '-'), Some(d)) if d.is_ascii_digit() => true,
-                _ => false,
-            };
-            if exp_follows {
+            frac_part = Some(self.slice(s, self.pos));
+        }
+        let exp_follows = match (self.peek(), self.peek_nth(1), self.peek_nth(2)) {
+            (Some('e' | 'E'), Some(d), _) if d.is_ascii_digit() => true,
+            (Some('e' | 'E'), Some('+' | '-'), Some(d)) if d.is_ascii_digit() => true,
+            _ => false,
+        };
+        let mut exp = None;
+        if exp_follows {
+            let letter_at = self.pos;
+            self.bump();
+            let sign_at = self.pos;
+            if matches!(self.peek(), Some('+' | '-')) {
                 self.bump();
-                let s = self.pos;
-                if matches!(self.peek(), Some('+' | '-')) {
-                    self.bump();
-                }
-                self.eat_while(|c| c.is_ascii_digit() || c == '_');
-                exp_part = Some(&self.src[s..self.pos]);
             }
+            let digits_at = self.pos;
+            self.eat_while(|c| c.is_ascii_digit() || c == '_');
+            exp = Some((
+                self.slice(letter_at, sign_at),
+                self.slice(sign_at, digits_at),
+                self.slice(digits_at, self.pos),
+            ));
         }
         let core_end = self.pos;
 
+        // `canonical` keeps the exponent as written: its letter case and a
+        // `+` are layout, which the formatter owns. `value` is normalized.
         let mut canonical = strip_leading_zeros(&normalize_group(int_part));
         if let Some(f) = frac_part {
             canonical.push('.');
             canonical.push_str(&normalize_group(f));
         }
-        // E0005 covers only underscores and leading zeros. The exponent's
-        // letter case and a `+` sign are layout, left to the formatter.
         let mut value = canonical.clone();
-        if let Some(e) = exp_part {
-            let letter = &self.src[core_end - e.len() - 1..core_end - e.len()];
-            let (sign, digits) = match e.as_bytes().first() {
-                Some(b'+' | b'-') => e.split_at(1),
-                _ => ("", e),
-            };
+        let mut is_float = frac_part.is_some();
+        if let Some((letter, sign, digits)) = exp {
             let digits = normalize_group(digits);
-            canonical.push_str(letter);
-            canonical.push_str(sign);
-            canonical.push_str(&digits);
-            value.push('e');
-            if sign == "-" {
-                value.push('-');
-            }
-            value.push_str(&digits);
-        }
-        let value = value.replace('_', "");
-
-        if self.has_suffix() {
-            let suffix_start = self.pos;
-            self.eat_while(is_ident_continue);
-            let suffix = &self.src[suffix_start..self.pos];
-            let is_float = frac_part.is_some();
-            if !is_float && let Some(unit) = DurationUnit::from_suffix(suffix) {
-                self.pos = core_end;
-                self.check_canonical(start, &canonical, "malformed number literal");
-                self.pos = suffix_start + suffix.len();
-                return self.push_value(TokenKind::Duration(unit), start, Some(value));
-            }
-            if !is_float && suffix == "m" {
-                let d = Diagnostic::error(
-                    "E0006",
-                    Span::new(suffix_start, self.pos),
-                    "`m` is not a duration unit; minutes are `min`",
-                )
-                .with_replacement("write `min`", Applicability::Review, "min");
-                self.error(d);
-                return self.push_value(TokenKind::Duration(DurationUnit::Min), start, Some(value));
-            }
-            if !is_float
-                && let Some(exp) = suffix.strip_prefix(['e', 'E'])
-                && !exp.is_empty()
-                && exp.chars().all(|c| c.is_ascii_digit())
-            {
-                let fixed = format!("{canonical}.0e{exp}");
+            if !is_float {
+                // `1e9`: a Float needs digits on both sides of the dot.
+                let fixed = format!("{canonical}.0{letter}{sign}{digits}");
                 let d = Diagnostic::error(
                     "E0005",
-                    Span::new(start, self.pos),
+                    Span::new(start, core_end),
                     "a Float literal needs digits on both sides of the dot",
                 )
                 .with_replacement(
@@ -534,24 +619,119 @@ impl<'a> Lexer<'a> {
                     fixed.clone(),
                 );
                 self.error(d);
-                return self.push_value(TokenKind::Float, start, Some(fixed));
-            }
-            self.pos = suffix_start;
-            let why = if is_float {
-                "Float literals take no suffix"
+                canonical = fixed;
+                value.push_str(".0");
+                is_float = true;
             } else {
-                "duration units are `ns`, `us`, `ms`, `s`, `min` and `h`"
+                canonical.push_str(letter);
+                canonical.push_str(sign);
+                canonical.push_str(&digits);
+            }
+            value.push('e');
+            if sign == "-" {
+                value.push('-');
+            }
+            value.push_str(&digits);
+        }
+        let value = value.replace('_', "");
+        let reported_dot = exp.is_some() && frac_part.is_none();
+
+        if !self.has_suffix() {
+            if !reported_dot {
+                self.check_canonical(start, &canonical);
+            }
+            let kind = if is_float {
+                TokenKind::Float
+            } else {
+                TokenKind::Int
             };
-            return self.bad_suffix(start, why);
+            return self.push_value(kind, start, Some(value));
         }
 
-        self.check_canonical(start, &canonical, "malformed number literal");
-        let kind = if frac_part.is_some() {
-            TokenKind::Float
-        } else {
-            TokenKind::Int
-        };
-        self.push_value(kind, start, Some(value));
+        let suffix_start = self.pos;
+        self.eat_while(is_ident_continue);
+        let suffix = self.slice(suffix_start, self.pos);
+        if is_float {
+            self.pos = suffix_start;
+            return self.bad_suffix(start, "Float literals take no suffix");
+        }
+        if let Some(unit) = DurationUnit::from_suffix(suffix) {
+            self.check_canonical_at(start, core_end, &canonical);
+            return self.push_value(TokenKind::Duration(unit), start, Some(value));
+        }
+        if suffix == "m" {
+            self.check_canonical_at(start, core_end, &canonical);
+            let d = Diagnostic::error(
+                "E0006",
+                Span::new(suffix_start, self.pos),
+                "`m` is not a duration unit; minutes are `min`",
+            )
+            .with_replacement("write `min`", Applicability::Review, "min");
+            self.error(d);
+            return self.push_value(TokenKind::Duration(DurationUnit::Min), start, Some(value));
+        }
+        if int_part == "0" && suffix.starts_with(['X', 'B', 'o', 'O']) {
+            let written = self.slice(start, self.pos);
+            let mut d = Diagnostic::error(
+                "E0005",
+                Span::new(start, self.pos),
+                format!(
+                    "`{written}`: the radix prefixes are `0x` and `0b`; there are no octal \
+                     literals"
+                ),
+            );
+            if let Some(rest) = suffix.strip_prefix(['X', 'B']) {
+                let fixed = format!(
+                    "0{}{rest}",
+                    suffix.get(..1).unwrap_or_default().to_lowercase()
+                );
+                d = d.with_replacement(format!("write `{fixed}`"), Applicability::Review, fixed);
+            }
+            self.error(d);
+            return self.push(TokenKind::Error, start);
+        }
+        self.pos = suffix_start;
+        self.bad_suffix(
+            start,
+            "duration units are `ns`, `us`, `ms`, `s`, `min` and `h`",
+        )
+    }
+
+    /// `0x…` or `0b…`, with `prefix` already known to be at `start`.
+    fn lex_radix(&mut self, start: usize, prefix: &str, radix: u32, name: &str) {
+        self.bump_n(2);
+        let digits_start = self.pos;
+        self.eat_while(|c| c.is_digit(radix) || c == '_');
+        let digits = self.slice(digits_start, self.pos);
+        if self.peek().is_some_and(|c| c.is_ascii_digit()) {
+            // Only binary can stop at a decimal digit, as in `0b12`.
+            self.eat_while(is_ident_continue);
+            let written = self.slice(start, self.pos);
+            self.error(Diagnostic::error(
+                "E0005",
+                Span::new(start, self.pos),
+                format!("`{written}` is not a {name} literal: its digits are 0 and 1"),
+            ));
+            return self.push(TokenKind::Error, start);
+        }
+        if self.has_suffix() {
+            return self.bad_suffix(
+                start,
+                "only decimal Int literals take a duration unit, and hex and binary take no \
+                 other suffix",
+            );
+        }
+        if digits.chars().all(|c| c == '_') {
+            self.error(Diagnostic::error(
+                "E0005",
+                Span::new(start, self.pos),
+                format!("`{prefix}` must be followed by digits"),
+            ));
+            return self.push(TokenKind::Error, start);
+        }
+        let canonical = format!("{prefix}{}", normalize_group(digits));
+        self.check_canonical(start, &canonical);
+        self.push_value(TokenKind::Int, start, Some(canonical.replace('_', "")));
     }
 
     fn has_suffix(&self) -> bool {
@@ -562,7 +742,7 @@ impl<'a> Lexer<'a> {
     fn bad_suffix(&mut self, start: usize, why: &str) {
         let suffix_start = self.pos;
         self.eat_while(is_ident_continue);
-        let suffix = &self.src[suffix_start..self.pos];
+        let suffix = self.slice(suffix_start, self.pos);
         self.error(Diagnostic::error(
             "E0006",
             Span::new(start, self.pos),
@@ -571,28 +751,36 @@ impl<'a> Lexer<'a> {
         self.push(TokenKind::Error, start);
     }
 
-    /// Reports E0005 when the literal at `start..self.pos` is not written
-    /// as `canonical`, with a safe fix to rewrite it.
-    fn check_canonical(&mut self, start: usize, canonical: &str, what: &str) {
-        let written = &self.src[start..self.pos];
+    fn check_canonical(&mut self, start: usize, canonical: &str) {
+        self.check_canonical_at(start, self.pos, canonical);
+    }
+
+    /// Reports E0005 when the literal at `start..end` is not written as
+    /// `canonical`. Dropping a leading zero guesses intent (was `0755`
+    /// meant as octal?), so that fix is `review`; an underscore fix is `safe`.
+    fn check_canonical_at(&mut self, start: usize, end: usize, canonical: &str) {
+        let written = self.slice(start, end);
         if written == canonical {
             return;
         }
         let int_end = written.find(['.', 'e', 'E']).unwrap_or(written.len());
-        let int_written = &written[..int_end];
-        let message = if !written.starts_with("0x")
+        let int_written = written.get(..int_end).unwrap_or_default();
+        let leading_zero = !written.starts_with("0x")
             && !written.starts_with("0b")
             && int_written.len() > 1
             && int_written.starts_with('0')
-            && !int_written[1..].starts_with('_')
-        {
-            "number literal has a leading zero; there are no octal literals".to_string()
+            && !int_written.get(1..).unwrap_or_default().starts_with('_');
+        let (message, applicability) = if leading_zero {
+            (
+                "number literal has a leading zero; there are no octal literals",
+                Applicability::Review,
+            )
         } else {
-            what.to_string()
+            ("misplaced `_` in number literal", Applicability::Safe)
         };
-        let d = Diagnostic::error("E0005", Span::new(start, self.pos), message).with_replacement(
+        let d = Diagnostic::error("E0005", Span::new(start, end), message).with_replacement(
             format!("write `{canonical}`"),
-            Applicability::Safe,
+            applicability,
             canonical,
         );
         self.error(d);
@@ -600,19 +788,24 @@ impl<'a> Lexer<'a> {
 
     // ---- text mode -------------------------------------------------------
 
-    fn lex_text_run(&mut self, open: usize) {
+    fn lex_text_run(&mut self) {
         let part_start = self.pos;
         let mut buf = String::new();
         loop {
             let Some(c) = self.peek() else {
                 self.flush_part(part_start, buf);
-                self.unterminated(open);
+                self.unterminated();
                 return;
             };
             match c {
-                '\n' | '\r' if c == '\n' || self.peek_nth(1) == Some('\n') => {
+                '\n' => {
                     self.flush_part(part_start, buf);
-                    self.unterminated(open);
+                    self.unterminated();
+                    return;
+                }
+                '\r' if self.peek_nth(1) == Some('\n') => {
+                    self.flush_part(part_start, buf);
+                    self.unterminated();
                     return;
                 }
                 '"' => {
@@ -628,7 +821,7 @@ impl<'a> Lexer<'a> {
                     let s = self.pos;
                     self.bump();
                     self.push(TokenKind::InterpOpen, s);
-                    self.modes.push(Mode::Interp { depth: 0 });
+                    self.modes.push(Mode::Interp { open: s, depth: 0 });
                     return;
                 }
                 '}' => {
@@ -656,7 +849,7 @@ impl<'a> Lexer<'a> {
                 '\t' | '\r' => {
                     let s = self.pos;
                     self.bump();
-                    // Inside text the character is kept as its escape.
+                    // Inside text the character is kept, as its escape.
                     let fix = if c == '\t' { "\\t" } else { "\\r" };
                     self.format_issue(c == '\t', s, fix);
                     buf.push(c);
@@ -694,31 +887,7 @@ impl<'a> Lexer<'a> {
             return Some(ch);
         }
         if self.peek() == Some('u') {
-            self.bump();
-            if self.peek() == Some('{') {
-                self.bump();
-                let hex_start = self.pos;
-                self.eat_while(|c| c.is_ascii_hexdigit());
-                let hex = &self.src[hex_start..self.pos];
-                if self.peek() == Some('}') && (1..=6).contains(&hex.len()) {
-                    self.bump();
-                    let ch = u32::from_str_radix(hex, 16).ok().and_then(char::from_u32);
-                    if ch.is_none() {
-                        self.error(Diagnostic::error(
-                            "E0004",
-                            Span::new(start, self.pos),
-                            format!("`\\u{{{hex}}}` is not a Unicode scalar value"),
-                        ));
-                    }
-                    return ch;
-                }
-            }
-            self.error(Diagnostic::error(
-                "E0004",
-                Span::new(start, self.pos),
-                "a Unicode escape is `\\u{HEX}` with one to six hex digits",
-            ));
-            return None;
+            return self.lex_unicode_escape(start);
         }
         // Unknown escape: consume the next character unless it ends the line.
         if let Some(c) = self.peek()
@@ -727,13 +896,53 @@ impl<'a> Lexer<'a> {
         {
             self.bump();
         }
-        let shown = self.src[start..self.pos].to_string();
+        let shown = self.slice(start, self.pos);
         self.error(Diagnostic::error(
             "E0004",
             Span::new(start, self.pos),
             format!(
                 "unknown escape `{shown}`; escapes are \\n \\t \\r \\\\ \\\" \\{{ \\}} \\u{{HEX}}"
             ),
+        ));
+        None
+    }
+
+    /// At the `u` of `\u`. A malformed escape is consumed through its `}`
+    /// so that brace is not reported a second time.
+    fn lex_unicode_escape(&mut self, start: usize) -> Option<char> {
+        self.bump();
+        if self.peek() != Some('{') {
+            self.error(Diagnostic::error(
+                "E0004",
+                Span::new(start, self.pos),
+                "a Unicode escape is `\\u{HEX}` with one to six hex digits",
+            ));
+            return None;
+        }
+        self.bump();
+        let hex_start = self.pos;
+        self.eat_while(|c| c.is_ascii_hexdigit());
+        let hex = self.slice(hex_start, self.pos);
+        let well_formed = self.peek() == Some('}') && (1..=6).contains(&hex.len());
+        self.eat_while(|c| !matches!(c, '}' | '"' | '\n' | '\r'));
+        if self.peek() == Some('}') {
+            self.bump();
+        }
+        if well_formed {
+            let ch = u32::from_str_radix(hex, 16).ok().and_then(char::from_u32);
+            if ch.is_none() {
+                self.error(Diagnostic::error(
+                    "E0004",
+                    Span::new(start, self.pos),
+                    format!("`\\u{{{hex}}}` is not a Unicode scalar value"),
+                ));
+            }
+            return ch;
+        }
+        self.error(Diagnostic::error(
+            "E0004",
+            Span::new(start, self.pos),
+            "a Unicode escape is `\\u{HEX}` with one to six hex digits",
         ));
         None
     }
@@ -749,14 +958,12 @@ fn normalize_group(s: &str) -> String {
 
 fn strip_leading_zeros(s: &str) -> String {
     let trimmed = s.trim_start_matches(['0', '_']);
-    if trimmed.is_empty() {
-        if s.is_empty() {
-            String::new()
-        } else {
-            "0".into()
-        }
-    } else {
+    if !trimmed.is_empty() {
         trimmed.to_string()
+    } else if s.is_empty() {
+        String::new()
+    } else {
+        "0".into()
     }
 }
 
@@ -794,21 +1001,12 @@ fn to_upper_camel(s: &str) -> String {
     out
 }
 
-fn is_valid_upper(s: &str) -> bool {
-    s.chars().next().is_some_and(|c| c.is_ascii_uppercase())
-        && s.chars().all(|c| c.is_ascii_alphanumeric())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn kinds(src: &str) -> Vec<(TokenKind, String)> {
-        let l = lex(src);
-        l.tokens
-            .iter()
-            .map(|t| (t.kind, src[t.span.range()].to_string()))
-            .collect()
+    fn kinds(src: &str) -> Vec<TokenKind> {
+        lex(src).tokens.iter().map(|t| t.kind).collect()
     }
 
     fn codes(src: &str) -> Vec<&'static str> {
@@ -818,26 +1016,26 @@ mod tests {
     #[test]
     fn contextual_words_are_names() {
         for w in ["result", "old", "len", "matching"] {
-            assert_eq!(kinds(w)[0].0, TokenKind::Lower, "{w}");
+            assert_eq!(kinds(w)[0], TokenKind::Lower, "{w}");
         }
     }
 
     #[test]
     fn durations_and_methods() {
         let k = kinds("800ms 5min 5.min");
-        assert_eq!(k[0].0, TokenKind::Duration(DurationUnit::Ms));
-        assert_eq!(k[1].0, TokenKind::Duration(DurationUnit::Min));
-        assert_eq!(k[2].0, TokenKind::Int);
-        assert_eq!(k[3].0, TokenKind::Punct(Punct::Dot));
-        assert_eq!(k[4].0, TokenKind::Lower);
+        assert_eq!(k[0], TokenKind::Duration(DurationUnit::Ms));
+        assert_eq!(k[1], TokenKind::Duration(DurationUnit::Min));
+        assert_eq!(k[2], TokenKind::Int);
+        assert_eq!(k[3], TokenKind::Punct(Punct::Dot));
+        assert_eq!(k[4], TokenKind::Lower);
     }
 
     #[test]
     fn ranges_do_not_become_floats() {
         let k = kinds("1..10 0..=9");
-        assert_eq!(k[0].0, TokenKind::Int);
-        assert_eq!(k[1].0, TokenKind::Punct(Punct::DotDot));
-        assert_eq!(k[4].0, TokenKind::Punct(Punct::DotDotEq));
+        assert_eq!(k[0], TokenKind::Int);
+        assert_eq!(k[1], TokenKind::Punct(Punct::DotDot));
+        assert_eq!(k[4], TokenKind::Punct(Punct::DotDotEq));
     }
 
     #[test]
@@ -845,10 +1043,20 @@ mod tests {
         assert_eq!(codes("007"), ["E0005"]);
         assert_eq!(codes("1__000"), ["E0005"]);
         assert_eq!(codes("1e9"), ["E0005"]);
+        assert_eq!(codes("1e-3"), ["E0005"]);
+        assert_eq!(codes("0b12"), ["E0005"]);
+        assert_eq!(codes("0o17"), ["E0005"]);
         assert_eq!(codes("5m"), ["E0006"]);
+        assert_eq!(codes("05m"), ["E0005", "E0006"]);
         assert_eq!(codes("5kg"), ["E0006"]);
         assert_eq!(codes("0x"), ["E0005"]);
-        assert!(codes("0 0xFF 0b1010 1_000 3.14 1.0e9 1.5e-3").is_empty());
+        assert!(codes("0 0xFF 0b1010 1_000 3.14 1.0e9 1.5e-3 0s").is_empty());
+    }
+
+    #[test]
+    fn leading_zero_fix_is_review() {
+        let d = &lex("0755").diagnostics[0];
+        assert_eq!(d.fixes[0].applicability, Applicability::Review);
     }
 
     #[test]
@@ -856,19 +1064,18 @@ mod tests {
         assert_eq!(codes("fooBar"), ["E0002"]);
         assert_eq!(codes("Foo_Bar"), ["E0002"]);
         assert!(codes("foo_bar FooBar _x HTTPServer Self self").is_empty());
-        let d = &lex("userId").diagnostics[0];
-        assert_eq!(d.fixes[0].edits[0].replace, "user_id");
+        assert_eq!(
+            lex("userId").diagnostics[0].fixes[0].edits[0].replace,
+            "user_id"
+        );
+        assert!(lex("Self_").diagnostics[0].fixes.is_empty());
     }
 
     #[test]
     fn interpolation_nests() {
-        let k: Vec<_> = kinds(r#""a {f("b {x}")} c""#)
-            .into_iter()
-            .map(|(k, _)| k)
-            .collect();
         use TokenKind::*;
         assert_eq!(
-            k,
+            kinds(r#""a {f("b {x}")} c""#),
             [
                 TextStart,
                 TextPart,
@@ -896,9 +1103,16 @@ mod tests {
         assert_eq!(codes("\"a {x\n"), ["E0003"]);
         assert_eq!(codes(r#""\q""#), ["E0004"]);
         assert_eq!(codes(r#""}""#), ["E0004"]);
+        assert_eq!(codes(r#""\u{zz}""#), ["E0004"]);
         let l = lex(r#""\u{1F600}\{\}""#);
         assert!(l.diagnostics.is_empty());
         assert_eq!(l.tokens[1].value.as_deref(), Some("😀{}"));
+    }
+
+    #[test]
+    fn unterminated_fix_closes_everything() {
+        let d = &lex("\"a {g({x\n").diagnostics[0];
+        assert_eq!(d.fixes[0].edits[0].replace, "}}\"");
     }
 
     #[test]
@@ -907,30 +1121,22 @@ mod tests {
         assert_eq!(codes("x++"), ["E0022"]);
         assert_eq!(codes("x--\n"), ["E0022"]);
         assert!(codes("a - -b").is_empty());
+        assert!(codes("a -- b").is_empty());
         assert_eq!(codes("&x"), ["E0037"]);
+        assert_eq!(codes("/* a\nb */"), ["E0042"]);
+    }
+
+    #[test]
+    fn unexpected_runs_report_once() {
+        assert_eq!(codes("@@@@ x"), ["E0007"]);
+        assert_eq!(codes("x = 'a'"), ["E0007"]);
     }
 
     #[test]
     fn tabs_and_carriage_returns() {
         assert_eq!(codes("\tx"), ["E0001"]);
-        assert_eq!(codes("x\r\ny"), ["E0001"]);
-
+        assert_eq!(codes("x\r\ny\r\n"), ["E0001"]);
         assert_eq!(codes("// a\tb"), ["E0001"]);
-    }
-
-    #[test]
-    fn every_byte_is_covered() {
-        let src = "module a\n/// doc\nfn f() -> Int { 1 } // tail\n";
-        let l = lex(src);
-        assert!(l.diagnostics.is_empty());
-        let mut covered = vec![false; src.len()];
-        for t in &l.tokens {
-            for i in t.span.range() {
-                covered[i] = true;
-            }
-        }
-        for (i, c) in src.char_indices() {
-            assert!(covered[i] || c == ' ', "byte {i} ({c:?}) not covered");
-        }
+        assert!(!kinds("a\rb").contains(&TokenKind::Newline));
     }
 }

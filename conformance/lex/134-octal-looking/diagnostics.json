@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0005",
+    "docs": "agl explain E0005",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "755",
+            "span": {
+              "end": {
+                "col": 9,
+                "line": 1
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 5,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "write `755`"
+      }
+    ],
+    "message": "number literal has a leading zero; there are no octal literals",
+    "related": [],
+    "rule": "malformed-number",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 1
+      }
+    }
+  }
+]

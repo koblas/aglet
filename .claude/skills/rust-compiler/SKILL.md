@@ -30,11 +30,11 @@ The dependency rule is that the arrows point toward syntax:
   - A `safe` fix removes its diagnostic and cannot change the meaning of code that already compiled. A fix that guesses intent is `review`.
   - Output is sorted with `diag::sort`, so it is identical on every run.
 - **Spans are byte ranges** (`Span`). Convert them to 1-based line and scalar-column positions only at output, through `SourceFile::line_col`.
-- **Lossless.** Every source byte belongs to some token or node, comments included, so that the formatter and the fixes can reproduce the file. The lexer test `every_byte_is_covered` holds the lexer to this; give every later stage an equivalent test.
+- **Lossless.** Every source byte belongs to some token or node, comments included, except spaces, tabs and CRs between tokens (tabs and CRs are reported as E0001). This lets the formatter and the fixes reproduce the file. The conformance harness checks it on every lex input; give every later stage an equivalent check.
 
 ## Code
 
-- Edition 2024. `unsafe` is forbidden for the whole workspace. `cargo clippy --all-targets -- -D warnings` is a gate. Never put an `#[allow]` on a lint without a `// reason:` comment on the line above it.
+- Edition 2024. `unsafe` is forbidden for the whole workspace. The workspace lints forbid slicing, indexing, `unwrap`, `expect` and `panic!` outside tests (`clippy.toml` exempts `#[test]` code). Use `.get(..)` and handle the `None`. `cargo clippy --all-targets -- -D warnings` is a gate. Never put an `#[allow]` on a lint without a `// reason:` comment on the line above it.
 - Keep dependencies minimal: `serde`, `serde_json` and `clap` so far. Before adding a crate, say why in the commit body. Never add a parser generator or a bignum crate without a design note.
 - Use enums for closed sets (token kinds, keywords, error codes) and exhaustive `match`. Avoid stringly-typed dispatch.
 - Comments:

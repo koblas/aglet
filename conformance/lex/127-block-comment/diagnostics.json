@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0042",
+    "docs": "agl explain E0042",
+    "fixes": [],
+    "message": "there are no block comments; start each line with `//`",
+    "related": [],
+    "rule": "foreign-block-comment",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 2
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 1
+      }
+    }
+  }
+]

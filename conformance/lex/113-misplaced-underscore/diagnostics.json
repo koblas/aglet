@@ -24,7 +24,7 @@
         "title": "write `1_000`"
       }
     ],
-    "message": "malformed number literal",
+    "message": "misplaced `_` in number literal",
     "related": [],
     "rule": "malformed-number",
     "severity": "error",
@@ -65,7 +65,7 @@
         "title": "write `1_000`"
       }
     ],
-    "message": "malformed number literal",
+    "message": "misplaced `_` in number literal",
     "related": [],
     "rule": "malformed-number",
     "severity": "error",
