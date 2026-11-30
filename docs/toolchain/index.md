@@ -1,0 +1,114 @@
+# Toolchain
+
+One binary, `agl`, holds every tool, and every command can answer in JSON
+(DOC-SPEC 14). The tools are part of the language: an implementation without
+them does not conform. This page lists what the specification defines and
+what aglet builds today.
+
+## Commands
+
+| Command | Does | In aglet |
+| --- | --- | --- |
+| `agl check [path]` | Parses and checks every `.agl` file under `path` (default `.`). Reports every diagnostic it can, one per root cause | Lexical checks only |
+| `agl explain <code>` | Prints the rule, an example and the fix for one diagnostic | Built |
+| `agl lex <file>` | Prints the token stream of one file. A bootstrap aid, not in the specification | Built |
+| `agl fix [--review]` | Applies every `safe` fix; with `--review`, also every `review` fix | Not yet |
+| `agl fmt` | Rewrites files into canonical form | Not yet |
+| `agl test [filter]` | Runs the tests whose cache key changed | Not yet |
+| `agl run [-- args]` | Runs `main` in the interpreter with the real `Io` | Not yet |
+| `agl build [--release]` | Compiles through the Rust backend | Phase 2 |
+| `agl api [--check] [--diff <rev>]` | Writes or verifies the `api.agli` interface files, or labels a change as patch, minor or major | Not yet |
+| `agl guide` | Prints a compact language reference sized for a model's context | Not yet |
+| `agl oracle-diff`, `agl query`, `agl refactor`, `agl mutate`, `agl bench` | Protected-path review, code questions, semantic edits, mutation testing, benchmarks | Not in the binary yet |
+
+A command that aglet does not build yet prints
+`agl: this command is not implemented yet in the bootstrap compiler` and exits
+with status 2.
+
+`--json` is a global flag: it goes before or after the command, and makes the
+command print one JSON object per line.
+
+## Exit status
+
+| Status | Meaning |
+| --- | --- |
+| 0 | Clean |
+| 1 | Diagnostics or failures were reported |
+| 2 | A usage or internal error |
+
+A compiled AGL program exits 0 when `main` returns `Ok`, 1 when it returns
+`Err`, and 101 on a trap.
+
+## Diagnostics
+
+Text output, from `agl check` on a file with two mistakes:
+
+```text
+demo.agl:5:9-5:11: error[E0022] there is no `+=`; write `x = x + y` (foreign-compound-assignment)
+  docs: agl explain E0022
+demo.agl:6:13-6:16: error[E0005] a Float literal needs digits on both sides of the dot (malformed-number)
+  fix (safe): write `1.0e9`
+    6:13-6:16 -> "1.0e9"
+  docs: agl explain E0005
+```
+
+The same second diagnostic with `--json`, pretty-printed here:
+
+```json
+{
+  "code": "E0005",
+  "severity": "error",
+  "rule": "malformed-number",
+  "message": "a Float literal needs digits on both sides of the dot",
+  "span": {
+    "file": "demo.agl",
+    "start": { "line": 6, "col": 13 },
+    "end": { "line": 6, "col": 16 }
+  },
+  "related": [],
+  "fixes": [
+    {
+      "title": "write `1.0e9`",
+      "applicability": "safe",
+      "edits": [
+        {
+          "span": {
+            "file": "demo.agl",
+            "start": { "line": 6, "col": 13 },
+            "end": { "line": 6, "col": 16 }
+          },
+          "replace": "1.0e9"
+        }
+      ]
+    }
+  ],
+  "docs": "agl explain E0005"
+}
+```
+
+- `severity` is `error` or `note`. There are no warnings and no way to
+  silence a diagnostic.
+- Lines and columns start at 1. Columns count Unicode scalar values.
+- A `safe` fix removes its diagnostic and cannot change the meaning of code
+  that already compiled. A `review` fix changes behavior or guesses intent.
+- Output is ordered by file, then position, and is the same on every run.
+
+Codes, their ranges and `agl explain`: [Diagnostics](diagnostics.md).
+
+## Token stream
+
+`agl lex` prints one token per line: position, kind, source text, and the
+cooked value when it differs from the text.
+
+```text
+$ agl lex wait.agl
+    1:1 keyword      "let"
+    1:5 lower        "wait"
+   1:10 punct        "="
+   1:12 duration     "800ms"  = "800"
+   1:17 newline      "\n"
+    2:1 eof          ""
+```
+
+With `--json` it prints the array that the lexer's conformance cases record in
+`tokens.json`.

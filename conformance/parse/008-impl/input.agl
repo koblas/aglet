@@ -1,0 +1,31 @@
+module money
+
+impl Money {
+  pub let zero: Money = Money(cents: 0, currency: Usd)
+
+  pub fn usd(amount: Int) -> Money {
+    Money(cents: amount * 100, currency: Usd)
+  }
+
+  fn percent(self, pct: Percent) -> Money {
+    Money(cents: self.cents * pct / 100, currency: self.currency)
+  }
+}
+
+impl Ord for Version {
+  fn cmp(self, other: Version) -> Ordering {
+    todo
+  }
+}
+
+impl<T: Show + Ord> Show for Pair<T> {
+  fn show(self) -> Text {
+    "({self.left}, {self.right})"
+  }
+}
+
+impl<T> std.Codec<T> for Box<T> {
+  fn encode(self) -> Bytes {
+    todo
+  }
+}

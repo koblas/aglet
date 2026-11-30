@@ -1,0 +1,265 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower lambdas"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword pub",
+    "keyword fn",
+    "lower low_stock",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower counts",
+        "punct :",
+        ["PathType",
+          "upper Map",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Sku"],
+            "punct ,",
+            ["PathType", "upper Natural"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct ,",
+      ["Param",
+        "lower threshold",
+        "punct :",
+        ["PathType", "upper Natural"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType",
+      "upper Seq",
+      ["TypeArgs",
+        "punct <",
+        ["PathType", "upper Sku"],
+        "punct >"
+      ]
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["CallExpr",
+          ["FieldExpr",
+            ["CallExpr",
+              ["FieldExpr",
+                ["CallExpr",
+                  ["FieldExpr",
+                    ["NameExpr", "lower counts"],
+                    "punct .",
+                    "lower seq"
+                  ],
+                  ["ArgList", "punct (", "punct )"]
+                ],
+                "newline \n",
+                "punct .",
+                "lower filter"
+              ],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["Lambda",
+                    "keyword fn",
+                    ["LamParamList",
+                      "punct (",
+                      ["LamParam",
+                        ["TuplePat",
+                          "punct (",
+                          ["WildcardPat", "wildcard _"],
+                          "punct ,",
+                          ["BindPat", "lower count"],
+                          "punct )"
+                        ]
+                      ],
+                      "punct )"
+                    ],
+                    ["Block",
+                      "punct {",
+                      ["ExprStmt",
+                        ["BinExpr",
+                          ["NameExpr", "lower count"],
+                          "punct <",
+                          ["NameExpr", "lower threshold"]
+                        ]
+                      ],
+                      "punct }"
+                    ]
+                  ]
+                ],
+                "punct )"
+              ]
+            ],
+            "newline \n",
+            "punct .",
+            "lower map"
+          ],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["Lambda",
+                "keyword fn",
+                ["LamParamList",
+                  "punct (",
+                  ["LamParam",
+                    ["TuplePat",
+                      "punct (",
+                      ["BindPat", "lower sku"],
+                      "punct ,",
+                      ["WildcardPat", "wildcard _"],
+                      "punct )"
+                    ]
+                  ],
+                  "punct )"
+                ],
+                ["Block",
+                  "punct {",
+                  ["ExprStmt",
+                    ["NameExpr", "lower sku"]
+                  ],
+                  "punct }"
+                ]
+              ]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList", "punct (", "punct )"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower add"],
+        "punct =",
+        ["Lambda",
+          "keyword fn",
+          ["LamParamList",
+            "punct (",
+            ["LamParam",
+              "lower a",
+              "punct :",
+              ["PathType", "upper Int"]
+            ],
+            "punct ,",
+            ["LamParam",
+              "lower b",
+              "punct :",
+              ["PathType", "upper Int"]
+            ],
+            "punct )"
+          ],
+          "punct ->",
+          ["PathType", "upper Int"],
+          ["Block",
+            "punct {",
+            ["ExprStmt",
+              ["BinExpr",
+                ["NameExpr", "lower a"],
+                "punct +",
+                ["NameExpr", "lower b"]
+              ]
+            ],
+            "punct }"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower inc"],
+        "punct =",
+        ["Lambda",
+          "keyword fn",
+          ["LamParamList",
+            "punct (",
+            ["LamParam", "keyword mut", "lower n"],
+            "punct )"
+          ],
+          ["Block",
+            "punct {",
+            ["AssignStmt",
+              ["NameExpr", "lower n"],
+              "punct =",
+              ["BinExpr",
+                ["NameExpr", "lower n"],
+                "punct +",
+                ["Literal", "int 1"]
+              ]
+            ],
+            "punct }"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower unit"],
+        "punct =",
+        ["Lambda",
+          "keyword fn",
+          ["LamParamList", "punct (", "punct )"],
+          ["Block", "punct {", "punct }"]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower nested"],
+        "punct =",
+        ["Lambda",
+          "keyword fn",
+          ["LamParamList",
+            "punct (",
+            ["LamParam", "lower x"],
+            "punct )"
+          ],
+          ["Block",
+            "punct {",
+            ["ExprStmt",
+              ["Lambda",
+                "keyword fn",
+                ["LamParamList",
+                  "punct (",
+                  ["LamParam", "lower y"],
+                  "punct )"
+                ],
+                ["Block",
+                  "punct {",
+                  ["ExprStmt",
+                    ["BinExpr",
+                      ["NameExpr", "lower x"],
+                      "punct +",
+                      ["NameExpr", "lower y"]
+                    ]
+                  ],
+                  "punct }"
+                ]
+              ]
+            ],
+            "punct }"
+          ]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

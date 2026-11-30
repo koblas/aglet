@@ -1,0 +1,16 @@
+module shapes
+
+type Point = { x: Int, y: Int }
+
+pub type Pair<T> = {
+  left: T,
+  right: T
+}
+
+pub opaque type Account = {
+  id: AccountId,
+  owner: Text,
+  balance: Money,
+}
+
+resource type Handle = { fd: c.Int32 }

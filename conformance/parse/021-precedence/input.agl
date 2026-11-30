@@ -1,0 +1,14 @@
+module prec
+
+fn f() {
+  let a = 1 + 2 * 3
+  let b = (1 + 2) * 3
+  let c = a - b - c
+  let d = x || y && z
+  let e = a + b == c * d
+  let g = -a * b
+  let h = !p && q
+  let i = a - -b
+  let j = x % 2 == 0 || y / 3 != 1
+  let k = a <= b && c >= d
+}

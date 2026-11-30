@@ -1,0 +1,7 @@
+module shop.orders
+import std.text
+import shop.inventory
+
+fn main() {
+  todo
+}

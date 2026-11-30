@@ -1,0 +1,85 @@
+# The aglet documentation site, built by Zensical (https://zensical.org),
+# which reads this MkDocs-format file, and published to GitHub Pages by
+# .github/workflows/docs.yml. Build locally with `docs` (or `docs-serve`) in
+# the devenv shell.
+#
+# The shape follows averlang.dev: one long, anchored landing page
+# (docs/index.md) that says what the language is, what it leaves out and
+# what is built, plus a few pages to look things up. The machinery follows
+# exemplar. docs/design and docs/decisions.md are internal working documents,
+# kept in the repository only; pages link them on GitHub.
+site_name: aglet
+site_description: The bootstrap compiler for AGL, a language for agent-authored code.
+site_url: https://koblas.github.io/aglet/
+repo_url: https://github.com/koblas/aglet
+repo_name: koblas/aglet
+edit_uri: edit/main/docs/
+docs_dir: docs
+site_dir: out/site
+extra_css:
+  - stylesheets/landing.css # the landing page only (docs/index.md)
+exclude_docs: |
+  design/
+  decisions.md
+
+theme:
+  name: material
+  variant: modern
+  features:
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - content.code.copy
+    - search.suggest
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle: {icon: material/brightness-7, name: Dark mode}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle: {icon: material/brightness-4, name: Light mode}
+
+markdown_extensions:
+  - admonition
+  - footnotes
+  - pymdownx.emoji:
+      emoji_index: !!python/name:zensical.extensions.emoji.twemoji
+      emoji_generator: !!python/name:zensical.extensions.emoji.to_svg
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+plugins:
+  - search
+
+validation:
+  links:
+    not_found: warn
+    anchors: warn
+    absolute_links: warn
+    unrecognized_links: warn
+
+nav:
+  - Home: index.md
+  - Language:
+      - language/index.md
+      - Deliberate omissions: language/omissions.md
+  - Toolchain:
+      - toolchain/index.md
+      - Diagnostics: toolchain/diagnostics.md
+  - Status: status.md
+  - Contributing:
+      - contributing/index.md
+      - Conformance suite: contributing/conformance.md

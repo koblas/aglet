@@ -1,0 +1,133 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower calls"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList", "punct (", "punct )"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["TryExpr",
+          ["CallExpr",
+            ["NameExpr", "lower transfer"],
+            ["ArgList",
+              "punct (",
+              ["Arg",
+                ["NameExpr", "lower io"]
+              ],
+              "punct ,",
+              ["Arg",
+                "keyword mut",
+                ["NameExpr", "lower ledger"]
+              ],
+              "punct ,",
+              ["Arg",
+                "lower from",
+                "punct :",
+                ["NameExpr", "lower a"]
+              ],
+              "punct ,",
+              ["Arg",
+                "lower to",
+                "punct :",
+                ["NameExpr", "lower b"]
+              ],
+              "punct ,",
+              ["Arg",
+                "lower amount",
+                "punct :",
+                ["NameExpr", "lower m"]
+              ],
+              "punct )"
+            ]
+          ],
+          "punct ?"
+        ]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["CallExpr",
+          ["NameExpr", "lower bump"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              "keyword mut",
+              ["NameExpr", "lower count"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["CallExpr",
+          ["NameExpr", "lower close"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              "keyword take",
+              ["NameExpr", "lower handle"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["CallExpr",
+          ["NameExpr", "lower set"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              "lower key",
+              "punct :",
+              ["NameExpr", "lower k"]
+            ],
+            "punct ,",
+            ["Arg",
+              "lower value",
+              "punct :",
+              "keyword mut",
+              ["NameExpr", "lower v"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["CallExpr",
+          ["NameExpr", "lower clamp"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["NameExpr", "lower n"]
+            ],
+            "punct ,",
+            ["Arg",
+              "lower low",
+              "punct :",
+              ["Literal", "int 0"]
+            ],
+            "punct ,",
+            ["Arg",
+              "lower high",
+              "punct :",
+              ["Literal", "int 10"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

@@ -1,0 +1,124 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower limits"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Percent",
+    "punct =",
+    ["RefineDef",
+      ["PathType", "upper Int"],
+      "keyword in",
+      ["Range",
+        ["Literal", "int 0"],
+        "punct ..=",
+        ["Literal", "int 100"]
+      ]
+    ]
+  ],
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Natural",
+    "punct =",
+    ["RefineDef",
+      ["PathType", "upper Int"],
+      "keyword in",
+      ["Range",
+        ["Literal", "int 0"],
+        "punct .."
+      ]
+    ]
+  ],
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Negative",
+    "punct =",
+    ["RefineDef",
+      ["PathType", "upper Int"],
+      "keyword in",
+      ["Range",
+        "punct ..",
+        ["PrefixExpr",
+          "punct -",
+          ["Literal", "int 1"]
+        ]
+      ]
+    ]
+  ],
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Name",
+    "punct =",
+    ["RefineDef",
+      ["PathType", "upper Text"],
+      "lower len",
+      ["Range",
+        ["Literal", "int 1"],
+        "punct ..=",
+        ["Literal", "int 64"]
+      ]
+    ]
+  ],
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper NonEmpty",
+    ["TypeParams",
+      "punct <",
+      ["TypeParam", "upper T"],
+      "punct >"
+    ],
+    "punct =",
+    ["RefineDef",
+      ["PathType",
+        "upper List",
+        ["TypeArgs",
+          "punct <",
+          ["PathType", "upper T"],
+          "punct >"
+        ]
+      ],
+      "lower len",
+      ["Range",
+        ["Literal", "int 1"],
+        "punct .."
+      ]
+    ]
+  ],
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Sku",
+    "punct =",
+    ["RefineDef",
+      ["PathType", "upper Text"],
+      "lower matching",
+      ["TextLit", "text_start \"", "text_part [A-Z]-[0-9]\\{3\\}", "text_end \""]
+    ]
+  ],
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Small",
+    "punct =",
+    ["RefineDef",
+      ["PathType", "upper Int"],
+      "keyword in",
+      ["Range",
+        ["PrefixExpr",
+          "punct -",
+          ["Literal", "int 10"]
+        ],
+        "punct ..",
+        ["Literal", "int 10"]
+      ]
+    ]
+  ],
+  "newline \n"
+]

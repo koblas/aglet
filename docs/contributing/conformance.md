@@ -1,0 +1,48 @@
+# Conformance suite
+
+The suite is the contract between implementations of AGL (DOC-SPEC 15). It is
+written with the specification, not after it: every numbered rule and every
+error code has at least one accepting case and one rejecting case.
+
+## Layout
+
+```text
+conformance/
+  lex/NNN-name/     input.agl, tokens.json
+  parse/NNN-name/   input.agl, then tree.json or diagnostics.json
+  check/NNN-name/   a package, diagnostics.json
+  fix/NNN-name/     a package, expected/ after agl fix
+  fmt/NNN-name/     input.agl, expected.agl
+  run/NNN-name/     a package, seed, expected stdout, exit status and trace.json
+```
+
+aglet has the `lex` and `parse` suites so far.
+
+## Case kinds
+
+- A case whose number starts with `0` **accepts**: it must produce no
+  diagnostics.
+- A case whose number starts with `1` **rejects**: it must produce at least
+  one, recorded in `diagnostics.json` in the full JSON shape that
+  [`--json`](../toolchain/index.md#diagnostics) prints, sorted by position.
+
+Every lex and parse case is also checked for losslessness: the tokens, in
+order, cover the whole input, and only spaces, tabs and carriage returns lie
+between them.
+
+## Expected files
+
+`tokens.json` is an array with one object per token: `kind`, `text`, `at`
+(`line:col`), and `value` only when the cooked value differs from the text.
+`tree.json` writes a node as `["Kind", ...children]` and a token as
+`"kind text"`.
+
+To regenerate expected files after an intended change:
+
+```bash
+UPDATE_EXPECT=1 cargo test -p agl-syntax --test conformance --test conformance_parse
+```
+
+Then read every changed file as a reviewer would. A blessed cascade, a wrong
+span or a fix that does not fix is a bug, not a new baseline. `UPDATE_EXPECT`
+never turns an accepting case into a rejecting one, or the reverse.

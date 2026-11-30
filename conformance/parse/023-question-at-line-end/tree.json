@@ -1,0 +1,135 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower io"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower copy",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower io",
+        "punct :",
+        ["PathType", "upper Io"]
+      ],
+      "punct ,",
+      ["Param",
+        "lower from",
+        "punct :",
+        ["PathType", "upper Path"]
+      ],
+      "punct ,",
+      ["Param",
+        "lower to",
+        "punct :",
+        ["PathType", "upper Path"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType",
+      "upper Result",
+      ["TypeArgs",
+        "punct <",
+        ["UnitType", "punct (", "punct )"],
+        "punct ,",
+        ["PathType", "upper IoError"],
+        "punct >"
+      ]
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower file"],
+        "punct =",
+        ["TryExpr",
+          ["CallExpr",
+            ["FieldExpr",
+              ["NameExpr", "lower files"],
+              "punct .",
+              "lower open"
+            ],
+            ["ArgList",
+              "punct (",
+              ["Arg",
+                ["NameExpr", "lower io"]
+              ],
+              "punct ,",
+              ["Arg",
+                ["NameExpr", "lower from"]
+              ],
+              "punct )"
+            ]
+          ],
+          "punct ?"
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower data"],
+        "punct =",
+        ["TryExpr",
+          ["CallExpr",
+            ["FieldExpr",
+              ["NameExpr", "lower file"],
+              "punct .",
+              "lower read_all"
+            ],
+            ["ArgList", "punct (", "punct )"]
+          ],
+          "punct ?"
+        ]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["TryExpr",
+          ["CallExpr",
+            ["FieldExpr",
+              ["NameExpr", "lower files"],
+              "punct .",
+              "lower write"
+            ],
+            ["ArgList",
+              "punct (",
+              ["Arg",
+                ["NameExpr", "lower io"]
+              ],
+              "punct ,",
+              ["Arg",
+                ["NameExpr", "lower to"]
+              ],
+              "punct ,",
+              ["Arg",
+                ["NameExpr", "lower data"]
+              ],
+              "punct )"
+            ]
+          ],
+          "punct ?"
+        ]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["CallExpr",
+          ["NameExpr", "upper Ok"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["UnitExpr", "punct (", "punct )"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

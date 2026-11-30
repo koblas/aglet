@@ -1,0 +1,298 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower matching"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower x",
+        "punct :",
+        ["PathType", "upper Value"]
+      ],
+      "punct ,",
+      ["Param",
+        "lower xs",
+        "punct :",
+        ["PathType",
+          "upper List",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ForStmt",
+        "keyword for",
+        ["BindPat", "lower n"],
+        "keyword in",
+        ["NameExpr", "lower xs"],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["LetStmt",
+            "keyword let",
+            ["BindPat", "lower r"],
+            "punct =",
+            ["MatchExpr",
+              "keyword match",
+              ["NameExpr", "lower x"],
+              "punct {",
+              "newline \n",
+              ["MatchArm",
+                ["LiteralPat", "int 0"],
+                "punct =>",
+                ["Literal", "int 0"],
+                "punct ,"
+              ],
+              "newline \n",
+              ["MatchArm",
+                ["LiteralPat", "punct -", "int 1"],
+                "punct =>",
+                ["Literal", "int 1"],
+                "punct ,"
+              ],
+              "newline \n",
+              ["MatchArm",
+                ["RangePat", "int 1", "punct ..=", "int 9"],
+                "punct =>",
+                ["CallExpr",
+                  ["NameExpr", "lower digit"],
+                  ["ArgList",
+                    "punct (",
+                    ["Arg",
+                      ["NameExpr", "lower x"]
+                    ],
+                    "punct )"
+                  ]
+                ],
+                "punct ,"
+              ],
+              "newline \n",
+              ["MatchArm",
+                ["RangePat", "punct -", "int 5", "punct ..", "int 0"],
+                "punct =>",
+                ["Literal", "int 2"],
+                "punct ,"
+              ],
+              "newline \n",
+              ["MatchArm",
+                ["LiteralPat",
+                  ["TextLit", "text_start \"", "text_part x", "text_end \""]
+                ],
+                "punct =>",
+                ["Literal", "int 3"],
+                "punct ,"
+              ],
+              "newline \n",
+              ["MatchArm",
+                ["LiteralPat", "keyword true"],
+                "punct =>",
+                ["Literal", "int 4"],
+                "punct ,"
+              ],
+              "newline \n",
+              ["MatchArm",
+                ["WildcardPat", "wildcard _"],
+                "punct =>",
+                ["Literal", "int 5"],
+                "punct ,"
+              ],
+              "newline \n",
+              ["MatchArm",
+                ["BindPat", "lower name"],
+                "punct =>",
+                ["CallExpr",
+                  ["FieldExpr",
+                    ["NameExpr", "lower name"],
+                    "punct .",
+                    "lower len"
+                  ],
+                  ["ArgList", "punct (", "punct )"]
+                ],
+                "punct ,"
+              ],
+              "newline \n",
+              ["MatchArm",
+                ["CtorPat",
+                  "upper Some",
+                  ["SubPatList",
+                    "punct (",
+                    ["BindPat", "lower v"],
+                    "punct )"
+                  ]
+                ],
+                "punct =>",
+                ["NameExpr", "lower v"],
+                "punct ,"
+              ],
+              "newline \n",
+              ["MatchArm",
+                ["CtorPat",
+                  "upper Priced",
+                  ["SubPatList",
+                    "punct (",
+                    ["BindPat", "lower total"],
+                    "punct ,",
+                    ["BindPat", "lower expires"],
+                    "punct )"
+                  ]
+                ],
+                "punct =>",
+                ["NameExpr", "lower total"],
+                "punct ,"
+              ],
+              "newline \n",
+              ["MatchArm",
+                ["CtorPat",
+                  "upper Priced",
+                  ["SubPatList",
+                    "punct (",
+                    ["FieldPat",
+                      "lower total",
+                      "punct :",
+                      ["BindPat", "lower t"]
+                    ],
+                    "punct ,",
+                    ["RestPat", "punct .."],
+                    "punct )"
+                  ]
+                ],
+                "punct =>",
+                ["NameExpr", "lower t"],
+                "punct ,"
+              ],
+              "newline \n",
+              ["MatchArm",
+                ["CtorPat",
+                  "lower inventory",
+                  "punct .",
+                  "upper Missing",
+                  ["SubPatList",
+                    "punct (",
+                    ["BindPat", "lower sku"],
+                    "punct )"
+                  ]
+                ],
+                "punct =>",
+                ["Literal", "int 0"],
+                "punct ,"
+              ],
+              "newline \n",
+              ["MatchArm",
+                ["TuplePat",
+                  "punct (",
+                  ["BindPat", "lower a"],
+                  "punct ,",
+                  ["BindPat", "lower b"],
+                  "punct )"
+                ],
+                "punct =>",
+                ["BinExpr",
+                  ["NameExpr", "lower a"],
+                  "punct +",
+                  ["NameExpr", "lower b"]
+                ],
+                "punct ,"
+              ],
+              "newline \n",
+              ["MatchArm",
+                ["IsPat",
+                  "lower e",
+                  "keyword is",
+                  ["PathType", "lower inventory", "punct .", "upper Error"]
+                ],
+                "punct =>",
+                ["Literal", "int 6"],
+                "punct ,"
+              ],
+              "newline \n",
+              ["MatchArm",
+                ["CtorPat", "upper Empty"],
+                "punct =>",
+                ["Block",
+                  "punct {",
+                  "newline \n",
+                  ["ExprStmt",
+                    ["CallExpr",
+                      ["NameExpr", "lower log"],
+                      ["ArgList",
+                        "punct (",
+                        ["Arg",
+                          ["TextLit", "text_start \"", "text_part empty", "text_end \""]
+                        ],
+                        "punct )"
+                      ]
+                    ]
+                  ],
+                  "newline \n",
+                  ["ExprStmt",
+                    ["Literal", "int 0"]
+                  ],
+                  "newline \n",
+                  "punct }"
+                ],
+                "punct ,"
+              ],
+              "newline \n",
+              ["MatchArm",
+                ["CtorPat", "upper Skip"],
+                "punct =>",
+                ["ContinueStmt", "keyword continue"],
+                "punct ,"
+              ],
+              "newline \n",
+              ["MatchArm",
+                ["CtorPat", "upper Stop"],
+                "punct =>",
+                ["BreakStmt", "keyword break"],
+                "punct ,"
+              ],
+              "newline \n",
+              ["MatchArm",
+                ["CtorPat", "upper Fail"],
+                "punct =>",
+                ["ReturnStmt",
+                  "keyword return",
+                  ["Literal", "int 0"]
+                ],
+                "punct ,"
+              ],
+              "newline \n",
+              ["MatchArm",
+                ["CtorPat", "upper Done"],
+                "punct =>",
+                ["ReturnStmt", "keyword return"],
+                "punct ,"
+              ],
+              "newline \n",
+              "punct }"
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["Literal", "int 0"]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

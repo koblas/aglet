@@ -1,0 +1,210 @@
+//! Node kinds of the concrete syntax tree (spec section 2).
+//!
+//! Tokens keep their `TokenKind`; this table names only nodes. Each kind's
+//! doc line names the production it stands for.
+
+macro_rules! syntax_kinds {
+    ($( $(#[$m:meta])* $name:ident, )*) => {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        #[repr(u16)]
+        pub enum SyntaxKind { $( $(#[$m])* $name, )* }
+
+        impl SyntaxKind {
+            /// The name used in `tree.json`.
+            pub fn name(self) -> &'static str {
+                match self { $( SyntaxKind::$name => stringify!($name), )* }
+            }
+        }
+    };
+}
+
+syntax_kinds! {
+    /// `File`: the root of `parse_file`.
+    File,
+    /// The root of `parse_items`: `{ Item NL }`.
+    ItemList,
+    /// The root of `parse_stmts`: `{ Stmt NL }`.
+    StmtList,
+    /// Tokens the parser could not place.
+    Error,
+
+    /// `ModuleDecl = "module" ModPath`.
+    ModuleDecl,
+    /// `ImportDecl = "import" ModPath`.
+    ImportDecl,
+    /// `ModPath = lower { "." lower }`.
+    ModPath,
+    /// `TypeDecl`.
+    TypeDecl,
+    /// `TypeParams = "<" TypeParam { "," TypeParam } ">"`.
+    TypeParams,
+    /// `TypeParam = Upper [ ":" Upper { "+" Upper } ]`.
+    TypeParam,
+    /// `RecordDef = "{" Fields "}"`.
+    RecordDef,
+    /// `Field = lower ":" Type`.
+    Field,
+    /// `SumDef`.
+    SumDef,
+    /// `Variant = Upper [ "(" Fields ")" ]`.
+    Variant,
+    /// `"new" Type` in `TypeDef`.
+    NewtypeDef,
+    /// `Type Refine` in `TypeDef`.
+    RefineDef,
+    /// `Range = [ Expr ] ( ".." | "..=" ) [ Expr ]`, in a refinement.
+    Range,
+    /// `InterfaceDecl`.
+    InterfaceDecl,
+    /// `FnSig = "fn" lower "(" [ Params ] ")" [ "->" Type ]`.
+    FnSig,
+    /// `LawDecl = "law" lower "(" Params ")" Block`.
+    LawDecl,
+    /// `ImplDecl`.
+    ImplDecl,
+    /// `FnDecl`.
+    FnDecl,
+    /// `"(" [ Params ] ")"`.
+    ParamList,
+    /// `Param = [ Mode ] "self" | lower ":" [ Mode ] Type`.
+    Param,
+    /// `Clause = "requires" Expr | "ensures" Expr | "noalloc"`.
+    Clause,
+    /// `ConstDecl = [ "pub" ] "let" lower ":" Type "=" Expr`.
+    ConstDecl,
+    /// `ForeignDecl`.
+    ForeignDecl,
+    /// `TestDecl = [ "integration" ] "test" ( lower | TextLit ) Block`.
+    TestDecl,
+    /// `BenchDecl`.
+    BenchDecl,
+    /// `Budget = ( "time" | "allocs" | "bytes" | "copied" ) ":" Expr`.
+    Budget,
+
+    /// `TypePath [ TypeArgs ]`, with `TypePath = [ lower "." ] ( Upper | "Self" )`.
+    PathType,
+    /// `TypeArgs = "<" Type { "," Type } ">"`.
+    TypeArgs,
+    /// `"(" ")"` as a type.
+    UnitType,
+    /// `"(" Type ")"`.
+    ParenType,
+    /// `"(" Type "," Type { "," Type } ")"`.
+    TupleType,
+    /// `UnionType = AtomType "|" AtomType { "|" AtomType }`.
+    UnionType,
+    /// `FnType = "fn" "(" [ [ Mode ] Type { "," [ Mode ] Type } ] ")" "->" Type`.
+    FnType,
+
+    /// `Block = "{" { Stmt NL } [ Expr ] "}"`.
+    Block,
+    /// `"let" Pattern [ ":" Type ] "=" Expr`.
+    LetStmt,
+    /// `"var" lower [ ":" Type ] "=" Expr`.
+    VarStmt,
+    /// `Place "=" Expr`.
+    AssignStmt,
+    /// `"for" Pattern "in" Expr [ ( ".." | "..=" ) Expr ] Block`.
+    ForStmt,
+    /// `"while" Expr Block`.
+    WhileStmt,
+    /// `"while" "let" Pattern "=" Expr Block`.
+    WhileLetStmt,
+    /// `"return" [ Expr ]`, as a statement or a match-arm jump.
+    ReturnStmt,
+    /// `"break"`.
+    BreakStmt,
+    /// `"continue"`.
+    ContinueStmt,
+    /// `"assert" Expr "," TextLit`.
+    AssertStmt,
+    /// `"expect" Expr`.
+    ExpectStmt,
+    /// `"forall" "(" Binder { "," Binder } ")" Block`.
+    ForallStmt,
+    /// `Binder = lower ":" Type`.
+    Binder,
+    /// `Expr` as a statement, the final expression of a block included.
+    ExprStmt,
+
+    /// `IntLit | FloatLit | DurationLit | "true" | "false"`.
+    Literal,
+    /// A text literal, with its interpolations.
+    TextLit,
+    /// `{ Expr }` inside a text literal.
+    Interp,
+    /// `lower | Upper | "self"`.
+    NameExpr,
+    /// `"todo"`.
+    TodoExpr,
+    /// `"(" ")"`.
+    UnitExpr,
+    /// `"(" Expr ")"`.
+    ParenExpr,
+    /// `"(" Expr "," Expr { "," Expr } [ "," ] ")"`.
+    TupleExpr,
+    /// `"[" [ Expr { "," Expr } [ "," ] ] "]"`.
+    ListExpr,
+    /// `If = "if" Expr Block [ "else" ( If | Block ) ]`.
+    IfExpr,
+    /// `Match = "match" Expr "{" { MatchArm } "}"`.
+    MatchExpr,
+    /// `Pattern "=>" ( Expr | Block | Jump ) ","`.
+    MatchArm,
+    /// `Lambda = "fn" "(" [ LamParam { "," LamParam } ] ")" [ "->" Type ] Block`.
+    Lambda,
+    /// `"(" [ LamParam { "," LamParam } ] ")"`.
+    LamParamList,
+    /// `LamParam = [ Mode ] lower [ ":" Type ] | TuplePat`.
+    LamParam,
+    /// `Expr op Expr` for the binary operators of `Or` to `Mul`.
+    BinExpr,
+    /// `Unary = ( "-" | "!" ) Postfix`.
+    PrefixExpr,
+    /// `Postfix "." ( lower | Upper )`.
+    FieldExpr,
+    /// `Postfix [ TypeArgs ] Args`.
+    CallExpr,
+    /// `Args = "(" [ Arg { "," Arg } [ "," ] ] ")"`.
+    ArgList,
+    /// `Arg = [ lower ":" ] [ Mode ] Expr`.
+    Arg,
+    /// `Postfix "?"`.
+    TryExpr,
+
+    /// `"_"`.
+    WildcardPat,
+    /// `lower`.
+    BindPat,
+    /// `Literal = [ "-" ] IntLit | TextLit | "true" | "false"` (gap 9).
+    LiteralPat,
+    /// `[ "-" ] IntLit ( ".." | "..=" ) [ "-" ] IntLit`.
+    RangePat,
+    /// `PatPath [ "(" SubPats ")" ]`, with `PatPath = [ lower "." ] Upper`.
+    CtorPat,
+    /// `"(" SubPats ")"`: a list of `FieldPat`, `Pattern` and `..`.
+    SubPatList,
+    /// `FieldPat = lower ":" Pattern`. A bare `lower` is a `BindPat`.
+    FieldPat,
+    /// `..` in a constructor pattern.
+    RestPat,
+    /// `"(" Pattern "," Pattern { "," Pattern } [ "," ] ")"`.
+    TuplePat,
+    /// `lower "is" Type`.
+    IsPat,
+}
+
+impl SyntaxKind {
+    /// Whether this kind is one of the `Type` productions.
+    pub fn is_type(self) -> bool {
+        matches!(
+            self,
+            SyntaxKind::PathType
+                | SyntaxKind::UnitType
+                | SyntaxKind::ParenType
+                | SyntaxKind::TupleType
+                | SyntaxKind::UnionType
+                | SyntaxKind::FnType
+        )
+    }
+}

@@ -1,0 +1,10 @@
+module shapes
+
+type Shape =
+  | Circle(radius: Float)
+  | Rect(width: Float, height: Float)
+  | Empty
+
+type Unit = | Only
+
+pub type Tree<T> = | Leaf | Node(left: Tree<T>, value: T, right: Tree<T>)

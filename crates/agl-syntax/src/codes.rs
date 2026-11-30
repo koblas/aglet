@@ -62,6 +62,12 @@ codes! {
     "E0009", "source-too-large", true,
         "source file is too large",
         "A source file holds at most 4 GiB (2^32 - 1 bytes), so that positions fit in 32 bits.\n\nFix: split the module across several files.";
+    "E0050", "unexpected-token", true,
+        "unexpected token",
+        "The parser met a token that the grammar of spec section 2 does not allow here. The message says what was expected.\n\nExample: `let x = )` has `)` where an expression must start.";
+    "E0059", "nesting-too-deep", true,
+        "nesting deeper than 256 levels",
+        "Brackets, blocks and type arguments may nest at most 256 levels deep. The parser stops at the first level past the limit and reports it once.\n\nFix: name an inner part with `let`, or split it into a function.";
     "E0022", "foreign-compound-assignment", false,
         "compound assignment or increment",
         "There is no compound assignment and no `++` or `--`.\n\nExample: `x += 1` is written `x = x + 1`.";

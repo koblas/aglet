@@ -1,0 +1,8 @@
+module io
+
+fn copy(io: Io, from: Path, to: Path) -> Result<(), IoError> {
+  let file = files.open(io, from)?
+  let data = file.read_all()?
+  files.write(io, to, data)?
+  Ok(())
+}

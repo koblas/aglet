@@ -1,0 +1,281 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower bank"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword pub",
+    "keyword fn",
+    "lower transfer",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower io",
+        "punct :",
+        ["PathType", "upper Io"]
+      ],
+      "punct ,",
+      ["Param",
+        "lower ledger",
+        "punct :",
+        "keyword mut",
+        ["PathType", "upper Ledger"]
+      ],
+      "punct ;",
+      ["Param",
+        "lower from",
+        "punct :",
+        ["PathType", "upper AccountId"]
+      ],
+      "punct ,",
+      ["Param",
+        "lower to",
+        "punct :",
+        ["PathType", "upper AccountId"]
+      ],
+      "punct ,",
+      ["Param",
+        "lower amount",
+        "punct :",
+        ["PathType", "upper Money"]
+      ],
+      "punct )"
+    ],
+    "newline \n",
+    "punct ->",
+    ["PathType",
+      "upper Result",
+      ["TypeArgs",
+        "punct <",
+        ["PathType", "upper Receipt"],
+        "punct ,",
+        ["UnionType",
+          ["PathType", "upper LedgerError"],
+          "punct |",
+          ["PathType", "upper Cancelled"]
+        ],
+        "punct >"
+      ]
+    ],
+    "newline \n",
+    ["Clause",
+      "keyword requires",
+      ["BinExpr",
+        ["NameExpr", "lower amount"],
+        "punct >",
+        ["FieldExpr",
+          ["NameExpr", "upper Money"],
+          "punct .",
+          "lower zero"
+        ]
+      ]
+    ],
+    "newline \n",
+    ["Clause",
+      "keyword ensures",
+      ["CallExpr",
+        ["FieldExpr",
+          ["NameExpr", "lower result"],
+          "punct .",
+          "lower is_ok"
+        ],
+        ["ArgList", "punct (", "punct )"]
+      ]
+    ],
+    "newline \n",
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["TodoExpr", "keyword todo"]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower largest",
+    ["TypeParams",
+      "punct <",
+      ["TypeParam", "upper T", "punct :", "upper Ord"],
+      "punct >"
+    ],
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower items",
+        "punct :",
+        ["PathType",
+          "upper List",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper T"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType",
+      "upper Option",
+      ["TypeArgs",
+        "punct <",
+        ["PathType", "upper T"],
+        "punct >"
+      ]
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["TodoExpr", "keyword todo"]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower sum",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower xs",
+        "punct :",
+        ["PathType",
+          "upper List",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Clause", "keyword noalloc"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["CallExpr",
+          ["FieldExpr",
+            ["NameExpr", "lower xs"],
+            "punct .",
+            "lower fold"
+          ],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["Literal", "int 0"]
+            ],
+            "punct ,",
+            ["Arg",
+              ["Lambda",
+                "keyword fn",
+                ["LamParamList",
+                  "punct (",
+                  ["LamParam", "lower a"],
+                  "punct ,",
+                  ["LamParam", "lower b"],
+                  "punct )"
+                ],
+                ["Block",
+                  "punct {",
+                  ["ExprStmt",
+                    ["BinExpr",
+                      ["NameExpr", "lower a"],
+                      "punct +",
+                      ["NameExpr", "lower b"]
+                    ]
+                  ],
+                  "punct }"
+                ]
+              ]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower labeled",
+    ["ParamList",
+      "punct (",
+      "punct ;",
+      ["Param",
+        "lower first",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct ,",
+      ["Param",
+        "lower second",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct )"
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["TodoExpr", "keyword todo"]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower consume",
+    ["ParamList",
+      "punct (",
+      ["Param", "keyword take", "keyword self"],
+      "punct ,",
+      ["Param",
+        "lower other",
+        "punct :",
+        "keyword take",
+        ["PathType", "upper Buffer"]
+      ],
+      "punct )"
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["TodoExpr", "keyword todo"]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower nothing",
+    ["ParamList", "punct (", "punct )"],
+    ["Block", "punct {", "punct }"]
+  ],
+  "newline \n"
+]

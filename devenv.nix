@@ -12,6 +12,7 @@
     pkgs.git
     pkgs.cargo-nextest # faster test runner; `cargo test` works too
     pkgs.jq # reading `agl --json` diagnostics
+    pkgs.uv # runs Zensical for the docs site (`docs`, `docs-serve`)
   ];
 
   # The bootstrap compiler (crates/) is Rust. The toolchain is pinned through
@@ -38,6 +39,16 @@
   # https://devenv.sh/scripts/
   scripts.agl.exec = ''
     cargo run --quiet --manifest-path "$DEVENV_ROOT/Cargo.toml" --bin agl -- "$@"
+  '';
+
+  # The documentation site (mkdocs.yml, docs/). `docs` builds it to out/site
+  # and fails on broken links, as .github/workflows/docs.yml does; keep the
+  # version in step with that workflow.
+  scripts.docs.exec = ''
+    cd "$DEVENV_ROOT" && uvx zensical==0.0.70 build --strict --clean "$@"
+  '';
+  scripts.docs-serve.exec = ''
+    cd "$DEVENV_ROOT" && uvx zensical==0.0.70 serve "$@"
   '';
 
   enterShell = ''

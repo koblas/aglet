@@ -1,0 +1,156 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower idioms"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower case",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct ,",
+      ["Param",
+        "lower from",
+        "punct :",
+        ["PathType", "upper Text"]
+      ],
+      "punct ,",
+      ["Param",
+        "lower try",
+        "punct :",
+        ["PathType", "upper Bool"]
+      ],
+      "punct ,",
+      ["Param",
+        "lower switch",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct )"
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ForStmt",
+        "keyword for",
+        ["TuplePat",
+          "punct (",
+          ["BindPat", "lower k"],
+          "punct ,",
+          ["BindPat", "lower v"],
+          "punct )"
+        ],
+        "keyword in",
+        ["NameExpr", "lower m"],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ExprStmt",
+            ["CallExpr",
+              ["NameExpr", "lower use"],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["NameExpr", "lower k"]
+                ],
+                "punct ,",
+                ["Arg",
+                  ["NameExpr", "lower v"]
+                ],
+                "punct )"
+              ]
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["CallExpr",
+          ["NameExpr", "lower catch"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["NameExpr", "lower x"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower catch"],
+        "punct =",
+        ["NameExpr", "lower from"]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower class"],
+        "punct =",
+        ["Literal", "int 1"]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower def"],
+        "punct =",
+        ["Literal", "int 2"]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower yield"],
+        "punct =",
+        ["NameExpr", "lower switch"]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower lambda"],
+        "punct =",
+        ["Lambda",
+          "keyword fn",
+          ["LamParamList",
+            "punct (",
+            ["LamParam", "lower x"],
+            "punct )"
+          ],
+          ["Block",
+            "punct {",
+            ["ExprStmt",
+              ["NameExpr", "lower x"]
+            ],
+            "punct }"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower await"],
+        "punct =",
+        ["NameExpr", "lower try"]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower func"],
+        "punct =",
+        ["NameExpr", "lower case"]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

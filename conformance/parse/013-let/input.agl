@@ -1,0 +1,10 @@
+module stmts
+
+fn f() {
+  let x = 1
+  let y: Int = 2
+  let (a, b) = pair
+  let _ = compute()
+  let Point(x: px, y: py) = origin
+  let total: Money = Money.usd(5)
+}

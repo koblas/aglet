@@ -1,0 +1,156 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower checks"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TestDecl",
+    "keyword test",
+    "lower adds_numbers",
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExpectStmt",
+        "keyword expect",
+        ["BinExpr",
+          ["BinExpr",
+            ["Literal", "int 1"],
+            "punct +",
+            ["Literal", "int 1"]
+          ],
+          "punct ==",
+          ["Literal", "int 2"]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TestDecl",
+    "keyword test",
+    ["TextLit", "text_start \"", "text_part handles the empty list", "text_end \""],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExpectStmt",
+        "keyword expect",
+        ["BinExpr",
+          ["CallExpr",
+            ["NameExpr", "lower sum"],
+            ["ArgList",
+              "punct (",
+              ["Arg",
+                ["ListExpr", "punct [", "punct ]"]
+              ],
+              "punct )"
+            ]
+          ],
+          "punct ==",
+          ["Literal", "int 0"]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TestDecl",
+    "keyword integration",
+    "keyword test",
+    "lower reads_the_clock",
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower io"],
+        "punct =",
+        ["CallExpr",
+          ["FieldExpr",
+            ["NameExpr", "upper Io"],
+            "punct .",
+            "lower system"
+          ],
+          ["ArgList", "punct (", "punct )"]
+        ]
+      ],
+      "newline \n",
+      ["ExpectStmt",
+        "keyword expect",
+        ["BinExpr",
+          ["CallExpr",
+            ["FieldExpr",
+              ["NameExpr", "lower io"],
+              "punct .",
+              "lower now"
+            ],
+            ["ArgList", "punct (", "punct )"]
+          ],
+          "punct >",
+          ["FieldExpr",
+            ["NameExpr", "upper Instant"],
+            "punct .",
+            "lower zero"
+          ]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["BenchDecl",
+    "keyword bench",
+    ["TextLit", "text_start \"", "text_part sorting a thousand items", "text_end \""],
+    "keyword budget",
+    "punct (",
+    ["Budget",
+      "lower time",
+      "punct :",
+      ["Literal", "duration 2ms"]
+    ],
+    "punct ,",
+    ["Budget",
+      "lower allocs",
+      "punct :",
+      ["Literal", "int 1"]
+    ],
+    "punct ,",
+    ["Budget",
+      "lower bytes",
+      "punct :",
+      ["Literal", "int 1024"]
+    ],
+    "punct ,",
+    ["Budget",
+      "lower copied",
+      "punct :",
+      ["Literal", "int 0"]
+    ],
+    "punct )",
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["CallExpr",
+          ["NameExpr", "lower sort"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["NameExpr", "lower items"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

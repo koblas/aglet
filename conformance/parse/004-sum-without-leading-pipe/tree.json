@@ -1,0 +1,80 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower orders"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Color",
+    "punct =",
+    ["SumDef",
+      ["Variant", "upper Red"],
+      "punct |",
+      ["Variant", "upper Green"],
+      "punct |",
+      ["Variant", "upper Blue"]
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Quote",
+    "punct =",
+    ["SumDef",
+      ["Variant",
+        "upper Priced",
+        "punct (",
+        ["Field",
+          "lower total",
+          "punct :",
+          ["PathType", "upper Money"]
+        ],
+        "punct )"
+      ],
+      "punct |",
+      ["Variant", "upper OutOfStock"]
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Outcome",
+    ["TypeParams",
+      "punct <",
+      ["TypeParam", "upper T"],
+      "punct ,",
+      ["TypeParam", "upper E"],
+      "punct >"
+    ],
+    "punct =",
+    ["SumDef",
+      ["Variant",
+        "upper Ok",
+        "punct (",
+        ["Field",
+          "lower value",
+          "punct :",
+          ["PathType", "upper T"]
+        ],
+        "punct )"
+      ],
+      "newline \n",
+      "punct |",
+      ["Variant",
+        "upper Err",
+        "punct (",
+        ["Field",
+          "lower error",
+          "punct :",
+          ["PathType", "upper E"]
+        ],
+        "punct )"
+      ]
+    ]
+  ],
+  "newline \n"
+]

@@ -1,0 +1,156 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower texts"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower n",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct ,",
+      ["Param",
+        "lower user",
+        "punct :",
+        ["PathType", "upper User"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Text"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower a"],
+        "punct =",
+        ["TextLit", "text_start \"", "text_part plain", "text_end \""]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower b"],
+        "punct =",
+        ["TextLit",
+          "text_start \"",
+          "text_part total: ",
+          ["Interp",
+            "interp_open {",
+            ["NameExpr", "lower n"],
+            "interp_close }"
+          ],
+          "text_end \""
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower c"],
+        "punct =",
+        ["TextLit",
+          "text_start \"",
+          ["Interp",
+            "interp_open {",
+            ["FieldExpr",
+              ["NameExpr", "lower user"],
+              "punct .",
+              "lower name"
+            ],
+            "interp_close }"
+          ],
+          "text_part  has ",
+          ["Interp",
+            "interp_open {",
+            ["CallExpr",
+              ["FieldExpr",
+                ["FieldExpr",
+                  ["NameExpr", "lower user"],
+                  "punct .",
+                  "lower items"
+                ],
+                "punct .",
+                "lower len"
+              ],
+              ["ArgList", "punct (", "punct )"]
+            ],
+            "interp_close }"
+          ],
+          "text_part  items",
+          "text_end \""
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower d"],
+        "punct =",
+        ["TextLit",
+          "text_start \"",
+          "text_part nested ",
+          ["Interp",
+            "interp_open {",
+            ["TextLit",
+              "text_start \"",
+              "text_part inner ",
+              ["Interp",
+                "interp_open {",
+                ["BinExpr",
+                  ["NameExpr", "lower n"],
+                  "punct +",
+                  ["Literal", "int 1"]
+                ],
+                "interp_close }"
+              ],
+              "text_end \""
+            ],
+            "interp_close }"
+          ],
+          "text_part  done",
+          "text_end \""
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower e"],
+        "punct =",
+        ["TextLit", "text_start \"", "text_part escapes \\n \\t \\{ \\} \\\"", "text_end \""]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower g"],
+        "punct =",
+        ["TextLit", "text_start \"", "text_end \""]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["TextLit",
+          "text_start \"",
+          ["Interp",
+            "interp_open {",
+            ["NameExpr", "lower a"],
+            "interp_close }"
+          ],
+          ["Interp",
+            "interp_open {",
+            ["NameExpr", "lower b"],
+            "interp_close }"
+          ],
+          "text_end \""
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

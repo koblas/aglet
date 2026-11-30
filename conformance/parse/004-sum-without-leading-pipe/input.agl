@@ -1,0 +1,8 @@
+module orders
+
+type Color = Red | Green | Blue
+
+type Quote = Priced(total: Money) | OutOfStock
+
+type Outcome<T, E> = Ok(value: T)
+  | Err(error: E)

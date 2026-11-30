@@ -1,0 +1,47 @@
+module lines
+
+pub interface Ord {
+  fn cmp(self, other: Self) -> Ordering
+  law reflexive(a: Self) {
+    a.cmp(a) == Equal
+  }
+}
+
+foreign fn now() -> c.Int64 = "agl_now"
+fn uses_now() {
+  let total = 1 +
+    2 +
+    3
+  let s = items
+    .filter(keep)
+    .count()
+  let p = pick(
+    first,
+    second,
+  )
+  let v = if ready {
+    1
+  }
+  else {
+    2
+  }
+  let b = a &&
+    c
+}
+
+type Shape = Circle(radius: Float)
+  | Square(side: Float)
+
+fn long(
+  a: Int,
+  b: Int,
+)
+  -> Int
+  requires a > 0
+  ensures result > 0
+{
+  a + b
+}
+
+let pair: (Int,
+  Int) = (1, 2)

@@ -1,0 +1,12 @@
+module values
+
+fn f() -> () {
+  let a = []
+  let b = [1, 2, 3]
+  let c = (1, "two")
+  let d = (1, 2, 3)
+  let e = ()
+  let g = (a)
+  let h = [(1, 2), (3, 4)]
+  ()
+}

@@ -1,0 +1,8 @@
+module compare
+
+fn f(a: Int, b: Int, c: Bool) -> Bool {
+  let x = (a < b) == c
+  let y = a < b
+  let z = (a > b) != (b > c)
+  x && y
+}

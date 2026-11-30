@@ -1,0 +1,45 @@
+// leading comment
+module docs // after module
+
+// before import
+import std.text
+
+/// A shape.
+/// Two doc lines.
+type Shape =
+  /// The round one.
+  | Circle(radius: Float) // trailing
+  // a plain comment
+  /// The square one.
+  | Square(side: Float)
+
+/// Money helpers.
+impl Money {
+  /// The zero amount.
+  pub let zero: Money = Money(cents: 0)
+
+  /// Builds an amount.
+  pub fn usd(amount: Int) -> Money { // here
+    // inside
+    Money(cents: amount * 100) // after
+    // last
+  }
+}
+
+pub interface Show {
+  /// Renders the value.
+  fn show(self) -> Text
+}
+
+fn f(
+  a: Int, // first
+  // between
+  b: Int,
+) {
+  let x = match a {
+    // before arm
+    0 => b, // after arm
+    _ => a,
+  }
+}
+// trailing comment

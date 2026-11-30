@@ -12,5 +12,8 @@ devenv.local.yaml
 # Rust
 /target/
 
+# Docs site build (mkdocs.yml site_dir)
+/out/
+
 # Claude Code worktrees
 /.claude/worktrees/

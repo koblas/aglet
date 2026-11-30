@@ -1,0 +1,31 @@
+module matching
+
+fn f(x: Value, xs: List<Int>) -> Int {
+  for n in xs {
+    let r = match x {
+      0 => 0,
+      -1 => 1,
+      1..=9 => digit(x),
+      -5..0 => 2,
+      "x" => 3,
+      true => 4,
+      _ => 5,
+      name => name.len(),
+      Some(v) => v,
+      Priced(total, expires) => total,
+      Priced(total: t, ..) => t,
+      inventory.Missing(sku) => 0,
+      (a, b) => a + b,
+      e is inventory.Error => 6,
+      Empty => {
+        log("empty")
+        0
+      },
+      Skip => continue,
+      Stop => break,
+      Fail => return 0,
+      Done => return,
+    }
+  }
+  0
+}

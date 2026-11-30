@@ -1,0 +1,33 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower shop", "punct .", "lower orders"]
+  ],
+  "newline \n",
+  ["ImportDecl",
+    "keyword import",
+    ["ModPath", "lower std", "punct .", "lower text"]
+  ],
+  "newline \n",
+  ["ImportDecl",
+    "keyword import",
+    ["ModPath", "lower shop", "punct .", "lower inventory"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower main",
+    ["ParamList", "punct (", "punct )"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["TodoExpr", "keyword todo"]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]
