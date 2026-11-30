@@ -8,6 +8,9 @@ fn f(a: Int, b: Int, c: Bool, p: Bool, q: Bool) -> Bool {
   let v = (a + b) * c
   let n = !(p && q)
   let k: (fn() -> Int) | Error = make
+  // Without its parens, `a < Int, Bool > (p, q)` would re-parse as the
+  // generic call `a<Int, Bool>(p, q)`, so `(a)` stays.
+  let g = check((a) < Int, Bool > (p, q))
   w
 }
 

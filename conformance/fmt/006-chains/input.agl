@@ -4,6 +4,7 @@ fn low_stock(counts: Map<Sku, Natural>, threshold: Natural) -> Seq<Sku> {
   let a = config.server.port
   let b = load(path)?.parse()?.value
   let c = xs.filter(keep).count()
+  let e = run(fn() { 1 }).first().second()
   let d = inventory.warehouse_for(region)
     .available_items(category)
     .sorted_by_priority()

@@ -37,7 +37,7 @@ step rustc rustc --version || failed=1
 echo "rustc: $(grep '^rustc ' "$dir/rustc.log" | tail -1); pinned: $(grep -o 'version = "[0-9.]*"' devenv.nix | head -1)"
 step fmt cargo fmt --all --check || failed=1
 step clippy cargo clippy --workspace --all-targets -- -D warnings || failed=1
-step test cargo test --workspace || failed=1
+step test cargo test --workspace --no-fail-fast || failed=1
 
 if [ -f "$dir/test.log" ]; then
 	grep -E '^test result:' "$dir/test.log" | awk '{p+=$4; f+=$6} END {print "tests: " p " passed, " f " failed"}'

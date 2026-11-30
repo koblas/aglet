@@ -11,8 +11,14 @@
 //! …` would re-parse as a sum, `| A | B`). A
 //! paren directly inside another paren is always dropped, and a paren that
 //! contains a comment is always kept.
+//!
+//! One form depends on the tokens that follow: `(a) < B, C > (x)` in an
+//! argument list. Without its parens the parser would read `a<B, C>(x)` as
+//! a generic call (IMP-2), so a name or field in parens before `<` keeps
+//! them exactly when the parser's own type recogniser, run over the output
+//! tokens from that `<`, finds type arguments followed by `(`.
 
-use crate::parser::{COMPARISON, binop};
+use crate::parser::{COMPARISON, Recogniser, binop};
 use crate::syntax_kind::SyntaxKind;
 use crate::token::{Punct, Token, TokenKind};
 use crate::tree::{Child, Tree, WalkEvent};
@@ -31,6 +37,8 @@ pub(super) fn redundant(
     has_comment: impl Fn(u32) -> bool,
 ) -> Vec<bool> {
     let mut out = vec![false; tree.len()];
+    // Parens before a `<`, with the index of that `<`.
+    let mut before_lt: Vec<(u32, usize)> = Vec::new();
     let mut parents: Vec<u32> = Vec::new();
     for ev in tree.preorder() {
         match ev {
@@ -38,7 +46,12 @@ pub(super) fn redundant(
                 if is_paren(tree, n) && !has_comment(n) {
                     let drop = match parents.last() {
                         Some(&p) if is_paren(tree, p) => true,
-                        Some(&p) => !needed(tree, tokens, &parents, p, n),
+                        Some(&p) => {
+                            if let Some(lt) = lt_after_name(tree, tokens, p, n) {
+                                before_lt.push((n, lt));
+                            }
+                            !needed(tree, tokens, &parents, p, n)
+                        }
                         None => false,
                     };
                     if let Some(o) = out.get_mut(n as usize) {
@@ -53,7 +66,108 @@ pub(super) fn redundant(
             WalkEvent::Token(_) => {}
         }
     }
+    keep_before_generic_lt(tree, tokens, &mut out, &before_lt);
     out
+}
+
+/// The `(` and `)` that are direct children of paren node `n`.
+fn delimiters(tree: &Tree, tokens: &[Token], n: u32) -> impl Iterator<Item = usize> {
+    tree.children(n)
+        .iter()
+        .filter_map(|c| match c {
+            Child::Token(t) => Some(*t as usize),
+            Child::Node(_) => None,
+        })
+        .filter(|&t| {
+            matches!(
+                tokens.get(t).map(|t| t.kind),
+                Some(TokenKind::Punct(Punct::LParen | Punct::RParen))
+            )
+        })
+        .collect::<Vec<_>>()
+        .into_iter()
+}
+
+/// When paren `n` is the left operand of a `<` comparison `parent` and
+/// holds a name or field (through nested parens), the index of the `<`.
+fn lt_after_name(tree: &Tree, tokens: &[Token], parent: u32, n: u32) -> Option<usize> {
+    if tree.kind(parent) != Some(SyntaxKind::BinExpr)
+        || tree.kind(n) != Some(SyntaxKind::ParenExpr)
+        || first_node(tree, parent) != Some(n)
+    {
+        return None;
+    }
+    let mut content = n;
+    while is_paren(tree, content) {
+        content = first_node(tree, content)?;
+    }
+    if !matches!(
+        tree.kind(content),
+        Some(SyntaxKind::NameExpr | SyntaxKind::FieldExpr)
+    ) {
+        return None;
+    }
+    tree.children(parent).iter().find_map(|c| match c {
+        Child::Token(t) if tokens.get(*t as usize)?.kind == TokenKind::Punct(Punct::Lt) => {
+            Some(*t as usize)
+        }
+        _ => None,
+    })
+}
+
+/// Keeps each paren of `before_lt` whose removal would make its `<` open
+/// a generic call: the recogniser, over the output's tokens, finds type
+/// arguments there followed by `(`. The output's tokens are the input's
+/// significant ones less the delimiters of dropped parens; those, with
+/// newlines and comments, become comments, which the recogniser skips.
+/// The parens are decided right to left, so each scan sees final tokens to
+/// its right, and a kept paren's delimiters lie left of every scan so far.
+fn keep_before_generic_lt(
+    tree: &Tree,
+    tokens: &[Token],
+    out: &mut [bool],
+    before_lt: &[(u32, usize)],
+) {
+    if before_lt.is_empty() {
+        return;
+    }
+    let mut view: Vec<Token> = tokens.to_vec();
+    for t in &mut view {
+        if matches!(t.kind, TokenKind::Newline | TokenKind::DocComment) {
+            t.kind = TokenKind::Comment;
+        }
+    }
+    let hide = |view: &mut Vec<Token>, n: u32, kind: Option<TokenKind>| {
+        for d in delimiters(tree, tokens, n) {
+            if let (Some(v), Some(orig)) = (view.get_mut(d), tokens.get(d)) {
+                v.kind = kind.unwrap_or(orig.kind);
+            }
+        }
+    };
+    for (n, dropped) in out.iter().enumerate() {
+        if *dropped {
+            hide(&mut view, n as u32, Some(TokenKind::Comment));
+        }
+    }
+    let mut recog = Recogniser::default();
+    for &(n, lt) in before_lt.iter().rev() {
+        if !out.get(n as usize).copied().unwrap_or(false) {
+            continue;
+        }
+        let generic = match recog.type_args_end(&view, lt) {
+            Ok(end) => view
+                .get(end..)
+                .and_then(|rest| rest.iter().find(|t| t.kind != TokenKind::Comment))
+                .is_some_and(|t| t.kind == TokenKind::Punct(Punct::LParen)),
+            Err(too_deep) => too_deep,
+        };
+        if generic {
+            if let Some(o) = out.get_mut(n as usize) {
+                *o = false;
+            }
+            hide(&mut view, n, None);
+        }
+    }
 }
 
 fn is_paren(tree: &Tree, n: u32) -> bool {
@@ -133,10 +247,7 @@ fn needed(tree: &Tree, tokens: &[Token], parents: &[u32], parent: u32, n: u32) -
                 return true;
             };
             if first {
-                // `(f) < T > (x)` without parens would be a generic call.
-                let lt = operator(tree, tokens, parent) == Some(TokenKind::Punct(Punct::Lt))
-                    && matches!(kind, SyntaxKind::NameExpr | SyntaxKind::FieldExpr);
-                lt || inner < outer || (outer == COMPARISON && inner == outer)
+                inner < outer || (outer == COMPARISON && inner == outer)
             } else {
                 inner <= outer
             }
@@ -179,7 +290,17 @@ mod tests {
             ("(a)?", "a?"),
             ("f((a))", "f(a)"),
             ("((a + b)) * c", "(a + b) * c"),
-            ("(a) < b", "(a) < b"),
+            ("(a) < b", "a < b"),
+            ("(a.b) < C", "a.b < C"),
+            ("f((a) < b, c)", "f(a < b, c)"),
+            ("f((a) < B,)", "f(a < B)"),
+            ("f((a) < B, C > (d, e))", "f((a) < B, C > (d, e))"),
+            ("f((a) < B, C > d)", "f(a < B, C > d)"),
+            ("f((a) < B, C > ((d)))", "f(a < B, C > d)"),
+            (
+                "[(a) < B, (c) < D, E > (f, g)]",
+                "[a < B, (c) < D, E > (f, g)]",
+            ),
             ("((a, b))", "(a, b)"),
         ] {
             assert_eq!(body(src), want, "{src}");

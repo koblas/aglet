@@ -14,7 +14,7 @@ User documentation: <https://koblas.github.io/aglet/> (source in `mkdocs.yml` an
 | --- | --- |
 | Lexer (section 1) | Done. Conformance cases in `conformance/lex` |
 | Parser (DOC-SPEC 2) | Done (`agl parse`, `agl check`). Cases in `conformance/parse`, spec examples in `conformance/spec-examples`, 50 ported Go/Rust by Example programs in `conformance/examples` |
-| Formatter | Not started (slice 003) |
+| Formatter (DOC-SPEC 14) | Done (`agl fmt`; E0010 from `agl check`). Cases in `conformance/fmt`; spec-example layout gaps in `conformance/spec-examples/fmt-defects.json` |
 | Names, types, generics | Not started |
 | Interpreter, `agl test` | Not started |
 
@@ -53,6 +53,10 @@ agl check src --json
 ```
 
 ```bash
+agl fmt src
+```
+
+```bash
 agl explain E0005
 ```
 
@@ -60,15 +64,16 @@ To regenerate the conformance expectations after an intended change, run the
 command below, then review the diff before committing:
 
 ```bash
-UPDATE_EXPECT=1 cargo test -p agl-syntax --test conformance --test conformance_parse
+UPDATE_EXPECT=1 cargo test -p agl-syntax --test conformance --test conformance_parse --test conformance_fmt
 ```
 
 ## Layout
 
 ```
-crates/agl-syntax   lexer (later: parser, syntax tree, formatter)
+crates/agl-syntax   lexer, parser, syntax tree, formatter (src/fmt)
 crates/agl          the `agl` binary
-conformance/        the conformance suite (DOC-SPEC 15)
+conformance/        the conformance suite (DOC-SPEC 15): lex, parse, fmt, spec-examples
 conformance/examples  ports of Go by Example and Rust by Example, each citing its origin
 docs/decisions.md   choices where the spec is silent; candidates for DOC-SPEC 16
+docs/design/        one design note per slice
 ```

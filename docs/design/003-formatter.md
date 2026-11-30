@@ -1,6 +1,6 @@
 # 003: Formatter
 
-**Implements:** DOC-SPEC 14 (Formatter, `agl fmt`, E0010), 15 step 1 ("test that formatting is idempotent"); INV-8. **Pitfalls:** none in DOC-NOTES 8 name the formatter; P-1 (fn header region), P-3 (continuation), P-6 (trailing commas), P-17 (paren nodes), P-21 (spec corpus), L-5, L-13. **Status:** reviewed
+**Implements:** DOC-SPEC 14 (Formatter, `agl fmt`, E0010), 15 step 1 ("test that formatting is idempotent"); INV-8. **Pitfalls:** none in DOC-NOTES 8 name the formatter; P-1 (fn header region), P-3 (continuation), P-6 (trailing commas), P-17 (paren nodes), P-21 (spec corpus), L-5, L-13. **Status:** built
 
 ## Scope
 
@@ -130,7 +130,7 @@
 - associativity, so the right operand of a left-associative operator at the same level keeps its parens, as in `a - (b - c)` and `a + (b + c)`;
 - the parser's one-prefix-operator limit: `-(-a)` keeps its parens, since `- -a` is E0050.
 
-Comparisons don't chain, so `(a < b) == c` keeps its parens. An `if`, `match` or lambda used as an operand or receiver loses them, because the parser yields the same tree (probe by spec-reviewer). In types, `(A | B)` inside type arguments is redundant (spec 001); a union or fn type in a slot where the re-parse would differ keeps its parens. The conformance cases pin each kept form, and the self-check catches any miss.
+A name or field in parens before `<` keeps them only when the parser's type recogniser, run over the output tokens from that `<`, finds type arguments followed by `(`: `f((a) < B, C > (d, e))` would otherwise re-parse as the generic call `a<B, C>(d, e)` (017), while `(a) < b` loses them (115). Comparisons don't chain, so `(a < b) == c` keeps its parens. An `if`, `match` or lambda used as an operand or receiver loses them, because the parser yields the same tree (probe by spec-reviewer). In types, `(A | B)` inside type arguments is redundant (spec 001); a union or fn type in a slot where the re-parse would differ keeps its parens. The conformance cases pin each kept form, and the self-check catches any miss.
 
 **Depth and size.** Every pass is iterative. A test formats 255 nested levels of each production in a thread with a 2 MB stack. One stress test per left-recursive production (binary, postfix, `else if`, union, sum) asserts that output size is linear in the input.
 

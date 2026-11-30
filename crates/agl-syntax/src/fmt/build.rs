@@ -530,8 +530,8 @@ impl<'a> Builder<'a> {
 
     /// Records the line breaks of the postfix chain rooted at `root` (F-5):
     /// with two or more `.name(…)` segments, each segment after the first
-    /// starts a line, forced when any argument is a lambda. Returns whether
-    /// the chain has a group of its own.
+    /// starts a line, forced when an argument of the chain holds a lambda.
+    /// Returns whether the chain has a group of its own.
     fn chain_breaks(&mut self, root: u32) -> bool {
         let mut segments = Vec::new();
         let mut at = root;
@@ -556,9 +556,13 @@ impl<'a> Builder<'a> {
         if segments.len() < 2 {
             return false;
         }
-        let hard = self.info.lambdas_in(root) > 0;
         // `segments` runs outermost first; the innermost stays on the line.
-        segments.pop();
+        // A lambda in the receiver, before it, does not force the breaks.
+        let receiver = segments
+            .pop()
+            .and_then(|s| self.child_nodes(s).next())
+            .map_or(0, |r| self.info.lambdas_in(r));
+        let hard = self.info.lambdas_in(root) > receiver;
         for s in segments {
             self.breaks.insert(s, hard);
         }

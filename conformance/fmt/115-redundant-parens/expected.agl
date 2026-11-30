@@ -9,5 +9,12 @@ fn f(a: Int, b: Int, c: Bool) -> Result<Int, A | B> {
   }.f()
   let v = fn() { 1 }()
   let u = a
+  let t = a < b
+  let s = check(a < b, c)
+  let r = check(a < B)
+  let q = check((a) < B, C > (b, c))
+  let p = check(a < B, C > b)
+  let o = a < B
+  C > (b, c)
   Ok(x)
 }

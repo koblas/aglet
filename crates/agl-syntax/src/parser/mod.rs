@@ -842,4 +842,4 @@ fn linearize(events: &mut [Event]) -> Vec<BuildEvent> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

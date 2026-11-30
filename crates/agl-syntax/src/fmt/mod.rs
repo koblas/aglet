@@ -17,6 +17,9 @@ mod parens;
 mod print;
 mod trivia;
 
+#[cfg(test)]
+mod tests;
+
 pub use check::check_file;
 
 use crate::diag::{Diagnostic, Severity};

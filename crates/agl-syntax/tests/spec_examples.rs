@@ -6,11 +6,18 @@
 //! `stmts`). An example that produces diagnostics must be listed in
 //! `known-defects.json` with the reason; a listed example that parses
 //! cleanly fails, so the list cannot go stale.
+//!
+//! Each example is also formatted with its manifest root (design 003,
+//! F-14): the output must pass the self-check and be idempotent, and the
+//! example must be a fixed point unless `fmt-defects.json` lists it with
+//! the reason. A listed example that is a fixed point fails, as does one
+//! listed in `known-defects.json` (it does not parse) but not here.
 
 // reason: a test harness; a failed read should stop the test.
 #![allow(clippy::panic, clippy::expect_used)]
 
-use agl_syntax::{Parsed, SourceFile, parse_file, parse_items, parse_stmts};
+use agl_syntax::fmt::{FmtError, format_parsed};
+use agl_syntax::{Parsed, Root, SourceFile, parse_file, parse_items, parse_root, parse_stmts};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -65,6 +72,87 @@ fn spec_examples_parse() {
     assert!(
         failures.is_empty(),
         "{} spec example failure(s):\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+}
+
+fn root(entry: &str) -> Root {
+    match entry {
+        "file" => Root::File,
+        "items" => Root::Items,
+        "stmts" => Root::Stmts,
+        other => panic!("unknown entry point {other:?}"),
+    }
+}
+
+/// The first line where `a` and `b` differ, for failure messages.
+fn first_diff(a: &str, b: &str) -> String {
+    let (al, bl): (Vec<_>, Vec<_>) = (a.lines().collect(), b.lines().collect());
+    for i in 0..al.len().max(bl.len()) {
+        let (x, y) = (al.get(i), bl.get(i));
+        if x != y {
+            return format!("line {}: got {:?}, expected {:?}", i + 1, x, y);
+        }
+    }
+    "line endings differ".to_string()
+}
+
+#[test]
+fn spec_examples_format() {
+    let manifest = read_json("manifest.json");
+    let unparsed = read_json("known-defects.json");
+    let defects = read_json("fmt-defects.json");
+    let mut failures = Vec::new();
+    let mut fixed = Vec::new();
+    for key in defects.keys() {
+        if !manifest.contains_key(key) {
+            failures.push(format!("{key}: in fmt-defects.json but not in manifest"));
+        }
+    }
+    for (n, info) in &manifest {
+        let entry = info.get("entry").and_then(Value::as_str).unwrap_or("");
+        let text = std::fs::read_to_string(dir().join(format!("{n}.agl"))).expect("example file");
+        let r = root(entry);
+        let listed = defects.contains_key(n);
+        let out = match format_parsed(&text, &parse_root(&text, r), r) {
+            Ok(out) => out,
+            Err(FmtError::Syntax(_)) => {
+                if !unparsed.contains_key(n) || !listed {
+                    failures.push(format!(
+                        "{n}: not formatted (syntax errors); list it in both defect files"
+                    ));
+                }
+                continue;
+            }
+            Err(FmtError::Internal(m)) => {
+                failures.push(format!("{n}: internal error: {m}"));
+                continue;
+            }
+        };
+        match format_parsed(&out, &parse_root(&out, r), r) {
+            Ok(again) if again == out => {}
+            Ok(again) => {
+                failures.push(format!("{n}: not idempotent, {}", first_diff(&again, &out)))
+            }
+            Err(e) => failures.push(format!("{n}: formatting the output: {e:?}")),
+        }
+        match (out == text, listed) {
+            (true, false) => fixed.push(n.clone()),
+            (false, true) => {}
+            (true, true) => failures.push(format!(
+                "{n}: is a fixed point but is listed in fmt-defects.json; remove it"
+            )),
+            (false, false) => failures.push(format!(
+                "{n}: not a fixed point, {}",
+                first_diff(&out, &text)
+            )),
+        }
+    }
+    eprintln!("spec examples that are fixed points: {}", fixed.join(" "));
+    assert!(
+        failures.is_empty(),
+        "{} spec example fmt failure(s):\n{}",
         failures.len(),
         failures.join("\n")
     );

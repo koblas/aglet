@@ -1,7 +1,7 @@
 //! Parser unit tests: the depth limit, fuel, and the recogniser agreeing
 //! with the type parser.
 
-use super::region::MAX_DEPTH;
+pub(crate) use super::region::MAX_DEPTH;
 use crate::syntax_kind::SyntaxKind;
 use crate::tree::{Child, WalkEvent};
 use crate::{Parsed, parse_file, parse_stmts};
@@ -11,7 +11,7 @@ fn codes(p: &Parsed) -> Vec<&'static str> {
 }
 
 /// Runs `f` on a thread with a 2 MB stack, as the note requires.
-fn small_stack(f: impl FnOnce() + Send + 'static) {
+pub(crate) fn small_stack(f: impl FnOnce() + Send + 'static) {
     std::thread::Builder::new()
         .stack_size(2 * 1024 * 1024)
         .spawn(f)
@@ -21,7 +21,7 @@ fn small_stack(f: impl FnOnce() + Send + 'static) {
 }
 
 /// Each production nested `n` levels deep, as statements.
-fn nests(n: usize) -> Vec<(&'static str, String)> {
+pub(crate) fn nests(n: usize) -> Vec<(&'static str, String)> {
     let r = |s: &str| s.repeat(n);
     vec![
         ("parens", format!("let x = {}1{}", r("("), r(")"))),

@@ -6,7 +6,14 @@ fn price(first_quantity: Int, second_quantity: Int, unit_price: Int) -> Int {
     second_quantity * unit_price +
     shipping_cost_for_the_region +
     handling_fee_for_this_order
-  total
+  // An operand that ends in a forced break: its body indents with the
+  // broken chain.
+  let more = match total {
+      0 => 1,
+      _ => total,
+    } +
+    1
+  more
 }
 
 fn ready() -> Bool {
