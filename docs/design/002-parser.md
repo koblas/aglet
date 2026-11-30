@@ -1,6 +1,6 @@
 # 002: Parser
 
-**Implements:** DOC-SPEC 1 (newline rule), 2 (grammar), and the syntax-level rows of 7 and 14 (foreign idioms). **Pitfalls:** IMP-2 to IMP-6. **Status:** reviewed (round 1). Ready to build.
+**Implements:** DOC-SPEC 1 (newline rule), 2 (grammar), and the syntax-level rows of 7 and 14 (foreign idioms). **Pitfalls:** IMP-2 to IMP-6. **Status:** reviewed (two rounds). Ready to build.
 
 ## Scope
 
@@ -34,7 +34,9 @@ These are left to later slices:
   - Rule: a trivia token goes into the deepest node that contains both its nearest significant neighbours. It goes into `File` when it lies before the first or after the last significant token.
   - A node's span runs from its first significant token to its last, so leading comments never widen a diagnostic span.
   - The formatter slice may change this rule without touching the parser.
-- **Depth limit.** The parser counts its own nesting depth. Past 256 levels it reports **E0059** once, wraps the rest of the input in `Error`, and stops. Left-nested chains (`a+a+a…`, `f()()()…`) do not count toward the limit, because `precede` builds them without recursion and the tree is flat.
+- **Depth limit.** One shared depth counter goes up in `with_region` and in every expression, type and pattern entry. Past 256 it reports **E0059** once, wraps the rest of the input in `Error`, and stops; the stop also suppresses the end-of-input E0051 pass, so `((((…` gives exactly one diagnostic.
+  - Left-nested chains (`a+a+a…`, `f()()()…`) are built by `precede` without recursion and do not count.
+  - A test nests 255 levels of each production inside a thread with a 2 MB stack, in a debug build.
 
 ### Token cursor and newline significance (§1, IMP-3)
 
@@ -43,13 +45,12 @@ These are left to later slices:
 | Region | Mode |
 | --- | --- |
 | `( )`, `[ ]`, type arguments and type parameters `< >`, text interpolation `{ }` | Insensitive |
-| `RecordDef { }`, match body `{ }` (arms are comma-separated) | Insensitive |
 | FnDecl or Lambda header, from `fn` to the body's `{` | Insensitive |
-| Block, item bodies of `impl` and `interface`, `File` | Sensitive |
+| Block, `RecordDef { }`, match body `{ }`, item bodies of `impl` and `interface`, `File` | Sensitive (as §1 says: only brackets, `< >` and the `fn` header are insensitive) |
 
 **The header region closes in two ways:**
 - at the body's `{`;
-- at a line that starts with an item or statement keyword (`fn type pub impl interface test bench let var for while return`), which also gives E0050 "expected a body".
+- at a line that starts with an item or statement keyword (`fn type pub impl interface test integration bench foreign law module import let var for while return`), which also gives E0050 "expected a body".
 
 It applies only where a body follows: FnDecl and Lambda. FnSig, ForeignDecl and FnType have no body, so they follow the ordinary rules (gap 1).
 
@@ -57,31 +58,35 @@ It applies only where a body follows: FnDecl and Lambda. FnSig, ForeignDecl and 
 - **The last significant token continues the line** when it is one of these: a binary operator *acting as one* (`+ - * / % == != < <= > >= && ||`), `|`, `=`, `,`, `:`, `->`, `=>`, `..`, `..=`, or an opening bracket. The parser tags each token it bumps with its role, so the cursor knows which kind of `<`, `>` or `|` it saw. A `>` that closes type arguments does not continue the line. Neither does `?`, `!` or `.` (gap 7).
 - **The next significant token continues the line** when it is `.`, `|` or `else`.
 
-**Runs of newlines collapse into one end.** Comments between the lines are trivia.
+**Runs of newlines collapse into one end.** Comments between the lines are trivia. A `///` between a line and its continuation is skipped when the cursor looks for the next significant token. **A newline directly before the current region's closer is not significant** (gap 11), so `{` NL `a: Int,` NL `}` and a newline before a match's `}` both work.
 
 **The cursor resolves its position once per `bump` or region change, and caches it**, so blank and comment lines are skipped once rather than on every look.
 
-**Fuel.** The cursor's step budget is four times the token count. When it runs out, `current()` returns `Eof` and one internal diagnostic. Code can then hang neither the cursor nor recovery.
+**Fuel.** The cursor counts *stuck* steps: looks (`current`, `nth`) since the last `bump`. Every `bump` resets the count. At 1,000 stuck steps, `current()` returns `Eof` with one internal diagnostic, so no bug can hang the parser. A test parses a long valid file and asserts that the budget never trips.
 
 ### Ambiguities, settled without backtracking
 
 The parser never rewinds events. Where a lookahead is needed, a **pure recogniser** answers it: a function over the token slice that returns where a type ends, or nothing. It is memoised by start index and depth-limited, so the total work stays linear in the number of tokens.
 
+- Only results that do not depend on depth are memoised; a failure caused by the depth limit is not stored.
+- The recogniser and the type parser implement one grammar twice, so a test asserts that they agree on every type in the spec corpus and the conformance suite.
+- "The next token" always means the cursor's next significant token under the outer region's mode. So in a Sensitive region, `a<B>` NL `(c)` is not a call.
+
 | Point | Rule |
 | --- | --- |
 | `<` after a path in an expression (IMP-2) | Run the recogniser for `TypeArgs` at the `<`. Type arguments only when it succeeds and the next token is `(`; otherwise a comparison. `a<B>(c)` is a call. `a<b>(c)` is `(a < b) > (c)`, so E0052. In `a<b<c<…`, memoisation keeps a long run without `>` linear |
-| `type X = …` | `{` gives a record; `new` a newtype; a leading `|` a sum. Then `Upper` followed by `(` or `|` gives a sum: `type Q = Priced(total: Money) \| OutOfStock` is valid, and a union is never a type declaration. If the recogniser finds a `Type` followed by `in`, `len` or `matching`, it is a refinement. A lone `Upper` or other `Type` gives E0056, with a review fix adding a leading `|` |
+| `type X = …` | `{` gives a record; `new` a newtype; a leading `|` a sum. Then `Upper` followed by `|`, or by `( … )` and then `|`, gives a sum: `type Q = Priced(total: Money) \| OutOfStock` is valid, and a union is never a type declaration. A single variant without its leading `|` (`type Q = Priced(total: Money)`) is E0056, with the fix that adds `|` (§2: a one-variant sum is written `| Variant`). If the recogniser finds a `Type` followed by `in`, `len` or `matching`, it is a refinement. A lone `Upper` or other `Type` gives E0056, with a review fix adding a leading `|` |
 | `impl … {` | Parse a `Type`; if `for` follows, that was the interface |
 | Assignment | An expression followed by `=` is an `AssignStmt`. The target must be a Place, which is `(lower \| self) {. lower}` (gap 5). Any other target is E0057 |
 | Constructor sub-patterns | A generic `SubPatList` of `FieldPat` or `Pattern`. Slice 004 decides the arity |
 | Labeled arguments | An argument starting `lower :` is labeled |
 | `assert e, "text"` (IMP-5) | The statement parser consumes the `,` and a TextLit |
-| Match arms (IMP-4) | Every arm ends with `,`, the last before `}` included. A missing comma is E0053 with a safe fix. An arm body is an `Expr`, a `Block` or a `Jump` |
+| Match arms (IMP-4) | Every arm ends with `,`, the last before `}` included. The match body is Sensitive, so a significant newline after an arm with no `,` is E0053 with a safe fix. `0 => a` NL `-1 => b,` is E0053, not `a - 1`. An arm body is an `Expr`, a `Block` or a `Jump` |
 | Ranges (IMP-6) | In refinements, bounds are optional. In `for` headers and patterns, both are required (E0058). A range anywhere else, such as `let r = 0..10`, is E0050 ("ranges are not values", §7) |
 | `expect` and `forall` | Parsed anywhere. Outside `test` and `law` blocks they are E0055 |
 | `a < b < c` | E0052, with review fixes. `(a < b) == c` is valid |
 | Prefixes | One prefix operator at most (§2 `Unary`). `- -x` and `!!x` are E0050. `a - -b` is valid (L-6) |
-| Trailing commas | Accepted in **every** comma-separated list (gap 6) |
+| Trailing commas | Accepted in **every** comma-separated list (gap 6), except a parenthesised form with one element: `(x,)`, `(a,) =>`, `fn((a,))` and `(Int,)` are E0050, because tuples have two or more elements and `(x)` is already one spelling |
 
 ### Recovery
 
@@ -90,15 +95,17 @@ The parser never rewinds events. Where a lookahead is needed, a **pure recognise
 - **Progress.** Every list loop records the cursor position. If an iteration consumed nothing, it moves one token into an `Error` node. So `fn f() { let x = fn }` cannot spin.
 - **One diagnostic per root cause.** After a syntax diagnostic, further ones are held back until the parser consumes a token successfully in a new statement or item.
 - **Unclosed brackets.** At end of input, every region still open reports one E0051 at its opener, and E0050 is not also reported there. Mid-block, as in `g(a` then `let b = 1`, the statement keyword ends the inner region with one E0051.
-- **Lexer error tokens fill a slot.** They are never dropped:
-  - In an operand position, a lexer `Error` token completes the operand as an `ErrorExpr`. `let c = 'a'` gets only the lexer's E0007.
-  - In an operator position, it acts as a binary operator. `x += 1` gets only E0022.
-  - Elsewhere, it goes into the nearest `Error` node.
-  - None of these adds a parser diagnostic.
+- **Lexer error tokens fill a slot.** They are never dropped, and none of these adds a parser diagnostic:
+  - **Operand position.** If an operand starts after the token on the same line, the token acts as a **prefix**, and the operand is parsed after an optional `mut` or `take`: `let p = &x` and `f(&mut x)` give only E0037. Otherwise it completes the operand as an `ErrorExpr`: `let c = 'a'` gives only E0007.
+  - **Operator position.** If an operand starts after it on the same line, it acts as a **binary** operator: `x += 1` gives only E0022. Otherwise it acts as a **postfix**: `x++` NL `y = 1` gives only E0022.
+  - **Newlines.** An error token is never in the continuation set, so it never joins two lines.
+  - **Elsewhere**, it goes into the nearest `Error` node.
 
 ### Foreign idioms (§14)
 
 An idiom code is chosen **only on the error path**. When the parser is about to report E0050, `idiom_at(cursor) -> Option<Code>` looks at the offending tokens. If they match, it reports that code instead.
+
+`idiom_at` runs only when the diagnostic will actually be emitted (not while diagnostics are held back), and it scans at most 64 tokens ahead, so a long line full of errors stays linear.
 
 This keeps the success path free of special cases, and words like `case`, `catch`, `from`, `try` and `switch` remain valid names. For example, `for (k, v) in m`, `catch(x)` and `fn f(case: Int)` all parse, and each gets an accepting case.
 
@@ -172,6 +179,9 @@ Each item becomes a `P-` row in `docs/decisions.md` when it is built. Items mark
 8. **Doc comments on members.** §2 attaches `DocLine` only to Items, but impl and interface members are FnDecl, ConstDecl and FnSig, which deserve documentation. They accept `///` too. Before `test` or `bench`, a `///` is E0060.
 9. **defect: `Literal` is undefined.** The `Pattern` production uses it without defining it. Following the §7 table, it is defined as `["-"] IntLit | TextLit (no interpolation) | true | false`. Float, Duration and `()` patterns are E0050.
 10. **The final expression of a block** is recorded as a statement. The checker decides whether it is the block's value (§7).
+11. **A newline before a closing `}`.** §1 says a newline ends a statement, but before a region's closer there is nothing left to end. Treating it as insignificant lets record types and match bodies stay Sensitive, as §1 requires, while ending their last line naturally.
+12. **E0059's limit of 256** is this implementation's choice. §9's StackOverflow trap is for user programs, not the compiler. The limit is far above hand-written code, and low enough that a 2 MB stack in a debug build cannot overflow.
+13. **E0060 (doc comment with nothing to document)** follows from gap 8. A `///` must attach to something, and a `//` is the one spelling for a comment that does not.
 
 ## Conformance plan
 
@@ -183,13 +193,23 @@ Each item becomes a `P-` row in `docs/decisions.md` when it is built. Items mark
 | 013–020 | accept | Statements: let, var, assignment (including to `self.n`), both `for` forms, while, while-let, return, assert, expect and forall inside a test and inside a law |
 | 021–031 | accept | Precedence; postfix chains; `?` at the end of a line; labeled, `mut` and `take` arguments; a lambda with a tuple parameter; else-if; every match-arm kind; text interpolation; list, tuple and unit; `a<B>(c)`; `(a < b) == c` |
 | 032 | accept | Continuation: a trailing binary operator, a leading `.`, `\|` or `else`, parentheses, a `fn` header over several lines, a FnSig followed by a law, a ForeignDecl followed by `fn` |
-| 033 | accept | Comments everywhere, and docs on impl members |
+| 033 | accept | Comments everywhere; docs on impl members; a `///` before a variant's continuation `\|` |
 | 034 | accept | Idiom words as ordinary names: `for (k, v) in m`, `catch(x)`, `fn f(case: Int)`, `from`, `try`, `switch` as names |
 | 035 | accept | Trailing commas in every list kind; `Int in 0..` |
 | 101–111 | reject | E0050–E0060, one case each, each expecting exactly one diagnostic: `a<b>(c)`, `- -x`, `-` then `+ 2` on the next line, top-level `let`, `let r = 0..10`, `Foo(.., a)`, a Float pattern, deep nesting (E0059), and `///` before `test` |
 | 112–131 | reject | One case per parser-level foreign idiom in the table |
-| 132–134 | reject | Lexer error tokens fill their slot (`let c = 'a'`, `x += 1`): only the lexer's diagnostic. An unclosed `(` mid-block: one E0051. An unclosed `(` at end of input: one E0051 |
+| 132–138 | reject | Lexer error tokens fill their slot, so only the lexer's diagnostic appears: `let c = 'a'`, `x += 1`, `let p = &x`, `f(&mut x)`, `x++` NL `y = 1`. An unclosed `(` mid-block: one E0051. An unclosed `(` at end of input: one E0051 |
+| 139–143 | reject | `0 => a` NL `-1 => b,` (E0053); `type Q = Priced(total: Money)` (E0056); `(x,)` (E0050); `fn f()` NL `foreign fn g() -> Int = "x"` (one E0050); `((((…` 300 deep (exactly one E0059) |
 
 **Spec corpus.** `.claude/scripts/spec-examples.py` reads the cached export (`agl-spec`) and writes each AGL code block to `conformance/spec-examples/NNN.agl`. It records the block's section and entry point (`file`, `items` or `stmts`) in `manifest.json`. Known defects go in `known-defects.json` with the gap number that explains each.
 
-The cargo test reads only the checked-in directory, so CI never depends on `~/.cache`. A spec revision is picked up by re-running the script and reviewing the diff.
+The cargo test reads only the checked-in directory, so CI never depends on `~/.cache`. It fails when an entry in `known-defects.json` starts parsing, so the list cannot go stale. A spec revision is picked up by re-running the script and reviewing the diff.
+
+## Review
+
+- spec-reviewer (design, cee3903): fix-then-ship. 13 MAJOR, 1 MINOR. All resolved in 2b55dc8: five spec defects recorded as gaps 1, 5, 6 and 9.
+- rust-reviewer (design, cee3903): fix-then-ship. 1 BLOCKER (recursive tree, no depth limit) and 6 more. All resolved in 2b55dc8.
+- rust-reviewer (design, 2b55dc8): fix-then-ship. All round-1 findings resolved. New: fuel definition, the E0059 cascade, stack size, recogniser drift, idiom scan cost, `///` in continuations, and stale known defects. All resolved in this revision.
+- spec-reviewer (design, 2b55dc8): fix-then-ship. Round 1 resolved apart from three partials. New: prefix and postfix roles for error tokens, match and record braces kept Sensitive per §1, no one-element tuples, the region-close keyword list, single-variant E0056, and gaps for E0059/E0060. All resolved in this revision.
+
+No third design round: the round-2 changes are local rules and test additions, and the structure is unchanged (agl-slice step 3). The code review at the end of the build will check them.
