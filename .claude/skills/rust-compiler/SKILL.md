@@ -29,6 +29,7 @@ The dependency rule is that the arrows point toward syntax:
   - Severity is `error` or `note`. There are no warnings, and there is no way to silence a diagnostic.
   - A `safe` fix removes its diagnostic and cannot change the meaning of code that already compiled. A fix that guesses intent is `review`.
   - Output is sorted with `diag::sort`, so it is identical on every run.
+- **No recursion over the tree.** The syntax tree is a flat arena (`tree.rs`). Every consumer (dumper, formatter, checker, interpreter) walks it with an explicit stack, because input such as `a+a+a…` builds chains deep enough to overflow a recursive walk. The parser's own recursion is bounded by its depth limit (E0059).
 - **Spans are byte ranges** (`Span`). Convert them to 1-based line and scalar-column positions only at output, through `SourceFile::line_col`.
 - **Lossless.** Every source byte belongs to some token or node, comments included, except spaces, tabs and CRs between tokens (tabs and CRs are reported as E0001). This lets the formatter and the fixes reproduce the file. The conformance harness checks it on every lex input; give every later stage an equivalent check.
 
