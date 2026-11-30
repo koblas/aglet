@@ -37,18 +37,31 @@
   env.CARGO_HOME = config.env.DEVENV_STATE + "/cargo";
 
   # https://devenv.sh/scripts/
+  #
+  # Each script works on the checkout it is run from. $DEVENV_ROOT is the
+  # checkout the environment was loaded from, which in a git worktree is
+  # usually the main one, so the scripts find the root from the current
+  # directory instead and fall back to $DEVENV_ROOT outside an aglet checkout.
+  scripts.aglet-root.exec = ''
+    root=$(git rev-parse --show-toplevel 2>/dev/null)
+    if [ -n "$root" ] && [ -f "$root/devenv.nix" ] && [ -f "$root/mkdocs.yml" ]; then
+      echo "$root"
+    else
+      echo "$DEVENV_ROOT"
+    fi
+  '';
   scripts.agl.exec = ''
-    cargo run --quiet --manifest-path "$DEVENV_ROOT/Cargo.toml" --bin agl -- "$@"
+    cargo run --quiet --manifest-path "$(aglet-root)/Cargo.toml" --bin agl -- "$@"
   '';
 
   # The documentation site (mkdocs.yml, docs/). `docs` builds it to out/site
   # and fails on broken links, as .github/workflows/docs.yml does; keep the
   # version in step with that workflow.
   scripts.docs.exec = ''
-    cd "$DEVENV_ROOT" && uvx zensical==0.0.70 build --strict --clean "$@"
+    cd "$(aglet-root)" && uvx zensical==0.0.70 build --strict --clean "$@"
   '';
   scripts.docs-serve.exec = ''
-    cd "$DEVENV_ROOT" && uvx zensical==0.0.70 serve "$@"
+    cd "$(aglet-root)" && uvx zensical==0.0.70 serve "$@"
   '';
 
   enterShell = ''
