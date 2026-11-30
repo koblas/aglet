@@ -1,0 +1,49 @@
+// Origin: Rust by Example, "Higher Order Functions" (Functions)
+//   https://doc.rust-lang.org/rust-by-example/fn/hof.html
+// Intent: The same sum (every number whose square is odd and under 1000) written first
+//   imperatively with a loop and a break, then functionally with an unbounded
+//   iterator, take_while, filter and sum.
+// Adaptation: The unbounded range `0..` is `Seq.count_from(0)`; `take_while` is
+//   `keep_while` and `sum` is a `fold` (DOC-SPEC 13). Every function given to a `Seq`
+//   is pure.
+
+module hof
+
+fn is_odd(n: Int) -> Bool {
+  n % 2 == 1
+}
+
+fn imperative(upper: Int) -> Int {
+  var acc = 0
+  var n = 0
+  while true {
+    let n_squared = n * n
+    if n_squared >= upper {
+      break
+    } else if is_odd(n_squared) {
+      acc = acc + n
+    }
+    n = n + 1
+  }
+  acc
+}
+
+fn functional(upper: Int) -> Int {
+  Seq.count_from(0)
+    .keep_while(fn(n) { n * n < upper })
+    .filter(fn(n) { is_odd(n * n) })
+    .fold(0, fn(sum, n) { sum + n })
+}
+
+test "both styles agree" {
+  expect imperative(1000) == 256
+  expect functional(1000) == imperative(1000)
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+  console.print("Find the sum of all the numbers with odd squares under 1000")?
+  let upper = 1000
+  console.print("imperative style: {imperative(upper)}")?
+  console.print("functional style: {functional(upper)}")
+}

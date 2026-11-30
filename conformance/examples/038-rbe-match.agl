@@ -1,0 +1,42 @@
+// Origin: Rust by Example, "match" (Flow of Control)
+//   https://doc.rust-lang.org/rust-by-example/flow_control/match.html
+// Intent: Pattern matching on a value: a literal, several values in one arm, an
+//   inclusive range, a catch-all; and `match` used as an expression.
+// Adaptation: Patterns cannot be joined with `|`, so each prime gets its own arm.
+//   Ranges (`13..=19`) and `_` work as in Rust.
+
+module match_example
+
+fn describe(number: Int) -> Text {
+  match number {
+    1 => "One!",
+    2 => "This is a prime",
+    3 => "This is a prime",
+    5 => "This is a prime",
+    7 => "This is a prime",
+    11 => "This is a prime",
+    13..=19 => "A teen",
+    _ => "Ain't special",
+  }
+}
+
+test describe {
+  expect describe(1) == "One!"
+  expect describe(7) == "This is a prime"
+  expect describe(13) == "A teen"
+  expect describe(20) == "Ain't special"
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+  let number = 13
+  console.print("Tell me about {number}")?
+  console.print(describe(number))?
+
+  let boolean = true
+  let binary = match boolean {
+    false => 0,
+    true => 1,
+  }
+  console.print("{boolean} -> {binary}")
+}

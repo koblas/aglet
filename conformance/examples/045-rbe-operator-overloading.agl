@@ -1,0 +1,43 @@
+// Origin: Rust by Example, "Operator Overloading" (Traits)
+//   https://doc.rust-lang.org/rust-by-example/trait/ops.html
+// Intent: Operators are sugar for trait methods, so implementing `ops::Add` for a type
+//   makes `a + b` work on it.
+// Adaptation: The operator interfaces are `Add`, `Sub` and `Mul`, with
+//   `fn add(self, other: Self) -> Self` (DOC-SPEC 6). Both operands have one type, so
+//   Rust's `Foo + Bar = FooBar` cannot be written; the example adds 2-D vectors
+//   instead. Operator methods must be pure and carry laws the test runner checks.
+
+module operator_overloading
+
+type Vec2 = { x: Int, y: Int }
+
+impl Add for Vec2 {
+  fn add(self, other: Vec2) -> Vec2 {
+    Vec2(x: self.x + other.x, y: self.y + other.y)
+  }
+}
+
+impl Sub for Vec2 {
+  fn sub(self, other: Vec2) -> Vec2 {
+    Vec2(x: self.x - other.x, y: self.y - other.y)
+  }
+}
+
+impl Show for Vec2 {
+  fn show(self) -> Text { "Vec2({self.x}, {self.y})" }
+}
+
+test "vector arithmetic" {
+  let a = Vec2(x: 1, y: 2)
+  let b = Vec2(x: 2, y: 3)
+  expect a + b == Vec2(x: 3, y: 5)
+  expect a + b - b == a
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+  let a = Vec2(x: 1, y: 2)
+  let b = Vec2(x: 2, y: 3)
+  console.print("a + b = {a + b}")?
+  console.print("b - a = {b - a}")
+}

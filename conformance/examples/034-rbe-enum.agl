@@ -1,0 +1,53 @@
+// Origin: Rust by Example, "Enums" (Custom Types)
+//   https://doc.rust-lang.org/rust-by-example/custom_types/enum.html
+// Intent: An enum whose variants are unit-like, tuple-like or struct-like, inspected
+//   with an exhaustive match; plus a method on an enum that matches on `self`.
+// Adaptation: A sum type's variants carry labeled fields. A single field is passed
+//   positionally (`Paste("my text")`), several are labeled (`Click(x: 20, y: 80)`).
+//   There is no `char`, so the key is `Text`. Rust's type alias for the long enum name
+//   is dropped (no aliases in 0.1), and its `Add`/`Subtract` variants are renamed
+//   because `Add` is a prelude interface.
+
+module enums
+
+type WebEvent =
+  | PageLoad
+  | PageUnload
+  | KeyPress(key: Text)
+  | Paste(content: Text)
+  | Click(x: Int, y: Int)
+
+fn inspect(console: Console, event: WebEvent) -> Result<(), Cancelled> {
+  match event {
+    PageLoad => console.print("page loaded"),
+    PageUnload => console.print("page unloaded"),
+    KeyPress(c) => console.print("pressed '{c}'."),
+    Paste(s) => console.print("pasted \"{s}\"."),
+    Click(x, y) => console.print("clicked at x={x}, y={y}."),
+  }
+}
+
+type Operation = | Plus | Minus
+
+impl Operation {
+  fn run(self, x: Int; y: Int) -> Int {
+    match self {
+      Plus => x + y,
+      Minus => x - y,
+    }
+  }
+}
+
+test "operation run" {
+  expect Plus.run(2, y: 3) == 5
+  expect Minus.run(2, y: 3) == -1
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+  inspect(console, KeyPress("x"))?
+  inspect(console, Paste("my text"))?
+  inspect(console, Click(x: 20, y: 80))?
+  inspect(console, PageLoad)?
+  inspect(console, PageUnload)
+}

@@ -1,0 +1,36 @@
+// Origin: Go by Example, "Sorting by Functions"
+//   https://gobyexample.com/sorting-by-functions
+// Intent: Sort a collection by something other than its natural order: strings by
+//   length, and structs by a field.
+// Adaptation: `sort_by` takes a pure key function (DOC-SPEC 13) and returns a new list
+//   rather than sorting in place. The keys here are distinct, so the result does not
+//   depend on whether `sort_by` is stable, which DOC-SPEC 13 says only of `sort`.
+
+module sorting_by_functions
+
+import std.text
+
+type Person = { name: Text, age: Int }
+
+fn by_length(fruits: List<Text>) -> List<Text> {
+  fruits.sort_by(fn(fruit) { fruit.len() })
+}
+
+test by_length {
+  expect by_length(["peach", "banana", "kiwi"]) == ["kiwi", "peach", "banana"]
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+  let fruits = by_length(["peach", "banana", "kiwi"])
+  console.print("[{text.join(fruits, separator: " ")}]")?
+
+  let people = [
+    Person(name: "Jax", age: 37),
+    Person(name: "TJ", age: 25),
+    Person(name: "Alex", age: 72),
+  ]
+  let sorted = people.sort_by(fn(p) { p.age })
+  let shown = sorted.map(fn(p) { "\{{p.name} {p.age}\}" })
+  console.print("[{text.join(shown, separator: " ")}]")
+}

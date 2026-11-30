@@ -1,0 +1,46 @@
+// Origin: Go by Example, "Methods"
+//   https://gobyexample.com/methods
+// Intent: Methods on a struct type, with value and pointer receivers, called the
+//   same way on a value and on a pointer.
+// Adaptation: Methods live in an `impl` block. A read receiver is `self`; Go's
+//   pointer receiver becomes `mut self`, used here by `scale`. There are no
+//   pointers, so the second round of calls is made on a copy.
+
+module methods
+
+type Rect = { width: Int, height: Int }
+
+impl Rect {
+  fn area(self) -> Int {
+    self.width * self.height
+  }
+
+  fn perim(self) -> Int {
+    2 * self.width + 2 * self.height
+  }
+
+  fn scale(mut self, factor: Int) {
+    self.width = self.width * factor
+    self.height = self.height * factor
+  }
+}
+
+test "rect methods" {
+  let r = Rect(width: 10, height: 5)
+  expect r.area() == 50
+  expect r.perim() == 30
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+  let r = Rect(width: 10, height: 5)
+  console.print("area:  {r.area()}")?
+  console.print("perim: {r.perim()}")?
+
+  var rp = r
+  console.print("area:  {rp.area()}")?
+  console.print("perim: {rp.perim()}")?
+
+  rp.scale(2)
+  console.print("scaled area: {rp.area()}, original area: {r.area()}")
+}

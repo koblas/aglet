@@ -1,0 +1,51 @@
+// Origin: Go by Example, "Generics"
+//   https://gobyexample.com/generics
+// Intent: A generic function with a `comparable` constraint (find a value's index),
+//   and a generic container type with methods (a linked list with Push and
+//   AllElements).
+// Adaptation: `comparable` is the compiler-provided `Data` bound, which grants `==`.
+//   The container is a generic record over a `List`, with methods in `impl<T>`.
+//   A missing value is `None`, not -1.
+
+module generics
+
+import std.text
+
+fn index_of<T: Data>(items: List<T>, value: T) -> Option<Natural> {
+  items.enumerate()
+    .find(fn((_, item)) { item == value })
+    .map(fn((i, _)) { i })
+}
+
+test index_of {
+  expect index_of(["foo", "bar", "zoo"], "zoo") == Some(2)
+  expect index_of([1, 2], 3) == None
+}
+
+type Stack<T> = { items: List<T> }
+
+impl<T> Stack<T> {
+  fn push(mut self, value: T) {
+    self.items.push(value)
+  }
+
+  fn all_elements(self) -> List<T> {
+    self.items
+  }
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+  let s = ["foo", "bar", "zoo"]
+  match index_of(s, "zoo") {
+    Some(i) => console.print("index of zoo: {i}")?,
+    None => console.print("zoo not found")?,
+  }
+
+  var stack: Stack<Int> = Stack(items: [])
+  stack.push(10)
+  stack.push(13)
+  stack.push(23)
+  let shown = text.join(stack.all_elements().map(fn(n) { "{n}" }), separator: " ")
+  console.print("list: [{shown}]")
+}

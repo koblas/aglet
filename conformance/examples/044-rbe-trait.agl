@@ -1,0 +1,66 @@
+// Origin: Rust by Example, "Traits"
+//   https://doc.rust-lang.org/rust-by-example/trait.html
+// Intent: A trait declares methods, including a constructor returning `Self` and a
+//   default method; a type implements it and overrides the default; an inherent
+//   method mutates the value (shearing the sheep changes its noise).
+// Adaptation: An interface declares signatures only; there are no default methods,
+//   so `talk` is written in the `impl`. Printing goes through a Console parameter.
+//   `new` is reserved, so the constructor is `named`; `&'static str` is `Text`.
+
+module traits
+
+interface Animal {
+  fn named(name: Text) -> Self
+  fn name(self) -> Text
+  fn noise(self) -> Text
+  fn talk(self, console: Console) -> Result<(), Cancelled>
+}
+
+type Sheep = { naked: Bool, name: Text }
+
+impl Sheep {
+  fn is_naked(self) -> Bool {
+    self.naked
+  }
+
+  fn shear(mut self, console: Console) -> Result<(), Cancelled> {
+    if self.is_naked() {
+      console.print("{self.name} is already naked...")
+    } else {
+      self.naked = true
+      console.print("{self.name} gets a haircut!")
+    }
+  }
+}
+
+impl Animal for Sheep {
+  fn named(name: Text) -> Sheep {
+    Sheep(naked: false, name: name)
+  }
+
+  fn name(self) -> Text {
+    self.name
+  }
+
+  fn noise(self) -> Text {
+    if self.is_naked() { "baaaaah?" } else { "baaaaah!" }
+  }
+
+  fn talk(self, console: Console) -> Result<(), Cancelled> {
+    console.print("{self.name} pauses briefly... {self.noise()}")
+  }
+}
+
+test "shearing changes the noise" {
+  let dolly = Sheep.named("Dolly")
+  expect dolly.noise() == "baaaaah!"
+  expect Sheep(naked: true, name: "Dolly").noise() == "baaaaah?"
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+  var dolly = Sheep.named("Dolly")
+  dolly.talk(console)?
+  dolly.shear(console)?
+  dolly.talk(console)
+}

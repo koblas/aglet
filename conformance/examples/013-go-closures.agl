@@ -1,0 +1,44 @@
+// Origin: Go by Example, "Closures"
+//   https://gobyexample.com/closures
+// Intent: Anonymous functions that close over variables: `intSeq` returns a function
+//   that bumps a captured counter on each call, and a second generator starts again
+//   from one.
+// Adaptation: A closure captures by value and must not assign to what it captured
+//   (E0420), so a stateful counter closure cannot be written. The state moves into a
+//   `Seq` built by `Seq.unfold`; each traversal restarts, which gives the "new
+//   generator starts at 1" behaviour. A capturing closure is still shown by
+//   `adder`, which returns a function that remembers its argument.
+
+module closures
+
+fn int_seq() -> Seq<Int> {
+  Seq.unfold(0, fn(i) { Some((i + 1, i + 1)) })
+}
+
+test int_seq {
+  expect int_seq().limit(3).to_list() == [1, 2, 3]
+}
+
+fn adder(base: Int) -> fn(Int) -> Int {
+  fn(x) { base + x }
+}
+
+test adder {
+  let add_ten = adder(10)
+  expect add_ten(5) == 15
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+  let next_ints = int_seq()
+  for n in next_ints.limit(3) {
+    console.print("{n}")?
+  }
+  let new_ints = int_seq()
+  match new_ints.first() {
+    Some(n) => console.print("{n}")?,
+    None => console.print("empty")?,
+  }
+  let add_two = adder(2)
+  console.print("adder: {add_two(40)}")
+}

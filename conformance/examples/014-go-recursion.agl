@@ -1,0 +1,39 @@
+// Origin: Go by Example, "Recursion"
+//   https://gobyexample.com/recursion
+// Intent: A function that calls itself (factorial), and a recursive closure
+//   (Fibonacci) that must be declared before it can refer to itself.
+// Adaptation: Recursion is allowed (DOC-SPEC 5). A closure cannot name itself and
+//   cannot be generic, so the recursive Fibonacci is a named function.
+
+module recursion
+
+fn fact(n: Int) -> Int {
+  if n <= 0 {
+    1
+  } else {
+    n * fact(n - 1)
+  }
+}
+
+test fact {
+  expect fact(0) == 1
+  expect fact(7) == 5040
+}
+
+fn fib(n: Int) -> Int {
+  if n < 2 {
+    n
+  } else {
+    fib(n - 1) + fib(n - 2)
+  }
+}
+
+test fib {
+  expect fib(7) == 13
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+  console.print("{fact(7)}")?
+  console.print("{fib(7)}")
+}

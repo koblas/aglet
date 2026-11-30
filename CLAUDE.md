@@ -21,6 +21,7 @@ invoke `agl-slice`.
 | `rust-reviewer` agent (Sonnet) | Implementation quality: panics, recovery, boundaries, simplicity, tests |
 | `.claude/scripts/verify.sh` | The gate: fmt, clippy with `-D warnings`, tests. Prints `rc=` per step |
 | `docs/decisions.md` | Choices the spec left open, each pinned by a case. These are candidates for DOC-SPEC 16 |
+| `docs/open-items.md` | Index of every open item: spec rulings for the user, deferred work for a slice. `handoff` keeps it current |
 | `docs/design/` | One design note per slice that needs one |
 
 ## Hard rules

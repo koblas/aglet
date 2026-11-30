@@ -1,0 +1,46 @@
+// Origin: Rust by Example, "Display" (Formatted print)
+//   https://doc.rust-lang.org/rust-by-example/hello/print/print_display.html
+// Intent: A user type chooses how it prints by implementing `fmt::Display`, and can
+//   also be printed in a derived debug form; the two are compared side by side.
+// Adaptation: `Show` is the user-facing form and is what interpolation calls
+//   (DOC-SPEC 6). The debug form is compiler-provided for every `Data` type as
+//   `text.debug`, in literal syntax. Rust's tuple struct `MinMax(i64, i64)` becomes a
+//   record with named fields, since AGL has no tuple structs.
+
+module print_display
+
+import std.text
+
+type MinMax = { low: Int, high: Int }
+
+type Point2D = { x: Float, y: Float }
+
+impl Show for MinMax {
+  fn show(self) -> Text { "({self.low}, {self.high})" }
+}
+
+impl Show for Point2D {
+  fn show(self) -> Text { "x: {self.x}, y: {self.y}" }
+}
+
+test "show forms" {
+  expect MinMax(low: 0, high: 14).show() == "(0, 14)"
+  expect Point2D(x: 3.3, y: 7.2).show() == "x: 3.3, y: 7.2"
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+  let minmax = MinMax(low: 0, high: 14)
+  console.print("Compare structures:")?
+  console.print("Display: {minmax}")?
+  console.print("Debug: {text.debug(minmax)}")?
+
+  let big_range = MinMax(low: -300, high: 300)
+  let small_range = MinMax(low: -3, high: 3)
+  console.print("The big range is {big_range} and the small is {small_range}")?
+
+  let point = Point2D(x: 3.3, y: 7.2)
+  console.print("Compare points:")?
+  console.print("Display: {point}")?
+  console.print("Debug: {text.debug(point)}")
+}

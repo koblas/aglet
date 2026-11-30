@@ -1,0 +1,45 @@
+// Origin: Go by Example, "If/Else"
+//   https://gobyexample.com/if-else
+// Intent: Branching with if, else if and else; a condition may combine tests with
+//   && and ||; a statement can precede the condition; there is no ternary operator.
+// Adaptation: `if` is an expression, so the "if with a statement" form is a `let`
+//   before it, and a value-producing `if` replaces the missing ternary (E0026).
+
+module if_else
+
+fn digits(num: Int) -> Text {
+  if num < 0 {
+    "is negative"
+  } else if num < 10 {
+    "has 1 digit"
+  } else {
+    "has multiple digits"
+  }
+}
+
+test digits {
+  expect digits(-4) == "is negative"
+  expect digits(9) == "has 1 digit"
+  expect digits(10) == "has multiple digits"
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+
+  if 7 % 2 == 0 {
+    console.print("7 is even")?
+  } else {
+    console.print("7 is odd")?
+  }
+
+  if 8 % 4 == 0 {
+    console.print("8 is divisible by 4")?
+  }
+
+  if 8 % 2 == 0 || 7 % 2 == 0 {
+    console.print("either 8 or 7 are even")?
+  }
+
+  let num = 9
+  console.print("{num} {digits(num)}")
+}

@@ -1,0 +1,23 @@
+// Origin: Rust by Example, "while let" (Flow of Control)
+//   https://doc.rust-lang.org/rust-by-example/flow_control/while_let.html
+// Intent: `while let` loops as long as a value matches a pattern, replacing an
+//   awkward `loop` + `match` + `break`.
+// Adaptation: `while let` accepts only `Some` (DOC-SPEC 7, E0110), which is exactly
+//   this example. The loop variable is a `var` that the body reassigns.
+
+module while_let
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+  var optional: Option<Int> = Some(0)
+  while let Some(i) = optional {
+    if i > 9 {
+      console.print("Greater than 9, quit!")?
+      optional = None
+    } else {
+      console.print("`i` is `{i}`. Try again.")?
+      optional = Some(i + 1)
+    }
+  }
+  Ok(())
+}

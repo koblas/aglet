@@ -1,0 +1,43 @@
+// Origin: Go by Example, "Closing Channels"
+//   https://gobyexample.com/closing-channels
+// Intent: Closing a channel tells the receiver no more values will come: a worker
+//   receives jobs until the channel is closed, then signals done; a receive on a
+//   closed, empty channel reports that it is closed.
+// Adaptation: The worker loops with `while let Some(job) = queue.recv(io)?`, which
+//   ends when the channel is closed and drained (DOC-SPEC 7, 11). Joining the task
+//   replaces the `done` channel. The worker returns the jobs it saw instead of
+//   printing them, so the output order does not depend on the schedule.
+
+module closing_channels
+
+import std.task
+
+fn drain(io: Io, queue: task.Receiver<Int>) -> Result<List<Int>, Cancelled> {
+  var seen: List<Int> = []
+  while let Some(job) = queue.recv(io)? {
+    seen.push(job)
+  }
+  Ok(seen)
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), task.Closed | Cancelled> {
+  let console = io.console
+  let (jobs, queue) = task.channel<Int>(io, capacity: 5)
+  let received = io.group(fn(g) -> Result<List<Int>, task.Closed | Cancelled> {
+    let worker = g.spawn(fn(t) { drain(t, queue) })
+    for j in 1..=3 {
+      jobs.send(g.io, j)?
+      g.io.console.print("sent job {j}")?
+    }
+    jobs.close(g.io)
+    g.io.console.print("sent all jobs")?
+    worker.join()
+  })?
+  for j in received {
+    console.print("received job {j}")?
+  }
+  console.print("received all jobs")?
+  let more = queue.recv(io)?
+  console.print("received more jobs: {more.is_some()}")?
+  Ok(())
+}

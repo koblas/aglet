@@ -18,9 +18,11 @@ docs_dir: docs
 site_dir: out/site
 extra_css:
   - stylesheets/landing.css # the landing page only (docs/index.md)
+  - stylesheets/compare.css # language/compare/ pages only
 exclude_docs: |
   design/
   decisions.md
+  open-items.md
 
 theme:
   name: material
@@ -76,6 +78,11 @@ nav:
   - Language:
       - language/index.md
       - Deliberate omissions: language/omissions.md
+      - Compared with Go and Rust:
+          - language/compare/index.md
+          - Errors: language/compare/errors.md
+          - Concurrency: language/compare/concurrency.md
+          - Data and matching: language/compare/data.md
   - Toolchain:
       - toolchain/index.md
       - Diagnostics: toolchain/diagnostics.md

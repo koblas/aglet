@@ -1,0 +1,41 @@
+// Origin: Go by Example, "Custom Errors"
+//   https://gobyexample.com/custom-errors
+// Intent: A user-defined error type carrying data, and recovering that concrete type
+//   from a general error with errors.As.
+// Adaptation: An error type is an ordinary record. A function whose error set has
+//   several members returns a union (`ArgError | TooBig`), and `e is ArgError`
+//   recovers one member with its type (DOC-SPEC 4, 9), which is what errors.As does.
+
+module custom_errors
+
+type ArgError = { arg: Int, message: Text }
+
+type TooBig = | TooBig
+
+fn f(arg: Int) -> Result<Int, ArgError | TooBig> {
+  if arg == 42 {
+    Err(ArgError(arg: arg, message: "can't work with it"))
+  } else if arg > 1000 {
+    Err(TooBig)
+  } else {
+    Ok(arg + 3)
+  }
+}
+
+test f {
+  expect f(1) == Ok(4)
+  expect !f(2000).is_ok()
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+  match f(42) {
+    Ok(n) => console.print("{n}")?,
+    Err(e is ArgError) => {
+      console.print("{e.arg}")?
+      console.print(e.message)?
+    },
+    Err(_) => console.print("too big")?,
+  }
+  Ok(())
+}

@@ -1,0 +1,45 @@
+// Origin: Go by Example, "Structs"
+//   https://gobyexample.com/structs
+// Intent: Typed collections of fields: literals with and without field names, a
+//   constructor function, field access, changing a field through a pointer, and an
+//   anonymous struct.
+// Adaptation: A record is built with its type name and every field labeled; there
+//   are no omitted fields and no zero values. There are no pointers: a field is
+//   changed on a `var`. There are no anonymous record types, so the dog is a second
+//   named record. Printing uses a `Show` impl; `\{` and `\}` escape the braces.
+
+module structs
+
+type Person = { name: Text, age: Int }
+
+type Dog = { name: Text, is_good: Bool }
+
+impl Show for Person {
+  fn show(self) -> Text { "\{{self.name} {self.age}\}" }
+}
+
+fn new_person(name: Text) -> Person {
+  Person(name: name, age: 42)
+}
+
+test new_person {
+  expect new_person("Jon").age == 42
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+  console.print("{Person(name: "Bob", age: 20)}")?
+  console.print("{Person(name: "Alice", age: 30)}")?
+  console.print("{Person(name: "Fred", age: 0)}")?
+  console.print("{Person(name: "Ann", age: 40)}")?
+  console.print("{new_person("Jon")}")?
+
+  var sean = Person(name: "Sean", age: 50)
+  console.print(sean.name)?
+  console.print("{sean.age}")?
+  sean.age = 51
+  console.print("{sean.age}")?
+
+  let dog = Dog(name: "Rex", is_good: true)
+  console.print("\{{dog.name} {dog.is_good}\}")
+}

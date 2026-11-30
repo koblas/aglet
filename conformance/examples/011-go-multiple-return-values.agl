@@ -1,0 +1,27 @@
+// Origin: Go by Example, "Multiple Return Values"
+//   https://gobyexample.com/multiple-return-values
+// Intent: A function that returns several values, taken apart at the call, with `_`
+//   to ignore one of them.
+// Adaptation: The function returns a tuple. Tuples have no field access; they are
+//   taken apart by a `let` pattern, and `_` binds nothing.
+
+module multiple_return_values
+
+fn vals() -> (Int, Int) {
+  (3, 7)
+}
+
+test vals {
+  let (a, b) = vals()
+  expect a == 3
+  expect b == 7
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+  let (a, b) = vals()
+  console.print("{a}")?
+  console.print("{b}")?
+  let (_, c) = vals()
+  console.print("{c}")
+}
