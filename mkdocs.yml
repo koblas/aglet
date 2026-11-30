@@ -21,6 +21,7 @@ extra_css:
 exclude_docs: |
   design/
   decisions.md
+  open-items.md
 
 theme:
   name: material

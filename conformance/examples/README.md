@@ -47,7 +47,8 @@ scheduling is collected and printed afterwards, so `stdout` does not depend on t
 ## Open items
 
 Deferred from the code review of the corpus (rust-reviewer and spec-reviewer, PR #4).
-Spec defects and gaps found while porting are in `docs/decisions.md` (EX-2 to EX-8).
+Spec defects and gaps found while porting are in `docs/decisions.md` (EX-2 to EX-8). All open items,
+across the repo, are indexed in `docs/open-items.md`.
 
 | ID | Item | Why deferred |
 | --- | --- | --- |

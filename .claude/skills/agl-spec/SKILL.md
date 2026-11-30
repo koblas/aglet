@@ -41,7 +41,7 @@ messages. A code comment states the rule itself.
 ## When the spec is silent, ambiguous or wrong
 
 - **Silent or ambiguous.** Pick the reading that keeps every invariant. Pin it with a conformance case, and add a row to `docs/decisions.md` (an `L-`, `P-`, `T-` or similar prefix per area).
-- **Self-contradictory, or an example that does not parse.** Treat it as a spec defect (W-2). Record it in `docs/decisions.md` under the area concerned, and name it in your report to the user.
+- **Self-contradictory, or an example that does not parse.** Treat it as a spec defect (W-2). Record it in `docs/decisions.md` under the area concerned, add a row to `docs/open-items.md` (owner `user`), and name it in your report to the user.
 - **Breaks an invariant.** Stop and ask the user.
 - **Never edit the doc** unless the user asks you to. It belongs to the user, and its "Open items" section (DOC-SPEC 16) is theirs to rule.
 
