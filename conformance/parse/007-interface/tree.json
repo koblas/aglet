@@ -1,0 +1,246 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower order"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["InterfaceDecl",
+    "keyword pub",
+    "keyword interface",
+    "upper Ord",
+    "punct {",
+    "newline \n",
+    ["FnSig",
+      "keyword fn",
+      "lower cmp",
+      ["ParamList",
+        "punct (",
+        ["Param", "keyword self"],
+        "punct ,",
+        ["Param",
+          "lower other",
+          "punct :",
+          ["PathType", "keyword Self"]
+        ],
+        "punct )"
+      ],
+      "punct ->",
+      ["PathType", "upper Ordering"]
+    ],
+    "newline \n",
+    "newline \n",
+    ["LawDecl",
+      "keyword law",
+      "lower antisymmetric",
+      ["ParamList",
+        "punct (",
+        ["Param",
+          "lower a",
+          "punct :",
+          ["PathType", "keyword Self"]
+        ],
+        "punct ,",
+        ["Param",
+          "lower b",
+          "punct :",
+          ["PathType", "keyword Self"]
+        ],
+        "punct )"
+      ],
+      ["Block",
+        "punct {",
+        "newline \n",
+        ["ExprStmt",
+          ["BinExpr",
+            ["CallExpr",
+              ["FieldExpr",
+                ["NameExpr", "lower a"],
+                "punct .",
+                "lower cmp"
+              ],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["NameExpr", "lower b"]
+                ],
+                "punct )"
+              ]
+            ],
+            "punct ==",
+            ["CallExpr",
+              ["FieldExpr",
+                ["CallExpr",
+                  ["FieldExpr",
+                    ["NameExpr", "lower b"],
+                    "punct .",
+                    "lower cmp"
+                  ],
+                  ["ArgList",
+                    "punct (",
+                    ["Arg",
+                      ["NameExpr", "lower a"]
+                    ],
+                    "punct )"
+                  ]
+                ],
+                "punct .",
+                "lower reverse"
+              ],
+              ["ArgList", "punct (", "punct )"]
+            ]
+          ]
+        ],
+        "newline \n",
+        "punct }"
+      ]
+    ],
+    "newline \n",
+    "newline \n",
+    ["LawDecl",
+      "keyword law",
+      "lower transitive",
+      ["ParamList",
+        "punct (",
+        ["Param",
+          "lower a",
+          "punct :",
+          ["PathType", "keyword Self"]
+        ],
+        "punct ,",
+        ["Param",
+          "lower b",
+          "punct :",
+          ["PathType", "keyword Self"]
+        ],
+        "punct ,",
+        ["Param",
+          "lower c",
+          "punct :",
+          ["PathType", "keyword Self"]
+        ],
+        "punct )"
+      ],
+      ["Block",
+        "punct {",
+        "newline \n",
+        ["ExprStmt",
+          ["BinExpr",
+            ["PrefixExpr",
+              "punct !",
+              ["ParenExpr",
+                "punct (",
+                ["BinExpr",
+                  ["BinExpr",
+                    ["CallExpr",
+                      ["FieldExpr",
+                        ["NameExpr", "lower a"],
+                        "punct .",
+                        "lower cmp"
+                      ],
+                      ["ArgList",
+                        "punct (",
+                        ["Arg",
+                          ["NameExpr", "lower b"]
+                        ],
+                        "punct )"
+                      ]
+                    ],
+                    "punct ==",
+                    ["NameExpr", "upper Less"]
+                  ],
+                  "punct &&",
+                  ["BinExpr",
+                    ["CallExpr",
+                      ["FieldExpr",
+                        ["NameExpr", "lower b"],
+                        "punct .",
+                        "lower cmp"
+                      ],
+                      ["ArgList",
+                        "punct (",
+                        ["Arg",
+                          ["NameExpr", "lower c"]
+                        ],
+                        "punct )"
+                      ]
+                    ],
+                    "punct ==",
+                    ["NameExpr", "upper Less"]
+                  ]
+                ],
+                "punct )"
+              ]
+            ],
+            "punct ||",
+            ["BinExpr",
+              ["CallExpr",
+                ["FieldExpr",
+                  ["NameExpr", "lower a"],
+                  "punct .",
+                  "lower cmp"
+                ],
+                ["ArgList",
+                  "punct (",
+                  ["Arg",
+                    ["NameExpr", "lower c"]
+                  ],
+                  "punct )"
+                ]
+              ],
+              "punct ==",
+              ["NameExpr", "upper Less"]
+            ]
+          ]
+        ],
+        "newline \n",
+        "punct }"
+      ]
+    ],
+    "newline \n",
+    "punct }"
+  ],
+  "newline \n",
+  "newline \n",
+  ["InterfaceDecl",
+    "keyword interface",
+    "upper Container",
+    ["TypeParams",
+      "punct <",
+      ["TypeParam", "upper T"],
+      "punct >"
+    ],
+    "punct {",
+    "newline \n",
+    ["FnSig",
+      "keyword fn",
+      "lower size",
+      ["ParamList",
+        "punct (",
+        ["Param", "keyword self"],
+        "punct )"
+      ],
+      "punct ->",
+      ["PathType", "upper Int"]
+    ],
+    "newline \n",
+    ["FnSig",
+      "keyword fn",
+      "lower put",
+      ["ParamList",
+        "punct (",
+        ["Param", "keyword mut", "keyword self"],
+        "punct ,",
+        ["Param",
+          "lower item",
+          "punct :",
+          ["PathType", "upper T"]
+        ],
+        "punct )"
+      ]
+    ],
+    "newline \n",
+    "punct }"
+  ],
+  "newline \n"
+]

@@ -1,0 +1,7 @@
+module ids
+
+type AccountId = new Int
+
+pub type Name = new Text
+
+type Ids = new List<AccountId>

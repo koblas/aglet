@@ -1,0 +1,15 @@
+module idioms
+
+fn f(case: Int, from: Text, try: Bool, switch: Int) {
+  for (k, v) in m {
+    use(k, v)
+  }
+  catch(x)
+  let catch = from
+  let class = 1
+  let def = 2
+  let yield = switch
+  let lambda = fn(x) { x }
+  let await = try
+  let func = case
+}

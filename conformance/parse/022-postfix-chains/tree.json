@@ -1,0 +1,182 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower chains"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList", "punct (", "punct )"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower a"],
+        "punct =",
+        ["CallExpr",
+          ["FieldExpr",
+            ["CallExpr",
+              ["FieldExpr",
+                ["CallExpr",
+                  ["FieldExpr",
+                    ["NameExpr", "lower xs"],
+                    "punct .",
+                    "lower map"
+                  ],
+                  ["ArgList",
+                    "punct (",
+                    ["Arg",
+                      ["Lambda",
+                        "keyword fn",
+                        ["LamParamList",
+                          "punct (",
+                          ["LamParam", "lower x"],
+                          "punct )"
+                        ],
+                        ["Block",
+                          "punct {",
+                          ["ExprStmt",
+                            ["BinExpr",
+                              ["NameExpr", "lower x"],
+                              "punct *",
+                              ["Literal", "int 2"]
+                            ]
+                          ],
+                          "punct }"
+                        ]
+                      ]
+                    ],
+                    "punct )"
+                  ]
+                ],
+                "punct .",
+                "lower filter"
+              ],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["NameExpr", "lower keep"]
+                ],
+                "punct )"
+              ]
+            ],
+            "punct .",
+            "lower to_list"
+          ],
+          ["ArgList", "punct (", "punct )"]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower b"],
+        "punct =",
+        ["FieldExpr",
+          ["FieldExpr",
+            ["NameExpr", "lower config"],
+            "punct .",
+            "lower server"
+          ],
+          "punct .",
+          "lower port"
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower c"],
+        "punct =",
+        ["CallExpr",
+          ["CallExpr",
+            ["NameExpr", "lower make"],
+            ["ArgList", "punct (", "punct )"]
+          ],
+          ["ArgList", "punct (", "punct )"]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower d"],
+        "punct =",
+        ["CallExpr",
+          ["FieldExpr",
+            ["CallExpr",
+              ["FieldExpr",
+                ["NameExpr", "upper Money"],
+                "punct .",
+                "lower usd"
+              ],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["Literal", "int 200"]
+                ],
+                "punct )"
+              ]
+            ],
+            "punct .",
+            "lower percent"
+          ],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["Literal", "int 25"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower e"],
+        "punct =",
+        ["FieldExpr",
+          ["NameExpr", "upper Option"],
+          "punct .",
+          "upper Some"
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower g"],
+        "punct =",
+        ["FieldExpr",
+          ["TryExpr",
+            ["CallExpr",
+              ["FieldExpr",
+                ["TryExpr",
+                  ["CallExpr",
+                    ["NameExpr", "lower load"],
+                    ["ArgList",
+                      "punct (",
+                      ["Arg",
+                        ["NameExpr", "lower path"]
+                      ],
+                      "punct )"
+                    ]
+                  ],
+                  "punct ?"
+                ],
+                "punct .",
+                "lower parse"
+              ],
+              ["ArgList", "punct (", "punct )"]
+            ],
+            "punct ?"
+          ],
+          "punct .",
+          "lower value"
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

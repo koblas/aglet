@@ -1,0 +1,192 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower loops"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower items",
+        "punct :",
+        ["PathType",
+          "upper List",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Item"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct ,",
+      ["Param",
+        "lower m",
+        "punct :",
+        ["PathType",
+          "upper Map",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Key"],
+            "punct ,",
+            ["PathType", "upper Int"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct )"
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ForStmt",
+        "keyword for",
+        ["BindPat", "lower item"],
+        "keyword in",
+        ["NameExpr", "lower items"],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ExprStmt",
+            ["CallExpr",
+              ["NameExpr", "lower use"],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["NameExpr", "lower item"]
+                ],
+                "punct )"
+              ]
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["ForStmt",
+        "keyword for",
+        ["TuplePat",
+          "punct (",
+          ["BindPat", "lower k"],
+          "punct ,",
+          ["BindPat", "lower v"],
+          "punct )"
+        ],
+        "keyword in",
+        ["NameExpr", "lower m"],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ExprStmt",
+            ["CallExpr",
+              ["NameExpr", "lower use"],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["NameExpr", "lower k"]
+                ],
+                "punct ,",
+                ["Arg",
+                  ["NameExpr", "lower v"]
+                ],
+                "punct )"
+              ]
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["ForStmt",
+        "keyword for",
+        ["BindPat", "lower i"],
+        "keyword in",
+        ["Literal", "int 0"],
+        "punct ..",
+        ["Literal", "int 10"],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ExprStmt",
+            ["CallExpr",
+              ["NameExpr", "lower use"],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["NameExpr", "lower i"]
+                ],
+                "punct )"
+              ]
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["ForStmt",
+        "keyword for",
+        ["BindPat", "lower i"],
+        "keyword in",
+        ["Literal", "int 1"],
+        "punct ..=",
+        ["NameExpr", "lower n"],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ExprStmt",
+            ["CallExpr",
+              ["NameExpr", "lower use"],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["NameExpr", "lower i"]
+                ],
+                "punct )"
+              ]
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["ForStmt",
+        "keyword for",
+        ["WildcardPat", "wildcard _"],
+        "keyword in",
+        ["FieldExpr",
+          ["NameExpr", "lower a"],
+          "punct .",
+          "lower start"
+        ],
+        "punct ..",
+        ["FieldExpr",
+          ["NameExpr", "lower a"],
+          "punct .",
+          "lower end"
+        ],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ExprStmt",
+            ["CallExpr",
+              ["NameExpr", "lower tick"],
+              ["ArgList", "punct (", "punct )"]
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

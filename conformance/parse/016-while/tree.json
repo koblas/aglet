@@ -1,0 +1,77 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower loops"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList", "punct (", "punct )"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["VarStmt",
+        "keyword var",
+        "lower n",
+        "punct =",
+        ["Literal", "int 10"]
+      ],
+      "newline \n",
+      ["WhileStmt",
+        "keyword while",
+        ["BinExpr",
+          ["NameExpr", "lower n"],
+          "punct >",
+          ["Literal", "int 0"]
+        ],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["AssignStmt",
+            ["NameExpr", "lower n"],
+            "punct =",
+            ["BinExpr",
+              ["NameExpr", "lower n"],
+              "punct -",
+              ["Literal", "int 1"]
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["WhileStmt",
+        "keyword while",
+        ["BinExpr",
+          ["CallExpr",
+            ["NameExpr", "lower ready"],
+            ["ArgList", "punct (", "punct )"]
+          ],
+          "punct &&",
+          ["PrefixExpr",
+            "punct !",
+            ["NameExpr", "lower done"]
+          ]
+        ],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ExprStmt",
+            ["CallExpr",
+              ["NameExpr", "lower step"],
+              ["ArgList", "punct (", "punct )"]
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

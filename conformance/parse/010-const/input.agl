@@ -1,0 +1,7 @@
+module config
+
+let max_retries: Int = 3
+pub let timeout: Duration = 800ms
+pub let ratio: Float = 1.5
+let greeting: Text = "hello"
+let empty: List<Int> = []

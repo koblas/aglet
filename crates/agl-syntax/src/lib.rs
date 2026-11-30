@@ -7,13 +7,18 @@
 pub mod codes;
 pub mod diag;
 pub mod lexer;
+mod parser;
 pub mod span;
+pub mod syntax_kind;
 pub mod token;
+pub mod tree;
 
 pub use diag::{Applicability, Diagnostic, Severity};
 pub use lexer::{Lexed, MAX_SOURCE_LEN, lex};
 pub use span::{LineCol, SourceFile, Span};
+pub use syntax_kind::SyntaxKind;
 pub use token::{Keyword, Punct, Token, TokenKind};
+pub use tree::{Child, Tree, WalkEvent};
 
 use serde_json::{Map, Value, json};
 
@@ -65,4 +70,41 @@ pub fn tokens_json(file: &SourceFile, tokens: &[Token]) -> Value {
             })
             .collect(),
     )
+}
+
+/// The result of a parse: every token, the tree over them, and the lexer's
+/// and the parser's diagnostics together.
+#[derive(Debug)]
+pub struct Parsed {
+    pub tokens: Vec<Token>,
+    pub tree: Tree,
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+fn parse_entry(src: &str, entry: parser::Entry) -> Parsed {
+    let lexed = lex(src);
+    let (tree, parse_diags) = parser::Parser::new(src, &lexed.tokens).parse(entry);
+    let mut diagnostics = lexed.diagnostics;
+    diagnostics.extend(parse_diags);
+    diag::sort(&mut diagnostics);
+    Parsed {
+        tokens: lexed.tokens,
+        tree,
+        diagnostics,
+    }
+}
+
+/// Parses a whole source file: `module`, imports, then items (section 2).
+pub fn parse_file(src: &str) -> Parsed {
+    parse_entry(src, parser::Entry::File)
+}
+
+/// Parses a list of items with no `module` line.
+pub fn parse_items(src: &str) -> Parsed {
+    parse_entry(src, parser::Entry::Items)
+}
+
+/// Parses a list of statements, as in a block body.
+pub fn parse_stmts(src: &str) -> Parsed {
+    parse_entry(src, parser::Entry::Stmts)
 }

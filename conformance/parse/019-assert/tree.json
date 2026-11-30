@@ -1,0 +1,131 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower checks"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower id",
+        "punct :",
+        ["PathType", "upper Id"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Account"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["AssertStmt",
+        "keyword assert",
+        ["CallExpr",
+          ["FieldExpr",
+            ["NameExpr", "lower id"],
+            "punct .",
+            "lower valid"
+          ],
+          ["ArgList", "punct (", "punct )"]
+        ],
+        "punct ,",
+        ["TextLit", "text_start \"", "text_part id was validated by the caller", "text_end \""]
+      ],
+      "newline \n",
+      ["AssertStmt",
+        "keyword assert",
+        ["BinExpr",
+          ["BinExpr",
+            ["NameExpr", "lower count"],
+            "punct >",
+            ["Literal", "int 0"]
+          ],
+          "punct &&",
+          ["BinExpr",
+            ["NameExpr", "lower count"],
+            "punct <",
+            ["Literal", "int 10"]
+          ]
+        ],
+        "punct ,",
+        ["TextLit",
+          "text_start \"",
+          "text_part count is ",
+          ["Interp",
+            "interp_open {",
+            ["NameExpr", "lower count"],
+            "interp_close }"
+          ],
+          "text_end \""
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower owner"],
+        "punct =",
+        ["MatchExpr",
+          "keyword match",
+          ["CallExpr",
+            ["FieldExpr",
+              ["NameExpr", "lower accounts"],
+              "punct .",
+              "lower get"
+            ],
+            ["ArgList",
+              "punct (",
+              ["Arg",
+                ["NameExpr", "lower id"]
+              ],
+              "punct )"
+            ]
+          ],
+          "punct {",
+          "newline \n",
+          ["MatchArm",
+            ["CtorPat",
+              "upper Some",
+              ["SubPatList",
+                "punct (",
+                ["BindPat", "lower found"],
+                "punct )"
+              ]
+            ],
+            "punct =>",
+            ["NameExpr", "lower found"],
+            "punct ,"
+          ],
+          "newline \n",
+          ["MatchArm",
+            ["CtorPat", "upper None"],
+            "punct =>",
+            ["Block",
+              "punct {",
+              ["AssertStmt",
+                "keyword assert",
+                ["Literal", "keyword false"],
+                "punct ,",
+                ["TextLit", "text_start \"", "text_part id was validated by the caller", "text_end \""]
+              ],
+              "punct }"
+            ],
+            "punct ,"
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["NameExpr", "lower owner"]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

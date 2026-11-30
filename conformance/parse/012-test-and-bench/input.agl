@@ -1,0 +1,18 @@
+module checks
+
+test adds_numbers {
+  expect 1 + 1 == 2
+}
+
+test "handles the empty list" {
+  expect sum([]) == 0
+}
+
+integration test reads_the_clock {
+  let io = Io.system()
+  expect io.now() > Instant.zero
+}
+
+bench "sorting a thousand items" budget(time: 2ms, allocs: 1, bytes: 1024, copied: 0) {
+  sort(items)
+}

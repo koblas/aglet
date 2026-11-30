@@ -1,0 +1,104 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower stmts"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList", "punct (", "punct )"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower x"],
+        "punct =",
+        ["Literal", "int 1"]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower y"],
+        "punct :",
+        ["PathType", "upper Int"],
+        "punct =",
+        ["Literal", "int 2"]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["TuplePat",
+          "punct (",
+          ["BindPat", "lower a"],
+          "punct ,",
+          ["BindPat", "lower b"],
+          "punct )"
+        ],
+        "punct =",
+        ["NameExpr", "lower pair"]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["WildcardPat", "wildcard _"],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "lower compute"],
+          ["ArgList", "punct (", "punct )"]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["CtorPat",
+          "upper Point",
+          ["SubPatList",
+            "punct (",
+            ["FieldPat",
+              "lower x",
+              "punct :",
+              ["BindPat", "lower px"]
+            ],
+            "punct ,",
+            ["FieldPat",
+              "lower y",
+              "punct :",
+              ["BindPat", "lower py"]
+            ],
+            "punct )"
+          ]
+        ],
+        "punct =",
+        ["NameExpr", "lower origin"]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower total"],
+        "punct :",
+        ["PathType", "upper Money"],
+        "punct =",
+        ["CallExpr",
+          ["FieldExpr",
+            ["NameExpr", "upper Money"],
+            "punct .",
+            "lower usd"
+          ],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["Literal", "int 5"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

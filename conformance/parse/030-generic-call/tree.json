@@ -1,0 +1,137 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower generic"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower text",
+        "punct :",
+        ["PathType", "upper Text"]
+      ],
+      "punct )"
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower order"],
+        "punct =",
+        ["CallExpr",
+          ["FieldExpr",
+            ["NameExpr", "lower json"],
+            "punct .",
+            "lower decode"
+          ],
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Order"],
+            "punct >"
+          ],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["NameExpr", "lower text"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower items"],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "lower parse"],
+          ["TypeArgs",
+            "punct <",
+            ["PathType",
+              "upper List",
+              ["TypeArgs",
+                "punct <",
+                ["PathType", "upper Item"],
+                "punct >"
+              ]
+            ],
+            "punct >"
+          ],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["NameExpr", "lower text"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower m"],
+        "punct =",
+        ["CallExpr",
+          ["FieldExpr",
+            ["NameExpr", "upper Map"],
+            "punct .",
+            "lower empty"
+          ],
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Key"],
+            "punct ,",
+            ["PathType", "upper Value"],
+            "punct >"
+          ],
+          ["ArgList", "punct (", "punct )"]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower t"],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "lower convert"],
+          ["TypeArgs",
+            "punct <",
+            ["TupleType",
+              "punct (",
+              ["PathType", "upper Int"],
+              "punct ,",
+              ["PathType", "upper Text"],
+              "punct )"
+            ],
+            "punct ,",
+            ["FnType",
+              "keyword fn",
+              "punct (",
+              ["PathType", "upper Int"],
+              "punct )",
+              "punct ->",
+              ["PathType", "upper Int"]
+            ],
+            "punct >"
+          ],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["NameExpr", "lower x"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

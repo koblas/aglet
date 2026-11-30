@@ -1,0 +1,349 @@
+//! Types (spec section 2 `Type`, `TypeParams`), and the type recogniser.
+//!
+//! `Self` is admitted wherever `TypePath` admits `Upper` (gap 5). A
+//! `FnType`'s return chain `fn() -> fn() -> T` is built in a loop, and each
+//! link counts one level of depth.
+
+use super::{Completed, Mode, Parser, comma_list, cursor::continues};
+use crate::syntax_kind::SyntaxKind;
+use crate::token::{Keyword, Punct, Token, TokenKind};
+use std::collections::HashMap;
+
+/// `Type = FnType | UnionType`.
+pub(crate) fn type_(p: &mut Parser<'_>) -> Option<Completed> {
+    let mut opens = Vec::new();
+    while p.at_kw(Keyword::Fn) {
+        let m = p.start();
+        p.bump();
+        p.delimited(
+            Punct::LParen,
+            TokenKind::Punct(Punct::RParen),
+            Mode::Insensitive,
+            |p| {
+                comma_list(p, |p| {
+                    if p.at_kw(Keyword::Mut) || p.at_kw(Keyword::Take) {
+                        p.bump();
+                    }
+                    type_(p);
+                });
+            },
+        );
+        p.expect_p(Punct::Arrow);
+        opens.push(m);
+        p.enter_depth();
+    }
+    let mut last = union(p);
+    while let Some(m) = opens.pop() {
+        last = Some(m.complete(p, SyntaxKind::FnType));
+        p.leave_depth();
+    }
+    last
+}
+
+/// `UnionType = AtomType { "|" AtomType }`.
+fn union(p: &mut Parser<'_>) -> Option<Completed> {
+    let first = atom(p)?;
+    if !p.at_p(Punct::Pipe) {
+        return Some(first);
+    }
+    let m = first.precede(p);
+    while p.eat_p(Punct::Pipe) {
+        atom(p);
+    }
+    Some(m.complete(p, SyntaxKind::UnionType))
+}
+
+fn atom(p: &mut Parser<'_>) -> Option<Completed> {
+    let m = p.start();
+    match p.current() {
+        TokenKind::Punct(Punct::LParen) => {
+            let (n, trailing) = p.delimited(
+                Punct::LParen,
+                TokenKind::Punct(Punct::RParen),
+                Mode::Insensitive,
+                |p| {
+                    comma_list(p, |p| {
+                        type_(p);
+                    })
+                },
+            );
+            // phase B: `(Int,)` is E0050 (tuples have two or more elements).
+            let kind = match (n, trailing) {
+                (0, _) => SyntaxKind::UnitType,
+                (1, false) => SyntaxKind::ParenType,
+                _ => SyntaxKind::TupleType,
+            };
+            Some(m.complete(p, kind))
+        }
+        TokenKind::Upper | TokenKind::Keyword(Keyword::SelfType) => {
+            p.bump();
+            if p.at_p(Punct::Lt) {
+                type_args(p);
+            }
+            Some(m.complete(p, SyntaxKind::PathType))
+        }
+        TokenKind::Lower => {
+            p.bump();
+            p.expect_p(Punct::Dot);
+            if p.at(TokenKind::Upper) || p.at_kw(Keyword::SelfType) {
+                p.bump();
+            } else {
+                p.error("expected a type name");
+            }
+            if p.at_p(Punct::Lt) {
+                type_args(p);
+            }
+            Some(m.complete(p, SyntaxKind::PathType))
+        }
+        _ => {
+            m.abandon(p);
+            p.error("expected a type");
+            None
+        }
+    }
+}
+
+/// `TypeArgs = "<" Type { "," Type } ">"`. The `>` does not continue a line.
+pub(crate) fn type_args(p: &mut Parser<'_>) -> Completed {
+    let m = p.start();
+    p.delimited(
+        Punct::Lt,
+        TokenKind::Punct(Punct::Gt),
+        Mode::Insensitive,
+        |p| {
+            comma_list(p, |p| {
+                type_(p);
+            });
+        },
+    );
+    m.complete(p, SyntaxKind::TypeArgs)
+}
+
+/// `TypeParams = "<" TypeParam { "," TypeParam } ">"`.
+pub(crate) fn type_params(p: &mut Parser<'_>) -> Completed {
+    let m = p.start();
+    p.delimited(
+        Punct::Lt,
+        TokenKind::Punct(Punct::Gt),
+        Mode::Insensitive,
+        |p| {
+            comma_list(p, |p| {
+                let m = p.start();
+                p.expect(TokenKind::Upper, "a type parameter");
+                if p.eat_p(Punct::Colon) {
+                    p.expect(TokenKind::Upper, "an interface");
+                    while p.eat_p(Punct::Plus) {
+                        p.expect(TokenKind::Upper, "an interface");
+                    }
+                }
+                m.complete(p, SyntaxKind::TypeParam);
+            });
+        },
+    );
+    m.complete(p, SyntaxKind::TypeParams)
+}
+
+/// How deep the recogniser nests brackets before it gives up: the parser's
+/// own limit. A failure caused by this limit is not memoised.
+const RECOGNISER_DEPTH: u32 = super::region::MAX_DEPTH;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Fail {
+    NoMatch,
+    Depth,
+}
+
+type Res = Result<usize, Fail>;
+
+/// A pure recogniser for `Type` and `TypeArgs` over the raw tokens: the same
+/// grammar as the type parser above, answering only where a type ends. It
+/// is memoised by start index, so the work over a parse stays linear.
+#[derive(Default)]
+pub(crate) struct Recogniser {
+    types: HashMap<(usize, bool), Option<usize>>,
+    args: HashMap<usize, Option<usize>>,
+}
+
+impl Recogniser {
+    /// The raw index just past the `TypeArgs` whose `<` is at `start`.
+    /// `Err(true)` when the arguments nest too deep to decide; the parser
+    /// then reads them as types and reports E0059.
+    pub(crate) fn type_args_end(&mut self, tokens: &[Token], start: usize) -> Result<usize, bool> {
+        let mut r = Run { tokens, memo: self };
+        r.args(start, 0).map_err(|f| f == Fail::Depth)
+    }
+
+    /// The raw index just past the `Type` starting at `start`, outside any
+    /// bracket, in a Sensitive region.
+    pub(crate) fn type_end(&mut self, tokens: &[Token], start: usize) -> Option<usize> {
+        let mut r = Run { tokens, memo: self };
+        r.ty(start, false, 0).ok()
+    }
+}
+
+struct Run<'a> {
+    tokens: &'a [Token],
+    memo: &'a mut Recogniser,
+}
+
+impl Run<'_> {
+    fn kind(&self, i: usize) -> TokenKind {
+        self.tokens.get(i).map_or(TokenKind::Eof, |t| t.kind)
+    }
+
+    /// The next significant token at or after `i`, where `i - 1` is the
+    /// last token consumed. Inside brackets every newline is skipped.
+    /// Outside, the newline rule of section 1 applies, with a `>` (always a
+    /// closer here) not continuing the line.
+    fn skip(&self, i: usize, nested: bool) -> usize {
+        let prev = i.checked_sub(1).map_or(TokenKind::Eof, |j| self.kind(j));
+        let prev_continues = continues(prev) && prev != TokenKind::Punct(Punct::Gt);
+        let mut j = i;
+        loop {
+            match self.kind(j) {
+                TokenKind::Comment | TokenKind::DocComment | TokenKind::Error => j += 1,
+                TokenKind::Newline if nested || prev_continues => j += 1,
+                TokenKind::Newline => {
+                    let mut k = j + 1;
+                    while matches!(
+                        self.kind(k),
+                        TokenKind::Newline
+                            | TokenKind::Comment
+                            | TokenKind::DocComment
+                            | TokenKind::Error
+                    ) {
+                        k += 1;
+                    }
+                    return if matches!(self.kind(k), TokenKind::Punct(Punct::Pipe | Punct::Dot)) {
+                        k
+                    } else {
+                        j
+                    };
+                }
+                _ => return j,
+            }
+        }
+    }
+
+    fn ty(&mut self, i: usize, nested: bool, depth: u32) -> Res {
+        if depth > RECOGNISER_DEPTH {
+            return Err(Fail::Depth);
+        }
+        let j = self.skip(i, nested);
+        if let Some(r) = self.memo.types.get(&(j, nested)) {
+            return r.ok_or(Fail::NoMatch);
+        }
+        let r = self.ty_uncached(j, nested, depth);
+        if r != Err(Fail::Depth) {
+            self.memo.types.insert((j, nested), r.ok());
+        }
+        r
+    }
+
+    fn ty_uncached(&mut self, j: usize, nested: bool, depth: u32) -> Res {
+        if self.kind(j) == TokenKind::Keyword(Keyword::Fn) {
+            let mut k = self.skip(j + 1, nested);
+            if self.kind(k) != TokenKind::Punct(Punct::LParen) {
+                return Err(Fail::NoMatch);
+            }
+            k = self.list(k + 1, Punct::RParen, depth + 1, true)?;
+            k = self.skip(k, nested);
+            if self.kind(k) != TokenKind::Punct(Punct::Arrow) {
+                return Err(Fail::NoMatch);
+            }
+            return self.ty(k + 1, nested, depth + 1);
+        }
+        let mut end = self.atom(j, nested, depth)?;
+        loop {
+            let k = self.skip(end, nested);
+            if self.kind(k) != TokenKind::Punct(Punct::Pipe) {
+                return Ok(end);
+            }
+            end = self.atom(k + 1, nested, depth)?;
+        }
+    }
+
+    fn atom(&mut self, i: usize, nested: bool, depth: u32) -> Res {
+        let j = self.skip(i, nested);
+        match self.kind(j) {
+            TokenKind::Punct(Punct::LParen) => self.list(j + 1, Punct::RParen, depth + 1, false),
+            TokenKind::Upper | TokenKind::Keyword(Keyword::SelfType) => {
+                self.path_rest(j + 1, nested, depth)
+            }
+            TokenKind::Lower => {
+                let k = self.skip(j + 1, nested);
+                if self.kind(k) != TokenKind::Punct(Punct::Dot) {
+                    return Err(Fail::NoMatch);
+                }
+                let k = self.skip(k + 1, nested);
+                if !matches!(
+                    self.kind(k),
+                    TokenKind::Upper | TokenKind::Keyword(Keyword::SelfType)
+                ) {
+                    return Err(Fail::NoMatch);
+                }
+                self.path_rest(k + 1, nested, depth)
+            }
+            _ => Err(Fail::NoMatch),
+        }
+    }
+
+    /// After a type name: optional `TypeArgs`.
+    fn path_rest(&mut self, i: usize, nested: bool, depth: u32) -> Res {
+        let k = self.skip(i, nested);
+        if self.kind(k) == TokenKind::Punct(Punct::Lt) {
+            self.args(k, depth)
+        } else {
+            Ok(i)
+        }
+    }
+
+    /// `<` at `i`, types, `>`.
+    fn args(&mut self, i: usize, depth: u32) -> Res {
+        if depth > RECOGNISER_DEPTH {
+            return Err(Fail::Depth);
+        }
+        if self.kind(i) != TokenKind::Punct(Punct::Lt) {
+            return Err(Fail::NoMatch);
+        }
+        if let Some(r) = self.memo.args.get(&i) {
+            return r.ok_or(Fail::NoMatch);
+        }
+        let r = self.list(i + 1, Punct::Gt, depth + 1, false);
+        let r = match r {
+            // `<>` has no type.
+            Ok(end) if self.skip(i + 1, true) + 1 == end => Err(Fail::NoMatch),
+            r => r,
+        };
+        if r != Err(Fail::Depth) {
+            self.memo.args.insert(i, r.ok());
+        }
+        r
+    }
+
+    /// Types separated by commas, a trailing comma allowed, up to `close`.
+    /// With `modes`, each type may follow `mut` or `take`.
+    fn list(&mut self, i: usize, close: Punct, depth: u32, modes: bool) -> Res {
+        let mut k = self.skip(i, true);
+        loop {
+            if self.kind(k) == TokenKind::Punct(close) {
+                return Ok(k + 1);
+            }
+            if modes
+                && matches!(
+                    self.kind(k),
+                    TokenKind::Keyword(Keyword::Mut | Keyword::Take)
+                )
+            {
+                k = self.skip(k + 1, true);
+            }
+            let end = self.ty(k, true, depth)?;
+            k = self.skip(end, true);
+            match self.kind(k) {
+                TokenKind::Punct(Punct::Comma) => k = self.skip(k + 1, true),
+                TokenKind::Punct(p) if p == close => return Ok(k + 1),
+                _ => return Err(Fail::NoMatch),
+            }
+        }
+    }
+}

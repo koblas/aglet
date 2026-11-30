@@ -1,0 +1,48 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower ids"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper AccountId",
+    "punct =",
+    ["NewtypeDef",
+      "keyword new",
+      ["PathType", "upper Int"]
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "keyword pub",
+    "keyword type",
+    "upper Name",
+    "punct =",
+    ["NewtypeDef",
+      "keyword new",
+      ["PathType", "upper Text"]
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Ids",
+    "punct =",
+    ["NewtypeDef",
+      "keyword new",
+      ["PathType",
+        "upper List",
+        ["TypeArgs",
+          "punct <",
+          ["PathType", "upper AccountId"],
+          "punct >"
+        ]
+      ]
+    ]
+  ],
+  "newline \n"
+]

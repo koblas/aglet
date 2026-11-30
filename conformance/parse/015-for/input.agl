@@ -1,0 +1,19 @@
+module loops
+
+fn f(items: List<Item>, m: Map<Key, Int>) {
+  for item in items {
+    use(item)
+  }
+  for (k, v) in m {
+    use(k, v)
+  }
+  for i in 0..10 {
+    use(i)
+  }
+  for i in 1..=n {
+    use(i)
+  }
+  for _ in a.start..a.end {
+    tick()
+  }
+}

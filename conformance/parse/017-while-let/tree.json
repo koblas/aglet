@@ -1,0 +1,124 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower drain"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower drain",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower io",
+        "punct :",
+        ["PathType", "upper Io"]
+      ],
+      "punct ,",
+      ["Param",
+        "lower inbox",
+        "punct :",
+        ["PathType",
+          "upper Receiver",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Order"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct ,",
+      ["Param",
+        "lower ledger",
+        "punct :",
+        "keyword mut",
+        ["PathType", "upper Ledger"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType",
+      "upper Result",
+      ["TypeArgs",
+        "punct <",
+        ["UnitType", "punct (", "punct )"],
+        "punct ,",
+        ["PathType", "upper Cancelled"],
+        "punct >"
+      ]
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["WhileLetStmt",
+        "keyword while",
+        "keyword let",
+        ["CtorPat",
+          "upper Some",
+          ["SubPatList",
+            "punct (",
+            ["BindPat", "lower order"],
+            "punct )"
+          ]
+        ],
+        "punct =",
+        ["TryExpr",
+          ["CallExpr",
+            ["FieldExpr",
+              ["NameExpr", "lower inbox"],
+              "punct .",
+              "lower recv"
+            ],
+            ["ArgList",
+              "punct (",
+              ["Arg",
+                ["NameExpr", "lower io"]
+              ],
+              "punct )"
+            ]
+          ],
+          "punct ?"
+        ],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ExprStmt",
+            ["CallExpr",
+              ["FieldExpr",
+                ["NameExpr", "lower ledger"],
+                "punct .",
+                "lower record"
+              ],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["NameExpr", "lower order"]
+                ],
+                "punct )"
+              ]
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["CallExpr",
+          ["NameExpr", "upper Ok"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["UnitExpr", "punct (", "punct )"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

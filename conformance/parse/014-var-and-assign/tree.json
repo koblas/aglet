@@ -1,0 +1,150 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower counter"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["ImplDecl",
+    "keyword impl",
+    ["PathType", "upper Counter"],
+    "punct {",
+    "newline \n",
+    ["FnDecl",
+      "keyword fn",
+      "lower bump",
+      ["ParamList",
+        "punct (",
+        ["Param", "keyword mut", "keyword self"],
+        "punct ,",
+        ["Param",
+          "lower by",
+          "punct :",
+          ["PathType", "upper Int"]
+        ],
+        "punct )"
+      ],
+      ["Block",
+        "punct {",
+        "newline \n",
+        ["AssignStmt",
+          ["FieldExpr",
+            ["NameExpr", "keyword self"],
+            "punct .",
+            "lower n"
+          ],
+          "punct =",
+          ["BinExpr",
+            ["FieldExpr",
+              ["NameExpr", "keyword self"],
+              "punct .",
+              "lower n"
+            ],
+            "punct +",
+            ["NameExpr", "lower by"]
+          ]
+        ],
+        "newline \n",
+        ["AssignStmt",
+          ["FieldExpr",
+            ["FieldExpr",
+              ["NameExpr", "keyword self"],
+              "punct .",
+              "lower stats"
+            ],
+            "punct .",
+            "lower bumps"
+          ],
+          "punct =",
+          ["BinExpr",
+            ["FieldExpr",
+              ["FieldExpr",
+                ["NameExpr", "keyword self"],
+                "punct .",
+                "lower stats"
+              ],
+              "punct .",
+              "lower bumps"
+            ],
+            "punct +",
+            ["Literal", "int 1"]
+          ]
+        ],
+        "newline \n",
+        "punct }"
+      ]
+    ],
+    "newline \n",
+    "punct }"
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower count",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower xs",
+        "punct :",
+        ["PathType",
+          "upper List",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["VarStmt",
+        "keyword var",
+        "lower n",
+        "punct =",
+        ["Literal", "int 0"]
+      ],
+      "newline \n",
+      ["VarStmt",
+        "keyword var",
+        "lower total",
+        "punct :",
+        ["PathType", "upper Int"],
+        "punct =",
+        ["Literal", "int 0"]
+      ],
+      "newline \n",
+      ["AssignStmt",
+        ["NameExpr", "lower n"],
+        "punct =",
+        ["BinExpr",
+          ["NameExpr", "lower n"],
+          "punct +",
+          ["Literal", "int 1"]
+        ]
+      ],
+      "newline \n",
+      ["AssignStmt",
+        ["NameExpr", "lower total"],
+        "punct =",
+        ["BinExpr",
+          ["NameExpr", "lower total"],
+          "punct +",
+          ["NameExpr", "lower n"]
+        ]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["NameExpr", "lower n"]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

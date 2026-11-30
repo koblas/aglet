@@ -1,0 +1,311 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower money"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["ImplDecl",
+    "keyword impl",
+    ["PathType", "upper Money"],
+    "punct {",
+    "newline \n",
+    ["ConstDecl",
+      "keyword pub",
+      "keyword let",
+      "lower zero",
+      "punct :",
+      ["PathType", "upper Money"],
+      "punct =",
+      ["CallExpr",
+        ["NameExpr", "upper Money"],
+        ["ArgList",
+          "punct (",
+          ["Arg",
+            "lower cents",
+            "punct :",
+            ["Literal", "int 0"]
+          ],
+          "punct ,",
+          ["Arg",
+            "lower currency",
+            "punct :",
+            ["NameExpr", "upper Usd"]
+          ],
+          "punct )"
+        ]
+      ]
+    ],
+    "newline \n",
+    "newline \n",
+    ["FnDecl",
+      "keyword pub",
+      "keyword fn",
+      "lower usd",
+      ["ParamList",
+        "punct (",
+        ["Param",
+          "lower amount",
+          "punct :",
+          ["PathType", "upper Int"]
+        ],
+        "punct )"
+      ],
+      "punct ->",
+      ["PathType", "upper Money"],
+      ["Block",
+        "punct {",
+        "newline \n",
+        ["ExprStmt",
+          ["CallExpr",
+            ["NameExpr", "upper Money"],
+            ["ArgList",
+              "punct (",
+              ["Arg",
+                "lower cents",
+                "punct :",
+                ["BinExpr",
+                  ["NameExpr", "lower amount"],
+                  "punct *",
+                  ["Literal", "int 100"]
+                ]
+              ],
+              "punct ,",
+              ["Arg",
+                "lower currency",
+                "punct :",
+                ["NameExpr", "upper Usd"]
+              ],
+              "punct )"
+            ]
+          ]
+        ],
+        "newline \n",
+        "punct }"
+      ]
+    ],
+    "newline \n",
+    "newline \n",
+    ["FnDecl",
+      "keyword fn",
+      "lower percent",
+      ["ParamList",
+        "punct (",
+        ["Param", "keyword self"],
+        "punct ,",
+        ["Param",
+          "lower pct",
+          "punct :",
+          ["PathType", "upper Percent"]
+        ],
+        "punct )"
+      ],
+      "punct ->",
+      ["PathType", "upper Money"],
+      ["Block",
+        "punct {",
+        "newline \n",
+        ["ExprStmt",
+          ["CallExpr",
+            ["NameExpr", "upper Money"],
+            ["ArgList",
+              "punct (",
+              ["Arg",
+                "lower cents",
+                "punct :",
+                ["BinExpr",
+                  ["BinExpr",
+                    ["FieldExpr",
+                      ["NameExpr", "keyword self"],
+                      "punct .",
+                      "lower cents"
+                    ],
+                    "punct *",
+                    ["NameExpr", "lower pct"]
+                  ],
+                  "punct /",
+                  ["Literal", "int 100"]
+                ]
+              ],
+              "punct ,",
+              ["Arg",
+                "lower currency",
+                "punct :",
+                ["FieldExpr",
+                  ["NameExpr", "keyword self"],
+                  "punct .",
+                  "lower currency"
+                ]
+              ],
+              "punct )"
+            ]
+          ]
+        ],
+        "newline \n",
+        "punct }"
+      ]
+    ],
+    "newline \n",
+    "punct }"
+  ],
+  "newline \n",
+  "newline \n",
+  ["ImplDecl",
+    "keyword impl",
+    ["PathType", "upper Ord"],
+    "keyword for",
+    ["PathType", "upper Version"],
+    "punct {",
+    "newline \n",
+    ["FnDecl",
+      "keyword fn",
+      "lower cmp",
+      ["ParamList",
+        "punct (",
+        ["Param", "keyword self"],
+        "punct ,",
+        ["Param",
+          "lower other",
+          "punct :",
+          ["PathType", "upper Version"]
+        ],
+        "punct )"
+      ],
+      "punct ->",
+      ["PathType", "upper Ordering"],
+      ["Block",
+        "punct {",
+        "newline \n",
+        ["ExprStmt",
+          ["TodoExpr", "keyword todo"]
+        ],
+        "newline \n",
+        "punct }"
+      ]
+    ],
+    "newline \n",
+    "punct }"
+  ],
+  "newline \n",
+  "newline \n",
+  ["ImplDecl",
+    "keyword impl",
+    ["TypeParams",
+      "punct <",
+      ["TypeParam", "upper T", "punct :", "upper Show", "punct +", "upper Ord"],
+      "punct >"
+    ],
+    ["PathType", "upper Show"],
+    "keyword for",
+    ["PathType",
+      "upper Pair",
+      ["TypeArgs",
+        "punct <",
+        ["PathType", "upper T"],
+        "punct >"
+      ]
+    ],
+    "punct {",
+    "newline \n",
+    ["FnDecl",
+      "keyword fn",
+      "lower show",
+      ["ParamList",
+        "punct (",
+        ["Param", "keyword self"],
+        "punct )"
+      ],
+      "punct ->",
+      ["PathType", "upper Text"],
+      ["Block",
+        "punct {",
+        "newline \n",
+        ["ExprStmt",
+          ["TextLit",
+            "text_start \"",
+            "text_part (",
+            ["Interp",
+              "interp_open {",
+              ["FieldExpr",
+                ["NameExpr", "keyword self"],
+                "punct .",
+                "lower left"
+              ],
+              "interp_close }"
+            ],
+            "text_part , ",
+            ["Interp",
+              "interp_open {",
+              ["FieldExpr",
+                ["NameExpr", "keyword self"],
+                "punct .",
+                "lower right"
+              ],
+              "interp_close }"
+            ],
+            "text_part )",
+            "text_end \""
+          ]
+        ],
+        "newline \n",
+        "punct }"
+      ]
+    ],
+    "newline \n",
+    "punct }"
+  ],
+  "newline \n",
+  "newline \n",
+  ["ImplDecl",
+    "keyword impl",
+    ["TypeParams",
+      "punct <",
+      ["TypeParam", "upper T"],
+      "punct >"
+    ],
+    ["PathType",
+      "lower std",
+      "punct .",
+      "upper Codec",
+      ["TypeArgs",
+        "punct <",
+        ["PathType", "upper T"],
+        "punct >"
+      ]
+    ],
+    "keyword for",
+    ["PathType",
+      "upper Box",
+      ["TypeArgs",
+        "punct <",
+        ["PathType", "upper T"],
+        "punct >"
+      ]
+    ],
+    "punct {",
+    "newline \n",
+    ["FnDecl",
+      "keyword fn",
+      "lower encode",
+      ["ParamList",
+        "punct (",
+        ["Param", "keyword self"],
+        "punct )"
+      ],
+      "punct ->",
+      ["PathType", "upper Bytes"],
+      ["Block",
+        "punct {",
+        "newline \n",
+        ["ExprStmt",
+          ["TodoExpr", "keyword todo"]
+        ],
+        "newline \n",
+        "punct }"
+      ]
+    ],
+    "newline \n",
+    "punct }"
+  ],
+  "newline \n"
+]

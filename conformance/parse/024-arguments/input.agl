@@ -1,0 +1,9 @@
+module calls
+
+fn f() {
+  transfer(io, mut ledger, from: a, to: b, amount: m)?
+  bump(mut count)
+  close(take handle)
+  set(key: k, value: mut v)
+  clamp(n, low: 0, high: 10)
+}

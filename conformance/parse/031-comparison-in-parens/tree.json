@@ -1,0 +1,106 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower compare"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower a",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct ,",
+      ["Param",
+        "lower b",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct ,",
+      ["Param",
+        "lower c",
+        "punct :",
+        ["PathType", "upper Bool"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Bool"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower x"],
+        "punct =",
+        ["BinExpr",
+          ["ParenExpr",
+            "punct (",
+            ["BinExpr",
+              ["NameExpr", "lower a"],
+              "punct <",
+              ["NameExpr", "lower b"]
+            ],
+            "punct )"
+          ],
+          "punct ==",
+          ["NameExpr", "lower c"]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower y"],
+        "punct =",
+        ["BinExpr",
+          ["NameExpr", "lower a"],
+          "punct <",
+          ["NameExpr", "lower b"]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower z"],
+        "punct =",
+        ["BinExpr",
+          ["ParenExpr",
+            "punct (",
+            ["BinExpr",
+              ["NameExpr", "lower a"],
+              "punct >",
+              ["NameExpr", "lower b"]
+            ],
+            "punct )"
+          ],
+          "punct !=",
+          ["ParenExpr",
+            "punct (",
+            ["BinExpr",
+              ["NameExpr", "lower b"],
+              "punct >",
+              ["NameExpr", "lower c"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["BinExpr",
+          ["NameExpr", "lower x"],
+          "punct &&",
+          ["NameExpr", "lower y"]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

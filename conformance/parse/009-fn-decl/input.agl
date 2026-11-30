@@ -1,0 +1,27 @@
+module bank
+
+pub fn transfer(io: Io, ledger: mut Ledger; from: AccountId, to: AccountId, amount: Money)
+  -> Result<Receipt, LedgerError | Cancelled>
+  requires amount > Money.zero
+  ensures result.is_ok()
+{
+  todo
+}
+
+fn largest<T: Ord>(items: List<T>) -> Option<T> {
+  todo
+}
+
+fn sum(xs: List<Int>) -> Int noalloc {
+  xs.fold(0, fn(a, b) { a + b })
+}
+
+fn labeled(; first: Int, second: Int) {
+  todo
+}
+
+fn consume(take self, other: take Buffer) {
+  todo
+}
+
+fn nothing() {}

@@ -1,0 +1,10 @@
+module chains
+
+fn f() {
+  let a = xs.map(fn(x) { x * 2 }).filter(keep).to_list()
+  let b = config.server.port
+  let c = make()()
+  let d = Money.usd(200).percent(25)
+  let e = Option.Some
+  let g = load(path)?.parse()?.value
+}
