@@ -1,0 +1,12 @@
+module notes
+
+fn f(x: Int) -> Int {
+  let r = g(
+    a,
+    b, // last
+  )
+  match x {
+    0 => 1, // zero
+    _ => 2,
+  }
+}

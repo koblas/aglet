@@ -1,0 +1,31 @@
+module headers
+
+pub fn transfer(io: Io, ledger: mut Ledger, from: AccountId, to: AccountId, amount: Money)
+  -> Result<Receipt, LedgerError | Cancelled>
+{
+  ledger.record(io, from, to, amount)
+}
+
+fn reconcile_accounts(
+  primary_ledger: Ledger,
+  secondary_ledger: Ledger,
+  cutoff_time: Instant,
+  tolerance: Money,
+)
+  -> Result<Report, ReconcileError>
+{
+  compare(primary_ledger, secondary_ledger)
+}
+
+fn withdraw(account: Account, amount: Money) -> Account
+  requires amount > Money.zero
+  ensures result.balance >= Money.zero
+{
+  account.debit(amount)
+}
+
+fn sum(xs: List<Int>) -> Int
+  noalloc
+{
+  xs.fold(0, add)
+}

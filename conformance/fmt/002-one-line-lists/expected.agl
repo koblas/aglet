@@ -1,0 +1,14 @@
+module lists
+
+type Point = { x: Int, y: Int }
+
+type Shape = | Circle(radius: Float) | Rect(width: Float, height: Float)
+
+fn pair<A, B>(a: A, b: B) -> (A, B) {
+  let xs = [1, 2, 3]
+  let p = Point(x: 1, y: 2)
+  let f = fn(x: Int, y: Int) { x + y }
+  let Point(x: px, y: py) = p
+  let k: fn(Int, Int) -> Int = add
+  (a, b)
+}

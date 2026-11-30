@@ -1,0 +1,1087 @@
+//! Tree to doc IR (design 003, pipeline step 3).
+//!
+//! One preorder walk with an explicit stack of frames. Each node gets a
+//! [`Layout`] when it is entered ([`Builder::layout_for`]); its tokens go
+//! through [`Builder::token`] and its child nodes through
+//! [`Builder::before_child`], both of which dispatch on the layout. A node
+//! with no rule of its own is [`Layout::Generic`]: its tokens are printed
+//! with the spacing of [`space_between`] and no line breaks, so a break can
+//! never land where P-3 does not continue a line.
+//!
+//! Comments come from [`Trivia`]: a token's leading comments print on their
+//! own lines before it, and its trailing comments wait in `suffix` until the
+//! next line break, so a separator or closing marker that follows the token
+//! is printed before them (`b, // y`).
+
+use super::imports;
+use super::parens;
+use super::trivia::{Trivia, significant};
+use super::{Doc, Mode};
+use crate::Parsed;
+use crate::syntax_kind::SyntaxKind;
+use crate::token::{Keyword, Punct, Token, TokenKind};
+use crate::tree::{Child, Tree, WalkEvent};
+
+pub(super) fn build(src: &str, parsed: &Parsed, trivia: Trivia) -> Vec<Doc> {
+    let mut b = Builder::new(src, &parsed.tokens, &parsed.tree, trivia);
+    b.run();
+    b.docs
+}
+
+/// How a node lays out its tokens and children.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Layout {
+    /// `File`, `ItemList`, `StmtList`.
+    Root,
+    /// Tokens joined by [`space_between`].
+    Generic,
+    /// A comma list between `open` and `close`, after any prefix tokens.
+    List {
+        open: Punct,
+        close: Punct,
+        /// `Line` for record braces (`{ a: T }`), else `SoftLine`.
+        spaced: bool,
+    },
+    /// `{ … }` around items: impl and interface members, or match arms.
+    Braced { blank: bool },
+    /// A block. `flat` when it may print on one line; `group` when it is
+    /// its own group (an `if` chain's blocks share the chain's group).
+    /// `head` for the body of a call's last-argument lambda (F-20): the
+    /// argument list's group is measured only up to its `{`.
+    Block { flat: bool, group: bool, head: bool },
+    /// A `FnDecl` header: `fn` to the return type, then clauses (F-17).
+    FnDecl,
+    /// `= | A | B`, one variant per line when broken (F-6).
+    SumDef,
+    /// An `if`, `else if` chain: one group when `root` (F-3).
+    If { root: bool, small: bool },
+}
+
+/// Where a list or braced frame is: before its opener, inside, or after
+/// its closer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+enum Phase {
+    #[default]
+    Before,
+    Inside,
+    After,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Frame {
+    node: u32,
+    kind: SyntaxKind,
+    layout: Layout,
+    /// Index of the next child of `node` in the walk.
+    pos: usize,
+    phase: Phase,
+    /// Children counted by the layout: statements, members, list elements.
+    count: u32,
+    /// FnDecl: the header group is open. Variant: its `|` is printed.
+    a: bool,
+    /// FnDecl: the `->` indent is open.
+    b: bool,
+    /// FnDecl: inside the clauses.
+    c: bool,
+}
+
+/// The last significant token printed, for spacing.
+#[derive(Clone, Copy, Debug)]
+struct Prev {
+    kind: TokenKind,
+    parent: SyntaxKind,
+    /// A prefix `-` or `!`.
+    prefix: bool,
+}
+
+/// Facts about the tree that layout rules query in O(1).
+struct TreeInfo {
+    /// One past the last node of each node's subtree (nodes are numbered
+    /// in preorder).
+    subtree_end: Vec<u32>,
+    /// `blocks[k]`: how many `Block` nodes precede node `k`.
+    blocks: Vec<u32>,
+    /// Byte offsets of plain comments, sorted.
+    comments: Vec<u32>,
+}
+
+impl TreeInfo {
+    fn new(tree: &Tree, tokens: &[Token]) -> TreeInfo {
+        let n = tree.len();
+        let mut subtree_end = vec![0u32; n];
+        let mut blocks = vec![0u32; n + 1];
+        let mut count = 0u32;
+        let mut seen = 0u32;
+        for ev in tree.preorder() {
+            match ev {
+                WalkEvent::Enter(k) => {
+                    seen += 1;
+                    if tree.kind(k) == Some(SyntaxKind::Block) {
+                        count += 1;
+                    }
+                    if let Some(b) = blocks.get_mut(k as usize + 1) {
+                        *b = count;
+                    }
+                }
+                WalkEvent::Leave(k) => {
+                    if let Some(e) = subtree_end.get_mut(k as usize) {
+                        *e = seen;
+                    }
+                }
+                WalkEvent::Token(_) => {}
+            }
+        }
+        let comments = tokens
+            .iter()
+            .filter(|t| t.kind == TokenKind::Comment)
+            .map(|t| t.span.start)
+            .collect();
+        TreeInfo {
+            subtree_end,
+            blocks,
+            comments,
+        }
+    }
+
+    /// How many `Block` nodes lie in the subtree of `n`, `n` included.
+    fn blocks_in(&self, n: u32) -> u32 {
+        let end = self.subtree_end.get(n as usize).copied().unwrap_or(n);
+        let hi = self.blocks.get(end as usize).copied().unwrap_or(0);
+        let lo = self.blocks.get(n as usize).copied().unwrap_or(0);
+        hi.saturating_sub(lo)
+    }
+
+    /// Whether a plain comment starts in `start..end`.
+    fn comment_in(&self, start: u32, end: u32) -> bool {
+        let i = self.comments.partition_point(|&c| c < start);
+        self.comments.get(i).is_some_and(|&c| c < end)
+    }
+}
+
+struct Builder<'a> {
+    src: &'a str,
+    tokens: &'a [Token],
+    tree: &'a Tree,
+    trivia: Trivia,
+    info: TreeInfo,
+    docs: Vec<Doc>,
+    /// Trailing comments waiting for the next line break.
+    suffix: Vec<String>,
+    prev: Option<Prev>,
+    /// A space or line break was emitted since the last text.
+    gap: bool,
+    frames: Vec<Frame>,
+    /// A node whose subtree the walk skips (an import already printed).
+    skip: Option<u32>,
+    imports_done: bool,
+}
+
+impl<'a> Builder<'a> {
+    fn new(src: &'a str, tokens: &'a [Token], tree: &'a Tree, trivia: Trivia) -> Self {
+        Builder {
+            src,
+            tokens,
+            tree,
+            trivia,
+            info: TreeInfo::new(tree, tokens),
+            docs: Vec::new(),
+            suffix: Vec::new(),
+            prev: None,
+            gap: true,
+            frames: Vec::new(),
+            skip: None,
+            imports_done: false,
+        }
+    }
+
+    fn run(&mut self) {
+        let tree = self.tree;
+        for ev in tree.preorder() {
+            if let Some(s) = self.skip {
+                if ev == WalkEvent::Leave(s) {
+                    self.skip = None;
+                }
+                continue;
+            }
+            match ev {
+                WalkEvent::Enter(n) => self.enter(n),
+                WalkEvent::Token(t) => self.token(t),
+                WalkEvent::Leave(_) => self.leave(),
+            }
+        }
+        self.finish();
+    }
+
+    // ---- emitting -------------------------------------------------------
+
+    /// Pushes a doc. Closing markers and `IfBroken` keep pending trailing
+    /// comments waiting; anything else flushes them first.
+    fn push(&mut self, d: Doc) {
+        let holds = matches!(
+            d,
+            Doc::GroupClose
+                | Doc::GroupHeadClose
+                | Doc::IndentClose
+                | Doc::IfBroken(_)
+                | Doc::ModeClose
+        );
+        if !holds {
+            self.flush_suffix();
+        }
+        if matches!(
+            d,
+            Doc::Space | Doc::Line | Doc::SoftLine | Doc::HardLine | Doc::BlankLine
+        ) {
+            self.gap = true;
+        }
+        self.docs.push(d);
+    }
+
+    fn flush_suffix(&mut self) {
+        for c in std::mem::take(&mut self.suffix) {
+            self.docs.push(Doc::LineSuffix(c));
+        }
+    }
+
+    fn slice(&self, t: &Token) -> &'a str {
+        self.src
+            .get(t.span.start as usize..t.span.end as usize)
+            .unwrap_or("")
+    }
+
+    fn comment_text(&self, c: u32) -> String {
+        self.tokens
+            .get(c as usize)
+            .map(|t| self.slice(t).trim_end().to_string())
+            .unwrap_or_default()
+    }
+
+    /// Prints the leading comments of `t`, each on its own line.
+    fn leading(&mut self, t: u32) {
+        let cs = self.trivia.take_leading(t);
+        if cs.is_empty() {
+            return;
+        }
+        for c in cs {
+            self.push(Doc::HardLine);
+            let text = self.comment_text(c);
+            self.push(Doc::Text(text));
+        }
+        self.push(Doc::HardLine);
+    }
+
+    fn parent_kind(&self) -> SyntaxKind {
+        self.frames.last().map_or(SyntaxKind::Error, |f| f.kind)
+    }
+
+    /// Prints token `t` with its comments, in the current frame.
+    fn emit(&mut self, t: u32) {
+        let parent = self.parent_kind();
+        self.emit_in(t, parent);
+    }
+
+    fn emit_in(&mut self, t: u32, parent: SyntaxKind) {
+        let Some(tok) = self.tokens.get(t as usize) else {
+            return;
+        };
+        self.leading(t);
+        let text = canonical(tok.kind, self.slice(tok));
+        self.text(tok.kind, parent, text);
+        for c in self.trivia.take_trailing(t) {
+            let text = self.comment_text(c);
+            self.suffix.push(text);
+        }
+    }
+
+    /// Prints text standing for a token of `kind`, spaced after the
+    /// previous token.
+    fn text(&mut self, kind: TokenKind, parent: SyntaxKind, text: String) {
+        let prefix = match kind {
+            TokenKind::Punct(Punct::Bang) => true,
+            TokenKind::Punct(Punct::Minus) => !self.prev.is_some_and(ends_operand),
+            _ => false,
+        };
+        let next = Prev {
+            kind,
+            parent,
+            prefix,
+        };
+        if !matches!(kind, TokenKind::Punct(Punct::Comma | Punct::Semi)) {
+            self.flush_suffix();
+        }
+        if !self.gap
+            && let Some(p) = self.prev
+            && space_between(p, next)
+        {
+            self.push(Doc::Space);
+        }
+        self.docs.push(Doc::Text(text));
+        self.gap = false;
+        self.prev = Some(next);
+    }
+
+    /// Drops token `t` (a trailing comma) but keeps its comments.
+    fn drop_token(&mut self, t: u32) {
+        self.leading(t);
+        for c in self.trivia.take_trailing(t) {
+            let text = self.comment_text(c);
+            self.suffix.push(text);
+        }
+    }
+
+    /// Opens a group before token `t`, printing `t`'s leading comments
+    /// first so they do not break the group.
+    fn group_before(&mut self, t: Option<u32>) {
+        if let Some(t) = t {
+            self.leading(t);
+        }
+        self.push(Doc::GroupOpen);
+    }
+
+    /// The first significant token in the subtree of `n`.
+    fn first_token(&self, n: u32) -> Option<u32> {
+        let mut at = n;
+        loop {
+            match self.sig_children(at).next()? {
+                Child::Token(t) => return Some(t),
+                Child::Node(m) => at = m,
+            }
+        }
+    }
+
+    /// Prints a closer: its leading comments inside the indent, then the
+    /// indent's end, `line`, and the closer.
+    fn closer(&mut self, t: u32, line: Option<Doc>) {
+        self.leading(t);
+        self.push(Doc::IndentClose);
+        if let Some(l) = line {
+            self.push(l);
+        }
+        self.emit(t);
+    }
+
+    // ---- tree queries ---------------------------------------------------
+
+    fn token_kind(&self, t: u32) -> Option<TokenKind> {
+        self.tokens.get(t as usize).map(|t| t.kind)
+    }
+
+    fn is_punct(&self, t: u32, p: Punct) -> bool {
+        self.token_kind(t) == Some(TokenKind::Punct(p))
+    }
+
+    /// The significant children of `n`: nodes, and tokens other than
+    /// newlines and plain comments.
+    fn sig_children(&self, n: u32) -> impl Iterator<Item = Child> + '_ {
+        self.tree.children(n).iter().copied().filter(|c| match c {
+            Child::Node(_) => true,
+            Child::Token(t) => self.token_kind(*t).is_some_and(significant),
+        })
+    }
+
+    fn child_nodes(&self, n: u32) -> impl Iterator<Item = u32> + '_ {
+        self.tree.children(n).iter().filter_map(|c| match c {
+            Child::Node(m) => Some(*m),
+            Child::Token(_) => None,
+        })
+    }
+
+    /// The next significant child of the innermost frame after the one just
+    /// walked.
+    fn next_sibling(&self) -> Option<Child> {
+        let f = self.frames.last()?;
+        self.tree
+            .children(f.node)
+            .get(f.pos..)?
+            .iter()
+            .copied()
+            .find(|c| match c {
+                Child::Node(_) => true,
+                Child::Token(t) => self.token_kind(*t).is_some_and(significant),
+            })
+    }
+
+    fn next_is_punct(&self, p: Punct) -> bool {
+        matches!(self.next_sibling(), Some(Child::Token(t)) if self.is_punct(t, p))
+    }
+
+    fn has_comment(&self, n: u32) -> bool {
+        self.tree
+            .node(n)
+            .is_some_and(|d| self.info.comment_in(d.span.start, d.span.end))
+    }
+
+    /// The statements of block `n`.
+    fn statements(&self, n: u32) -> Vec<u32> {
+        self.child_nodes(n).collect()
+    }
+
+    /// A `fn`, `law`, `test` or `bench` body prints on one line only when
+    /// its one statement is an atom (F-3).
+    fn atom_body(&self, n: u32) -> bool {
+        let stmts = self.statements(n);
+        let [s] = stmts.as_slice() else { return false };
+        if self.tree.kind(*s) != Some(SyntaxKind::ExprStmt) || self.has_comment(n) {
+            return false;
+        }
+        let parts: Vec<Child> = self.sig_children(*s).collect();
+        matches!(
+            parts.as_slice(),
+            [Child::Node(e)] if matches!(
+                self.tree.kind(*e),
+                Some(SyntaxKind::Literal | SyntaxKind::TextLit | SyntaxKind::NameExpr | SyntaxKind::TodoExpr)
+            )
+        )
+    }
+
+    /// A lambda, branch or match-arm block with one statement that holds no
+    /// block and no comment (F-3).
+    fn small(&self, n: u32) -> bool {
+        let stmts = self.statements(n);
+        let [s] = stmts.as_slice() else { return false };
+        self.info.blocks_in(*s) == 0 && !self.has_comment(n)
+    }
+
+    /// Whether every branch of the `if` chain rooted at `n` is small.
+    fn chain_small(&self, n: u32) -> bool {
+        let mut at = Some(n);
+        while let Some(m) = at.take() {
+            for c in self.child_nodes(m) {
+                match self.tree.kind(c) {
+                    Some(SyntaxKind::Block) => {
+                        if !self.small(c) {
+                            return false;
+                        }
+                    }
+                    Some(SyntaxKind::IfExpr) => at = Some(c),
+                    _ => {}
+                }
+            }
+        }
+        true
+    }
+
+    // ---- the walk -------------------------------------------------------
+
+    fn layout_for(&self, n: u32, kind: SyntaxKind) -> Layout {
+        use SyntaxKind as K;
+        let paren = Layout::List {
+            open: Punct::LParen,
+            close: Punct::RParen,
+            spaced: false,
+        };
+        let parent = self.frames.last().map(|f| (f.kind, f.layout));
+        match kind {
+            K::File | K::ItemList | K::StmtList => Layout::Root,
+            K::ParamList
+            | K::LamParamList
+            | K::ArgList
+            | K::TupleExpr
+            | K::TuplePat
+            | K::SubPatList
+            | K::TupleType
+            | K::Variant
+            | K::FnType
+            | K::ForallStmt
+            | K::BenchDecl => paren,
+            K::TypeParams | K::TypeArgs => Layout::List {
+                open: Punct::Lt,
+                close: Punct::Gt,
+                spaced: false,
+            },
+            K::ListExpr => Layout::List {
+                open: Punct::LBracket,
+                close: Punct::RBracket,
+                spaced: false,
+            },
+            K::RecordDef => Layout::List {
+                open: Punct::LBrace,
+                close: Punct::RBrace,
+                spaced: true,
+            },
+            K::ImplDecl | K::InterfaceDecl => Layout::Braced { blank: true },
+            K::MatchExpr => Layout::Braced { blank: false },
+            K::FnDecl => Layout::FnDecl,
+            K::SumDef => Layout::SumDef,
+            K::IfExpr => match parent {
+                Some((K::IfExpr, Layout::If { small, .. }))
+                    if self
+                        .prev
+                        .is_some_and(|p| p.kind == TokenKind::Keyword(Keyword::Else)) =>
+                {
+                    Layout::If { root: false, small }
+                }
+                _ => Layout::If {
+                    root: true,
+                    small: self.chain_small(n),
+                },
+            },
+            K::Block => match parent {
+                Some((K::FnDecl | K::LawDecl | K::TestDecl | K::BenchDecl, _)) => Layout::Block {
+                    flat: self.atom_body(n),
+                    group: true,
+                    head: false,
+                },
+                Some((K::Lambda, _)) => Layout::Block {
+                    flat: self.small(n),
+                    group: true,
+                    head: self.trailing_lambda(),
+                },
+                Some((K::MatchArm, _)) => Layout::Block {
+                    flat: self.small(n),
+                    group: true,
+                    head: false,
+                },
+                Some((K::IfExpr, Layout::If { small, .. })) => Layout::Block {
+                    flat: small,
+                    group: false,
+                    head: false,
+                },
+                _ => Layout::Block {
+                    flat: false,
+                    group: true,
+                    head: false,
+                },
+            },
+            _ => Layout::Generic,
+        }
+    }
+
+    fn enter(&mut self, n: u32) {
+        let kind = self.tree.kind(n).unwrap_or(SyntaxKind::Error);
+        if let Some(f) = self.frames.last_mut() {
+            f.pos += 1;
+        }
+        if kind == SyntaxKind::ImportDecl
+            && self.frames.last().is_some_and(|f| f.layout == Layout::Root)
+        {
+            self.imports();
+            self.skip = Some(n);
+            return;
+        }
+        if matches!(kind, SyntaxKind::ParenExpr | SyntaxKind::ParenType) {
+            // Phase A keeps every paren; `parens` decides once it is built.
+            let _keep = parens::keep(self.tree, n);
+        }
+        self.before_child(kind);
+        let layout = self.layout_for(n, kind);
+        match layout {
+            Layout::SumDef => {
+                self.group_before(self.first_token(n));
+                self.push(Doc::IndentOpen);
+            }
+            Layout::If { root: true, .. } => self.group_before(self.first_token(n)),
+            _ => {}
+        }
+        if kind == SyntaxKind::Interp {
+            self.push(Doc::ModeOpen(Mode::Flat));
+        }
+        self.frames.push(Frame {
+            node: n,
+            kind,
+            layout,
+            pos: 0,
+            phase: Phase::Before,
+            count: 0,
+            a: false,
+            b: false,
+            c: false,
+        });
+    }
+
+    /// Separators the innermost frame prints before a child node.
+    fn before_child(&mut self, kind: SyntaxKind) {
+        let Some(f) = self.frames.last().copied() else {
+            return;
+        };
+        match f.layout {
+            Layout::Root => {
+                if f.count > 0 {
+                    let sep = if f.kind == SyntaxKind::StmtList {
+                        Doc::HardLine
+                    } else {
+                        Doc::BlankLine
+                    };
+                    self.push(sep);
+                }
+            }
+            Layout::Braced { blank } if f.phase == Phase::Inside => {
+                let sep = if f.count > 0 && blank {
+                    Doc::BlankLine
+                } else {
+                    Doc::HardLine
+                };
+                self.push(sep);
+            }
+            Layout::Block { .. } if f.phase == Phase::Inside && f.count > 0 => {
+                self.push(Doc::HardLine);
+            }
+            Layout::SumDef => self.push(Doc::Line),
+            Layout::FnDecl => self.fn_child(f, kind),
+            _ => {}
+        }
+        if let Some(f) = self.frames.last_mut() {
+            f.count += 1;
+        }
+    }
+
+    /// A `FnDecl`'s clauses and body (F-17): the header group ends at the
+    /// first clause, or holds the line before `{`.
+    fn fn_child(&mut self, f: Frame, kind: SyntaxKind) {
+        let mut f = f;
+        match kind {
+            SyntaxKind::Clause => {
+                if !f.c {
+                    if f.b {
+                        self.push(Doc::IndentClose);
+                        f.b = false;
+                    }
+                    if f.a {
+                        self.push(Doc::GroupClose);
+                        f.a = false;
+                    }
+                    self.push(Doc::IndentOpen);
+                    f.c = true;
+                }
+                self.push(Doc::HardLine);
+            }
+            SyntaxKind::Block => {
+                if f.c {
+                    self.push(Doc::IndentClose);
+                    self.push(Doc::HardLine);
+                    f.c = false;
+                } else {
+                    if f.b {
+                        self.push(Doc::IndentClose);
+                        f.b = false;
+                    }
+                    self.push(Doc::Line);
+                    if f.a {
+                        self.push(Doc::GroupClose);
+                        f.a = false;
+                    }
+                }
+            }
+            _ => {}
+        }
+        if let Some(top) = self.frames.last_mut() {
+            top.a = f.a;
+            top.b = f.b;
+            top.c = f.c;
+        }
+    }
+
+    fn token(&mut self, t: u32) {
+        if let Some(f) = self.frames.last_mut() {
+            f.pos += 1;
+        }
+        let Some(kind) = self.token_kind(t) else {
+            return;
+        };
+        if !significant(kind) {
+            return;
+        }
+        if kind == TokenKind::DocComment {
+            self.leading(t);
+            if let Some(tok) = self.tokens.get(t as usize) {
+                let text = self.slice(tok).trim_end().to_string();
+                self.push(Doc::Text(text));
+                self.prev = None;
+            }
+            self.push(Doc::HardLine);
+            return;
+        }
+        let Some(f) = self.frames.last().copied() else {
+            self.emit(t);
+            return;
+        };
+        match f.layout {
+            Layout::List {
+                open,
+                close,
+                spaced,
+            } => self.list_token(f, t, open, close, spaced),
+            Layout::Braced { .. } => self.braced_token(f, t),
+            Layout::Block { flat, group, head } => self.block_token(f, t, flat, group, head),
+            Layout::FnDecl => {
+                if !f.a && !f.c && f.count == 0 && !f.b {
+                    self.group_before(Some(t));
+                    if let Some(top) = self.frames.last_mut() {
+                        top.a = true;
+                    }
+                }
+                if kind == TokenKind::Punct(Punct::Arrow) {
+                    self.push(Doc::IndentOpen);
+                    self.push(Doc::Line);
+                    if let Some(top) = self.frames.last_mut() {
+                        top.b = true;
+                    }
+                }
+                self.emit(t);
+            }
+            Layout::SumDef if kind == TokenKind::Punct(Punct::Pipe) => self.drop_token(t),
+            _ => self.emit(t),
+        }
+    }
+
+    fn set_phase(&mut self, phase: Phase) {
+        if let Some(top) = self.frames.last_mut() {
+            top.phase = phase;
+        }
+    }
+
+    fn list_token(&mut self, f: Frame, t: u32, open: Punct, close: Punct, spaced: bool) {
+        let inner = if spaced { Doc::Line } else { Doc::SoftLine };
+        if f.kind == SyntaxKind::Variant && !f.a {
+            // A variant prints its leading `|`, written or not (F-6).
+            if let Some(top) = self.frames.last_mut() {
+                top.a = true;
+            }
+            if self.is_punct(t, Punct::Pipe) {
+                self.emit(t);
+                return;
+            }
+            self.text(TokenKind::Punct(Punct::Pipe), f.kind, "|".to_string());
+        }
+        match f.phase {
+            Phase::Before if self.is_punct(t, open) => {
+                self.group_before(Some(t));
+                self.emit(t);
+                self.push(Doc::IndentOpen);
+                let empty = self.next_is_punct(close);
+                if !empty && !self.next_is_punct(Punct::Semi) {
+                    self.push(inner);
+                }
+                self.set_phase(Phase::Inside);
+                if let Some(top) = self.frames.last_mut() {
+                    top.count = 0;
+                }
+            }
+            Phase::Inside if self.is_punct(t, Punct::Comma) => {
+                let trailing = match self.next_sibling() {
+                    None => true,
+                    Some(Child::Token(n)) => {
+                        self.is_punct(n, close) || self.is_punct(n, Punct::Semi)
+                    }
+                    Some(Child::Node(_)) => false,
+                };
+                if trailing {
+                    self.drop_token(t);
+                } else {
+                    self.emit(t);
+                    self.push(Doc::Line);
+                }
+            }
+            Phase::Inside if self.is_punct(t, Punct::Semi) => {
+                self.emit(t);
+                if let Some(top) = self.frames.last_mut() {
+                    top.count = 0;
+                }
+                if !self.next_is_punct(close) {
+                    self.push(Doc::Line);
+                }
+            }
+            Phase::Inside if self.is_punct(t, close) => {
+                let semi_last = self
+                    .prev
+                    .is_some_and(|p| p.kind == TokenKind::Punct(Punct::Semi));
+                if f.count > 0 && !semi_last {
+                    self.push(Doc::IfBroken(","));
+                }
+                let line = (f.count > 0 || semi_last).then_some(inner);
+                self.closer(t, line);
+                self.push(Doc::GroupClose);
+                self.set_phase(Phase::After);
+            }
+            Phase::Inside => {
+                self.emit(t);
+                if let Some(top) = self.frames.last_mut() {
+                    top.count = top.count.max(1);
+                }
+            }
+            _ => self.emit(t),
+        }
+    }
+
+    fn braced_token(&mut self, f: Frame, t: u32) {
+        match f.phase {
+            Phase::Before if self.is_punct(t, Punct::LBrace) => {
+                self.emit(t);
+                self.push(Doc::IndentOpen);
+                self.set_phase(Phase::Inside);
+                if let Some(top) = self.frames.last_mut() {
+                    top.count = 0;
+                }
+            }
+            Phase::Inside if self.is_punct(t, Punct::RBrace) => {
+                if f.count == 0 && !self.trivia.has_leading(t) {
+                    self.push(Doc::IndentClose);
+                    self.emit(t);
+                } else {
+                    self.closer(t, Some(Doc::HardLine));
+                }
+                self.set_phase(Phase::After);
+            }
+            _ => self.emit(t),
+        }
+    }
+
+    fn block_token(&mut self, f: Frame, t: u32, flat: bool, group: bool, head: bool) {
+        let line = if flat { Doc::Line } else { Doc::HardLine };
+        match f.phase {
+            Phase::Before if self.is_punct(t, Punct::LBrace) => {
+                if head {
+                    // The head ends at `{`; the body lays out on its own.
+                    self.emit(t);
+                    self.push(Doc::GroupHeadClose);
+                    self.push(Doc::ModeOpen(Mode::Broken));
+                    if group {
+                        self.push(Doc::GroupOpen);
+                    }
+                } else {
+                    if group {
+                        self.group_before(Some(t));
+                    }
+                    self.emit(t);
+                }
+                self.push(Doc::IndentOpen);
+                if !self.next_is_punct(Punct::RBrace) {
+                    self.push(line);
+                }
+                self.set_phase(Phase::Inside);
+                if let Some(top) = self.frames.last_mut() {
+                    top.count = 0;
+                }
+            }
+            Phase::Inside if self.is_punct(t, Punct::RBrace) => {
+                if f.count == 0 && !self.trivia.has_leading(t) {
+                    self.push(Doc::IndentClose);
+                    self.emit(t);
+                } else {
+                    self.closer(t, Some(line));
+                }
+                if group {
+                    self.push(Doc::GroupClose);
+                }
+                if head {
+                    self.push(Doc::ModeClose);
+                }
+                self.set_phase(Phase::After);
+            }
+            _ => self.emit(t),
+        }
+    }
+
+    /// Whether the innermost frame is a lambda that is the last argument of
+    /// a call, labelled or not (F-20).
+    fn trailing_lambda(&self) -> bool {
+        let len = self.frames.len();
+        let (Some(lam), Some(arg), Some(list)) = (
+            self.frames.get(len.wrapping_sub(1)),
+            self.frames.get(len.wrapping_sub(2)),
+            self.frames.get(len.wrapping_sub(3)),
+        ) else {
+            return false;
+        };
+        lam.kind == SyntaxKind::Lambda
+            && arg.kind == SyntaxKind::Arg
+            && list.kind == SyntaxKind::ArgList
+            && self.last_sig_node(arg.node) == Some(lam.node)
+            && self.last_sig_node(list.node) == Some(arg.node)
+    }
+
+    /// The last child node of `n` when only `,` and `)` follow it.
+    fn last_sig_node(&self, n: u32) -> Option<u32> {
+        let mut last = None;
+        for c in self.sig_children(n) {
+            match c {
+                Child::Node(m) => last = Some(m),
+                Child::Token(t)
+                    if self.is_punct(t, Punct::Comma) || self.is_punct(t, Punct::RParen) => {}
+                Child::Token(_) => last = None,
+            }
+        }
+        last
+    }
+
+    fn leave(&mut self) {
+        let Some(f) = self.frames.pop() else {
+            return;
+        };
+        match f.layout {
+            Layout::SumDef => {
+                self.push(Doc::IndentClose);
+                self.push(Doc::GroupClose);
+            }
+            Layout::If { root: true, .. } => self.push(Doc::GroupClose),
+            Layout::FnDecl => {
+                if f.b {
+                    self.push(Doc::IndentClose);
+                }
+                if f.a {
+                    self.push(Doc::GroupClose);
+                }
+                if f.c {
+                    self.push(Doc::IndentClose);
+                }
+            }
+            _ => {}
+        }
+        if f.kind == SyntaxKind::Interp {
+            self.push(Doc::ModeClose);
+        }
+    }
+
+    /// Prints every import of the file, sorted (F-10). Comments leading the
+    /// first import in the source stay above the block; the others travel
+    /// with their imports.
+    fn imports(&mut self) {
+        if self.imports_done {
+            return;
+        }
+        self.imports_done = true;
+        let Some(root) = self.frames.last().map(|f| f.node) else {
+            return;
+        };
+        self.before_child(SyntaxKind::ImportDecl);
+        let first = self
+            .child_nodes(root)
+            .find(|&n| self.tree.kind(n) == Some(SyntaxKind::ImportDecl))
+            .and_then(|n| {
+                self.tree.children(n).iter().find_map(|c| match c {
+                    Child::Token(t) => Some(*t),
+                    Child::Node(_) => None,
+                })
+            });
+        if let Some(t) = first {
+            self.leading(t);
+        }
+        let sorted = imports::sorted(self.src, self.tokens, self.tree, root);
+        for (i, imp) in sorted.iter().enumerate() {
+            if i > 0 {
+                self.push(Doc::HardLine);
+            }
+            for &(t, parent) in &imp.tokens {
+                if self.token_kind(t).is_some_and(significant) {
+                    self.emit_in(t, parent);
+                }
+            }
+        }
+    }
+
+    /// Comments after the last token follow one blank line.
+    fn finish(&mut self) {
+        let end = std::mem::take(&mut self.trivia.end);
+        if !end.is_empty() {
+            self.push(Doc::BlankLine);
+            for c in end {
+                let text = self.comment_text(c);
+                self.push(Doc::Text(text));
+                self.push(Doc::HardLine);
+            }
+        }
+        self.flush_suffix();
+    }
+}
+
+/// Whether a token of this kind ends an operand, so a `-` after it is
+/// binary.
+fn ends_operand(p: Prev) -> bool {
+    match p.kind {
+        TokenKind::Lower
+        | TokenKind::Upper
+        | TokenKind::Wildcard
+        | TokenKind::Int
+        | TokenKind::Float
+        | TokenKind::Duration(_)
+        | TokenKind::TextEnd
+        | TokenKind::Punct(Punct::RParen | Punct::RBracket | Punct::Question | Punct::RBrace)
+        | TokenKind::Keyword(
+            Keyword::SelfValue | Keyword::SelfType | Keyword::True | Keyword::False | Keyword::Todo,
+        ) => true,
+        TokenKind::Punct(Punct::Gt) => angle(p.parent),
+        _ => false,
+    }
+}
+
+fn angle(parent: SyntaxKind) -> bool {
+    matches!(parent, SyntaxKind::TypeArgs | SyntaxKind::TypeParams)
+}
+
+fn is_opener(p: Prev) -> bool {
+    match p.kind {
+        TokenKind::Punct(Punct::LParen | Punct::LBracket) => true,
+        TokenKind::Punct(Punct::Lt) => angle(p.parent),
+        _ => false,
+    }
+}
+
+/// Whether one space separates `prev` and `next` on a line (DOC-SPEC 14
+/// spacing, design 003 "Spacing").
+fn space_between(prev: Prev, next: Prev) -> bool {
+    use TokenKind as T;
+    let p = |x: Punct| T::Punct(x);
+    // Inside text literals and around interpolation braces.
+    if matches!(prev.kind, T::TextStart | T::InterpOpen | T::TextPart)
+        || matches!(
+            next.kind,
+            T::TextPart | T::InterpOpen | T::InterpClose | T::TextEnd
+        )
+    {
+        return false;
+    }
+    if is_opener(prev) || prev.prefix || prev.kind == p(Punct::Dot) {
+        return false;
+    }
+    if next.kind == p(Punct::Gt) && angle(next.parent)
+        || next.kind == p(Punct::Lt) && angle(next.parent)
+    {
+        return false;
+    }
+    match next.kind {
+        T::Punct(
+            Punct::RParen
+            | Punct::RBracket
+            | Punct::Comma
+            | Punct::Semi
+            | Punct::Colon
+            | Punct::Dot
+            | Punct::Question,
+        ) => return false,
+        T::Punct(Punct::LParen) => {
+            return !(ends_operand(prev)
+                || matches!(
+                    prev.kind,
+                    T::Keyword(Keyword::Fn) | T::Keyword(Keyword::Budget)
+                ));
+        }
+        T::Punct(Punct::DotDot | Punct::DotDotEq) => {
+            return matches!(prev.kind, T::Keyword(_) | T::Punct(Punct::Comma));
+        }
+        _ => {}
+    }
+    if matches!(prev.kind, T::Punct(Punct::DotDot | Punct::DotDotEq)) {
+        return next.kind == p(Punct::LBrace);
+    }
+    if prev.kind == p(Punct::LBrace) && next.kind == p(Punct::RBrace) {
+        return false;
+    }
+    true
+}
+
+/// The canonical spelling of a token (F-8): hex digits upper case, the
+/// exponent `e` lower case with no `+`; comments without trailing spaces.
+fn canonical(kind: TokenKind, text: &str) -> String {
+    match kind {
+        TokenKind::Int => match text.strip_prefix("0x") {
+            Some(digits) => format!("0x{}", digits.to_ascii_uppercase()),
+            None => text.to_string(),
+        },
+        TokenKind::Float => {
+            let lower = text.replace('E', "e");
+            lower.replacen("e+", "e", 1)
+        }
+        TokenKind::Comment | TokenKind::DocComment => text.trim_end().to_string(),
+        _ => text.to_string(),
+    }
+}

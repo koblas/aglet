@@ -1,0 +1,4 @@
+module broken
+fn f(a:Int) {
+  let x = (1
+}

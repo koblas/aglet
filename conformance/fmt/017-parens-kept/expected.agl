@@ -1,0 +1,12 @@
+module parens
+
+fn f(a: Int, b: Int, c: Bool, p: Bool, q: Bool) -> Bool {
+  let x = a - (b - c)
+  let y = a + (b + c)
+  let z = -(-a)
+  let w = (a < b) == c
+  let v = (a + b) * c
+  let n = !(p && q)
+  let k: (fn() -> Int) | Error = make
+  w
+}

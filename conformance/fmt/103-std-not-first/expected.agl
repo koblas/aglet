@@ -1,0 +1,10 @@
+module app
+
+import std.io
+import alpha.util
+import beta.core
+import stdlib.extra
+
+fn main() {
+  run()
+}

@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "a: Int, b: Int) -> Int {\n  a + b\n}\n\npub fn transfer(io: Io, ledger: mut Ledger, from: AccountId, to: AccountId, amount: Money)\n  -> Result<Receipt, LedgerError | Cancelled>\n",
+            "span": {
+              "end": {
+                "col": 136,
+                "line": 12
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 9,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 3
+      }
+    }
+  }
+]

@@ -1,0 +1,9 @@
+module width
+
+fn f(count: Int) -> Text {
+  let s = greet(
+    "héllo wörld ñandú héllo wörld ñandú héllo wörld ñandú héllo wörld ñandú hél",
+    count,
+  )
+  s
+}

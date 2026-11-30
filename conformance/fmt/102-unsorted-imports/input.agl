@@ -1,0 +1,10 @@
+module app
+
+import shop.orders
+import std.text
+import shop.inventory
+import std.list
+
+fn main() {
+  run()
+}

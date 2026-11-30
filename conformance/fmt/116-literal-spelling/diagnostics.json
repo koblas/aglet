@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "FF\n\nlet b: Float = 1.5e3\n\nlet c: Float = 2.0e-3\n\nlet d: Int = 0x1E + 1\n\nlet e: Int = 1_000\n",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 7
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 16,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 16,
+        "line": 3
+      }
+    }
+  }
+]

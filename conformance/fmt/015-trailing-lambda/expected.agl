@@ -1,0 +1,32 @@
+module lambdas
+
+fn powers(limit: Positive) -> Seq<Int> {
+  Seq.unfold(1, fn(n) {
+    if n < limit { Some((n, n * 2)) } else { None }
+  })
+}
+
+fn largest<T: Ord>(items: List<T>) -> Option<T> {
+  items.fold(None, fn(best, item) {
+    match best {
+      None => Some(item),
+      Some(b) => if item > b { Some(item) } else { Some(b) },
+    }
+  })
+}
+
+fn totals(orders: List<Order>) -> List<Money> {
+  orders.map(fn(order) {
+    order.subtotal_before_any_discounts +
+      order.shipping_cost_for_the_region +
+      order.handling_fee_for_this_order +
+      order.tax
+  })
+}
+
+fn run(io: Io) {
+  retry(times: 3, body: fn() {
+    connect(io)
+    send(io)
+  })
+}

@@ -1,0 +1,17 @@
+module math
+
+fn price(first_quantity: Int, second_quantity: Int, unit_price: Int) -> Int {
+  let small = first_quantity * unit_price + 1
+  let total = first_quantity * unit_price +
+    second_quantity * unit_price +
+    shipping_cost_for_the_region +
+    handling_fee_for_this_order
+  total
+}
+
+fn ready() -> Bool {
+  account_is_open_today &&
+    balance_is_positive_now &&
+    limit_was_not_reached &&
+    customer_is_verified_today
+}

@@ -1,0 +1,19 @@
+module matching
+
+fn describe(x: Value, flag: Bool) -> Int {
+  let r = match flag {
+    true => 1,
+    false => 0,
+  }
+  match x {
+    0 => r,
+    Some(v) => v,
+    Pair(a, b) => a + b,
+    Empty => { log("empty") },
+    Full => {
+      log("full")
+      1
+    },
+    _ => return 0,
+  }
+}

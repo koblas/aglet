@@ -1,0 +1,17 @@
+module params
+
+fn f(a: Int, b: Int; c: Int) -> Int {
+  a + b + c
+}
+
+fn g(
+  first_parameter: Int,
+  second_parameter: Int;
+  third_parameter: Int,
+  fourth_parameter: Int,
+  fifth_parameter: Int,
+)
+  -> Int
+{
+  first_parameter + 1
+}

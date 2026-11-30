@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "\n    a, // first\n    b,\n  )\n  let ys = [\n    1,\n    // two is next\n    2,\n  ",
+            "span": {
+              "end": {
+                "col": 6,
+                "line": 8
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 13,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 13,
+        "line": 4
+      }
+    }
+  }
+]

@@ -1,0 +1,14 @@
+module headers
+
+fn long(
+  a: Int,
+  b: Int,
+)
+  -> Int
+{
+  a + b
+}
+
+pub fn transfer(io: Io, ledger: mut Ledger, from: AccountId, to: AccountId, amount: Money) -> Result<Receipt, LedgerError | Cancelled> {
+  ledger.record(io, from, to, amount)
+}

@@ -1,0 +1,16 @@
+// File header comment.
+module notes // the module
+
+/// A documented type.
+type Id = new Int // trailing on an item
+
+//no space after the slashes
+fn f(a: Int) -> Int {
+  // leading in a block
+  let b = a + 1 // trailing on a statement
+  //    odd   spacing   kept
+  b
+  // last in the block
+}
+
+// after the last item

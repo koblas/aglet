@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "| Red | Green | Blue\n\ntype Small = | One | Two\n\ntype Shape =\n  | Circle(radius: Float)\n  | Rectangle(width: Float, height: Float)\n  | Triangle(a: Float, b: Float, c: Float)\n ",
+            "span": {
+              "end": {
+                "col": 119,
+                "line": 9
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 14,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 14,
+        "line": 3
+      }
+    }
+  }
+]

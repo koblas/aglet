@@ -1,0 +1,13 @@
+module parens
+
+fn f(a: Int, b: Int, c: Bool) -> Result<Int, A | B> {
+  let x = a + b
+  let y = a * b + b
+  let z = if c { 1 } else { 2 } + 1
+  let w = match a {
+    _ => b,
+  }.f()
+  let v = fn() { 1 }()
+  let u = a
+  Ok(x)
+}

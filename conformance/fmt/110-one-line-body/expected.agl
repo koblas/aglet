@@ -1,0 +1,11 @@
+module bodies
+
+fn zero() -> Int { 0 }
+
+fn name(u: User) -> Text {
+  u.name
+}
+
+fn add(a: Int, b: Int) -> Int {
+  a + b
+}

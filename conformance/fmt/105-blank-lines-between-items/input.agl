@@ -1,0 +1,9 @@
+module items
+type A = new Int
+type B = new Int
+
+
+fn f() {
+  go()
+}
+let x: Int = 1

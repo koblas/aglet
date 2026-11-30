@@ -1,0 +1,7 @@
+module notes
+
+fn f() {
+  let a = 1      // one
+  let bb = 22    // two
+  use(a, bb)
+}

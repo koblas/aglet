@@ -1,0 +1,21 @@
+module copying
+
+fn copy_file(files: Fs; from: Text, to: Text) -> Result<(), Error> {
+  files.copy(from, to)
+}
+
+fn labeled(; first: Int, second: Int) -> Int {
+  first + second
+}
+
+fn copy_many(
+  files: Fs,
+  progress: mut Progress;
+  sources: List<Text>,
+  destination: Text,
+  overwrite: Bool,
+)
+  -> Result<Int, Error>
+{
+  count(sources)
+}

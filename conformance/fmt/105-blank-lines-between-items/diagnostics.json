@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "\ntype A = new Int\n\ntype B = new Int\n\nfn f() {\n  go()\n}\n",
+            "span": {
+              "end": {
+                "col": 2,
+                "line": 8
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 1,
+                "line": 2
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 2
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 2
+      }
+    }
+  }
+]

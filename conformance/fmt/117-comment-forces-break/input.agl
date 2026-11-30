@@ -1,0 +1,9 @@
+module notes
+
+fn f() {
+  let r = g(a, // first
+    b)
+  let ys = [1,
+    // two is next
+    2]
+}

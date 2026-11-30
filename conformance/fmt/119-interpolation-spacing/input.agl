@@ -1,0 +1,9 @@
+module texts
+
+fn f(a: Int, b: Int) -> Text {
+  let s = "{a+b}"
+  let t = "{a}{b}"
+  let u = "{a} {b}"
+  let v = "x { "inner {a*2}" } y"
+  s
+}

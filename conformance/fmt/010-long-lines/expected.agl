@@ -1,0 +1,9 @@
+module long
+
+let greeting: Text = "this text literal is deliberately much longer than one hundred columns so it cannot fit"
+
+// This comment line is deliberately much longer than one hundred columns, and the formatter keeps it as it is.
+fn f(a: Int, b: Int) -> Int {
+  let r = add(a, b) // this trailing comment runs well past column one hundred, yet the call stays flat
+  r
+}

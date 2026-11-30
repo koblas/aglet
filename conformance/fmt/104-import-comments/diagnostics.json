@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "\n// Header comment about the imports.\nimport std.text\n// Leads alpha.\nimport alpha.first\nimport zeta.last // trailing on zeta",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 6
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 1,
+                "line": 2
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 2
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 2
+      }
+    }
+  }
+]

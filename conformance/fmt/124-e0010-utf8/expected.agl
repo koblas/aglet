@@ -1,0 +1,11 @@
+module app
+
+import std.a
+// è m
+import std.m
+// é z
+import std.z
+
+fn main() {
+  run()
+}

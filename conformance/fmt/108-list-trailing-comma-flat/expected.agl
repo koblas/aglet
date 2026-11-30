@@ -1,0 +1,6 @@
+module calls
+
+fn f() {
+  let xs = [1, 2, 3]
+  let r = g(a, b)
+}

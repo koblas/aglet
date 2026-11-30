@@ -1,0 +1,5 @@
+module calls
+
+fn f() {
+  let r = configure(primary_endpoint, secondary_endpoint, timeout_in_millis, retry_count, backoff_policy)
+}

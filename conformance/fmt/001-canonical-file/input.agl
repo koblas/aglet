@@ -1,0 +1,18 @@
+module shop.orders
+
+import std.list
+import std.text
+import shop.inventory
+
+pub type Order = { id: OrderId, lines: List<Line> }
+
+pub let max_lines: Int = 100
+
+pub fn total(order: Order) -> Money {
+  let sum = order.lines.fold(Money.zero, add)
+  sum
+}
+
+test totals_are_zero {
+  expect total(empty) == Money.zero
+}

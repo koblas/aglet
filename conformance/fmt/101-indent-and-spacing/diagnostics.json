@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "spacing\n\nfn f(a: Int, b: Int) -> Int {\n  let x = a + b * 2\n  let y = -x\n  if x > 0 { y } else { x ",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 5
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 8,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 8,
+        "line": 1
+      }
+    }
+  }
+]

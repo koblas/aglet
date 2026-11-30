@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "\n    \"héllo wörld ñandú héllo wörld ñandú héllo wörld ñandú héllo wörld ñandú hél\",\n    count,\n  ",
+            "span": {
+              "end": {
+                "col": 101,
+                "line": 4
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 17,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 102,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 17,
+        "line": 4
+      }
+    }
+  }
+]

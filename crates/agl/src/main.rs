@@ -1,9 +1,11 @@
 //! `agl`: the AGL toolchain (spec section 14).
 //!
-//! Bootstrap state: `lex`, `parse`, `check` (lexer and parser) and `explain` work.
+//! Bootstrap state: `lex`, `parse`, `check` (lexer, parser and formatting),
+//! `fmt` and `explain` work.
 //! Every other spec command is present and reports that it is not built yet,
 //! with exit status 2.
 
+use agl_syntax::fmt::{self, FmtError};
 use agl_syntax::{
     Diagnostic, Parsed, SourceFile, Token, codes, diag, lex, load_source, parse_file, tokens_json,
 };
@@ -23,7 +25,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Parse and check (bootstrap: lexer and parser diagnostics).
+    /// Parse and check (bootstrap: lexer, parser and formatting diagnostics).
     Check { path: Option<PathBuf> },
     /// Print the token stream of one file (bootstrap debugging aid).
     Lex { file: PathBuf },
@@ -37,7 +39,7 @@ enum Command {
         review: bool,
     },
     /// Rewrite files into canonical form.
-    Fmt,
+    Fmt { paths: Vec<PathBuf> },
     /// Run tests.
     Test { filter: Option<String> },
     /// Run `main` in the interpreter.
@@ -67,8 +69,8 @@ fn main() -> ExitCode {
         Command::Lex { file } => lex_file(&file, cli.json),
         Command::Parse { file } => parse_cmd(&file, cli.json),
         Command::Explain { code } => explain(&code, cli.json),
+        Command::Fmt { paths } => fmt_cmd(&paths, cli.json),
         Command::Fix { .. }
-        | Command::Fmt
         | Command::Test { .. }
         | Command::Run { .. }
         | Command::Build { .. }
@@ -171,17 +173,94 @@ fn check(root: &Path, json: bool) -> u8 {
     }
     let mut status = OK;
     for path in files {
-        match read_and_parse(&path) {
-            Ok((file, _, diags)) => {
-                if !diags.is_empty() {
-                    status = status.max(REPORTED);
-                }
-                print_diags(&file, &diags, json, false);
+        let (file, load_error) = match read_source(&path) {
+            Ok(r) => r,
+            Err(s) => {
+                status = status.max(s);
+                continue;
             }
-            Err(s) => status = status.max(s),
+        };
+        let diags = match load_error {
+            Some(d) => vec![d],
+            None => match fmt::check_file(file.text()) {
+                Ok(d) => d,
+                Err(e) => {
+                    status = status.max(internal(&path, &e));
+                    continue;
+                }
+            },
+        };
+        if !diags.is_empty() {
+            status = status.max(REPORTED);
+        }
+        print_diags(&file, &diags, json, false);
+    }
+    status
+}
+
+/// Reports a formatter failure that is not the input's fault.
+fn internal(path: &Path, e: &FmtError) -> u8 {
+    match e {
+        FmtError::Internal(m) => {
+            eprintln!("agl: {}: internal formatter error: {m}", path.display())
+        }
+        FmtError::Syntax(_) => eprintln!("agl: {}: unexpected syntax errors", path.display()),
+    }
+    USAGE
+}
+
+/// `agl fmt`: rewrites each file that is not in canonical form. A file with
+/// syntax errors is left alone and its diagnostics are printed (exit 1); a
+/// formatter failure is reported and gives exit 2 at the end.
+fn fmt_cmd(paths: &[PathBuf], json: bool) -> u8 {
+    let default = [PathBuf::from(".")];
+    let roots = if paths.is_empty() {
+        &default[..]
+    } else {
+        paths
+    };
+    let mut status = OK;
+    for root in roots {
+        let files = agl_files(root);
+        if files.is_empty() {
+            eprintln!("agl: no .agl files under {}", root.display());
+            status = status.max(USAGE);
+        }
+        for path in files {
+            status = status.max(fmt_file(&path, json));
         }
     }
     status
+}
+
+fn fmt_file(path: &Path, json: bool) -> u8 {
+    let (file, load_error) = match read_source(path) {
+        Ok(r) => r,
+        Err(s) => return s,
+    };
+    if let Some(d) = load_error {
+        print_diags(&file, &[d], json, true);
+        return REPORTED;
+    }
+    match fmt::format(file.text()) {
+        Ok(out) if out == file.text() => OK,
+        Ok(out) => match std::fs::write(path, out) {
+            Ok(()) => OK,
+            Err(e) => {
+                eprintln!("agl: {}: {e}", path.display());
+                USAGE
+            }
+        },
+        Err(FmtError::Syntax(diags)) => {
+            print_diags(&file, &diags, json, true);
+            eprintln!(
+                "agl: {}: not formatted because it has syntax errors; `agl fix` applies the safe fixes",
+                path.display()
+            );
+            REPORTED
+        }
+        Err(e) => internal(path, &e),
+    }
 }
 
 fn parse_cmd(path: &Path, json: bool) -> u8 {

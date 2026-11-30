@@ -185,3 +185,58 @@ fn span_json(file: &SourceFile, span: Span) -> Value {
 pub fn sort(diags: &mut [Diagnostic]) {
     diags.sort_by(|a, b| (a.span, a.code).cmp(&(b.span, b.code)));
 }
+
+/// Applies `edits` to `src` and returns the result. Total: an edit whose
+/// span is out of range, not on char boundaries, or overlaps one already
+/// applied is skipped. Edits are applied from the end of the text backward,
+/// so their spans all refer to `src`.
+pub fn apply_edits(src: &str, edits: &[Edit]) -> String {
+    let mut sorted: Vec<&Edit> = edits.iter().collect();
+    sorted.sort_by_key(|e| std::cmp::Reverse((e.span.start, e.span.end)));
+    let mut out = src.to_string();
+    // Start of the lowest edit applied so far; later edits must end before it.
+    let mut limit = src.len();
+    for e in sorted {
+        let (start, end) = (e.span.start as usize, e.span.end as usize);
+        if start > end || end > limit || !src.is_char_boundary(start) || !src.is_char_boundary(end)
+        {
+            continue;
+        }
+        out.replace_range(start..end, &e.replace);
+        limit = start;
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn edit(start: usize, end: usize, replace: &str) -> Edit {
+        Edit {
+            span: Span::new(start, end),
+            replace: replace.to_string(),
+        }
+    }
+
+    #[test]
+    fn apply_edits_in_any_order() {
+        let got = apply_edits("abcdef", &[edit(0, 1, "X"), edit(4, 6, "")]);
+        assert_eq!(got, "Xbcd");
+    }
+
+    #[test]
+    fn apply_edits_skips_bad_spans() {
+        let got = apply_edits(
+            "aé",
+            &[
+                edit(2, 3, "x"),
+                edit(9, 10, "y"),
+                edit(1, 3, "e"),
+                edit(0, 2, "z"),
+            ],
+        );
+        // (2, 3) splits `é`, (9, 10) is out of range, (0, 2) overlaps (1, 3).
+        assert_eq!(got, "ae");
+    }
+}

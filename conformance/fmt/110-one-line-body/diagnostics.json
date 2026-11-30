@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": " 0 }\n\nfn name(u: User) -> Text {\n  u.name\n}\n\nfn add(a: Int, b: Int) -> Int {\n  a + b\n",
+            "span": {
+              "end": {
+                "col": 39,
+                "line": 9
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 19,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 19,
+        "line": 3
+      }
+    }
+  }
+]

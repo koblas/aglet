@@ -1,0 +1,13 @@
+module numbers
+
+let a: Int = 0xFF
+
+let b: Float = 1.5e3
+
+let c: Float = 2.0e-3
+
+let d: Int = 0x1E + 1
+
+let e: Int = 1_000
+
+let f: Int = 0b1010

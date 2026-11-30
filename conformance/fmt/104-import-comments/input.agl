@@ -1,0 +1,10 @@
+module app
+// Header comment about the imports.
+import zeta.last // trailing on zeta
+// Leads alpha.
+import alpha.first
+import std.text
+
+fn main() {
+  run()
+}

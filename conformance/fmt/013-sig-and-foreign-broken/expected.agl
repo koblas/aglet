@@ -1,0 +1,20 @@
+module ffi
+
+pub interface Store {
+  fn put(mut self, key: Key, value: Value, expires: Instant, replace: Bool, notify: Bool) -> Bool
+
+  fn put_many(
+    mut self,
+    entries: List<Entry>,
+    expires: Instant,
+    replace: Bool,
+    notify: Bool,
+  ) -> Result<Int, StoreError>
+}
+
+foreign fn compress_into_buffer(
+  out: mut Bytes;
+  input: Bytes,
+  level: c.Int32,
+  window: c.Int32,
+) -> c.Int64 = "agl_zstd_compress_into_buffer"

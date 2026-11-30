@@ -1,0 +1,18 @@
+module notes
+
+fn a() {
+  first()
+}
+
+// A comment block between items
+// attaches to the next item.
+fn b() {
+  second()
+}
+
+/// Documented.
+fn c() {
+  third()
+}
+
+// A trailing comment block at the end of the file.

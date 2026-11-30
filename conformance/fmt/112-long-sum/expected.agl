@@ -1,0 +1,11 @@
+module sums
+
+type Color = | Red | Green | Blue
+
+type Small = | One | Two
+
+type Shape =
+  | Circle(radius: Float)
+  | Rectangle(width: Float, height: Float)
+  | Triangle(a: Float, b: Float, c: Float)
+  | Empty

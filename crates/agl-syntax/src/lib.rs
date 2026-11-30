@@ -6,6 +6,7 @@
 
 pub mod codes;
 pub mod diag;
+pub mod fmt;
 pub mod lexer;
 mod parser;
 pub mod span;
@@ -81,7 +82,24 @@ pub struct Parsed {
     pub diagnostics: Vec<Diagnostic>,
 }
 
-fn parse_entry(src: &str, entry: parser::Entry) -> Parsed {
+/// Which production a source text is parsed as.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Root {
+    /// A whole source file: `module`, imports, then items.
+    File,
+    /// A list of items with no `module` line.
+    Items,
+    /// A list of statements, as in a block body.
+    Stmts,
+}
+
+/// Parses `src` as `root`. Total: every input gives a tree and diagnostics.
+pub fn parse_root(src: &str, root: Root) -> Parsed {
+    let entry = match root {
+        Root::File => parser::Entry::File,
+        Root::Items => parser::Entry::Items,
+        Root::Stmts => parser::Entry::Stmts,
+    };
     let lexed = lex(src);
     let view = parser::view(src, &lexed.tokens);
     let text_errors = lexed
@@ -103,15 +121,15 @@ fn parse_entry(src: &str, entry: parser::Entry) -> Parsed {
 
 /// Parses a whole source file: `module`, imports, then items (section 2).
 pub fn parse_file(src: &str) -> Parsed {
-    parse_entry(src, parser::Entry::File)
+    parse_root(src, Root::File)
 }
 
 /// Parses a list of items with no `module` line.
 pub fn parse_items(src: &str) -> Parsed {
-    parse_entry(src, parser::Entry::Items)
+    parse_root(src, Root::Items)
 }
 
 /// Parses a list of statements, as in a block body.
 pub fn parse_stmts(src: &str) -> Parsed {
-    parse_entry(src, parser::Entry::Stmts)
+    parse_root(src, Root::Stmts)
 }

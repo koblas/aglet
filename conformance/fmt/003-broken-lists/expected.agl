@@ -1,0 +1,34 @@
+module lists
+
+type Account = {
+  id: AccountId,
+  owner: Text,
+  balance: Money,
+  created_at: Instant,
+  updated_at: Instant,
+  status: AccountStatus,
+}
+
+fn open(ledger: mut Ledger, owner: Text) -> Account {
+  let account = Account(
+    id: AccountId.next(ledger),
+    owner: owner,
+    balance: Money.zero,
+    created_at: Instant.zero,
+    updated_at: Instant.zero,
+    status: Active,
+  )
+  let names = [
+    "alpha",
+    "bravo",
+    "charlie",
+    "delta",
+    "echo",
+    "foxtrot",
+    "golf",
+    "hotel",
+    "india",
+    "juliet",
+  ]
+  account
+}

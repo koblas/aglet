@@ -41,6 +41,9 @@ codes! {
     "E0002", "identifier-shape", false,
         "identifier has the wrong shape",
         "Values, functions, fields, labels and modules are `[a-z_][a-z0-9_]*`. Types, variants, interfaces and type parameters are `[A-Z][A-Za-z0-9]*`. Identifiers are ASCII.\n\nExample: `userId` is written `user_id`; `Http_Server` is written `HttpServer`.";
+    "E0010", "not-canonical", false,
+        "not in canonical form",
+        "Every file has one layout, the one `agl fmt` prints (spec section 14): two-space indent, 100 columns, imports sorted with `std` first, one blank line between items, a list on one line when it fits and otherwise one element per line with a trailing comma, no redundant parentheses. The diagnostic points at the first place the file differs.\n\nExample: `fn f(a:Int)->Int{a}`.\n\nFix: run `agl fmt`, or `agl fix`, which applies this diagnostic's safe fix.";
     "E0003", "unterminated-text", true,
         "text literal or interpolation is not closed on its line",
         "A text literal is one line, and so is each `{expr}` inside one. There are no multi-line text literals in 0.1.\n\nExample: `let s = \"total: {n` ends the line with both the `{` and the `\"` open.\n\nFix: close what is open, innermost first: `let s = \"total: {n}\"`.";

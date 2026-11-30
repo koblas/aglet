@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "\n    primary_endpoint,\n    secondary_endpoint,\n    timeout_in_millis,\n    retry_count,\n    backoff_policy,\n  ",
+            "span": {
+              "end": {
+                "col": 105,
+                "line": 4
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 21,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 106,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 21,
+        "line": 4
+      }
+    }
+  }
+]

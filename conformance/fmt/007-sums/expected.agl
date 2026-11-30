@@ -1,0 +1,15 @@
+module sums
+
+type Color = | Red | Green | Blue
+
+type Shape =
+  | Circle(radius: Float)
+  | Rectangle(width: Float, height: Float)
+  | Triangle(a: Float, b: Float, c: Float)
+  | Empty
+
+type Answer =
+  /// Agreed.
+  | Yes
+  /// Declined.
+  | No
