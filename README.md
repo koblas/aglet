@@ -13,7 +13,7 @@ User documentation: <https://koblas.github.io/aglet/> (source in `mkdocs.yml` an
 | Area (DOC-SPEC 15 build order) | State |
 | --- | --- |
 | Lexer (section 1) | Done. Conformance cases in `conformance/lex` |
-| Parser (DOC-SPEC 2) | Built (`agl parse`, `agl check`); code review in progress. Cases in `conformance/parse`, spec examples in `conformance/spec-examples` |
+| Parser (DOC-SPEC 2) | Done (`agl parse`, `agl check`). Cases in `conformance/parse`, spec examples in `conformance/spec-examples` |
 | Formatter | Not started (slice 003) |
 | Names, types, generics | Not started |
 | Interpreter, `agl test` | Not started |

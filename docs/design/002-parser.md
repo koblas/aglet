@@ -1,6 +1,6 @@
 # 002: Parser
 
-**Implements:** DOC-SPEC 1 (newline rule), 2 (grammar), and the syntax-level rows of 7 and 14 (foreign idioms). **Pitfalls:** IMP-2 to IMP-6. **Status:** reviewed (two rounds). Ready to build.
+**Implements:** DOC-SPEC 1 (newline rule), 2 (grammar), and the syntax-level rows of 7 and 14 (foreign idioms). **Pitfalls:** IMP-2 to IMP-6. **Status:** built (111fbe9). Code review and fix pass done; one deferred item, D1 below.
 
 ## Scope
 
@@ -243,3 +243,12 @@ No third design round: the round-2 changes are local rules and test additions, a
 | R8 MINOR | The release/newline/progress/skip_line loop is duplicated 4×, and there are 3 keyword lists | One shared helper and one keyword predicate |
 | R9 MINOR | `unwrap_or(Completed(0))` at exprs.rs:455 | Return the completion directly |
 | R10 MINOR | 12 error messages are reached by no test | Add a case or unit test for each |
+
+### Deferred
+
+| ID | Item | Reason |
+| --- | --- | --- |
+| D1 | A missing `}` in a match body, record type or impl/interface body still swallows the rest of the file; R3 fixed this for blocks only | These are item-level regions. A column-1 item keyword is a valid member line inside impl and interface bodies, so the R3 rule cannot simply be extended. It needs its own rule (for example, an indentation heuristic) and its own review. Next parser-touching slice |
+| D2 | Two messages have no test: "expected `in`, `len` or `matching`" (only reachable after the recogniser has seen one) and the internal fuel message (P-19) | Not reachable from input |
+
+No confirming code-review round: the fixes leave the design unchanged. The orchestrator re-ran each BLOCKER's input against 111fbe9, and verify.sh passes.
