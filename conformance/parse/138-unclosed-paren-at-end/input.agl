@@ -1,0 +1,3 @@
+module m
+
+let x: Int = g(1, 2

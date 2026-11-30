@@ -4,7 +4,8 @@
 //! and `..`; slice 004 checks them against the constructor's arity. A bare
 //! `lower` in that list is a `BindPat`.
 
-use super::{Completed, Mode, Parser, comma_list, exprs, types};
+use super::{Completed, Mode, Parser, comma_list, exprs, stmts, types};
+use crate::diag::Diagnostic;
 use crate::syntax_kind::SyntaxKind;
 use crate::token::{Keyword, Punct, TokenKind};
 
@@ -14,9 +15,25 @@ pub(crate) fn pattern(p: &mut Parser<'_>) -> Option<Completed> {
         TokenKind::Punct(Punct::Minus) | TokenKind::Int => Some(int_pat(p)),
         TokenKind::TextStart => {
             let m = p.start();
-            // phase B: an interpolation in a pattern is E0050.
+            let start = p.cur.current_index();
             exprs::text_lit(p);
+            let end = p.last_tok.unwrap_or(start);
+            if let Some(i) = (start..=end).find(|&i| p.cur.raw_kind(i) == TokenKind::InterpOpen) {
+                let d = Diagnostic::error(
+                    "E0050",
+                    p.span_at(i),
+                    "a text pattern is a plain literal; it cannot interpolate",
+                );
+                p.report(d);
+            }
             Some(m.complete(p, SyntaxKind::LiteralPat))
+        }
+        TokenKind::Punct(Punct::DotDot | Punct::DotDotEq) => {
+            let m = p.start();
+            stmts::missing_bound(p, p.cur.current_index(), "before");
+            p.bump();
+            int_bound(p);
+            Some(m.complete(p, SyntaxKind::RangePat))
         }
         TokenKind::Keyword(Keyword::True | Keyword::False) => Some(leaf(p, SyntaxKind::LiteralPat)),
         TokenKind::Punct(Punct::LParen) => Some(tuple_pat(p)),
@@ -34,8 +51,14 @@ pub(crate) fn pattern(p: &mut Parser<'_>) -> Option<Completed> {
                 Some(leaf(p, SyntaxKind::BindPat))
             }
         }
+        TokenKind::Float | TokenKind::Duration(_) => {
+            p.error(
+                "expected a pattern (literal patterns are Int, Text and Bool; compare other \
+                 numbers with a guard in the arm body)",
+            );
+            None
+        }
         _ => {
-            // phase B: Float, Duration and `()` patterns get their own message.
             p.error("expected a pattern");
             None
         }
@@ -56,15 +79,24 @@ fn int_pat(p: &mut Parser<'_>) -> Completed {
     }
     p.expect(TokenKind::Int, "an Int literal");
     if p.at_p(Punct::DotDot) || p.at_p(Punct::DotDotEq) {
+        let op = p.cur.current_index();
         p.bump();
-        // phase B: a missing bound is E0058.
-        if p.at_p(Punct::Minus) {
-            p.bump_as(false);
+        if p.at_p(Punct::Minus) || p.at(TokenKind::Int) {
+            int_bound(p);
+        } else {
+            stmts::missing_bound(p, op, "after");
         }
-        p.expect(TokenKind::Int, "an Int literal");
         return m.complete(p, SyntaxKind::RangePat);
     }
     m.complete(p, SyntaxKind::LiteralPat)
+}
+
+/// `[ "-" ] IntLit`, the upper bound of a range pattern.
+fn int_bound(p: &mut Parser<'_>) {
+    if p.at_p(Punct::Minus) {
+        p.bump_as(false);
+    }
+    p.expect(TokenKind::Int, "an Int literal");
 }
 
 /// `PatPath [ "(" SubPats ")" ]`.
@@ -82,7 +114,22 @@ fn ctor_pat(p: &mut Parser<'_>) -> Completed {
             TokenKind::Punct(Punct::RParen),
             Mode::Insensitive,
             |p| {
-                comma_list(p, sub_pat);
+                let mut rest = None;
+                comma_list(p, |p| {
+                    if let Some(r) = rest {
+                        let d = Diagnostic::error(
+                            "E0050",
+                            p.span_at(r),
+                            "`..` stands for the remaining fields, so it comes last",
+                        );
+                        p.report(d);
+                        rest = None;
+                    }
+                    if p.at_p(Punct::DotDot) {
+                        rest = Some(p.cur.current_index());
+                    }
+                    sub_pat(p);
+                });
             },
         );
         s.complete(p, SyntaxKind::SubPatList);
@@ -92,7 +139,6 @@ fn ctor_pat(p: &mut Parser<'_>) -> Completed {
 
 fn sub_pat(p: &mut Parser<'_>) {
     if p.at_p(Punct::DotDot) {
-        // phase B: `..` before another sub-pattern is E0050.
         leaf(p, SyntaxKind::RestPat);
     } else if p.at(TokenKind::Lower) && p.nth_p(1, Punct::Colon) {
         let m = p.start();
@@ -108,16 +154,38 @@ fn sub_pat(p: &mut Parser<'_>) {
 /// `"(" Pattern "," Pattern { "," Pattern } [ "," ] ")"`.
 fn tuple_pat(p: &mut Parser<'_>) -> Completed {
     let m = p.start();
-    p.delimited(
+    let opener = p.cur.current_index();
+    let (n, trailing) = p.delimited(
         Punct::LParen,
         TokenKind::Punct(Punct::RParen),
         Mode::Insensitive,
         |p| {
             comma_list(p, |p| {
                 pattern(p);
-            });
+            })
         },
     );
-    // phase B: fewer than two elements is E0050.
+    match n {
+        0 => {
+            let end = p.last_tok.unwrap_or(opener);
+            let d = Diagnostic::error(
+                "E0050",
+                p.span_between(opener, end),
+                "`()` is not a pattern: a tuple pattern has two or more elements",
+            );
+            p.report(d);
+        }
+        1 if trailing.is_some() => exprs::one_tuple(p, trailing),
+        1 => {
+            let end = p.last_tok.unwrap_or(opener);
+            let d = Diagnostic::error(
+                "E0050",
+                p.span_between(opener, end),
+                "a tuple pattern has two or more elements; write the pattern without parentheses",
+            );
+            p.report(d);
+        }
+        _ => {}
+    }
     m.complete(p, SyntaxKind::TuplePat)
 }

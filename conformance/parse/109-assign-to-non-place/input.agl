@@ -1,0 +1,5 @@
+module m
+
+fn f(xs: List<Int>) {
+  xs.get(0) = 1
+}

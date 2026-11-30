@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0024",
+    "docs": "agl explain E0024",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "var",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 4
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 3,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "write `var`"
+      }
+    ],
+    "message": "`let` bindings never change: a mutable variable is `var x = …`",
+    "related": [],
+    "rule": "foreign-let-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 4
+      }
+    }
+  }
+]

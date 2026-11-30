@@ -1,31 +1,62 @@
 //! The file and its items (spec section 2 `File` to `BenchDecl`).
 //!
 //! A `///` line is consumed into the item it documents where an Item may
-//! follow, and before `impl` and `interface` members (gap 8). Elsewhere it
-//! stays trivia.
+//! follow, before `impl` and `interface` members (gap 8), and before a
+//! variant or a record field. Elsewhere it stays trivia and is E0060.
 
 use super::{Marker, Mode, Parser, comma_list, exprs, recover, stmts, types};
+use crate::diag::{Applicability, Diagnostic, Edit};
+use crate::span::Span;
 use crate::syntax_kind::SyntaxKind;
 use crate::token::{Keyword, Punct, TokenKind};
 
 /// `File = ModuleDecl NL { ImportDecl NL } { Item NL }`.
 pub(crate) fn file(p: &mut Parser<'_>) {
     let m = p.start();
+    while p.at(TokenKind::Newline) {
+        p.bump();
+    }
+    p.release();
     if p.at_kw(Keyword::Module) {
         path_decl(p, SyntaxKind::ModuleDecl);
         recover::end_of_line(p, "the end of the line");
     } else {
-        // phase B: E0054.
-        p.error("expected `module`");
+        missing_module(p);
     }
-    while p.at_kw(Keyword::Import) {
+    loop {
+        while p.at(TokenKind::Newline) {
+            p.bump();
+        }
+        if !p.at_kw(Keyword::Import) {
+            break;
+        }
         p.release();
-        // phase B: E0030 for `import x as y`.
         path_decl(p, SyntaxKind::ImportDecl);
         recover::end_of_line(p, "the end of the line");
     }
     item_seq(p);
     m.complete(p, SyntaxKind::File);
+}
+
+/// E0054: the file does not start with its `module` line.
+fn missing_module(p: &mut Parser<'_>) {
+    if p.module_reported {
+        return;
+    }
+    p.module_reported = true;
+    let at = p.cur.current_index();
+    let span = if p.at(TokenKind::Eof) {
+        let e = p.span_at(at).start as usize;
+        Span::new(e, e)
+    } else {
+        p.span_at(at)
+    };
+    let d = Diagnostic::error(
+        "E0054",
+        span,
+        "a file starts with its `module` line, before any import or item",
+    );
+    p.report(d);
 }
 
 /// The root of `parse_items`.
@@ -50,11 +81,10 @@ fn path_decl(p: &mut Parser<'_>, kind: SyntaxKind) {
 
 fn item_seq(p: &mut Parser<'_>) {
     loop {
-        let k = p.current();
-        if k == TokenKind::Eof || k == p.closer() {
+        if p.at_any_closer() {
             break;
         }
-        if k == TokenKind::Newline {
+        if p.at(TokenKind::Newline) {
             p.bump();
             continue;
         }
@@ -62,37 +92,24 @@ fn item_seq(p: &mut Parser<'_>) {
         let before = p.cur.pos();
         item(p);
         if p.cur.pos() == before {
-            recover::error_bump(p);
+            recover::skip_line(p);
             continue;
         }
         recover::end_of_line(p, "the end of the item");
     }
 }
 
-/// Whether a doc comment may document what starts at the current token.
-fn documentable(k: TokenKind) -> bool {
-    matches!(
-        k,
-        TokenKind::Keyword(
-            Keyword::Pub
-                | Keyword::Type
-                | Keyword::Resource
-                | Keyword::Interface
-                | Keyword::Impl
-                | Keyword::Fn
-                | Keyword::Let
-                | Keyword::Foreign
-        )
-    )
-}
-
 fn item(p: &mut Parser<'_>) {
     let m = p.start();
     let k = p.current();
-    if documentable(k) {
+    // Before `test` or `bench` a doc comment has nothing to document (E0060).
+    // Before anything else that is not an item, the item's own error stands.
+    if !matches!(
+        k,
+        TokenKind::Keyword(Keyword::Test | Keyword::Integration | Keyword::Bench)
+    ) {
         p.bump_docs();
     }
-    // phase B: E0060 for a `///` before `test`, `bench` or nothing.
     let k = match k {
         TokenKind::Keyword(Keyword::Pub) => match p.nth(1) {
             TokenKind::Keyword(Keyword::Opaque) => TokenKind::Keyword(Keyword::Type),
@@ -109,9 +126,18 @@ fn item(p: &mut Parser<'_>) {
         TokenKind::Keyword(Keyword::Foreign) => foreign_decl(p, m),
         TokenKind::Keyword(Keyword::Test | Keyword::Integration) => test_decl(p, m),
         TokenKind::Keyword(Keyword::Bench) => bench_decl(p, m),
+        TokenKind::Keyword(Keyword::Module) => {
+            m.abandon(p);
+            missing_module(p);
+            path_decl(p, SyntaxKind::ModuleDecl);
+        }
+        TokenKind::Keyword(Keyword::Import) => {
+            m.abandon(p);
+            p.error("expected an item (imports come before the items of a file)");
+            path_decl(p, SyntaxKind::ImportDecl);
+        }
         _ => {
             m.abandon(p);
-            // phase B: E0025 and E0036 for `class`, `def` and the like.
             p.error("expected an item");
         }
     }
@@ -154,18 +180,53 @@ fn type_def(p: &mut Parser<'_>) {
             types::type_(p);
             m.complete(p, SyntaxKind::NewtypeDef);
         }
-        TokenKind::Punct(Punct::Pipe) => sum_def(p),
-        TokenKind::Upper if p.nth_p(1, Punct::Pipe) || p.nth_p(1, Punct::LParen) => {
-            // phase B: one variant without its leading `|` is E0056.
+        TokenKind::Punct(Punct::Pipe) => {
             sum_def(p);
+        }
+        TokenKind::Upper if p.nth_p(1, Punct::Pipe) || p.nth_p(1, Punct::LParen) => {
+            let start = p.cur.current_index();
+            if sum_def(p) == 1 {
+                let end = p.last_tok.unwrap_or(start);
+                alias(p, start, end, true);
+            }
         }
         _ if refinement_ahead(p) => refine_def(p),
         _ => {
-            // phase B: E0056 (type alias), with a review fix adding `|`.
-            p.error("expected a record, a sum, `new` or a refinement");
-            types::type_(p);
+            let start = p.cur.current_index();
+            if types::type_(p).is_some() {
+                let end = p.last_tok.unwrap_or(start);
+                let lone = end == start && p.cur.raw_kind(start) == TokenKind::Upper;
+                alias(p, start, end, lone);
+            } else {
+                p.error("expected a record, a sum, `new` or a refinement");
+            }
         }
     }
+}
+
+/// E0056: `type X = T` names one type, and AGL has no aliases. When `T` is
+/// a lone variant (`Upper` or `Upper(...)`), a review fix adds the leading
+/// `|` that makes it a one-variant sum.
+fn alias(p: &mut Parser<'_>, start: usize, end: usize, fixable: bool) {
+    let span = p.span_between(start, end);
+    let mut d = Diagnostic::error(
+        "E0056",
+        span,
+        "a type declaration defines a new type; there are no type aliases (a one-variant sum \
+         is written `| Variant`)",
+    );
+    if fixable {
+        let at = span.start as usize;
+        d = d.with_fix(
+            "make it a one-variant sum",
+            Applicability::Review,
+            vec![Edit {
+                span: Span::new(at, at),
+                replace: "| ".to_string(),
+            }],
+        );
+    }
+    p.report(d);
 }
 
 /// Whether a `Type` starts here and is followed by `in`, `len` or `matching`.
@@ -184,6 +245,7 @@ fn refinement_ahead(p: &mut Parser<'_>) -> bool {
 
 fn field(p: &mut Parser<'_>) {
     let m = p.start();
+    p.bump_docs();
     if !p.expect(TokenKind::Lower, "a field name") {
         m.abandon(p);
         return;
@@ -193,15 +255,24 @@ fn field(p: &mut Parser<'_>) {
     m.complete(p, SyntaxKind::Field);
 }
 
-/// `SumDef = [ "|" ] Variant { "|" Variant }`.
-fn sum_def(p: &mut Parser<'_>) {
+/// `SumDef = [ "|" ] Variant { "|" Variant }`. Returns the number of
+/// variants when there is no leading `|`, and 0 when there is one.
+fn sum_def(p: &mut Parser<'_>) -> usize {
     let m = p.start();
-    p.eat_p(Punct::Pipe);
+    p.bump_docs();
+    let leading = p.eat_p(Punct::Pipe);
     variant(p);
-    while p.eat_p(Punct::Pipe) {
+    let mut n = 1;
+    loop {
+        p.bump_docs();
+        if !p.eat_p(Punct::Pipe) {
+            break;
+        }
         variant(p);
+        n += 1;
     }
     m.complete(p, SyntaxKind::SumDef);
+    if leading { 0 } else { n }
 }
 
 /// `Variant = Upper [ "(" Fields ")" ]`.
@@ -297,7 +368,7 @@ fn members(p: &mut Parser<'_>, interface: bool) {
         Mode::Sensitive,
         |p| loop {
             let k = p.current();
-            if k == TokenKind::Eof || k == TokenKind::Punct(Punct::RBrace) {
+            if p.at_any_closer() {
                 break;
             }
             if k == TokenKind::Newline {
@@ -327,7 +398,7 @@ fn members(p: &mut Parser<'_>, interface: bool) {
                 }
             }
             if p.cur.pos() == before {
-                recover::error_bump(p);
+                recover::skip_line(p);
                 continue;
             }
             recover::end_of_line(p, "the end of the member");
@@ -351,7 +422,7 @@ fn law_decl(p: &mut Parser<'_>, m: Marker) {
     p.bump();
     p.expect(TokenKind::Lower, "a law name");
     param_list(p);
-    stmts::block(p);
+    test_body(p);
     m.complete(p, SyntaxKind::LawDecl);
 }
 
@@ -366,8 +437,6 @@ fn fn_decl(p: &mut Parser<'_>, m: Marker) {
         TokenKind::Punct(Punct::LBrace),
         Some(opener),
         |p| {
-            // phase B: the header also closes at a line that starts with an
-            // item or statement keyword, with E0050 "expected a body".
             p.expect_kw(Keyword::Fn);
             p.expect(TokenKind::Lower, "a function name");
             if p.at_p(Punct::Lt) {
@@ -390,13 +459,33 @@ fn fn_decl(p: &mut Parser<'_>, m: Marker) {
                 }
                 c.complete(p, SyntaxKind::Clause);
             }
-            let b = p.start();
-            p.expect_p(Punct::LBrace);
-            b
+            header_body(p)
         },
     );
-    stmts::block_rest(p, body);
+    if let Some(b) = body {
+        stmts::block_rest(p, b);
+    }
     m.complete(p, SyntaxKind::FnDecl);
+}
+
+/// The end of a `fn` header: bumps the body's `{` and returns the started
+/// `Block`. The header closes without a body at the end of input, at an
+/// enclosing closer, or at a line that starts with an item or statement
+/// keyword: E0050 "expected a body", and `None`.
+pub(crate) fn header_body(p: &mut Parser<'_>) -> Option<Marker> {
+    if !p.at_p(Punct::LBrace) {
+        if p.at_enclosing_closer() || p.at_region_break() {
+            p.error("expected a body `{`");
+            return None;
+        }
+        p.error("expected `{`");
+        if !recover::skip_to_closer(p) {
+            return None;
+        }
+    }
+    let b = p.start();
+    p.bump();
+    Some(b)
 }
 
 /// `"(" [ Params ] ")"`, with `Params = Positional [ ";" Labeled ] | ";" Labeled`.
@@ -407,13 +496,17 @@ fn param_list(p: &mut Parser<'_>) {
         TokenKind::Punct(Punct::RParen),
         Mode::Insensitive,
         |p| {
-            // phase B: a second `;` is E0050.
+            let mut semi = false;
             loop {
-                if p.eat_p(Punct::Semi) {
+                if p.at_p(Punct::Semi) {
+                    if semi {
+                        p.error("expected a parameter (a parameter list has one `;` at most)");
+                    }
+                    semi = true;
+                    p.bump();
                     continue;
                 }
-                let k = p.current();
-                if k == TokenKind::Eof || k == p.closer() {
+                if p.at_any_closer() || p.at_region_break() {
                     break;
                 }
                 let before = p.cur.pos();
@@ -490,8 +583,15 @@ fn test_decl(p: &mut Parser<'_>, m: Marker) {
     } else {
         exprs::expect_text(p);
     }
-    stmts::block(p);
+    test_body(p);
     m.complete(p, SyntaxKind::TestDecl);
+}
+
+/// The block of a `test` or `law`, where `expect` and `forall` are allowed.
+fn test_body(p: &mut Parser<'_>) {
+    p.in_test = p.in_test.saturating_add(1);
+    stmts::block(p);
+    p.in_test = p.in_test.saturating_sub(1);
 }
 
 /// `BenchDecl = "bench" TextLit "budget" "(" Budget { "," Budget } ")" Block`.

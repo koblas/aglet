@@ -1,0 +1,9 @@
+module m
+
+fn f(n: Int, a: Int, b: Int) -> Int {
+  match n {
+    0 => a
+    -1 => b,
+    _ => 0,
+  }
+}

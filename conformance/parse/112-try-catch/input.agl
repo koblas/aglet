@@ -1,0 +1,9 @@
+module m
+
+fn f() {
+  try {
+    g()
+  } catch (e) {
+    h(e)
+  }
+}

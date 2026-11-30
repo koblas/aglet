@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0023",
+    "docs": "agl explain E0023",
+    "fixes": [],
+    "message": "there is no C-style `for`: loop over a range, `for i in 0..n { … }`",
+    "related": [],
+    "rule": "foreign-c-for",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 4
+      }
+    }
+  }
+]

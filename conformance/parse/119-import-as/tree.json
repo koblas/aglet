@@ -1,0 +1,14 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["ImportDecl",
+    "keyword import",
+    ["ModPath", "lower std", "punct .", "lower text"]
+  ],
+  ["Error", "lower as", "lower t"],
+  "newline \n"
+]

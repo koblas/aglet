@@ -1,0 +1,28 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["ConstDecl",
+    "keyword let",
+    "lower x",
+    "punct :",
+    ["PathType", "upper Int"],
+    "punct =",
+    ["CallExpr",
+      ["NameExpr", "lower g"],
+      ["ArgList",
+        "punct (",
+        ["Arg",
+          ["Literal", "int 1"]
+        ],
+        "punct ,",
+        ["Arg",
+          ["Literal", "int 2"]
+        ]
+      ]
+    ]
+  ]
+]

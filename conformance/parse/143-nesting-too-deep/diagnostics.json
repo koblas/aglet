@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0059",
+    "docs": "agl explain E0059",
+    "fixes": [],
+    "message": "nesting is deeper than 256 levels",
+    "related": [],
+    "rule": "nesting-too-deep",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 272,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 271,
+        "line": 3
+      }
+    }
+  }
+]

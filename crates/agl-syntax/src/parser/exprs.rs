@@ -5,7 +5,9 @@
 //! `a + b + c` is built by `precede` without recursion. An `else if` chain
 //! is built in a loop too.
 
-use super::{Completed, Mode, Parser, comma_list, patterns, stmts, types};
+use super::{Completed, Mode, Parser, comma_list, items, patterns, recover, stmts, types};
+use crate::diag::{Applicability, Diagnostic, Edit};
+use crate::span::Span;
 use crate::syntax_kind::SyntaxKind;
 use crate::token::{Keyword, Punct, TokenKind};
 
@@ -26,36 +28,145 @@ fn binop(k: TokenKind) -> Option<u8> {
     })
 }
 
+const COMPARISON: u8 = 3;
+
+/// A lexer error token in operator position with an operand after it on
+/// its line acts as a binary operator of the lowest precedence (`x += 1`).
+const ERROR_BINARY: u8 = 1;
+
 fn expr_bp(p: &mut Parser<'_>, min: u8) -> Option<Completed> {
+    let start = p.cur.current_index();
     let mut lhs = unary(p)?;
-    while let Some(prec) = binop(p.current()) {
+    // Where the right operand of the comparison just built starts.
+    let mut compared: Option<usize> = None;
+    loop {
+        let k = p.current();
+        let prec = match binop(k) {
+            Some(prec) => prec,
+            None if k == TokenKind::Error && operand_after(p, p.cur.current_index()) => {
+                ERROR_BINARY
+            }
+            None => break,
+        };
         if prec < min {
             break;
         }
-        // phase B: E0052 when `prec` is a comparison and `lhs` is one too.
+        if prec == COMPARISON
+            && let Some(b) = compared
+        {
+            chained(p, start, b);
+        }
         let m = lhs.precede(p);
         p.bump();
+        let rhs = p.cur.current_index();
         expr_bp(p, prec + 1);
         lhs = m.complete(p, SyntaxKind::BinExpr);
+        compared = (prec == COMPARISON).then_some(rhs);
     }
     Some(lhs)
 }
 
-/// `Unary = [ "-" | "!" ] Postfix`. A prefix does not continue a line.
+/// E0052 at the comparison operator at the cursor, whose left operand is
+/// the comparison from raw token `a` with right operand from raw token `b`
+/// to the last token bumped. Review fixes: compare each pair with `&&`, or
+/// parenthesise the first comparison.
+fn chained(p: &mut Parser<'_>, a: usize, b: usize) {
+    let op = p.cur.current_index();
+    let b_end = p.last_tok.unwrap_or(b).max(b);
+    let b_span = p.span_between(b, b_end);
+    let b_text = p
+        .src
+        .get(b_span.start as usize..b_span.end as usize)
+        .unwrap_or_default()
+        .to_string();
+    let at = |n: u32| Span::new(n as usize, n as usize);
+    let a_start = p.span_at(a).start;
+    let d = Diagnostic::error(
+        "E0052",
+        p.span_at(op),
+        "comparisons do not chain: compare each pair and join them with `&&`",
+    )
+    .with_fix(
+        "compare each pair with `&&`",
+        Applicability::Review,
+        vec![Edit {
+            span: at(b_span.end),
+            replace: format!(" && {b_text}"),
+        }],
+    )
+    .with_fix(
+        "parenthesise the first comparison",
+        Applicability::Review,
+        vec![
+            Edit {
+                span: at(a_start),
+                replace: "(".to_string(),
+            },
+            Edit {
+                span: at(b_span.end),
+                replace: ")".to_string(),
+            },
+        ],
+    );
+    p.report(d);
+}
+
+/// Whether an operand starts after raw token `i` on the same line, past an
+/// optional `mut` or `take`.
+fn operand_after(p: &Parser<'_>, i: usize) -> bool {
+    let Some(mut j) = p.cur.next_on_line(i) else {
+        return false;
+    };
+    if matches!(
+        p.cur.raw_kind(j),
+        TokenKind::Keyword(Keyword::Mut | Keyword::Take)
+    ) {
+        let Some(k) = p.cur.next_on_line(j) else {
+            return false;
+        };
+        j = k;
+    }
+    starts_expr(p.cur.raw_kind(j))
+}
+
+/// `Unary = [ "-" | "!" ] Postfix`. A prefix does not continue a line. A
+/// lexer error token here is a prefix when an operand follows it on its
+/// line (`&x`, `&mut x`), and otherwise the whole operand (`'a'`).
 fn unary(p: &mut Parser<'_>) -> Option<Completed> {
     if p.at_p(Punct::Minus) || p.at_p(Punct::Bang) {
         let m = p.start();
         p.bump_as(false);
-        // phase B: a second prefix (`- -x`, `!!x`) is E0050; lexer error
-        // tokens in operand position act as prefixes.
+        if p.at_p(Punct::Minus) || p.at_p(Punct::Bang) {
+            p.error("expected an operand (one prefix operator at most)");
+            p.bump_as(false);
+        }
         postfix(p);
         return Some(m.complete(p, SyntaxKind::PrefixExpr));
+    }
+    if p.at(TokenKind::Error) {
+        let m = p.start();
+        if operand_after(p, p.cur.current_index()) {
+            p.bump_as(false);
+            if p.at_kw(Keyword::Mut) || p.at_kw(Keyword::Take) {
+                p.bump();
+            }
+            postfix(p);
+            return Some(m.complete(p, SyntaxKind::PrefixExpr));
+        }
+        p.bump();
+        let lhs = m.complete(p, SyntaxKind::ErrorExpr);
+        return Some(postfix_rest(p, lhs));
     }
     postfix(p)
 }
 
 fn postfix(p: &mut Parser<'_>) -> Option<Completed> {
-    let mut lhs = primary(p)?;
+    let lhs = primary(p)?;
+    Some(postfix_rest(p, lhs))
+}
+
+fn postfix_rest(p: &mut Parser<'_>, lhs: Completed) -> Completed {
+    let mut lhs = lhs;
     loop {
         match p.current() {
             TokenKind::Punct(Punct::Dot) => {
@@ -89,12 +200,16 @@ fn postfix(p: &mut Parser<'_>) -> Option<Completed> {
                 p.bump();
                 lhs = m.complete(p, SyntaxKind::TryExpr);
             }
-            // phase B: `[` here is E0032; a lexer error token acts as a
-            // postfix or binary operator.
+            // With no operand after it, a lexer error token is a postfix.
+            TokenKind::Error if !operand_after(p, p.cur.current_index()) => {
+                let m = lhs.precede(p);
+                p.bump();
+                lhs = m.complete(p, SyntaxKind::ErrorExpr);
+            }
             _ => break,
         }
     }
-    Some(lhs)
+    lhs
 }
 
 /// IMP-2: the `<` at the cursor opens type arguments only when they parse
@@ -138,7 +253,12 @@ fn args(p: &mut Parser<'_>) {
 
 /// Whether the current token can start an expression.
 pub(crate) fn at_expr_start(p: &Parser<'_>) -> bool {
-    match p.current() {
+    starts_expr(p.current())
+}
+
+/// Whether a token of this kind can start an expression.
+fn starts_expr(k: TokenKind) -> bool {
+    match k {
         TokenKind::Int
         | TokenKind::Float
         | TokenKind::Duration(_)
@@ -183,8 +303,6 @@ fn primary(p: &mut Parser<'_>) -> Option<Completed> {
         TokenKind::Keyword(Keyword::Match) => Some(match_expr(p)),
         TokenKind::Keyword(Keyword::Fn) => Some(lambda(p)),
         _ => {
-            // phase B: idioms (`new Foo(`, `|x|`, `await`, ...) and lexer
-            // error tokens in operand position.
             p.error("expected an expression");
             None
         }
@@ -201,6 +319,11 @@ pub(crate) fn text_lit(p: &mut Parser<'_>) -> Completed {
             TokenKind::InterpOpen => {
                 let i = p.start();
                 let opener = p.cur.current_index();
+                if !interp_closed(p, opener) {
+                    // The lexer reported it (E0003); what follows is its
+                    // consequence.
+                    p.holding = true;
+                }
                 p.bump();
                 p.with_region(
                     Mode::Insensitive,
@@ -222,6 +345,27 @@ pub(crate) fn text_lit(p: &mut Parser<'_>) -> Completed {
         }
     }
     m.complete(p, SyntaxKind::TextLit)
+}
+
+/// Whether the interpolation opened at raw token `open` is closed on its
+/// line.
+fn interp_closed(p: &Parser<'_>, open: usize) -> bool {
+    let mut depth = 0usize;
+    let mut i = open;
+    loop {
+        match p.cur.raw_kind(i) {
+            TokenKind::InterpOpen => depth += 1,
+            TokenKind::InterpClose => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return true;
+                }
+            }
+            TokenKind::Newline | TokenKind::Eof => return false,
+            _ => {}
+        }
+        i += 1;
+    }
 }
 
 /// A text literal where the grammar requires one.
@@ -246,13 +390,29 @@ fn paren(p: &mut Parser<'_>) -> Completed {
             })
         },
     );
-    // phase B: `(x,)` is E0050.
-    let kind = match (n, trailing) {
-        (0, _) => SyntaxKind::UnitExpr,
-        (1, false) => SyntaxKind::ParenExpr,
+    let kind = match n {
+        0 => SyntaxKind::UnitExpr,
+        1 => {
+            one_tuple(p, trailing);
+            SyntaxKind::ParenExpr
+        }
         _ => SyntaxKind::TupleExpr,
     };
     m.complete(p, kind)
+}
+
+/// E0050 at the trailing comma of a parenthesised form with one element:
+/// tuples have two or more, and `(x)` is already one spelling.
+pub(crate) fn one_tuple(p: &mut Parser<'_>, trailing: Option<usize>) {
+    if let Some(c) = trailing {
+        let d = Diagnostic::error(
+            "E0050",
+            p.span_at(c),
+            "unexpected `,`: a tuple has two or more elements, so one element in parentheses \
+             takes no comma",
+        );
+        p.report(d);
+    }
 }
 
 fn list(p: &mut Parser<'_>) -> Completed {
@@ -305,15 +465,20 @@ fn match_expr(p: &mut Parser<'_>) -> Completed {
         TokenKind::Punct(Punct::RBrace),
         Mode::Sensitive,
         |p| {
+            let mut comma = None;
             loop {
-                let k = p.current();
-                if k == TokenKind::Eof || k == TokenKind::Punct(Punct::RBrace) {
+                if p.at_any_closer() {
                     break;
                 }
+                if p.at(TokenKind::Newline) {
+                    p.bump();
+                    continue;
+                }
+                p.release();
                 let before = p.cur.pos();
-                arm(p);
+                arm(p, &mut comma);
                 if p.cur.pos() == before {
-                    super::recover::error_bump(p);
+                    recover::skip_line(p);
                 }
             }
         },
@@ -321,7 +486,9 @@ fn match_expr(p: &mut Parser<'_>) -> Completed {
     m.complete(p, SyntaxKind::MatchExpr)
 }
 
-fn arm(p: &mut Parser<'_>) {
+/// One arm. `comma` is the E0053 already reported in this match, which a
+/// later missing `,` adds its edit to.
+fn arm(p: &mut Parser<'_>, comma: &mut Option<usize>) {
     let m = p.start();
     if patterns::pattern(p).is_none() {
         m.abandon(p);
@@ -333,9 +500,44 @@ fn arm(p: &mut Parser<'_>) {
     } else if !jump(p) {
         expr(p);
     }
-    // phase B: a significant newline instead of `,` is E0053, with a safe fix.
-    p.expect_p(Punct::Comma);
+    if !p.eat_p(Punct::Comma) {
+        if p.at(TokenKind::Newline) || p.at_any_closer() {
+            missing_comma(p, comma);
+        } else {
+            p.error("expected `,` after the match arm");
+            recover::skip_line(p);
+            p.eat_p(Punct::Comma);
+        }
+    }
     m.complete(p, SyntaxKind::MatchArm);
+}
+
+/// E0053, with a safe fix that adds the `,` after the arm's last token.
+/// Every arm of one match that lacks its `,` adds an edit to one diagnostic.
+fn missing_comma(p: &mut Parser<'_>, comma: &mut Option<usize>) {
+    let Some(last) = p.last_tok else { return };
+    let end = p.span_at(last).end as usize;
+    let edit = Edit {
+        span: Span::new(end, end),
+        replace: ",".to_string(),
+    };
+    if let Some(f) = comma
+        .and_then(|d| p.diags.get_mut(d))
+        .and_then(|d| d.fixes.first_mut())
+    {
+        f.edits.push(edit);
+        return;
+    }
+    let d = Diagnostic::error(
+        "E0053",
+        Span::new(end, end),
+        "every match arm ends with `,`, the last one included",
+    )
+    .with_fix("add `,`", Applicability::Safe, vec![edit]);
+    let at = p.diags.len();
+    if p.report(d) {
+        *comma = Some(at);
+    }
 }
 
 /// `Jump = "return" [ Expr ] | "break" | "continue"`. False when the
@@ -380,12 +582,12 @@ fn lambda(p: &mut Parser<'_>) -> Completed {
             if p.eat_p(Punct::Arrow) {
                 types::type_(p);
             }
-            let b = p.start();
-            p.expect_p(Punct::LBrace);
-            b
+            items::header_body(p)
         },
     );
-    stmts::block_rest(p, body);
+    if let Some(b) = body {
+        stmts::block_rest(p, b);
+    }
     m.complete(p, SyntaxKind::Lambda)
 }
 

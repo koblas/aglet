@@ -1,0 +1,7 @@
+module m
+
+fn f() {
+  for i in 0.. {
+    g(i)
+  }
+}

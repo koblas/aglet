@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0054",
+    "docs": "agl explain E0054",
+    "fixes": [],
+    "message": "a file starts with its `module` line, before any import or item",
+    "related": [],
+    "rule": "module-line",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 1
+      }
+    }
+  }
+]

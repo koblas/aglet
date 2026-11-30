@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0022",
+    "docs": "agl explain E0022",
+    "fixes": [],
+    "message": "there is no `+=`; write `x = x + y`",
+    "related": [],
+    "rule": "foreign-compound-assignment",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 5
+      }
+    }
+  }
+]

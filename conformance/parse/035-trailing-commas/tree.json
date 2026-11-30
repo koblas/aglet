@@ -277,38 +277,6 @@
         ["NameExpr", "lower origin"]
       ],
       "newline \n",
-      ["ForallStmt",
-        "keyword forall",
-        "punct (",
-        ["Binder",
-          "lower a",
-          "punct :",
-          ["PathType", "upper Int"]
-        ],
-        "punct ,",
-        ["Binder",
-          "lower b",
-          "punct :",
-          ["PathType", "upper Int"]
-        ],
-        "punct ,",
-        "punct )",
-        ["Block",
-          "punct {",
-          "newline \n",
-          ["ExpectStmt",
-            "keyword expect",
-            ["BinExpr",
-              ["NameExpr", "lower a"],
-              "punct ==",
-              ["NameExpr", "lower a"]
-            ]
-          ],
-          "newline \n",
-          "punct }"
-        ]
-      ],
-      "newline \n",
       ["LetStmt",
         "keyword let",
         ["BindPat", "lower m"],
@@ -347,6 +315,49 @@
       "newline \n",
       ["ExprStmt",
         ["NameExpr", "lower m"]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TestDecl",
+    "keyword test",
+    "lower binders",
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ForallStmt",
+        "keyword forall",
+        "punct (",
+        ["Binder",
+          "lower a",
+          "punct :",
+          ["PathType", "upper Int"]
+        ],
+        "punct ,",
+        ["Binder",
+          "lower b",
+          "punct :",
+          ["PathType", "upper Int"]
+        ],
+        "punct ,",
+        "punct )",
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ExpectStmt",
+            "keyword expect",
+            ["BinExpr",
+              ["NameExpr", "lower a"],
+              "punct ==",
+              ["NameExpr", "lower a"]
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
       ],
       "newline \n",
       "punct }"

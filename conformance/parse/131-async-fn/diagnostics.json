@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0027",
+    "docs": "agl explain E0027",
+    "fixes": [],
+    "message": "there is no `async` or `await`: call the function and pass it `Io`",
+    "related": [],
+    "rule": "foreign-async",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 3
+      }
+    }
+  }
+]

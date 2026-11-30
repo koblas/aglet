@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected an operand (one prefix operator at most), found `-`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 13,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected an expression, found a line end",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 1,
+        "line": 6
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 12,
+        "line": 5
+      }
+    }
+  }
+]

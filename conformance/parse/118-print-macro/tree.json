@@ -1,0 +1,24 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList", "punct (", "punct )"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["NameExpr", "lower println"]
+      ],
+      ["Error", "punct !", "punct (", "text_start \"", "text_part hi", "text_end \"", "punct )"],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

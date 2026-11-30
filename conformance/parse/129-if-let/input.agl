@@ -1,0 +1,8 @@
+module m
+
+fn f(o: Option<Int>) -> Int {
+  if let Some(x) = o {
+    return x
+  }
+  0
+}

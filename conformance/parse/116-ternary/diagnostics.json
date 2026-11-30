@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0026",
+    "docs": "agl explain E0026",
+    "fixes": [],
+    "message": "there is no `c ? a : b`: write `if c { a } else { b }`",
+    "related": [],
+    "rule": "foreign-ternary",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 17,
+        "line": 4
+      }
+    }
+  }
+]

@@ -1,0 +1,7 @@
+module m
+
+fn f(x: Int) {
+  switch x {
+    case 1: g()
+  }
+}

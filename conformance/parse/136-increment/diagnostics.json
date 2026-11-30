@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0022",
+    "docs": "agl explain E0022",
+    "fixes": [],
+    "message": "`++` is not an operator; write `x = x + 1`",
+    "related": [],
+    "rule": "foreign-compound-assignment",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 6
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 4,
+        "line": 6
+      }
+    }
+  }
+]

@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0034",
+    "docs": "agl explain E0034",
+    "fixes": [],
+    "message": "there is no `new`: call the constructor, `Foo(…)`",
+    "related": [],
+    "rule": "foreign-new",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 4
+      }
+    }
+  }
+]

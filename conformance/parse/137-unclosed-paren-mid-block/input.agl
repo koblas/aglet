@@ -1,0 +1,7 @@
+module m
+
+fn f(a: Int) {
+  g(a
+  let b = 1
+  h(b)
+}

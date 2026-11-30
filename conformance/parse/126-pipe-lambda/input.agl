@@ -1,0 +1,5 @@
+module m
+
+fn f(xs: List<Int>) -> List<Int> {
+  xs.map(|x| x + 1)
+}

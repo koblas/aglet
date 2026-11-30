@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected a pattern (literal patterns are Int, Text and Bool; compare other numbers with a guard in the arm body), found `1.5`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 5
+      }
+    }
+  }
+]

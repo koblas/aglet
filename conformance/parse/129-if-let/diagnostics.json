@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0039",
+    "docs": "agl explain E0039",
+    "fixes": [],
+    "message": "there is no `if let`: use `match`",
+    "related": [],
+    "rule": "foreign-if-let",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 5,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 4
+      }
+    }
+  }
+]

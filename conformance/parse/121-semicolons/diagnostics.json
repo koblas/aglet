@@ -1,0 +1,71 @@
+[
+  {
+    "code": "E0031",
+    "docs": "agl explain E0031",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 4
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 12,
+                "line": 4
+              }
+            }
+          },
+          {
+            "replace": "\n",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 5
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 12,
+                "line": 5
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 5
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 23,
+                "line": 5
+              }
+            }
+          }
+        ],
+        "title": "remove the `;`"
+      }
+    ],
+    "message": "a statement ends at the end of its line; there is no `;`",
+    "related": [],
+    "rule": "foreign-semicolon",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 12,
+        "line": 4
+      }
+    }
+  }
+]

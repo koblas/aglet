@@ -31,8 +31,6 @@ pub(crate) struct Region {
     /// close, the body's `{` for a `fn` header, or `Eof` for the root.
     pub(crate) closer: TokenKind,
     /// The raw index of the token that opened it, for E0051.
-    // reason: read by phase B recovery (E0051 at the opener).
-    #[allow(dead_code)]
     pub(crate) opener: Option<usize>,
 }
 

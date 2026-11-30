@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0020",
+    "docs": "agl explain E0020",
+    "fixes": [],
+    "message": "there are no exceptions (`try`, `catch`, `throw`): return a `Result` and propagate errors with `?`",
+    "related": [],
+    "rule": "foreign-exceptions",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 4
+      }
+    }
+  }
+]

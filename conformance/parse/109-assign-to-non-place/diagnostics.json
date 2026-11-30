@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0057",
+    "docs": "agl explain E0057",
+    "fixes": [],
+    "message": "only a variable or a field of one can be assigned to (`x = …`, `x.f = …`)",
+    "related": [],
+    "rule": "assign-to-non-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 4
+      }
+    }
+  }
+]

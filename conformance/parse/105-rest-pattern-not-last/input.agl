@@ -1,0 +1,8 @@
+module m
+
+fn f(s: Shape) -> Int {
+  match s {
+    Rect(.., w) => w,
+    _ => 0,
+  }
+}

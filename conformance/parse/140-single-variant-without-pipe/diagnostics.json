@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0056",
+    "docs": "agl explain E0056",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "| ",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 3
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 10,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "make it a one-variant sum"
+      }
+    ],
+    "message": "a type declaration defines a new type; there are no type aliases (a one-variant sum is written `| Variant`)",
+    "related": [],
+    "rule": "type-alias",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 10,
+        "line": 3
+      }
+    }
+  }
+]

@@ -67,10 +67,12 @@ fn atom(p: &mut Parser<'_>) -> Option<Completed> {
                     })
                 },
             );
-            // phase B: `(Int,)` is E0050 (tuples have two or more elements).
-            let kind = match (n, trailing) {
-                (0, _) => SyntaxKind::UnitType,
-                (1, false) => SyntaxKind::ParenType,
+            let kind = match n {
+                0 => SyntaxKind::UnitType,
+                1 => {
+                    super::exprs::one_tuple(p, trailing);
+                    SyntaxKind::ParenType
+                }
                 _ => SyntaxKind::TupleType,
             };
             Some(m.complete(p, kind))
@@ -201,16 +203,13 @@ impl Run<'_> {
         let mut j = i;
         loop {
             match self.kind(j) {
-                TokenKind::Comment | TokenKind::DocComment | TokenKind::Error => j += 1,
+                TokenKind::Comment | TokenKind::DocComment => j += 1,
                 TokenKind::Newline if nested || prev_continues => j += 1,
                 TokenKind::Newline => {
                     let mut k = j + 1;
                     while matches!(
                         self.kind(k),
-                        TokenKind::Newline
-                            | TokenKind::Comment
-                            | TokenKind::DocComment
-                            | TokenKind::Error
+                        TokenKind::Newline | TokenKind::Comment | TokenKind::DocComment
                     ) {
                         k += 1;
                     }

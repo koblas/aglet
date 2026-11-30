@@ -171,6 +171,9 @@ syntax_kinds! {
     Arg,
     /// `Postfix "?"`.
     TryExpr,
+    /// A lexer error token filling an operand (alone) or a postfix slot
+    /// (after its operand), as in `'a'` or `x++`.
+    ErrorExpr,
 
     /// `"_"`.
     WildcardPat,

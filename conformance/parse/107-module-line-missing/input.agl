@@ -1,0 +1,5 @@
+import std.text
+
+fn f() -> Int {
+  1
+}

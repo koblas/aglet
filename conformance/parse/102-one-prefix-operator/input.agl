@@ -1,0 +1,8 @@
+module m
+
+fn f(x: Int) -> Int {
+  let a = - -x
+  let b = -
+    + 2
+  a + b
+}

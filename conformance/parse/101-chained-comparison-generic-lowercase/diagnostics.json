@@ -1,0 +1,77 @@
+[
+  {
+    "code": "E0052",
+    "docs": "agl explain E0052",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": " && b",
+            "span": {
+              "end": {
+                "col": 6,
+                "line": 4
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 6,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "compare each pair with `&&`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "(",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 4
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 3,
+                "line": 4
+              }
+            }
+          },
+          {
+            "replace": ")",
+            "span": {
+              "end": {
+                "col": 6,
+                "line": 4
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 6,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "parenthesise the first comparison"
+      }
+    ],
+    "message": "comparisons do not chain: compare each pair and join them with `&&`",
+    "related": [],
+    "rule": "chained-comparison",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 6,
+        "line": 4
+      }
+    }
+  }
+]

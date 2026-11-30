@@ -1,0 +1,4 @@
+module m
+
+fn f()
+foreign fn g() -> Int = "x"

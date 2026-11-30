@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0036",
+    "docs": "agl explain E0036",
+    "fixes": [],
+    "message": "functions are declared with `fn`",
+    "related": [],
+    "rule": "foreign-fn-keyword",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 3
+      }
+    }
+  }
+]

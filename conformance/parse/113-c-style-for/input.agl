@@ -1,0 +1,7 @@
+module m
+
+fn f(n: Int) {
+  for (i = 0; i < n; i = i + 1) {
+    g(i)
+  }
+}

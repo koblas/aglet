@@ -1,0 +1,26 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Q",
+    "punct =",
+    ["SumDef",
+      ["Variant",
+        "upper Priced",
+        "punct (",
+        ["Field",
+          "lower total",
+          "punct :",
+          ["PathType", "upper Money"]
+        ],
+        "punct )"
+      ]
+    ]
+  ],
+  "newline \n"
+]

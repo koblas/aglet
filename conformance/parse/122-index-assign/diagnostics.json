@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0032",
+    "docs": "agl explain E0032",
+    "fixes": [],
+    "message": "there is no indexing with `[…]`: use `xs.get(i)`",
+    "related": [],
+    "rule": "foreign-index",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 4
+      }
+    }
+  }
+]

@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0007",
+    "docs": "agl explain E0007",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "\"a\"",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 4
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 11,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "write `\"a\"`"
+      }
+    ],
+    "message": "single quotes do not delimit text; text literals use `\"`",
+    "related": [],
+    "rule": "unexpected-character",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 11,
+        "line": 4
+      }
+    }
+  }
+]

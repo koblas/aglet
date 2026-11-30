@@ -106,7 +106,7 @@ fn a_long_valid_file_never_runs_out_of_fuel() {
 
 #[test]
 fn a_run_of_comparisons_stays_linear() {
-    // Chained comparisons are E0052 (phase B); only the time matters here.
+    // One E0052 for the whole chain; the time is what matters here.
     let src = format!("let x = a{}", " < B".repeat(20_000));
     let p = parse_stmts(&src);
     assert!(codes(&p).len() <= 1);
@@ -224,6 +224,59 @@ fn every_input_gives_a_lossless_tree() {
         ] {
             let expected: Vec<u32> = (0..p.tokens.len() as u32 - 1).collect();
             assert_eq!(p.tree.token_indices(), expected, "{src:?}");
+            // Recovery never hides an error: an `Error` node means some
+            // diagnostic was reported.
+            let has_error = p.tree.preorder().any(
+                |ev| matches!(ev, WalkEvent::Enter(n) if p.tree.kind(n) == Some(SyntaxKind::Error)),
+            );
+            assert!(
+                !has_error || !p.diagnostics.is_empty(),
+                "Error node without a diagnostic: {src:?}"
+            );
         }
+    }
+}
+
+/// Inputs whose single root cause must give exactly these diagnostics.
+#[test]
+fn recovery_reports_one_cause() {
+    let cases: &[(&str, &[&str])] = &[
+        // A brace on its own line: the match has no body, and the block
+        // after it is not read as one.
+        (
+            "module m\nfn f(x: Int) -> Int {\n  match x\n  {\n    0 => 1,\n    _ => 2,\n  }\n}\n",
+            &["E0050"],
+        ),
+        ("module m\nimpl Foo\nfn f() {}\ntest t {}\n", &["E0050"]),
+        // Doc comments in skipped text add no E0060.
+        (
+            "module m\npub struct Foo {\n  /// The id.\n  id: Int,\n}\n",
+            &["E0050"],
+        ),
+        (
+            "module m\nclass Foo {\n  /// The id.\n  id: Int\n}\n",
+            &["E0025"],
+        ),
+        // Statement keywords close an Insensitive region too.
+        (
+            "module m\nfn f(a: Int, b: Bool) {\n  g(a\n  assert b, \"x\"\n  h()\n}\n",
+            &["E0051"],
+        ),
+        // A lone CR and an unclosed interpolation are the lexer's.
+        ("let x = 1\rlet y = 2\n", &["E0001"]),
+        ("let s = \"a {g({x\nlet y = 2\n", &["E0003"]),
+        // Every arm missing its `,` is one E0053 with one edit each.
+        (
+            "module m\nfn f(x: Int) -> Int {\n  match x {\n    0 => 1\n    1 => 2\n    _ => 3\n  }\n}\n",
+            &["E0053"],
+        ),
+    ];
+    for (src, want) in cases {
+        let p = if src.starts_with("module") {
+            parse_file(src)
+        } else {
+            parse_stmts(src)
+        };
+        assert_eq!(codes(&p), want.to_vec(), "{src:?}");
     }
 }

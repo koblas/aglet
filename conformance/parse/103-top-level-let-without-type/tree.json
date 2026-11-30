@@ -1,0 +1,15 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["ConstDecl",
+    "keyword let",
+    "lower limit",
+    "punct =",
+    ["Literal", "int 10"]
+  ],
+  "newline \n"
+]

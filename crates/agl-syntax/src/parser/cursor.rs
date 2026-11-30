@@ -1,7 +1,9 @@
 //! The token cursor and the newline rule (spec section 1, IMP-3).
 //!
-//! The cursor walks the lexer's tokens and yields significant ones. Comments,
-//! doc comments and lexer error tokens are skipped. A newline is skipped in
+//! The cursor walks the lexer's tokens and yields significant ones. Comments
+//! and doc comments are skipped. Lexer error tokens are significant (they
+//! fill a slot, note 002), but never continue a line; block comments and a
+//! byte order mark reach the cursor as comments (see `parser::view`). A newline is skipped in
 //! an Insensitive region; in a Sensitive region it is significant unless the
 //! line continues:
 //! - the last token the parser bumped continues the line (its role, chosen
@@ -71,10 +73,7 @@ pub(crate) fn continues(kind: TokenKind) -> bool {
 }
 
 fn is_trivia(kind: TokenKind) -> bool {
-    matches!(
-        kind,
-        TokenKind::Comment | TokenKind::DocComment | TokenKind::Error
-    )
+    matches!(kind, TokenKind::Comment | TokenKind::DocComment)
 }
 
 impl<'t> Cursor<'t> {
@@ -203,6 +202,49 @@ impl<'t> Cursor<'t> {
 
     pub(crate) fn region(&self) -> Option<&Region> {
         self.regions.last()
+    }
+
+    /// Every open region, outermost first.
+    pub(crate) fn regions(&self) -> &[Region] {
+        &self.regions
+    }
+
+    /// Whether raw token `i` is the first significant token on its line.
+    pub(crate) fn at_line_start(&self, i: usize) -> bool {
+        let mut j = i;
+        while let Some(k) = j.checked_sub(1) {
+            match self.raw_kind(k) {
+                TokenKind::Newline => return true,
+                k2 if is_trivia(k2) => j = k,
+                _ => return false,
+            }
+        }
+        true
+    }
+
+    /// The raw index of the next token after `i` when it lies on the same
+    /// line and is not a comment.
+    pub(crate) fn next_on_line(&self, i: usize) -> Option<usize> {
+        let j = i + 1;
+        match self.raw_kind(j) {
+            TokenKind::Newline | TokenKind::Eof | TokenKind::Comment | TokenKind::DocComment => {
+                None
+            }
+            _ => Some(j),
+        }
+    }
+
+    /// The raw index of the significant token before `i` on the same line.
+    pub(crate) fn prev_on_line(&self, i: usize) -> Option<usize> {
+        let mut j = i;
+        while let Some(k) = j.checked_sub(1) {
+            match self.raw_kind(k) {
+                TokenKind::Newline => return None,
+                k2 if is_trivia(k2) => j = k,
+                _ => return Some(k),
+            }
+        }
+        None
     }
 
     fn resolve_cache(&mut self) {

@@ -83,7 +83,8 @@ pub struct Parsed {
 
 fn parse_entry(src: &str, entry: parser::Entry) -> Parsed {
     let lexed = lex(src);
-    let (tree, parse_diags) = parser::Parser::new(src, &lexed.tokens).parse(entry);
+    let view = parser::view(src, &lexed.tokens);
+    let (tree, parse_diags) = parser::Parser::new(src, &view).parse(entry);
     let mut diagnostics = lexed.diagnostics;
     diagnostics.extend(parse_diags);
     diag::sort(&mut diagnostics);

@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0025",
+    "docs": "agl explain E0025",
+    "fixes": [],
+    "message": "there are no classes or inheritance: declare data with `type` and methods with `impl`",
+    "related": [],
+    "rule": "foreign-class",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 3
+      }
+    }
+  }
+]

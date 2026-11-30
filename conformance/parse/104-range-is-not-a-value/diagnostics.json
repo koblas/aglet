@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "a range is not a value: ranges appear only in `for` headers, patterns and refinements",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 12,
+        "line": 4
+      }
+    }
+  }
+]

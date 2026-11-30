@@ -159,3 +159,52 @@ fn parse_suite() {
         failures.join("\n")
     );
 }
+
+/// Applies every fix of every rejecting case, one at a time, and parses the
+/// result again: the fixed diagnostic must be gone (no diagnostic with its
+/// code at its start), and there must be fewer diagnostics than before.
+#[test]
+fn fixes_clear_their_diagnostics() {
+    let mut failures = Vec::new();
+    let mut applied = 0;
+    for dir in cases() {
+        let name = dir
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        if !name.starts_with('1') {
+            continue;
+        }
+        let text = std::fs::read_to_string(dir.join("input.agl")).expect("input.agl");
+        let before = parse_file(&text).diagnostics;
+        for d in &before {
+            for f in &d.fixes {
+                let mut edits = f.edits.clone();
+                edits.sort_by_key(|e| std::cmp::Reverse((e.span.start, e.span.end)));
+                let mut fixed = text.clone();
+                for e in &edits {
+                    fixed.replace_range(e.span.start as usize..e.span.end as usize, &e.replace);
+                }
+                let after = parse_file(&fixed).diagnostics;
+                applied += 1;
+                let again = after
+                    .iter()
+                    .any(|a| a.code == d.code && a.span.start == d.span.start);
+                if again || after.len() >= before.len() {
+                    let got: Vec<_> = after
+                        .iter()
+                        .map(|a| format!("{}@{}", a.code, a.span.start))
+                        .collect();
+                    failures.push(format!("{name}: {} fix {:?} -> {got:?}", d.code, f.title));
+                }
+            }
+        }
+    }
+    assert!(applied > 0, "no fixes found");
+    assert!(
+        failures.is_empty(),
+        "{} fix failure(s) of {applied}:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+}

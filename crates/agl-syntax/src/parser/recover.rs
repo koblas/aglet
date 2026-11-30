@@ -1,47 +1,236 @@
-//! Error recovery.
+//! Error recovery (note 002, "Recovery").
 //!
-//! Phase A keeps it minimal: one E0050, then a skip to the end of the line
-//! or the region's closer. Phase B adds the note's recovery sets, unwinding
-//! to enclosing regions, E0051 for unclosed brackets, and lexer error tokens
-//! filling a slot.
+//! After a diagnostic, tokens go into an `Error` node up to a point where
+//! parsing can resume: a significant newline, the closer of any open region
+//! (recovery unwinds to the region that owns it), a keyword line in an
+//! Insensitive region, or the end of input. Brackets opened inside the
+//! skipped text are matched, so `try { … }` is skipped whole. Skipping
+//! never ends the holding back of diagnostics.
 
 use super::Parser;
+use crate::diag::{Applicability, Diagnostic, Edit};
+use crate::span::Span;
 use crate::syntax_kind::SyntaxKind;
-use crate::token::TokenKind;
+use crate::token::{Punct, TokenKind};
 
-/// Moves one token into an `Error` node, so a list loop always progresses.
-pub(crate) fn error_bump(p: &mut Parser<'_>) {
-    p.error("unexpected token");
-    let m = p.start();
-    p.bump();
-    m.complete(p, SyntaxKind::Error);
-}
-
-/// Ends a statement or item: a significant newline is consumed, and the
-/// closer or the end of input is left for the caller. Anything else is
-/// E0050, and the rest of the line goes into an `Error` node.
-pub(crate) fn end_of_line(p: &mut Parser<'_>, what: &str) {
-    match p.current() {
-        TokenKind::Newline => p.bump(),
-        k if k == TokenKind::Eof || k == p.closer() => {}
-        _ => {
-            // phase B: E0031 for `;`, and the recovery sets.
-            p.error(&format!("expected {what}"));
-            skip_line(p);
-        }
+/// The closer that matches an opening bracket.
+fn matching(k: TokenKind) -> Option<TokenKind> {
+    match k {
+        TokenKind::Punct(Punct::LParen) => Some(TokenKind::Punct(Punct::RParen)),
+        TokenKind::Punct(Punct::LBracket) => Some(TokenKind::Punct(Punct::RBracket)),
+        TokenKind::Punct(Punct::LBrace) => Some(TokenKind::Punct(Punct::RBrace)),
+        TokenKind::InterpOpen => Some(TokenKind::InterpClose),
+        _ => None,
     }
 }
 
-/// Moves tokens into an `Error` node up to a significant newline, the
-/// region's closer or the end of input.
+/// Bumps the current token for a skip, keeping `nest` (the closers of the
+/// brackets the skip opened) up to date.
+fn skip_one(p: &mut Parser<'_>, nest: &mut Vec<TokenKind>) {
+    let k = p.current();
+    if nest.last() == Some(&k) {
+        nest.pop();
+    } else if let Some(c) = matching(k) {
+        nest.push(c);
+    }
+    // Doc comments in skipped text belong to it, not to E0060.
+    p.bump_docs();
+    p.bump_quiet(true);
+}
+
+/// Whether a skip at statement or item level stops before the current
+/// token.
+fn line_stop(p: &Parser<'_>, nest: &[TokenKind]) -> bool {
+    let k = p.current();
+    if k == TokenKind::Eof {
+        return true;
+    }
+    if nest.last() == Some(&k) {
+        return false;
+    }
+    if p.at_any_closer() {
+        return true;
+    }
+    nest.is_empty() && (k == TokenKind::Newline || p.at_region_break())
+}
+
+/// Moves tokens into an `Error` node up to the end of the line (see the
+/// module doc). The first token always moves unless it is a newline or a
+/// closer, so a list loop that calls this always makes progress.
 pub(crate) fn skip_line(p: &mut Parser<'_>) {
     let m = p.start();
-    while !p.at_line_end() {
+    let mut nest = Vec::new();
+    let mut first = true;
+    loop {
+        let k = p.current();
+        let stop = if first {
+            k == TokenKind::Newline || p.at_any_closer()
+        } else {
+            line_stop(p, &nest)
+        };
+        if stop {
+            break;
+        }
         let before = p.cur.pos();
-        p.bump();
+        skip_one(p, &mut nest);
         if p.cur.pos() == before {
             break;
         }
+        first = false;
     }
+    if first {
+        m.abandon(p);
+    } else {
+        m.complete(p, SyntaxKind::Error);
+    }
+}
+
+/// Inside a region whose closer is missing: moves tokens into an `Error`
+/// node up to the closer, matching nested brackets. True when it stopped
+/// at the closer, which the caller consumes; false when it stopped at the
+/// end of input, an enclosing closer or a keyword line.
+pub(crate) fn skip_to_closer(p: &mut Parser<'_>) -> bool {
+    let close = p.closer();
+    let m = p.start();
+    let mut nest = Vec::new();
+    let mut moved = false;
+    let found = loop {
+        let k = p.current();
+        if k == TokenKind::Eof {
+            break false;
+        }
+        if nest.is_empty() {
+            if k == close {
+                break true;
+            }
+            if p.at_enclosing_closer() || p.at_region_break() {
+                break false;
+            }
+        } else if nest.last() != Some(&k) && p.at_any_closer() && k != close {
+            break false;
+        }
+        let before = p.cur.pos();
+        skip_one(p, &mut nest);
+        if p.cur.pos() == before {
+            break false;
+        }
+        moved = true;
+    };
+    if moved {
+        m.complete(p, SyntaxKind::Error);
+    } else {
+        m.abandon(p);
+    }
+    found
+}
+
+/// Reports `what` at the current token, then skips the line.
+pub(crate) fn stray(p: &mut Parser<'_>, what: &str) {
+    p.error(what);
+    skip_line(p);
+}
+
+/// Ends a statement or item: a significant newline is consumed, and the
+/// closer or the end of input is left for the caller. A `;` is E0031 and
+/// ends the statement too. Anything else is E0050, and the rest of the line
+/// goes into an `Error` node.
+pub(crate) fn end_of_line(p: &mut Parser<'_>, what: &str) {
+    if p.at_p(Punct::Semi) {
+        semicolon(p);
+    }
+    match p.current() {
+        TokenKind::Newline => p.bump(),
+        _ if p.at_any_closer() => {}
+        _ if p.cur.is_stopped() => {}
+        _ if p.semi_ended() => {}
+        _ => stray(p, &format!("expected {what}")),
+    }
+}
+
+impl Parser<'_> {
+    /// Whether the last token consumed was a `;` that ended a statement, so
+    /// another may start on the same line.
+    fn semi_ended(&self) -> bool {
+        self.last_tok
+            .is_some_and(|t| self.cur.raw_kind(t) == TokenKind::Punct(Punct::Semi))
+    }
+}
+
+/// E0031 for a `;` that ends a statement. Every such `;` in the input adds
+/// an edit to one diagnostic, whose safe fix removes them all (a `;`
+/// followed by more code on its line becomes a line break).
+fn semicolon(p: &mut Parser<'_>) {
+    let i = p.cur.current_index();
+    let span = p.span_at(i);
+    let rest_of_line = p.cur.next_on_line(i).is_some_and(|j| {
+        let k = p.cur.raw_kind(j);
+        !p.cur.regions().iter().any(|r| r.closer == k)
+    });
+    let edit = Edit {
+        span,
+        replace: if rest_of_line { "\n" } else { "" }.to_string(),
+    };
+    match p.semi_diag.and_then(|d| p.diags.get_mut(d)) {
+        Some(d) => {
+            if let Some(f) = d.fixes.first_mut() {
+                f.edits.push(edit);
+            }
+        }
+        None if !p.holding && !p.cur.is_stopped() => {
+            p.semi_diag = Some(p.diags.len());
+            let d = Diagnostic::error(
+                "E0031",
+                span,
+                "a statement ends at the end of its line; there is no `;`",
+            )
+            .with_fix("remove the `;`", Applicability::Safe, vec![edit]);
+            p.report(d);
+        }
+        None => {}
+    }
+    let m = p.start();
+    p.bump_quiet(false);
     m.complete(p, SyntaxKind::Error);
+}
+
+/// E0060 for each run of `///` lines that no item consumed, with a safe fix
+/// that turns each into `//`.
+pub(crate) fn stray_docs(p: &mut Parser<'_>) {
+    let n = p.cur.len();
+    let mut i = 0;
+    while i < n {
+        if p.cur.raw_kind(i) != TokenKind::DocComment || p.docs_used.get(i) == Some(&true) {
+            i += 1;
+            continue;
+        }
+        let first = i;
+        let mut last = i;
+        let mut edits = Vec::new();
+        let mut j = i;
+        loop {
+            match p.cur.raw_kind(j) {
+                TokenKind::DocComment if p.docs_used.get(j) != Some(&true) => {
+                    let s = p.span_at(j);
+                    edits.push(Edit {
+                        span: Span::new(s.start as usize, s.start as usize + 3),
+                        replace: "//".to_string(),
+                    });
+                    last = j;
+                }
+                TokenKind::Newline => {}
+                _ => break,
+            }
+            j += 1;
+        }
+        let span = p.span_between(first, last);
+        let d = Diagnostic::error(
+            "E0060",
+            span,
+            "a doc comment documents the item or member that follows it, and none follows \
+             here; a plain comment is `//`",
+        )
+        .with_fix("change `///` to `//`", Applicability::Safe, edits);
+        p.diags.push(d);
+        i = j.max(i + 1);
+    }
 }
