@@ -21,6 +21,7 @@ use crate::Parsed;
 use crate::syntax_kind::SyntaxKind;
 use crate::token::{Keyword, Punct, Token, TokenKind};
 use crate::tree::{Child, Tree, WalkEvent};
+use std::collections::HashMap;
 
 pub(super) fn build(src: &str, parsed: &Parsed, trivia: Trivia) -> Vec<Doc> {
     let mut b = Builder::new(src, &parsed.tokens, &parsed.tree, trivia);
@@ -55,6 +56,16 @@ enum Layout {
     SumDef,
     /// An `if`, `else if` chain: one group when `root` (F-3).
     If { root: bool, small: bool },
+    /// A `BinExpr`. The `root` of a chain of one level holds its group and
+    /// indent; the others are transparent (F-7).
+    Binary { root: bool },
+    /// A postfix node (`FieldExpr`, `CallExpr`, `TryExpr`). `root` when it
+    /// holds the group and indent of a method chain (F-5).
+    Postfix { root: bool },
+    /// A lambda: its header, `fn` to `{`, is one group (F-17).
+    Lambda,
+    /// A redundant paren node: its `(` and `)` are not printed (F-9).
+    Dropped,
 }
 
 /// Where a list or braced frame is: before its opener, inside, or after
@@ -101,6 +112,8 @@ struct TreeInfo {
     subtree_end: Vec<u32>,
     /// `blocks[k]`: how many `Block` nodes precede node `k`.
     blocks: Vec<u32>,
+    /// `lambdas[k]`: how many `Lambda` nodes precede node `k`.
+    lambdas: Vec<u32>,
     /// Byte offsets of plain comments, sorted.
     comments: Vec<u32>,
 }
@@ -110,7 +123,9 @@ impl TreeInfo {
         let n = tree.len();
         let mut subtree_end = vec![0u32; n];
         let mut blocks = vec![0u32; n + 1];
+        let mut lambdas = vec![0u32; n + 1];
         let mut count = 0u32;
+        let mut lams = 0u32;
         let mut seen = 0u32;
         for ev in tree.preorder() {
             match ev {
@@ -119,8 +134,14 @@ impl TreeInfo {
                     if tree.kind(k) == Some(SyntaxKind::Block) {
                         count += 1;
                     }
+                    if tree.kind(k) == Some(SyntaxKind::Lambda) {
+                        lams += 1;
+                    }
                     if let Some(b) = blocks.get_mut(k as usize + 1) {
                         *b = count;
+                    }
+                    if let Some(l) = lambdas.get_mut(k as usize + 1) {
+                        *l = lams;
                     }
                 }
                 WalkEvent::Leave(k) => {
@@ -139,16 +160,28 @@ impl TreeInfo {
         TreeInfo {
             subtree_end,
             blocks,
+            lambdas,
             comments,
         }
     }
 
+    /// How many nodes counted by `prefix` lie in the subtree of `n`, `n`
+    /// included.
+    fn count_in(&self, prefix: &[u32], n: u32) -> u32 {
+        let end = self.subtree_end.get(n as usize).copied().unwrap_or(n);
+        let hi = prefix.get(end as usize).copied().unwrap_or(0);
+        let lo = prefix.get(n as usize).copied().unwrap_or(0);
+        hi.saturating_sub(lo)
+    }
+
     /// How many `Block` nodes lie in the subtree of `n`, `n` included.
     fn blocks_in(&self, n: u32) -> u32 {
-        let end = self.subtree_end.get(n as usize).copied().unwrap_or(n);
-        let hi = self.blocks.get(end as usize).copied().unwrap_or(0);
-        let lo = self.blocks.get(n as usize).copied().unwrap_or(0);
-        hi.saturating_sub(lo)
+        self.count_in(&self.blocks, n)
+    }
+
+    /// How many `Lambda` nodes lie in the subtree of `n`, `n` included.
+    fn lambdas_in(&self, n: u32) -> u32 {
+        self.count_in(&self.lambdas, n)
     }
 
     /// Whether a plain comment starts in `start..end`.
@@ -173,17 +206,29 @@ struct Builder<'a> {
     frames: Vec<Frame>,
     /// A node whose subtree the walk skips (an import already printed).
     skip: Option<u32>,
+    /// `dropped[n]`: node `n` is a redundant paren (F-9).
+    dropped: Vec<bool>,
+    /// The method segments (`FieldExpr`s) of broken-able chains that start
+    /// a new line, mapped to whether the break is forced (F-5).
+    breaks: HashMap<u32, bool>,
     imports_done: bool,
 }
 
 impl<'a> Builder<'a> {
     fn new(src: &'a str, tokens: &'a [Token], tree: &'a Tree, trivia: Trivia) -> Self {
+        let info = TreeInfo::new(tree, tokens);
+        let dropped = parens::redundant(tree, tokens, |n| {
+            tree.node(n)
+                .is_some_and(|d| info.comment_in(d.span.start, d.span.end))
+        });
         Builder {
             src,
             tokens,
             tree,
             trivia,
-            info: TreeInfo::new(tree, tokens),
+            info,
+            dropped,
+            breaks: HashMap::new(),
             docs: Vec::new(),
             suffix: Vec::new(),
             prev: None,
@@ -428,10 +473,92 @@ impl<'a> Builder<'a> {
         matches!(
             parts.as_slice(),
             [Child::Node(e)] if matches!(
-                self.tree.kind(*e),
+                self.tree.kind(self.unparen(*e)),
                 Some(SyntaxKind::Literal | SyntaxKind::TextLit | SyntaxKind::NameExpr | SyntaxKind::TodoExpr)
             )
         )
+    }
+
+    fn is_dropped(&self, n: u32) -> bool {
+        self.dropped.get(n as usize).copied().unwrap_or(false)
+    }
+
+    /// `n`, or the node inside it when `n` is a redundant paren.
+    fn unparen(&self, n: u32) -> u32 {
+        let mut at = n;
+        while self.is_dropped(at) {
+            match self.child_nodes(at).next() {
+                Some(c) => at = c,
+                None => break,
+            }
+        }
+        at
+    }
+
+    /// Whether `child` is the first child node of `n`: a binary left
+    /// operand or a postfix receiver.
+    fn is_first(&self, n: u32, child: u32) -> bool {
+        self.child_nodes(n).next() == Some(child)
+    }
+
+    /// The innermost frame below index `below` that is not a redundant
+    /// paren, its index, and the node under it on the path to `node`. A
+    /// redundant paren is invisible to layout, as it is to the re-parse.
+    fn logical_parent(&self, below: usize, node: u32) -> Option<(usize, Frame, u32)> {
+        let mut child = node;
+        for (i, f) in self.frames.get(..below)?.iter().enumerate().rev() {
+            if f.layout == Layout::Dropped {
+                child = f.node;
+                continue;
+            }
+            return Some((i, *f, child));
+        }
+        None
+    }
+
+    /// Whether node `n` of a left-recursive chain kind continues the chain
+    /// of its parent: it is the parent's first operand and `same` holds for
+    /// the parent. Such a node is transparent (design 003, step 4).
+    fn continues_chain(&self, n: u32, same: impl Fn(&Self, Frame) -> bool) -> bool {
+        self.logical_parent(self.frames.len(), n)
+            .is_some_and(|(_, p, child)| same(self, p) && self.is_first(p.node, child))
+    }
+
+    /// Records the line breaks of the postfix chain rooted at `root` (F-5):
+    /// with two or more `.name(…)` segments, each segment after the first
+    /// starts a line, forced when any argument is a lambda. Returns whether
+    /// the chain has a group of its own.
+    fn chain_breaks(&mut self, root: u32) -> bool {
+        let mut segments = Vec::new();
+        let mut at = root;
+        loop {
+            match self.tree.kind(at) {
+                Some(SyntaxKind::CallExpr) => {
+                    if let Some(callee) = self.child_nodes(at).next().map(|c| self.unparen(c))
+                        && self.tree.kind(callee) == Some(SyntaxKind::FieldExpr)
+                    {
+                        segments.push(callee);
+                    }
+                }
+                Some(SyntaxKind::FieldExpr | SyntaxKind::TryExpr) => {}
+                Some(SyntaxKind::ParenExpr) if self.is_dropped(at) => {}
+                _ => break,
+            }
+            match self.child_nodes(at).next() {
+                Some(c) => at = c,
+                None => break,
+            }
+        }
+        if segments.len() < 2 {
+            return false;
+        }
+        let hard = self.info.lambdas_in(root) > 0;
+        // `segments` runs outermost first; the innermost stays on the line.
+        segments.pop();
+        for s in segments {
+            self.breaks.insert(s, hard);
+        }
+        true
     }
 
     /// A lambda, branch or match-arm block with one statement that holds no
@@ -502,7 +629,22 @@ impl<'a> Builder<'a> {
             K::ImplDecl | K::InterfaceDecl => Layout::Braced { blank: true },
             K::MatchExpr => Layout::Braced { blank: false },
             K::FnDecl => Layout::FnDecl,
+            K::Lambda => Layout::Lambda,
             K::SumDef => Layout::SumDef,
+            K::ParenExpr | K::ParenType if self.is_dropped(n) => Layout::Dropped,
+            K::BinExpr => {
+                let lvl = parens::level(self.tree, self.tokens, n);
+                Layout::Binary {
+                    root: !self.continues_chain(n, |b, p| {
+                        p.kind == K::BinExpr && parens::level(b.tree, b.tokens, p.node) == lvl
+                    }),
+                }
+            }
+            K::FieldExpr | K::CallExpr | K::TryExpr => Layout::Postfix {
+                root: !self.continues_chain(n, |_, p| {
+                    matches!(p.kind, K::FieldExpr | K::CallExpr | K::TryExpr)
+                }),
+            },
             K::IfExpr => match parent {
                 Some((K::IfExpr, Layout::If { small, .. }))
                     if self
@@ -559,14 +701,15 @@ impl<'a> Builder<'a> {
             self.skip = Some(n);
             return;
         }
-        if matches!(kind, SyntaxKind::ParenExpr | SyntaxKind::ParenType) {
-            // Phase A keeps every paren; `parens` decides once it is built.
-            let _keep = parens::keep(self.tree, n);
-        }
         self.before_child(kind);
-        let layout = self.layout_for(n, kind);
+        let mut layout = self.layout_for(n, kind);
+        if layout == (Layout::Postfix { root: true }) {
+            layout = Layout::Postfix {
+                root: self.chain_breaks(n),
+            };
+        }
         match layout {
-            Layout::SumDef => {
+            Layout::SumDef | Layout::Binary { root: true } | Layout::Postfix { root: true } => {
                 self.group_before(self.first_token(n));
                 self.push(Doc::IndentOpen);
             }
@@ -618,6 +761,15 @@ impl<'a> Builder<'a> {
             }
             Layout::SumDef => self.push(Doc::Line),
             Layout::FnDecl => self.fn_child(f, kind),
+            Layout::Lambda if kind == SyntaxKind::Block => {
+                if f.b {
+                    self.push(Doc::IndentClose);
+                    if let Some(top) = self.frames.last_mut() {
+                        top.b = false;
+                    }
+                }
+                self.push(Doc::Line);
+            }
             _ => {}
         }
         if let Some(f) = self.frames.last_mut() {
@@ -703,7 +855,19 @@ impl<'a> Builder<'a> {
             } => self.list_token(f, t, open, close, spaced),
             Layout::Braced { .. } => self.braced_token(f, t),
             Layout::Block { flat, group, head } => self.block_token(f, t, flat, group, head),
-            Layout::FnDecl => {
+            Layout::Dropped => self.drop_token(t),
+            Layout::Binary { .. } => {
+                // F-7: a chain breaks after each operator of its level.
+                self.emit(t);
+                self.push(Doc::Line);
+            }
+            Layout::Postfix { .. } if kind == TokenKind::Punct(Punct::Dot) => {
+                if let Some(&hard) = self.breaks.get(&f.node) {
+                    self.push(if hard { Doc::HardLine } else { Doc::SoftLine });
+                }
+                self.emit(t);
+            }
+            Layout::FnDecl | Layout::Lambda => {
                 if !f.a && !f.c && f.count == 0 && !f.b {
                     self.group_before(Some(t));
                     if let Some(top) = self.frames.last_mut() {
@@ -830,11 +994,20 @@ impl<'a> Builder<'a> {
         let line = if flat { Doc::Line } else { Doc::HardLine };
         match f.phase {
             Phase::Before if self.is_punct(t, Punct::LBrace) => {
-                if head {
-                    // The head ends at `{`; the body lays out on its own.
+                let header = self.lambda_header_open();
+                if header || head {
                     self.emit(t);
-                    self.push(Doc::GroupHeadClose);
-                    self.push(Doc::ModeOpen(Mode::Broken));
+                    if header {
+                        // A lambda's header group is measured through
+                        // its `{`; the body does not count.
+                        self.push(Doc::GroupHeadClose);
+                        self.push(Doc::GroupClose);
+                    }
+                    if head {
+                        // The head ends at `{`; the body lays out on its own.
+                        self.push(Doc::GroupHeadClose);
+                        self.push(Doc::ModeOpen(Mode::Broken));
+                    }
                     if group {
                         self.push(Doc::GroupOpen);
                     }
@@ -872,21 +1045,36 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// Whether the frame under the innermost one (a block) is a lambda
+    /// whose header group is still open, and closes it.
+    fn lambda_header_open(&mut self) -> bool {
+        let len = self.frames.len();
+        match self.frames.get_mut(len.wrapping_sub(2)) {
+            Some(f) if f.layout == Layout::Lambda && f.a => {
+                f.a = false;
+                true
+            }
+            _ => false,
+        }
+    }
+
     /// Whether the innermost frame is a lambda that is the last argument of
     /// a call, labelled or not (F-20).
     fn trailing_lambda(&self) -> bool {
         let len = self.frames.len();
-        let (Some(lam), Some(arg), Some(list)) = (
-            self.frames.get(len.wrapping_sub(1)),
-            self.frames.get(len.wrapping_sub(2)),
-            self.frames.get(len.wrapping_sub(3)),
-        ) else {
+        let Some(lam) = self.frames.get(len.wrapping_sub(1)) else {
+            return false;
+        };
+        let Some((i, arg, child)) = self.logical_parent(len.wrapping_sub(1), lam.node) else {
+            return false;
+        };
+        let Some(list) = self.frames.get(i.wrapping_sub(1)) else {
             return false;
         };
         lam.kind == SyntaxKind::Lambda
             && arg.kind == SyntaxKind::Arg
             && list.kind == SyntaxKind::ArgList
-            && self.last_sig_node(arg.node) == Some(lam.node)
+            && self.last_sig_node(arg.node) == Some(child)
             && self.last_sig_node(list.node) == Some(arg.node)
     }
 
@@ -914,6 +1102,18 @@ impl<'a> Builder<'a> {
                 self.push(Doc::GroupClose);
             }
             Layout::If { root: true, .. } => self.push(Doc::GroupClose),
+            Layout::Binary { root: true } | Layout::Postfix { root: true } => {
+                self.push(Doc::IndentClose);
+                self.push(Doc::GroupClose);
+            }
+            Layout::Lambda => {
+                if f.b {
+                    self.push(Doc::IndentClose);
+                }
+                if f.a {
+                    self.push(Doc::GroupClose);
+                }
+            }
             Layout::FnDecl => {
                 if f.b {
                     self.push(Doc::IndentClose);

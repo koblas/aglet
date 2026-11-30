@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": " 2\n  let total = the_first_long_operand_name +\n    the_second_long_operand_name +\n   ",
+            "span": {
+              "end": {
+                "col": 75,
+                "line": 6
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 14,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 14,
+        "line": 4
+      }
+    }
+  }
+]

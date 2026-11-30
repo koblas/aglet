@@ -25,6 +25,7 @@ use cursor::Cursor;
 use std::borrow::Cow;
 
 pub(crate) use cursor::continues;
+pub(crate) use exprs::{COMPARISON, binop};
 pub(crate) use region::Mode;
 pub(crate) use types::Recogniser;
 

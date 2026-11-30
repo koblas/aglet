@@ -18,7 +18,7 @@ pub(crate) fn expr(p: &mut Parser<'_>) -> Option<Completed> {
 }
 
 /// Binding power of a binary operator, lowest first (section 7).
-fn binop(k: TokenKind) -> Option<u8> {
+pub(crate) fn binop(k: TokenKind) -> Option<u8> {
     let TokenKind::Punct(op) = k else { return None };
     Some(match op {
         Punct::OrOr => 1,
@@ -30,7 +30,8 @@ fn binop(k: TokenKind) -> Option<u8> {
     })
 }
 
-const COMPARISON: u8 = 3;
+/// The level of the comparison operators, which do not chain.
+pub(crate) const COMPARISON: u8 = 3;
 
 /// A lexer error token in operator position with an operand after it on
 /// its line acts as a binary operator of the lowest precedence (`x += 1`).
