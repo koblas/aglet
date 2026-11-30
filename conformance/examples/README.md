@@ -44,6 +44,18 @@ neither capture a capability (E0441) nor assign to a capture (E0420). Where a te
 natural, a `test` block pins the computed values. Output that depends on task
 scheduling is collected and printed afterwards, so `stdout` does not depend on the seed.
 
+## Open items
+
+Deferred from the code review of the corpus (rust-reviewer and spec-reviewer, PR #4).
+Spec defects and gaps found while porting are in `docs/decisions.md` (EX-2 to EX-8).
+
+| ID | Item | Why deferred |
+| --- | --- | --- |
+| EXO-1 | `tests/examples.rs` duplicates `dir`, `read_json` and the known-defects reconciliation in `tests/spec_examples.rs` | Worth a shared `tests/common` module only when a third corpus arrives |
+| EXO-2 | Nothing pins the count of 50 or rejects a duplicate key in `manifest.json` (a duplicate silently wins) | Low risk; add if the count becomes a contract |
+| EXO-3 | The two reply literals in `049-rbe-hashmap.agl` exceed the formatter's 100 columns | Text literals are one line and cannot break; resolve when the formatter slice decides how long literals are handled |
+| EXO-4 | Expected `stdout` tagged `provisional` rests on guesses (EX-2, EX-5) | Revisit when the spec settles `Show`, `text.debug`, JSON layout and how `run/` cases supply `Io` |
+
 ## Index
 
 | # | From | Original | Features |
