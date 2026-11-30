@@ -38,6 +38,7 @@ pub fn lex(src: &str) -> Lexed {
         modes: Vec::new(),
         tabs: Vec::new(),
         crs: Vec::new(),
+        lone_crs: Vec::new(),
     };
     lx.run();
     Lexed {
@@ -73,6 +74,9 @@ struct Lexer<'a> {
     /// edit, so a CRLF file yields one diagnostic rather than one per line.
     tabs: Vec<Edit>,
     crs: Vec<Edit>,
+    /// Lone CRs outside text. Reading one as a line ending is a guess, so
+    /// they get their own diagnostic with a `review` fix.
+    lone_crs: Vec<Edit>,
 }
 
 fn is_ident_start(c: char) -> bool {
@@ -176,24 +180,39 @@ impl<'a> Lexer<'a> {
         self.report_format(
             "tab",
             "replace tabs (two spaces in code and comments, `\\t` in text)",
+            Applicability::Safe,
             tabs,
         );
         let crs = std::mem::take(&mut self.crs);
         self.report_format(
             "carriage return",
-            "remove carriage returns (a lone one becomes LF, or `\\r` in text)",
+            "remove carriage returns before LF (in text, write `\\r`)",
+            Applicability::Safe,
             crs,
+        );
+        let lone = std::mem::take(&mut self.lone_crs);
+        self.report_format(
+            "lone carriage return",
+            "treat each lone carriage return as a line ending (LF)",
+            Applicability::Review,
+            lone,
         );
     }
 
-    fn report_format(&mut self, what: &str, fix: &str, edits: Vec<Edit>) {
+    fn report_format(
+        &mut self,
+        what: &str,
+        fix: &str,
+        applicability: Applicability,
+        edits: Vec<Edit>,
+    ) {
         let Some(first) = edits.first() else { return };
         let message = match edits.len() {
             1 => format!("{what} in source"),
             n => format!("{what} in source ({n} occurrences)"),
         };
         let d = Diagnostic::error("E0001", first.span, message);
-        self.error(d.with_fix(fix, Applicability::Safe, edits));
+        self.error(d.with_fix(fix, applicability, edits));
     }
 
     fn format_issue(&mut self, tab: bool, start: usize, replace: &str) {
@@ -206,6 +225,13 @@ impl<'a> Lexer<'a> {
         } else {
             self.crs.push(edit);
         }
+    }
+
+    fn lone_cr(&mut self, start: usize) {
+        self.lone_crs.push(Edit {
+            span: Span::new(start, self.pos),
+            replace: "\n".into(),
+        });
     }
 
     /// The line ends at `self.pos` with text literals or interpolations
@@ -260,8 +286,11 @@ impl<'a> Lexer<'a> {
                 // Lines end only at LF. A CR before LF is dropped; a lone CR
                 // is taken to be an old line ending and becomes LF.
                 self.bump();
-                let replace = if self.peek() == Some('\n') { "" } else { "\n" };
-                self.format_issue(false, start, replace);
+                if self.peek() == Some('\n') {
+                    self.format_issue(false, start, "");
+                } else {
+                    self.lone_cr(start);
+                }
             }
             '\n' => {
                 self.bump();
@@ -337,7 +366,7 @@ impl<'a> Lexer<'a> {
             self.bump();
             match c {
                 '\t' => self.format_issue(true, at, "  "),
-                '\r' => self.format_issue(false, at, "\n"),
+                '\r' => self.lone_cr(at),
                 _ => {}
             }
         }
@@ -387,12 +416,15 @@ impl<'a> Lexer<'a> {
             }
         }
         fixed.push('"');
-        let d = Diagnostic::error(
+        let mut d = Diagnostic::error(
             "E0007",
             Span::new(start, self.pos),
             "single quotes do not delimit text; text literals use `\"`",
-        )
-        .with_replacement(format!("write `{fixed}`"), Applicability::Review, fixed);
+        );
+        // With a `\` inside, where the quoted text ends is itself a guess.
+        if !inner.contains('\\') {
+            d = d.with_replacement(format!("write `{fixed}`"), Applicability::Review, fixed);
+        }
         self.error(d);
         self.push(TokenKind::Error, start);
     }
@@ -605,7 +637,10 @@ impl<'a> Lexer<'a> {
         let mut is_float = frac_part.is_some();
         if let Some((letter, sign, digits)) = exp {
             let digits = normalize_group(digits);
-            if !is_float {
+            if !is_float && self.has_suffix() {
+                // `1e9ms`: the suffix is the error to report; see below.
+                is_float = true;
+            } else if !is_float {
                 // `1e9`: a Float needs digits on both sides of the dot.
                 let fixed = format!("{canonical}.0{letter}{sign}{digits}");
                 let d = Diagnostic::error(
@@ -634,7 +669,7 @@ impl<'a> Lexer<'a> {
             value.push_str(&digits);
         }
         let value = value.replace('_', "");
-        let reported_dot = exp.is_some() && frac_part.is_none();
+        let reported_dot = exp.is_some() && frac_part.is_none() && !self.has_suffix();
 
         if !self.has_suffix() {
             if !reported_dot {
@@ -765,11 +800,11 @@ impl<'a> Lexer<'a> {
         }
         let int_end = written.find(['.', 'e', 'E']).unwrap_or(written.len());
         let int_written = written.get(..int_end).unwrap_or_default();
+        let int_digits = int_written.replace('_', "");
         let leading_zero = !written.starts_with("0x")
             && !written.starts_with("0b")
-            && int_written.len() > 1
-            && int_written.starts_with('0')
-            && !int_written.get(1..).unwrap_or_default().starts_with('_');
+            && int_digits.len() > 1
+            && int_digits.starts_with('0');
         let (message, applicability) = if leading_zero {
             (
                 "number literal has a leading zero; there are no octal literals",
@@ -924,7 +959,7 @@ impl<'a> Lexer<'a> {
         self.eat_while(|c| c.is_ascii_hexdigit());
         let hex = self.slice(hex_start, self.pos);
         let well_formed = self.peek() == Some('}') && (1..=6).contains(&hex.len());
-        self.eat_while(|c| !matches!(c, '}' | '"' | '\n' | '\r'));
+        self.eat_while(|c| !matches!(c, '}' | '{' | '"' | '\n' | '\r'));
         if self.peek() == Some('}') {
             self.bump();
         }
@@ -1055,8 +1090,22 @@ mod tests {
 
     #[test]
     fn leading_zero_fix_is_review() {
-        let d = &lex("0755").diagnostics[0];
-        assert_eq!(d.fixes[0].applicability, Applicability::Review);
+        for src in ["0755", "0_755", "0_7"] {
+            let d = &lex(src).diagnostics[0];
+            assert_eq!(d.fixes[0].applicability, Applicability::Review, "{src}");
+        }
+        assert_eq!(
+            lex("0_0").diagnostics[0].fixes[0].applicability,
+            Applicability::Review
+        );
+    }
+
+    #[test]
+    fn oversized_source_is_refused() {
+        // A real 4 GiB source is too big for a test; check the refusal itself.
+        let d = too_large(MAX_SOURCE_LEN + 1);
+        assert_eq!(d.code, "E0009");
+        assert!(lex("x").diagnostics.is_empty());
     }
 
     #[test]
@@ -1138,5 +1187,12 @@ mod tests {
         assert_eq!(codes("x\r\ny\r\n"), ["E0001"]);
         assert_eq!(codes("// a\tb"), ["E0001"]);
         assert!(!kinds("a\rb").contains(&TokenKind::Newline));
+        let d = &lex("// x\rlet y = 1").diagnostics[0];
+        assert_eq!(d.fixes[0].applicability, Applicability::Review);
+        assert_eq!(codes("1e9ms"), ["E0006"]);
+        assert_eq!(codes("'\\''"), ["E0007", "E0007"]);
+        assert!(lex("'\\''").diagnostics[0].fixes.is_empty());
+        assert_eq!(codes(r#""\u{12 {x} y""#), ["E0004"]);
+        assert!(kinds(r#""\u{12 {x} y""#).contains(&TokenKind::InterpOpen));
     }
 }

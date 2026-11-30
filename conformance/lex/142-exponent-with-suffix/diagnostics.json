@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0006",
+    "docs": "agl explain E0006",
+    "fixes": [],
+    "message": "unknown suffix `ms` on a number literal: Float literals take no suffix",
+    "related": [],
+    "rule": "unknown-literal-suffix",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 1
+      }
+    }
+  }
+]

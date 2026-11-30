@@ -118,7 +118,7 @@
             }
           }
         ],
-        "title": "remove carriage returns (a lone one becomes LF, or `\\r` in text)"
+        "title": "remove carriage returns before LF (in text, write `\\r`)"
       }
     ],
     "message": "carriage return in source (3 occurrences)",

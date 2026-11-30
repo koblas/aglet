@@ -4,7 +4,7 @@
     "docs": "agl explain E0001",
     "fixes": [
       {
-        "applicability": "safe",
+        "applicability": "review",
         "edits": [
           {
             "replace": "\n",
@@ -21,10 +21,10 @@
             }
           }
         ],
-        "title": "remove carriage returns (a lone one becomes LF, or `\\r` in text)"
+        "title": "treat each lone carriage return as a line ending (LF)"
       }
     ],
-    "message": "carriage return in source",
+    "message": "lone carriage return in source",
     "related": [],
     "rule": "tab-or-carriage-return",
     "severity": "error",

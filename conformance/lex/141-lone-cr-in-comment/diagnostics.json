@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0001",
+    "docs": "agl explain E0001",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "\n",
+            "span": {
+              "end": {
+                "col": 6,
+                "line": 1
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 5,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "treat each lone carriage return as a line ending (LF)"
+      }
+    ],
+    "message": "lone carriage return in source",
+    "related": [],
+    "rule": "tab-or-carriage-return",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 1
+      }
+    }
+  }
+]

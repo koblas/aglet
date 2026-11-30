@@ -1,6 +1,6 @@
-# 001: Lexer review findings (fix pass pending)
+# 001: Lexer review findings
 
-**Implements:** DOC-SPEC 1 and 14. **Status:** reviewed, fix pass not started.
+**Implements:** DOC-SPEC 1 and 14. **Status:** built. All 27 findings fixed in 5cfdf64; round-2 findings fixed in the commit that follows it.
 
 The first run of the `agl-slice` review step, on the lexer as built before the pipeline existed.
 Two reviewers ran: `rust-reviewer` (verdict fix-then-ship) and `spec-reviewer` in diff mode
@@ -53,3 +53,7 @@ and every AGL example in the spec lexes cleanly. Findings are deduplicated below
 
 - rust-reviewer (review, working tree, no commits yet): fix-then-ship. 11 MAJOR, 4 MINOR.
 - spec-reviewer (review, working tree, no commits yet): fix-then-ship. 7 MAJOR, 8 MINOR.
+- spec-reviewer (review, 5cfdf64): fix-then-ship. All round-1 findings fixed or recorded. New: one MAJOR (`0_755` got a safe fix and the underscore message) and two MINORs (E0009 has no case; L-19 cited a note that does not exist). All fixed: case 140, a unit test with the exception recorded in L-2, and L-19 reworded.
+- rust-reviewer (review, 5cfdf64): ship. All 15 round-1 findings fixed; 3000 random inputs gave no crash and no lost bytes. New: one MAJOR (the lone-CR fix guesses intent, so it should be review) and three MINORs (`\u{` recovery swallowed `{x}`, a fix on `'\''` produced an unterminated literal, `1e9ms` got overlapping diagnostics). All fixed: L-11 updated, cases 141–143.
+
+No third round: the round-2 fixes are local and leave the design unchanged (agl-slice step 8).

@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0004",
+    "docs": "agl explain E0004",
+    "fixes": [],
+    "message": "a Unicode escape is `\\u{HEX}` with one to six hex digits",
+    "related": [],
+    "rule": "invalid-text-escape",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 2,
+        "line": 1
+      }
+    }
+  }
+]
