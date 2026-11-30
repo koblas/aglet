@@ -10,7 +10,8 @@ Its "Language specification" tab (DOC-SPEC) is normative.
 | Area (DOC-SPEC 15 build order) | State |
 | --- | --- |
 | Lexer (section 1) | Done. Conformance cases in `conformance/lex` |
-| Parser, formatter | Not started |
+| Parser (DOC-SPEC 2) | Designed and reviewed: docs/design/002-parser.md |
+| Formatter | Not started (slice 003) |
 | Names, types, generics | Not started |
 | Interpreter, `agl test` | Not started |
 
