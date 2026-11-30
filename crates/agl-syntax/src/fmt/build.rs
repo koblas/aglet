@@ -343,7 +343,11 @@ impl<'a> Builder<'a> {
     fn text(&mut self, kind: TokenKind, parent: SyntaxKind, text: String) {
         let prefix = match kind {
             TokenKind::Punct(Punct::Bang) => true,
-            TokenKind::Punct(Punct::Minus) => !self.prev.is_some_and(ends_operand),
+            TokenKind::Punct(Punct::Minus) => match parent {
+                SyntaxKind::PrefixExpr => true,
+                SyntaxKind::BinExpr => false,
+                _ => !self.prev.is_some_and(ends_operand),
+            },
             _ => false,
         };
         let next = Prev {

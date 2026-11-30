@@ -4,3 +4,8 @@ fn f(a:Int,b :Int)->Int{
         let y = - x
   if x>0{y}else{x}
 }
+
+fn g(a: Int) -> Int {
+  f(a, a)
+  -a
+}

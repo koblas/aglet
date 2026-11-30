@@ -10,3 +10,5 @@ fn f(a: Int, b: Int, c: Bool, p: Bool, q: Bool) -> Bool {
   let k: (fn() -> Int) | Error = make
   w
 }
+
+type Small = (Byte | Word) in 0..10

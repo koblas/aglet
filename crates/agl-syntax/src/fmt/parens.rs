@@ -6,7 +6,9 @@
 //! (left associativity), comparisons do not chain, a prefix operator takes
 //! a postfix operand, and a postfix operator takes a primary receiver. An
 //! `if`, `match` or lambda is a primary, so it loses its parens anywhere.
-//! In types, only a union or fn type inside a union needs its parens. A
+//! In types, a union or fn type inside a union needs its parens, and so
+//! does a union that would start a refinement's type (`type T = (A | B) in
+//! …` would re-parse as a sum, `| A | B`). A
 //! paren directly inside another paren is always dropped, and a paren that
 //! contains a comment is always kept.
 
@@ -36,7 +38,7 @@ pub(super) fn redundant(
                 if is_paren(tree, n) && !has_comment(n) {
                     let drop = match parents.last() {
                         Some(&p) if is_paren(tree, p) => true,
-                        Some(&p) => !needed(tree, tokens, p, n),
+                        Some(&p) => !needed(tree, tokens, &parents, p, n),
                         None => false,
                     };
                     if let Some(o) = out.get_mut(n as usize) {
@@ -85,7 +87,7 @@ pub(super) fn level(tree: &Tree, tokens: &[Token], n: u32) -> Option<u8> {
 }
 
 /// Whether the outermost paren `n` (a child of `parent`) must stay.
-fn needed(tree: &Tree, tokens: &[Token], parent: u32, n: u32) -> bool {
+fn needed(tree: &Tree, tokens: &[Token], parents: &[u32], parent: u32, n: u32) -> bool {
     // The node inside every directly nested paren.
     let mut content = n;
     while is_paren(tree, content) {
@@ -102,8 +104,19 @@ fn needed(tree: &Tree, tokens: &[Token], parent: u32, n: u32) -> bool {
     };
     let first = first_node(tree, parent) == Some(n);
     if tree.kind(n) == Some(SyntaxKind::ParenType) {
-        return parent_kind == SyntaxKind::UnionType
-            && matches!(kind, SyntaxKind::UnionType | SyntaxKind::FnType);
+        let grandparent = parents
+            .len()
+            .checked_sub(2)
+            .and_then(|i| parents.get(i))
+            .and_then(|&g| tree.kind(g));
+        return match parent_kind {
+            SyntaxKind::UnionType => {
+                matches!(kind, SyntaxKind::UnionType | SyntaxKind::FnType)
+                    || first && grandparent == Some(SyntaxKind::RefineDef)
+            }
+            SyntaxKind::RefineDef => kind == SyntaxKind::UnionType,
+            _ => false,
+        };
     }
     let inner = match kind {
         SyntaxKind::BinExpr => match level(tree, tokens, content) {
@@ -183,6 +196,20 @@ mod tests {
             ("let x: ((A, B)) = y", "let x: (A, B) = y"),
         ] {
             assert_eq!(body(src), want, "{src}");
+        }
+    }
+
+    #[test]
+    fn refinement_types() {
+        for (src, want) in [
+            ("type T = (Int) in 0..10", "type T = Int in 0..10"),
+            ("type T = (A | B) in 0..10", "type T = (A | B) in 0..10"),
+            ("type T = (A) | B in 0..10", "type T = (A) | B in 0..10"),
+            ("type T = (A) | (B) in 0..10", "type T = (A) | B in 0..10"),
+            ("type T = new (A | B)", "type T = new A | B"),
+        ] {
+            let out = format(&format!("module m\n\n{src}\n")).unwrap_or_else(|e| format!("{e:?}"));
+            assert_eq!(out.lines().nth(2).unwrap_or_default(), want, "{src}");
         }
     }
 }
