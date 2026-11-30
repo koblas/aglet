@@ -1,0 +1,110 @@
+---
+name: agl-slice
+description: The aglet workflow. Covers how a piece of the AGL bootstrap compiler goes from spec to merged code, through the Direct lane and the Slice lane (orient, design note, design review, conformance cases first, implement, verify, code review, one fix pass, record, commit). Invoke before starting any change to the compiler, the conformance suite or the toolchain, and whenever you are unsure how much process a change needs.
+---
+
+aglet is a **spike**: a Rust bootstrap of AGL that has to reach gate G1 (DOC-SPEC 15, and
+"Agent handoff notes" section 7) quickly. Keep the process light, and keep it honest. Every
+behaviour is pinned by a conformance case, every guess is written down, and every change is
+reviewed by someone other than its author.
+
+## Lanes
+
+Choose the lane yourself, say it in one line, and start.
+
+| Lane | When | Steps |
+| --- | --- | --- |
+| **Direct** | Tooling, devenv, CI, docs, renames, refactors with no behaviour change, a bug with a known fix | Do it → `verify.sh` → `rust-reviewer` if Rust changed → commit. A bug fix starts with a failing test (`pipeline:tdd` describes the cycle). Put its red output in the commit body: a regression test that was never seen failing may not test the bug |
+| **Slice** | Anything that adds or changes language behaviour: a spec rule, a diagnostic, a CLI command | The nine steps below |
+
+There are no user pauses in either lane, with two exceptions:
+- **Editing the spec doc.** Ask first.
+- **Breaking an invariant.** If a change would break any of INV-1 to INV-12, stop and ask. A change like that is a redesign, not a fix (handoff notes, section 2).
+
+## The Slice lane
+
+A slice is one step, or a part of one step, of the DOC-SPEC 15 build order (1 lexer, parser and formatter; 2 names and types; 3 the pure interpreter and `agl test`; and so on). Make it small enough to review in one sitting: about one spec subsection, or one family of error codes.
+
+1. **Orient.** Read the spec sections the slice implements, plus every `IMP-*` pitfall and `W-*` weak point that touches them. How to read the doc is in `agl-spec`. Read `docs/decisions.md` and the existing conformance cases nearby. List the rules and error codes the slice owns.
+2. **Design note.** A slice that adds a module, a data structure, a public API between crates, or a choice the spec leaves open gets `docs/design/NNN-<slug>.md`, from the template in `docs/design/README.md`. Keep it to a page: what is in scope, the data types, how errors recover, the spec gaps and the choice made for each, and the conformance cases planned. A slice with none of these skips the note and says so in one line.
+3. **Design review.** Spawn `spec-reviewer` on the note (`mode: design`). Fix every BLOCKER and MAJOR before you write code. This step is the cheap one. A wrong design found after implementation costs about ten times as much.
+4. **Conformance first.** Write the cases in the layout DOC-SPEC 15 gives (`conformance/<kind>/NNN-name/`): at least one accepting and one rejecting case per rule and per error code. Do not bless the expected files yet; the slice is red now.
+5. **Implement.** Follow `rust-compiler`. Use the narrow loop while working (`cargo test -p <crate> <filter>`). Do not run the full gate after every edit.
+6. **Bless and read.** Run `UPDATE_EXPECT=1 cargo test --test conformance`, then read every new or changed expected file as a reviewer would. A blessed cascade, a wrong span or an unfixable fix is a bug, not a baseline.
+7. **Verify.** Run `.claude/scripts/verify.sh` once and report its `rc=` lines. Every line must be `rc=0`.
+8. **Code review.** Spawn `spec-reviewer` (`mode: diff`) and `rust-reviewer` in parallel on the diff since the slice started. Do one fix pass over their BLOCKER and MAJOR findings, then re-run `verify.sh`. For each MINOR, either fix it or list it in the commit body. A second review round runs only if the fix pass changed the design.
+9. **Record and commit.**
+   - Record each choice the spec left open in `docs/decisions.md`, with the case that pins it. These are candidates for DOC-SPEC 16; do not write them into the spec doc.
+   - Update the status table in `README.md`.
+   - Commit with a Conventional Commit message, for example `feat(lexer): ...` or `fix(parser): ...`.
+
+## Running reviews
+
+The approach is adapted from heph's `board` skill. A reviewer told only "review this" re-reads
+the whole codebase. One shared brief, pinned to fixed commits, keeps reviews cheap and keeps
+them from tripping over each other.
+
+**Pin the subject.**
+- At design review, the subject is the note.
+- At code review, the subject is `<base-sha>..<head-sha>`, never a branch name and never the live tree. Commit the slice (a WIP commit is fine) before reviewing.
+- Reviewers read code with `git show <head>:<path>` and `git diff <base>..<head> -- <path>`, because the working tree may change under them.
+
+**One brief.** Paste the same brief into every reviewer at a stage, then add each reviewer's lane and question:
+
+```
+Stage: design | review
+Subject: <docs/design/NNN-*.md> | Base: <sha> Head: <sha> (<N> files, +A/-B)
+Spec: DOC-SPEC <sections>; pitfalls IMP-<n>; decisions <ids>
+Already verified on <head>: verify.sh rc=0 (<N> tests) — do not re-run
+What it does: <two or three sentences>
+Files that matter: <paths, with line ranges when the change is local>
+Decided already: <settled choices, not to be reopened>
+Prior verdicts: <round 2+ only, from the note's Review section>
+Scratch: $TMPDIR/review-<agent>-<short head>/ (yours alone)
+Your lane: <what this reviewer owns; what belongs to the other one>
+Your question: <the specific thing to judge>
+Answer: verdict, then ranked findings with file:line and a failing input. About 600 words at most.
+```
+
+Give the diffstat, not the diff: the reviewer reads the lines it needs. Do not pass on your own
+conclusions about the code.
+
+**Lanes.**
+- `spec-reviewer` owns fidelity: rules, codes, invariants, recorded choices and suite coverage per rule.
+- `rust-reviewer` owns robustness, simplicity, performance and test quality.
+
+A finding raised in both lanes means the lanes in the brief were unclear.
+
+**Run.**
+- Spawn both reviewers in one message so they run in parallel.
+- For a second round on the same slice, `SendMessage` the reviewer from round one with the delta and the new head. Do not spawn a fresh one.
+- While they run, fix only what neither reviewer covers.
+
+**Record.** Append the verdicts to the design note's `## Review` section (create it if missing), one line per reviewer:
+
+```
+- spec-reviewer (review, <short sha>): fix-then-ship — 3 MAJOR fixed in <sha>, 1 MINOR deferred (#18)
+- rust-reviewer (review, <short sha>): ship
+```
+
+A BLOCKER is fixed before commit, or overruled with a stated reason the user agrees to. A `rethink` verdict goes to the user.
+
+**Models.** The models are set in the agents' frontmatter:
+- `spec-reviewer` runs on Opus, because tracing rules across a large spec is the deep work.
+- `rust-reviewer` runs on Sonnet.
+
+Give any ad-hoc subagent the cheapest model that fits:
+- `model: "haiku"` for locating code, listing callers or summarising a file.
+- `model: "sonnet"` for mechanical edits and well-specified fixes.
+
+Keep Opus for design and for spec interpretation.
+
+## Done means
+
+- `verify.sh` exits 0.
+- Every rule and every code in the slice has an accepting and a rejecting case.
+- No reviewer BLOCKER or MAJOR is open.
+- Each choice the spec left open is recorded.
+- The work is committed.
+
+"Tests pass" alone is not done. To end a session at a phase boundary, use `handoff`.

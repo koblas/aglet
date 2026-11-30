@@ -1,0 +1,31 @@
+# Design notes
+
+One note per slice that adds a module, a data structure or a cross-crate API, or that settles
+a choice the spec leaves open. The workflow is in `.claude/skills/agl-slice/SKILL.md`. Name
+each note `NNN-<slug>.md` and keep it to about a page. `spec-reviewer` reviews the note
+before any code is written.
+
+## Template
+
+```markdown
+# NNN: <slice name>
+
+**Implements:** DOC-SPEC <sections>. **Pitfalls:** IMP-<n>, … **Status:** draft | reviewed | built
+
+## Scope
+What this slice delivers, and what it leaves to later slices (name them).
+
+## Design
+The data types and their invariants, the main functions, and where each lives (crate or module).
+
+## Errors and recovery
+Each diagnostic this slice can emit, what the stage produces after it, and the cascades it must not emit.
+
+## Spec gaps
+Each question the spec leaves open, the reading chosen, and why that reading keeps the invariants.
+Each one becomes a row in docs/decisions.md.
+
+## Conformance plan
+| Case | Accepts / rejects | Pins |
+| --- | --- | --- |
+```

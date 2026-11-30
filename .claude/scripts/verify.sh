@@ -1,0 +1,49 @@
+#!/bin/sh
+# The aglet gate: fmt, clippy, the full test suite, and the conformance case count.
+# Prints one "<step> rc=<n>" line per step and exits 1 if any step failed.
+# Output from each step goes to a log under $TMPDIR, named in its rc line;
+# read that log on failure rather than re-running.
+#
+# usage: .claude/scripts/verify.sh
+# Runs cargo directly inside the devenv shell (direnv), otherwise through
+# `devenv shell --`.
+set -u
+
+root=$(git rev-parse --show-toplevel) || exit 2
+cd "$root" || exit 2
+dir=$(mktemp -d "${TMPDIR:?TMPDIR must be set}/verify.XXXXXX") || exit 2
+
+if [ -n "${DEVENV_ROOT:-}" ] && command -v cargo >/dev/null 2>&1; then
+	run() { "$@"; }
+else
+	run() { devenv shell -- "$@"; }
+fi
+
+step() {
+	name=$1
+	shift
+	log="$dir/$name.log"
+	run "$@" >"$log" 2>&1
+	rc=$?
+	if [ "$rc" -ne 0 ]; then
+		grep -E '^(error|warning|test .* FAILED|---- |thread .* panicked|Diff in)' "$log" | head -40
+	fi
+	echo "$name rc=$rc (log: $log)"
+	return "$rc"
+}
+
+failed=0
+step rustc rustc --version || failed=1
+echo "rustc: $(grep '^rustc ' "$dir/rustc.log" | tail -1); pinned: $(grep -o 'version = "[0-9.]*"' devenv.nix | head -1)"
+step fmt cargo fmt --all --check || failed=1
+step clippy cargo clippy --workspace --all-targets -- -D warnings || failed=1
+step test cargo test --workspace || failed=1
+
+if [ -f "$dir/test.log" ]; then
+	grep -E '^test result:' "$dir/test.log" | awk '{p+=$4; f+=$6} END {print "tests: " p " passed, " f " failed"}'
+fi
+accept=$(find conformance -mindepth 2 -maxdepth 2 -type d -name '0*' | wc -l | tr -d ' ')
+reject=$(find conformance -mindepth 2 -maxdepth 2 -type d -name '1*' | wc -l | tr -d ' ')
+echo "conformance: $accept accepting, $reject rejecting"
+
+exit "$failed"
