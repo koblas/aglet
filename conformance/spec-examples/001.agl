@@ -1,0 +1,7 @@
+pub fn transfer(io: Io, ledger: mut Ledger; from: AccountId, to: AccountId, amount: Money)
+  -> Result<Receipt, LedgerError | Cancelled>
+  requires amount > Money.zero
+{ todo }
+
+// call site
+transfer(io, mut ledger, from: a, to: b, amount: m)?

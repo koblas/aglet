@@ -1,0 +1,82 @@
+{
+  "001": {
+    "section": "5. Functions",
+    "line": 276,
+    "entry": "items"
+  },
+  "002": {
+    "section": "5. Functions",
+    "line": 310,
+    "entry": "items"
+  },
+  "003": {
+    "section": "6. Interfaces, generics and operators",
+    "line": 336,
+    "entry": "items"
+  },
+  "004": {
+    "section": "6. Interfaces, generics and operators",
+    "line": 361,
+    "entry": "items"
+  },
+  "005": {
+    "section": "7. Statements and expressions",
+    "line": 459,
+    "entry": "stmts"
+  },
+  "006": {
+    "section": "7. Statements and expressions",
+    "line": 489,
+    "entry": "items"
+  },
+  "007": {
+    "section": "7. Statements and expressions",
+    "line": 511,
+    "entry": "items"
+  },
+  "008": {
+    "section": "8. Capabilities and purity",
+    "line": 588,
+    "entry": "items"
+  },
+  "009": {
+    "section": "9. Errors and traps",
+    "line": 643,
+    "entry": "items"
+  },
+  "010": {
+    "section": "9. Errors and traps",
+    "line": 682,
+    "entry": "items"
+  },
+  "011": {
+    "section": "10. Values, memory and resources",
+    "line": 734,
+    "entry": "items"
+  },
+  "012": {
+    "section": "10. Values, memory and resources",
+    "line": 766,
+    "entry": "items"
+  },
+  "013": {
+    "section": "12. Contracts, refinements and tests",
+    "line": 866,
+    "entry": "items"
+  },
+  "014": {
+    "section": "12. Contracts, refinements and tests",
+    "line": 867,
+    "entry": "items"
+  },
+  "015": {
+    "section": "12. Contracts, refinements and tests",
+    "line": 868,
+    "entry": "items"
+  },
+  "016": {
+    "section": "12. Contracts, refinements and tests",
+    "line": 869,
+    "entry": "items"
+  }
+}

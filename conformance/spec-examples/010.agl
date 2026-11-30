@@ -1,0 +1,2 @@
+pub type Trap = { kind: TrapKind, message: Text, location: Text, trace: List<Text> }
+pub type TrapKind = | Assertion | Contract | Todo | OutOfMemory | StackOverflow

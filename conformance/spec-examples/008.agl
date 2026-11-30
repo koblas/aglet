@@ -1,0 +1,5 @@
+foreign resource type Stream = "ZSTD_freeCStream"      // called to abandon one
+
+foreign fn stream_new() -> Option<Stream> = "ZSTD_createCStream"
+foreign fn compress_bound(size: c.Size) -> c.Size = "ZSTD_compressBound"
+foreign fn compress_into(out: mut Bytes; input: Bytes, level: c.Int32) -> c.Int64 = "agl_zstd_compress"

@@ -97,6 +97,39 @@ impl Tree {
             .collect()
     }
 
+    /// An indented dump for people: one line per node and token, two
+    /// spaces per level, walked with an explicit stack.
+    pub fn to_text(&self, file: &SourceFile, tokens: &[Token]) -> String {
+        let mut out = String::new();
+        let mut depth = 0usize;
+        for ev in self.preorder() {
+            match ev {
+                WalkEvent::Enter(n) => {
+                    indent(&mut out, depth);
+                    let name = self.kind(n).map_or("?", SyntaxKind::name);
+                    let at = self
+                        .node(n)
+                        .map(|d| file.line_col(d.span.start))
+                        .map_or_else(String::new, |p| format!(" @{}:{}", p.line, p.col));
+                    let _ = writeln!(out, "{name}{at}");
+                    depth += 1;
+                }
+                WalkEvent::Token(t) => {
+                    indent(&mut out, depth);
+                    match tokens.get(t as usize) {
+                        Some(tok) => {
+                            let text = format!("{:?}", file.slice(tok.span));
+                            let _ = writeln!(out, "{} {text}", tok.kind.name());
+                        }
+                        None => out.push_str("?\n"),
+                    }
+                }
+                WalkEvent::Leave(_) => depth = depth.saturating_sub(1),
+            }
+        }
+        out
+    }
+
     /// The `tree.json` form: a node is `["Kind", ...children]` and a token
     /// is `"kind text"`. A node with no child nodes fits on one line.
     pub fn to_json(&self, file: &SourceFile, tokens: &[Token]) -> String {

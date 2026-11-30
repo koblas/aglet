@@ -1,0 +1,3 @@
+{
+  "001": "§5 block is one fragment holding an item and then a call-site statement (`transfer(...)?`) after a `// call site` comment; no single entry point parses both (gap 4)"
+}

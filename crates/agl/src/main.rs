@@ -1,10 +1,12 @@
 //! `agl`: the AGL toolchain (spec section 14).
 //!
-//! Bootstrap state: `lex`, `check` (lexical checks only) and `explain` work.
+//! Bootstrap state: `lex`, `parse`, `check` (lexer and parser) and `explain` work.
 //! Every other spec command is present and reports that it is not built yet,
 //! with exit status 2.
 
-use agl_syntax::{Diagnostic, SourceFile, Token, codes, diag, lex, load_source, tokens_json};
+use agl_syntax::{
+    Diagnostic, Parsed, SourceFile, Token, codes, diag, lex, load_source, parse_file, tokens_json,
+};
 use clap::{Parser, Subcommand};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -21,10 +23,12 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Parse and check (bootstrap: lexical checks only).
+    /// Parse and check (bootstrap: lexer and parser diagnostics).
     Check { path: Option<PathBuf> },
     /// Print the token stream of one file (bootstrap debugging aid).
     Lex { file: PathBuf },
+    /// Print the syntax tree of one file (bootstrap debugging aid).
+    Parse { file: PathBuf },
     /// Print the rule, an example and the fix for one diagnostic.
     Explain { code: String },
     /// Apply safe fixes.
@@ -61,6 +65,7 @@ fn main() -> ExitCode {
     let status = match cli.command {
         Command::Check { path } => check(path.as_deref().unwrap_or(Path::new(".")), cli.json),
         Command::Lex { file } => lex_file(&file, cli.json),
+        Command::Parse { file } => parse_cmd(&file, cli.json),
         Command::Explain { code } => explain(&code, cli.json),
         Command::Fix { .. }
         | Command::Fmt
@@ -76,14 +81,20 @@ fn main() -> ExitCode {
     ExitCode::from(status)
 }
 
-/// Reads and lexes one file: its tokens (empty when it could not be decoded)
-/// and its diagnostics, sorted. `Err` is an I/O failure, already reported.
-fn read_and_lex(path: &Path) -> Result<(SourceFile, Vec<Token>, Vec<Diagnostic>), u8> {
+/// Reads one file. `Err` is an I/O failure, already reported. The
+/// diagnostic is set when the bytes could not be decoded.
+fn read_source(path: &Path) -> Result<(SourceFile, Option<Diagnostic>), u8> {
     let bytes = std::fs::read(path).map_err(|e| {
         eprintln!("agl: {}: {e}", path.display());
         USAGE
     })?;
-    let (file, load_error) = load_source(&path.display().to_string(), bytes);
+    Ok(load_source(&path.display().to_string(), bytes))
+}
+
+/// Reads and lexes one file: its tokens (empty when it could not be decoded)
+/// and its diagnostics, sorted.
+fn read_and_lex(path: &Path) -> Result<(SourceFile, Vec<Token>, Vec<Diagnostic>), u8> {
+    let (file, load_error) = read_source(path)?;
     let (tokens, mut diags) = match load_error {
         Some(d) => (Vec::new(), vec![d]),
         None => {
@@ -93,6 +104,18 @@ fn read_and_lex(path: &Path) -> Result<(SourceFile, Vec<Token>, Vec<Diagnostic>)
     };
     diag::sort(&mut diags);
     Ok((file, tokens, diags))
+}
+
+/// Reads and parses one file as a whole file. `Parsed` is `None` when the
+/// bytes could not be decoded; the diagnostics are then the decoding error.
+fn read_and_parse(path: &Path) -> Result<(SourceFile, Option<Parsed>, Vec<Diagnostic>), u8> {
+    let (file, load_error) = read_source(path)?;
+    if let Some(d) = load_error {
+        return Ok((file, None, vec![d]));
+    }
+    let mut parsed = parse_file(file.text());
+    let diags = std::mem::take(&mut parsed.diagnostics);
+    Ok((file, Some(parsed), diags))
 }
 
 fn print_diags(file: &SourceFile, diags: &[Diagnostic], json: bool, to_stderr: bool) {
@@ -148,7 +171,7 @@ fn check(root: &Path, json: bool) -> u8 {
     }
     let mut status = OK;
     for path in files {
-        match read_and_lex(&path) {
+        match read_and_parse(&path) {
             Ok((file, _, diags)) => {
                 if !diags.is_empty() {
                     status = status.max(REPORTED);
@@ -159,6 +182,22 @@ fn check(root: &Path, json: bool) -> u8 {
         }
     }
     status
+}
+
+fn parse_cmd(path: &Path, json: bool) -> u8 {
+    let (file, parsed, diags) = match read_and_parse(path) {
+        Ok(r) => r,
+        Err(s) => return s,
+    };
+    if let Some(p) = &parsed {
+        if json {
+            print!("{}", p.tree.to_json(&file, &p.tokens));
+        } else {
+            print!("{}", p.tree.to_text(&file, &p.tokens));
+        }
+    }
+    print_diags(&file, &diags, json, true);
+    if diags.is_empty() { OK } else { REPORTED }
 }
 
 fn lex_file(path: &Path, json: bool) -> u8 {
