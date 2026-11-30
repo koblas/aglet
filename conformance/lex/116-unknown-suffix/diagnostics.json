@@ -1,0 +1,62 @@
+[
+  {
+    "code": "E0006",
+    "docs": "agl explain E0006",
+    "fixes": [],
+    "message": "unknown suffix `kg` on a number literal: duration units are `ns`, `us`, `ms`, `s`, `min` and `h`",
+    "related": [],
+    "rule": "unknown-literal-suffix",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 1
+      }
+    }
+  },
+  {
+    "code": "E0006",
+    "docs": "agl explain E0006",
+    "fixes": [],
+    "message": "unknown suffix `ms` on a number literal: Float literals take no suffix",
+    "related": [],
+    "rule": "unknown-literal-suffix",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 1
+      }
+    }
+  },
+  {
+    "code": "E0006",
+    "docs": "agl explain E0006",
+    "fixes": [],
+    "message": "unknown suffix `z` on a number literal: hex and binary literals take no suffix",
+    "related": [],
+    "rule": "unknown-literal-suffix",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 11,
+        "line": 1
+      }
+    }
+  }
+]

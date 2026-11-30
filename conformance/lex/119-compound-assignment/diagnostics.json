@@ -1,0 +1,102 @@
+[
+  {
+    "code": "E0022",
+    "docs": "agl explain E0022",
+    "fixes": [],
+    "message": "there is no compound assignment; write `x = x + 1`",
+    "related": [],
+    "rule": "foreign-compound-assignment",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 5,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 1
+      }
+    }
+  },
+  {
+    "code": "E0022",
+    "docs": "agl explain E0022",
+    "fixes": [],
+    "message": "there is no compound assignment; write `x = x + 1`",
+    "related": [],
+    "rule": "foreign-compound-assignment",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 5,
+        "line": 2
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 2
+      }
+    }
+  },
+  {
+    "code": "E0022",
+    "docs": "agl explain E0022",
+    "fixes": [],
+    "message": "there is no compound assignment; write `x = x + 1`",
+    "related": [],
+    "rule": "foreign-compound-assignment",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 5,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "E0022",
+    "docs": "agl explain E0022",
+    "fixes": [],
+    "message": "there is no compound assignment; write `x = x + 1`",
+    "related": [],
+    "rule": "foreign-compound-assignment",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 5,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0022",
+    "docs": "agl explain E0022",
+    "fixes": [],
+    "message": "there is no compound assignment; write `x = x + 1`",
+    "related": [],
+    "rule": "foreign-compound-assignment",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 5,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 5
+      }
+    }
+  }
+]

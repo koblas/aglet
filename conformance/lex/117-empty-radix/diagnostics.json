@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0005",
+    "docs": "agl explain E0005",
+    "fixes": [],
+    "message": "`0x` must be followed by digits",
+    "related": [],
+    "rule": "malformed-number",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 3,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 1
+      }
+    }
+  },
+  {
+    "code": "E0005",
+    "docs": "agl explain E0005",
+    "fixes": [],
+    "message": "`0b` must be followed by digits",
+    "related": [],
+    "rule": "malformed-number",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 4,
+        "line": 1
+      }
+    }
+  }
+]

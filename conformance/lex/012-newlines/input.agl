@@ -1,0 +1,6 @@
+let total = a +
+  b
+items
+  .map(f)
+  .to_list()
+

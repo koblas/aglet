@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0037",
+    "docs": "agl explain E0037",
+    "fixes": [],
+    "message": "`&` is not an operator: values are not references",
+    "related": [],
+    "rule": "foreign-reference",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 1
+      }
+    }
+  }
+]

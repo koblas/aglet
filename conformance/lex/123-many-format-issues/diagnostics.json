@@ -1,0 +1,140 @@
+[
+  {
+    "code": "E0001",
+    "docs": "agl explain E0001",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "  ",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 1
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 10,
+                "line": 1
+              }
+            }
+          },
+          {
+            "replace": "\\t",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 2
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 11,
+                "line": 2
+              }
+            }
+          },
+          {
+            "replace": "  ",
+            "span": {
+              "end": {
+                "col": 6,
+                "line": 3
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 5,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "replace each tab"
+      }
+    ],
+    "message": "tab in source (3 occurrences)",
+    "related": [],
+    "rule": "tab-or-carriage-return",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 10,
+        "line": 1
+      }
+    }
+  },
+  {
+    "code": "E0001",
+    "docs": "agl explain E0001",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 1
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 11,
+                "line": 1
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 2
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 14,
+                "line": 2
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 3
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 7,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "remove each carriage return"
+      }
+    ],
+    "message": "carriage return in source (3 occurrences)",
+    "related": [],
+    "rule": "tab-or-carriage-return",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 11,
+        "line": 1
+      }
+    }
+  }
+]

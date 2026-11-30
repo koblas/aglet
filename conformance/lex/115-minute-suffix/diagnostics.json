@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0006",
+    "docs": "agl explain E0006",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "min",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 1
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 2,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "write `min`"
+      }
+    ],
+    "message": "`m` is not a duration unit; minutes are `min`",
+    "related": [],
+    "rule": "unknown-literal-suffix",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 3,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 2,
+        "line": 1
+      }
+    }
+  }
+]

@@ -1,0 +1,103 @@
+[
+  {
+    "code": "E0004",
+    "docs": "agl explain E0004",
+    "fixes": [],
+    "message": "unknown escape `\\q`; escapes are \\n \\t \\r \\\\ \\\" \\{ \\} \\u{HEX}",
+    "related": [],
+    "rule": "invalid-text-escape",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 2,
+        "line": 1
+      }
+    }
+  },
+  {
+    "code": "E0004",
+    "docs": "agl explain E0004",
+    "fixes": [],
+    "message": "`\\u{110000}` is not a Unicode scalar value",
+    "related": [],
+    "rule": "invalid-text-escape",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 1
+      }
+    }
+  },
+  {
+    "code": "E0004",
+    "docs": "agl explain E0004",
+    "fixes": [],
+    "message": "a Unicode escape is `\\u{HEX}` with one to six hex digits",
+    "related": [],
+    "rule": "invalid-text-escape",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 16,
+        "line": 1
+      }
+    }
+  },
+  {
+    "code": "E0004",
+    "docs": "agl explain E0004",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "\\}",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 1
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 19,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "escape it"
+      }
+    ],
+    "message": "a literal `}` in text is written `\\}`",
+    "related": [],
+    "rule": "invalid-text-escape",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 19,
+        "line": 1
+      }
+    }
+  }
+]

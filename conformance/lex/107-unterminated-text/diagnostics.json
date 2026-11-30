@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0003",
+    "docs": "agl explain E0003",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "\"",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 1
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 13,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "close the text at the end of the line"
+      }
+    ],
+    "message": "text literal is not closed before the end of the line",
+    "related": [],
+    "rule": "unterminated-text",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 1
+      }
+    }
+  }
+]

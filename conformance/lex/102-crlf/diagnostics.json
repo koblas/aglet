@@ -1,0 +1,57 @@
+[
+  {
+    "code": "E0001",
+    "docs": "agl explain E0001",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 1
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 10,
+                "line": 1
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 2
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 10,
+                "line": 2
+              }
+            }
+          }
+        ],
+        "title": "remove each carriage return"
+      }
+    ],
+    "message": "carriage return in source (2 occurrences)",
+    "related": [],
+    "rule": "tab-or-carriage-return",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 10,
+        "line": 1
+      }
+    }
+  }
+]

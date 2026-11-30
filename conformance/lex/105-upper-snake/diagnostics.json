@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0002",
+    "docs": "agl explain E0002",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "HttpServer",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 1
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 6,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "rename to `HttpServer`"
+      }
+    ],
+    "message": "type-level name `Http_Server` must be `[A-Z][A-Za-z0-9]*`",
+    "related": [],
+    "rule": "identifier-shape",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 6,
+        "line": 1
+      }
+    }
+  }
+]

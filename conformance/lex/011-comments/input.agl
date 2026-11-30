@@ -1,0 +1,4 @@
+// line comment
+/// doc comment
+//// four slashes is a plain comment
+let x = 1 // trailing

@@ -1,0 +1,69 @@
+# aglet
+
+The bootstrap compiler for **AGL** (working name), a language designed for
+agent-authored code. The design lives in the
+[design brief and language specification](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76).
+Its "Language specification" tab (DOC-SPEC) is normative.
+
+## Status
+
+| Area (DOC-SPEC 15 build order) | State |
+| --- | --- |
+| Lexer (section 1) | Done. Conformance cases in `conformance/lex` |
+| Parser, formatter | Not started |
+| Names, types, generics | Not started |
+| Interpreter, `agl test` | Not started |
+
+## Setup
+
+The environment comes from [devenv](https://devenv.sh), with Rust pinned in `devenv.nix`.
+
+```bash
+direnv allow
+```
+
+Or, without direnv:
+
+```bash
+devenv shell
+```
+
+## Commands
+
+```bash
+cargo test --workspace
+```
+
+```bash
+devenv test
+```
+
+`devenv test` runs fmt, clippy and the tests, as CI should.
+
+```bash
+agl lex path/to/file.agl
+```
+
+```bash
+agl check src --json
+```
+
+```bash
+agl explain E0005
+```
+
+To regenerate the conformance expectations after an intended change, run the
+command below, then review the diff before committing:
+
+```bash
+UPDATE_EXPECT=1 cargo test --test conformance
+```
+
+## Layout
+
+```
+crates/agl-syntax   lexer (later: parser, syntax tree, formatter)
+crates/agl          the `agl` binary
+conformance/        the conformance suite (DOC-SPEC 15)
+docs/decisions.md   choices where the spec is silent; candidates for DOC-SPEC 16
+```

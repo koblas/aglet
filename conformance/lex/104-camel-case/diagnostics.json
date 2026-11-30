@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0002",
+    "docs": "agl explain E0002",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "user_id",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 1
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 5,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "rename to `user_id`"
+      }
+    ],
+    "message": "value-level name `userId` must be `[a-z_][a-z0-9_]*`",
+    "related": [],
+    "rule": "identifier-shape",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 1
+      }
+    }
+  }
+]
