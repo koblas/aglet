@@ -31,7 +31,7 @@ fn flat(d: &Doc) -> usize {
 }
 
 fn hard(d: &Doc) -> bool {
-    matches!(d, Doc::HardLine | Doc::BlankLine)
+    matches!(d, Doc::HardLine | Doc::BlankLine | Doc::CommentBreak)
 }
 
 pub(crate) fn measure(docs: &[Doc]) -> Sizes {
@@ -103,7 +103,7 @@ pub(crate) fn measure(docs: &[Doc]) -> Sizes {
             flat(d).saturating_add(next_hard)
         };
         let r = match d {
-            Doc::Line | Doc::SoftLine | Doc::HardLine | Doc::BlankLine => 0,
+            Doc::Line | Doc::SoftLine | Doc::HardLine | Doc::BlankLine | Doc::CommentBreak => 0,
             Doc::GroupOpen => {
                 let c = end.get(k).copied().unwrap_or(n);
                 if range(&phard, k + 1, c) > 0 {

@@ -22,6 +22,7 @@ use crate::parser::{COMPARISON, Recogniser, binop};
 use crate::syntax_kind::SyntaxKind;
 use crate::token::{Punct, Token, TokenKind};
 use crate::tree::{Child, Tree, WalkEvent};
+use std::collections::HashMap;
 
 /// The level of a prefix operator's result.
 const PREFIX: u8 = 6;
@@ -37,8 +38,8 @@ pub(super) fn redundant(
     has_comment: impl Fn(u32) -> bool,
 ) -> Vec<bool> {
     let mut out = vec![false; tree.len()];
-    // Parens before a `<`, with the index of that `<`.
-    let mut before_lt: Vec<(u32, usize)> = Vec::new();
+    // Comparisons `<`: the `BinExpr` and the index of its operator.
+    let mut lts: Vec<(u32, usize)> = Vec::new();
     let mut parents: Vec<u32> = Vec::new();
     for ev in tree.preorder() {
         match ev {
@@ -46,17 +47,15 @@ pub(super) fn redundant(
                 if is_paren(tree, n) && !has_comment(n) {
                     let drop = match parents.last() {
                         Some(&p) if is_paren(tree, p) => true,
-                        Some(&p) => {
-                            if let Some(lt) = lt_after_name(tree, tokens, p, n) {
-                                before_lt.push((n, lt));
-                            }
-                            !needed(tree, tokens, &parents, p, n)
-                        }
+                        Some(&p) => !needed(tree, tokens, &parents, p, n),
                         None => false,
                     };
                     if let Some(o) = out.get_mut(n as usize) {
                         *o = drop;
                     }
+                }
+                if let Some(lt) = comparison_lt(tree, tokens, n) {
+                    lts.push((n, lt));
                 }
                 parents.push(n);
             }
@@ -66,12 +65,12 @@ pub(super) fn redundant(
             WalkEvent::Token(_) => {}
         }
     }
-    keep_before_generic_lt(tree, tokens, &mut out, &before_lt);
+    keep_before_generic_lt(tree, tokens, &mut out, &lts);
     out
 }
 
 /// The `(` and `)` that are direct children of paren node `n`.
-fn delimiters(tree: &Tree, tokens: &[Token], n: u32) -> impl Iterator<Item = usize> {
+fn delimiters(tree: &Tree, tokens: &[Token], n: u32) -> Vec<usize> {
     tree.children(n)
         .iter()
         .filter_map(|c| match c {
@@ -84,30 +83,15 @@ fn delimiters(tree: &Tree, tokens: &[Token], n: u32) -> impl Iterator<Item = usi
                 Some(TokenKind::Punct(Punct::LParen | Punct::RParen))
             )
         })
-        .collect::<Vec<_>>()
-        .into_iter()
+        .collect()
 }
 
-/// When paren `n` is the left operand of a `<` comparison `parent` and
-/// holds a name or field (through nested parens), the index of the `<`.
-fn lt_after_name(tree: &Tree, tokens: &[Token], parent: u32, n: u32) -> Option<usize> {
-    if tree.kind(parent) != Some(SyntaxKind::BinExpr)
-        || tree.kind(n) != Some(SyntaxKind::ParenExpr)
-        || first_node(tree, parent) != Some(n)
-    {
+/// The index of the operator when `n` is a `<` comparison.
+fn comparison_lt(tree: &Tree, tokens: &[Token], n: u32) -> Option<usize> {
+    if tree.kind(n) != Some(SyntaxKind::BinExpr) {
         return None;
     }
-    let mut content = n;
-    while is_paren(tree, content) {
-        content = first_node(tree, content)?;
-    }
-    if !matches!(
-        tree.kind(content),
-        Some(SyntaxKind::NameExpr | SyntaxKind::FieldExpr)
-    ) {
-        return None;
-    }
-    tree.children(parent).iter().find_map(|c| match c {
+    tree.children(n).iter().find_map(|c| match c {
         Child::Token(t) if tokens.get(*t as usize)?.kind == TokenKind::Punct(Punct::Lt) => {
             Some(*t as usize)
         }
@@ -115,20 +99,43 @@ fn lt_after_name(tree: &Tree, tokens: &[Token], parent: u32, n: u32) -> Option<u
     })
 }
 
-/// Keeps each paren of `before_lt` whose removal would make its `<` open
-/// a generic call: the recogniser, over the output's tokens, finds type
+/// Walks the right spine of the left operand of comparison `bin`, as the
+/// output prints it: a binary goes to its right operand, a prefix to its
+/// operand, a dropped paren to its content. Returns `None` when the walk
+/// stops at something the parser never reads as a generic callee (a kept
+/// paren, a call, a literal); otherwise `Some` of the outermost dropped
+/// paren on the way, whose `)` sits just before the `<`.
+fn callee_before(tree: &Tree, out: &[bool], bin: u32) -> Option<Option<u32>> {
+    let mut at = first_node(tree, bin)?;
+    let mut outermost = None;
+    loop {
+        match tree.kind(at)? {
+            SyntaxKind::ParenExpr if out.get(at as usize).copied().unwrap_or(false) => {
+                outermost = outermost.or(Some(at));
+                at = first_node(tree, at)?;
+            }
+            SyntaxKind::BinExpr | SyntaxKind::PrefixExpr => at = last_node(tree, at)?,
+            SyntaxKind::NameExpr | SyntaxKind::FieldExpr => return Some(outermost),
+            _ => return None,
+        }
+    }
+}
+
+/// Keeps the parens whose removal would make a comparison `<` open a
+/// generic call (IMP-2): the left operand would end in a name or field, and
+/// the parser's recogniser, over the output's tokens, would find type
 /// arguments there followed by `(`. The output's tokens are the input's
-/// significant ones less the delimiters of dropped parens; those, with
-/// newlines and comments, become comments, which the recogniser skips.
-/// The parens are decided right to left, so each scan sees final tokens to
-/// its right, and a kept paren's delimiters lie left of every scan so far.
-fn keep_before_generic_lt(
-    tree: &Tree,
-    tokens: &[Token],
-    out: &mut [bool],
-    before_lt: &[(u32, usize)],
-) {
-    if before_lt.is_empty() {
+/// less the delimiters of dropped parens; those, newlines and doc comments
+/// become comments, which the recogniser skips.
+///
+/// For each such `<`, the paren restored is the outermost dropped one whose
+/// `)` sits just before it, or else the first dropped one with a delimiter
+/// in the recognised span whose restoring breaks the reading. Restoring only
+/// turns a drop into a keep, and the input with every paren kept parses as
+/// it does, so repeating until nothing changes ends, and the result depends
+/// only on the tree.
+fn keep_before_generic_lt(tree: &Tree, tokens: &[Token], out: &mut [bool], lts: &[(u32, usize)]) {
+    if lts.is_empty() {
         return;
     }
     let mut view: Vec<Token> = tokens.to_vec();
@@ -137,37 +144,86 @@ fn keep_before_generic_lt(
             t.kind = TokenKind::Comment;
         }
     }
-    let hide = |view: &mut Vec<Token>, n: u32, kind: Option<TokenKind>| {
+    // The paren node each delimiter token belongs to.
+    let mut owner: HashMap<usize, u32> = HashMap::new();
+    for (n, dropped) in out.iter().enumerate() {
+        if *dropped {
+            let n = u32::try_from(n).unwrap_or(u32::MAX);
+            for d in delimiters(tree, tokens, n) {
+                owner.insert(d, n);
+                if let Some(v) = view.get_mut(d) {
+                    v.kind = TokenKind::Comment;
+                }
+            }
+        }
+    }
+    // Shows or hides the delimiters of paren `n` in the view.
+    let show = |view: &mut Vec<Token>, n: u32, visible: bool| {
         for d in delimiters(tree, tokens, n) {
             if let (Some(v), Some(orig)) = (view.get_mut(d), tokens.get(d)) {
-                v.kind = kind.unwrap_or(orig.kind);
+                v.kind = if visible {
+                    orig.kind
+                } else {
+                    TokenKind::Comment
+                };
             }
         }
     };
-    for (n, dropped) in out.iter().enumerate() {
-        if *dropped {
-            hide(&mut view, n as u32, Some(TokenKind::Comment));
-        }
-    }
-    let mut recog = Recogniser::default();
-    for &(n, lt) in before_lt.iter().rev() {
-        if !out.get(n as usize).copied().unwrap_or(false) {
-            continue;
-        }
-        let generic = match recog.type_args_end(&view, lt) {
-            Ok(end) => view
-                .get(end..)
-                .and_then(|rest| rest.iter().find(|t| t.kind != TokenKind::Comment))
-                .is_some_and(|t| t.kind == TokenKind::Punct(Punct::LParen)),
-            Err(too_deep) => too_deep,
-        };
-        if generic {
-            if let Some(o) = out.get_mut(n as usize) {
-                *o = false;
+    loop {
+        let mut changed = false;
+        let mut recog = Recogniser::default();
+        for &(bin, lt) in lts.iter().rev() {
+            let Some(adjacent) = callee_before(tree, out, bin) else {
+                continue;
+            };
+            let Some(end) = generic_end(&mut recog, &view, lt) else {
+                continue;
+            };
+            let pick = match adjacent {
+                Some(n) => Some(n),
+                None => {
+                    let inside: Vec<u32> = (lt + 1..=end)
+                        .filter_map(|t| owner.get(&t).copied())
+                        .filter(|&n| out.get(n as usize).copied().unwrap_or(false))
+                        .collect();
+                    inside.into_iter().find(|&n| {
+                        show(&mut view, n, true);
+                        let still = generic_end(&mut Recogniser::default(), &view, lt).is_some();
+                        show(&mut view, n, false);
+                        !still
+                    })
+                }
+            };
+            if let Some(n) = pick {
+                if let Some(o) = out.get_mut(n as usize) {
+                    *o = false;
+                }
+                show(&mut view, n, true);
+                recog = Recogniser::default();
+                changed = true;
             }
-            hide(&mut view, n, None);
+        }
+        if !changed {
+            break;
         }
     }
+}
+
+/// When the recogniser reads type arguments at `lt` followed by `(`, the
+/// index of that `(`. Arguments nested too deep count as type arguments,
+/// as in the parser.
+fn generic_end(recog: &mut Recogniser, view: &[Token], lt: usize) -> Option<usize> {
+    let end = match recog.type_args_end(view, lt) {
+        Ok(end) => end,
+        Err(true) => return Some(lt),
+        Err(false) => return None,
+    };
+    let (i, t) = view
+        .iter()
+        .enumerate()
+        .skip(end)
+        .find(|(_, t)| t.kind != TokenKind::Comment)?;
+    (t.kind == TokenKind::Punct(Punct::LParen)).then_some(i)
 }
 
 fn is_paren(tree: &Tree, n: u32) -> bool {
@@ -179,6 +235,13 @@ fn is_paren(tree: &Tree, n: u32) -> bool {
 
 fn first_node(tree: &Tree, n: u32) -> Option<u32> {
     tree.children(n).iter().find_map(|c| match c {
+        Child::Node(m) => Some(*m),
+        Child::Token(_) => None,
+    })
+}
+
+fn last_node(tree: &Tree, n: u32) -> Option<u32> {
+    tree.children(n).iter().rev().find_map(|c| match c {
         Child::Node(m) => Some(*m),
         Child::Token(_) => None,
     })
@@ -254,8 +317,9 @@ fn needed(tree: &Tree, tokens: &[Token], parents: &[u32], parent: u32, n: u32) -
         }
         SyntaxKind::PrefixExpr => inner < PRIMARY,
         SyntaxKind::FieldExpr | SyntaxKind::CallExpr | SyntaxKind::TryExpr if first => {
-            // `(1).f` without parens would lex as a float.
-            inner < PRIMARY || kind == SyntaxKind::Literal && parent_kind == SyntaxKind::FieldExpr
+            // `(r.f)(x)` calls a function-valued field; `r.f(x)` is a method
+            // call, which slice 004 may resolve differently.
+            inner < PRIMARY || kind == SyntaxKind::FieldExpr && parent_kind == SyntaxKind::CallExpr
         }
         SyntaxKind::ErrorExpr => true,
         _ => false,
@@ -285,8 +349,14 @@ mod tests {
             ("-(-a)", "-(-a)"),
             ("-(a.b)", "-a.b"),
             ("a - (-b)", "a - -b"),
-            ("(a.b)()", "a.b()"),
-            ("(1).f", "(1).f"),
+            ("(a.b)()", "(a.b)()"),
+            ("(a.b)?", "a.b?"),
+            ("(a.b).c()", "a.b.c()"),
+            ("(1).f", "1.f"),
+            ("(1.5).floor()", "1.5.floor()"),
+            ("(800ms).times(2)", "800ms.times(2)"),
+            ("(0x1F).f", "0x1F.f"),
+            ("(-1).f", "(-1).f"),
             ("(a)?", "a?"),
             ("f((a))", "f(a)"),
             ("((a + b)) * c", "(a + b) * c"),
@@ -302,6 +372,42 @@ mod tests {
                 "[a < B, (c) < D, E > (f, g)]",
             ),
             ("((a, b))", "(a, b)"),
+        ] {
+            assert_eq!(body(src), want, "{src}");
+        }
+    }
+
+    /// A paren is kept exactly when, without it, a comparison `<` would
+    /// re-parse as the start of a generic call.
+    #[test]
+    fn kept_before_a_generic_reading() {
+        for (src, want) in [
+            ("check((-a) < B, C > (d, e))", "check((-a) < B, C > (d, e))"),
+            ("check((!a) < B, C > (d, e))", "check((!a) < B, C > (d, e))"),
+            (
+                "check((x + a) < B, C > (d, e))",
+                "check((x + a) < B, C > (d, e))",
+            ),
+            (
+                "check(x + (a) < B, C > (d, e))",
+                "check(x + (a) < B, C > (d, e))",
+            ),
+            ("f(-(a) < B, C > (d, e))", "f(-(a) < B, C > (d, e))"),
+            ("check(a < B, (C > (d, e)))", "check(a < B, (C > (d, e)))"),
+            ("check((a < B), C > (d, e))", "check((a < B), C > (d, e))"),
+            ("check(((a)) < B, C > (d, e))", "check((a) < B, C > (d, e))"),
+            ("check((a) < B, (C > (d, e)))", "check((a) < B, C > (d, e))"),
+            ("check((-a) < B, C > d)", "check(-a < B, C > d)"),
+            ("check((x + a) < B, c)", "check(x + a < B, c)"),
+            (
+                "check((a.b) < B, C > (d, e))",
+                "check((a.b) < B, C > (d, e))",
+            ),
+            (
+                "check((f(a)) < B, C > (d, e))",
+                "check(f(a) < B, C > (d, e))",
+            ),
+            ("check((a.b) < B, C > (d))", "check(a.b < B, C > d)"),
         ] {
             assert_eq!(body(src), want, "{src}");
         }

@@ -59,6 +59,9 @@ pub(crate) enum Doc {
     HardLine,
     /// A newline and one empty line.
     BlankLine,
+    /// The newline after a trailing comment, at continuation indent (+2)
+    /// unless another line break follows and sets the indent.
+    CommentBreak,
     /// Printed only when the innermost group is broken.
     IfBroken(&'static str),
     /// A trailing comment, printed before the next newline.

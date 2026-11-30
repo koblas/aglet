@@ -6,6 +6,7 @@
 //! compares literals by value; and sorts the imports.
 
 use super::FmtError;
+use super::trivia::significant;
 use crate::syntax_kind::SyntaxKind;
 use crate::token::{Punct, Token, TokenKind};
 use crate::tree::WalkEvent;
@@ -71,7 +72,7 @@ fn text<'a>(src: &'a str, t: &Token) -> &'a str {
 }
 
 /// A literal's value, written independently of the printer's spelling:
-/// hex digits in one case, and the exponent without `E` or `+`.
+/// without `_`, hex digits in one case, and the exponent as a number.
 fn literal_key(kind: TokenKind, raw: &str) -> String {
     let v: String = raw.chars().filter(|&c| c != '_').collect();
     match kind {
@@ -79,7 +80,10 @@ fn literal_key(kind: TokenKind, raw: &str) -> String {
         TokenKind::Float => {
             let v = v.to_ascii_lowercase();
             match v.split_once('e') {
-                Some((m, e)) => format!("{m}e{}", e.strip_prefix('+').unwrap_or(e)),
+                Some((m, e)) => match e.parse::<i64>() {
+                    Ok(n) => format!("{m}e{n}"),
+                    Err(_) => v,
+                },
                 None => v,
             }
         }
@@ -103,10 +107,7 @@ fn normalise(src: &str, p: &Parsed) -> Normal {
         if let Some(b) = before_closer.get_mut(i) {
             *b = next_closes;
         }
-        if !matches!(
-            t.kind,
-            TokenKind::Newline | TokenKind::Comment | TokenKind::Eof
-        ) {
+        if significant(t.kind) {
             next_closes = is_closer(t);
         }
     }
@@ -172,6 +173,11 @@ fn normalise(src: &str, p: &Parsed) -> Normal {
                     TokenKind::Int | TokenKind::Float | TokenKind::Duration(_) => {
                         Some(Item::Tok(tok.kind.name(), literal_key(tok.kind, raw)))
                     }
+                    // The lexer's cooked value: escapes resolved.
+                    TokenKind::TextPart => Some(Item::Tok(
+                        tok.kind.name(),
+                        tok.value.clone().unwrap_or_else(|| raw.to_string()),
+                    )),
                     TokenKind::DocComment => {
                         Some(Item::Tok(tok.kind.name(), raw.trim_end().to_string()))
                     }
@@ -192,4 +198,73 @@ fn normalise(src: &str, p: &Parsed) -> Normal {
     }
     comments.sort();
     Normal { items, comments }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::self_check;
+    use crate::fmt::FmtError;
+    use crate::{Root, parse_root};
+
+    fn check(src: &str, out: &str) -> Result<(), FmtError> {
+        let src = format!("module m\n\n{src}\n");
+        let out = format!("module m\n\n{out}\n");
+        self_check(&src, &parse_root(&src, Root::File), &out, Root::File)
+    }
+
+    fn rejected(src: &str, out: &str) {
+        let src_ok = format!("module m\n\n{src}\n");
+        assert!(
+            !crate::fmt::has_errors(&parse_root(&src_ok, Root::File)),
+            "{src:?} must parse"
+        );
+        assert!(
+            matches!(check(src, out), Err(FmtError::Internal(_))),
+            "{src:?} -> {out:?} should fail the self-check"
+        );
+    }
+
+    #[test]
+    fn a_changed_output_is_rejected() {
+        // A comment dropped or changed.
+        rejected("let a: T = 1 // c", "let a: T = 1");
+        rejected("let a: T = 1 // c", "let a: T = 1 // d");
+        // A token changed, added or removed.
+        rejected("let a: T = 1", "let a: T = 2");
+        rejected("let a: T = b + c", "let a: T = b - c");
+        rejected("let a: T = f(b, c)", "let a: T = f(b)");
+        // Output that does not parse.
+        rejected("let a: T = 1", "let a =");
+        // A literal with a different value.
+        rejected("let a: T = 1.5e3", "let a: T = 1.5e4");
+        rejected("let a: T = 0xff", "let a: T = 0xfe");
+        rejected("let a: T = \"\\u{41}\"", "let a: T = \"\\u{42}\"");
+        // A paren that changes the tree.
+        rejected("let a: T = (b + c) * d", "let a: T = b + c * d");
+        // A statement split by a newline where P-3 does not continue it.
+        rejected("fn f() {\n  a\n    .b()\n}", "fn f() {\n  a\n  b()\n}");
+    }
+
+    #[test]
+    fn each_normalisation_is_accepted() {
+        let same = [
+            // Redundant parens.
+            ("let a: T = ((b))", "let a: T = b"),
+            // Import order.
+            ("import b.c\nimport a.d", "import a.d\nimport b.c"),
+            // A trailing comma before a closer.
+            ("let a: T = f(b, c,)", "let a: T = f(b, c)"),
+            // The leading `|` of a sum.
+            ("type S = A | B", "type S = | A | B"),
+            // Literal spellings with the same value.
+            ("let a: T = 0xff", "let a: T = 0xFF"),
+            ("let a: T = 1.5E+03", "let a: T = 1.5e3"),
+            ("let a: T = \"\\u{0041}\"", "let a: T = \"\\u{41}\""),
+            // Layout: newlines and spacing.
+            ("let a: T = f(b,\n  c)", "let a: T = f(b, c)"),
+        ];
+        for (src, out) in same {
+            assert_eq!(check(src, out), Ok(()), "{src:?} -> {out:?}");
+        }
+    }
 }

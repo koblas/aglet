@@ -8,4 +8,6 @@ fn f() {
   go()
 }
 
+// one
+// two
 let x: Int = 1

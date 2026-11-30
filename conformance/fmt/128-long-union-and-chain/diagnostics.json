@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "\n    | Bbbbbbbbbbbbbbbbbbbb\n    | Cccccccccccccccccccc\n    | Dddddddddddddddddddd\n    | Eeeeeeeeee = y\n  let z = aaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbb\n    .ccccccccccccccccccccccccccc\n    .dddddddddddddddddddddddddd\n  let w = aaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbb(a)?\n    .ccccccccccccccccccccccc(a)?\n    ",
+            "span": {
+              "end": {
+                "col": 90,
+                "line": 6
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 30,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 116,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 30,
+        "line": 4
+      }
+    }
+  }
+]

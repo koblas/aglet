@@ -1,0 +1,10 @@
+module m
+
+fn f(a: Int, b: Int) -> Int {
+  let x = g(a, b) // a trailing comment that would not fit within one hundred columns if it were counted at all
+  let y = g(
+    a,
+    b, // c
+  )
+  x
+}

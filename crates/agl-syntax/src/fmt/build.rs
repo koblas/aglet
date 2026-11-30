@@ -9,9 +9,9 @@
 //! never land where P-3 does not continue a line.
 //!
 //! Comments come from [`Trivia`]: a token's leading comments print on their
-//! own lines before it, and its trailing comments wait in `suffix` until the
-//! next line break, so a separator or closing marker that follows the token
-//! is printed before them (`b, // y`).
+//! own lines before it, and its trailing comments wait in `suffix`: a `,`,
+//! `;` or closing marker that follows the token is printed before them
+//! (`b, // y`), and anything else first gets a line break after them.
 
 use super::imports;
 use super::parens;
@@ -54,6 +54,8 @@ enum Layout {
     FnDecl,
     /// `= | A | B`, one variant per line when broken (F-6).
     SumDef,
+    /// A union type, `A | B`: a break before each `|` when it does not fit.
+    Union,
     /// An `if`, `else if` chain: one group when `root` (F-3).
     If { root: bool, small: bool },
     /// A `BinExpr`. The `root` of a chain of one level holds its group and
@@ -66,6 +68,9 @@ enum Layout {
     Lambda,
     /// A redundant paren node: its `(` and `)` are not printed (F-9).
     Dropped,
+    /// A paren node kept because it holds a comment: broken, with its
+    /// content indented and `)` on its own line.
+    Paren,
 }
 
 /// Where a list or braced frame is: before its opener, inside, or after
@@ -88,12 +93,14 @@ struct Frame {
     phase: Phase,
     /// Children counted by the layout: statements, members, list elements.
     count: u32,
-    /// FnDecl: the header group is open. Variant: its `|` is printed.
-    a: bool,
-    /// FnDecl: the `->` indent is open.
-    b: bool,
+    /// FnDecl or lambda: the header group is open.
+    header: bool,
+    /// FnDecl or lambda: the `->` indent is open.
+    arrow: bool,
     /// FnDecl: inside the clauses.
-    c: bool,
+    clauses: bool,
+    /// Variant: its `|` is printed.
+    pipe: bool,
 }
 
 /// The last significant token printed, for spacing.
@@ -212,6 +219,10 @@ struct Builder<'a> {
     /// a new line, mapped to whether the break is forced (F-5).
     breaks: HashMap<u32, bool>,
     imports_done: bool,
+    /// How many interpolations the walk is inside. There every line break
+    /// prints flat (E0003): a hard line becomes a `Line`, and a chain break
+    /// nothing.
+    interp: u32,
 }
 
 impl<'a> Builder<'a> {
@@ -236,6 +247,7 @@ impl<'a> Builder<'a> {
             frames: Vec::new(),
             skip: None,
             imports_done: false,
+            interp: 0,
         }
     }
 
@@ -262,6 +274,10 @@ impl<'a> Builder<'a> {
     /// Pushes a doc. Closing markers and `IfBroken` keep pending trailing
     /// comments waiting; anything else flushes them first.
     fn push(&mut self, d: Doc) {
+        let d = match d {
+            Doc::HardLine | Doc::BlankLine if self.interp > 0 => Doc::Line,
+            d => d,
+        };
         let holds = matches!(
             d,
             Doc::GroupClose
@@ -282,10 +298,19 @@ impl<'a> Builder<'a> {
         self.docs.push(d);
     }
 
+    /// Emits the pending trailing comments, then a line break: a trailing
+    /// comment moves past a following `,` or `;` (which never flush it), and
+    /// past nothing else. The break is legal, because the source had a
+    /// newline right after the comment.
     fn flush_suffix(&mut self) {
+        if self.suffix.is_empty() {
+            return;
+        }
         for c in std::mem::take(&mut self.suffix) {
             self.docs.push(Doc::LineSuffix(c));
         }
+        self.docs.push(Doc::CommentBreak);
+        self.gap = true;
     }
 
     fn slice(&self, t: &Token) -> &'a str {
@@ -528,23 +553,24 @@ impl<'a> Builder<'a> {
             .is_some_and(|(_, p, child)| same(self, p) && self.is_first(p.node, child))
     }
 
-    /// Records the line breaks of the postfix chain rooted at `root` (F-5):
-    /// with two or more `.name(…)` segments, each segment after the first
-    /// starts a line, forced when an argument of the chain holds a lambda.
-    /// Returns whether the chain has a group of its own.
+    /// Records the line breaks of the postfix chain rooted at `root` (F-5).
+    /// A segment is a `.name`, called or not. With two or more method calls
+    /// and a lambda in an argument after the receiver, each call after the
+    /// first starts a line, always. Otherwise, with two or more segments,
+    /// each segment after the first starts a line when the chain does not
+    /// fit. Returns whether the chain has a group of its own.
     fn chain_breaks(&mut self, root: u32) -> bool {
-        let mut segments = Vec::new();
+        // Outermost first, with whether each is the callee of a call.
+        let mut segments: Vec<(u32, bool)> = Vec::new();
+        let mut called = None;
         let mut at = root;
         loop {
             match self.tree.kind(at) {
                 Some(SyntaxKind::CallExpr) => {
-                    if let Some(callee) = self.child_nodes(at).next().map(|c| self.unparen(c))
-                        && self.tree.kind(callee) == Some(SyntaxKind::FieldExpr)
-                    {
-                        segments.push(callee);
-                    }
+                    called = self.child_nodes(at).next().map(|c| self.unparen(c));
                 }
-                Some(SyntaxKind::FieldExpr | SyntaxKind::TryExpr) => {}
+                Some(SyntaxKind::FieldExpr) => segments.push((at, called == Some(at))),
+                Some(SyntaxKind::TryExpr) => {}
                 Some(SyntaxKind::ParenExpr) if self.is_dropped(at) => {}
                 _ => break,
             }
@@ -553,18 +579,32 @@ impl<'a> Builder<'a> {
                 None => break,
             }
         }
-        if segments.len() < 2 {
+        let calls: Vec<u32> = segments
+            .iter()
+            .filter_map(|&(s, call)| call.then_some(s))
+            .collect();
+        if let [later @ .., first] = calls.as_slice() {
+            // A lambda in the receiver, before the first call, does not
+            // force the breaks.
+            let receiver = self
+                .child_nodes(*first)
+                .next()
+                .map_or(0, |r| self.info.lambdas_in(r));
+            if !later.is_empty() && self.info.lambdas_in(root) > receiver {
+                for &s in later {
+                    self.breaks.insert(s, true);
+                }
+                return true;
+            }
+        }
+        let Some((_, later)) = segments.split_last() else {
+            return false;
+        };
+        if later.is_empty() {
             return false;
         }
-        // `segments` runs outermost first; the innermost stays on the line.
-        // A lambda in the receiver, before it, does not force the breaks.
-        let receiver = segments
-            .pop()
-            .and_then(|s| self.child_nodes(s).next())
-            .map_or(0, |r| self.info.lambdas_in(r));
-        let hard = self.info.lambdas_in(root) > receiver;
-        for s in segments {
-            self.breaks.insert(s, hard);
+        for &(s, _) in later {
+            self.breaks.insert(s, false);
         }
         true
     }
@@ -639,7 +679,9 @@ impl<'a> Builder<'a> {
             K::FnDecl => Layout::FnDecl,
             K::Lambda => Layout::Lambda,
             K::SumDef => Layout::SumDef,
+            K::UnionType => Layout::Union,
             K::ParenExpr | K::ParenType if self.is_dropped(n) => Layout::Dropped,
+            K::ParenExpr | K::ParenType if self.has_comment(n) => Layout::Paren,
             K::BinExpr => {
                 let lvl = parens::level(self.tree, self.tokens, n);
                 Layout::Binary {
@@ -675,7 +717,7 @@ impl<'a> Builder<'a> {
                 Some((K::Lambda, _)) => Layout::Block {
                     flat: self.small(n),
                     group: true,
-                    head: self.trailing_lambda(),
+                    head: self.interp == 0 && self.trailing_lambda(),
                 },
                 Some((K::MatchArm, _)) => Layout::Block {
                     flat: self.small(n),
@@ -717,7 +759,10 @@ impl<'a> Builder<'a> {
             };
         }
         match layout {
-            Layout::SumDef | Layout::Binary { root: true } | Layout::Postfix { root: true } => {
+            Layout::SumDef
+            | Layout::Union
+            | Layout::Binary { root: true }
+            | Layout::Postfix { root: true } => {
                 self.group_before(self.first_token(n));
                 self.push(Doc::IndentOpen);
             }
@@ -726,6 +771,7 @@ impl<'a> Builder<'a> {
         }
         if kind == SyntaxKind::Interp {
             self.push(Doc::ModeOpen(Mode::Flat));
+            self.interp += 1;
         }
         self.frames.push(Frame {
             node: n,
@@ -734,9 +780,10 @@ impl<'a> Builder<'a> {
             pos: 0,
             phase: Phase::Before,
             count: 0,
-            a: false,
-            b: false,
-            c: false,
+            header: false,
+            arrow: false,
+            clauses: false,
+            pipe: false,
         });
     }
 
@@ -770,10 +817,10 @@ impl<'a> Builder<'a> {
             Layout::SumDef => self.push(Doc::Line),
             Layout::FnDecl => self.fn_child(f, kind),
             Layout::Lambda if kind == SyntaxKind::Block => {
-                if f.b {
+                if f.arrow {
                     self.push(Doc::IndentClose);
                     if let Some(top) = self.frames.last_mut() {
-                        top.b = false;
+                        top.arrow = false;
                     }
                 }
                 self.push(Doc::Line);
@@ -786,48 +833,46 @@ impl<'a> Builder<'a> {
     }
 
     /// A `FnDecl`'s clauses and body (F-17): the header group ends at the
-    /// first clause, or holds the line before `{`.
+    /// first clause, or holds the line before `{` and ends after it.
     fn fn_child(&mut self, f: Frame, kind: SyntaxKind) {
         let mut f = f;
         match kind {
             SyntaxKind::Clause => {
-                if !f.c {
-                    if f.b {
+                if !f.clauses {
+                    if f.arrow {
                         self.push(Doc::IndentClose);
-                        f.b = false;
+                        f.arrow = false;
                     }
-                    if f.a {
+                    if f.header {
                         self.push(Doc::GroupClose);
-                        f.a = false;
+                        f.header = false;
                     }
                     self.push(Doc::IndentOpen);
-                    f.c = true;
+                    f.clauses = true;
                 }
                 self.push(Doc::HardLine);
             }
             SyntaxKind::Block => {
-                if f.c {
+                if f.clauses {
                     self.push(Doc::IndentClose);
                     self.push(Doc::HardLine);
-                    f.c = false;
+                    f.clauses = false;
                 } else {
-                    if f.b {
+                    if f.arrow {
                         self.push(Doc::IndentClose);
-                        f.b = false;
+                        f.arrow = false;
                     }
+                    // The header group stays open through the body's `{`
+                    // (`block_token`), so the body does not count.
                     self.push(Doc::Line);
-                    if f.a {
-                        self.push(Doc::GroupClose);
-                        f.a = false;
-                    }
                 }
             }
             _ => {}
         }
         if let Some(top) = self.frames.last_mut() {
-            top.a = f.a;
-            top.b = f.b;
-            top.c = f.c;
+            top.header = f.header;
+            top.arrow = f.arrow;
+            top.clauses = f.clauses;
         }
     }
 
@@ -864,6 +909,7 @@ impl<'a> Builder<'a> {
             Layout::Braced { .. } => self.braced_token(f, t),
             Layout::Block { flat, group, head } => self.block_token(f, t, flat, group, head),
             Layout::Dropped => self.drop_token(t),
+            Layout::Paren => self.paren_token(f, t),
             Layout::Binary { .. } => {
                 // F-7: a chain breaks after each operator of its level.
                 self.emit(t);
@@ -871,27 +917,32 @@ impl<'a> Builder<'a> {
             }
             Layout::Postfix { .. } if kind == TokenKind::Punct(Punct::Dot) => {
                 if let Some(&hard) = self.breaks.get(&f.node) {
+                    let hard = hard && self.interp == 0;
                     self.push(if hard { Doc::HardLine } else { Doc::SoftLine });
                 }
                 self.emit(t);
             }
             Layout::FnDecl | Layout::Lambda => {
-                if !f.a && !f.c && f.count == 0 && !f.b {
+                if !f.header && !f.clauses && f.count == 0 && !f.arrow {
                     self.group_before(Some(t));
                     if let Some(top) = self.frames.last_mut() {
-                        top.a = true;
+                        top.header = true;
                     }
                 }
                 if kind == TokenKind::Punct(Punct::Arrow) {
                     self.push(Doc::IndentOpen);
                     self.push(Doc::Line);
                     if let Some(top) = self.frames.last_mut() {
-                        top.b = true;
+                        top.arrow = true;
                     }
                 }
                 self.emit(t);
             }
             Layout::SumDef if kind == TokenKind::Punct(Punct::Pipe) => self.drop_token(t),
+            Layout::Union if kind == TokenKind::Punct(Punct::Pipe) => {
+                self.push(Doc::Line);
+                self.emit(t);
+            }
             _ => self.emit(t),
         }
     }
@@ -904,10 +955,10 @@ impl<'a> Builder<'a> {
 
     fn list_token(&mut self, f: Frame, t: u32, open: Punct, close: Punct, spaced: bool) {
         let inner = if spaced { Doc::Line } else { Doc::SoftLine };
-        if f.kind == SyntaxKind::Variant && !f.a {
+        if f.kind == SyntaxKind::Variant && !f.pipe {
             // A variant prints its leading `|`, written or not (F-6).
             if let Some(top) = self.frames.last_mut() {
-                top.a = true;
+                top.pipe = true;
             }
             if self.is_punct(t, Punct::Pipe) {
                 self.emit(t);
@@ -975,6 +1026,26 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// A kept paren with a comment: `(`, the content on its own lines, `)`.
+    /// It has no trailing comma, which would make it a tuple.
+    fn paren_token(&mut self, f: Frame, t: u32) {
+        match f.phase {
+            Phase::Before if self.is_punct(t, Punct::LParen) => {
+                self.group_before(Some(t));
+                self.emit(t);
+                self.push(Doc::IndentOpen);
+                self.push(Doc::SoftLine);
+                self.set_phase(Phase::Inside);
+            }
+            Phase::Inside if self.is_punct(t, Punct::RParen) => {
+                self.closer(t, Some(Doc::SoftLine));
+                self.push(Doc::GroupClose);
+                self.set_phase(Phase::After);
+            }
+            _ => self.emit(t),
+        }
+    }
+
     fn braced_token(&mut self, f: Frame, t: u32) {
         match f.phase {
             Phase::Before if self.is_punct(t, Punct::LBrace) => {
@@ -1006,8 +1077,8 @@ impl<'a> Builder<'a> {
                 if header || head {
                     self.emit(t);
                     if header {
-                        // A lambda's header group is measured through
-                        // its `{`; the body does not count.
+                        // A lambda's or fn's header group is measured
+                        // through its `{`; the body does not count.
                         self.push(Doc::GroupHeadClose);
                         self.push(Doc::GroupClose);
                     }
@@ -1053,13 +1124,13 @@ impl<'a> Builder<'a> {
         }
     }
 
-    /// Whether the frame under the innermost one (a block) is a lambda
-    /// whose header group is still open, and closes it.
+    /// Whether the frame under the innermost one (a block) is a lambda or
+    /// `FnDecl` whose header group is still open, and closes it.
     fn lambda_header_open(&mut self) -> bool {
         let len = self.frames.len();
         match self.frames.get_mut(len.wrapping_sub(2)) {
-            Some(f) if f.layout == Layout::Lambda && f.a => {
-                f.a = false;
+            Some(f) if matches!(f.layout, Layout::Lambda | Layout::FnDecl) && f.header => {
+                f.header = false;
                 true
             }
             _ => false,
@@ -1073,7 +1144,7 @@ impl<'a> Builder<'a> {
         let Some(lam) = self.frames.get(len.wrapping_sub(1)) else {
             return false;
         };
-        let Some((i, arg, child)) = self.logical_parent(len.wrapping_sub(1), lam.node) else {
+        let Some((i, arg, _)) = self.logical_parent(len.wrapping_sub(1), lam.node) else {
             return false;
         };
         let Some(list) = self.frames.get(i.wrapping_sub(1)) else {
@@ -1082,22 +1153,31 @@ impl<'a> Builder<'a> {
         lam.kind == SyntaxKind::Lambda
             && arg.kind == SyntaxKind::Arg
             && list.kind == SyntaxKind::ArgList
-            && self.last_sig_node(arg.node) == Some(child)
-            && self.last_sig_node(list.node) == Some(arg.node)
+            && self.only_closers_after(arg)
+            && self.only_closers_after(*list)
     }
 
-    /// The last child node of `n` when only `,` and `)` follow it.
-    fn last_sig_node(&self, n: u32) -> Option<u32> {
-        let mut last = None;
-        for c in self.sig_children(n) {
-            match c {
-                Child::Node(m) => last = Some(m),
-                Child::Token(t)
-                    if self.is_punct(t, Punct::Comma) || self.is_punct(t, Punct::RParen) => {}
-                Child::Token(_) => last = None,
+    /// Whether only `,` and `)` remain among the significant children of
+    /// frame `f` after the child being walked. Stops at the first node, so
+    /// the cost does not grow with the number of arguments.
+    fn only_closers_after(&self, f: Frame) -> bool {
+        let rest = self.tree.children(f.node).get(f.pos..).unwrap_or(&[]);
+        for c in rest {
+            match *c {
+                Child::Node(_) => return false,
+                Child::Token(t) => {
+                    let Some(kind) = self.token_kind(t) else {
+                        continue;
+                    };
+                    if significant(kind)
+                        && !matches!(kind, TokenKind::Punct(Punct::Comma | Punct::RParen))
+                    {
+                        return false;
+                    }
+                }
             }
         }
-        last
+        true
     }
 
     fn leave(&mut self) {
@@ -1105,7 +1185,7 @@ impl<'a> Builder<'a> {
             return;
         };
         match f.layout {
-            Layout::SumDef => {
+            Layout::SumDef | Layout::Union => {
                 self.push(Doc::IndentClose);
                 self.push(Doc::GroupClose);
             }
@@ -1115,21 +1195,21 @@ impl<'a> Builder<'a> {
                 self.push(Doc::GroupClose);
             }
             Layout::Lambda => {
-                if f.b {
+                if f.arrow {
                     self.push(Doc::IndentClose);
                 }
-                if f.a {
+                if f.header {
                     self.push(Doc::GroupClose);
                 }
             }
             Layout::FnDecl => {
-                if f.b {
+                if f.arrow {
                     self.push(Doc::IndentClose);
                 }
-                if f.a {
+                if f.header {
                     self.push(Doc::GroupClose);
                 }
-                if f.c {
+                if f.clauses {
                     self.push(Doc::IndentClose);
                 }
             }
@@ -1137,6 +1217,7 @@ impl<'a> Builder<'a> {
         }
         if f.kind == SyntaxKind::Interp {
             self.push(Doc::ModeClose);
+            self.interp = self.interp.saturating_sub(1);
         }
     }
 
@@ -1277,8 +1358,10 @@ fn space_between(prev: Prev, next: Prev) -> bool {
     true
 }
 
-/// The canonical spelling of a token (F-8): hex digits upper case, the
-/// exponent `e` lower case with no `+`; comments without trailing spaces.
+/// The canonical spelling of a token (F-8): hex digits upper case; the
+/// exponent `e` lower case, with no `+` and no leading zeros; `\u{…}`
+/// escapes in upper case with no leading zeros; comments without trailing
+/// spaces. Everything else, `_` grouping included, stays as written.
 fn canonical(kind: TokenKind, text: &str) -> String {
     match kind {
         TokenKind::Int => match text.strip_prefix("0x") {
@@ -1287,9 +1370,59 @@ fn canonical(kind: TokenKind, text: &str) -> String {
         },
         TokenKind::Float => {
             let lower = text.replace('E', "e");
-            lower.replacen("e+", "e", 1)
+            let Some((mantissa, exp)) = lower.split_once('e') else {
+                return lower;
+            };
+            let (sign, digits) = match exp.strip_prefix(['+', '-']) {
+                Some(d) => (if exp.starts_with('-') { "-" } else { "" }, d),
+                None => ("", exp),
+            };
+            let trimmed = digits.trim_start_matches(['0', '_']);
+            let digits = if trimmed.is_empty() { "0" } else { trimmed };
+            format!("{mantissa}e{sign}{digits}")
         }
+        TokenKind::TextPart => unicode_escapes(text),
         TokenKind::Comment | TokenKind::DocComment => text.trim_end().to_string(),
         _ => text.to_string(),
     }
+}
+
+/// Rewrites each `\u{…}` escape in a text part with upper-case hex digits
+/// and no leading zeros. Escapes are read in pairs, so the `u` of `\\u` is
+/// not an escape.
+fn unicode_escapes(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        out.push(c);
+        if c != '\\' {
+            continue;
+        }
+        let Some(e) = chars.next() else { break };
+        out.push(e);
+        if e != 'u' || chars.peek() != Some(&'{') {
+            continue;
+        }
+        let mut hex = String::new();
+        let mut rest = chars.clone();
+        rest.next();
+        while let Some(&h) = rest.peek() {
+            if !h.is_ascii_hexdigit() {
+                break;
+            }
+            hex.push(h);
+            rest.next();
+        }
+        if rest.peek() != Some(&'}') || hex.is_empty() {
+            continue;
+        }
+        rest.next();
+        chars = rest;
+        let trimmed = hex.trim_start_matches('0');
+        let digits = if trimmed.is_empty() { "0" } else { trimmed };
+        out.push('{');
+        out.push_str(&digits.to_ascii_uppercase());
+        out.push('}');
+    }
+    out
 }

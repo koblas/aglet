@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "  | A | B\n\nfn f(a: Int) -> Int {\n  let x = // c2\n    1\n  let y = match a {\n    _ => // c3\n      3,\n  }\n  let z = // c5\n    a + b\n  let w = g(\n    a, // c6\n    b,\n  )\n  if a {\n    1\n  } // c4\n  ",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 21
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 1,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 4
+      }
+    }
+  }
+]

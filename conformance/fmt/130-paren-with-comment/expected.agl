@@ -1,0 +1,15 @@
+module m
+
+fn f(a: Int, b: Int) -> Int {
+  let y = (
+      // lead
+      a + b
+    ) *
+    2
+  let z = g(
+    (
+      a // c
+    ),
+  )
+  y
+}

@@ -11,6 +11,16 @@ fn f(a: Int, b: Int, c: Bool, p: Bool, q: Bool) -> Bool {
   // Without its parens, `a < Int, Bool > (p, q)` would re-parse as the
   // generic call `a<Int, Bool>(p, q)`, so `(a)` stays.
   let g = check((a) < Int, Bool > (p, q))
+  let g1 = check((-a) < B, C > (p, q))
+  let g2 = check((!p) < B, C > (p, q))
+  let g3 = check((b + a) < B, C > (p, q))
+  let g4 = check(b + (a) < B, C > (p, q))
+  let g5 = check(-(a) < B, C > (p, q))
+  let g6 = check(a < B, (C > (p, q)))
+  let g7 = check((a < B), C > (p, q))
+  let g8 = check((a.b) < B, C > (p, q))
+  // Calling a function-valued field is not a method call.
+  let h = (r.f)(a)
   w
 }
 

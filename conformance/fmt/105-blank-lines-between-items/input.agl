@@ -6,4 +6,8 @@ type B = new Int
 fn f() {
   go()
 }
+// one
+
+
+// two
 let x: Int = 1

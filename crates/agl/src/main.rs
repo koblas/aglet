@@ -184,8 +184,8 @@ fn check(root: &Path, json: bool) -> u8 {
             Some(d) => vec![d],
             None => match fmt::check_file(file.text()) {
                 Ok(d) => d,
-                Err(e) => {
-                    status = status.max(internal(&path, &e));
+                Err(m) => {
+                    status = status.max(internal(&path, &m));
                     continue;
                 }
             },
@@ -199,13 +199,11 @@ fn check(root: &Path, json: bool) -> u8 {
 }
 
 /// Reports a formatter failure that is not the input's fault.
-fn internal(path: &Path, e: &FmtError) -> u8 {
-    match e {
-        FmtError::Internal(m) => {
-            eprintln!("agl: {}: internal formatter error: {m}", path.display())
-        }
-        FmtError::Syntax(_) => eprintln!("agl: {}: unexpected syntax errors", path.display()),
-    }
+fn internal(path: &Path, message: &str) -> u8 {
+    eprintln!(
+        "agl: {}: internal formatter error: {message}",
+        path.display()
+    );
     USAGE
 }
 
@@ -244,7 +242,7 @@ fn fmt_file(path: &Path, json: bool) -> u8 {
     }
     match fmt::format(file.text()) {
         Ok(out) if out == file.text() => OK,
-        Ok(out) => match std::fs::write(path, out) {
+        Ok(out) => match replace_file(path, &out) {
             Ok(()) => OK,
             Err(e) => {
                 eprintln!("agl: {}: {e}", path.display());
@@ -254,13 +252,34 @@ fn fmt_file(path: &Path, json: bool) -> u8 {
         Err(FmtError::Syntax(diags)) => {
             print_diags(&file, &diags, json, true);
             eprintln!(
-                "agl: {}: not formatted because it has syntax errors; `agl fix` applies the safe fixes",
+                "agl: {}: not formatted because it has syntax errors",
                 path.display()
             );
             REPORTED
         }
-        Err(e) => internal(path, &e),
+        Err(FmtError::Internal(m)) => internal(path, &m),
     }
+}
+
+/// Writes `text` to a temporary file beside `path`, then renames it over
+/// `path`, so an interrupted write never leaves a truncated file.
+fn replace_file(path: &Path, text: &str) -> std::io::Result<()> {
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let tmp = path.with_file_name(format!(".{name}.agl-fmt.tmp"));
+    let result = std::fs::write(&tmp, text)
+        .and_then(|()| match std::fs::metadata(path) {
+            Ok(meta) => std::fs::set_permissions(&tmp, meta.permissions()),
+            Err(_) => Ok(()),
+        })
+        .and_then(|()| std::fs::rename(&tmp, path));
+    if result.is_err() {
+        // Best effort: the error to report is the one already in `result`.
+        let _ = std::fs::remove_file(&tmp);
+    }
+    result
 }
 
 fn parse_cmd(path: &Path, json: bool) -> u8 {

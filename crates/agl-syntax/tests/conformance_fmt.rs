@@ -19,9 +19,12 @@
 // reason: a test harness; a failed read or write should stop the test.
 #![allow(clippy::panic, clippy::expect_used)]
 
+mod common;
+
 use agl_syntax::diag::apply_edits;
 use agl_syntax::fmt::{FmtError, check_file, format};
 use agl_syntax::{Diagnostic, SourceFile};
+use common::first_diff;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 
@@ -42,18 +45,6 @@ fn diag_json(file: &SourceFile, diags: &[Diagnostic]) -> String {
     let mut s = serde_json::to_string_pretty(&json).expect("json");
     s.push('\n');
     s
-}
-
-/// The first line where `a` and `b` differ, for failure messages.
-fn first_diff(a: &str, b: &str) -> String {
-    let (al, bl): (Vec<_>, Vec<_>) = (a.lines().collect(), b.lines().collect());
-    for i in 0..al.len().max(bl.len()) {
-        let (x, y) = (al.get(i), bl.get(i));
-        if x != y {
-            return format!("line {}: got {:?}, expected {:?}", i + 1, x, y);
-        }
-    }
-    "line endings differ".to_string()
 }
 
 fn fmt_err(e: &FmtError) -> String {
@@ -128,7 +119,7 @@ fn run_case(dir: &Path, update: bool) -> Vec<String> {
     let diags = match check_file(&input) {
         Ok(d) => d,
         Err(e) => {
-            fails.push(format!("{name}: check_file: {}", fmt_err(&e)));
+            fails.push(format!("{name}: check_file: internal error: {e}"));
             return fails;
         }
     };

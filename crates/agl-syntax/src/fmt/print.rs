@@ -113,6 +113,10 @@ pub(crate) fn print(docs: &[Doc], sizes: &Sizes) -> String {
             }
             Doc::HardLine => p.newline(1),
             Doc::BlankLine => p.newline(2),
+            Doc::CommentBreak => {
+                p.newline(1);
+                p.newline_indent = p.indent() + 2;
+            }
             Doc::IfBroken(s) => {
                 if p.mode() == Mode::Broken {
                     p.space = false;

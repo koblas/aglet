@@ -7,13 +7,19 @@ use crate::{Root, parse_root};
 
 /// Parses `src` as a file once. Returns the parse diagnostics; when there
 /// are no errors and the formatted output differs, adds one E0010 whose safe
-/// fix turns `src` into the formatted output.
-pub fn check_file(src: &str) -> Result<Vec<Diagnostic>, FmtError> {
+/// fix turns `src` into the formatted output. `Err` is the message of a
+/// failed self-check: a formatter bug, never a property of the input.
+pub fn check_file(src: &str) -> Result<Vec<Diagnostic>, String> {
     let parsed = parse_root(src, Root::File);
     if has_errors(&parsed) {
         return Ok(parsed.diagnostics);
     }
-    let out = format_parsed(src, &parsed, Root::File)?;
+    let out = match format_parsed(src, &parsed, Root::File) {
+        Ok(out) => out,
+        Err(FmtError::Internal(m)) => return Err(m),
+        // Not reached: the parse has no errors.
+        Err(FmtError::Syntax(_)) => return Ok(parsed.diagnostics),
+    };
     let mut diags = parsed.diagnostics;
     if let Some(edit) = minimal_edit(src, &out) {
         let start = edit.span.start as usize;

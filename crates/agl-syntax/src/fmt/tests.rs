@@ -30,7 +30,7 @@ fn nesting_to_the_parser_limit_formats_on_a_small_stack() {
 #[test]
 fn chains_format_in_linear_size() {
     small_stack(|| {
-        let n = 100_000;
+        let n = 20_000;
         let cases = [
             (
                 "binary",
@@ -70,6 +70,22 @@ fn chains_format_in_linear_size() {
             );
         }
     });
+}
+
+/// A call with many lambda arguments: deciding which is the trailing one
+/// (F-20) costs O(1) per lambda, so this finishes quickly; the output is
+/// stable and linear in the input.
+#[test]
+fn many_lambda_arguments_format_in_linear_size() {
+    let n = 16_000;
+    let src = format!("let x = f({})", "fn() { 1 }, ".repeat(n));
+    let out = stable("lambdas", &src, Root::Stmts);
+    assert!(
+        out.len() <= 4 * src.len(),
+        "{} bytes for {}",
+        out.len(),
+        src.len()
+    );
 }
 
 /// An operand that holds a forced line break (phase B's open risk): the

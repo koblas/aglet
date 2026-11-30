@@ -5,12 +5,18 @@
 //! every char-boundary prefix of it, `format` must not panic and must not
 //! return `Internal`; where it returns `Ok`, the output is a fixed point.
 //! A source that parses cleanly must format.
+//!
+//! A mutation pass then rewrites each source in a few fixed ways (a comment
+//! after every line, a comment line before every line, a break after every
+//! `,`, lines joined after an opener or `,`, and longer names). A mutant
+//! that has syntax errors is skipped; any other must format without an
+//! `Internal` error, to a fixed point.
 
 // reason: a test harness; a failed read should stop the test.
 #![allow(clippy::panic, clippy::expect_used)]
 
 use agl_syntax::fmt::{FmtError, format_parsed};
-use agl_syntax::{Root, parse_root};
+use agl_syntax::{Root, TokenKind, lex, parse_root};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -138,6 +144,88 @@ fn sweep_sources_and_their_prefixes() {
     assert!(
         fails.is_empty(),
         "{total} sweep failure(s), first 40:\n{}",
+        fails.join("\n")
+    );
+}
+
+/// The fixed rewrites of the mutation pass, each named.
+fn mutants(src: &str) -> Vec<(&'static str, String)> {
+    let trailing: String = src.lines().map(|l| format!("{l} // m\n")).collect();
+    let leading: String = src
+        .lines()
+        .map(|l| {
+            let indent = l.len() - l.trim_start().len();
+            format!("{}// m\n{l}\n", " ".repeat(indent))
+        })
+        .collect();
+    let split = src.replace(", ", ",\n");
+    let mut joined = String::with_capacity(src.len());
+    let mut lines = src.lines().peekable();
+    while let Some(l) = lines.next() {
+        joined.push_str(l);
+        let opener = l.ends_with(['(', '[', ',']) && !l.contains("//");
+        match lines.peek() {
+            Some(next) if opener => {
+                joined.push(' ');
+                joined.push_str(next.trim_start());
+                lines.next();
+                joined.push('\n');
+            }
+            _ => joined.push('\n'),
+        }
+    }
+    let mut longer = String::with_capacity(src.len() * 2);
+    let mut at = 0usize;
+    for t in lex(src)
+        .tokens
+        .iter()
+        .filter(|t| t.kind == TokenKind::Lower)
+    {
+        let end = t.span.end as usize;
+        if let Some(part) = src.get(at..end) {
+            longer.push_str(part);
+            longer.push_str("_abcdefghijklmnopqrstuvwxyz");
+            at = end;
+        }
+    }
+    longer.push_str(src.get(at..).unwrap_or(""));
+    vec![
+        ("trailing comments", trailing),
+        ("comment lines", leading),
+        ("split after commas", split),
+        ("joined lines", joined),
+        ("longer names", longer),
+    ]
+}
+
+#[test]
+fn sweep_mutants() {
+    let all = sources();
+    let mut fails = Vec::new();
+    let mut formatted = 0usize;
+    for s in &all {
+        for (what, text) in mutants(&s.text) {
+            let name = format!("{} ({what})", s.name);
+            match fmt(&text, s.root) {
+                Ok(out) => {
+                    formatted += 1;
+                    match fmt(&out, s.root) {
+                        Ok(again) if again == out => {}
+                        Ok(_) => fails.push(format!("{name}: not idempotent")),
+                        Err(e) => fails.push(format!("{name}: formatting the output: {e:?}")),
+                    }
+                }
+                Err(FmtError::Internal(m)) => fails.push(format!("{name}: internal error: {m}")),
+                Err(FmtError::Syntax(_)) => {}
+            }
+        }
+    }
+    eprintln!("formatted {formatted} mutants of {} sources", all.len());
+    let total = fails.len();
+    fails.truncate(40);
+    assert!(
+        fails.is_empty(),
+        "{total} mutant failure(s), first 40:\n{}",
         fails.join("\n")
     );
 }

@@ -40,9 +40,10 @@
 **API.**
 - `enum FmtError { Syntax(Vec<Diagnostic>), Internal(String) }`.
 - `format_parsed(src, &Parsed, root) -> Result<String, FmtError>`, where `root` is a new public `Root { File, Items, Stmts }`; a public `parse_root(src, Root)` replaces the three entry points' shared helper and serves the self-check's re-parse. `format(src)` is the `File` shorthand.
-- `fmt::check_file(src) -> Result<Vec<Diagnostic>, FmtError>` parses once and returns the parse diagnostics, plus E0010 when there are no errors and the output differs. `Internal` is never a `Diagnostic`, because `Diagnostic::error` asserts a registered code.
+- `fmt::check_file(src) -> Result<Vec<Diagnostic>, String>` parses once and returns the parse diagnostics, plus E0010 when there are no errors and the output differs; `Err` is a failed self-check's message. `Internal` is never a `Diagnostic`, because `Diagnostic::error` asserts a registered code.
 - `agl check` calls `check_file`. `agl fmt` reuses `agl_files`, calls `format`, and continues past failing files.
-  - A file with syntax errors: print its diagnostics, and say that `agl fix` applies the safe fixes (E0001 for CRLF and tabs, for example). Exit 1.
+  - A file with syntax errors: print its diagnostics, and say the file was not formatted. Exit 1.
+  - A changed file is written to a temporary file beside it and renamed over it.
   - An `Internal` error: print it with the file name, and exit 2 at the end.
 - `apply_edits` moves to `diag.rs`, for the harness now and for `agl fix` later.
 
@@ -51,13 +52,13 @@
 1. **Gate.** If `Parsed` has an `error`, return `Syntax`. A broken tree is never printed.
 2. **Trivia** (`trivia.rs`). This runs at token level before the walk, because comments sit as siblings at arbitrary nodes (`tree.rs`). Each comment is either:
    - **leading**: own-line, attached to the next significant token; or
-   - **trailing**: attached to the previous one, and printed after any separator that follows that token. So the output is `b, // y` and `A => 1, // y`, never `b // y,`.
+   - **trailing**: attached to the previous one, and printed after a `,` or `;` that follows that token. So the output is `b, // y` and `A => 1, // y`, never `b // y,`. It moves past nothing else: before any other text or group the builder emits `CommentBreak`, a newline at continuation indent (+2), legal because the source had a newline right after the comment.
 
    A `DocComment` the parser attached stays with its item.
 3. **Build** (`build.rs`).
    - Walk with `preorder` (explicit stack) and emit a flat `Vec<Doc>` with these variants:
      - `Text`, `Space`
-     - `Line` (a space when flat), `SoftLine` (nothing when flat), `HardLine`, `BlankLine`
+     - `Line` (a space when flat), `SoftLine` (nothing when flat), `HardLine`, `BlankLine`, `CommentBreak`
      - `IfBroken(",")`
      - `LineSuffix(comment)`
      - `Group(Open|Close)`, `Indent(Open|Close)`
@@ -68,7 +69,7 @@
    - a `BinExpr` at the same precedence level;
    - a postfix chain (`FieldExpr`, `CallExpr`, `TryExpr`);
    - an `else if`;
-   - a `UnionType`.
+   - a `UnionType` is one flat node, so it needs no flattening; it is one group with one indent, breaking before each `|`.
 
    The list of kinds is derived from the loops in the parser that build left-nested nodes with `precede`. Each kind has its own stress test. A chain root decides F-5 (segment count, lambda argument) from its left spine; lambda presence uses prefix counts of `Lambda` over the preorder numbering, so each lookup is O(1). A flag stack keeps `Enter`/`Leave` matched. One chain is then one group with one indent, so `a+a+…` with 100,000 terms prints in O(n) output, not O(n²), and breaks after every operator of the level at once.
 5. **Measure** (`measure.rs`) is one backward pass with two accumulators. For each `Group(Open)` it computes:
@@ -99,8 +100,11 @@
 | `match` body | — | always broken, one arm per line, each ending in `,` |
 | `if c { a } else { b }` | one line if every branch of the whole `else if` chain is small and the chain fits | `} else {`, `} else if` |
 | Binary chain | `a + b * c` | break after each operator of the outermost level, +2 |
-| Method chain (≥ 2 `.name(…)` segments) | flat if it fits and no segment takes a lambda | receiver and first call stay; each later segment on its own line, +2 (spec 006) |
-| `fn` header of a `FnDecl` or lambda (P-1 region) | one line through the return type | break before `->` (+2), then inside `( )`; `{` on its own line at the item indent (spec 001) |
+| Postfix chain (≥ 2 `.name` segments, fields or calls; `?` attaches) | flat if it fits, unless ≥ 2 calls and a lambda argument after the receiver | receiver and first segment stay; each later segment on its own line, +2. With the lambda, only calls break, always (spec 006) |
+| Union type | `A \| B` | a break before each `\|`, +2 |
+| Range | `0..n` | never breaks (F-12) |
+| Paren kept for a comment | — | always broken: `(`, content +2, `)` on its own line, no trailing comma |
+| `fn` header of a `FnDecl` or lambda (P-1 region) | one line through the return type; measured through `{`, so the body does not count | break before `->` (+2), then inside `( )`; `{` on its own line at the item indent (spec 001) |
 | Header of a `FnSig`, `foreign fn` or fn type (ordinary newline rules, P-1) | one line | break only inside `( )`, never before `->` or `=` |
 | Clauses (`requires`, `ensures`, `noalloc`, all of §2 `Clause`) | — | one per line, +2; then `{` on its own line |
 | `;` parameter separator | `a: A; b: B` | one parameter per line; the last positional line ends in `;`, with no `,` before it (F-18) |
@@ -113,9 +117,9 @@
 - One space after `,`, `;` and `:`.
 - Nothing inside `()`, `[]` and `<>`; one space inside a one-line block or record `{ }`. Interpolation braces take no spaces: `"{a}"`.
 - No space around `?`, `!`, `.`, prefix `-` and `!`, `..` and `..=`.
-- Interpolations print flat with the same spacing and never break (E0003).
+- Interpolations print flat with the same spacing and never break (E0003). The builder tracks interpolation depth: inside one, a `HardLine` becomes a `Line` (a space), a chain break becomes nothing, and a trailing lambda gets no `Reset`.
 
-**Comments.** Breaks next to a comment are legal, because the source had a newline at the same token boundary (P-3). Any group that contains a comment is broken. Parens that contain a comment are kept. Comment text is unchanged except for trailing spaces (F-11), and a comment longer than 100 columns stays as it is.
+**Comments.** Breaks next to a comment are legal, because the source had a newline at the same token boundary (P-3). Any group that contains a comment is broken. Parens that contain a comment are kept, and laid out broken. A trailing comment moves only past `,` or `;` (step 2). A run of comment groups between items merges into one block. Comment text is unchanged except for trailing spaces (F-11), and a comment longer than 100 columns stays as it is.
 
 **Imports.**
 - Sort order:
@@ -123,16 +127,16 @@
   - then segment by segment in byte order;
   - the sort is stable, so duplicates keep their order and their comments.
 - An own-line comment directly above an import, and a trailing comment on it, travel with that import.
-- Comments between `module` and the first import stay above the sorted block (F-10).
+- Comments between `module` and the first import stay above the sorted block (F-10), even one that describes an import that sorts later (case 104).
 
 **Redundant parentheses** are removed exactly when the re-parse gives the same tree without the paren node. `parens.rs` decides this from:
 - binding power;
 - associativity, so the right operand of a left-associative operator at the same level keeps its parens, as in `a - (b - c)` and `a + (b + c)`;
 - the parser's one-prefix-operator limit: `-(-a)` keeps its parens, since `- -a` is E0050.
 
-A name or field in parens before `<` keeps them only when the parser's type recogniser, run over the output tokens from that `<`, finds type arguments followed by `(`: `f((a) < B, C > (d, e))` would otherwise re-parse as the generic call `a<B, C>(d, e)` (017), while `(a) < b` loses them (115). Comparisons don't chain, so `(a < b) == c` keeps its parens. An `if`, `match` or lambda used as an operand or receiver loses them, because the parser yields the same tree (probe by spec-reviewer). In types, `(A | B)` inside type arguments is redundant (spec 001); a union or fn type in a slot where the re-parse would differ keeps its parens. The conformance cases pin each kept form, and the self-check catches any miss.
+After the drop decisions, every comparison `<` whose left operand would end, in the output, in a name or field (walking binary right operands, prefix operands and dropped parens) is checked with the parser's type recogniser over the output tokens. If it reads type arguments followed by `(`, one dropped paren is restored: the outermost one closing just before the `<`, else the first one with a delimiter in the recognised span whose restoring breaks the reading. This repeats, with a fresh recogniser per pass, until nothing changes; it ends because restoring only turns a drop into a keep and the input parses as it does. `f((a) < B, C > (d, e))` would otherwise re-parse as the generic call `a<B, C>(d, e)` (017), while `(a) < b` loses them (115). A literal receiver loses its parens (`1.f` lexes as `1`, `.`, `f`), and a field used as a callee keeps them (`(r.f)(x)`, F-9). Comparisons don't chain, so `(a < b) == c` keeps its parens. An `if`, `match` or lambda used as an operand or receiver loses them, because the parser yields the same tree (probe by spec-reviewer). In types, `(A | B)` inside type arguments is redundant (spec 001); a union or fn type in a slot where the re-parse would differ keeps its parens. The conformance cases pin each kept form, and the self-check catches any miss.
 
-**Depth and size.** Every pass is iterative. A test formats 255 nested levels of each production in a thread with a 2 MB stack. One stress test per left-recursive production (binary, postfix, `else if`, union, sum) asserts that output size is linear in the input.
+**Depth and size.** Every pass is iterative. A test formats 255 nested levels of each production in a thread with a 2 MB stack. One stress test per left-recursive production (binary, postfix, `else if`, union, sum), at 20,000 terms, asserts that output size is linear in the input; another formats a call with 16,000 lambda arguments (the trailing-lambda test is O(1) per lambda).
 
 ## Errors and recovery
 
@@ -141,7 +145,7 @@ A name or field in parens before `<` keeps them only when the parser's type reco
   - Fix: `safe`, one edit over the smallest differing region. The common prefix and suffix are computed on bytes, both ends are snapped to char boundaries, and the suffix is clamped to `min(len) − prefix`, so the two never overlap.
   - Applying the fix yields `format(input)`, and a harness check proves it.
 - A file with syntax errors gets its parse diagnostics and no E0010: one root cause, one diagnostic.
-- `Internal` is never a diagnostic. A sweep test proves that no conformance case, spec example or char-boundary prefix of one trips it.
+- `Internal` is never a diagnostic. A sweep test proves that no conformance case, spec example or char-boundary prefix of one trips it, nor any of five fixed mutations of each (a comment after every line, a comment line before every line, a break after every `,`, lines joined after an opener or `,`, longer names).
 
 ## Spec gaps and defects
 
@@ -149,21 +153,21 @@ A name or field in parens before `<` keeps them only when the parser's type reco
 | --- | --- | --- | --- |
 | F-1 | Blank lines inside blocks | Dropped | INV-8. Not forced, because the lexer's LF tokens would allow keeping one: **for the user to rule on** |
 | F-2 | Who reports E0010 | `agl check` only, on error-free files, with a safe fix | D-04 rejected "an optional formatter". The fix lets `agl fix` format |
-| F-3 | One-line blocks | Item bodies only for an atom. Small blocks for one block-free statement. Others never | Matches spec 001, 003, 004, 005 |
+| F-3 | One-line blocks | Item bodies only for an atom that fits; after clauses, `{ x }` on its own line. Small blocks for one block-free statement. Others never | Matches spec 001, 003, 004, 005 |
 | F-4 | `match` layout | Always broken | Spec examples; arms end in `,` |
-| F-5 | Method chains | Flat if it fits and has no lambda argument. Otherwise receiver and first call, then one segment per line | Spec 006 breaks a chain that fits |
+| F-5 | Postfix chains | Segments are `.name`s, fields or calls. Flat if it fits, unless two or more calls and a lambda argument force the calls to break. Otherwise receiver and first segment, then one segment per line | Spec 006 breaks a chain that fits |
 | F-6 | Sum layout | Flat with leading `|` if it fits; otherwise one variant per line | Spec 010 |
 | F-7 | Long binary expressions | Break after each operator of the outermost level | P-3 allows a break only after the operator |
-| F-8 | Literal spelling (L-5, L-13) | Exponent `e` lowercase with no `+`. Hex digits uppercase. **`_` grouping kept as written**, so `1000` and `1_000` are both canonical | INV-8 would argue for normalising grouping, but grouping carries intent (`0xFFFF_0000`): **for the user to rule on** |
-| F-9 | Redundant parens | Removed exactly when the re-parse gives the same tree | DOC-SPEC 14, INV-8 |
+| F-8 | Literal spelling (L-5, L-13) | Exponent `e` lowercase, no `+`, no leading zeros. Hex digits uppercase. `\u{…}` uppercase, no leading zeros. **Kept as written**: `_` grouping, zeros after `0x`/`0b`, trailing zeros of a float, an escape versus its character | INV-8 would argue for normalising these, but grouping carries intent (`0xFFFF_0000`): **for the user to rule on** |
+| F-9 | Redundant parens | Removed exactly when the re-parse gives the same tree; also kept around a field used as a callee, `(r.f)(x)` | DOC-SPEC 14, INV-8; a function-valued field may resolve differently from a method in slice 004 |
 | F-10 | Import order details | `std` first, then segment-wise byte order, stable. Header comments stay above the block | Duplicates belong to the checker |
-| F-11 | Comment text | Unchanged except trailing spaces | "Never reflowed" |
-| F-12 | Lines over 100 columns | Allowed where no break exists (a long literal, name or comment) | Not an error |
-| F-13 | Interpolations | Flat, with normal spacing | E0003 forbids a break |
+| F-11 | Comments | Text unchanged except trailing spaces. A trailing comment moves only past `,` or `;`; otherwise the line breaks after it, +2 | "Kept in place, never reflowed" |
+| F-12 | Lines over 100 columns | Allowed where no break exists (a long literal, name or comment, a range). Unions break before `|`, chains before `.`. Width counts scalar values | Not an error |
+| F-13 | Interpolations | Flat, with normal spacing; a forced break prints as a space, or nothing before `.` | E0003 forbids a break |
 | F-14 | Spec examples | Formatted with their manifest root. Not fixed points: 001 (a fragment, P-21), 008 and 010 (adjacent items with no blank line), 008, 011 and 012 (comments aligned by hand). Listed in `conformance/spec-examples/fmt-defects.json`, not `known-defects.json`, which means "does not parse" | DOC-SPEC 14 wins over the examples (W-2) |
 | F-15 | E0010 position and fix | First differing byte. One minimal safe edit | One diagnostic per file |
-| F-16 | Files with syntax errors | Not formatted, no E0010. `agl fmt` says to run `agl fix` | One root cause |
-| F-17 | Broken `fn` header | FnDecl and lambda: break before `->` first, `{` on its own line. FnSig, foreign fn and fn type: break inside `( )` only | P-1: a newline before `->` is legal only inside the header region (spec-reviewer probe) |
+| F-16 | Files with syntax errors | Not formatted, no E0010. `agl fmt` prints the diagnostics and exits 1 | One root cause |
+| F-17 | Broken `fn` header | FnDecl and lambda, measured through `{`: break before `->` first, `{` on its own line. FnSig, foreign fn and fn type: break inside `( )` only | P-1: a newline before `->` is legal only inside the header region (spec-reviewer probe) |
 | F-18 | `;` separator when broken | Ends the last positional line, with no `,` before it | P-6 accepts `,;`; this keeps one spelling |
 | F-19 | Trailing comment spacing | One space before `//`, no alignment | Spec 008, 011 and 012 align by hand at no consistent column |
 | F-20 | **Spec defect.** Trailing lambda | The last-argument lambda stays on the call line, and its body breaks | Spec 004 and 006 do this. DOC-SPEC 14's "otherwise one element per line" would break every argument. **For the user to rule on** |
@@ -194,10 +198,11 @@ A name or field in parens before `<` keeps them only when the parser's type reco
 | 011-fn-header-broken, 012-semicolon-params-broken, 013-sig-and-foreign-broken | accepts | F-17, F-18 |
 | 014-comments-between-items, 015-trailing-lambda | accepts | comment blocks, F-20 (including a long binary chain in the body and a labelled last argument) |
 | 016-width-100-exactly | accepts | exactly 100 columns, with non-ASCII scalars in a text literal |
-| 017-parens-kept | accepts | each kept form (F-9) |
+| 017-parens-kept | accepts | each kept form (F-9), including every paren that blocks a generic reading, and `(r.f)(a)` |
+| 018-interpolation-flat, 019-clauses-atom-body | accepts | F-13 (a lambda chain, a trailing lambda and a match inside interpolations), F-3 |
 | 101-indent-and-spacing | rejects | indent, spacing |
 | 102-unsorted-imports, 103-std-not-first, 104-import-comments | rejects | F-10, comments that travel, header comment, trailing import comment |
-| 105-blank-lines-between-items, 106-blank-lines-in-block | rejects | item separation, F-1 |
+| 105-blank-lines-between-items, 106-blank-lines-in-block | rejects | item separation, comment groups merging into one block, F-1 |
 | 107-list-too-long, 108-list-trailing-comma-flat, 109-width-101 | rejects | list rule both ways, boundary |
 | 110-one-line-body, 111-one-line-match, 112-long-sum, 113-long-binary, 114-long-fn-header | rejects | F-3, F-4, F-6, F-7, F-17 |
 | 115-redundant-parens | rejects | F-9, including `(if …) + 1`, `(match …).f()`, `(fn() { 1 })()`, `Result<T, (A | B)>` |
@@ -207,9 +212,14 @@ A name or field in parens before `<` keeps them only when the parser's type reco
 | 120-syntax-error-not-formatted | rejects (parse error only) | F-16 |
 | 121-chain-with-lambda, 122-comma-before-semicolon, 123-comment-alignment | rejects | F-5, F-18, F-19 |
 | 124-e0010-utf8, 125-e0010-overlap, 126-e0010-final-lf | rejects | F-15 edge cases: a differing byte inside a scalar, a shrinking run of blank lines, a missing final LF |
+| 127-trailing-comment-stays | rejects | F-11: a trailing comment never moves past `=`, `\|`, `=>`, `else` or an operand |
+| 128-long-union-and-chain | rejects | F-12, F-5: a long union, a long field chain, a long call chain with `?`, an unbroken range |
+| 129-long-atom-body | rejects | F-3, F-17: a long atom body breaks the body, not the header |
+| 130-paren-with-comment | rejects | F-11: a paren kept for a comment is broken |
+| 131-trailing-lambda-collapses, 132-trailing-comment-width | rejects | F-20, F-21 |
 | spec examples | fixed points, except those listed in `fmt-defects.json` | F-3, F-5, F-17, F-20, the layout table |
 
-Unit tests: measure at element ends of 99, 100 and 101 columns; the stress tests above.
+Unit tests: measure at element ends of 99, 100 and 101 columns; the stress tests above; the self-check rejecting mutated output (a dropped comment, a changed token, unparseable text, a changed literal) and accepting each normalisation; the paren rules. `crates/agl/tests/cli.rs` runs `agl fmt` and `agl check` as a process.
 
 ## Review
 
@@ -217,3 +227,29 @@ Unit tests: measure at element ends of 99, 100 and 101 columns; the stress tests
 - rust-reviewer (design round 2, 61ed5fd): fix-then-ship. 2 MAJOR fixed in this revision: `LineSuffix` placement in measure, the F-20 head group with `Reset`. 3 MINOR adopted: parser-derived chain kinds with prefix counts, public `Root`, grouping not caught by the cooked-value comparison (accepted under F-8).
 - spec-reviewer (design, 86402e8): fix-then-ship. 1 BLOCKER (parens kept around an if, match or lambda operand) and 7 MAJOR. All are addressed in this revision: F-9 (re-parse rule), F-17 (P-1 header forms), F-20 (spec defect), F-14 (adjacent items, manifest roots), F-8 (flagged for the user), and the missing cases. MINORs: F-2 wording, `noalloc` clauses, import comments. All fixed.
 - rust-reviewer (design, 86402e8): fix-then-ship. 7 MAJOR, all addressed: trivia pass, transparent chains with linear-size tests, `FmtError`, E0010 diff clamping with 3 cases, `fmt-defects.json`, self-check normalisation (cooked values, doc comments kept, comment multiset), measure accumulators and F-21. MINORs adopted: stable import sort, interpolation cases, prefix sweep, `apply_edits` in `diag.rs`, the F-16 message, module split.
+- spec-reviewer (code review, 052d02e): 3 BLOCKER, 3 MAJOR, 3 MINOR. rust-reviewer (code review, 052d02e): 3 MAJOR, 8 MINOR. All fixed in the fix pass below.
+
+### Code-review findings (fix pass)
+
+| ID | Finding | Fix | Case |
+| --- | --- | --- | --- |
+| S1 BLOCKER | `lt_after_name` missed shapes: `(-a) <`, `(!a) <`, `(x + a) <`, `x + (a) <`, `-(a) <`, `a < B, (C > (d, e))` gave Internal | General guard: every comparison `<` whose left operand would end in a name or field is run through the recogniser; one dropped paren is restored per generic reading, to a fixpoint | `fmt/017`, `fmt/115`, unit `kept_before_a_generic_reading` |
+| S2 BLOCKER | Every literal receiver kept its parens (INV-8) | None is needed: `1.f`, `1.5.floor()` and `800ms.times(2)` re-parse the same | `fmt/115` |
+| S3 BLOCKER | Exponent leading zeros and `\u{…}` escapes had two spellings | `1.5e3`, `\u{41}`, `\u{FF}`; the self-check compares the exponent as a number and text by its cooked value. `0x00FF`, `1.50` and escape versus character left for the user (F-8) | `fmt/116`, unit tests in `fmt::normalize` |
+| S4 MAJOR | Long unions and field chains stayed over 100 columns | Union: a break before each `\|`, +2. Chains: every `.name` is a segment for the fit rule; the lambda rule is unchanged. Ranges never break (F-12) | `fmt/128` |
+| S5 MAJOR | Trailing comments drifted past `\|`, `=`, `=>`, `else` | A trailing comment moves only past `,` or `;`; otherwise `CommentBreak` (newline, +2) | `fmt/127` |
+| S6 MAJOR | No rejecting cases for F-20, F-21 | Added | `fmt/131`, `fmt/132` |
+| S7 MINOR | A paren holding a comment was laid out as generic tokens | Broken: content +2, `)` on its own line | `fmt/130` |
+| S8 MINOR | F-10 header comments, scalar width, merged comment blocks, atom body after clauses not recorded | Recorded in F-3, F-10, F-11, F-12 | `fmt/019`, `fmt/104`, `fmt/016`, `fmt/105` |
+| S9 MINOR | `(r.f)(x)` became the method call `r.f(x)` | Kept (F-9) | `fmt/017` |
+| R1 MAJOR | A lambda chain or a match inside an interpolation broke the line (Internal) | Interpolation depth in the builder: hard lines print as `Line`, chain breaks as nothing, no trailing-lambda reset | `fmt/018` |
+| R2 MAJOR | `normalize.rs` untested | Unit tests: four kinds of mutated output rejected, each normalisation accepted | unit |
+| R3 MAJOR | CLI untested | `crates/agl/tests/cli.rs`: rewrite, canonical, syntax error, check E0010 and clean, no files | `cli.rs` |
+| R4 MINOR | Trailing-lambda test quadratic | Scans forward from the frames' positions, stopping at the first node | unit `many_lambda_arguments_format_in_linear_size` |
+| R5 MINOR | No mutation sweep | Five fixed mutations of every sweep source | `fmt_sweep::sweep_mutants` |
+| R6 MINOR | Stress test slow | 20,000 terms | unit |
+| R7 MINOR | A long atom body broke a header that fits | The `FnDecl` header group is measured through `{` | `fmt/129` |
+| R8 MINOR | `agl fmt` named the unbuilt `agl fix`; `check_file`'s unreachable `Syntax`; non-atomic write | Sentence dropped; `check_file` returns `Result<_, String>`; temp file and rename | `cli.rs` |
+| R9 MINOR | `Frame.a/b/c` | `header`, `arrow`, `clauses`, `pipe` | — |
+| R10 MINOR | Trivia filter duplicated | `normalize.rs` uses `significant` | — |
+| R11 MINOR | `first_diff` duplicated | `tests/common/mod.rs` | — |

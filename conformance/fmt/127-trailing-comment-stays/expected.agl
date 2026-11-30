@@ -1,0 +1,25 @@
+module comments
+
+type S = // c1
+  | A | B
+
+fn f(a: Int) -> Int {
+  let x = // c2
+    1
+  let y = match a {
+    _ => // c3
+      3,
+  }
+  let z = // c5
+    a + b
+  let w = g(
+    a, // c6
+    b,
+  )
+  if a {
+    1
+  } // c4
+    else {
+    2
+  }
+}

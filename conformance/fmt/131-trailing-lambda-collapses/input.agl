@@ -1,0 +1,11 @@
+module m
+
+fn f(a: Int) -> Int {
+  run(
+    a,
+    fn() {
+      let b = a + 1
+      b
+    },
+  )
+}

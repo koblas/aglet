@@ -16,8 +16,11 @@
 // reason: a test harness; a failed read should stop the test.
 #![allow(clippy::panic, clippy::expect_used)]
 
+mod common;
+
 use agl_syntax::fmt::{FmtError, format_parsed};
 use agl_syntax::{Parsed, Root, SourceFile, parse_file, parse_items, parse_root, parse_stmts};
+use common::first_diff;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -84,18 +87,6 @@ fn root(entry: &str) -> Root {
         "stmts" => Root::Stmts,
         other => panic!("unknown entry point {other:?}"),
     }
-}
-
-/// The first line where `a` and `b` differ, for failure messages.
-fn first_diff(a: &str, b: &str) -> String {
-    let (al, bl): (Vec<_>, Vec<_>) = (a.lines().collect(), b.lines().collect());
-    for i in 0..al.len().max(bl.len()) {
-        let (x, y) = (al.get(i), bl.get(i));
-        if x != y {
-            return format!("line {}: got {:?}, expected {:?}", i + 1, x, y);
-        }
-    }
-    "line endings differ".to_string()
 }
 
 #[test]
