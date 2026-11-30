@@ -1,0 +1,44 @@
+// Origin: Rust by Example, "enums" (match destructuring)
+//   https://doc.rust-lang.org/rust-by-example/flow_control/match/destructuring/destructure_enum.html
+// Intent: Destructure enum variants in `match` arms, binding the fields of each
+//   variant to names.
+// Adaptation: Variants with several fields declare labeled fields; in a pattern a
+//   bare field name binds a variable of that name (DOC-SPEC 2). `RGB` and friends are
+//   written in the `Upper` camel style (`Rgb`).
+
+module destructure_enum
+
+type Color =
+  | Red
+  | Blue
+  | Green
+  | Rgb(r: Int, g: Int, b: Int)
+  | Hsv(h: Int, s: Int, v: Int)
+  | Hsl(h: Int, s: Int, l: Int)
+  | Cmy(c: Int, m: Int, y: Int)
+  | Cmyk(c: Int, m: Int, y: Int, k: Int)
+
+fn describe(color: Color) -> Text {
+  match color {
+    Red => "The color is Red!",
+    Blue => "The color is Blue!",
+    Green => "The color is Green!",
+    Rgb(r, g, b) => "Red: {r}, green: {g}, and blue: {b}!",
+    Hsv(h, s, v) => "Hue: {h}, saturation: {s}, value: {v}!",
+    Hsl(h, s, l) => "Hue: {h}, saturation: {s}, lightness: {l}!",
+    Cmy(c, m, y) => "Cyan: {c}, magenta: {m}, yellow: {y}!",
+    Cmyk(c, m, y, k) => "Cyan: {c}, magenta: {m}, yellow: {y}, key (black): {k}!",
+  }
+}
+
+test describe {
+  expect describe(Rgb(r: 122, g: 17, b: 40)) == "Red: 122, green: 17, and blue: 40!"
+  expect describe(Blue) == "The color is Blue!"
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+  let color = Rgb(r: 122, g: 17, b: 40)
+  console.print("What color is it?")?
+  console.print(describe(color))
+}

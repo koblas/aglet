@@ -1,0 +1,57 @@
+// Origin: Rust by Example, "Testcase: map-reduce" (Threads)
+//   https://doc.rust-lang.org/rust-by-example/std_misc/threads/testcase_mapreduce.html
+// Intent: Split a block of digits into segments, sum each segment's digits on its own
+//   thread (map), then join the threads and add their results (reduce).
+// Adaptation: Tasks are second-class and cannot be stored in a list (E0440), so the
+//   fan-out is `task.each`, which returns results in input order (DOC-SPEC 11). A
+//   long computation checks for cancellation with `io.checkpoint()`. Text literals
+//   are one line, so the data is a list of lines. Digits come from `scalars()`.
+
+module mapreduce
+
+import std.task
+import std.text
+
+let lines: List<Text> = [
+  "86967897737416471853297327050364959",
+  "11861322575564723963297542624962850",
+  "70856234701860851907960690014725639",
+  "38397966707106094172783238747669219",
+  "52380795257888236525459303330302837",
+  "58495327135744041048897885734297812",
+  "69920216438980873548808413720956532",
+  "16278424637452589860345374828574668",
+]
+
+fn digit_sum(segment: Text) -> Int {
+  segment.scalars().fold(0, fn(sum, c) { sum + c - 48 })
+}
+
+test digit_sum {
+  expect digit_sum("123") == 6
+  expect digit_sum("") == 0
+}
+
+fn work(io: Io, segment: Text) -> Result<Int, Cancelled> {
+  io.checkpoint()?
+  Ok(digit_sum(segment))
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+  let data = text.join(lines, separator: " ")
+  let segments = data.split(" ")
+  for (i, segment) in segments.enumerate() {
+    console.print("data segment {i} is \"{segment}\"")?
+  }
+
+  let results = task.each(io, segments, fn(t, segment) { work(t, segment) }, limit: 8)
+
+  var final_result = 0
+  for (i, outcome) in results.enumerate() {
+    let partial = outcome?
+    console.print("processed segment {i}, result={partial}")?
+    final_result = final_result + partial
+  }
+  console.print("Final sum result: {final_result}")
+}

@@ -1,0 +1,68 @@
+// Origin: Rust by Example, "Iterators" (Traits)
+//   https://doc.rust-lang.org/rust-by-example/trait/iter.html
+// Intent: Implementing `Iterator::next` for a Fibonacci struct; stepping a range by
+//   hand with `next`; walking iterators with `for`; and the `take` and `skip`
+//   adapters on an infinite iterator.
+// Adaptation: There is no iterator interface (DOC-SPEC 7). The struct offers a `seq`
+//   method built with `Seq.unfold`; stepping by hand is `split_first`, which yields the
+//   head and the rest. `take` is a reserved word, so the adapter is `limit`.
+
+module iterators
+
+import std.text
+
+type Fibonacci = { curr: Int, next: Int }
+
+impl Fibonacci {
+  fn seq(self) -> Seq<Int> {
+    Seq.unfold(self, fn(f) { Some((f.curr, Fibonacci(curr: f.next, next: f.curr + f.next))) })
+  }
+}
+
+fn fibonacci() -> Fibonacci {
+  Fibonacci(curr: 0, next: 1)
+}
+
+test fibonacci {
+  expect fibonacci().seq().limit(4).to_list() == [0, 1, 1, 2]
+  expect fibonacci().seq().skip(4).limit(4).to_list() == [3, 5, 8, 13]
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+
+  console.print("Four consecutive `next` calls on 0..3")?
+  var rest = Seq.range(from: 0, to: 3)
+  for _ in 0..4 {
+    match rest.split_first() {
+      Some((item, tail)) => {
+        console.print("> Some({item})")?
+        rest = tail
+      },
+      None => console.print("> None")?,
+    }
+  }
+
+  console.print("Iterate through 0..3 using `for`")?
+  for i in 0..3 {
+    console.print("> {i}")?
+  }
+
+  console.print("The first four terms of the Fibonacci sequence are: ")?
+  for i in fibonacci().seq().limit(4) {
+    console.print("> {i}")?
+  }
+
+  console.print("The next four terms of the Fibonacci sequence are: ")?
+  for i in fibonacci().seq().skip(4).limit(4) {
+    console.print("> {i}")?
+  }
+
+  let array = [1, 3, 3, 7]
+  let shown = text.join(array.map(fn(n) { "{n}" }), separator: ", ")
+  console.print("Iterate the following array [{shown}]")?
+  for i in array {
+    console.print("> {i}")?
+  }
+  Ok(())
+}

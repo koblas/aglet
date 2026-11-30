@@ -1,0 +1,30 @@
+// Origin: Go by Example, "Timeouts"
+//   https://gobyexample.com/timeouts
+// Intent: Bound how long to wait for a result: a 2-second task under a 1-second
+//   timeout times out; under a 3-second timeout it delivers.
+// Adaptation: There is no `select` or `time.After`. `io.within(limit, body)` runs the
+//   body under a deadline and yields `Finished(value)` or `TimedOut` (DOC-SPEC 11).
+//   Cancellation is cooperative, so the sleeping body returns `Err(Cancelled)` at the
+//   deadline.
+
+module timeouts
+
+fn slow(io: Io, reply: Text) -> Result<Text, Cancelled> {
+  io.clock.sleep(2s)?
+  Ok(reply)
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+
+  match io.within(1s, fn(inner) { slow(inner, "result 1") }) {
+    Finished(reply) => console.print(reply?)?,
+    TimedOut => console.print("timeout 1")?,
+  }
+
+  match io.within(3s, fn(inner) { slow(inner, "result 2") }) {
+    Finished(reply) => console.print(reply?)?,
+    TimedOut => console.print("timeout 2")?,
+  }
+  Ok(())
+}

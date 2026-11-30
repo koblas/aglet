@@ -1,0 +1,49 @@
+// Origin: Rust by Example, "HashMap" (Std library types)
+//   https://doc.rust-lang.org/rust-by-example/std/hash.html
+// Intent: A key-value store: insert, look up (an Option), overwrite, remove, and
+//   iterate over every entry; matching on text values.
+// Adaptation: `Map<K, V>` is ordered by key, so iteration order is fixed (Rust's
+//   HashMap order is unspecified). Text literals are one line only, so the multi-line
+//   replies are joined into single lines. Text literals are legal patterns.
+
+module hashmap
+
+fn call(number: Text) -> Text {
+  match number {
+    "798-1364" => "We're sorry, the call cannot be completed as dialed. Please hang up and try again.",
+    "645-7689" => "Hello, this is Mr. Awesome's Pizza. My name is Fred. What can I get for you today?",
+    _ => "Hi! Who is this again?",
+  }
+}
+
+test call {
+  expect call("000-0000") == "Hi! Who is this again?"
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+  var contacts: Map<Text, Text> = Map.from([])
+  contacts.insert("Daniel", "798-1364")
+  contacts.insert("Ashley", "645-7689")
+  contacts.insert("Katie", "435-8291")
+  contacts.insert("Robert", "956-1745")
+
+  match contacts.get("Daniel") {
+    Some(number) => console.print("Calling Daniel: {call(number)}")?,
+    None => console.print("Don't have Daniel's number.")?,
+  }
+
+  contacts.insert("Daniel", "164-6743")
+
+  match contacts.get("Ashley") {
+    Some(number) => console.print("Calling Ashley: {call(number)}")?,
+    None => console.print("Don't have Ashley's number.")?,
+  }
+
+  let _ = contacts.remove("Ashley")
+
+  for (contact, number) in contacts {
+    console.print("Calling {contact}: {call(number)}")?
+  }
+  Ok(())
+}

@@ -1,0 +1,41 @@
+// Origin: Go by Example, "Mutexes"
+//   https://gobyexample.com/mutexes
+// Intent: Safely share mutable state between goroutines: a map of counters guarded by
+//   a mutex, incremented concurrently by three goroutines.
+// Adaptation: Shared mutable state is a `Locked<T>` cell (DOC-SPEC 11). `with` runs a
+//   body with exclusive access; the body gets no capability, so it cannot block or
+//   take a second lock. A trap inside it poisons the cell.
+
+module mutexes
+
+import std.task
+import std.text
+
+fn bump(io: Io, counters: task.Locked<Map<Text, Int>>; name: Text, times: Natural)
+  -> Result<(), task.Poisoned | Cancelled>
+{
+  for _ in 0..times {
+    counters.with(io, fn(mut state) {
+      let current = state.get(name).or(0)
+      state.insert(name, current + 1)
+    })?
+  }
+  Ok(())
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), task.Poisoned | Cancelled> {
+  let counters = task.locked(io, Map.from([("a", 0), ("b", 0)]))
+  io.group(fn(g) {
+    let first = g.spawn(fn(t) { bump(t, counters, name: "a", times: 10000) })
+    let second = g.spawn(fn(t) { bump(t, counters, name: "a", times: 10000) })
+    let third = g.spawn(fn(t) { bump(t, counters, name: "b", times: 10000) })
+    first.join()?
+    second.join()?
+    third.join()
+  })?
+  let totals = counters.read(io)?
+  let parts = totals.entries().map(fn((k, v)) { "{k}:{v}" })
+  let inner = text.join(parts, separator: " ")
+  io.console.print("map[{inner}]")?
+  Ok(())
+}

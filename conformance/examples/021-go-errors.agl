@@ -1,0 +1,71 @@
+// Origin: Go by Example, "Errors"
+//   https://gobyexample.com/errors
+// Intent: Errors are ordinary return values: a function returns a result or an error,
+//   the caller checks it; sentinel errors are compared by identity; wrapped errors
+//   are unwrapped with errors.Is.
+// Adaptation: A fallible function returns `Result<T, E>`. Sentinel errors become the
+//   variants of a closed sum, so errors.Is is a `match` on the variant. Wrapping is
+//   modelled by an outer error type that carries the inner one.
+
+module errors
+
+type ArgError = | CantWork(arg: Int)
+
+impl Show for ArgError {
+  fn show(self) -> Text {
+    match self {
+      CantWork(arg) => "can't work with {arg}",
+    }
+  }
+}
+
+fn f(arg: Int) -> Result<Int, ArgError> {
+  if arg == 42 {
+    Err(CantWork(arg))
+  } else {
+    Ok(arg + 3)
+  }
+}
+
+test f {
+  expect f(7) == Ok(10)
+  expect f(42) == Err(CantWork(42))
+}
+
+type TeaError = | OutOfTea | NoPower
+
+type MakeError = | Making(cause: TeaError)
+
+fn make_tea(arg: Int) -> Result<(), MakeError> {
+  if arg == 2 {
+    Err(Making(OutOfTea))
+  } else if arg == 4 {
+    Err(Making(NoPower))
+  } else {
+    Ok(())
+  }
+}
+
+test make_tea {
+  expect make_tea(0) == Ok(())
+  expect make_tea(4) == Err(Making(NoPower))
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+  for i in [7, 42] {
+    match f(i) {
+      Ok(r) => console.print("f worked: {r}")?,
+      Err(e) => console.print("f failed: {e}")?,
+    }
+  }
+
+  for i in 0..5 {
+    match make_tea(i) {
+      Ok(_) => console.print("Tea is ready!")?,
+      Err(Making(OutOfTea)) => console.print("We should buy new tea!")?,
+      Err(Making(NoPower)) => console.print("Now it is dark.")?,
+    }
+  }
+  Ok(())
+}

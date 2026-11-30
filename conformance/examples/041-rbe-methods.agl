@@ -1,0 +1,64 @@
+// Origin: Rust by Example, "Associated functions & Methods" (Functions)
+//   https://doc.rust-lang.org/rust-by-example/fn/methods.html
+// Intent: Associated functions (constructors called on the type) versus methods
+//   (called on a value), with receivers that read (`&self`), mutate (`&mut self`) and
+//   consume (`self`).
+// Adaptation: An associated function is an `impl` member without `self`, called as
+//   `Point.origin()`. `new` is reserved, so the constructor is `at`; its two `Float`
+//   parameters cannot both be positional (E0310). `&mut self` becomes `mut self` on a
+//   `var`. A consuming `take self` exists only for resource types, so Rust's
+//   `Pair::destroy` is not ported.
+
+module methods
+
+type Point = { x: Float, y: Float }
+
+impl Point {
+  fn origin() -> Point {
+    Point(x: 0.0, y: 0.0)
+  }
+
+  fn at(x: Float; y: Float) -> Point {
+    Point(x: x, y: y)
+  }
+}
+
+type Rectangle = { p1: Point, p2: Point }
+
+impl Rectangle {
+  fn area(self) -> Float {
+    let Point(x: x1, y: y1) = self.p1
+    let Point(x: x2, y: y2) = self.p2
+    ((x1 - x2) * (y1 - y2)).abs()
+  }
+
+  fn perimeter(self) -> Float {
+    let Point(x: x1, y: y1) = self.p1
+    let Point(x: x2, y: y2) = self.p2
+    2.0 * ((x1 - x2).abs() + (y1 - y2).abs())
+  }
+
+  fn translate(mut self; x: Float, y: Float) {
+    self.p1.x = self.p1.x + x
+    self.p2.x = self.p2.x + x
+    self.p1.y = self.p1.y + y
+    self.p2.y = self.p2.y + y
+  }
+}
+
+test "rectangle methods" {
+  let r = Rectangle(p1: Point.origin(), p2: Point.at(3.0, y: 4.0))
+  expect r.area() == 12.0
+  expect r.perimeter() == 14.0
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+  let rectangle = Rectangle(p1: Point.origin(), p2: Point.at(3.0, y: 4.0))
+  console.print("Rectangle perimeter: {rectangle.perimeter()}")?
+  console.print("Rectangle area: {rectangle.area()}")?
+
+  var square = Rectangle(p1: Point.origin(), p2: Point.at(1.0, y: 1.0))
+  square.translate(x: 1.0, y: 1.0)
+  console.print("Square moved to ({square.p1.x}, {square.p1.y})")
+}

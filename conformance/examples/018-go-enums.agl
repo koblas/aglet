@@ -1,0 +1,45 @@
+// Origin: Go by Example, "Enums"
+//   https://gobyexample.com/enums
+// Intent: An enumerated type with a fixed set of values, a String method for
+//   printing, and a state-transition function over it.
+// Adaptation: Go builds enums from `iota` constants; AGL has closed sum types, and
+//   `match` must cover every variant (E0107), so the "unknown state" panic in the
+//   original cannot arise.
+
+module enums
+
+type ServerState = | Idle | Connected | Error | Retrying
+
+impl Show for ServerState {
+  fn show(self) -> Text {
+    match self {
+      Idle => "idle",
+      Connected => "connected",
+      Error => "error",
+      Retrying => "retrying",
+    }
+  }
+}
+
+fn transition(state: ServerState) -> ServerState {
+  match state {
+    Idle => Connected,
+    Connected => Idle,
+    Retrying => Idle,
+    Error => Error,
+  }
+}
+
+test transition {
+  expect transition(Idle) == Connected
+  expect transition(transition(Idle)) == Idle
+  expect transition(Error) == Error
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+  let ns = transition(Idle)
+  console.print("{ns}")?
+  let ns2 = transition(ns)
+  console.print("{ns2}")
+}

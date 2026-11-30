@@ -1,0 +1,36 @@
+// Origin: Rust by Example, "while" (Flow of Control)
+//   https://doc.rust-lang.org/rust-by-example/flow_control/while.html
+// Intent: A `while` loop driven by a mutable counter, used for FizzBuzz from 1 to 100.
+// Adaptation: Same shape. The choice of word is pulled into a pure function so a test
+//   can pin it.
+
+module while_example
+
+fn fizzbuzz(n: Int) -> Text {
+  if n % 15 == 0 {
+    "fizzbuzz"
+  } else if n % 3 == 0 {
+    "fizz"
+  } else if n % 5 == 0 {
+    "buzz"
+  } else {
+    "{n}"
+  }
+}
+
+test fizzbuzz {
+  expect fizzbuzz(3) == "fizz"
+  expect fizzbuzz(10) == "buzz"
+  expect fizzbuzz(30) == "fizzbuzz"
+  expect fizzbuzz(7) == "7"
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+  var n = 1
+  while n < 101 {
+    console.print(fizzbuzz(n))?
+    n = n + 1
+  }
+  Ok(())
+}

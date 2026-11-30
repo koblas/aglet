@@ -1,0 +1,66 @@
+// Origin: Rust by Example, "Structures" (Custom Types)
+//   https://doc.rust-lang.org/rust-by-example/custom_types/structs.html
+// Intent: The kinds of struct (named-field, tuple, unit), nesting one struct in
+//   another, struct update syntax, and destructuring a struct with `let`. The
+//   activity asks for `rect_area` and a `square` constructor.
+// Adaptation: AGL has records only. A tuple struct becomes a record with named
+//   fields; a unit struct becomes a one-variant sum (`| Unit`). There is no update
+//   syntax, so the new point is built in full. `let Point(x: left, y: top) = point`
+//   destructures a record.
+
+module structs
+
+import std.text
+
+type Person = { name: Text, age: Int }
+
+type Unit = | Unit
+
+type Pair = { integer: Int, decimal: Float }
+
+type Point = { x: Float, y: Float }
+
+type Rectangle = { top_left: Point, bottom_right: Point }
+
+fn rect_area(rect: Rectangle) -> Float {
+  let Rectangle(top_left: Point(x: x1, y: y1), bottom_right: Point(x: x2, y: y2)) = rect
+  ((x2 - x1) * (y1 - y2)).abs()
+}
+
+test rect_area {
+  let r = Rectangle(top_left: Point(x: 0.0, y: 2.0), bottom_right: Point(x: 3.0, y: 0.0))
+  expect rect_area(r) == 6.0
+}
+
+fn square(corner: Point; side: Float) -> Rectangle {
+  Rectangle(top_left: corner, bottom_right: Point(x: corner.x + side, y: corner.y - side))
+}
+
+test square {
+  expect rect_area(square(Point(x: 1.0, y: 1.0), side: 2.0)) == 4.0
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+  let peter = Person(name: "Peter", age: 27)
+  console.print(text.debug(peter))?
+
+  let point = Point(x: 5.2, y: 0.4)
+  let another_point = Point(x: 10.3, y: 0.2)
+  console.print("point coordinates: ({point.x}, {point.y})")?
+
+  let bottom_right = Point(x: 10.3, y: another_point.y)
+  console.print("second point: ({bottom_right.x}, {bottom_right.y})")?
+
+  let Point(x: left_edge, y: top_edge) = point
+  let rectangle = Rectangle(top_left: Point(x: left_edge, y: top_edge), bottom_right: bottom_right)
+  console.print("area: {rect_area(rectangle)}")?
+
+  let unit = Unit
+  console.print(text.debug(unit))?
+
+  let pair = Pair(integer: 1, decimal: 0.1)
+  console.print("pair contains {pair.integer} and {pair.decimal}")?
+  let Pair(integer: integer, decimal: decimal) = pair
+  console.print("pair contains {integer} and {decimal}")
+}

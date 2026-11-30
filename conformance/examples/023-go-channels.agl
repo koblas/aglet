@@ -1,0 +1,27 @@
+// Origin: Go by Example, "Channels"
+//   https://gobyexample.com/channels
+// Intent: Channels connect concurrent goroutines: one goroutine sends "ping" and the
+//   main goroutine receives it; the send and receive block until both sides are ready.
+// Adaptation: Concurrency is structured (DOC-SPEC 11): a task is spawned inside a
+//   group and joined. Channels are bounded with capacity at least 1, so Go's
+//   unbuffered channel becomes capacity 1. `recv` returns `None` once the channel is
+//   closed and drained.
+
+module channels
+
+import std.task
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), task.Closed | Cancelled> {
+  let (messages, inbox) = task.channel<Text>(io, capacity: 1)
+  let received = io.group(fn(g) -> Result<Option<Text>, task.Closed | Cancelled> {
+    let pinger = g.spawn(fn(t) { messages.send(t, "ping") })
+    let message = inbox.recv(g.io)?
+    pinger.join()?
+    Ok(message)
+  })?
+  match received {
+    Some(msg) => io.console.print(msg)?,
+    None => io.console.print("channel closed")?,
+  }
+  Ok(())
+}

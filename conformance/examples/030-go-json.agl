@@ -1,0 +1,52 @@
+// Origin: Go by Example, "JSON"
+//   https://gobyexample.com/json
+// Intent: Encode built-in values, collections and structs to JSON; decode JSON into a
+//   generic value and into a typed struct.
+// Adaptation: `json.encode` and `json.decode<T>` work on any `Data` type through a
+//   fixed mapping (DOC-SPEC 13): a record is an object keyed by its field names, so
+//   Go's struct tags are not needed. Untyped decoding returns a `json.Value` sum read
+//   with `match`. Braces in text literals are escaped as `\{` and `\}`.
+
+module json_example
+
+import std.json
+
+type Response = { page: Int, fruits: List<Text> }
+
+test "records round-trip" {
+  let original = Response(page: 1, fruits: ["apple", "peach"])
+  expect json.decode<Response>(json.encode(original)) == Ok(original)
+}
+
+fn first_number(fields: Map<Text, json.Value>) -> Text {
+  match fields.get("num") {
+    Some(json.Number(n)) => "{n}",
+    _ => "no number",
+  }
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+  console.print(json.encode(true))?
+  console.print(json.encode(1))?
+  console.print(json.encode(2.34))?
+  console.print(json.encode("gopher"))?
+  console.print(json.encode(["apple", "peach", "pear"]))?
+  console.print(json.encode(Map.from([("apple", 5), ("lettuce", 7)])))?
+  console.print(json.encode(Response(page: 1, fruits: ["apple", "peach", "pear"])))?
+
+  match json.parse("\{\"num\":6.13,\"strs\":[\"a\",\"b\"]\}") {
+    Ok(json.Object(fields)) => console.print(first_number(fields))?,
+    Ok(_) => console.print("not an object")?,
+    Err(e) => console.print("parse error: {e.message}")?,
+  }
+
+  match json.decode<Response>("\{\"page\": 1, \"fruits\": [\"apple\", \"peach\"]\}") {
+    Ok(res) => {
+      console.print("{res.page}")?
+      console.print(res.fruits.first().or("none"))?
+    },
+    Err(e) => console.print("decode error: {e.message}")?,
+  }
+  Ok(())
+}

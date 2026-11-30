@@ -1,0 +1,1105 @@
+{
+  "001-go-hello-world": {
+    "source": "go-by-example",
+    "title": "Hello World",
+    "url": "https://gobyexample.com/hello-world",
+    "features": [
+      "io"
+    ],
+    "exit": 0,
+    "stdout": [
+      "hello world"
+    ]
+  },
+  "002-go-values": {
+    "source": "go-by-example",
+    "title": "Values",
+    "url": "https://gobyexample.com/values",
+    "features": [
+      "literals",
+      "operators",
+      "text"
+    ],
+    "exit": 0,
+    "stdout": [
+      "golang",
+      "1+1 = 2",
+      "7.0/3.0 = 2.3333333333333335",
+      "false",
+      "true",
+      "false"
+    ],
+    "provisional": [
+      "float-show"
+    ]
+  },
+  "003-go-variables": {
+    "source": "go-by-example",
+    "title": "Variables",
+    "url": "https://gobyexample.com/variables",
+    "features": [
+      "let",
+      "var",
+      "tuple-pattern",
+      "assignment"
+    ],
+    "exit": 0,
+    "stdout": [
+      "initial",
+      "1 2",
+      "true",
+      "0",
+      "apple",
+      "count 1"
+    ]
+  },
+  "004-go-constants": {
+    "source": "go-by-example",
+    "title": "Constants",
+    "url": "https://gobyexample.com/constants",
+    "features": [
+      "const",
+      "float",
+      "option"
+    ],
+    "exit": 0,
+    "stdout": [
+      "constant",
+      "600000000000"
+    ]
+  },
+  "005-go-for": {
+    "source": "go-by-example",
+    "title": "For",
+    "url": "https://gobyexample.com/for",
+    "features": [
+      "while",
+      "for-range",
+      "break",
+      "continue"
+    ],
+    "exit": 0,
+    "stdout": [
+      "1",
+      "2",
+      "3",
+      "0",
+      "1",
+      "2",
+      "range 0",
+      "range 1",
+      "range 2",
+      "loop",
+      "1",
+      "3",
+      "5"
+    ]
+  },
+  "006-go-if-else": {
+    "source": "go-by-example",
+    "title": "If/Else",
+    "url": "https://gobyexample.com/if-else",
+    "features": [
+      "if-else",
+      "if-expression"
+    ],
+    "exit": 0,
+    "stdout": [
+      "7 is odd",
+      "8 is divisible by 4",
+      "either 8 or 7 are even",
+      "9 has 1 digit"
+    ]
+  },
+  "007-go-switch": {
+    "source": "go-by-example",
+    "title": "Switch",
+    "url": "https://gobyexample.com/switch",
+    "features": [
+      "match",
+      "sum",
+      "int-range-pattern",
+      "wildcard"
+    ],
+    "exit": 0,
+    "stdout": [
+      "Write 2 as two",
+      "It's a weekday",
+      "It's after noon",
+      "I'm a bool",
+      "I'm an int",
+      "Don't know type of hey"
+    ]
+  },
+  "008-go-slices": {
+    "source": "go-by-example",
+    "title": "Slices",
+    "url": "https://gobyexample.com/slices",
+    "features": [
+      "list",
+      "option",
+      "value-semantics",
+      "nested-generics"
+    ],
+    "exit": 0,
+    "stdout": [
+      "uninit: [] true",
+      "set: [a b c]",
+      "get: c",
+      "len: 3",
+      "apd: [a b c d e f]",
+      "cpy: [a b c d e f] vs [a b c d e f g]",
+      "sl1: [c d e]",
+      "sl2: [a b c d e]",
+      "sl3: [c d e f]",
+      "dcl: [g h i]",
+      "t == t2",
+      "2d: [[0] [1 2] [2 3 4]]"
+    ]
+  },
+  "009-go-maps": {
+    "source": "go-by-example",
+    "title": "Maps",
+    "url": "https://gobyexample.com/maps",
+    "features": [
+      "map",
+      "option",
+      "structural-equality",
+      "lambda-tuple-param"
+    ],
+    "exit": 0,
+    "stdout": [
+      "map: map[k1:7 k2:13]",
+      "v1: 7",
+      "v3: 0",
+      "len: 2",
+      "map: map[k1:7]",
+      "map: map[]",
+      "prs: false",
+      "map: map[bar:2 foo:1]",
+      "n == n2"
+    ]
+  },
+  "010-go-functions": {
+    "source": "go-by-example",
+    "title": "Functions",
+    "url": "https://gobyexample.com/functions",
+    "features": [
+      "fn",
+      "labeled-params",
+      "test-fn"
+    ],
+    "exit": 0,
+    "stdout": [
+      "1+2 = 3",
+      "1+2+3 = 6"
+    ]
+  },
+  "011-go-multiple-return-values": {
+    "source": "go-by-example",
+    "title": "Multiple Return Values",
+    "url": "https://gobyexample.com/multiple-return-values",
+    "features": [
+      "tuple",
+      "tuple-pattern"
+    ],
+    "exit": 0,
+    "stdout": [
+      "3",
+      "7",
+      "7"
+    ]
+  },
+  "012-go-variadic-functions": {
+    "source": "go-by-example",
+    "title": "Variadic Functions",
+    "url": "https://gobyexample.com/variadic-functions",
+    "features": [
+      "list",
+      "fold",
+      "capability-param"
+    ],
+    "exit": 0,
+    "stdout": [
+      "[1 2] 3",
+      "[1 2 3] 6",
+      "[1 2 3 4] 10"
+    ]
+  },
+  "013-go-closures": {
+    "source": "go-by-example",
+    "title": "Closures",
+    "url": "https://gobyexample.com/closures",
+    "features": [
+      "lambda",
+      "fn-type",
+      "seq-unfold",
+      "capture"
+    ],
+    "exit": 0,
+    "stdout": [
+      "1",
+      "2",
+      "3",
+      "1",
+      "adder: 42"
+    ]
+  },
+  "014-go-recursion": {
+    "source": "go-by-example",
+    "title": "Recursion",
+    "url": "https://gobyexample.com/recursion",
+    "features": [
+      "recursion"
+    ],
+    "exit": 0,
+    "stdout": [
+      "5040",
+      "13"
+    ]
+  },
+  "015-go-structs": {
+    "source": "go-by-example",
+    "title": "Structs",
+    "url": "https://gobyexample.com/structs",
+    "features": [
+      "record",
+      "show",
+      "field-assignment",
+      "text-escapes"
+    ],
+    "exit": 0,
+    "stdout": [
+      "{Bob 20}",
+      "{Alice 30}",
+      "{Fred 0}",
+      "{Ann 40}",
+      "{Jon 42}",
+      "Sean",
+      "50",
+      "51",
+      "{Rex true}"
+    ]
+  },
+  "016-go-methods": {
+    "source": "go-by-example",
+    "title": "Methods",
+    "url": "https://gobyexample.com/methods",
+    "features": [
+      "impl",
+      "mut-self",
+      "value-semantics"
+    ],
+    "exit": 0,
+    "stdout": [
+      "area:  50",
+      "perim: 30",
+      "area:  50",
+      "perim: 30",
+      "scaled area: 200, original area: 50"
+    ]
+  },
+  "017-go-interfaces": {
+    "source": "go-by-example",
+    "title": "Interfaces",
+    "url": "https://gobyexample.com/interfaces",
+    "features": [
+      "interface",
+      "generic-bound",
+      "sum",
+      "float",
+      "const"
+    ],
+    "exit": 0,
+    "stdout": [
+      "{3.0 4.0}",
+      "12.0",
+      "14.0",
+      "{5.0}",
+      "78.53981633974483",
+      "31.41592653589793",
+      "circle with radius 5.0"
+    ],
+    "provisional": [
+      "float-show"
+    ]
+  },
+  "018-go-enums": {
+    "source": "go-by-example",
+    "title": "Enums",
+    "url": "https://gobyexample.com/enums",
+    "features": [
+      "sum",
+      "show",
+      "match"
+    ],
+    "exit": 0,
+    "stdout": [
+      "connected",
+      "idle"
+    ]
+  },
+  "019-go-generics": {
+    "source": "go-by-example",
+    "title": "Generics",
+    "url": "https://gobyexample.com/generics",
+    "features": [
+      "generic-fn",
+      "data-bound",
+      "generic-type",
+      "impl-generic"
+    ],
+    "exit": 0,
+    "stdout": [
+      "index of zoo: 2",
+      "list: [10 13 23]"
+    ]
+  },
+  "020-go-range-over-iterators": {
+    "source": "go-by-example",
+    "title": "Range over Iterators",
+    "url": "https://gobyexample.com/range-over-iterators",
+    "features": [
+      "seq",
+      "seq-unfold",
+      "keep-while",
+      "for-seq"
+    ],
+    "exit": 0,
+    "stdout": [
+      "10",
+      "13",
+      "23",
+      "all: [10 13 23]",
+      "part: go",
+      "part: by",
+      "part: example",
+      "0",
+      "1",
+      "1",
+      "2",
+      "3",
+      "5",
+      "8"
+    ]
+  },
+  "021-go-errors": {
+    "source": "go-by-example",
+    "title": "Errors",
+    "url": "https://gobyexample.com/errors",
+    "features": [
+      "result",
+      "error-sum",
+      "nested-pattern"
+    ],
+    "exit": 0,
+    "stdout": [
+      "f worked: 10",
+      "f failed: can't work with 42",
+      "Tea is ready!",
+      "Tea is ready!",
+      "We should buy new tea!",
+      "Tea is ready!",
+      "Now it is dark."
+    ]
+  },
+  "022-go-custom-errors": {
+    "source": "go-by-example",
+    "title": "Custom Errors",
+    "url": "https://gobyexample.com/custom-errors",
+    "features": [
+      "error-union",
+      "is-pattern",
+      "record"
+    ],
+    "exit": 0,
+    "stdout": [
+      "42",
+      "can't work with it"
+    ]
+  },
+  "023-go-channels": {
+    "source": "go-by-example",
+    "title": "Channels",
+    "url": "https://gobyexample.com/channels",
+    "features": [
+      "task-group",
+      "spawn",
+      "join",
+      "channel"
+    ],
+    "exit": 0,
+    "stdout": [
+      "ping"
+    ],
+    "provisional": [
+      "simulated-main"
+    ]
+  },
+  "024-go-closing-channels": {
+    "source": "go-by-example",
+    "title": "Closing Channels",
+    "url": "https://gobyexample.com/closing-channels",
+    "features": [
+      "channel",
+      "close",
+      "while-let",
+      "task-group"
+    ],
+    "exit": 0,
+    "stdout": [
+      "sent job 1",
+      "sent job 2",
+      "sent job 3",
+      "sent all jobs",
+      "received job 1",
+      "received job 2",
+      "received job 3",
+      "received all jobs",
+      "received more jobs: false"
+    ],
+    "provisional": [
+      "simulated-main"
+    ]
+  },
+  "025-go-worker-pools": {
+    "source": "go-by-example",
+    "title": "Worker Pools",
+    "url": "https://gobyexample.com/worker-pools",
+    "features": [
+      "task-each",
+      "clock",
+      "duration",
+      "simulated-time"
+    ],
+    "exit": 0,
+    "stdout": [
+      "job 1 -> 2",
+      "job 2 -> 4",
+      "job 3 -> 6",
+      "job 4 -> 8",
+      "job 5 -> 10",
+      "elapsed ms: 2000"
+    ],
+    "provisional": [
+      "simulated-main"
+    ]
+  },
+  "026-go-timeouts": {
+    "source": "go-by-example",
+    "title": "Timeouts",
+    "url": "https://gobyexample.com/timeouts",
+    "features": [
+      "within",
+      "timed",
+      "duration",
+      "cancellation"
+    ],
+    "exit": 0,
+    "stdout": [
+      "timeout 1",
+      "result 2"
+    ],
+    "provisional": [
+      "simulated-main"
+    ]
+  },
+  "027-go-mutexes": {
+    "source": "go-by-example",
+    "title": "Mutexes",
+    "url": "https://gobyexample.com/mutexes",
+    "features": [
+      "locked",
+      "task-group",
+      "error-union"
+    ],
+    "exit": 0,
+    "stdout": [
+      "map[a:20000 b:10000]"
+    ],
+    "provisional": [
+      "simulated-main"
+    ]
+  },
+  "028-go-sorting-by-functions": {
+    "source": "go-by-example",
+    "title": "Sorting by Functions",
+    "url": "https://gobyexample.com/sorting-by-functions",
+    "features": [
+      "sort-by",
+      "lambda"
+    ],
+    "exit": 0,
+    "stdout": [
+      "[kiwi peach banana]",
+      "[{TJ 25} {Jax 37} {Alex 72}]"
+    ]
+  },
+  "029-go-string-functions": {
+    "source": "go-by-example",
+    "title": "String Functions",
+    "url": "https://gobyexample.com/string-functions",
+    "features": [
+      "text-methods",
+      "std-text",
+      "seq-repeat"
+    ],
+    "exit": 0,
+    "stdout": [
+      "Contains:   true",
+      "Count:      2",
+      "HasPrefix:  true",
+      "HasSuffix:  true",
+      "Index:      1",
+      "Join:       a-b",
+      "Repeat:     aaaaa",
+      "Replace:    f00",
+      "Split:      [a b c d e]",
+      "ToLower:    test",
+      "ToUpper:    TEST"
+    ],
+    "provisional": [
+      "text-split-replace"
+    ]
+  },
+  "030-go-json": {
+    "source": "go-by-example",
+    "title": "JSON",
+    "url": "https://gobyexample.com/json",
+    "features": [
+      "std-json",
+      "generic-call",
+      "qualified-variant-pattern",
+      "text-escapes"
+    ],
+    "exit": 0,
+    "stdout": [
+      "true",
+      "1",
+      "2.34",
+      "\"gopher\"",
+      "[\"apple\",\"peach\",\"pear\"]",
+      "{\"apple\":5,\"lettuce\":7}",
+      "{\"page\":1,\"fruits\":[\"apple\",\"peach\",\"pear\"]}",
+      "6.13",
+      "1",
+      "apple"
+    ],
+    "provisional": [
+      "float-show",
+      "json-layout"
+    ]
+  },
+  "031-rbe-print-display": {
+    "source": "rust-by-example",
+    "title": "Display",
+    "url": "https://doc.rust-lang.org/rust-by-example/hello/print/print_display.html",
+    "features": [
+      "show",
+      "text-debug"
+    ],
+    "exit": 0,
+    "stdout": [
+      "Compare structures:",
+      "Display: (0, 14)",
+      "Debug: MinMax(low: 0, high: 14)",
+      "The big range is (-300, 300) and the small is (-3, 3)",
+      "Compare points:",
+      "Display: x: 3.3, y: 7.2",
+      "Debug: Point2D(x: 3.3, y: 7.2)"
+    ],
+    "provisional": [
+      "float-show",
+      "debug-format"
+    ]
+  },
+  "032-rbe-tuples": {
+    "source": "rust-by-example",
+    "title": "Tuples",
+    "url": "https://doc.rust-lang.org/rust-by-example/primitives/tuples.html",
+    "features": [
+      "tuple",
+      "tuple-pattern",
+      "text-debug"
+    ],
+    "exit": 0,
+    "stdout": [
+      "Long tuple first value: 1",
+      "Long tuple second value: 2",
+      "Pair is (1, true)",
+      "The reversed pair is (true, 1)",
+      "1, hello, 4.5, true",
+      "Matrix:",
+      "( 1.1 1.2 )",
+      "( 2.1 2.2 )",
+      "Transpose:",
+      "( 1.1 2.1 )",
+      "( 1.2 2.2 )"
+    ],
+    "provisional": [
+      "float-show",
+      "debug-format"
+    ]
+  },
+  "033-rbe-structs": {
+    "source": "rust-by-example",
+    "title": "Structures",
+    "url": "https://doc.rust-lang.org/rust-by-example/custom_types/structs.html",
+    "features": [
+      "record",
+      "record-pattern",
+      "nested-record",
+      "unit-sum",
+      "text-debug"
+    ],
+    "exit": 0,
+    "stdout": [
+      "Person(name: \"Peter\", age: 27)",
+      "point coordinates: (5.2, 0.4)",
+      "second point: (10.3, 0.2)",
+      "area: 1.0200000000000002",
+      "Unit",
+      "pair contains 1 and 0.1",
+      "pair contains 1 and 0.1"
+    ],
+    "provisional": [
+      "float-show",
+      "debug-format"
+    ]
+  },
+  "034-rbe-enum": {
+    "source": "rust-by-example",
+    "title": "Enums",
+    "url": "https://doc.rust-lang.org/rust-by-example/custom_types/enum.html",
+    "features": [
+      "sum",
+      "match",
+      "field-patterns",
+      "impl-on-sum"
+    ],
+    "exit": 0,
+    "stdout": [
+      "pressed 'x'.",
+      "pasted \"my text\".",
+      "clicked at x=20, y=80.",
+      "page loaded",
+      "page unloaded"
+    ]
+  },
+  "035-rbe-linked-list": {
+    "source": "rust-by-example",
+    "title": "Testcase: linked-list",
+    "url": "https://doc.rust-lang.org/rust-by-example/custom_types/enum/testcase_linked_list.html",
+    "features": [
+      "recursive-sum",
+      "impl",
+      "rest-pattern"
+    ],
+    "exit": 0,
+    "stdout": [
+      "linked list has length: 3",
+      "3, 2, 1, Nil"
+    ]
+  },
+  "036-rbe-loop": {
+    "source": "rust-by-example",
+    "title": "loop",
+    "url": "https://doc.rust-lang.org/rust-by-example/flow_control/loop.html",
+    "features": [
+      "while",
+      "break",
+      "continue"
+    ],
+    "exit": 0,
+    "stdout": [
+      "Let's count until infinity!",
+      "1",
+      "2",
+      "three",
+      "4",
+      "5",
+      "OK, that's enough"
+    ]
+  },
+  "037-rbe-while": {
+    "source": "rust-by-example",
+    "title": "while",
+    "url": "https://doc.rust-lang.org/rust-by-example/flow_control/while.html",
+    "features": [
+      "while",
+      "if-else-chain"
+    ],
+    "exit": 0,
+    "stdout": [
+      "1",
+      "2",
+      "fizz",
+      "4",
+      "buzz",
+      "fizz",
+      "7",
+      "8",
+      "fizz",
+      "buzz",
+      "11",
+      "fizz",
+      "13",
+      "14",
+      "fizzbuzz",
+      "16",
+      "17",
+      "fizz",
+      "19",
+      "buzz",
+      "fizz",
+      "22",
+      "23",
+      "fizz",
+      "buzz",
+      "26",
+      "fizz",
+      "28",
+      "29",
+      "fizzbuzz",
+      "31",
+      "32",
+      "fizz",
+      "34",
+      "buzz",
+      "fizz",
+      "37",
+      "38",
+      "fizz",
+      "buzz",
+      "41",
+      "fizz",
+      "43",
+      "44",
+      "fizzbuzz",
+      "46",
+      "47",
+      "fizz",
+      "49",
+      "buzz",
+      "fizz",
+      "52",
+      "53",
+      "fizz",
+      "buzz",
+      "56",
+      "fizz",
+      "58",
+      "59",
+      "fizzbuzz",
+      "61",
+      "62",
+      "fizz",
+      "64",
+      "buzz",
+      "fizz",
+      "67",
+      "68",
+      "fizz",
+      "buzz",
+      "71",
+      "fizz",
+      "73",
+      "74",
+      "fizzbuzz",
+      "76",
+      "77",
+      "fizz",
+      "79",
+      "buzz",
+      "fizz",
+      "82",
+      "83",
+      "fizz",
+      "buzz",
+      "86",
+      "fizz",
+      "88",
+      "89",
+      "fizzbuzz",
+      "91",
+      "92",
+      "fizz",
+      "94",
+      "buzz",
+      "fizz",
+      "97",
+      "98",
+      "fizz",
+      "buzz"
+    ]
+  },
+  "038-rbe-match": {
+    "source": "rust-by-example",
+    "title": "match",
+    "url": "https://doc.rust-lang.org/rust-by-example/flow_control/match.html",
+    "features": [
+      "match",
+      "int-range-pattern",
+      "bool-pattern",
+      "match-expression"
+    ],
+    "exit": 0,
+    "stdout": [
+      "Tell me about 13",
+      "A teen",
+      "true -> 1"
+    ]
+  },
+  "039-rbe-destructure-enum": {
+    "source": "rust-by-example",
+    "title": "enums",
+    "url": "https://doc.rust-lang.org/rust-by-example/flow_control/match/destructuring/destructure_enum.html",
+    "features": [
+      "sum",
+      "field-patterns"
+    ],
+    "exit": 0,
+    "stdout": [
+      "What color is it?",
+      "Red: 122, green: 17, and blue: 40!"
+    ]
+  },
+  "040-rbe-while-let": {
+    "source": "rust-by-example",
+    "title": "while let",
+    "url": "https://doc.rust-lang.org/rust-by-example/flow_control/while_let.html",
+    "features": [
+      "while-let",
+      "option",
+      "var"
+    ],
+    "exit": 0,
+    "stdout": [
+      "`i` is `0`. Try again.",
+      "`i` is `1`. Try again.",
+      "`i` is `2`. Try again.",
+      "`i` is `3`. Try again.",
+      "`i` is `4`. Try again.",
+      "`i` is `5`. Try again.",
+      "`i` is `6`. Try again.",
+      "`i` is `7`. Try again.",
+      "`i` is `8`. Try again.",
+      "`i` is `9`. Try again.",
+      "Greater than 9, quit!"
+    ]
+  },
+  "041-rbe-methods": {
+    "source": "rust-by-example",
+    "title": "Associated functions & Methods",
+    "url": "https://doc.rust-lang.org/rust-by-example/fn/methods.html",
+    "features": [
+      "impl",
+      "associated-fn",
+      "mut-self",
+      "record-pattern"
+    ],
+    "exit": 0,
+    "stdout": [
+      "Rectangle perimeter: 14.0",
+      "Rectangle area: 12.0",
+      "Square moved to (1.0, 1.0)"
+    ],
+    "provisional": [
+      "float-show"
+    ]
+  },
+  "042-rbe-hof": {
+    "source": "rust-by-example",
+    "title": "Higher Order Functions",
+    "url": "https://doc.rust-lang.org/rust-by-example/fn/hof.html",
+    "features": [
+      "seq",
+      "keep-while",
+      "filter",
+      "fold",
+      "capture"
+    ],
+    "exit": 0,
+    "stdout": [
+      "Find the sum of all the numbers with odd squares under 1000",
+      "imperative style: 256",
+      "functional style: 256"
+    ]
+  },
+  "043-rbe-generics-bounds": {
+    "source": "rust-by-example",
+    "title": "Bounds",
+    "url": "https://doc.rust-lang.org/rust-by-example/generics/bounds.html",
+    "features": [
+      "interface",
+      "generic-bound",
+      "data-bound",
+      "text-debug"
+    ],
+    "exit": 0,
+    "stdout": [
+      "Rectangle(length: 3.0, height: 4.0)",
+      "Triangle(length: 3.0, height: 4.0)",
+      "Area: 12.0"
+    ],
+    "provisional": [
+      "float-show",
+      "debug-format"
+    ]
+  },
+  "044-rbe-trait": {
+    "source": "rust-by-example",
+    "title": "Traits",
+    "url": "https://doc.rust-lang.org/rust-by-example/trait.html",
+    "features": [
+      "interface",
+      "self-type",
+      "mut-self",
+      "capability-param"
+    ],
+    "exit": 0,
+    "stdout": [
+      "Dolly pauses briefly... baaaaah!",
+      "Dolly gets a haircut!",
+      "Dolly pauses briefly... baaaaah?"
+    ]
+  },
+  "045-rbe-operator-overloading": {
+    "source": "rust-by-example",
+    "title": "Operator Overloading",
+    "url": "https://doc.rust-lang.org/rust-by-example/trait/ops.html",
+    "features": [
+      "operator-interface",
+      "add",
+      "sub",
+      "show"
+    ],
+    "exit": 0,
+    "stdout": [
+      "a + b = Vec2(3, 5)",
+      "b - a = Vec2(1, 1)"
+    ]
+  },
+  "046-rbe-iterators": {
+    "source": "rust-by-example",
+    "title": "Iterators",
+    "url": "https://doc.rust-lang.org/rust-by-example/trait/iter.html",
+    "features": [
+      "seq",
+      "seq-unfold",
+      "split-first",
+      "limit",
+      "skip"
+    ],
+    "exit": 0,
+    "stdout": [
+      "Four consecutive `next` calls on 0..3",
+      "> Some(0)",
+      "> Some(1)",
+      "> Some(2)",
+      "> None",
+      "Iterate through 0..3 using `for`",
+      "> 0",
+      "> 1",
+      "> 2",
+      "The first four terms of the Fibonacci sequence are: ",
+      "> 0",
+      "> 1",
+      "> 1",
+      "> 2",
+      "The next four terms of the Fibonacci sequence are: ",
+      "> 3",
+      "> 5",
+      "> 8",
+      "> 13",
+      "Iterate the following array [1, 3, 3, 7]",
+      "> 1",
+      "> 3",
+      "> 3",
+      "> 7"
+    ]
+  },
+  "047-rbe-question-mark": {
+    "source": "rust-by-example",
+    "title": "Introducing ?",
+    "url": "https://doc.rust-lang.org/rust-by-example/error/result/enter_question_mark.html",
+    "features": [
+      "result",
+      "question-mark",
+      "ok-or"
+    ],
+    "exit": 0,
+    "stdout": [
+      "n is 20",
+      "Error: invalid digit found in string"
+    ]
+  },
+  "048-rbe-define-error-type": {
+    "source": "rust-by-example",
+    "title": "Defining an error type",
+    "url": "https://doc.rust-lang.org/rust-by-example/error/multiple_error_types/define_error_type.html",
+    "features": [
+      "result",
+      "combinators",
+      "show"
+    ],
+    "exit": 0,
+    "stdout": [
+      "The first doubled is 84",
+      "Error: invalid first item to double",
+      "Error: invalid first item to double"
+    ]
+  },
+  "049-rbe-hashmap": {
+    "source": "rust-by-example",
+    "title": "HashMap",
+    "url": "https://doc.rust-lang.org/rust-by-example/std/hash.html",
+    "features": [
+      "map",
+      "text-pattern",
+      "for-map"
+    ],
+    "exit": 0,
+    "stdout": [
+      "Calling Daniel: We're sorry, the call cannot be completed as dialed. Please hang up and try again.",
+      "Calling Ashley: Hello, this is Mr. Awesome's Pizza. My name is Fred. What can I get for you today?",
+      "Calling Daniel: Hi! Who is this again?",
+      "Calling Katie: Hi! Who is this again?",
+      "Calling Robert: Hi! Who is this again?"
+    ]
+  },
+  "050-rbe-mapreduce": {
+    "source": "rust-by-example",
+    "title": "Testcase: map-reduce",
+    "url": "https://doc.rust-lang.org/rust-by-example/std_misc/threads/testcase_mapreduce.html",
+    "features": [
+      "task-each",
+      "checkpoint",
+      "enumerate",
+      "const"
+    ],
+    "exit": 0,
+    "stdout": [
+      "data segment 0 is \"86967897737416471853297327050364959\"",
+      "data segment 1 is \"11861322575564723963297542624962850\"",
+      "data segment 2 is \"70856234701860851907960690014725639\"",
+      "data segment 3 is \"38397966707106094172783238747669219\"",
+      "data segment 4 is \"52380795257888236525459303330302837\"",
+      "data segment 5 is \"58495327135744041048897885734297812\"",
+      "data segment 6 is \"69920216438980873548808413720956532\"",
+      "data segment 7 is \"16278424637452589860345374828574668\"",
+      "processed segment 0, result=187",
+      "processed segment 1, result=157",
+      "processed segment 2, result=154",
+      "processed segment 3, result=177",
+      "processed segment 4, result=153",
+      "processed segment 5, result=172",
+      "processed segment 6, result=165",
+      "processed segment 7, result=177",
+      "Final sum result: 1342"
+    ],
+    "provisional": [
+      "simulated-main"
+    ]
+  }
+}

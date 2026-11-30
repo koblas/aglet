@@ -13,7 +13,7 @@ User documentation: <https://koblas.github.io/aglet/> (source in `mkdocs.yml` an
 | Area (DOC-SPEC 15 build order) | State |
 | --- | --- |
 | Lexer (section 1) | Done. Conformance cases in `conformance/lex` |
-| Parser (DOC-SPEC 2) | Done (`agl parse`, `agl check`). Cases in `conformance/parse`, spec examples in `conformance/spec-examples` |
+| Parser (DOC-SPEC 2) | Done (`agl parse`, `agl check`). Cases in `conformance/parse`, spec examples in `conformance/spec-examples`, 50 ported Go/Rust by Example programs in `conformance/examples` |
 | Formatter | Not started (slice 003) |
 | Names, types, generics | Not started |
 | Interpreter, `agl test` | Not started |
@@ -69,5 +69,6 @@ UPDATE_EXPECT=1 cargo test -p agl-syntax --test conformance --test conformance_p
 crates/agl-syntax   lexer (later: parser, syntax tree, formatter)
 crates/agl          the `agl` binary
 conformance/        the conformance suite (DOC-SPEC 15)
+conformance/examples  ports of Go by Example and Rust by Example, each citing its origin
 docs/decisions.md   choices where the spec is silent; candidates for DOC-SPEC 16
 ```

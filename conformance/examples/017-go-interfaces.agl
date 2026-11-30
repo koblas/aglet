@@ -1,0 +1,71 @@
+// Origin: Go by Example, "Interfaces"
+//   https://gobyexample.com/interfaces
+// Intent: An interface names a method set; two types implement it; one generic
+//   `measure` works on either; a type assertion recovers the concrete type.
+// Adaptation: Conformance is explicit (`impl Geometry for Rect`). There are no
+//   interface-typed values, so `measure` is generic with a bound and is compiled per
+//   type. The type assertion becomes a match over a closed sum of shapes.
+
+module interfaces
+
+let pi: Float = 3.141592653589793
+
+interface Geometry {
+  fn area(self) -> Float
+  fn perim(self) -> Float
+}
+
+type Rect = { width: Float, height: Float }
+
+type Circle = { radius: Float }
+
+impl Geometry for Rect {
+  fn area(self) -> Float { self.width * self.height }
+  fn perim(self) -> Float { 2.0 * self.width + 2.0 * self.height }
+}
+
+impl Geometry for Circle {
+  fn area(self) -> Float { pi * self.radius * self.radius }
+  fn perim(self) -> Float { 2.0 * pi * self.radius }
+}
+
+impl Show for Rect {
+  fn show(self) -> Text { "\{{self.width} {self.height}\}" }
+}
+
+impl Show for Circle {
+  fn show(self) -> Text { "\{{self.radius}\}" }
+}
+
+type Shape = | Boxy(rect: Rect) | Round(circle: Circle)
+
+fn measure<T: Geometry + Show>(console: Console, shape: T) -> Result<(), Cancelled> {
+  console.print("{shape}")?
+  console.print("{shape.area()}")?
+  console.print("{shape.perim()}")
+}
+
+fn detect_circle(shape: Shape) -> Option<Circle> {
+  match shape {
+    Round(c) => Some(c),
+    Boxy(_) => None,
+  }
+}
+
+test detect_circle {
+  expect detect_circle(Round(Circle(5.0))) == Some(Circle(5.0))
+  expect detect_circle(Boxy(Rect(width: 3.0, height: 4.0))) == None
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+  let r = Rect(width: 3.0, height: 4.0)
+  let c = Circle(5.0)
+  measure(console, r)?
+  measure(console, c)?
+  match detect_circle(Round(c)) {
+    Some(found) => console.print("circle with radius {found.radius}")?,
+    None => console.print("not a circle")?,
+  }
+  Ok(())
+}

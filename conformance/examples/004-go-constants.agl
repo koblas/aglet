@@ -1,0 +1,29 @@
+// Origin: Go by Example, "Constants"
+//   https://gobyexample.com/constants
+// Intent: Module-level constants, constant arithmetic evaluated at compile time, and
+//   converting a constant result to another numeric type.
+// Adaptation: A constant is `let name: Type = expr` at module level; its initializer
+//   is pure and evaluated at compile time (DOC-SPEC 5). Go's untyped constants and
+//   implicit conversion do not exist: Int to Float is `to_float()` and Float to Int
+//   is `trunc()`, which returns an Option. The `math.Sin` line is dropped (no std.math
+//   listing in 0.1).
+
+module constants
+
+let s: Text = "constant"
+let n: Int = 500_000_000
+let d: Float = 3.0e20 / n.to_float()
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+  console.print(s)?
+  match d.trunc() {
+    Some(whole) => console.print("{whole}")?,
+    None => console.print("not finite")?,
+  }
+  Ok(())
+}
+
+test "constant arithmetic" {
+  expect d.trunc() == Some(600_000_000_000)
+}

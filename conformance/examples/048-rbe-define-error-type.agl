@@ -1,0 +1,44 @@
+// Origin: Rust by Example, "Defining an error type" (Multiple error types)
+//   https://doc.rust-lang.org/rust-by-example/error/multiple_error_types/define_error_type.html
+// Intent: Fold several failure causes (an empty list, a bad number) into one custom
+//   error type with a Display impl, using combinators: ok_or, and_then, map_err, map.
+// Adaptation: The error is a one-variant sum with a `Show` impl. The combinators keep
+//   their names (DOC-SPEC 13); `vec.first()` is `List.first`. Rust's `Result<T>`
+//   alias is dropped (no type aliases in 0.1).
+
+module define_error_type
+
+type DoubleError = | DoubleError
+
+impl Show for DoubleError {
+  fn show(self) -> Text { "invalid first item to double" }
+}
+
+fn double_first(items: List<Text>) -> Result<Int, DoubleError> {
+  items.first()
+    .ok_or(DoubleError)
+    .and_then(fn(s) { Int.parse(s).ok_or(DoubleError).map(fn(i) { 2 * i }) })
+}
+
+test double_first {
+  expect double_first(["42", "93", "18"]) == Ok(84)
+  expect double_first([]) == Err(DoubleError)
+  expect double_first(["tofu", "93", "18"]) == Err(DoubleError)
+}
+
+fn report(console: Console, outcome: Result<Int, DoubleError>) -> Result<(), Cancelled> {
+  match outcome {
+    Ok(n) => console.print("The first doubled is {n}"),
+    Err(e) => console.print("Error: {e}"),
+  }
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+  let numbers = ["42", "93", "18"]
+  let empty: List<Text> = []
+  let strings = ["tofu", "93", "18"]
+  report(console, double_first(numbers))?
+  report(console, double_first(empty))?
+  report(console, double_first(strings))
+}

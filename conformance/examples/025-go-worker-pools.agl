@@ -1,0 +1,28 @@
+// Origin: Go by Example, "Worker Pools"
+//   https://gobyexample.com/worker-pools
+// Intent: A fixed pool of worker goroutines takes jobs from one channel and sends
+//   results on another; with 3 workers, 5 one-second jobs finish in about 2 seconds.
+// Adaptation: `task.each` is the library form of a bounded fan-out (DOC-SPEC 11): it
+//   runs the body once per item with at most `limit` in flight and returns results in
+//   input order. Sleeping goes through the Clock capability. Under the simulated Io
+//   the virtual clock makes the elapsed time exact.
+
+module worker_pools
+
+import std.task
+
+fn work(io: Io, job: Int) -> Result<Int, Cancelled> {
+  io.clock.sleep(1s)?
+  Ok(job * 2)
+}
+
+pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+  let console = io.console
+  let jobs = [1, 2, 3, 4, 5]
+  let results = task.each(io, jobs, fn(t, job) { work(t, job) }, limit: 3)
+  for (job, outcome) in jobs.zip(results) {
+    let doubled = outcome?
+    console.print("job {job} -> {doubled}")?
+  }
+  console.print("elapsed ms: {io.elapsed().to_ms()}")
+}
