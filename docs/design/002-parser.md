@@ -213,3 +213,32 @@ The cargo test reads only the checked-in directory, so CI never depends on `~/.c
 - spec-reviewer (design, 2b55dc8): fix-then-ship. Round 1 resolved apart from three partials. New: prefix and postfix roles for error tokens, match and record braces kept Sensitive per §1, no one-element tuples, the region-close keyword list, single-variant E0056, and gaps for E0059/E0060. All resolved in this revision.
 
 No third design round: the round-2 changes are local rules and test additions, and the structure is unchanged (agl-slice step 3). The code review at the end of the build will check them.
+- spec-reviewer (review, 432d343): fix-then-ship. 2 BLOCKER, 3 MAJOR, 7 MINOR (numbered S1–S12 below).
+- rust-reviewer (review, 432d343): fix-then-ship. 1 BLOCKER, 2 MAJOR, 6 MINOR plus untested messages (R1–R10 below). About 800k fuzzed inputs found no other panic, hang or losslessness break.
+
+### Code-review findings (fix pass)
+
+| ID | Finding | Resolution to implement |
+| --- | --- | --- |
+| S1 BLOCKER | Interpolation `"{a b}"`: `expect_closer` holds diagnostics unconditionally on a missing `InterpClose`, which silences everything after it, so `check` exits 0 | Hold only when the lexer reported an error (E0003 and the like) on that line; otherwise report E0050 there |
+| S2 BLOCKER | Empty `<>`, `()` and `(;)` lists are accepted: `fn f<>`, `List<>`, `impl<>`, `type T = \| A()`, `Foo() =>`, `fn f(;)`, `fn f(a: Int;)` | E0050. §2 requires at least one element. The type parser and the recogniser must agree |
+| S3 MAJOR | `type P = {}`, `budget()`, `law l()`, `forall ()`, `Foo(..)` are accepted | E0050, following §2 (Fields, Budget, Params, Binder, and SubPats needing a FieldPat before `..`) |
+| S4 MAJOR | One diagnostic for several bad match arms (`1.5 =>`, `2ms =>`, `() =>`) | Release holding at the start of each arm |
+| S5 MAJOR | `List<List<Int>>= y` | E0050 with a safe fix that inserts a space (`> =`). The lexer stays context-free. New row P-22 |
+| S6 MINOR | E0050–E0060 have no decisions row | Add P-24 listing them, as L-2 does for the lexer codes |
+| S7 MINOR | A doc on a variant lands in `SumDef`, not in `Variant` | Attach it inside `Variant`, as for fields. Re-bless 033 |
+| S8 MINOR | `a` NL `\|> b` gives E0035 | Require the `\|x\|` shape for E0035 |
+| S9 MINOR | The E0053 fix before a non-pattern line leaves a new E0050 | Offer the fix only when the next line starts a pattern |
+| S10 MINOR | Interpolation in a foreign symbol or a test or bench name | E0050 "must be a plain text literal". `assert` messages may interpolate. New row P-23 |
+| S11 MINOR | P-5's text about `Self.empty()` is stale | Correct P-5 |
+| S12 MINOR | Idiom variants with no rejecting case: `throw`, `use x::*`, `lambda x:`, `func`, `function`, `case`, `extends`, `forall` outside a test | Add cases |
+| R1 BLOCKER | `if if if …` and `match match …` overflow the stack: the condition and scrutinee `expr` skip `enter_depth` | Wrap them in `enter_depth`/`leave_depth`. Add `if` and `match` condition rows to `nests()`. Extend P-16 |
+| R2 MAJOR | `skip_one` passes `continues = true`, so `skip_line` runs on to the closer or EOF, swallowing later statements (blessed in 102, 114, 116, 129) | Pass `continues(k)`. Re-bless those four trees and read them. Test: `let x = 1 2` NL `let y = 3 4` gives two E0050 |
+| R3 MAJOR | A missing `}` reads the next `fn g()` as a lambda and adds a bogus E0050 | In a Sensitive block, a line that starts at column 1 with an item keyword breaks the region. Add a case |
+| R4 MINOR | Fuel runs out when unwinding 150 to 200 or more unclosed regions | Reset `stuck` in `pop_region`. Add a unit test |
+| R5 MINOR | `to_text` and `to_json` indent by depth, which is quadratic on chains | Cap the indent at 64 |
+| R6 MINOR | `view` clones every Token | Map kinds on read, or clone only the tokens that change |
+| R7 MINOR | `"{a` gives E0051 on top of the lexer errors | Hold the E0051 when a lexer error precedes it on the same line |
+| R8 MINOR | The release/newline/progress/skip_line loop is duplicated 4×, and there are 3 keyword lists | One shared helper and one keyword predicate |
+| R9 MINOR | `unwrap_or(Completed(0))` at exprs.rs:455 | Return the completion directly |
+| R10 MINOR | 12 error messages are reached by no test | Add a case or unit test for each |
