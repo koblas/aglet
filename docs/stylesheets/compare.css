@@ -1,0 +1,56 @@
+/* The "Compared with Go and Rust" pages (docs/language/compare/). Each
+   comparison is a .compare-row: the code on the left and a short gains/costs
+   panel beside it, stacking on narrow screens. Colors come from the theme's
+   variables, so light and dark both work. */
+
+.md-typeset .compare-row {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 1.2rem;
+  align-items: start;
+  margin: 1rem 0 1.8rem;
+}
+
+.md-typeset .compare-row > .highlight,
+.md-typeset .compare-row > div > .highlight {
+  margin: 0;
+}
+
+.md-typeset .compare-notes {
+  border-left: 0.2rem solid var(--md-default-fg-color--lighter);
+  padding: 0.1rem 0 0.1rem 0.9rem;
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+
+.md-typeset .compare-row--agl .compare-notes {
+  border-left-color: var(--md-accent-fg-color);
+}
+
+.md-typeset .compare-notes p.compare-label {
+  font-family: var(--md-code-font-family);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--md-default-fg-color--light);
+  margin: 0.6rem 0 0.2rem;
+}
+
+.md-typeset .compare-notes p.compare-label:first-child {
+  margin-top: 0;
+}
+
+.md-typeset .compare-notes ul {
+  margin: 0 0 0.4rem;
+}
+
+.md-typeset .compare-notes li {
+  margin-bottom: 0.25rem;
+}
+
+@media screen and (max-width: 60em) {
+  .md-typeset .compare-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
