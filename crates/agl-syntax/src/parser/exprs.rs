@@ -5,8 +5,10 @@
 //! `a + b + c` is built by `precede` without recursion. An `else if` chain
 //! is built in a loop too.
 
-use super::{Completed, Mode, Parser, comma_list, items, patterns, recover, stmts, types};
-use crate::diag::{Applicability, Diagnostic, Edit};
+use super::{
+    Completed, LineEnd, Mode, Parser, comma_list, items, line_seq, patterns, recover, stmts, types,
+};
+use crate::diag::{Applicability, Diagnostic, Edit, Fix};
 use crate::span::Span;
 use crate::syntax_kind::SyntaxKind;
 use crate::token::{Keyword, Punct, TokenKind};
@@ -377,6 +379,28 @@ pub(crate) fn expect_text(p: &mut Parser<'_>) {
     }
 }
 
+/// A text literal that must be plain: `what` (a foreign symbol, a test or
+/// bench name, a text pattern) is fixed text, so an interpolation in it is
+/// E0050.
+pub(crate) fn plain_text(p: &mut Parser<'_>, what: &str) -> Option<Completed> {
+    if !p.at(TokenKind::TextStart) {
+        p.error("expected a text literal");
+        return None;
+    }
+    let start = p.cur.current_index();
+    let lit = text_lit(p);
+    let end = p.last_tok.unwrap_or(start);
+    if let Some(i) = (start..=end).find(|&i| p.cur.raw_kind(i) == TokenKind::InterpOpen) {
+        let d = Diagnostic::error(
+            "E0050",
+            p.span_at(i),
+            format!("{what} must be a plain text literal; it cannot interpolate"),
+        );
+        p.report(d);
+    }
+    Some(lit)
+}
+
 /// `()`, `( Expr )` or a tuple.
 fn paren(p: &mut Parser<'_>) -> Completed {
     let m = p.start();
@@ -433,12 +457,10 @@ fn list(p: &mut Parser<'_>) -> Completed {
 /// `If = "if" Expr Block [ "else" ( If | Block ) ]`, an `else if` chain
 /// built in a loop.
 fn if_expr(p: &mut Parser<'_>) -> Completed {
-    let mut opens = Vec::new();
+    let first = p.start();
+    let mut inner = Vec::new();
+    if_head(p);
     loop {
-        opens.push(p.start());
-        p.bump();
-        expr(p);
-        stmts::block(p);
         if !p.eat_kw(Keyword::Else) {
             break;
         }
@@ -446,49 +468,51 @@ fn if_expr(p: &mut Parser<'_>) -> Completed {
             stmts::block(p);
             break;
         }
+        inner.push(p.start());
+        if_head(p);
     }
-    let mut last = None;
-    while let Some(m) = opens.pop() {
-        last = Some(m.complete(p, SyntaxKind::IfExpr));
+    while let Some(m) = inner.pop() {
+        m.complete(p, SyntaxKind::IfExpr);
     }
-    // `opens` held at least one marker.
-    last.unwrap_or(Completed(0))
+    first.complete(p, SyntaxKind::IfExpr)
+}
+
+/// `"if" Expr Block`.
+fn if_head(p: &mut Parser<'_>) {
+    p.bump();
+    nested_expr(p);
+    stmts::block(p);
+}
+
+/// An expression that opens no region but nests (an `if` condition, a
+/// `match` scrutinee): it counts one level of depth, so `if if if …` meets
+/// the limit.
+fn nested_expr(p: &mut Parser<'_>) {
+    p.enter_depth();
+    expr(p);
+    p.leave_depth();
 }
 
 /// `Match = "match" Expr "{" { Pattern "=>" ( Expr | Block | Jump ) "," } "}"`.
 fn match_expr(p: &mut Parser<'_>) -> Completed {
     let m = p.start();
     p.bump();
-    expr(p);
+    nested_expr(p);
     p.delimited(
         Punct::LBrace,
         TokenKind::Punct(Punct::RBrace),
         Mode::Sensitive,
         |p| {
             let mut comma = None;
-            loop {
-                if p.at_any_closer() {
-                    break;
-                }
-                if p.at(TokenKind::Newline) {
-                    p.bump();
-                    continue;
-                }
-                p.release();
-                let before = p.cur.pos();
-                arm(p, &mut comma);
-                if p.cur.pos() == before {
-                    recover::skip_line(p);
-                }
-            }
+            line_seq(p, LineEnd::Arm, |p| arm(p, &mut comma));
         },
     );
     m.complete(p, SyntaxKind::MatchExpr)
 }
 
 /// One arm. `comma` is the E0053 already reported in this match, which a
-/// later missing `,` adds its edit to.
-fn arm(p: &mut Parser<'_>, comma: &mut Option<usize>) {
+/// later missing `,` adds its edit to, and whether its fix still applies.
+fn arm(p: &mut Parser<'_>, comma: &mut Option<(usize, bool)>) {
     let m = p.start();
     if patterns::pattern(p).is_none() {
         m.abandon(p);
@@ -505,38 +529,54 @@ fn arm(p: &mut Parser<'_>, comma: &mut Option<usize>) {
             missing_comma(p, comma);
         } else {
             p.error("expected `,` after the match arm");
-            recover::skip_line(p);
-            p.eat_p(Punct::Comma);
+            recover::skip_arm(p);
         }
     }
     m.complete(p, SyntaxKind::MatchArm);
 }
 
-/// E0053, with a safe fix that adds the `,` after the arm's last token.
-/// Every arm of one match that lacks its `,` adds an edit to one diagnostic.
-fn missing_comma(p: &mut Parser<'_>, comma: &mut Option<usize>) {
+/// E0053. Every arm of one match that lacks its `,` adds to one
+/// diagnostic, whose safe fix adds the `,` after each such arm's last
+/// token. If any such arm is followed by a line that starts no pattern,
+/// the diagnostic has no fix: adding the `,` there would leave that line's
+/// error, and a safe fix must clear its diagnostic.
+fn missing_comma(p: &mut Parser<'_>, comma: &mut Option<(usize, bool)>) {
     let Some(last) = p.last_tok else { return };
     let end = p.span_at(last).end as usize;
+    let fixable = p.at_any_closer() || patterns::starts_pattern(p.nth(1));
     let edit = Edit {
         span: Span::new(end, end),
         replace: ",".to_string(),
     };
-    if let Some(f) = comma
-        .and_then(|d| p.diags.get_mut(d))
-        .and_then(|d| d.fixes.first_mut())
-    {
-        f.edits.push(edit);
+    if let Some((at, still)) = comma.as_mut() {
+        if let Some(d) = p.diags.get_mut(*at) {
+            *still = *still && fixable;
+            match d.fixes.first_mut() {
+                Some(f) if *still => f.edits.push(edit),
+                _ => d.fixes.clear(),
+            }
+        }
         return;
     }
-    let d = Diagnostic::error(
+    let mut d = Diagnostic::error(
         "E0053",
         Span::new(end, end),
         "every match arm ends with `,`, the last one included",
-    )
-    .with_fix("add `,`", Applicability::Safe, vec![edit]);
+    );
+    if fixable {
+        d.fixes.push(add_comma(vec![edit]));
+    }
     let at = p.diags.len();
     if p.report(d) {
-        *comma = Some(at);
+        *comma = Some((at, fixable));
+    }
+}
+
+fn add_comma(edits: Vec<Edit>) -> Fix {
+    Fix {
+        title: "add `,`".to_string(),
+        applicability: Applicability::Safe,
+        edits,
     }
 }
 

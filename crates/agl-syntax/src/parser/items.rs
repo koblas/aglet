@@ -4,7 +4,7 @@
 //! follow, before `impl` and `interface` members (gap 8), and before a
 //! variant or a record field. Elsewhere it stays trivia and is E0060.
 
-use super::{Marker, Mode, Parser, comma_list, exprs, recover, stmts, types};
+use super::{LineEnd, Marker, Mode, Parser, comma_list, exprs, line_seq, recover, stmts, types};
 use crate::diag::{Applicability, Diagnostic, Edit};
 use crate::span::Span;
 use crate::syntax_kind::SyntaxKind;
@@ -80,23 +80,7 @@ fn path_decl(p: &mut Parser<'_>, kind: SyntaxKind) {
 }
 
 fn item_seq(p: &mut Parser<'_>) {
-    loop {
-        if p.at_any_closer() {
-            break;
-        }
-        if p.at(TokenKind::Newline) {
-            p.bump();
-            continue;
-        }
-        p.release();
-        let before = p.cur.pos();
-        item(p);
-        if p.cur.pos() == before {
-            recover::skip_line(p);
-            continue;
-        }
-        recover::end_of_line(p, "the end of the item");
-    }
+    line_seq(p, LineEnd::Line("the end of the item"), item);
 }
 
 fn item(p: &mut Parser<'_>) {
@@ -169,7 +153,8 @@ fn type_def(p: &mut Parser<'_>) {
                 TokenKind::Punct(Punct::RBrace),
                 Mode::Sensitive,
                 |p| {
-                    comma_list(p, field);
+                    let (n, _) = comma_list(p, field);
+                    p.empty_list(n, TokenKind::Punct(Punct::RBrace), "a field");
                 },
             );
             m.complete(p, SyntaxKind::RecordDef);
@@ -191,16 +176,15 @@ fn type_def(p: &mut Parser<'_>) {
             }
         }
         _ if refinement_ahead(p) => refine_def(p),
-        _ => {
+        k if types::starts_type(k) => {
             let start = p.cur.current_index();
             if types::type_(p).is_some() {
                 let end = p.last_tok.unwrap_or(start);
                 let lone = end == start && p.cur.raw_kind(start) == TokenKind::Upper;
                 alias(p, start, end, lone);
-            } else {
-                p.error("expected a record, a sum, `new` or a refinement");
             }
         }
+        _ => p.error("expected a record, a sum, `new` or a refinement"),
     }
 }
 
@@ -256,28 +240,38 @@ fn field(p: &mut Parser<'_>) {
 }
 
 /// `SumDef = [ "|" ] Variant { "|" Variant }`. Returns the number of
-/// variants when there is no leading `|`, and 0 when there is one.
+/// variants when there is no leading `|`, and 0 when there is one. A
+/// documented variant's node starts at its first `///`, so it holds the
+/// docs and its `|` (P-10).
 fn sum_def(p: &mut Parser<'_>) -> usize {
     let m = p.start();
-    p.bump_docs();
-    let leading = p.eat_p(Punct::Pipe);
-    variant(p);
-    let mut n = 1;
+    let mut n = 0;
+    let mut leading = false;
     loop {
-        p.bump_docs();
-        if !p.eat_p(Punct::Pipe) {
+        let v = p.start();
+        let v = if p.bump_docs() {
+            Some(v)
+        } else {
+            v.abandon(p);
+            None
+        };
+        let pipe = p.eat_p(Punct::Pipe);
+        if n == 0 {
+            leading = pipe;
+        } else if !pipe {
             break;
         }
-        variant(p);
+        variant(p, v);
         n += 1;
     }
     m.complete(p, SyntaxKind::SumDef);
     if leading { 0 } else { n }
 }
 
-/// `Variant = Upper [ "(" Fields ")" ]`.
-fn variant(p: &mut Parser<'_>) {
-    let m = p.start();
+/// `Variant = Upper [ "(" Fields ")" ]`, inside `m` when its docs started
+/// it.
+fn variant(p: &mut Parser<'_>, m: Option<Marker>) {
+    let m = m.unwrap_or_else(|| p.start());
     p.expect(TokenKind::Upper, "a variant name");
     if p.at_p(Punct::LParen) {
         p.delimited(
@@ -285,7 +279,8 @@ fn variant(p: &mut Parser<'_>) {
             TokenKind::Punct(Punct::RParen),
             Mode::Insensitive,
             |p| {
-                comma_list(p, field);
+                let (n, _) = comma_list(p, field);
+                p.empty_list(n, TokenKind::Punct(Punct::RParen), "a field");
             },
         );
     }
@@ -366,51 +361,43 @@ fn members(p: &mut Parser<'_>, interface: bool) {
         Punct::LBrace,
         TokenKind::Punct(Punct::RBrace),
         Mode::Sensitive,
-        |p| loop {
-            let k = p.current();
-            if p.at_any_closer() {
-                break;
-            }
-            if k == TokenKind::Newline {
-                p.bump();
-                continue;
-            }
-            p.release();
-            let before = p.cur.pos();
-            let m = p.start();
-            p.bump_docs();
-            let k = match k {
-                TokenKind::Keyword(Keyword::Pub) if !interface => p.nth(1),
-                other => other,
-            };
-            match k {
-                TokenKind::Keyword(Keyword::Fn) if interface => fn_sig(p, m),
-                TokenKind::Keyword(Keyword::Law) if interface => law_decl(p, m),
-                TokenKind::Keyword(Keyword::Fn) => fn_decl(p, m),
-                TokenKind::Keyword(Keyword::Let) => const_decl(p, m),
-                _ => {
-                    m.abandon(p);
-                    p.error(if interface {
-                        "expected `fn` or `law`"
-                    } else {
-                        "expected `fn` or `let`"
-                    });
-                }
-            }
-            if p.cur.pos() == before {
-                recover::skip_line(p);
-                continue;
-            }
-            recover::end_of_line(p, "the end of the member");
+        |p| {
+            line_seq(p, LineEnd::Line("the end of the member"), |p| {
+                member(p, interface);
+            });
         },
     );
+}
+
+fn member(p: &mut Parser<'_>, interface: bool) {
+    let k = p.current();
+    let m = p.start();
+    p.bump_docs();
+    let k = match k {
+        TokenKind::Keyword(Keyword::Pub) if !interface => p.nth(1),
+        other => other,
+    };
+    match k {
+        TokenKind::Keyword(Keyword::Fn) if interface => fn_sig(p, m),
+        TokenKind::Keyword(Keyword::Law) if interface => law_decl(p, m),
+        TokenKind::Keyword(Keyword::Fn) => fn_decl(p, m),
+        TokenKind::Keyword(Keyword::Let) => const_decl(p, m),
+        _ => {
+            m.abandon(p);
+            p.error(if interface {
+                "expected `fn` or `law`"
+            } else {
+                "expected `fn` or `let`"
+            });
+        }
+    }
 }
 
 /// `FnSig = "fn" lower "(" [ Params ] ")" [ "->" Type ]`. No header region.
 fn fn_sig(p: &mut Parser<'_>, m: Marker) {
     p.bump();
     p.expect(TokenKind::Lower, "a function name");
-    param_list(p);
+    param_list(p, false);
     if p.eat_p(Punct::Arrow) {
         types::type_(p);
     }
@@ -421,7 +408,7 @@ fn fn_sig(p: &mut Parser<'_>, m: Marker) {
 fn law_decl(p: &mut Parser<'_>, m: Marker) {
     p.bump();
     p.expect(TokenKind::Lower, "a law name");
-    param_list(p);
+    param_list(p, true);
     test_body(p);
     m.complete(p, SyntaxKind::LawDecl);
 }
@@ -442,7 +429,7 @@ fn fn_decl(p: &mut Parser<'_>, m: Marker) {
             if p.at_p(Punct::Lt) {
                 types::type_params(p);
             }
-            param_list(p);
+            param_list(p, false);
             if p.eat_p(Punct::Arrow) {
                 types::type_(p);
             }
@@ -489,34 +476,41 @@ pub(crate) fn header_body(p: &mut Parser<'_>) -> Option<Marker> {
 }
 
 /// `"(" [ Params ] ")"`, with `Params = Positional [ ";" Labeled ] | ";" Labeled`.
-fn param_list(p: &mut Parser<'_>) {
+/// `Labeled` holds at least one parameter, and so do `Params` when
+/// `required` (a `law`).
+fn param_list(p: &mut Parser<'_>, required: bool) {
     let m = p.start();
-    p.delimited(
-        Punct::LParen,
-        TokenKind::Punct(Punct::RParen),
-        Mode::Insensitive,
-        |p| {
-            let mut semi = false;
-            loop {
-                if p.at_p(Punct::Semi) {
-                    if semi {
-                        p.error("expected a parameter (a parameter list has one `;` at most)");
-                    }
-                    semi = true;
-                    p.bump();
-                    continue;
+    let close = TokenKind::Punct(Punct::RParen);
+    p.delimited(Punct::LParen, close, Mode::Insensitive, |p| {
+        let mut semi = false;
+        let mut n = 0;
+        loop {
+            if p.at_p(Punct::Semi) {
+                if semi {
+                    p.error("expected a parameter (a parameter list has one `;` at most)");
                 }
-                if p.at_any_closer() || p.at_region_break() {
-                    break;
-                }
-                let before = p.cur.pos();
-                param(p);
-                if p.cur.pos() == before || !(p.eat_p(Punct::Comma) || p.at_p(Punct::Semi)) {
-                    break;
-                }
+                semi = true;
+                p.bump();
+                p.empty_list(0, close, "a labeled parameter after `;`");
+                continue;
             }
-        },
-    );
+            if p.at_any_closer() || p.at_region_break() {
+                break;
+            }
+            let before = p.cur.pos();
+            param(p);
+            if p.cur.pos() == before {
+                break;
+            }
+            n += 1;
+            if !(p.eat_p(Punct::Comma) || p.at_p(Punct::Semi)) {
+                break;
+            }
+        }
+        if required {
+            p.empty_list(n, close, "a parameter");
+        }
+    });
     m.complete(p, SyntaxKind::ParamList);
 }
 
@@ -560,7 +554,7 @@ fn foreign_decl(p: &mut Parser<'_>, m: Marker) {
     p.expect_kw(Keyword::Foreign);
     if p.eat_kw(Keyword::Fn) {
         p.expect(TokenKind::Lower, "a function name");
-        param_list(p);
+        param_list(p, false);
         if p.eat_p(Punct::Arrow) {
             types::type_(p);
         }
@@ -570,7 +564,7 @@ fn foreign_decl(p: &mut Parser<'_>, m: Marker) {
         p.expect(TokenKind::Upper, "a type name");
     }
     p.expect_p(Punct::Eq);
-    exprs::expect_text(p);
+    exprs::plain_text(p, "a foreign symbol");
     m.complete(p, SyntaxKind::ForeignDecl);
 }
 
@@ -581,7 +575,7 @@ fn test_decl(p: &mut Parser<'_>, m: Marker) {
     if p.at(TokenKind::Lower) {
         p.bump();
     } else {
-        exprs::expect_text(p);
+        exprs::plain_text(p, "a test name");
     }
     test_body(p);
     m.complete(p, SyntaxKind::TestDecl);
@@ -597,14 +591,14 @@ fn test_body(p: &mut Parser<'_>) {
 /// `BenchDecl = "bench" TextLit "budget" "(" Budget { "," Budget } ")" Block`.
 fn bench_decl(p: &mut Parser<'_>, m: Marker) {
     p.bump();
-    exprs::expect_text(p);
+    exprs::plain_text(p, "a bench name");
     p.expect_kw(Keyword::Budget);
     p.delimited(
         Punct::LParen,
         TokenKind::Punct(Punct::RParen),
         Mode::Insensitive,
         |p| {
-            comma_list(p, |p| {
+            let (n, _) = comma_list(p, |p| {
                 let m = p.start();
                 if ["time", "allocs", "bytes", "copied"]
                     .iter()
@@ -620,6 +614,7 @@ fn bench_decl(p: &mut Parser<'_>, m: Marker) {
                 exprs::expr(p);
                 m.complete(p, SyntaxKind::Budget);
             });
+            p.empty_list(n, TokenKind::Punct(Punct::RParen), "a budget");
         },
     );
     stmts::block(p);

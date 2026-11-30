@@ -29,8 +29,13 @@ fn nests(n: usize) -> Vec<(&'static str, String)> {
         ("tuples", format!("let x = {}1{}", r("(1, "), r(")"))),
         ("calls", format!("let x = {}1{}", r("f("), r(")"))),
         ("ifs", format!("{}1{}", r("if a { "), r(" }"))),
+        ("if conditions", format!("{}a{}", r("if "), r(" { 1 }"))),
         ("whiles", format!("{}{}", r("while a { "), r(" }"))),
         ("matches", format!("{}1{}", r("match a { _ => "), r(", }"))),
+        (
+            "match scrutinees",
+            format!("{}a{}", r("match "), r(" { _ => 1, }")),
+        ),
         ("lambdas", format!("let f = {}1{}", r("fn() { "), r(" }"))),
         ("text", format!("let t = {}x{}", r("\"{"), r("}\""))),
         ("types", format!("let x: {}Int{} = 1", r("List<"), r(">"))),
@@ -265,18 +270,170 @@ fn recovery_reports_one_cause() {
         // A lone CR and an unclosed interpolation are the lexer's.
         ("let x = 1\rlet y = 2\n", &["E0001"]),
         ("let s = \"a {g({x\nlet y = 2\n", &["E0003"]),
+        // A skipped token ends at its line: later statements are parsed.
+        ("let x = 1 2\nlet y = 3 4\n", &["E0050", "E0050"]),
+        // A closed interpolation that holds more than one expression.
+        ("let s = \"{a b}\"\nlet y = 1\n", &["E0050"]),
+        // Each bad match arm is its own cause.
+        (
+            "module m\nfn f(x: Int) -> Int {\n  match x {\n    1.5 => 1,\n    2ms => 2,\n    () => 3,\n    _ => 4,\n  }\n}\n",
+            &["E0050", "E0050", "E0050"],
+        ),
+        // A missing `}`: the item keyword at column 1 ends the block, and
+        // `g` parses as an item.
+        (
+            "module m\nfn f() {\n  let x = 1\n\nfn g() {\n  1\n}\n",
+            &["E0051"],
+        ),
+        // A leading `|` without the `|x|` shape is not a lambda (E0035).
+        ("module m\nfn f() {\n  a\n  |> b\n}\n", &["E0050"]),
+        // Foreign symbols and test and bench names are plain text.
+        ("module m\nforeign fn g() -> Int = \"x{y}\"\n", &["E0050"]),
+        ("module m\ntest \"a{b}\" {}\n", &["E0050"]),
+        ("module m\nbench \"a{b}\" budget(time: 1) {}\n", &["E0050"]),
+        ("module m\ntest t {\n  assert x, \"m{y}\"\n}\n", &[]),
+        // An unclosed interpolation inside an unclosed `(` on its line: the
+        // lexer's E0003 is the cause.
+        ("module m\nlet x: Int = f(\"{a", &["E0003"]),
         // Every arm missing its `,` is one E0053 with one edit each.
         (
             "module m\nfn f(x: Int) -> Int {\n  match x {\n    0 => 1\n    1 => 2\n    _ => 3\n  }\n}\n",
             &["E0053"],
         ),
     ];
+    let mut wrong = Vec::new();
     for (src, want) in cases {
         let p = if src.starts_with("module") {
             parse_file(src)
         } else {
             parse_stmts(src)
         };
-        assert_eq!(codes(&p), want.to_vec(), "{src:?}");
+        if codes(&p) != want.to_vec() {
+            wrong.push(format!("{src:?}: {:?}, want {want:?}", codes(&p)));
+        }
     }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// Lists that section 2 requires to hold at least one element.
+#[test]
+fn empty_lists_are_rejected() {
+    let cases = [
+        "fn f<>() {}",
+        "fn f(x: List<>) {}",
+        "impl<> Foo {}",
+        "type T = | A()",
+        "fn f(x: Int) -> Int {\n  match x {\n    Foo() => 1,\n  }\n}",
+        "fn f(;) {}",
+        "fn f(a: Int;) {}",
+        "type P = {}",
+        "bench \"b\" budget() {}",
+        "interface I {\n  law l() {}\n}",
+        "test t {\n  forall () {}\n}",
+        "fn f(x: Int) -> Int {\n  match x {\n    Foo(..) => 1,\n  }\n}",
+    ];
+    let wrong: Vec<String> = cases
+        .iter()
+        .map(|src| format!("module m\n{src}\n"))
+        .filter(|src| codes(&parse_file(src)) != vec!["E0050"])
+        .collect();
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// The one diagnostic for `>=` after type arguments carries a safe fix that
+/// splits it, and the parse goes on as if it were split.
+#[test]
+fn closing_angle_before_eq_is_split() {
+    for src in ["let x: List<Int>= y\n", "let x: List<List<Int>>= y\n"] {
+        let p = parse_stmts(src);
+        assert_eq!(codes(&p), vec!["E0050"], "{src:?}");
+        let fix = p.diagnostics[0].fixes.first().expect("a fix");
+        assert_eq!(fix.applicability, crate::diag::Applicability::Safe);
+        assert_eq!(fix.edits[0].replace, " ");
+    }
+}
+
+/// E0053's fix applies only when every arm without its `,` is followed by
+/// the closer or another arm, so applying it cannot leave a new E0050 or
+/// the E0053 itself.
+#[test]
+fn missing_comma_fix_only_before_an_arm() {
+    let src = "module m\nfn f(x: Int) -> Int {\n  match x {\n    0 => 1\n    let y = 2\n  }\n}\n";
+    let p = parse_file(src);
+    assert_eq!(codes(&p), vec!["E0053", "E0050"]);
+    assert!(p.diagnostics[0].fixes.is_empty());
+    let src = "module m\nfn f(x: Int) -> Int {\n  match x {\n    0 => 1\n    let y = 2\n    _ => 3\n  }\n}\n";
+    let p = parse_file(src);
+    assert_eq!(codes(&p), vec!["E0053", "E0050"]);
+    assert!(p.diagnostics[0].fixes.is_empty());
+}
+
+/// Unwinding many unclosed regions at the end of input costs no fuel: each
+/// reports its E0051.
+#[test]
+fn unwinding_many_regions_keeps_fuel() {
+    let src = format!("let x = {}", "[".repeat(250));
+    let p = parse_stmts(&src);
+    assert!(
+        codes(&p).iter().all(|&c| c == "E0051"),
+        "{:?}",
+        p.diagnostics.last()
+    );
+    assert_eq!(codes(&p).len(), 250);
+}
+
+/// Each message below has an input that reaches it, alone. (Messages that
+/// a conformance case already pins are not repeated here.)
+#[test]
+fn every_message_is_reachable() {
+    let cases: &[(&str, &str)] = &[
+        (
+            "module m\nfn f(x: Int) -> Int {\n  match x {\n    0 => 1 2,\n  }\n}\n",
+            "expected `,` after the match arm",
+        ),
+        ("module m\ntype X = Int in 5\n", "expected `..` or `..=`"),
+        (
+            "module m\nbench \"b\" budget(speed: 1) {}\n",
+            "expected `time`, `allocs`, `bytes` or `copied`",
+        ),
+        ("module m\nfn f() 5 {}\n", "expected `{`"),
+        ("let x = a.(b)\n", "expected a field or method name"),
+        (
+            "module m\nfn f(a: Int; b: Int; c: Int) {}\n",
+            "expected a parameter (a parameter list has one `;` at most)",
+        ),
+        (
+            "module m\ntype X = 5\n",
+            "expected a record, a sum, `new` or a refinement",
+        ),
+        ("module m\nforeign fn f() = 5\n", "expected a text literal"),
+        ("let x: 5 = 1\n", "expected a type"),
+        ("let x: a.b = 1\n", "expected a type name"),
+        ("module m\n5\n", "expected an item"),
+        (
+            "module m\nfn f() {}\nimport x\n",
+            "expected an item (imports come before the items of a file)",
+        ),
+        (
+            "module m\nfn f(x: Text) -> Int {\n  match x {\n    \"a{x}\" => 1,\n  }\n}\n",
+            "a text pattern must be a plain text literal",
+        ),
+        (
+            "let (a) = 1\n",
+            "a tuple pattern has two or more elements; write the pattern without parentheses",
+        ),
+    ];
+    let mut wrong = Vec::new();
+    for (src, msg) in cases {
+        let p = if src.starts_with("module") {
+            parse_file(src)
+        } else {
+            parse_stmts(src)
+        };
+        let msgs: Vec<&str> = p.diagnostics.iter().map(|d| d.message.as_str()).collect();
+        if msgs.len() != 1 || !msgs[0].starts_with(msg) {
+            wrong.push(format!("{src:?}: {msgs:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }

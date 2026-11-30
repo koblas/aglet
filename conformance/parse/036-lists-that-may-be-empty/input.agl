@@ -1,0 +1,17 @@
+module m
+
+fn f() {}
+
+fn g(; a: Int) -> fn() -> Int {
+  let u = ()
+  let xs: List<Int> = []
+  h()
+  fn() { 1 }
+}
+
+fn k(o: Pair) -> Int {
+  match o {
+    Pair(a, ..) => a,
+    Pair(a: x, ..) => x,
+  }
+}

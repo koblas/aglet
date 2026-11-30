@@ -1,0 +1,3 @@
+module m
+
+type Point extends Shape

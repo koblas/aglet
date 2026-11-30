@@ -1,0 +1,7 @@
+module m
+
+fn f(x: Int) -> Int {
+  match x {
+    case 1: 2
+  }
+}

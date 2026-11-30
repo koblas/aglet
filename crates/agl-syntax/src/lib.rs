@@ -84,7 +84,13 @@ pub struct Parsed {
 fn parse_entry(src: &str, entry: parser::Entry) -> Parsed {
     let lexed = lex(src);
     let view = parser::view(src, &lexed.tokens);
-    let (tree, parse_diags) = parser::Parser::new(src, &view).parse(entry);
+    let text_errors = lexed
+        .diagnostics
+        .iter()
+        .filter(|d| matches!(d.code, "E0003" | "E0004"))
+        .map(|d| d.span.start)
+        .collect();
+    let (tree, parse_diags) = parser::Parser::new(src, &view, text_errors).parse(entry);
     let mut diagnostics = lexed.diagnostics;
     diagnostics.extend(parse_diags);
     diag::sort(&mut diagnostics);

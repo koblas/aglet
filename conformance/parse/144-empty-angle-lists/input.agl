@@ -1,0 +1,7 @@
+module m
+
+fn f<>() {}
+
+fn g(x: List<>) {}
+
+impl<> Foo {}

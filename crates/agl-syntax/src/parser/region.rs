@@ -7,8 +7,9 @@
 //! on every path.
 //!
 //! Depth counts open regions below the root, plus each link of a `FnType`
-//! return chain, the one recursion that opens no region. Each nesting level
-//! of a production therefore costs one. Past [`MAX_DEPTH`] the parser
+//! return chain and each `if` condition and `match` scrutinee, the
+//! recursions that open no region. Each nesting level of a production
+//! therefore costs one. Past [`MAX_DEPTH`] the parser
 //! reports E0059 once, wraps the rest of the input in `Error` and stops.
 
 use super::Parser;
@@ -32,6 +33,8 @@ pub(crate) struct Region {
     pub(crate) closer: TokenKind,
     /// The raw index of the token that opened it, for E0051.
     pub(crate) opener: Option<usize>,
+    /// A `Block`: a line starting at column 1 with an item keyword ends it.
+    pub(crate) block: bool,
 }
 
 impl Parser<'_> {
@@ -48,6 +51,7 @@ impl Parser<'_> {
             mode,
             closer,
             opener,
+            block: false,
         });
         let r = f(self);
         self.cur.pop_region();
@@ -61,6 +65,7 @@ impl Parser<'_> {
             mode: Mode::Sensitive,
             closer: TokenKind::Eof,
             opener: None,
+            block: false,
         });
     }
 

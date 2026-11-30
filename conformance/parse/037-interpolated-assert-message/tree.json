@@ -1,0 +1,56 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TestDecl",
+    "keyword test",
+    "lower sums",
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower n"],
+        "punct =",
+        ["Literal", "int 2"]
+      ],
+      "newline \n",
+      ["AssertStmt",
+        "keyword assert",
+        ["BinExpr",
+          ["BinExpr",
+            ["NameExpr", "lower n"],
+            "punct +",
+            ["NameExpr", "lower n"]
+          ],
+          "punct ==",
+          ["Literal", "int 4"]
+        ],
+        "punct ,",
+        ["TextLit",
+          "text_start \"",
+          "text_part expected ",
+          ["Interp",
+            "interp_open {",
+            ["NameExpr", "lower n"],
+            "interp_close }"
+          ],
+          "text_part  + ",
+          ["Interp",
+            "interp_open {",
+            ["NameExpr", "lower n"],
+            "interp_close }"
+          ],
+          "text_part  to be 4",
+          "text_end \""
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

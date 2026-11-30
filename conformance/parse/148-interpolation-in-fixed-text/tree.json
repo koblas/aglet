@@ -1,0 +1,68 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["ForeignDecl",
+    "keyword foreign",
+    "keyword fn",
+    "lower now",
+    ["ParamList", "punct (", "punct )"],
+    "punct ->",
+    ["PathType", "upper Int"],
+    "punct =",
+    ["TextLit",
+      "text_start \"",
+      "text_part clock_",
+      ["Interp",
+        "interp_open {",
+        ["NameExpr", "lower x"],
+        "interp_close }"
+      ],
+      "text_end \""
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TestDecl",
+    "keyword test",
+    ["TextLit",
+      "text_start \"",
+      "text_part adds ",
+      ["Interp",
+        "interp_open {",
+        ["NameExpr", "lower n"],
+        "interp_close }"
+      ],
+      "text_end \""
+    ],
+    ["Block", "punct {", "punct }"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["BenchDecl",
+    "keyword bench",
+    ["TextLit",
+      "text_start \"",
+      "text_part sum ",
+      ["Interp",
+        "interp_open {",
+        ["NameExpr", "lower n"],
+        "interp_close }"
+      ],
+      "text_end \""
+    ],
+    "keyword budget",
+    "punct (",
+    ["Budget",
+      "lower time",
+      "punct :",
+      ["Literal", "duration 1ms"]
+    ],
+    "punct )",
+    ["Block", "punct {", "punct }"]
+  ],
+  "newline \n"
+]

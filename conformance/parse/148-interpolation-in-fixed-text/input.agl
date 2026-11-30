@@ -1,0 +1,7 @@
+module m
+
+foreign fn now() -> Int = "clock_{x}"
+
+test "adds {n}" {}
+
+bench "sum {n}" budget(time: 1ms) {}

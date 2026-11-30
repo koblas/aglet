@@ -41,7 +41,11 @@
           ]
         ]
       ],
-      ["Error", "lower a", "punct :", "lower b", "newline \n", "lower m"],
+      ["Error", "lower a", "punct :", "lower b"],
+      "newline \n",
+      ["ExprStmt",
+        ["NameExpr", "lower m"]
+      ],
       "newline \n",
       "punct }"
     ]

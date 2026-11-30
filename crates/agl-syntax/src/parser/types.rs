@@ -40,6 +40,17 @@ pub(crate) fn type_(p: &mut Parser<'_>) -> Option<Completed> {
     last
 }
 
+/// Whether a token of this kind can start a type.
+pub(crate) fn starts_type(k: TokenKind) -> bool {
+    matches!(
+        k,
+        TokenKind::Upper
+            | TokenKind::Lower
+            | TokenKind::Keyword(Keyword::SelfType | Keyword::Fn)
+            | TokenKind::Punct(Punct::LParen)
+    )
+}
+
 /// `UnionType = AtomType { "|" AtomType }`.
 fn union(p: &mut Parser<'_>) -> Option<Completed> {
     let first = atom(p)?;
@@ -113,9 +124,10 @@ pub(crate) fn type_args(p: &mut Parser<'_>) -> Completed {
         TokenKind::Punct(Punct::Gt),
         Mode::Insensitive,
         |p| {
-            comma_list(p, |p| {
+            let (n, _) = comma_list(p, |p| {
                 type_(p);
             });
+            p.empty_list(n, TokenKind::Punct(Punct::Gt), "a type");
         },
     );
     m.complete(p, SyntaxKind::TypeArgs)
@@ -129,7 +141,7 @@ pub(crate) fn type_params(p: &mut Parser<'_>) -> Completed {
         TokenKind::Punct(Punct::Gt),
         Mode::Insensitive,
         |p| {
-            comma_list(p, |p| {
+            let (n, _) = comma_list(p, |p| {
                 let m = p.start();
                 p.expect(TokenKind::Upper, "a type parameter");
                 if p.eat_p(Punct::Colon) {
@@ -140,6 +152,7 @@ pub(crate) fn type_params(p: &mut Parser<'_>) -> Completed {
                 }
                 m.complete(p, SyntaxKind::TypeParam);
             });
+            p.empty_list(n, TokenKind::Punct(Punct::Gt), "a type parameter");
         },
     );
     m.complete(p, SyntaxKind::TypeParams)

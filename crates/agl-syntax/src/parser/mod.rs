@@ -22,10 +22,18 @@ use crate::syntax_kind::SyntaxKind;
 use crate::token::{Keyword, Punct, Token, TokenKind};
 use crate::tree::{BuildEvent, Tree, build};
 use cursor::Cursor;
+use std::borrow::Cow;
 
 pub(crate) use cursor::continues;
 pub(crate) use region::Mode;
 pub(crate) use types::Recogniser;
+
+/// What a keyword that starts a line begins.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum LineKeyword {
+    Item,
+    Stmt,
+}
 
 /// Which production the root holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,6 +79,9 @@ pub(crate) struct Parser<'t> {
     module_reported: bool,
     /// Which doc comments an item consumed (E0060 for the rest).
     docs_used: Vec<bool>,
+    /// Where the lexer reported a broken text literal (E0003, E0004),
+    /// sorted: what follows on that line is its consequence.
+    text_errors: Vec<u32>,
     recog: Recogniser,
 }
 
@@ -118,7 +129,9 @@ impl Completed {
 }
 
 impl<'t> Parser<'t> {
-    pub(crate) fn new(src: &'t str, tokens: &'t [Token]) -> Self {
+    /// `text_errors` holds where the lexer reported a broken text literal.
+    pub(crate) fn new(src: &'t str, tokens: &'t [Token], mut text_errors: Vec<u32>) -> Self {
+        text_errors.sort_unstable();
         Parser {
             src,
             tokens,
@@ -134,6 +147,7 @@ impl<'t> Parser<'t> {
             semi_diag: None,
             module_reported: false,
             docs_used: vec![false; tokens.len()],
+            text_errors,
             recog: Recogniser::default(),
         }
     }
@@ -312,9 +326,11 @@ impl<'t> Parser<'t> {
     }
 
     /// Bumps any doc comments between the last token and the current one.
-    pub(crate) fn bump_docs(&mut self) {
+    /// True when there were some.
+    pub(crate) fn bump_docs(&mut self) -> bool {
         let end = self.cur.current_index();
         let mut i = self.cur.pos();
+        let mut any = false;
         while i < end {
             if self.cur.raw_kind(i) == TokenKind::DocComment {
                 self.cur.bump_raw(i, true);
@@ -322,9 +338,11 @@ impl<'t> Parser<'t> {
                 if let Some(u) = self.docs_used.get_mut(i) {
                     *u = true;
                 }
+                any = true;
             }
             i += 1;
         }
+        any
     }
 
     /// `open`, then `f` inside a region of `mode`, then the closer. Without
@@ -360,13 +378,19 @@ impl<'t> Parser<'t> {
             self.bump_as(false);
             return;
         }
+        if close == TokenKind::Punct(Punct::Gt) && self.at_p(Punct::Ge) {
+            self.split_ge();
+            return;
+        }
         if self.cur.is_stopped() {
             return;
         }
         let opener = self.cur.region().and_then(|r| r.opener);
-        // The lexer reported an unclosed interpolation (E0003); a missing
-        // opener was reported already.
-        if close == TokenKind::InterpClose || opener.is_none() {
+        // A missing opener was reported already, and so was a broken text
+        // literal on the interpolation's line.
+        let text_broken =
+            close == TokenKind::InterpClose && opener.is_some_and(|o| self.text_error_on_line(o));
+        if opener.is_none() || text_broken {
             self.holding = true;
             return;
         }
@@ -381,6 +405,40 @@ impl<'t> Parser<'t> {
         self.error(&format!("expected `{what}`"));
         if recover::skip_to_closer(self) {
             self.bump_as(false);
+        }
+    }
+
+    /// E0050 for `>=` where type arguments or parameters close
+    /// (`List<Int>= x`): the lexer reads the longest operator. The safe fix
+    /// splits it, and the `>=` is consumed as the closer, so the parse goes
+    /// on as if it were split.
+    fn split_ge(&mut self) {
+        let i = self.cur.current_index();
+        let span = self.span_at(i);
+        let at = span.start as usize + 1;
+        let d = Diagnostic::error(
+            "E0050",
+            span,
+            "expected `>`, found `>=`: a `>` that closes type arguments needs a space before `=`",
+        )
+        .with_fix(
+            "add a space between `>` and `=`",
+            Applicability::Safe,
+            vec![Edit {
+                span: Span::new(at, at),
+                replace: " ".to_string(),
+            }],
+        );
+        self.report(d);
+        self.bump_as(false);
+    }
+
+    /// E0050 at the closer of a list that section 2 requires to hold at
+    /// least one element, when it holds none (`fn f<>`, `Foo()` as a
+    /// pattern, `budget()`).
+    pub(crate) fn empty_list(&mut self, n: usize, close: TokenKind, what: &str) {
+        if n == 0 && self.at(close) {
+            self.error(&format!("expected {what}"));
         }
     }
 
@@ -406,7 +464,11 @@ impl<'t> Parser<'t> {
             }],
         );
         if at_eof {
-            self.diags.push(d);
+            // A broken text literal on the opener's line swallowed the
+            // closer; the lexer's diagnostic is the cause.
+            if !self.text_error_on_line(opener) {
+                self.diags.push(d);
+            }
             self.holding = true;
         } else {
             self.report(d);
@@ -431,50 +493,64 @@ impl<'t> Parser<'t> {
         k == TokenKind::Eof || self.cur.regions().iter().any(|r| r.closer == k)
     }
 
-    /// In an Insensitive region, a line that starts with a keyword of the
-    /// statement-level recovery set ends the region (note 002): `g(a` NL
-    /// `let b = 1`.
+    /// Whether the current token ends the innermost region although it is
+    /// not its closer (note 002):
+    /// - in an Insensitive region, a line that starts with an item or
+    ///   statement keyword: `g(a` NL `let b = 1`;
+    /// - in a block, a line that starts at column 1 with an item keyword:
+    ///   a missing `}` before the next `fn`.
     pub(crate) fn at_region_break(&self) -> bool {
         let Some(r) = self.cur.region() else {
             return false;
         };
-        if r.mode != Mode::Insensitive {
-            return false;
-        }
         let i = self.cur.current_index();
-        self.cur.at_line_start(i) && self.at_break_keyword()
+        match r.mode {
+            Mode::Insensitive => self.cur.at_line_start(i) && self.line_keyword().is_some(),
+            Mode::Sensitive => {
+                r.block && self.at_column_one(i) && self.line_keyword() == Some(LineKeyword::Item)
+            }
+        }
     }
 
-    /// An item or statement keyword that a region-closing line starts with.
-    /// `fn` counts only before a name, so a lambda on its own line does not.
-    pub(crate) fn at_break_keyword(&self) -> bool {
-        match self.current() {
-            TokenKind::Keyword(Keyword::Fn) => self.nth(1) == TokenKind::Lower,
-            TokenKind::Keyword(k) => matches!(
-                k,
-                Keyword::Type
-                    | Keyword::Pub
-                    | Keyword::Impl
-                    | Keyword::Interface
-                    | Keyword::Test
-                    | Keyword::Integration
-                    | Keyword::Bench
-                    | Keyword::Foreign
-                    | Keyword::Law
-                    | Keyword::Module
-                    | Keyword::Import
-                    | Keyword::Let
-                    | Keyword::Var
-                    | Keyword::For
-                    | Keyword::While
-                    | Keyword::Return
-                    | Keyword::Break
-                    | Keyword::Continue
-                    | Keyword::Assert
-                    | Keyword::Expect
-                    | Keyword::Forall
-            ),
-            _ => false,
+    /// Whether raw token `i` starts at column 1.
+    fn at_column_one(&self, i: usize) -> bool {
+        let at = self.span_at(i).start as usize;
+        at == 0 || self.src.get(at.saturating_sub(1)..at) == Some("\n")
+    }
+
+    /// The keyword the current token is, when it starts an item or a
+    /// statement. `fn` counts only before a name, so a lambda on its own
+    /// line does not; `let` starts a statement (a constant is an item too,
+    /// but the keyword cannot tell which).
+    pub(crate) fn line_keyword(&self) -> Option<LineKeyword> {
+        let TokenKind::Keyword(k) = self.current() else {
+            return None;
+        };
+        match k {
+            Keyword::Fn if self.nth(1) == TokenKind::Lower => Some(LineKeyword::Item),
+            Keyword::Type
+            | Keyword::Resource
+            | Keyword::Pub
+            | Keyword::Impl
+            | Keyword::Interface
+            | Keyword::Test
+            | Keyword::Integration
+            | Keyword::Bench
+            | Keyword::Foreign
+            | Keyword::Law
+            | Keyword::Module
+            | Keyword::Import => Some(LineKeyword::Item),
+            Keyword::Let
+            | Keyword::Var
+            | Keyword::For
+            | Keyword::While
+            | Keyword::Return
+            | Keyword::Break
+            | Keyword::Continue
+            | Keyword::Assert
+            | Keyword::Expect
+            | Keyword::Forall => Some(LineKeyword::Stmt),
+            _ => None,
         }
     }
 
@@ -562,10 +638,38 @@ impl<'t> Parser<'t> {
             .is_some_and(|gap| gap.contains('\r') && !gap.contains("\r\n"))
     }
 
+    /// Whether the lexer reported a broken text literal on the line of raw
+    /// token `i`.
+    pub(crate) fn text_error_on_line(&self, i: usize) -> bool {
+        let at = self.span_at(i).start as usize;
+        let start = self
+            .src
+            .get(..at)
+            .and_then(|s| s.rfind('\n'))
+            .map_or(0, |n| n + 1);
+        let end = self
+            .src
+            .get(at..)
+            .and_then(|s| s.find('\n'))
+            .map_or(self.src.len(), |n| at + n);
+        let first = self.text_errors.partition_point(|&e| (e as usize) < start);
+        self.text_errors
+            .get(first)
+            .is_some_and(|&e| e as usize <= end)
+    }
+
     /// A new item or statement begins: diagnostics are reported again once
     /// it consumes a token.
     pub(crate) fn release(&mut self) {
         self.release_pending = true;
+        self.stmt_start = self.cur.current_index();
+    }
+
+    /// A new match arm begins: diagnostics are reported again at once,
+    /// since an arm that fails on its first token consumes none.
+    pub(crate) fn release_now(&mut self) {
+        self.holding = false;
+        self.release_pending = false;
         self.stmt_start = self.cur.current_index();
     }
 
@@ -582,6 +686,50 @@ fn closer_text(close: TokenKind) -> &'static str {
     match close {
         TokenKind::Punct(p) => p.as_str(),
         _ => "}",
+    }
+}
+
+/// How each line of a [`line_seq`] ends.
+#[derive(Clone, Copy)]
+pub(crate) enum LineEnd {
+    /// An item, member or statement: a significant newline, a `;` (E0031)
+    /// or the closer; `what` names it in the E0050 for anything else. Its
+    /// diagnostics resume once it consumes a token.
+    Line(&'static str),
+    /// A match arm, which ends itself with `,` (E0053). Its diagnostics
+    /// resume at once: an arm that fails on its first token consumes none,
+    /// and each bad arm is its own cause.
+    Arm,
+}
+
+/// One item, member, statement or arm per line, up to the region's closer
+/// or a line that ends the region. Blank lines are skipped. A line that
+/// consumes nothing goes into an `Error` node, so the loop always moves.
+pub(crate) fn line_seq(p: &mut Parser<'_>, end: LineEnd, mut one: impl FnMut(&mut Parser<'_>)) {
+    loop {
+        if p.at_any_closer() || p.at_region_break() {
+            break;
+        }
+        if p.at(TokenKind::Newline) {
+            p.bump();
+            continue;
+        }
+        match end {
+            LineEnd::Line(_) => p.release(),
+            LineEnd::Arm => p.release_now(),
+        }
+        let before = p.cur.pos();
+        one(p);
+        if p.cur.pos() == before {
+            match end {
+                LineEnd::Line(_) => recover::skip_line(p),
+                LineEnd::Arm => recover::skip_arm(p),
+            }
+            continue;
+        }
+        if let LineEnd::Line(what) = end {
+            recover::end_of_line(p, what);
+        }
     }
 }
 
@@ -617,21 +765,25 @@ pub(crate) fn comma_list(
 
 /// The tokens as the parser sees them. A lexer error token that stands for
 /// a block comment (E0042) or a byte order mark (E0007) is a comment there:
-/// it fills no slot, and its diagnostic is already reported.
-pub(crate) fn view(src: &str, tokens: &[Token]) -> Vec<Token> {
-    tokens
-        .iter()
-        .map(|t| {
-            let mut t = t.clone();
-            if t.kind == TokenKind::Error {
-                let text = src.get(t.span.range()).unwrap_or_default();
-                if text.starts_with("/*") || text == "\u{FEFF}" {
-                    t.kind = TokenKind::Comment;
-                }
-            }
-            t
-        })
-        .collect()
+/// it fills no slot, and its diagnostic is already reported. The lexer's
+/// tokens are borrowed unless one of those is present.
+pub(crate) fn view<'a>(src: &str, tokens: &'a [Token]) -> Cow<'a, [Token]> {
+    let as_comment = |t: &Token| {
+        t.kind == TokenKind::Error && {
+            let text = src.get(t.span.range()).unwrap_or_default();
+            text.starts_with("/*") || text == "\u{FEFF}"
+        }
+    };
+    if !tokens.iter().any(as_comment) {
+        return Cow::Borrowed(tokens);
+    }
+    let mut owned = tokens.to_vec();
+    for t in &mut owned {
+        if as_comment(t) {
+            t.kind = TokenKind::Comment;
+        }
+    }
+    Cow::Owned(owned)
 }
 
 /// Resolves forward parents into a flat open/token/close sequence.

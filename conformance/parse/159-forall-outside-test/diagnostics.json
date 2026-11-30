@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0055",
+    "docs": "agl explain E0055",
+    "fixes": [],
+    "message": "`forall` is allowed only in the body of a `test` or a `law`",
+    "related": [],
+    "rule": "expect-outside-test",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 4
+      }
+    }
+  }
+]

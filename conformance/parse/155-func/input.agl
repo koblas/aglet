@@ -1,0 +1,5 @@
+module m
+
+func area(r: Int) -> Int {
+  r * r
+}

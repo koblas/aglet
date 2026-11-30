@@ -35,7 +35,11 @@
           ["Block"]
         ]
       ],
-      ["Error", "keyword let", "upper Some", "punct (", "lower x", "punct )", "punct =", "lower o", "punct {", "newline \n", "keyword return", "lower x", "newline \n", "punct }", "newline \n", "int 0"],
+      ["Error", "keyword let", "upper Some", "punct (", "lower x", "punct )", "punct =", "lower o", "punct {", "newline \n", "keyword return", "lower x", "newline \n", "punct }"],
+      "newline \n",
+      ["ExprStmt",
+        ["Literal", "int 0"]
+      ],
       "newline \n",
       "punct }"
     ]

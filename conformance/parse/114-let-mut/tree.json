@@ -15,7 +15,11 @@
       "punct {",
       "newline \n",
       ["LetStmt", "keyword let"],
-      ["Error", "keyword mut", "lower x", "punct =", "int 1", "newline \n", "lower x"],
+      ["Error", "keyword mut", "lower x", "punct =", "int 1"],
+      "newline \n",
+      ["ExprStmt",
+        ["NameExpr", "lower x"]
+      ],
       "newline \n",
       "punct }"
     ]

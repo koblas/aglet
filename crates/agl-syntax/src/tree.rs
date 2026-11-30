@@ -170,8 +170,12 @@ impl Tree {
     }
 }
 
+/// The deepest indent a dump writes. Deeper levels share it, so a long
+/// chain such as `a+a+a…` dumps in linear space.
+const MAX_INDENT: usize = 64;
+
 fn indent(out: &mut String, depth: usize) {
-    for _ in 0..depth {
+    for _ in 0..depth.min(MAX_INDENT) {
         out.push_str("  ");
     }
 }

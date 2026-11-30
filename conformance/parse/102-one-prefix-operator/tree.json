@@ -40,7 +40,15 @@
         ["PrefixExpr", "punct -"]
       ],
       "newline \n",
-      ["Error", "punct +", "int 2", "newline \n", "lower a", "punct +", "lower b"],
+      ["Error", "punct +", "int 2"],
+      "newline \n",
+      ["ExprStmt",
+        ["BinExpr",
+          ["NameExpr", "lower a"],
+          "punct +",
+          ["NameExpr", "lower b"]
+        ]
+      ],
       "newline \n",
       "punct }"
     ]

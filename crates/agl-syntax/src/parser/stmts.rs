@@ -3,7 +3,7 @@
 //! The final expression of a block is an `ExprStmt` like any other (gap 10);
 //! the checker decides whether it is the block's value.
 
-use super::{Marker, Mode, Parser, comma_list, exprs, patterns, recover, types};
+use super::{LineEnd, Marker, Mode, Parser, comma_list, exprs, line_seq, patterns, types};
 use crate::diag::Diagnostic;
 use crate::syntax_kind::SyntaxKind;
 use crate::token::{Keyword, Punct, TokenKind};
@@ -35,6 +35,7 @@ pub(crate) fn block_rest(p: &mut Parser<'_>, m: Marker) {
         TokenKind::Punct(Punct::RBrace),
         opener,
         |p| {
+            p.cur.mark_block();
             stmt_seq(p);
             p.expect_closer(TokenKind::Punct(Punct::RBrace));
         },
@@ -44,23 +45,7 @@ pub(crate) fn block_rest(p: &mut Parser<'_>, m: Marker) {
 
 /// Statements separated by significant newlines, up to the region's closer.
 fn stmt_seq(p: &mut Parser<'_>) {
-    loop {
-        if p.at_any_closer() {
-            break;
-        }
-        if p.at(TokenKind::Newline) {
-            p.bump();
-            continue;
-        }
-        p.release();
-        let before = p.cur.pos();
-        stmt(p);
-        if p.cur.pos() == before {
-            recover::skip_line(p);
-            continue;
-        }
-        recover::end_of_line(p, "the end of the statement");
-    }
+    line_seq(p, LineEnd::Line("the end of the statement"), stmt);
 }
 
 fn stmt(p: &mut Parser<'_>) {
@@ -255,7 +240,7 @@ fn forall_stmt(p: &mut Parser<'_>) {
         TokenKind::Punct(Punct::RParen),
         Mode::Insensitive,
         |p| {
-            comma_list(p, |p| {
+            let (n, _) = comma_list(p, |p| {
                 let m = p.start();
                 if !p.expect(TokenKind::Lower, "a name") {
                     m.abandon(p);
@@ -265,6 +250,7 @@ fn forall_stmt(p: &mut Parser<'_>) {
                 types::type_(p);
                 m.complete(p, SyntaxKind::Binder);
             });
+            p.empty_list(n, TokenKind::Punct(Punct::RParen), "a binder `name: Type`");
         },
     );
     // Its body counts as a test body: outside one, the `forall` is the

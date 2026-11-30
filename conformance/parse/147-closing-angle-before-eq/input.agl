@@ -1,0 +1,5 @@
+module m
+
+fn f(y: List<List<Int>>) {
+  let x: List<List<Int>>= y
+}

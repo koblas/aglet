@@ -161,7 +161,8 @@ fn classify(p: &Parser<'_>, i: usize) -> Option<(&'static str, usize)> {
     let after_operand = prev.is_some_and(|w| ends_operand(kind(w)));
     match k {
         TokenKind::Punct(Punct::FatArrow) => Some(("E0035", i)),
-        TokenKind::Punct(Punct::Pipe | Punct::OrOr) if !after_operand => Some(("E0035", i)),
+        TokenKind::Punct(Punct::OrOr) if !after_operand => Some(("E0035", i)),
+        TokenKind::Punct(Punct::Pipe) if !after_operand && pipe_params(p, i) => Some(("E0035", i)),
         TokenKind::Punct(Punct::Star) if !after_operand => Some(("E0037", i)),
         TokenKind::Keyword(Keyword::New) if next.map(kind) == Some(TokenKind::Upper) => {
             Some(("E0034", i))
@@ -176,6 +177,26 @@ fn classify(p: &Parser<'_>, i: usize) -> Option<(&'static str, usize)> {
         TokenKind::Punct(Punct::LBracket) if after_operand => Some(("E0032", i)),
         _ => None,
     }
+}
+
+/// Whether the `|` at raw index `i` opens closure parameters on its line:
+/// `|x|` or `|a, b|`.
+fn pipe_params(p: &Parser<'_>, i: usize) -> bool {
+    let mut j = i;
+    let mut want_name = true;
+    for _ in 0..SCAN {
+        let Some(n) = p.cur.next_on_line(j) else {
+            return false;
+        };
+        match (p.cur.raw_kind(n), want_name) {
+            (TokenKind::Lower, true) => want_name = false,
+            (TokenKind::Punct(Punct::Comma), false) => want_name = true,
+            (TokenKind::Punct(Punct::Pipe), false) => return true,
+            _ => return false,
+        }
+        j = n;
+    }
+    false
 }
 
 /// Whether a token of this kind can end an operand.

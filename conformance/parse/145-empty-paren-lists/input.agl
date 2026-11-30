@@ -1,0 +1,13 @@
+module m
+
+type T = | A()
+
+fn f(;) {}
+
+fn g(a: Int;) {}
+
+fn h(x: T) -> Int {
+  match x {
+    A() => 1,
+  }
+}

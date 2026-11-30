@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": " ",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 4
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 25,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "add a space between `>` and `=`"
+      }
+    ],
+    "message": "expected `>`, found `>=`: a `>` that closes type arguments needs a space before `=`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 24,
+        "line": 4
+      }
+    }
+  }
+]

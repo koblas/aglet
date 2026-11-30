@@ -215,6 +215,7 @@ The cargo test reads only the checked-in directory, so CI never depends on `~/.c
 No third design round: the round-2 changes are local rules and test additions, and the structure is unchanged (agl-slice step 3). The code review at the end of the build will check them.
 - spec-reviewer (review, 432d343): fix-then-ship. 2 BLOCKER, 3 MAJOR, 7 MINOR (numbered S1–S12 below).
 - rust-reviewer (review, 432d343): fix-then-ship. 1 BLOCKER, 2 MAJOR, 6 MINOR plus untested messages (R1–R10 below). About 800k fuzzed inputs found no other panic, hang or losslessness break.
+- fix pass (43592d9): S1 fixed, S2 fixed, S3 fixed, S4 fixed, S5 fixed, S6 fixed, S7 changed: a documented variant's node starts at its `///` and so also holds its leading `|`, because events stay in token order; S8 fixed, S9 changed: a missing `,` before a non-pattern line removes the fix from the match's one E0053, so the grouped safe fix always clears it; S10 fixed, S11 fixed, S12 fixed, R1 fixed, R2 fixed, R3 fixed, R4 fixed, R5 fixed, R6 changed: the tokens are borrowed unless a block comment or BOM is present, and then all are cloned; R7 fixed, R8 fixed, R9 fixed, R10 changed: two messages are unreachable and untested ("expected `in`, `len` or `matching`" after the recogniser, and the internal fuel message, P-19), and `type X = 5` now reports the record/sum message.
 
 ### Code-review findings (fix pass)
 

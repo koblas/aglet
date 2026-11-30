@@ -195,9 +195,19 @@ impl<'t> Cursor<'t> {
         self.resolve_cache();
     }
 
+    /// Pops the innermost region. Unwinding is progress: each open region
+    /// is popped once, so the looks spent closing it are not stuck steps.
     pub(crate) fn pop_region(&mut self) {
         self.regions.pop();
+        self.stuck.set(0);
         self.resolve_cache();
+    }
+
+    /// Marks the innermost region as a `Block`.
+    pub(crate) fn mark_block(&mut self) {
+        if let Some(r) = self.regions.last_mut() {
+            r.block = true;
+        }
     }
 
     pub(crate) fn region(&self) -> Option<&Region> {
@@ -302,6 +312,7 @@ mod tests {
             mode,
             closer,
             opener: None,
+            block: false,
         });
         let mut out = Vec::new();
         loop {

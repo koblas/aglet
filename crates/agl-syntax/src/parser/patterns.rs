@@ -15,17 +15,7 @@ pub(crate) fn pattern(p: &mut Parser<'_>) -> Option<Completed> {
         TokenKind::Punct(Punct::Minus) | TokenKind::Int => Some(int_pat(p)),
         TokenKind::TextStart => {
             let m = p.start();
-            let start = p.cur.current_index();
-            exprs::text_lit(p);
-            let end = p.last_tok.unwrap_or(start);
-            if let Some(i) = (start..=end).find(|&i| p.cur.raw_kind(i) == TokenKind::InterpOpen) {
-                let d = Diagnostic::error(
-                    "E0050",
-                    p.span_at(i),
-                    "a text pattern is a plain literal; it cannot interpolate",
-                );
-                p.report(d);
-            }
+            exprs::plain_text(p, "a text pattern");
             Some(m.complete(p, SyntaxKind::LiteralPat))
         }
         TokenKind::Punct(Punct::DotDot | Punct::DotDotEq) => {
@@ -63,6 +53,20 @@ pub(crate) fn pattern(p: &mut Parser<'_>) -> Option<Completed> {
             None
         }
     }
+}
+
+/// Whether a token of this kind can start a pattern.
+pub(crate) fn starts_pattern(k: TokenKind) -> bool {
+    matches!(
+        k,
+        TokenKind::Wildcard
+            | TokenKind::Int
+            | TokenKind::TextStart
+            | TokenKind::Upper
+            | TokenKind::Lower
+            | TokenKind::Keyword(Keyword::True | Keyword::False)
+            | TokenKind::Punct(Punct::Minus | Punct::LParen)
+    )
 }
 
 fn leaf(p: &mut Parser<'_>, kind: SyntaxKind) -> Completed {
@@ -115,7 +119,9 @@ fn ctor_pat(p: &mut Parser<'_>) -> Completed {
             Mode::Insensitive,
             |p| {
                 let mut rest = None;
-                comma_list(p, |p| {
+                let mut alone = None;
+                let mut n = 0;
+                let (count, _) = comma_list(p, |p| {
                     if let Some(r) = rest {
                         let d = Diagnostic::error(
                             "E0050",
@@ -126,10 +132,25 @@ fn ctor_pat(p: &mut Parser<'_>) -> Completed {
                         rest = None;
                     }
                     if p.at_p(Punct::DotDot) {
+                        if n == 0 {
+                            alone = Some(p.cur.current_index());
+                        }
                         rest = Some(p.cur.current_index());
                     }
                     sub_pat(p);
+                    n += 1;
                 });
+                // `Foo(..)`: SubPats has a FieldPat before `..`.
+                if let Some(r) = alone.filter(|_| count == 1) {
+                    let d = Diagnostic::error(
+                        "E0050",
+                        p.span_at(r),
+                        "`..` stands for the remaining fields, so at least one field pattern \
+                         comes before it",
+                    );
+                    p.report(d);
+                }
+                p.empty_list(count, TokenKind::Punct(Punct::RParen), "a sub-pattern");
             },
         );
         s.complete(p, SyntaxKind::SubPatList);

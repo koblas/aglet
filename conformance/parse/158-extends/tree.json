@@ -1,0 +1,14 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Point",
+    ["PathType", "lower extends", "upper Shape"]
+  ],
+  "newline \n"
+]

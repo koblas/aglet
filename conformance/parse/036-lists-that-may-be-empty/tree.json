@@ -1,0 +1,156 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList", "punct (", "punct )"],
+    ["Block", "punct {", "punct }"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower g",
+    ["ParamList",
+      "punct (",
+      "punct ;",
+      ["Param",
+        "lower a",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["FnType",
+      "keyword fn",
+      "punct (",
+      "punct )",
+      "punct ->",
+      ["PathType", "upper Int"]
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower u"],
+        "punct =",
+        ["UnitExpr", "punct (", "punct )"]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower xs"],
+        "punct :",
+        ["PathType",
+          "upper List",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ]
+        ],
+        "punct =",
+        ["ListExpr", "punct [", "punct ]"]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["CallExpr",
+          ["NameExpr", "lower h"],
+          ["ArgList", "punct (", "punct )"]
+        ]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["Lambda",
+          "keyword fn",
+          ["LamParamList", "punct (", "punct )"],
+          ["Block",
+            "punct {",
+            ["ExprStmt",
+              ["Literal", "int 1"]
+            ],
+            "punct }"
+          ]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower k",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower o",
+        "punct :",
+        ["PathType", "upper Pair"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["MatchExpr",
+          "keyword match",
+          ["NameExpr", "lower o"],
+          "punct {",
+          "newline \n",
+          ["MatchArm",
+            ["CtorPat",
+              "upper Pair",
+              ["SubPatList",
+                "punct (",
+                ["BindPat", "lower a"],
+                "punct ,",
+                ["RestPat", "punct .."],
+                "punct )"
+              ]
+            ],
+            "punct =>",
+            ["NameExpr", "lower a"],
+            "punct ,"
+          ],
+          "newline \n",
+          ["MatchArm",
+            ["CtorPat",
+              "upper Pair",
+              ["SubPatList",
+                "punct (",
+                ["FieldPat",
+                  "lower a",
+                  "punct :",
+                  ["BindPat", "lower x"]
+                ],
+                "punct ,",
+                ["RestPat", "punct .."],
+                "punct )"
+              ]
+            ],
+            "punct =>",
+            ["NameExpr", "lower x"],
+            "punct ,"
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

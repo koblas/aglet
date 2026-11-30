@@ -1,0 +1,7 @@
+module m
+
+fn f() {
+  forall (x: Int) {
+    g(x)
+  }
+}

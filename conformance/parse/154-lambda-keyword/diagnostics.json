@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0035",
+    "docs": "agl explain E0035",
+    "fixes": [],
+    "message": "a function value is written `fn(x) { … }`",
+    "related": [],
+    "rule": "foreign-lambda",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 10,
+        "line": 4
+      }
+    }
+  }
+]

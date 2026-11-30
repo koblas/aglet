@@ -3,7 +3,8 @@
 //! After a diagnostic, tokens go into an `Error` node up to a point where
 //! parsing can resume: a significant newline, the closer of any open region
 //! (recovery unwinds to the region that owns it), a keyword line in an
-//! Insensitive region, or the end of input. Brackets opened inside the
+//! Insensitive region, an item keyword at column 1 in a block, or the end
+//! of input. Brackets opened inside the
 //! skipped text are matched, so `try { … }` is skipped whole. Skipping
 //! never ends the holding back of diagnostics.
 
@@ -35,7 +36,7 @@ fn skip_one(p: &mut Parser<'_>, nest: &mut Vec<TokenKind>) {
     }
     // Doc comments in skipped text belong to it, not to E0060.
     p.bump_docs();
-    p.bump_quiet(true);
+    p.bump_quiet(super::continues(k));
 }
 
 /// Whether a skip at statement or item level stops before the current
@@ -58,6 +59,16 @@ fn line_stop(p: &Parser<'_>, nest: &[TokenKind]) -> bool {
 /// module doc). The first token always moves unless it is a newline or a
 /// closer, so a list loop that calls this always makes progress.
 pub(crate) fn skip_line(p: &mut Parser<'_>) {
+    skip(p, false);
+}
+
+/// [`skip_line`] for a match arm: it also stops after a `,` outside the
+/// brackets it skips, which ends the arm.
+pub(crate) fn skip_arm(p: &mut Parser<'_>) {
+    skip(p, true);
+}
+
+fn skip(p: &mut Parser<'_>, arm: bool) {
     let m = p.start();
     let mut nest = Vec::new();
     let mut first = true;
@@ -77,6 +88,9 @@ pub(crate) fn skip_line(p: &mut Parser<'_>) {
             break;
         }
         first = false;
+        if arm && nest.is_empty() && k == TokenKind::Punct(Punct::Comma) {
+            break;
+        }
     }
     if first {
         m.abandon(p);
@@ -141,6 +155,8 @@ pub(crate) fn end_of_line(p: &mut Parser<'_>, what: &str) {
     match p.current() {
         TokenKind::Newline => p.bump(),
         _ if p.at_any_closer() => {}
+        // A region that a keyword line ended consumed the newline.
+        _ if p.newline_consumed() => {}
         _ if p.cur.is_stopped() => {}
         _ if p.semi_ended() => {}
         _ => stray(p, &format!("expected {what}")),
@@ -148,6 +164,14 @@ pub(crate) fn end_of_line(p: &mut Parser<'_>, what: &str) {
 }
 
 impl Parser<'_> {
+    /// Whether the last token consumed was a significant newline.
+    fn newline_consumed(&self) -> bool {
+        self.cur
+            .pos()
+            .checked_sub(1)
+            .is_some_and(|j| self.cur.raw_kind(j) == TokenKind::Newline)
+    }
+
     /// Whether the last token consumed was a `;` that ended a statement, so
     /// another may start on the same line.
     fn semi_ended(&self) -> bool {

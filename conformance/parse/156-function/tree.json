@@ -1,0 +1,10 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["Error", "lower function", "lower area", "punct (", "lower r", "punct )", "punct {", "newline \n", "keyword return", "lower r", "punct *", "lower r", "newline \n", "punct }"],
+  "newline \n"
+]

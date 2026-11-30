@@ -1,0 +1,6 @@
+module m
+
+test sums {
+  let n = 2
+  assert n + n == 4, "expected {n} + {n} to be 4"
+}

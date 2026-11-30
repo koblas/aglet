@@ -1,0 +1,82 @@
+[
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected a field, found `)`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 14,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected a labeled parameter after `;`, found `)`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 7,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected a labeled parameter after `;`, found `)`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 13,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected a sub-pattern, found `)`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 11
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 7,
+        "line": 11
+      }
+    }
+  }
+]

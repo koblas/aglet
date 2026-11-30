@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0033",
+    "docs": "agl explain E0033",
+    "fixes": [],
+    "message": "there is no `switch` or `case`: use `match`",
+    "related": [],
+    "rule": "foreign-switch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 5
+      }
+    }
+  }
+]

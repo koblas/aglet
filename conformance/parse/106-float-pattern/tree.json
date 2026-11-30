@@ -28,7 +28,14 @@
           ["NameExpr", "lower x"],
           "punct {",
           "newline \n",
-          ["Error", "float 1.5", "punct =>", "int 1", "punct ,", "newline \n", "wildcard _", "punct =>", "int 0", "punct ,"],
+          ["Error", "float 1.5", "punct =>", "int 1", "punct ,"],
+          "newline \n",
+          ["MatchArm",
+            ["WildcardPat", "wildcard _"],
+            "punct =>",
+            ["Literal", "int 0"],
+            "punct ,"
+          ],
           "newline \n",
           "punct }"
         ]
