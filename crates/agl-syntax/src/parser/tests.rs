@@ -127,6 +127,14 @@ fn check_recogniser(name: &str, p: &Parsed) -> usize {
                     || (parent == Some(SyntaxKind::FnType)
                         && tree.children(parents[parents.len() - 1]).last()
                             != Some(&Child::Node(n)));
+                if kind == SyntaxKind::TypeArgs {
+                    let first = first_token(tree, n);
+                    let last = last_token(tree, n);
+                    let mut r = super::Recogniser::default();
+                    let end = r.type_args_end(&p.tokens, first as usize);
+                    assert_eq!(end, Ok(last as usize + 1), "{name}: type args node {n}");
+                    checked += 1;
+                }
                 if kind.is_type() && !inner {
                     let first = first_token(tree, n);
                     let last = last_token(tree, n);

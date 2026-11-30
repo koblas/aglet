@@ -157,6 +157,28 @@
         ]
       ],
       "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower u"],
+        "punct :",
+        ["TupleType",
+          "punct (",
+          ["PathType", "upper Int"],
+          "punct ,",
+          ["PathType", "upper Text"],
+          "punct ,",
+          "punct )"
+        ],
+        "punct =",
+        ["TupleExpr",
+          "punct (",
+          ["Literal", "int 1"],
+          "punct ,",
+          ["TextLit", "text_start \"", "text_part a", "text_end \""],
+          "punct )"
+        ]
+      ],
+      "newline \n",
       ["ExprStmt",
         ["CallExpr",
           ["NameExpr", "lower g"],
