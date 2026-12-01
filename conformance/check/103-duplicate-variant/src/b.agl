@@ -1,0 +1,3 @@
+module app
+
+type Light = | Red | Green

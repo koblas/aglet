@@ -1,0 +1,7 @@
+module app.a
+
+import app.b
+
+pub fn one() -> Int {
+  b.two() - 1
+}

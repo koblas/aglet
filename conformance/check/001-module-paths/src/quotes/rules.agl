@@ -1,0 +1,3 @@
+module app.quotes
+
+fn base() -> Int { 1 }

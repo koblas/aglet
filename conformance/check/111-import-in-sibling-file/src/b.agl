@@ -1,0 +1,5 @@
+module app
+
+fn split() -> List<String> {
+  string.split("a,b", sep: ",")
+}

@@ -1,0 +1,3 @@
+module app.c
+
+pub fn count() -> Int { 3 }

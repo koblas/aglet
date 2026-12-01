@@ -1,0 +1,5 @@
+module app
+
+import std.json
+
+fn three() -> Int { 3 }

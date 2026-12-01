@@ -1,0 +1,5 @@
+module app.b
+
+import app.a
+
+pub fn two() -> Int { 2 }

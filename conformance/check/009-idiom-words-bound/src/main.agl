@@ -1,0 +1,11 @@
+module app
+
+type Printer = { lines: Int }
+
+fn range(n: Int) -> Int { n }
+
+fn total(p: Printer) -> Int {
+  let null = 0
+  let console = p.lines
+  null + range(2) + console + p.print()
+}

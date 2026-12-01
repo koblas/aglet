@@ -1,0 +1,3 @@
+module app
+
+fn math() -> Int { 1 }

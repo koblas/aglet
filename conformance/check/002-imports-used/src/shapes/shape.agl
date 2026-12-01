@@ -1,0 +1,5 @@
+module app.shapes
+
+pub type Shape =
+  | Circle(r: Int)
+  | Square(side: Int)

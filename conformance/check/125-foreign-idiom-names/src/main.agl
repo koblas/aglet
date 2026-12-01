@@ -1,0 +1,31 @@
+module app
+
+fn a() -> Int {
+  throw(1)
+}
+
+fn b() -> Int { null }
+
+fn c() -> Int {
+  range(3).len()
+}
+
+fn d() -> Int {
+  this.size
+}
+
+fn e() -> Int {
+  await(b())
+}
+
+fn f() -> Int {
+  print("x")
+}
+
+fn g() -> Int {
+  console.log("x")
+}
+
+fn h() -> Int {
+  yield(1)
+}

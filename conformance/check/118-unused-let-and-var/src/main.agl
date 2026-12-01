@@ -1,0 +1,8 @@
+module app
+
+fn run() -> Int {
+  let x = 1
+  var y = 2
+  let _z: Int = 3
+  0
+}

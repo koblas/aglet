@@ -1,0 +1,3 @@
+module app.right.item
+
+pub fn value() -> Int { 2 }

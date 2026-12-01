@@ -1,0 +1,8 @@
+module app
+
+import std.math
+import std.string
+
+fn joined() -> String {
+  string.join(["a"], sep: ",")
+}
