@@ -10,6 +10,7 @@
 
 mod build;
 mod check;
+mod clauses;
 mod imports;
 mod measure;
 mod normalize;
@@ -125,6 +126,17 @@ pub fn format(src: &str) -> Result<String, FmtError> {
 pub fn format_parsed(src: &str, parsed: &Parsed, root: Root) -> Result<String, FmtError> {
     if has_errors(parsed) {
         return Err(FmtError::Syntax(parsed.diagnostics.clone()));
+    }
+    if let Some(ordered) = clauses::reorder(src, parsed) {
+        // The reordered source has its clauses in order, so this recursion
+        // is one level deep.
+        let again = parse_root(&ordered, root);
+        if has_errors(&again) {
+            return Err(FmtError::Internal(
+                "reordering clauses broke the parse".to_string(),
+            ));
+        }
+        return format_parsed(&ordered, &again, root);
     }
     let trivia = trivia::attach(&parsed.tokens);
     let docs = build::build(src, parsed, trivia);

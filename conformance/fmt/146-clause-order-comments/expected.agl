@@ -1,0 +1,24 @@
+module m
+
+fn a()
+  requires y // r
+  noalloc
+{ 1 }
+
+fn b()
+  requires y
+  noalloc // n
+{ 1 }
+
+fn c()
+  // about requires
+  requires x
+  noalloc
+{}
+
+fn d()
+  // blank above
+  requires x
+  noalloc
+// before body
+{}
