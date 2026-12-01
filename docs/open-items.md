@@ -33,10 +33,10 @@ not just choices where it was silent.
 | EX-2, EX-5 | Example output guesses Float `Show`, `string.debug`, JSON layout, split/replace, and a simulated `main` | [decisions.md](decisions.md) |
 | L-25 | E0003 "letter after a number" literally rejects `0xFF` and `1.0e9`; read as excluding a number's own letters | [decisions.md](decisions.md) |
 | F-26 | Ruled: a `guard` block always breaks. DOC-SPEC 7's one-line example (spec example `010`) should be updated to match | [decisions.md](decisions.md) |
-| N-2 | No code for an unknown module or an unknown name: provisional E0198 and E0199 | [decisions.md](decisions.md) |
-| N-8 | An unused `x is T` binding has no fix: no pattern tests a type without binding | [decisions.md](decisions.md) |
-| N-14 | No code for an import that names a module item: E0160 used | [decisions.md](decisions.md) |
-| N-15 | E0161's "safe fix" cannot be safe on `let x = <Result>` (E0331): review until types exist | [decisions.md](decisions.md) |
+| N-2 | Ruled: E0199 for an unknown name, E0198 for an unknown module. DOC-SPEC 14 should assign both | [decisions.md](decisions.md) |
+| N-8 | Ruled: an unused `x is T` is E0161 with no fix. DOC-SPEC 7 should say so | [decisions.md](decisions.md) |
+| N-14 | Ruled: an import that names a module item is E0160. DOC-SPEC 7 should say so | [decisions.md](decisions.md) |
+| N-15 | Ruled: E0161's fix on a whole binding is review until types exist. DOC-SPEC 7's "safe fix" should be qualified | [decisions.md](decisions.md) |
 
 ## Deferred work (owner: slice)
 

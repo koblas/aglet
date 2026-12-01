@@ -168,20 +168,20 @@ emit, each pinned by a rejecting case:
 | ID | Question | Choice |
 | --- | --- | --- |
 | N-1 | Checking a package with syntax errors | Skip the names pass for the whole package, as F-16 skips formatting: a broken file's items are missing, so its siblings would get E0199 cascades |
-| N-2 | No code for an unknown module or an unknown name | Provisional E0198 and E0199, from the top of the range (L-2). User ruling needed |
+| N-2 | No code for an unknown module or an unknown name | Provisional E0198 and E0199, from the top of the range (L-2). Ruled by the user (2026-12-01): E0199 for an unknown name |
 | N-3 | Manifest errors | Provisional E0999 on `agl.toml`. Only `[package] name` and the `[dependencies]` keys are read |
 | N-4 | Are imports per file or per module? | Per file: each file lists what it uses, so E0153 and E0162 are judged per file, and a file cannot use a sibling's import |
 | N-5 | Which parameters E0161 covers | None: function, lambda, law and `forall` parameter names are part of a signature, and `_` is not a legal parameter name. The names inside a tuple lambda pattern are pattern bindings and are covered |
 | N-6 | A `var` that is only assigned | Counts as used |
 | N-7 | A `_`-prefixed name | No exemption: INV-11 allows no way to silence a diagnostic, and `_` is the discard |
-| N-8 | Unused `x is T` | E0161 with no fix. **Spec gap:** no pattern tests a type without binding. User ruling needed |
+| N-8 | Unused `x is T` | E0161 with no fix. **Spec gap:** no pattern tests a type without binding. Ruled as proposed (2026-12-01) |
 | N-9 | What E0163's `name` is | Exactly `{ident}` or `${ident}` with no spaces, where `ident` is a binding: a local, a parameter or a module `let` constant. Functions are not bindings. One diagnostic per literal |
 | N-10 | Which parameters E0160 covers | Parameters of forms with a body. `FnSig` and `foreign fn` parameters bind nothing |
 | N-11 | `std` and dependency imports | `std.<m>` is checked against DOC-SPEC 13's module list; a dependency's modules are not checked until packages load dependencies |
 | N-12 | Cross-file related spans | `Diagnostic` stays single-file; E0154 names the cycle in its message |
 | N-13 | E0154 placement | One per cycle, at the edge with the smallest (path, offset) |
-| N-14 | An import whose last segment is a lower-case item of the module | E0160 at the import: the import would bind a name the module already has. No E0162 for it |
-| N-15 | **Spec defect.** DOC-SPEC 7 says E0161 "carries a safe fix", but `let x = load(io)` → `let _ = load(io)` discards a `Result`, which E0331 rejects | Until types exist, the fix on a whole `let`/`var` binding is `review`. Slice 008 makes it safe when the type is not a `Result`, resource or task. User ruling needed |
+| N-14 | An import whose last segment is a lower-case item of the module | E0160 at the import: the import would bind a name the module already has. No E0162 for it. Ruled as proposed (2026-12-01) |
+| N-15 | **Spec defect.** DOC-SPEC 7 says E0161 "carries a safe fix", but `let x = load(io)` → `let _ = load(io)` discards a `Result`, which E0331 rejects | Until types exist, the fix on a whole `let`/`var` binding is `review`. Slice 008 makes it safe when the type is not a `Result`, resource or task. Ruled as proposed (2026-12-01) |
 | N-16 | Cycle edges | Only used, resolved imports inside the package. An unused import gets E0162 and no E0154 |
 | N-17 | E0199 granularity | Once per name per file, at the first use: the root cause is one missing import or binding |
 | N-18 | `V(x)` with an unknown field count | No fix: `_` and `x: _` are each wrong for one of the two readings. Slice 007 resolves `V` |
