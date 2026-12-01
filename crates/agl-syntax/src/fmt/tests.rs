@@ -102,3 +102,13 @@ fn an_operand_with_a_hard_line_is_stable() {
         eprintln!("{out}");
     }
 }
+
+#[test]
+fn statement_roots_keep_one_blank_line() {
+    let out = stable(
+        "stmts",
+        "let a = 1\n\n\n\nlet b = 2\nf(a, b)\n",
+        Root::Stmts,
+    );
+    assert_eq!(out, "let a = 1\n\nlet b = 2\nf(a, b)\n");
+}

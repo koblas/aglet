@@ -1,0 +1,18 @@
+module kept
+
+// About the imports.
+
+// Sorted below.
+import std.text
+import app.util
+
+fn run(a: Bool) -> Int {
+  let x = 1
+
+  // A comment, then a blank line.
+
+  let v = if a { x } else { 2 }
+  go(x)
+
+  v
+}

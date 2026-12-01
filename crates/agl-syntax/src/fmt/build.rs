@@ -224,7 +224,8 @@ struct Builder<'a> {
     /// nothing.
     interp: u32,
     /// The token whose leading comments keep single blank lines (F-1), and
-    /// how.
+    /// how. Only that token's `leading` call reads it; a value never read is
+    /// overwritten by the next statement, so it cannot match a later token.
     blanks: Option<(u32, Blanks)>,
 }
 
@@ -238,6 +239,9 @@ enum Blanks {
     /// The token is a block's `}` after a statement: before and between its
     /// comments, never before the `}` itself.
     Close,
+    /// Only between the comments: a `}` in a block with no statement, or
+    /// the first import.
+    Between,
 }
 
 impl<'a> Builder<'a> {
@@ -359,7 +363,7 @@ impl<'a> Builder<'a> {
         for (i, &c) in cs.iter().enumerate() {
             let blank = match mode {
                 Some(Blanks::Close) => self.trivia.blank(c),
-                Some(Blanks::Stmt) => i > 0 && self.trivia.blank(c),
+                Some(Blanks::Stmt | Blanks::Between) => i > 0 && self.trivia.blank(c),
                 None => false,
             };
             self.push(if blank { Doc::BlankLine } else { Doc::HardLine });
@@ -744,12 +748,18 @@ impl<'a> Builder<'a> {
                 {
                     Layout::If { root: false, small }
                 }
-                // An `if` used as a statement always breaks; only one used
-                // as a value may sit on one line (F-22).
-                Some((K::ExprStmt, _)) => Layout::If {
-                    root: true,
-                    small: false,
-                },
+                // An `if` used as a statement, through dropped parens,
+                // always breaks; only one used as a value may sit on one
+                // line (F-22).
+                _ if self
+                    .logical_parent(self.frames.len(), n)
+                    .is_some_and(|(_, p, _)| p.kind == K::ExprStmt) =>
+                {
+                    Layout::If {
+                        root: true,
+                        small: false,
+                    }
+                }
                 _ => Layout::If {
                     root: true,
                     small: self.chain_small(n),
@@ -1161,9 +1171,12 @@ impl<'a> Builder<'a> {
                     self.push(Doc::IndentClose);
                     self.emit(t);
                 } else {
-                    if f.count > 0 {
-                        self.blanks = Some((t, Blanks::Close));
-                    }
+                    let mode = if f.count > 0 {
+                        Blanks::Close
+                    } else {
+                        Blanks::Between
+                    };
+                    self.blanks = Some((t, mode));
                     self.closer(t, Some(line));
                 }
                 if group {
@@ -1297,6 +1310,7 @@ impl<'a> Builder<'a> {
                 })
             });
         if let Some(t) = first {
+            self.blanks = Some((t, Blanks::Between));
             self.leading(t);
         }
         let sorted = imports::sorted(self.src, self.tokens, self.tree, root);
@@ -1317,7 +1331,10 @@ impl<'a> Builder<'a> {
         let end = std::mem::take(&mut self.trivia.end);
         if !end.is_empty() {
             self.push(Doc::BlankLine);
-            for c in end {
+            for (i, c) in end.into_iter().enumerate() {
+                if i > 0 && self.trivia.blank(c) {
+                    self.push(Doc::BlankLine);
+                }
                 let text = self.comment_text(c);
                 self.push(Doc::Text(text));
                 self.push(Doc::HardLine);

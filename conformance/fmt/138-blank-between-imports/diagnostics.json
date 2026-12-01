@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "import app.util\n\nfn f(a: Bool) -> Int {\n  let v = if a { 1 } else { 2",
+            "span": {
+              "end": {
+                "col": 2,
+                "line": 12
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 1,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 1,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 4
+      }
+    }
+  }
+]

@@ -158,20 +158,21 @@ After the drop decisions, every comparison `<` whose left operand would end, in 
 | F-5 | Postfix chains | Segments are `.name`s, fields or calls. Flat if it fits, unless two or more calls and a lambda argument force the calls to break. Otherwise receiver and first segment, then one segment per line | Spec 006 breaks a chain that fits |
 | F-6 | Sum layout | Flat with leading `|` if it fits; otherwise one variant per line | Spec 010 |
 | F-7 | Long binary expressions | Break after each operator of the outermost level | P-3 allows a break only after the operator |
-| F-8 | Literal spelling (L-5, L-13) | Exponent `e` lowercase, no `+`, no leading zeros. Hex digits uppercase. `\u{…}` uppercase, no leading zeros. **Kept as written**: `_` grouping, zeros after `0x`/`0b`, trailing zeros of a float, an escape versus its character | INV-8 would argue for normalising these, but grouping carries intent (`0xFFFF_0000`): **for the user to rule on** |
+| F-8 | Literal spelling (L-5, L-13) | Exponent `e` lowercase, no `+`, no leading zeros. Hex digits uppercase. `\u{…}` uppercase, no leading zeros. **Kept as written**: `_` grouping, zeros after `0x`/`0b`, trailing zeros of a float, an escape versus its character | INV-8 would argue for normalising these, but grouping carries intent (`0xFFFF_0000`): **ruled by the user: keep as written** |
 | F-9 | Redundant parens | Removed exactly when the re-parse gives the same tree; also kept around a field used as a callee, `(r.f)(x)` | DOC-SPEC 14, INV-8; a function-valued field may resolve differently from a method in slice 004 |
 | F-10 | Import order details | `std` first, then segment-wise byte order, stable. Header comments stay above the block | Duplicates belong to the checker |
 | F-11 | Comments | Text unchanged except trailing spaces. A trailing comment moves only past `,` or `;`; otherwise the line breaks after it, +2 | "Kept in place, never reflowed" |
 | F-12 | Lines over 100 columns | Allowed where no break exists (a long literal, name or comment, a range). Unions break before `|`, chains before `.`. Width counts scalar values | Not an error |
 | F-13 | Interpolations | Flat, with normal spacing; a forced break prints as a space, or nothing before `.` | E0003 forbids a break |
-| F-14 | Spec examples | Formatted with their manifest root. Not fixed points: 001 (a fragment, P-21), 008 and 010 (adjacent items with no blank line), 008, 011 and 012 (comments aligned by hand). Listed in `conformance/spec-examples/fmt-defects.json`, not `known-defects.json`, which means "does not parse" | DOC-SPEC 14 wins over the examples (W-2) |
+| F-14 | Spec examples | Formatted with their manifest root. Not fixed points: 001 (a fragment, P-21), 006 (a statement `if` on one line, F-22), 008 and 010 (adjacent items with no blank line), 008, 011 and 012 (comments aligned by hand). Listed in `conformance/spec-examples/fmt-defects.json`, not `known-defects.json`, which means "does not parse" | DOC-SPEC 14 wins over the examples (W-2) |
 | F-15 | E0010 position and fix | First differing byte. One minimal safe edit | One diagnostic per file |
 | F-16 | Files with syntax errors | Not formatted, no E0010. `agl fmt` prints the diagnostics and exits 1 | One root cause |
 | F-17 | Broken `fn` header | FnDecl and lambda, measured through `{`: break before `->` first, `{` on its own line. FnSig, foreign fn and fn type: break inside `( )` only | P-1: a newline before `->` is legal only inside the header region (spec-reviewer probe) |
 | F-18 | `;` separator when broken | Ends the last positional line, with no `,` before it | P-6 accepts `,;`; this keeps one spelling |
 | F-19 | Trailing comment spacing | One space before `//`, no alignment | Spec 008, 011 and 012 align by hand at no consistent column |
-| F-20 | **Spec defect.** Trailing lambda | The last-argument lambda stays on the call line, and its body breaks | Spec 004 and 006 do this. DOC-SPEC 14's "otherwise one element per line" would break every argument. **For the user to rule on** |
+| F-20 | **Spec defect; ruled by the user: the lambda stays on the call line.** Trailing lambda | The last-argument lambda stays on the call line, and its body breaks | Spec 004 and 006 do this. DOC-SPEC 14's "otherwise one element per line" would break every argument. |
 | F-21 | Width of a trailing comment | Not counted. `f(a, b) // long` keeps the list flat | A comment never changes code layout |
+| F-22 | `if` layout | A statement `if` (an `ExprStmt`, through dropped parens) always breaks; a value `if` may be one line | User ruling: comprehension over compactness |
 
 ## Conformance plan
 
@@ -253,3 +254,8 @@ Unit tests: measure at element ends of 99, 100 and 101 columns; the stress tests
 | R9 MINOR | `Frame.a/b/c` | `header`, `arrow`, `clauses`, `pipe` | — |
 | R10 MINOR | Trivia filter duplicated | `normalize.rs` uses `significant` | — |
 | R11 MINOR | `first_diff` duplicated | `tests/common/mod.rs` | — |
+
+### Rulings round (F-1, F-22; base c0f3387, head 2e8ba90)
+
+- spec-reviewer (review, 2e8ba90): fix-then-ship. BLOCKER (statement `if` in dropped parens not idempotent) fixed, `fmt/137`. MAJOR blank lines between comments in a comment-only block, before imports and at end of file fixed, `fmt/137`, `fmt/020`. MAJOR coverage: `fmt/020` (accepting), `fmt/138` (blank between imports; broken value `if` collapses), `fmt::tests::statement_roots_keep_one_blank_line`. MINORs fixed: F-22 exceptions, F-1 scope (arms, fields, elements), stale "for the user" notes, F-14 lists 006, design F-22 row, INV-8 wording, open-items rows.
+- rust-reviewer (review, 2e8ba90): fix-then-ship. MAJOR 1 = the BLOCKER above (`logical_parent` skips dropped parens). MAJOR 2 = the comment blank lines above. MINOR `blanks` invariant documented on the field. MINOR coverage as above.
