@@ -87,7 +87,8 @@ pub(crate) enum Doc {
     ModeClose,
     /// One run of a `"""` block's content (F-24). Its lines are printed at
     /// an absolute indent: four columns right of the line that holds the
-    /// opening delimiter, plus each line's own relative indent.
+    /// opening delimiter, plus each line's indent relative to the
+    /// indentation the content lines share.
     Block(BlockPart),
 }
 
@@ -105,13 +106,12 @@ pub(crate) struct BlockPart {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum BlockLine {
     Blank,
-    /// `rel` columns right of the closing delimiter, then `text`.
+    /// `rel` columns right of the indentation the content lines share,
+    /// then `text`. The last one is followed by the closing `"""`.
     Content {
         rel: usize,
         text: String,
     },
-    /// The indent of the closing `"""`.
-    Closing,
 }
 
 /// Formats a whole source file.

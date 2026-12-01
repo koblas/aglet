@@ -47,7 +47,7 @@ The string type is `String`, and there are four string forms:
 | --- | --- |
 | `"total: {n}"` | A constant. Braces are ordinary characters; nothing is embedded |
 | `f"total: {n}"` | Embeds values. A placeholder is one simple expression on one line, with no string literal, brace or comment inside, and no format options |
-| `"""` ... `"""` | A multi-line block. The opening delimiter ends its line; the closing `"""` stands alone at the start of its line, and its indentation is stripped from every content line |
+| `"""` ... `"""` | A multi-line block. The opening delimiter ends its line, and the closing `"""` follows the last character of the content, so the string visibly ends there (a closing delimiter on its own line is E0008). The indentation the content lines share is stripped. A `"` just before the closing delimiter is written `\"` |
 | `f"""` ... `"""` | A block that embeds values |
 
 `f` is the only prefix and it must touch the quote. There are no raw or byte

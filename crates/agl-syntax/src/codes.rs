@@ -59,9 +59,13 @@ codes! {
     "E0007", "placeholder-not-simple", false,
         "placeholder is not a simple expression",
         "A placeholder `{expr}` holds one expression on one line, with no string literal, no brace and no comment inside. There are no format options.\n\nExample: `f\"{m.get(\"k\")}\"`, `f\"{}\"`, `f\"{if a { b } else { c }}\"`.\n\nFix: bind the value to a name first, then embed the name: `let v = m.get(\"k\")` and `f\"{v}\"`.";
-    "E0008", "block-line-under-indented", false,
-        "block line indented less than its closing delimiter",
-        "A `\"\"\"` block is stripped by the indentation of its closing delimiter, so every content line must be indented at least that far. Blank lines are exempt.\n\nExample: a content line at column 3 above a closing `\"\"\"` at column 5.\n\nFix: indent the line, or move the closing delimiter left.";
+    "E0008", "block-closing-delimiter", false,
+        "block closing delimiter not on the last content line",
+        "A `\"\"\"` block's closing delimiter follows the last character of its content, on the same line, so the string visibly ends there. A closing delimiter on a line of its own would make the line break before it read as part of the string. A string that ends in a line break writes `\\n` before the delimiter.
+
+Example: a block whose last line is `    \"\"\"`.
+
+Fix: join the delimiter onto the last content line (safe).";
     "E0009", "source-too-large", true,
         "source file is too large",
         "A source file holds at most 4 GiB (2^32 - 1 bytes), so that positions fit in 32 bits.\n\nFix: split the module across several files.";
@@ -72,8 +76,8 @@ codes! {
         "block string is not closed",
         "A `\"\"\"` block runs until the next `\"\"\"`. The input ended first, so the rest of the file was read as the block.\n\nFix: add the closing `\"\"\"` on its own line after the last content line.";
     "E0016", "block-delimiter-misplaced", true,
-        "block delimiter shares its line with text",
-        "The opening `\"\"\"` (or `f\"\"\"`) ends its line, and the closing `\"\"\"` stands alone at the start of its line, after spaces only. Code may follow the closing delimiter.\n\nExample: `\"\"\"text` or `  more\"\"\"`.\n\nFix: put the content on its own lines between the delimiters, or use a one-line literal.";
+        "block delimiter in the wrong place",
+        "The opening `\"\"\"` (or `f\"\"\"`) ends its line, and a block always spans lines. A closing delimiter alone on its own line is E0008.\n\nExample: `\"\"\"text`, or `\"\"\"one line\"\"\"`.\n\nFix: start the content on the line after the opening delimiter. A string on one line is `\"…\"`.";
     "E0017", "not-utf8", true,
         "source is not valid UTF-8",
         "Source files are UTF-8. The diagnostic points at the first byte that is not.\n\nFix: re-save the file as UTF-8.";

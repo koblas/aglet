@@ -1132,24 +1132,78 @@ impl<'a> Lexer<'a> {
         let mut misplaced = None;
         let tail = self.slice(open_end, first_end.min(close));
         if let Some(i) = tail.find(|c| c != ' ') {
-            misplaced = Some(Span::new(open_end + i, first_end.min(close)));
+            misplaced = Some(Diagnostic::error(
+                "E0016",
+                Span::new(open_end + i, first_end.min(close)),
+                "a block's opening `\"\"\"` ends its line; its content starts on the next line",
+            ));
         }
         if close < first_end {
             // `"""text"""` (or `""""""`) on one line.
-            misplaced.get_or_insert(Span::new(lit.start, close + 3));
+            misplaced.get_or_insert(Diagnostic::error(
+                "E0016",
+                Span::new(lit.start, close + 3),
+                "a block spans lines; a string on one line is written `\"…\"`",
+            ));
             self.pos = close;
             let text = self.slice(open_end, close).to_string();
             self.push_value(TokenKind::StrPart, open_end, Some(text));
             return self.close_block(lit, close, misplaced);
         }
+        // The closing `"""` follows the last character of the content, so
+        // the string visibly ends there (section 1; alone on its line it is
+        // E0008). The content is stripped of the indentation its lines share.
         let line_start = self.slice(0, close).rfind('\n').map_or(close, |n| n + 1);
         let lead = self.slice(line_start, close);
-        let lead_spaces = lead.len() - lead.trim_start_matches(' ').len();
-        let closing_text = lead_spaces < lead.len();
-        if closing_text {
-            misplaced.get_or_insert(Span::new(line_start + lead_spaces, close));
+        let alone = lead.trim_start_matches(' ').is_empty();
+        let first_line = self.next_line(open_end);
+        if alone {
+            let mut d = Diagnostic::error(
+                "E0008",
+                Span::new(line_start, close + 3),
+                "a block's closing `\"\"\"` follows the last character of its content, on the \
+                 same line; a line break before it would read as part of the string",
+            );
+            // Join it onto the last content line, unless that line is blank
+            // or is the opening line (an empty block is `""`), or the join
+            // would change what closes the block: a line ending in `"` would
+            // run into the delimiter, and one ending in a lone `\` would
+            // escape it.
+            let prev_end = self.line_end(line_start.saturating_sub(1).max(open_end));
+            let prev_start = self.slice(0, prev_end).rfind('\n').map_or(0, |n| n + 1);
+            let prev = self.slice(prev_start, prev_end);
+            let prev_blank = prev.trim_matches(' ').is_empty();
+            let slashes = prev.len() - prev.trim_end_matches('\\').len();
+            let joinable = !prev.ends_with('"') && slashes.is_multiple_of(2);
+            if line_start > first_line && !prev_blank && joinable {
+                d = d.with_fix(
+                    "join the closing `\"\"\"` onto the last line",
+                    Applicability::Safe,
+                    vec![Edit {
+                        span: Span::new(prev_end, close),
+                        replace: String::new(),
+                    }],
+                );
+            }
+            misplaced.get_or_insert(d);
         }
-        let indent = lead_spaces;
+        // The indentation the content lines share; blank lines do not count.
+        let mut indent = usize::MAX;
+        let mut ls = first_line;
+        while ls <= line_start && ls < close {
+            let le = if ls == line_start {
+                close
+            } else {
+                self.line_end(ls)
+            };
+            let line = self.slice(ls, le);
+            let spaces = line.len() - line.trim_start_matches(' ').len();
+            if spaces < line.len() {
+                indent = indent.min(spaces);
+            }
+            ls = self.next_line(le);
+        }
+        let indent = if indent == usize::MAX { 0 } else { indent };
 
         let mut part = Part {
             start: open_end,
@@ -1160,53 +1214,22 @@ impl<'a> Lexer<'a> {
         // a broken placeholder included, can read past it.
         let saved = self.limit;
         self.limit = close;
-        let mut under: Vec<(usize, usize)> = Vec::new();
         let mut first = true;
-        // Content lines: after the opening line, up to the closing line.
-        let mut ls = self.next_line(open_end);
+        let mut ls = first_line;
+        // Where lexing reached; a placeholder spread over lines can carry it
+        // into the closing line.
+        let mut reached = open_end;
         while ls < line_start {
             let le = self.line_end(ls);
-            let le = self.content_line(lit, &mut part, ls, le, indent, &mut first, &mut under);
-            ls = self.next_line(le);
+            reached = self.content_line(lit, &mut part, ls, le, indent, &mut first);
+            ls = self.next_line(reached);
         }
-        if closing_text {
-            self.content_line(
-                lit, &mut part, line_start, close, indent, &mut first, &mut under,
-            );
+        if !alone && line_start >= first_line && reached < line_start {
+            self.content_line(lit, &mut part, line_start, close, indent, &mut first);
         }
         self.limit = saved;
         self.pos = close;
         self.flush_part(&mut part);
-        if let Some(&(ls, spaces)) = under.first() {
-            let min = under.iter().map(|u| u.1).min().unwrap_or(spaces);
-            let n = under.len();
-            let what = if n == 1 {
-                "a block line is".to_string()
-            } else {
-                format!("{n} block lines are")
-            };
-            let width = self
-                .slice(ls + spaces, self.limit)
-                .chars()
-                .next()
-                .map_or(0, char::len_utf8);
-            let mut d = Diagnostic::error(
-                "E0008",
-                Span::new(ls, ls + spaces + width),
-                format!("{what} indented less than the closing `\"\"\"`"),
-            );
-            if !closing_text {
-                d = d.with_fix(
-                    "move the closing `\"\"\"` left to the least indented line",
-                    Applicability::Review,
-                    vec![Edit {
-                        span: Span::new(line_start, close),
-                        replace: " ".repeat(min),
-                    }],
-                );
-            }
-            self.error(d);
-        }
         self.close_block(lit, close, misplaced);
     }
 
@@ -1214,7 +1237,6 @@ impl<'a> Lexer<'a> {
     /// spaces. A line of only spaces is blank. Returns where the line
     /// ends, which is later than `le` when a broken placeholder ran on to
     /// a later line.
-    #[allow(clippy::too_many_arguments)] // reason: the block's running state, kept local to lex_block
     fn content_line(
         &mut self,
         lit: &mut Lit,
@@ -1223,7 +1245,6 @@ impl<'a> Lexer<'a> {
         le: usize,
         indent: usize,
         first: &mut bool,
-        under: &mut Vec<(usize, usize)>,
     ) -> usize {
         if !*first {
             part.buf.push('\n');
@@ -1235,12 +1256,7 @@ impl<'a> Lexer<'a> {
             self.cr_before_lf(le);
             return le;
         }
-        if spaces < indent {
-            under.push((ls, spaces));
-            self.pos = ls + spaces;
-        } else {
-            self.pos = ls + indent;
-        }
+        self.pos = ls + spaces.min(indent);
         let mut le = le;
         loop {
             while self.pos < le {
@@ -1255,21 +1271,17 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    /// The closing `"""` at `close`: E0016 when a delimiter shares its line
-    /// with text, then the `StrEnd`, then E0006.
-    fn close_block(&mut self, lit: &Lit, close: usize, misplaced: Option<Span>) {
-        if let Some(span) = misplaced {
-            self.error(Diagnostic::error(
-                "E0016",
-                span,
-                "a block's opening `\"\"\"` ends its line, and its closing `\"\"\"` starts its \
-                 line after spaces only",
-            ));
+    /// The closing `"""` at `close`: the E0016 for a misplaced delimiter,
+    /// if any, then the `StrEnd`, then E0006.
+    fn close_block(&mut self, lit: &Lit, close: usize, misplaced: Option<Diagnostic>) {
+        let clean = misplaced.is_none();
+        if let Some(d) = misplaced {
+            self.error(d);
         }
         self.pos = close;
         self.bump_n(3);
         self.push(TokenKind::StrEnd, close);
-        if misplaced.is_none() {
+        if clean {
             self.no_placeholder(lit);
         }
     }
@@ -1555,12 +1567,9 @@ mod tests {
         use StrForm::*;
         assert_eq!(kinds(r#""a""#)[0], TokenKind::StrStart(Plain));
         assert_eq!(kinds(r#"f"{a}""#)[0], TokenKind::StrStart(F));
+        assert_eq!(kinds("\"\"\"\n  a\"\"\"")[0], TokenKind::StrStart(Block));
         assert_eq!(
-            kinds("\"\"\"\n  a\n  \"\"\"")[0],
-            TokenKind::StrStart(Block)
-        );
-        assert_eq!(
-            kinds("f\"\"\"\n  {a}\n  \"\"\"")[0],
+            kinds("f\"\"\"\n  {a}\"\"\"")[0],
             TokenKind::StrStart(FBlock)
         );
         // Braces are ordinary in a plain literal.
@@ -1615,25 +1624,42 @@ mod tests {
     }
 
     #[test]
-    fn blocks_strip_by_the_closing_delimiter() {
-        let src = "\"\"\"\n    usage\n      --json\n\n    say \"hi\" \\\"\"\"\n    \"\"\"";
+    fn blocks_strip_their_shared_indentation() {
+        // F-24: the closing `"""` follows the last character of the content.
+        let src = "\"\"\"\n    usage\n      --json\n\n    say \"hi\" \\\"\"\"\"\"\"";
         assert!(codes(src).is_empty(), "{:?}", lex(src).diagnostics);
-        assert_eq!(parts(src), ["usage\n  --json\n\nsay \"hi\" \"\"\""]);
-        assert!(codes("\"\"\"\n  \"\"\"").is_empty());
-        assert_eq!(parts("\"\"\"\n  \"\"\".lines()"), [""]);
-        assert!(!kinds("\"\"\"\n  a\n  b\n  \"\"\"").contains(&TokenKind::Newline));
+        assert_eq!(parts(src), ["usage\n  --json\n\nsay \"hi\" \""]);
+        assert_eq!(parts("\"\"\"\n  a\n    b  \"\"\".lines()"), ["a\n  b  "]);
+        assert!(!kinds("\"\"\"\n  a\n  b\"\"\"").contains(&TokenKind::Newline));
     }
 
     #[test]
     fn block_errors() {
-        assert_eq!(codes("\"\"\"\n    a\n  b\n    \"\"\""), ["E0008"]);
-        assert_eq!(codes("\"\"\"x\n  a\n  \"\"\""), ["E0016"]);
-        assert_eq!(codes("\"\"\"\n  a\n  b\"\"\""), ["E0016"]);
+        // A closing `"""` alone on its line: E0008, with a safe fix that
+        // joins it onto the last content line.
+        let d = &lex("\"\"\"\n  a\n  \"\"\"").diagnostics;
+        assert_eq!(d[0].code, "E0008");
+        assert_eq!(d[0].fixes[0].applicability, Applicability::Safe);
+        assert!(lex("\"\"\"\n  \"\"\"").diagnostics[0].fixes.is_empty());
+        // Where a fix is offered, applying it leaves a clean block; where
+        // joining would change what closes the block, none is offered.
+        for src in ["\"\"\"\n  a\n  \"\"\"", "\"\"\"\n  a\\\\\n  \"\"\""] {
+            let d = &lex(src).diagnostics[0];
+            let fixed = crate::diag::apply_edits(src, &d.fixes[0].edits);
+            assert!(codes(&fixed).is_empty(), "{fixed:?}");
+        }
+        for src in ["\"\"\"\n  say \"hi\"\n  \"\"\"", "\"\"\"\n  a\\\n  \"\"\""] {
+            let d = lex(src).diagnostics;
+            assert!(
+                d.iter().all(|d| d.code != "E0008" || d.fixes.is_empty()),
+                "{src:?}"
+            );
+        }
+        assert_eq!(codes("\"\"\"x\n  a\"\"\""), ["E0016"]);
         assert_eq!(codes("\"\"\"\n  a\n"), ["E0015"]);
         assert_eq!(codes("\"\"\"\"\"\""), ["E0016"]);
-        assert_eq!(codes("\"\"\"\n\u{A0}x\n  \"\"\""), ["E0008"]);
-        assert_eq!(codes("f\"\"\"\n  {a\n  }\n  \"\"\""), ["E0007"]);
-        assert_eq!(codes("f\"\"\"\n  a\n  \"\"\""), ["E0006"]);
+        assert_eq!(codes("f\"\"\"\n  {a\n  }\n  b\"\"\""), ["E0007"]);
+        assert_eq!(codes("f\"\"\"\n  a\"\"\""), ["E0006"]);
     }
 
     /// Tokens are in order and never overlap, so every byte has one token.
@@ -1653,12 +1679,12 @@ mod tests {
     fn block_content_stops_at_its_delimiter() {
         let src = "let s = f\"\"\"\n  a {x\"\"\"} more\n";
         assert_monotone(src);
-        assert_eq!(codes(src), ["E0007", "E0016"]);
+        assert_eq!(codes(src), ["E0007"]);
     }
 
     #[test]
     fn crlf_inside_a_block_is_reported() {
-        let src = "let s = \"\"\"\r\n    a\r\n    b\n    \"\"\"\n";
+        let src = "let s = \"\"\"\r\n    a\r\n    b\"\"\"\n";
         let d = &lex(src).diagnostics;
         assert_eq!(codes(src), ["E0001"]);
         assert_eq!(d[0].fixes[0].edits.len(), 2);
@@ -1668,7 +1694,7 @@ mod tests {
     fn unbalanced_placeholders_lex_in_linear_time() {
         // Each lone `{` searches a bounded number of lines, so this takes
         // milliseconds; a search to the block's end would take seconds.
-        let src = format!("f\"\"\"\n{}  \"\"\"\n", "  {\n".repeat(20_000));
+        let src = format!("f\"\"\"\n{}  x\"\"\"\n", "  {\n".repeat(20_000));
         assert_monotone(&src);
         assert_eq!(codes(&src), ["E0007"; 20_000]);
         let line = format!("f\"{}\"", "{a}x".repeat(50_000));

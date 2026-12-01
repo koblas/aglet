@@ -30,12 +30,12 @@
     "span": {
       "end": {
         "col": 9,
-        "line": 5
+        "line": 4
       },
       "file": "input.agl",
       "start": {
         "col": 7,
-        "line": 5
+        "line": 4
       }
     }
   }

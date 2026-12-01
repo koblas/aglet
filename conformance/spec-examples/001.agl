@@ -1,8 +1,6 @@
 let help = """
     usage: quotes <sku>
-      --json    print JSON
-    """
+      --json    print JSON"""
 
 let body = f"""
-    \{"sku": "{sku}", "total": {total}\}
-    """
+    \{"sku": "{sku}", "total": {total}\}"""

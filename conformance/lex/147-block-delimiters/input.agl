@@ -1,7 +1,4 @@
 let s = """text after
-  x
-  """
-let t = """
-  y
-  more"""
+  x"""
+let t = """one line"""
 let e = """"""

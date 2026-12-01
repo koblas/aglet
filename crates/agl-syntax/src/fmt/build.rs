@@ -221,9 +221,9 @@ struct Builder<'a> {
     /// a new line, mapped to whether the break is forced (F-5).
     breaks: HashMap<u32, bool>,
     /// Each `StrPart` of a `"""` block (F-24): whether it is the block's
-    /// first run, the closing delimiter's column, and whether it is the last
-    /// run. Found in one pass over the tokens.
-    blocks: HashMap<u32, (bool, usize, bool)>,
+    /// first run, and the indentation the block's content lines share.
+    /// Found in one pass over the tokens.
+    blocks: HashMap<u32, (bool, usize)>,
     /// `-> ()` on a declaration, which is not printed (F-25). Its tokens
     /// are dropped one by one, so their comments are kept.
     unit: super::UnitResults,
@@ -429,10 +429,10 @@ impl<'a> Builder<'a> {
     }
 
     /// The block content in token `t`, when it is a `StrPart` of a `"""`
-    /// block (F-24). Each line after a line break is blank, content at an
-    /// indent relative to the closing delimiter, or the closing line.
+    /// block (F-24). Each line after a line break is blank, or content at
+    /// an indent relative to the indentation the content lines share.
     fn block_part(&self, t: u32) -> Option<BlockPart> {
-        let &(first, old, last) = self.blocks.get(&t)?;
+        let &(first, old) = self.blocks.get(&t)?;
         let tok = self.tokens.get(t as usize)?;
         let raw = self.slice(tok);
         let mut segments = raw.split('\n');
@@ -445,9 +445,7 @@ impl<'a> Builder<'a> {
             .map(|(i, seg)| {
                 let trailing = i + 1 == n;
                 let spaces = seg.len() - seg.trim_start_matches(' ').len();
-                if trailing && last {
-                    BlockLine::Closing
-                } else if spaces == seg.len() && !trailing {
+                if spaces == seg.len() && !trailing {
                     BlockLine::Blank
                 } else {
                     BlockLine::Content {
@@ -1595,39 +1593,42 @@ fn unicode_escapes(text: &str) -> String {
 }
 
 /// The `StrPart` runs of every `"""` block (F-24), keyed by token index:
-/// whether the run is the block's first, the column of the closing
-/// delimiter, and whether the run is the last. Literals do not nest, so one
-/// pass that remembers the open literal finds them all.
-fn block_runs(src: &str, tokens: &[Token]) -> HashMap<u32, (bool, usize, bool)> {
+/// whether the run is the block's first, and the indentation its content
+/// lines share (blank lines aside), which the lexer strips. Literals do not
+/// nest, so one pass that remembers the open literal finds them all.
+fn block_runs(src: &str, tokens: &[Token]) -> HashMap<u32, (bool, usize)> {
     let mut out = HashMap::new();
-    let mut open: Option<(bool, Vec<u32>)> = None;
+    let mut open: Option<(bool, usize, Vec<u32>)> = None;
     for (i, tok) in tokens.iter().enumerate() {
         let Ok(i) = u32::try_from(i) else { break };
         match tok.kind {
-            TokenKind::StrStart(form) => open = Some((form.is_block(), Vec::new())),
+            TokenKind::StrStart(form) => {
+                open = Some((form.is_block(), tok.span.end as usize, Vec::new()));
+            }
             TokenKind::StrPart => {
-                if let Some((true, runs)) = open.as_mut() {
+                if let Some((true, _, runs)) = open.as_mut() {
                     runs.push(i);
                 }
             }
             TokenKind::StrEnd => {
-                let Some((true, runs)) = open.take() else {
+                let Some((true, from, runs)) = open.take() else {
                     continue;
                 };
-                let at = tok.span.start as usize;
-                let line_start = src
-                    .get(..at)
-                    .and_then(|s| s.rfind('\n'))
-                    .map_or(0, |n| n + 1);
-                let old = at - line_start;
-                let n = runs.len();
+                let body = src.get(from..tok.span.start as usize).unwrap_or_default();
+                let shared = body
+                    .split('\n')
+                    .skip(1)
+                    .filter(|l| !l.trim_start_matches(' ').is_empty())
+                    .map(|l| l.len() - l.trim_start_matches(' ').len())
+                    .min()
+                    .unwrap_or(0);
                 for (k, &r) in runs.iter().enumerate() {
                     let first = k == 0
                         && r > 0
                         && tokens
                             .get(r as usize - 1)
                             .is_some_and(|t| matches!(t.kind, TokenKind::StrStart(_)));
-                    out.insert(r, (first, old, k + 1 == n && r + 1 == i));
+                    out.insert(r, (first, shared));
                 }
             }
             _ => {}

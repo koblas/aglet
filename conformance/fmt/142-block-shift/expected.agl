@@ -3,12 +3,10 @@ module m
 fn f() -> String {
   let a = """
       shallow
-        deeper
-      """
+        deeper"""
   if true {
     """
-        far
-        """
+        far"""
   } else {
     ""
   }

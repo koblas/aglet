@@ -5,15 +5,12 @@ fn f(sku: String, total: Int) -> String {
       usage: quotes <sku>
         --json    print JSON   
 
-      say "hi" and \"""
-      """
+      say "hi" and \"\"\""""
   let body = f"""
-      \{"sku": "{sku}", "total": {total}\}
-      """
+      \{"sku": "{sku}", "total": {total}\}"""
   body
 }
 
 let top: String = """
     top level
-      indented
-    """
+      indented"""

@@ -7,7 +7,7 @@
   "newline \n",
   ["TestDecl",
     "keyword test",
-    ["StringLit", "block_start \"\"\"", "string_part \n    a block as a test name\n    ", "string_end \"\"\""],
+    ["StringLit", "block_start \"\"\"", "string_part \n    a block as a test name", "string_end \"\"\""],
     ["Block", "punct {", "punct }"]
   ],
   "newline \n",
@@ -45,7 +45,7 @@
           ["ArgList",
             "punct (",
             ["Arg",
-              ["StringLit", "block_start \"\"\"", "string_part \n      x\n      ", "string_end \"\"\""]
+              ["StringLit", "block_start \"\"\"", "string_part \n      x", "string_end \"\"\""]
             ],
             "punct ,",
             ["Arg",
@@ -59,7 +59,7 @@
       ["ExprStmt",
         ["CallExpr",
           ["FieldExpr",
-            ["StringLit", "block_start \"\"\"", "string_part \n    one\n    two\n    ", "string_end \"\"\""],
+            ["StringLit", "block_start \"\"\"", "string_part \n    one\n    two", "string_end \"\"\""],
             "punct .",
             "lower lines"
           ],

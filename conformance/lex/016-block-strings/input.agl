@@ -2,10 +2,8 @@ let help = """
     usage: quotes <sku>
       --json    print JSON
 
-    say "hi" and \"""
-    """
-let empty = """
-  """
+    say "hi" and \"\"\""""
+let trailing = """
+  ends with spaces   """
 let body = f"""
-    \{"sku": "{sku}", "total": {total}\}
-    """
+    \{"sku": "{sku}", "total": {total}\}""".lines()

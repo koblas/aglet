@@ -237,3 +237,15 @@ Existing cases are renamed in place. Those that tested durations now test E0003.
   - the formatter finds block runs in one pass;
   - a CR before an LF inside a block is reported as E0001.
   2 MINORs fixed: one place decides where a block's content ends, and the parser drops only E0050 and E0051 from inside a placeholder. Regression tests cover the overlap, CRLF and linear-time cases.
+
+## Ruling after review (2026-12-01)
+
+The user ruled on F-24: a block's closing `"""` follows the last character of its content, so a line break before it never reads as part of the string. DOC-SPEC 1 was updated to match (rev 210), and E0008 now names a closing delimiter on a line of its own.
+
+- **Lexer.**
+  - The closing delimiter alone on its line is E0008, with a safe fix that joins it onto the last line.
+  - The content is stripped of the indentation its lines share.
+  - A `"` right before the closing delimiter is written `\"`.
+- **Formatter.** Content is placed at the opening line's indent + 4. The closing delimiter stays on the last content line.
+- **Records.** L-21, L-22, L-29 and F-24 are updated. Spec example `001` parses again under rev 210.
+- rust-reviewer (F-24, d058e66): fix-then-ship. About 5,000 fuzzed inputs (lexer, and fmt run twice) found no panic, hang or token overlap. 1 MAJOR fixed: the join fix is not offered when the last line ends in `"` or a lone `\`, because joining would change what closes the block. A test applies the fix and re-checks the result, pinned in `lex/146`. MINORs: two stale doc comments fixed. On CRLF input the join leaves the CR to E0001's own fix, which `agl fix` applies alongside it; left as is.

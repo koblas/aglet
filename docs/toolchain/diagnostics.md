@@ -52,7 +52,7 @@ The specification assigns these:
 | E0005 | Line break in a one-line string; reported at the opening quote |
 | E0006 | An `f` literal with no placeholder; the safe fix removes the `f` |
 | E0007 | A placeholder that is not a simple expression |
-| E0008 | A block line indented less than its closing `"""` |
+| E0008 | A block's closing `"""` on a line of its own; it follows the last content character. Safe fix: join it onto the last line |
 
 In the pattern range, E0111 (a `guard let` whose pattern is not `Some(p)` or
 `Ok(p)`) is built; the other pattern codes need the checker.
@@ -75,7 +75,7 @@ The lexical ones today:
 | E0009 | Source too large |
 | E0014 | Unknown literal prefix, such as `r"..."` or `b"..."` |
 | E0015 | A `"""` block is not closed |
-| E0016 | A block delimiter shares its line with text |
+| E0016 | Text after a block's opening `"""`, or a block on one line |
 | E0017 | Source is not UTF-8 |
 | E0018 | Unexpected characters, a byte order mark, or single quotes |
 | E0019 | Malformed number |

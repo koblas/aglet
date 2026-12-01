@@ -20,7 +20,7 @@
     "punct :",
     ["PathType", "upper String"],
     "punct =",
-    ["StringLit", "fblock_start f\"\"\"", "string_part \n    no placeholder\n    ", "string_end \"\"\""]
+    ["StringLit", "fblock_start f\"\"\"", "string_part \n    no placeholder", "string_end \"\"\""]
   ],
   "newline \n"
 ]

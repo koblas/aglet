@@ -1,15 +1,12 @@
 module m
 
 test """
-    a block as a test name
-    """ {}
+    a block as a test name""" {}
 
 fn f(y: Int) -> List<String> {
   let a = g("""
-      x
-      """, y)
+      x""", y)
   """
     one
-    two
-    """.lines()
+    two""".lines()
 }

@@ -6,7 +6,6 @@ f"total: {n}"
 "${HOME}"
 let f = f(x)
 """
-  block
-  """
+  block"""
 if"a" == b
 for c in"abc"

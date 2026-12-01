@@ -112,8 +112,8 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 6,
-        "line": 5
+        "col": 20,
+        "line": 4
       },
       "file": "input.agl",
       "start": {

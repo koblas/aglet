@@ -94,10 +94,6 @@ impl Printer {
                     self.out.push_str(text);
                     self.col = at + rel + text.chars().count();
                 }
-                super::BlockLine::Closing => {
-                    self.push_indent(at);
-                    self.col = at;
-                }
             }
         }
     }

@@ -33,7 +33,6 @@ not just choices where it was silent.
 | EX-2, EX-5 | Example output guesses Float `Show`, `string.debug`, JSON layout, split/replace, and a simulated `main` | [decisions.md](decisions.md) |
 | L-25 | E0003 "letter after a number" literally rejects `0xFF` and `1.0e9`; read as excluding a number's own letters | [decisions.md](decisions.md) |
 | F-26 | Ruled: a `guard` block always breaks. DOC-SPEC 7's one-line example (spec example `010`) should be updated to match | [decisions.md](decisions.md) |
-| F-24 | Block strings: closing `"""` at line indent + 4 (as §1's examples) departs from two-space indent | [decisions.md](decisions.md) |
 
 ## Deferred work (owner: slice)
 
