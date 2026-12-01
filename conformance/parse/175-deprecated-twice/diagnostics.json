@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "a function has at most one `deprecated use` clause",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 25,
+        "line": 3
+      }
+    }
+  }
+]

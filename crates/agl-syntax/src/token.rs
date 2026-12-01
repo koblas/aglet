@@ -34,8 +34,8 @@ word_enum! {
         Assert = "assert", Todo = "todo", Test = "test", Integration = "integration",
         Expect = "expect", Forall = "forall", Bench = "bench", Budget = "budget",
         Requires = "requires", Ensures = "ensures", Noalloc = "noalloc", Law = "law",
-        Foreign = "foreign", True = "true", False = "false", SelfValue = "self",
-        SelfType = "Self",
+        Foreign = "foreign", Guard = "guard", Deprecated = "deprecated", True = "true",
+        False = "false", SelfValue = "self", SelfType = "Self",
     }
 }
 

@@ -83,6 +83,9 @@ codes! {
     "E0019", "malformed-number", true,
         "malformed number literal",
         "Int literals have no leading zeros and no octal. The only radix prefixes are `0x` and `0b`. `_` separates digits but cannot lead, trail or double. Float literals need digits on both sides of the dot.\n\nExample: `1e9` is written `1.0e9`; `0755` is written `755`.";
+    "E0111", "guard-pattern", false,
+        "guard pattern is not `Some` or `Ok`",
+        "`guard let` binds the success of an `Option` or a `Result`, or leaves the enclosing scope. Its pattern is `Some(p)` or `Ok(p)`, where `p` cannot fail to match. A value with more cases is taken apart with `match`.\n\nExample: `guard let Err(e) = r else { … }`, or `guard let None = x else { … }`.\n\nFix: `guard let Ok(v) = r else problem { … }`, or a `match` over every case.";
     "E0050", "unexpected-token", true,
         "unexpected token",
         "The parser met a token that the grammar of spec section 2 does not allow here. The message says what was expected.\n\nExample: `let x = )` has `)` where an expression must start.";

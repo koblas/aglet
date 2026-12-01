@@ -276,7 +276,7 @@ fn recovery_reports_one_cause() {
         ("let s = f\"{a +}\"\nlet y = 1 2\n", &["E0007", "E0050"]),
         // Each bad match arm is its own cause.
         (
-            "module m\nfn f(x: Int) -> Int {\n  match x {\n    1.5 => 1,\n    2kg => 2,\n    () => 3,\n    _ => 4,\n  }\n}\n",
+            "module m\nfn f(x: Int) -> Int {\n  match x {\n    1.5 => 1,\n    2kg => 2,\n    (,) => 3,\n    _ => 4,\n  }\n}\n",
             &["E0050", "E0003", "E0050"],
         ),
         // A missing `}`: the item keyword at column 1 ends the block, and

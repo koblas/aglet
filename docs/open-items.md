@@ -32,6 +32,8 @@ not just choices where it was silent.
 | F-22, F-23 | Statement `if` and match-arm blocks always break: spec examples 005 and 006 must change | [decisions.md](decisions.md) |
 | EX-2, EX-5 | Example output guesses Float `Show`, `string.debug`, JSON layout, split/replace, and a simulated `main` | [decisions.md](decisions.md) |
 | L-25 | E0003 "letter after a number" literally rejects `0xFF` and `1.0e9`; read as excluding a number's own letters | [decisions.md](decisions.md) |
+| P-28 | Clause order is free (`requires`, `ensures`, `noalloc`, `deprecated use` in any order), so a function has more than one canonical form; INV-8 would fix one order | [decisions.md](decisions.md) |
+| F-26 | `guard` block always breaks (like a statement `if`); DOC-SPEC 7 and spec example `010` write it on one line | [decisions.md](decisions.md) |
 | F-24 | Block strings: closing `"""` at line indent + 4 (as §1's examples) departs from two-space indent | [decisions.md](decisions.md) |
 
 ## Deferred work (owner: slice)
@@ -44,5 +46,7 @@ not just choices where it was silent.
 | EXO-1 | `tests/examples.rs` duplicates helpers with `tests/spec_examples.rs` | When a third corpus arrives | [examples README](../conformance/examples/README.md) |
 | EXO-2 | Nothing pins the 50-example count or rejects duplicate manifest keys | If the count becomes a contract | [examples README](../conformance/examples/README.md) |
 | EXO-3 | Two string literals in `049-rbe-hashmap.agl` exceed 100 columns | Could become `"""` blocks | [examples README](../conformance/examples/README.md) |
+| CHK-2 | Checker-level guard and deprecation rules: E0111 for a refutable inner pattern, E0112 (else falls through), E0161 on an unused error name, the `guard let` fix on E0109, E0170, E0171, and the `deprecated` line in `api.agli` | Checker slice | [005-guard-deprecated-unit.md](design/005-guard-deprecated-unit.md) |
+| FMT-1 | A comment kept from a dropped `-> ()` can land at column 0 between the header and the body (`fmt/144`); layout only, idempotent, nothing lost | Next formatter slice | [005-guard-deprecated-unit.md](design/005-guard-deprecated-unit.md) |
 | CHK-1 | Checker-level string and literal rules: E0163 (`{name}` in a plain literal, including `"${x}"`), E0201 (literal out of range), E0910 (SQL must be a plain literal) | Checker slice | [004-string-literals.md](design/004-string-literals.md) |
 | EXO-4 | `provisional` expected output rests on EX-2 and EX-5 | When those are ruled | [examples README](../conformance/examples/README.md) |

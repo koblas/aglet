@@ -187,15 +187,8 @@ fn tuple_pat(p: &mut Parser<'_>) -> Completed {
         },
     );
     match n {
-        0 => {
-            let end = p.last_tok.unwrap_or(opener);
-            let d = Diagnostic::error(
-                "E0050",
-                p.span_between(opener, end),
-                "`()` is not a pattern: a tuple pattern has two or more elements",
-            );
-            p.report(d);
-        }
+        // `()` matches the unit value (section 4).
+        0 => return m.complete(p, SyntaxKind::UnitPat),
         1 if trailing.is_some() => exprs::one_tuple(p, trailing),
         1 => {
             let end = p.last_tok.unwrap_or(opener);

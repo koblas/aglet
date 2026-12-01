@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected `let` (`guard let Some(x) = e else { … }`; test a condition with `if`), found `x`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 4
+      }
+    }
+  }
+]

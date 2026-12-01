@@ -1,0 +1,17 @@
+module m
+
+fn f(x: Option<Int>, r: Result<Int, Error>) -> Int {
+  guard let None = x else {
+    return 0
+  }
+  guard let Err(e) = r else {
+    return 1
+  }
+  guard let y = x else {
+    return 2
+  }
+  guard let option.Some(z) = x else {
+    return 3
+  }
+  4
+}

@@ -1,0 +1,7 @@
+module m
+
+fn f(u: ()) -> Int {
+  match u {
+    (,) => 0,
+  }
+}

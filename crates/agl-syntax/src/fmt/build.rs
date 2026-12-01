@@ -224,6 +224,9 @@ struct Builder<'a> {
     /// first run, the closing delimiter's column, and whether it is the last
     /// run. Found in one pass over the tokens.
     blocks: HashMap<u32, (bool, usize, bool)>,
+    /// `-> ()` on a declaration, which is not printed (F-25). Its tokens
+    /// are dropped one by one, so their comments are kept.
+    unit: super::UnitResults,
     imports_done: bool,
     /// How many interpolations the walk is inside. There every line break
     /// prints flat (E0003): a hard line becomes a `Line`, and a chain break
@@ -266,6 +269,7 @@ impl<'a> Builder<'a> {
             dropped,
             breaks: HashMap::new(),
             blocks: block_runs(src, tokens),
+            unit: super::unit_results(tree, tokens),
             docs: Vec::new(),
             suffix: Vec::new(),
             prev: None,
@@ -1023,6 +1027,9 @@ impl<'a> Builder<'a> {
     fn token(&mut self, t: u32) {
         if let Some(f) = self.frames.last_mut() {
             f.pos += 1;
+        }
+        if self.unit.tokens.contains(&t) {
+            return self.drop_token(t);
         }
         let Some(kind) = self.token_kind(t) else {
             return;

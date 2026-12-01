@@ -1,0 +1,29 @@
+module m
+
+interface S {
+  fn g(self) // trailing
+}
+
+fn a() {}
+
+fn b()
+  -> // c
+    ()
+{}
+
+fn c()
+  -> ( // c
+    )
+{}
+
+fn d() // t
+{}
+
+fn e()
+// c
+{}
+
+fn f(
+  x: Int, // p
+)
+{}

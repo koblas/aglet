@@ -33,7 +33,11 @@
           ["Error", "error 2kg", "punct =>", "int 2", "punct ,"],
           "newline \n",
           ["MatchArm",
-            ["TuplePat", "punct (", "punct )"],
+            ["UnitPat",
+              "punct (",
+              ["Error", "punct ,"],
+              "punct )"
+            ],
             "punct =>",
             ["Literal", "int 3"],
             "punct ,"

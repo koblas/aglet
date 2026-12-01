@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "// trailing\n}\n\nfn a() {}\n\nfn b()\n  -> // c\n    ()\n{}\n\nfn c()\n  -> ( // c\n    )\n{}\n\nfn d() // t\n{}\n\nfn e()\n// c\n{}\n\nfn f(\n  x: Int, // p\n)\n{",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 24
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 14,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 14,
+        "line": 4
+      }
+    }
+  }
+]

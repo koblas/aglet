@@ -569,7 +569,8 @@ impl<'t> Parser<'t> {
             | Keyword::Continue
             | Keyword::Assert
             | Keyword::Expect
-            | Keyword::Forall => Some(LineKeyword::Stmt),
+            | Keyword::Forall
+            | Keyword::Guard => Some(LineKeyword::Stmt),
             _ => None,
         }
     }

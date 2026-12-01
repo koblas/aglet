@@ -1,0 +1,467 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower quote",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower io",
+        "punct :",
+        ["PathType", "upper Io"]
+      ],
+      "punct ,",
+      ["Param",
+        "lower inventory",
+        "punct :",
+        ["PathType", "upper Inventory"]
+      ],
+      "punct ,",
+      ["Param",
+        "lower sku_text",
+        "punct :",
+        ["PathType", "upper String"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType",
+      "upper Result",
+      ["TypeArgs",
+        "punct <",
+        ["PathType", "upper Quote"],
+        "punct ,",
+        ["PathType", "upper Error"],
+        "punct >"
+      ]
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["GuardStmt",
+        "keyword guard",
+        "keyword let",
+        ["CtorPat",
+          "upper Ok",
+          ["SubPatList",
+            "punct (",
+            ["BindPat", "lower sku"],
+            "punct )"
+          ]
+        ],
+        "punct =",
+        ["CallExpr",
+          ["FieldExpr",
+            ["NameExpr", "upper Sku"],
+            "punct .",
+            "lower parse"
+          ],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["NameExpr", "lower sku_text"]
+            ],
+            "punct )"
+          ]
+        ],
+        ["GuardElse",
+          "keyword else",
+          ["BindPat", "lower problem"]
+        ],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ExprStmt",
+            ["CallExpr",
+              ["FieldExpr",
+                ["FieldExpr",
+                  ["NameExpr", "lower io"],
+                  "punct .",
+                  "lower log"
+                ],
+                "punct .",
+                "lower warn"
+              ],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["StringLit",
+                    "fstring_start f\"",
+                    "string_part bad sku: ",
+                    ["Interp",
+                      "interp_open {",
+                      ["NameExpr", "lower problem"],
+                      "interp_close }"
+                    ],
+                    "string_end \""
+                  ]
+                ],
+                "punct )"
+              ]
+            ]
+          ],
+          "newline \n",
+          ["ReturnStmt",
+            "keyword return",
+            ["CallExpr",
+              ["NameExpr", "upper Ok"],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["NameExpr", "upper Unavailable"]
+                ],
+                "punct )"
+              ]
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["GuardStmt",
+        "keyword guard",
+        "keyword let",
+        ["CtorPat",
+          "upper Some",
+          ["SubPatList",
+            "punct (",
+            ["BindPat", "lower stock"],
+            "punct )"
+          ]
+        ],
+        "punct =",
+        ["CallExpr",
+          ["FieldExpr",
+            ["NameExpr", "lower inventory"],
+            "punct .",
+            "lower get"
+          ],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["NameExpr", "lower sku"]
+            ],
+            "punct )"
+          ]
+        ],
+        ["GuardElse", "keyword else"],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ReturnStmt",
+            "keyword return",
+            ["CallExpr",
+              ["NameExpr", "upper Ok"],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["CallExpr",
+                    ["NameExpr", "upper OutOfStock"],
+                    ["ArgList",
+                      "punct (",
+                      ["Arg",
+                        "lower sku",
+                        "punct :",
+                        ["NameExpr", "lower sku"]
+                      ],
+                      "punct )"
+                    ]
+                  ]
+                ],
+                "punct )"
+              ]
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["GuardStmt",
+        "keyword guard",
+        "keyword let",
+        ["CtorPat",
+          "upper Ok",
+          ["SubPatList",
+            "punct (",
+            ["CtorPat",
+              "upper Point",
+              ["SubPatList",
+                "punct (",
+                ["FieldPat",
+                  "lower x",
+                  "punct :",
+                  ["BindPat", "lower px"]
+                ],
+                "punct ,",
+                ["FieldPat",
+                  "lower y",
+                  "punct :",
+                  ["BindPat", "lower py"]
+                ],
+                "punct )"
+              ]
+            ],
+            "punct )"
+          ]
+        ],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "lower locate"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["NameExpr", "lower stock"]
+            ],
+            "punct )"
+          ]
+        ],
+        ["GuardElse",
+          "keyword else",
+          ["WildcardPat", "wildcard _"]
+        ],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ReturnStmt",
+            "keyword return",
+            ["CallExpr",
+              ["NameExpr", "upper Ok"],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["NameExpr", "upper Unavailable"]
+                ],
+                "punct )"
+              ]
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["CallExpr",
+          ["NameExpr", "upper Ok"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["CallExpr",
+                ["NameExpr", "upper Priced"],
+                ["ArgList",
+                  "punct (",
+                  ["Arg",
+                    "lower total",
+                    "punct :",
+                    ["FieldExpr",
+                      ["NameExpr", "lower stock"],
+                      "punct .",
+                      "lower price"
+                    ]
+                  ],
+                  "punct )"
+                ]
+              ]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower g",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower r",
+        "punct :",
+        ["PathType",
+          "upper Result",
+          ["TypeArgs",
+            "punct <",
+            ["UnitType", "punct (", "punct )"],
+            "punct ,",
+            ["PathType", "upper Error"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct ,",
+      ["Param",
+        "lower s",
+        "punct :",
+        ["PathType",
+          "upper Result",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct ,",
+            ["PathType", "upper Error"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["GuardStmt",
+        "keyword guard",
+        "keyword let",
+        ["CtorPat",
+          "upper Ok",
+          ["SubPatList",
+            "punct (",
+            ["UnitPat", "punct (", "punct )"],
+            "punct )"
+          ]
+        ],
+        "punct =",
+        ["NameExpr", "lower r"],
+        ["GuardElse",
+          "keyword else",
+          ["WildcardPat", "wildcard _"]
+        ],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ReturnStmt",
+            "keyword return",
+            ["Literal", "int 0"]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["GuardStmt",
+        "keyword guard",
+        "keyword let",
+        ["CtorPat",
+          "upper Ok",
+          ["SubPatList",
+            "punct (",
+            ["FieldPat",
+              "lower value",
+              "punct :",
+              ["BindPat", "lower v"]
+            ],
+            "punct )"
+          ]
+        ],
+        "punct =",
+        ["NameExpr", "lower s"],
+        "newline \n",
+        ["GuardElse",
+          "keyword else",
+          ["WildcardPat", "wildcard _"]
+        ],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ReturnStmt",
+            "keyword return",
+            ["Literal", "int 1"]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["UnitPat", "punct (", "punct )"],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "lower run"],
+          ["ArgList", "punct (", "punct )"]
+        ]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["NameExpr", "lower v"]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower h",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower e",
+        "punct :",
+        ["PathType",
+          "upper Option",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["GuardStmt",
+        "keyword guard",
+        "keyword let",
+        ["CtorPat",
+          "upper Some",
+          ["SubPatList",
+            "punct (",
+            "newline \n",
+            ["BindPat", "lower x"],
+            "comment // the value",
+            "newline \n",
+            "punct )"
+          ]
+        ],
+        "punct =",
+        ["NameExpr", "lower e"],
+        ["GuardElse", "keyword else"],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ReturnStmt",
+            "keyword return",
+            ["Literal", "int 0"]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["NameExpr", "lower x"]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

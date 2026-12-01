@@ -1,0 +1,36 @@
+module m
+
+fn quote(io: Io, inventory: Inventory, sku_text: String) -> Result<Quote, Error> {
+  guard let Ok(sku) = Sku.parse(sku_text) else problem {
+    io.log.warn(f"bad sku: {problem}")
+    return Ok(Unavailable)
+  }
+  guard let Some(stock) = inventory.get(sku) else {
+    return Ok(OutOfStock(sku: sku))
+  }
+  guard let Ok(Point(x: px, y: py)) = locate(stock) else _ {
+    return Ok(Unavailable)
+  }
+  Ok(Priced(total: stock.price))
+}
+
+fn g(r: Result<(), Error>, s: Result<Int, Error>) -> Int {
+  guard let Ok(()) = r else _ {
+    return 0
+  }
+  guard let Ok(value: v) = s
+  else _ {
+    return 1
+  }
+  let () = run()
+  v
+}
+
+fn h(e: Option<Int>) -> Int {
+  guard let Some(
+    x // the value
+  ) = e else {
+    return 0
+  }
+  x
+}

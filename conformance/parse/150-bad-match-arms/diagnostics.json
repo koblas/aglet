@@ -43,7 +43,7 @@
     "code": "E0050",
     "docs": "agl explain E0050",
     "fixes": [],
-    "message": "`()` is not a pattern: a tuple pattern has two or more elements",
+    "message": "expected a pattern, found `,`",
     "related": [],
     "rule": "unexpected-token",
     "severity": "error",
@@ -54,7 +54,7 @@
       },
       "file": "input.agl",
       "start": {
-        "col": 5,
+        "col": 6,
         "line": 7
       }
     }

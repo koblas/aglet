@@ -1,0 +1,62 @@
+[
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected `{`, found `.`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 26,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected `{`, found `.`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 26,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected the replacement function's name, found `1`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 23,
+        "line": 7
+      }
+    }
+  }
+]

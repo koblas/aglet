@@ -1,9 +1,8 @@
 {
   "002": "does not parse with any one root (known-defects.json: an item and a call-site statement in one fragment, P-21), so it is never formatted",
-  "004": "not parsed until slice 005 (known-defects.json), so it is never formatted",
   "007": "a match-arm block on one line; an arm block always breaks (F-23)",
   "008": "an `if` used as a statement on one line; it always breaks (F-22, readability over compactness)",
-  "010": "not parsed until slice 005 (known-defects.json), so it is never formatted",
+  "010": "`guard let \u2026 else { return \u2026 }` on one line; a guard's block always breaks, like a statement `if` (F-26)",
   "011": "adjacent items with no blank line; a trailing comment aligned by hand (F-19)",
   "015": "adjacent items with no blank line between them",
   "016": "a trailing comment aligned by hand (F-19)",

@@ -1,0 +1,57 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList", "punct (", "punct )"],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt", "keyword let"],
+      ["Error", "keyword deprecated", "punct =", "int 1"],
+      "newline \n",
+      ["ExprStmt",
+        ["Literal", "int 1"]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["InterfaceDecl",
+    "keyword interface",
+    "upper Sink",
+    "punct {",
+    "newline \n",
+    ["FnSig",
+      "keyword fn",
+      "lower put",
+      ["ParamList",
+        "punct (",
+        ["Param", "keyword self"],
+        "punct )"
+      ]
+    ],
+    ["Error", "keyword deprecated", "lower use", "lower push"],
+    "newline \n",
+    "punct }"
+  ],
+  "newline \n",
+  "newline \n",
+  ["ForeignDecl",
+    "keyword foreign",
+    "keyword fn",
+    "lower g",
+    ["ParamList", "punct (", "punct )"]
+  ],
+  ["Error", "keyword deprecated", "lower use", "lower h", "punct =", "string_start \"", "string_part g", "string_end \""],
+  "newline \n"
+]

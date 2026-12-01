@@ -23,7 +23,11 @@ mod tests;
 pub use check::check_file;
 
 use crate::diag::{Diagnostic, Severity};
+use crate::syntax_kind::SyntaxKind;
+use crate::token::{Punct, Token, TokenKind};
+use crate::tree::{Child, Tree};
 use crate::{Parsed, Root, parse_root};
+use std::collections::HashSet;
 
 /// The line width.
 pub const WIDTH: usize = 100;
@@ -135,4 +139,81 @@ pub(crate) fn has_errors(parsed: &Parsed) -> bool {
         .diagnostics
         .iter()
         .any(|d| d.severity == Severity::Error)
+}
+
+/// What the formatter drops for a declaration written `-> ()` (F-25): the
+/// `->` and the `()` tokens, and the `()` node. A declaration with no `->`
+/// already returns `()`; a function type keeps it, and so does a lambda,
+/// whose result is otherwise inferred. A comment inside keeps it too.
+pub(crate) struct UnitResults {
+    pub(crate) tokens: HashSet<u32>,
+    pub(crate) nodes: HashSet<u32>,
+}
+
+pub(crate) fn unit_results(tree: &Tree, tokens: &[Token]) -> UnitResults {
+    let mut out = UnitResults {
+        tokens: HashSet::new(),
+        nodes: HashSet::new(),
+    };
+    let len = u32::try_from(tree.len()).unwrap_or(u32::MAX);
+    for n in 0..len {
+        if !matches!(
+            tree.kind(n),
+            Some(SyntaxKind::FnDecl | SyntaxKind::FnSig | SyntaxKind::ForeignDecl)
+        ) {
+            continue;
+        }
+        let kids = tree.children(n);
+        let arrow = kids.iter().position(|c| {
+            matches!(c, Child::Token(t) if tokens.get(*t as usize)
+                .is_some_and(|k| k.kind == TokenKind::Punct(Punct::Arrow)))
+        });
+        let Some(a) = arrow else { continue };
+        let Some(&Child::Token(at)) = kids.get(a) else {
+            continue;
+        };
+        // The result type is the next node; line breaks and comments may sit
+        // before it (a comment there is caught by `quiet` below).
+        let Some(result) = kids.iter().skip(a + 1).find_map(|c| match c {
+            Child::Node(m) => Some(*m),
+            Child::Token(_) => None,
+        }) else {
+            continue;
+        };
+        // `-> (())` is `-> ()` once its redundant parentheses go (F-9), so
+        // look through them: the builder and the self-check must agree.
+        let mut nodes = Vec::new();
+        let mut inner = Vec::new();
+        let mut at_node = result;
+        let unit = loop {
+            nodes.push(at_node);
+            let mut next = None;
+            for c in tree.children(at_node) {
+                match c {
+                    Child::Token(t) => inner.push(*t),
+                    Child::Node(m) => next = Some(*m),
+                }
+            }
+            match (tree.kind(at_node), next) {
+                (Some(SyntaxKind::UnitType), _) => break true,
+                (Some(SyntaxKind::ParenType), Some(m)) => at_node = m,
+                _ => break false,
+            }
+        };
+        if !unit {
+            continue;
+        }
+        let last = inner.iter().copied().max().unwrap_or(at);
+        let quiet = (at..=last).all(|t| {
+            tokens
+                .get(t as usize)
+                .is_some_and(|k| !matches!(k.kind, TokenKind::Comment | TokenKind::DocComment))
+        });
+        if quiet {
+            out.tokens.insert(at);
+            out.tokens.extend(inner);
+            out.nodes.extend(nodes);
+        }
+    }
+    out
 }

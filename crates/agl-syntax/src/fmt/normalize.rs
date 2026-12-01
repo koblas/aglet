@@ -118,12 +118,14 @@ fn normalise(src: &str, p: &Parsed) -> Normal {
     let mut in_import = false;
     // Open nodes: kind, and whether the node is dropped.
     let mut stack: Vec<(SyntaxKind, bool)> = Vec::new();
+    let unit = super::unit_results(&p.tree, tokens);
     for ev in p.tree.preorder() {
         let mut item = None;
         match ev {
             WalkEvent::Enter(n) => {
                 let kind = p.tree.kind(n).unwrap_or(SyntaxKind::Error);
-                let dropped = matches!(kind, SyntaxKind::ParenExpr | SyntaxKind::ParenType);
+                let dropped = matches!(kind, SyntaxKind::ParenExpr | SyntaxKind::ParenType)
+                    || unit.nodes.contains(&n);
                 stack.push((kind, dropped));
                 if kind == SyntaxKind::ImportDecl && stack.len() == 2 {
                     in_import = true;
@@ -151,6 +153,9 @@ fn normalise(src: &str, p: &Parsed) -> Normal {
                 let Some(tok) = tokens.get(t as usize) else {
                     continue;
                 };
+                if unit.tokens.contains(&t) {
+                    continue;
+                }
                 let (parent, dropped) = stack.last().copied().unwrap_or((SyntaxKind::Error, false));
                 let raw = text(src, tok);
                 item = match tok.kind {

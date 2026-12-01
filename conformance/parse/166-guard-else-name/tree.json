@@ -1,0 +1,147 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower x",
+        "punct :",
+        ["PathType",
+          "upper Option",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct ,",
+      ["Param",
+        "lower r",
+        "punct :",
+        ["PathType",
+          "upper Result",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct ,",
+            ["PathType", "upper Error"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["GuardStmt",
+        "keyword guard",
+        "keyword let",
+        ["CtorPat",
+          "upper Ok",
+          ["SubPatList",
+            "punct (",
+            ["BindPat", "lower a"],
+            "punct )"
+          ]
+        ],
+        "punct =",
+        ["NameExpr", "lower r"],
+        ["GuardElse", "keyword else"],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ReturnStmt",
+            "keyword return",
+            ["Literal", "int 0"]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["GuardStmt",
+        "keyword guard",
+        "keyword let",
+        ["CtorPat",
+          "upper Some",
+          ["SubPatList",
+            "punct (",
+            ["BindPat", "lower b"],
+            "punct )"
+          ]
+        ],
+        "punct =",
+        ["NameExpr", "lower x"],
+        ["GuardElse",
+          "keyword else",
+          ["BindPat", "lower problem"]
+        ],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ReturnStmt",
+            "keyword return",
+            ["Literal", "int 1"]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["GuardStmt",
+        "keyword guard",
+        "keyword let",
+        ["CtorPat",
+          "upper Some",
+          ["SubPatList",
+            "punct (",
+            ["BindPat", "lower c"],
+            "punct )"
+          ]
+        ],
+        "punct =",
+        ["NameExpr", "lower x"],
+        ["GuardElse",
+          "keyword else",
+          ["WildcardPat", "wildcard _"]
+        ],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ReturnStmt",
+            "keyword return",
+            ["Literal", "int 2"]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["BinExpr",
+          ["BinExpr",
+            ["NameExpr", "lower a"],
+            "punct +",
+            ["NameExpr", "lower b"]
+          ],
+          "punct +",
+          ["NameExpr", "lower c"]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

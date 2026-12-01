@@ -1,0 +1,12 @@
+module m
+
+fn f() -> Int {
+  let deprecated = 1
+  1
+}
+
+interface Sink {
+  fn put(self) deprecated use push
+}
+
+foreign fn g() deprecated use h = "g"

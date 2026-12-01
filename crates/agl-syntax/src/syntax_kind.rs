@@ -68,8 +68,11 @@ syntax_kinds! {
     ParamList,
     /// `Param = [ Mode ] "self" | lower ":" [ Mode ] Type`.
     Param,
-    /// `Clause = "requires" Expr | "ensures" Expr | "noalloc"`.
+    /// `Clause = "requires" Expr | "ensures" Expr | "noalloc"
+    /// | "deprecated" "use" FnPath`.
     Clause,
+    /// `FnPath = [ lower "." ] [ Upper "." ] lower`.
+    FnPath,
     /// `ConstDecl = [ "pub" ] "let" lower ":" Type "=" Expr`.
     ConstDecl,
     /// `ForeignDecl`.
@@ -110,6 +113,10 @@ syntax_kinds! {
     WhileStmt,
     /// `"while" "let" Pattern "=" Expr Block`.
     WhileLetStmt,
+    /// `"guard" "let" Pattern "=" Expr "else" [ lower | "_" ] Block`.
+    GuardStmt,
+    /// `"else" [ lower | "_" ]` of a `guard`: the error's name, if any.
+    GuardElse,
     /// `"return" [ Expr ]`, as a statement or a match-arm jump.
     ReturnStmt,
     /// `"break"`.
@@ -195,6 +202,8 @@ syntax_kinds! {
     TuplePat,
     /// `lower "is" Type`.
     IsPat,
+    /// `"(" ")"`: the unit value.
+    UnitPat,
 }
 
 impl SyntaxKind {

@@ -1,0 +1,14 @@
+module m
+
+fn f(x: Option<Int>, r: Result<Int, Error>) -> Int {
+  guard let Ok(a) = r else {
+    return 0
+  }
+  guard let Some(b) = x else problem {
+    return 1
+  }
+  guard let Some(c) = x else _ {
+    return 2
+  }
+  a + b + c
+}

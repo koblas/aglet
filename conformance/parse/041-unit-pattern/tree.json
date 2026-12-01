@@ -1,0 +1,121 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower r",
+        "punct :",
+        ["PathType",
+          "upper Result",
+          ["TypeArgs",
+            "punct <",
+            ["UnitType", "punct (", "punct )"],
+            "punct ,",
+            ["PathType", "upper Error"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct ,",
+      ["Param",
+        "lower u",
+        "punct :",
+        ["UnitType", "punct (", "punct )"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["MatchExpr",
+          "keyword match",
+          ["NameExpr", "lower r"],
+          "punct {",
+          "newline \n",
+          ["MatchArm",
+            ["CtorPat",
+              "upper Ok",
+              ["SubPatList",
+                "punct (",
+                ["UnitPat", "punct (", "punct )"],
+                "punct )"
+              ]
+            ],
+            "punct =>",
+            ["Literal", "int 1"],
+            "punct ,"
+          ],
+          "newline \n",
+          ["MatchArm",
+            ["CtorPat",
+              "upper Err",
+              ["SubPatList",
+                "punct (",
+                ["WildcardPat", "wildcard _"],
+                "punct )"
+              ]
+            ],
+            "punct =>",
+            ["Literal", "int 2"],
+            "punct ,"
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower g",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower u",
+        "punct :",
+        ["UnitType", "punct (", "punct )"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["MatchExpr",
+          "keyword match",
+          ["NameExpr", "lower u"],
+          "punct {",
+          "newline \n",
+          ["MatchArm",
+            ["UnitPat", "punct (", "punct )"],
+            "punct =>",
+            ["Literal", "int 0"],
+            "punct ,"
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

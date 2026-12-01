@@ -1,0 +1,22 @@
+module m
+
+pub fn lookup(io: Io, source: Pricing, sku: Sku) -> Result<Money, Error>
+  deprecated use price_of
+{
+  price_of(io, source, sku)
+}
+
+fn a(x: Int) -> Int
+  requires x > 0
+  deprecated use pricing.b
+{
+  x
+}
+
+fn c() deprecated use Money.zero {}
+
+fn d() deprecated use pricing.Money.zero {}
+
+fn e(use: Int) -> Int {
+  use
+}

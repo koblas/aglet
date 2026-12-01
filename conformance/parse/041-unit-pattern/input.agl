@@ -1,0 +1,14 @@
+module m
+
+fn f(r: Result<(), Error>, u: ()) -> Int {
+  match r {
+    Ok(()) => 1,
+    Err(_) => 2,
+  }
+}
+
+fn g(u: ()) -> Int {
+  match u {
+    () => 0,
+  }
+}
