@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0162",
+    "docs": "agl explain E0162",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 5
+              },
+              "file": "src/b/b.agl",
+              "start": {
+                "col": 1,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "remove the import"
+      }
+    ],
+    "message": "`import app.a` is never used",
+    "related": [],
+    "rule": "unused-import",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 3
+      },
+      "file": "src/b/b.agl",
+      "start": {
+        "col": 1,
+        "line": 3
+      }
+    }
+  }
+]

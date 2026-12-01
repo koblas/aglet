@@ -1,0 +1,37 @@
+[
+  {
+    "code": "E0153",
+    "docs": "agl explain E0153",
+    "fixes": [],
+    "message": "`item` is already imported; two imports cannot bind one name, and there are no aliases",
+    "related": [
+      {
+        "message": "`item` is bound here",
+        "span": {
+          "end": {
+            "col": 21,
+            "line": 3
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 3
+          }
+        }
+      }
+    ],
+    "rule": "import-clash",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 1,
+        "line": 4
+      }
+    }
+  }
+]

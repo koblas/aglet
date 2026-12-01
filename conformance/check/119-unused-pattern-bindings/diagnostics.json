@@ -1,0 +1,227 @@
+[
+  {
+    "code": "E0161",
+    "docs": "agl explain E0161",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "_",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 11
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 11
+              }
+            }
+          }
+        ],
+        "title": "replace with `_`"
+      }
+    ],
+    "message": "`r` is never used",
+    "related": [],
+    "rule": "unused-binding",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "E0161",
+    "docs": "agl explain E0161",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "h: _",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 12
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 12
+              }
+            }
+          }
+        ],
+        "title": "replace with `h: _`"
+      }
+    ],
+    "message": "`h` is never used",
+    "related": [],
+    "rule": "unused-binding",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0161",
+    "docs": "agl explain E0161",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "_",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "replace with `_`"
+      }
+    ],
+    "message": "`b` is never used",
+    "related": [],
+    "rule": "unused-binding",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0161",
+    "docs": "agl explain E0161",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "_",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 19
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 7,
+                "line": 19
+              }
+            }
+          }
+        ],
+        "title": "replace with `_`"
+      }
+    ],
+    "message": "`x` is never used",
+    "related": [],
+    "rule": "unused-binding",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0161",
+    "docs": "agl explain E0161",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "_",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 22
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 22
+              }
+            }
+          }
+        ],
+        "title": "replace with `_`"
+      }
+    ],
+    "message": "`v` is never used",
+    "related": [],
+    "rule": "unused-binding",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "E0161",
+    "docs": "agl explain E0161",
+    "fixes": [],
+    "message": "`x` is never used",
+    "related": [],
+    "rule": "unused-binding",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 29
+      }
+    }
+  }
+]

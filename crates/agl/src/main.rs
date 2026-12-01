@@ -1,7 +1,8 @@
 //! `agl`: the AGL toolchain (spec section 14).
 //!
-//! Bootstrap state: `lex`, `parse`, `check` (lexer, parser and formatting),
-//! `fmt` and `explain` work.
+//! Bootstrap state: `lex`, `parse`, `check`, `fmt` and `explain` work.
+//! `check` on a package (a directory with `agl.toml`) also runs the names
+//! checks; on anything else it runs the lexer, the parser and formatting.
 //! Every other spec command is present and reports that it is not built yet,
 //! with exit status 2.
 
@@ -25,7 +26,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Parse and check (bootstrap: lexer, parser and formatting diagnostics).
+    /// Parse and check. A directory with `agl.toml` is checked as a package.
     Check { path: Option<PathBuf> },
     /// Print the token stream of one file (bootstrap debugging aid).
     Lex { file: PathBuf },
@@ -166,6 +167,10 @@ fn agl_files(root: &Path) -> Vec<PathBuf> {
 }
 
 fn check(root: &Path, json: bool) -> u8 {
+    let manifest = root.join("agl.toml");
+    if root.is_dir() && manifest.is_file() {
+        return check_package(root, &manifest, json);
+    }
     let files = agl_files(root);
     if files.is_empty() {
         eprintln!("agl: no .agl files under {}", root.display());
@@ -194,6 +199,48 @@ fn check(root: &Path, json: bool) -> u8 {
             status = status.max(REPORTED);
         }
         print_diags(&file, &diags, json, false);
+    }
+    status
+}
+
+/// `agl check` on a package: `agl.toml` and every `.agl` file under `src/`.
+fn check_package(root: &Path, manifest: &Path, json: bool) -> u8 {
+    let manifest = match std::fs::read(manifest) {
+        Ok(b) => b,
+        Err(e) => {
+            eprintln!("agl: {}: {e}", manifest.display());
+            return USAGE;
+        }
+    };
+    let mut files = Vec::new();
+    for path in agl_files(&root.join("src")) {
+        let Ok(rel) = path.strip_prefix(root) else {
+            continue;
+        };
+        let rel = rel
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
+            .join("/");
+        match std::fs::read(&path) {
+            Ok(bytes) => files.push((rel, bytes)),
+            Err(e) => {
+                eprintln!("agl: {}: {e}", path.display());
+                return USAGE;
+            }
+        }
+    }
+    let report = agl_check::check_package(agl_check::PackageSource { manifest, files });
+    let mut status = OK;
+    for r in &report.files {
+        if !r.diagnostics.is_empty() {
+            status = REPORTED;
+        }
+        print_diags(&r.file, &r.diagnostics, json, false);
+    }
+    for m in &report.internal {
+        eprintln!("agl: internal formatter error: {m}");
+        status = USAGE;
     }
     status
 }

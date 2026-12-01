@@ -1,0 +1,339 @@
+//! Imports (spec section 3): what each import names, E0153, E0198, E0160
+//! for an import that names a module item, and after the scope walk E0162
+//! and E0154. Imports are per file (decision N-4).
+
+use crate::Unit;
+use crate::items::ItemTable;
+use crate::manifest::Manifest;
+use crate::modules::Package;
+use agl_syntax::diag::{Edit, Related};
+use agl_syntax::{Applicability, Diagnostic, Span, SyntaxKind};
+use std::collections::HashMap;
+
+/// The standard library modules of spec section 13. `std.test` is left
+/// out: `test` is a reserved word, so the import cannot be written.
+const STD_MODULES: &[&str] = &[
+    "string", "list", "math", "bytes", "time", "json", "task", "fs", "net", "http", "proc",
+    "service", "sql", "c",
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Target {
+    /// A module of this package, by index.
+    Module(usize),
+    Std,
+    Dependency,
+    /// E0198 was reported. The name still binds, so its uses cascade no
+    /// further.
+    Unknown,
+}
+
+#[derive(Debug)]
+pub(crate) struct Import {
+    pub(crate) span: Span,
+    pub(crate) target: Target,
+    /// Whether this import binds its last segment. It does not after
+    /// E0153 or an E0160 against a module item.
+    pub(crate) binds: bool,
+    pub(crate) used: bool,
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct FileImports {
+    pub(crate) list: Vec<Import>,
+    /// The binding imports, by last segment.
+    pub(crate) by_name: HashMap<String, usize>,
+}
+
+impl FileImports {
+    /// Marks the import bound to `name` used, and says whether there is one.
+    pub(crate) fn use_name(&mut self, name: &str) -> bool {
+        match self.by_name.get(name).and_then(|&i| self.list.get_mut(i)) {
+            Some(imp) => {
+                imp.used = true;
+                true
+            }
+            None => false,
+        }
+    }
+
+    pub(crate) fn span_of(&self, name: &str) -> Option<Span> {
+        self.by_name
+            .get(name)
+            .and_then(|&i| self.list.get(i))
+            .map(|imp| imp.span)
+    }
+}
+
+/// Resolves every file's imports, reporting into `out`.
+pub(crate) fn resolve(
+    manifest: &Manifest,
+    pkg: &Package,
+    tables: &[ItemTable],
+    units: &[Unit],
+    out: &mut [Vec<Diagnostic>],
+) -> Vec<FileImports> {
+    let mut all = Vec::with_capacity(units.len());
+    for (i, u) in units.iter().enumerate() {
+        let mut fi = FileImports::default();
+        let (Some(ast), Some(o)) = (u.ast(), out.get_mut(i)) else {
+            all.push(fi);
+            continue;
+        };
+        let Some(root) = ast.tree().root() else {
+            all.push(fi);
+            continue;
+        };
+        let items = pkg.module_of.get(i).and_then(|&m| tables.get(m));
+        for decl in ast.nodes(root) {
+            if ast.kind(decl) != Some(SyntaxKind::ImportDecl) {
+                continue;
+            }
+            let Some(path_node) = ast.node_of(decl, SyntaxKind::ModPath) else {
+                continue;
+            };
+            let segs: Vec<&str> = ast
+                .tokens(path_node)
+                .map(|t| ast.text(t))
+                .filter(|s| *s != ".")
+                .collect();
+            let path = segs.join(".");
+            let (Some(&first), Some(&last)) = (segs.first(), segs.last()) else {
+                continue;
+            };
+            let span = ast.span(decl);
+            let target = if first == "std" {
+                match segs.get(1) {
+                    Some(m) if segs.len() == 2 && STD_MODULES.contains(m) => Target::Std,
+                    _ => Target::Unknown,
+                }
+            } else if first == manifest.name {
+                pkg.by_path
+                    .get(&path)
+                    .map_or(Target::Unknown, |&m| Target::Module(m))
+            } else if manifest.dependencies.iter().any(|d| d == first) {
+                Target::Dependency
+            } else {
+                Target::Unknown
+            };
+            if target == Target::Unknown {
+                o.push(Diagnostic::error(
+                    "E0198",
+                    ast.span(path_node),
+                    unknown_module_message(&path, first, &manifest.name),
+                ));
+            }
+            let mut binds = true;
+            if let Some(&earlier) = fi.by_name.get(last) {
+                binds = false;
+                let mut d = Diagnostic::error(
+                    "E0153",
+                    span,
+                    format!(
+                        "`{last}` is already imported; two imports cannot bind one name, and \
+                         there are no aliases"
+                    ),
+                );
+                if let Some(first_imp) = fi.list.get(earlier) {
+                    d.related.push(Related {
+                        span: first_imp.span,
+                        message: format!("`{last}` is bound here"),
+                    });
+                    let same = ast.src.get(first_imp.span.range()) == ast.src.get(span.range());
+                    if same {
+                        d = d.with_fix(
+                            "remove the repeated import",
+                            Applicability::Safe,
+                            vec![delete_line(ast.src, span)],
+                        );
+                    }
+                }
+                o.push(d);
+            } else if let Some(item) = items.and_then(|t| t.lower.get(last)) {
+                binds = false;
+                let mut d = Diagnostic::error(
+                    "E0160",
+                    span,
+                    format!(
+                        "this import binds `{last}`, which is already an item of this module; \
+                         rename the item"
+                    ),
+                );
+                if item.unit == i {
+                    d.related.push(Related {
+                        span: item.span,
+                        message: format!("`{last}` is declared here"),
+                    });
+                }
+                o.push(d);
+            }
+            if binds {
+                fi.by_name.insert(last.to_string(), fi.list.len());
+            }
+            fi.list.push(Import {
+                span,
+                target,
+                binds,
+                used: false,
+            });
+        }
+        all.push(fi);
+    }
+    all
+}
+
+fn unknown_module_message(path: &str, first: &str, package: &str) -> String {
+    if first == "std" {
+        format!(
+            "`{path}` is not a standard library module; they are {}",
+            STD_MODULES
+                .iter()
+                .map(|m| format!("`std.{m}`"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
+    } else if first == package {
+        let dir = path.split('.').skip(1).collect::<Vec<_>>().join("/");
+        format!("no module `{path}`: there is no `.agl` file in `src/{dir}/`")
+    } else {
+        format!(
+            "no module `{path}`: `{first}` is neither this package (`{package}`), `std`, nor a \
+             dependency in agl.toml"
+        )
+    }
+}
+
+/// An edit that deletes the line holding `span`, and the blank line after
+/// it when the line is alone between two blank lines.
+fn delete_line(src: &str, span: Span) -> Edit {
+    let start = src
+        .get(..span.start as usize)
+        .and_then(|s| s.rfind('\n'))
+        .map_or(0, |i| i + 1);
+    let mut end = src
+        .get(span.end as usize..)
+        .and_then(|s| s.find('\n'))
+        .map_or(src.len(), |i| span.end as usize + i + 1);
+    let before_blank = src.get(..start).is_some_and(|s| s.ends_with("\n\n"));
+    let after_blank = src.get(end..).is_some_and(|s| s.starts_with('\n'));
+    if before_blank && after_blank {
+        end += 1;
+    }
+    Edit {
+        span: Span::new(start, end),
+        replace: String::new(),
+    }
+}
+
+/// E0162 for unused imports, then E0154 over the edges that remain.
+pub(crate) fn finish(
+    pkg: &Package,
+    units: &[Unit],
+    imports: &[FileImports],
+    out: &mut [Vec<Diagnostic>],
+) {
+    // (from module, to module, unit, span) for each used import of a module.
+    let mut edges: Vec<(usize, usize, usize, Span)> = Vec::new();
+    for (i, fi) in imports.iter().enumerate() {
+        let (Some(u), Some(o), Some(&from)) = (units.get(i), out.get_mut(i), pkg.module_of.get(i))
+        else {
+            continue;
+        };
+        for imp in &fi.list {
+            if !imp.binds || imp.target == Target::Unknown {
+                continue;
+            }
+            if !imp.used {
+                let name = u.file.slice(imp.span);
+                o.push(
+                    Diagnostic::error("E0162", imp.span, format!("`{name}` is never used"))
+                        .with_fix(
+                            "remove the import",
+                            Applicability::Safe,
+                            vec![delete_line(u.file.text(), imp.span)],
+                        ),
+                );
+                continue;
+            }
+            if let Target::Module(to) = imp.target {
+                edges.push((from, to, i, imp.span));
+            }
+        }
+    }
+    report_cycles(pkg, units, &edges, out);
+}
+
+/// One E0154 per strongly connected component that has an edge, at its
+/// edge with the smallest (path, offset). Units are sorted by path, so the
+/// unit index orders paths.
+fn report_cycles(
+    pkg: &Package,
+    units: &[Unit],
+    edges: &[(usize, usize, usize, Span)],
+    out: &mut [Vec<Diagnostic>],
+) {
+    let n = pkg.modules.len();
+    let mut succ: Vec<Vec<usize>> = vec![Vec::new(); n];
+    for &(a, b, _, _) in edges {
+        if let Some(s) = succ.get_mut(a) {
+            s.push(b);
+        }
+    }
+    // reach[a] = every module reachable from a in one or more steps.
+    let reach: Vec<Vec<bool>> = (0..n)
+        .map(|a| {
+            let mut seen = vec![false; n];
+            let mut stack: Vec<usize> = succ.get(a).cloned().unwrap_or_default();
+            while let Some(m) = stack.pop() {
+                match seen.get_mut(m) {
+                    Some(s) if !*s => *s = true,
+                    _ => continue,
+                }
+                stack.extend(succ.get(m).into_iter().flatten().copied());
+            }
+            seen
+        })
+        .collect();
+    let reaches = |a: usize, b: usize| reach.get(a).and_then(|r| r.get(b)).copied() == Some(true);
+    // The component of a module on a cycle: the smallest module in it.
+    let component = |m: usize| (0..n).find(|&k| reaches(m, k) && reaches(k, m));
+    let mut first_edge: HashMap<usize, (usize, Span, usize)> = HashMap::new();
+    for &(a, b, unit, span) in edges {
+        if !reaches(b, a) {
+            continue;
+        }
+        let Some(c) = component(a) else { continue };
+        let better = first_edge
+            .get(&c)
+            .is_none_or(|&(u, s, _)| (unit, s.start) < (u, s.start));
+        if better {
+            first_edge.insert(c, (unit, span, a));
+        }
+    }
+    let mut found: Vec<_> = first_edge.into_iter().collect();
+    found.sort_by_key(|&(c, _)| c);
+    for (c, (unit, span, a)) in found {
+        let members: Vec<&str> = (0..n)
+            .filter(|&k| component(k) == Some(c))
+            .filter_map(|k| pkg.modules.get(k).map(|m| m.path.as_str()))
+            .collect();
+        let here = pkg.modules.get(a).map_or("", |m| m.path.as_str());
+        let message = if members.len() <= 1 {
+            format!("module `{here}` imports itself")
+        } else {
+            format!(
+                "import cycle among modules {}; the import graph must be acyclic",
+                members
+                    .iter()
+                    .map(|m| format!("`{m}`"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        };
+        if units.get(unit).is_some()
+            && let Some(o) = out.get_mut(unit)
+        {
+            o.push(Diagnostic::error("E0154", span, message));
+        }
+    }
+}

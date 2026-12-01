@@ -1,0 +1,105 @@
+[
+  {
+    "code": "E0163",
+    "docs": "agl explain E0163",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "f",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 5
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 5
+              }
+            }
+          },
+          {
+            "replace": "\\",
+            "span": {
+              "end": {
+                "col": 9,
+                "line": 5
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 5
+              }
+            }
+          },
+          {
+            "replace": "\\",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 5
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 5
+              }
+            }
+          }
+        ],
+        "title": "embed the values with an `f` literal"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "\\",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 5
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 5
+              }
+            }
+          },
+          {
+            "replace": "\\",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 5
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 20,
+                "line": 5
+              }
+            }
+          }
+        ],
+        "title": "keep the braces as text"
+      }
+    ],
+    "message": "`{code}` in a plain literal is two braces and a word, not the value of `code`; a plain literal is a constant",
+    "related": [],
+    "rule": "placeholder-in-plain-literal",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 5
+      }
+    }
+  }
+]

@@ -1,0 +1,37 @@
+[
+  {
+    "code": "E0160",
+    "docs": "agl explain E0160",
+    "fixes": [],
+    "message": "`fs` is an imported module; a local cannot share its name",
+    "related": [
+      {
+        "message": "`fs` is bound here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 3
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 3
+          }
+        }
+      }
+    ],
+    "rule": "shadowing",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 5
+      }
+    }
+  }
+]

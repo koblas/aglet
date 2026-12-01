@@ -112,3 +112,32 @@ fn no_agl_files_is_a_usage_error() {
         assert!(String::from_utf8_lossy(&o.stderr).contains("no .agl files"));
     }
 }
+
+#[test]
+fn check_runs_the_names_pass_on_a_package() {
+    let d = dir("package");
+    std::fs::write(d.join("agl.toml"), "[package]\nname = \"app\"\n").unwrap();
+    std::fs::create_dir_all(d.join("src")).unwrap();
+    let main = d.join("src").join("main.agl");
+    std::fs::write(
+        &main,
+        "module app\n\nfn f() -> Int {\n  let x = 1\n  0\n}\n",
+    )
+    .unwrap();
+    let o = agl(&["check"], &d);
+    assert_eq!(code(&o), 1, "{o:?}");
+    let out = String::from_utf8_lossy(&o.stdout);
+    assert!(
+        out.contains("src/main.agl") && out.contains("E0161"),
+        "{out}"
+    );
+
+    std::fs::write(
+        &main,
+        "module app\n\nfn f() -> Int {\n  let x = 1\n  x\n}\n",
+    )
+    .unwrap();
+    let o = agl(&["check"], &d);
+    assert_eq!(code(&o), 0, "{o:?}");
+    assert!(o.stdout.is_empty(), "{o:?}");
+}

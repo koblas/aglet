@@ -1,0 +1,165 @@
+//! Package checks for AGL: modules, imports and local names (spec sections
+//! 3 and 7, design note 006).
+//!
+//! The crate does no I/O. [`check_package`] takes the manifest and the
+//! source files of one package in memory and returns each file's
+//! diagnostics: the lexer's and the parser's, E0010, and the names pass.
+//! The names pass runs only when the manifest is valid and every file
+//! parses, so it never reports on a broken tree.
+
+mod imports;
+mod items;
+mod manifest;
+mod modules;
+mod scope;
+mod syntax;
+
+use agl_syntax::{Diagnostic, Parsed, SourceFile, diag, fmt, load_source, parse_file};
+
+/// One package: `agl.toml` and every `src/**/*.agl` file, each with its
+/// package-relative path written with `/`, such as `src/quotes/quote.agl`.
+#[derive(Clone, Debug, Default)]
+pub struct PackageSource {
+    pub manifest: Vec<u8>,
+    pub files: Vec<(String, Vec<u8>)>,
+}
+
+/// One file and its diagnostics, sorted.
+#[derive(Debug)]
+pub struct FileReport {
+    pub file: SourceFile,
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+/// The result of a check: `agl.toml` first, then the source files by path.
+/// `internal` holds formatter failures that are not the input's fault.
+#[derive(Debug, Default)]
+pub struct Report {
+    pub files: Vec<FileReport>,
+    pub internal: Vec<String>,
+}
+
+/// One loaded source file.
+pub(crate) struct Unit {
+    pub(crate) file: SourceFile,
+    /// `None` when the bytes could not be decoded.
+    pub(crate) parsed: Option<Parsed>,
+    pub(crate) diagnostics: Vec<Diagnostic>,
+}
+
+impl Unit {
+    pub(crate) fn ast(&self) -> Option<syntax::Ast<'_>> {
+        self.parsed.as_ref().map(|parsed| syntax::Ast {
+            src: self.file.text(),
+            parsed,
+        })
+    }
+}
+
+/// Checks one package. Total: every input gives a report.
+pub fn check_package(src: PackageSource) -> Report {
+    let mut report = Report::default();
+    let (manifest_file, load_error) = load_source("agl.toml", src.manifest);
+    let mut manifest_diags = Vec::new();
+    let manifest = match load_error {
+        Some(d) => {
+            manifest_diags.push(d);
+            None
+        }
+        None => match manifest::read(&manifest_file) {
+            Ok(m) => Some(m),
+            Err(d) => {
+                manifest_diags.push(d);
+                None
+            }
+        },
+    };
+
+    let mut files = src.files;
+    files.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut units = Vec::with_capacity(files.len());
+    let mut broken = false;
+    for (path, bytes) in files {
+        let (file, load_error) = load_source(&path, bytes);
+        if let Some(d) = load_error {
+            broken = true;
+            units.push(Unit {
+                file,
+                parsed: None,
+                diagnostics: vec![d],
+            });
+            continue;
+        }
+        let parsed = parse_file(file.text());
+        if !parsed.diagnostics.is_empty() {
+            broken = true;
+            let diagnostics = parsed.diagnostics.clone();
+            units.push(Unit {
+                file,
+                parsed: Some(parsed),
+                diagnostics,
+            });
+            continue;
+        }
+        let diagnostics = match fmt::check_file(file.text()) {
+            Ok(d) => d,
+            Err(m) => {
+                report.internal.push(format!("{}: {m}", file.name()));
+                Vec::new()
+            }
+        };
+        units.push(Unit {
+            file,
+            parsed: Some(parsed),
+            diagnostics,
+        });
+    }
+
+    if let (Some(manifest), false) = (&manifest, broken) {
+        names(manifest, &mut units);
+    }
+
+    report.files.push(FileReport {
+        file: manifest_file,
+        diagnostics: manifest_diags,
+    });
+    for mut u in units {
+        diag::sort(&mut u.diagnostics);
+        report.files.push(FileReport {
+            file: u.file,
+            diagnostics: u.diagnostics,
+        });
+    }
+    report
+}
+
+/// The names pass over a package whose files all parse.
+fn names(manifest: &manifest::Manifest, units: &mut [Unit]) {
+    let mut pkg = modules::build(&manifest.name, units);
+    let mut extra: Vec<Vec<Diagnostic>> = units.iter().map(|_| Vec::new()).collect();
+    for (i, d) in std::mem::take(&mut pkg.diagnostics) {
+        if let Some(v) = extra.get_mut(i) {
+            v.push(d);
+        }
+    }
+    let item_tables = items::build(&pkg, units, &mut extra);
+    let mut file_imports = imports::resolve(manifest, &pkg, &item_tables, units, &mut extra);
+    for (i, u) in units.iter().enumerate() {
+        let (Some(ast), Some(module), Some(imps), Some(out)) = (
+            u.ast(),
+            pkg.module_of.get(i).copied(),
+            file_imports.get_mut(i),
+            extra.get_mut(i),
+        ) else {
+            continue;
+        };
+        let Some(table) = item_tables.get(module) else {
+            continue;
+        };
+        scope::check_file(&ast, i, table, &item_tables, imps, out);
+    }
+    imports::finish(&pkg, units, &file_imports, &mut extra);
+    for (u, d) in units.iter_mut().zip(extra) {
+        u.diagnostics.extend(d);
+    }
+}

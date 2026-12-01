@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0161",
+    "docs": "agl explain E0161",
+    "fixes": [],
+    "message": "`n` is never used",
+    "related": [],
+    "rule": "unused-binding",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 5
+      }
+    }
+  }
+]

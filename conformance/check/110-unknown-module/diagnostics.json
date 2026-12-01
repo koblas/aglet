@@ -1,0 +1,62 @@
+[
+  {
+    "code": "E0198",
+    "docs": "agl explain E0198",
+    "fixes": [],
+    "message": "`std.nope` is not a standard library module; they are `std.string`, `std.list`, `std.math`, `std.bytes`, `std.time`, `std.json`, `std.task`, `std.fs`, `std.net`, `std.http`, `std.proc`, `std.service`, `std.sql`, `std.c`",
+    "related": [],
+    "rule": "unknown-module",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 3
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "E0198",
+    "docs": "agl explain E0198",
+    "fixes": [],
+    "message": "no module `app.missing`: there is no `.agl` file in `src/missing/`",
+    "related": [],
+    "rule": "unknown-module",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0198",
+    "docs": "agl explain E0198",
+    "fixes": [],
+    "message": "no module `other.thing`: `other` is neither this package (`app`), `std`, nor a dependency in agl.toml",
+    "related": [],
+    "rule": "unknown-module",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 5
+      }
+    }
+  }
+]

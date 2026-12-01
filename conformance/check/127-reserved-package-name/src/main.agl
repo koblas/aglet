@@ -1,5 +1,3 @@
 module app
 
-fn run() -> Int {
-  0
-}
+fn run() -> Int { 0 }

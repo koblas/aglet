@@ -1,0 +1,162 @@
+[
+  {
+    "code": "E0020",
+    "docs": "agl explain E0020",
+    "fixes": [],
+    "message": "there are no exceptions: return an `Err` and propagate it with `?`",
+    "related": [],
+    "rule": "foreign-exceptions",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0021",
+    "docs": "agl explain E0021",
+    "fixes": [],
+    "message": "there is no null: a value that may be absent is an `Option`, `None` or `Some(x)`",
+    "related": [],
+    "rule": "foreign-null",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0023",
+    "docs": "agl explain E0023",
+    "fixes": [],
+    "message": "there is no `range`: loop over a range, `for i in 0..n { … }`",
+    "related": [],
+    "rule": "foreign-c-for",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0025",
+    "docs": "agl explain E0025",
+    "fixes": [],
+    "message": "there is no `this`: a method names its receiver `self`",
+    "related": [],
+    "rule": "foreign-class",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0027",
+    "docs": "agl explain E0027",
+    "fixes": [],
+    "message": "there is no `await`: call the function and pass it `Io`",
+    "related": [],
+    "rule": "foreign-async",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0029",
+    "docs": "agl explain E0029",
+    "fixes": [],
+    "message": "printing goes through a capability: `io.console.print(…)` or `io.log.info(…)`",
+    "related": [],
+    "rule": "foreign-print",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "E0029",
+    "docs": "agl explain E0029",
+    "fixes": [],
+    "message": "printing goes through a capability: `io.console.print(…)` or `io.log.info(…)`",
+    "related": [],
+    "rule": "foreign-print",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "E0041",
+    "docs": "agl explain E0041",
+    "fixes": [],
+    "message": "there is no `yield`: return a `Seq` built with `Seq.unfold`",
+    "related": [],
+    "rule": "foreign-yield",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 30
+      }
+    }
+  }
+]

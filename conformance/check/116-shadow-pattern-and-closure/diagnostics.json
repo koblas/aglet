@@ -1,0 +1,142 @@
+[
+  {
+    "code": "E0160",
+    "docs": "agl explain E0160",
+    "fixes": [],
+    "message": "`n` is already bound here; there is no shadowing",
+    "related": [
+      {
+        "message": "`n` is bound here",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 3
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 3
+          }
+        }
+      }
+    ],
+    "rule": "shadowing",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0160",
+    "docs": "agl explain E0160",
+    "fixes": [],
+    "message": "`x` is already bound here; there is no shadowing",
+    "related": [
+      {
+        "message": "`x` is bound here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 11
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 11
+          }
+        }
+      }
+    ],
+    "rule": "shadowing",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0160",
+    "docs": "agl explain E0160",
+    "fixes": [],
+    "message": "`a` is already bound here; there is no shadowing",
+    "related": [
+      {
+        "message": "`a` is bound here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 16
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 8,
+            "line": 16
+          }
+        }
+      }
+    ],
+    "rule": "shadowing",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0160",
+    "docs": "agl explain E0160",
+    "fixes": [],
+    "message": "`problem` is already bound here; there is no shadowing",
+    "related": [
+      {
+        "message": "`problem` is bound here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 21
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 21
+          }
+        }
+      }
+    ],
+    "rule": "shadowing",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 43,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 36,
+        "line": 22
+      }
+    }
+  }
+]

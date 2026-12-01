@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0152",
+    "docs": "agl explain E0152",
+    "fixes": [],
+    "message": "variant `Red` is already declared in module `app` (first declared in src/a.agl); variant names are unique within a module",
+    "related": [],
+    "rule": "duplicate-variant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 3
+      },
+      "file": "src/b.agl",
+      "start": {
+        "col": 16,
+        "line": 3
+      }
+    }
+  }
+]
