@@ -98,9 +98,9 @@ impl<'a> Ast<'a> {
     /// The qualifier of a path node: a `lower` token followed directly by
     /// `.` among the direct tokens of `n`, as in `quotes.Quote`.
     pub(crate) fn qualifier(&self, n: u32) -> Option<u32> {
-        let toks: Vec<u32> = self.tokens(n).collect();
-        let first = *toks.first()?;
-        let second = *toks.get(1)?;
+        let mut toks = self.tokens(n);
+        let first = toks.next()?;
+        let second = toks.next()?;
         let is_lower = self.token(first)?.kind == TokenKind::Lower;
         let dot = self.token(second)?.kind == TokenKind::Punct(Punct::Dot);
         (is_lower && dot).then_some(first)

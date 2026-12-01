@@ -18,5 +18,40 @@
         "line": 3
       }
     }
+  },
+  {
+    "code": "E0152",
+    "docs": "agl explain E0152",
+    "fixes": [],
+    "message": "variant `Calm` is already declared in module `app`; variant names are unique within a module",
+    "related": [
+      {
+        "message": "`Calm` is first declared here",
+        "span": {
+          "end": {
+            "col": 19,
+            "line": 3
+          },
+          "file": "src/c.agl",
+          "start": {
+            "col": 15,
+            "line": 3
+          }
+        }
+      }
+    ],
+    "rule": "duplicate-variant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 3
+      },
+      "file": "src/c.agl",
+      "start": {
+        "col": 22,
+        "line": 3
+      }
+    }
   }
 ]

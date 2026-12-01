@@ -279,51 +279,42 @@ fn report_cycles(
             s.push(b);
         }
     }
-    // reach[a] = every module reachable from a in one or more steps.
-    let reach: Vec<Vec<bool>> = (0..n)
-        .map(|a| {
-            let mut seen = vec![false; n];
-            let mut stack: Vec<usize> = succ.get(a).cloned().unwrap_or_default();
-            while let Some(m) = stack.pop() {
-                match seen.get_mut(m) {
-                    Some(s) if !*s => *s = true,
-                    _ => continue,
-                }
-                stack.extend(succ.get(m).into_iter().flatten().copied());
-            }
-            seen
-        })
-        .collect();
-    let reaches = |a: usize, b: usize| reach.get(a).and_then(|r| r.get(b)).copied() == Some(true);
-    // The component of a module on a cycle: the smallest module in it.
-    let component = |m: usize| (0..n).find(|&k| reaches(m, k) && reaches(k, m));
+    let comp = components(&succ);
+    // Per component on a cycle: (unit, span, module) of its first edge.
     let mut first_edge: HashMap<usize, (usize, Span, usize)> = HashMap::new();
     for &(a, b, unit, span) in edges {
-        if !reaches(b, a) {
+        let (Some(&ca), Some(&cb)) = (comp.get(a), comp.get(b)) else {
+            continue;
+        };
+        if ca != cb {
             continue;
         }
-        let Some(c) = component(a) else { continue };
         let better = first_edge
-            .get(&c)
-            .is_none_or(|&(u, s, _)| (unit, s.start) < (u, s.start));
+            .get(&ca)
+            .is_none_or(|&(u, s, _)| (unit, span.start) < (u, s.start));
         if better {
-            first_edge.insert(c, (unit, span, a));
+            first_edge.insert(ca, (unit, span, a));
+        }
+    }
+    let mut members: HashMap<usize, Vec<&str>> = HashMap::new();
+    for (k, &c) in comp.iter().enumerate() {
+        if first_edge.contains_key(&c)
+            && let Some(m) = pkg.modules.get(k)
+        {
+            members.entry(c).or_default().push(m.path.as_str());
         }
     }
     let mut found: Vec<_> = first_edge.into_iter().collect();
-    found.sort_by_key(|&(c, _)| c);
+    found.sort_by_key(|&(_, (unit, span, _))| (unit, span.start));
     for (c, (unit, span, a)) in found {
-        let members: Vec<&str> = (0..n)
-            .filter(|&k| component(k) == Some(c))
-            .filter_map(|k| pkg.modules.get(k).map(|m| m.path.as_str()))
-            .collect();
+        let names = members.get(&c).map(Vec::as_slice).unwrap_or_default();
         let here = pkg.modules.get(a).map_or("", |m| m.path.as_str());
-        let message = if members.len() <= 1 {
+        let message = if names.len() <= 1 {
             format!("module `{here}` imports itself")
         } else {
             format!(
                 "import cycle among modules {}; the import graph must be acyclic",
-                members
+                names
                     .iter()
                     .map(|m| format!("`{m}`"))
                     .collect::<Vec<_>>()
@@ -335,5 +326,100 @@ fn report_cycles(
         {
             o.push(Diagnostic::error("E0154", span, message));
         }
+    }
+}
+
+/// The strongly connected component of each node, by Tarjan's algorithm
+/// with an explicit stack, in time linear in nodes and edges.
+fn components(succ: &[Vec<usize>]) -> Vec<usize> {
+    const UNSEEN: usize = usize::MAX;
+    let n = succ.len();
+    let mut index = vec![UNSEEN; n];
+    let mut low = vec![0usize; n];
+    let mut on_stack = vec![false; n];
+    let mut comp = vec![UNSEEN; n];
+    let mut stack: Vec<usize> = Vec::new();
+    let mut next_index = 0;
+    let mut next_comp = 0;
+    for root in 0..n {
+        if index.get(root) != Some(&UNSEEN) {
+            continue;
+        }
+        // (node, position of the next successor to visit)
+        let mut work: Vec<(usize, usize)> = vec![(root, 0)];
+        while let Some(&mut (v, ref mut pos)) = work.last_mut() {
+            if *pos == 0 && index.get(v) == Some(&UNSEEN) {
+                if let (Some(i), Some(l), Some(o)) =
+                    (index.get_mut(v), low.get_mut(v), on_stack.get_mut(v))
+                {
+                    *i = next_index;
+                    *l = next_index;
+                    *o = true;
+                }
+                next_index += 1;
+                stack.push(v);
+            }
+            let next = succ.get(v).and_then(|s| s.get(*pos)).copied();
+            *pos += 1;
+            match next {
+                Some(w) if index.get(w) == Some(&UNSEEN) => work.push((w, 0)),
+                Some(w) => {
+                    if on_stack.get(w) == Some(&true) {
+                        let iw = index.get(w).copied().unwrap_or(UNSEEN);
+                        if let Some(l) = low.get_mut(v) {
+                            *l = (*l).min(iw);
+                        }
+                    }
+                }
+                None => {
+                    work.pop();
+                    let lv = low.get(v).copied().unwrap_or(0);
+                    if let Some(&(parent, _)) = work.last()
+                        && let Some(lp) = low.get_mut(parent)
+                    {
+                        *lp = (*lp).min(lv);
+                    }
+                    if Some(&lv) == index.get(v) {
+                        while let Some(w) = stack.pop() {
+                            if let Some(o) = on_stack.get_mut(w) {
+                                *o = false;
+                            }
+                            if let Some(c) = comp.get_mut(w) {
+                                *c = next_comp;
+                            }
+                            if w == v {
+                                break;
+                            }
+                        }
+                        next_comp += 1;
+                    }
+                }
+            }
+        }
+    }
+    comp
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn components_group_cycles_only() {
+        // 0 -> 1 -> 2 -> 1, 3 -> 3, 4 alone
+        let succ = vec![vec![1], vec![2], vec![1], vec![3], vec![]];
+        let c = components(&succ);
+        assert_eq!(c.get(1), c.get(2));
+        assert_ne!(c.first(), c.get(1));
+        assert_ne!(c.get(3), c.get(4));
+        assert_ne!(c.first(), c.get(4));
+    }
+
+    #[test]
+    fn components_handle_long_chains() {
+        let n = 100_000;
+        let succ: Vec<Vec<usize>> = (0..n).map(|i| vec![(i + 1) % n]).collect();
+        let c = components(&succ);
+        assert!(c.iter().all(|&x| Some(&x) == c.first()));
     }
 }

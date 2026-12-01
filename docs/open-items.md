@@ -33,6 +33,10 @@ not just choices where it was silent.
 | EX-2, EX-5 | Example output guesses Float `Show`, `string.debug`, JSON layout, split/replace, and a simulated `main` | [decisions.md](decisions.md) |
 | L-25 | E0003 "letter after a number" literally rejects `0xFF` and `1.0e9`; read as excluding a number's own letters | [decisions.md](decisions.md) |
 | F-26 | Ruled: a `guard` block always breaks. DOC-SPEC 7's one-line example (spec example `010`) should be updated to match | [decisions.md](decisions.md) |
+| N-2 | No code for an unknown module or an unknown name: provisional E0198 and E0199 | [decisions.md](decisions.md) |
+| N-8 | An unused `x is T` binding has no fix: no pattern tests a type without binding | [decisions.md](decisions.md) |
+| N-14 | No code for an import that names a module item: E0160 used | [decisions.md](decisions.md) |
+| N-15 | E0161's "safe fix" cannot be safe on `let x = <Result>` (E0331): review until types exist | [decisions.md](decisions.md) |
 
 ## Deferred work (owner: slice)
 
@@ -40,11 +44,25 @@ not just choices where it was silent.
 | --- | --- | --- | --- |
 | D1 | A missing `}` in a match, record type or impl/interface body swallows the rest of the file | Next parser-touching slice | [002-parser.md](design/002-parser.md) |
 | D2 | Two parser messages have no test (unreachable from input) | None unless they become reachable | [002-parser.md](design/002-parser.md) |
-| L-19 | Name-based foreign idioms (E0021, E0028, E0040, parts of E0023/25/27/29) | Checker slice | [decisions.md](decisions.md) |
+| L-19 | Name-based idioms are done (slice 006, N-17). Left: the method-based E0028 (`.unwrap()`) and E0040 (`.iter()`), which need method resolution | Slice 008 | [decisions.md](decisions.md) |
 | EXO-1 | `tests/examples.rs` duplicates helpers with `tests/spec_examples.rs` | When a third corpus arrives | [examples README](../conformance/examples/README.md) |
 | EXO-2 | Nothing pins the 50-example count or rejects duplicate manifest keys | If the count becomes a contract | [examples README](../conformance/examples/README.md) |
 | EXO-3 | Two string literals in `049-rbe-hashmap.agl` exceed 100 columns | Could become `"""` blocks | [examples README](../conformance/examples/README.md) |
-| CHK-2 | Checker-level guard and deprecation rules: E0111 for a refutable inner pattern, E0112 (else falls through), E0161 on an unused error name, the `guard let` fix on E0109, E0170, E0171, and the `deprecated` line in `api.agli` | Checker slice | [005-guard-deprecated-unit.md](design/005-guard-deprecated-unit.md) |
+| CHK-2 | Guard and deprecation rules. E0161 on an unused error name is done (slice 006). Left: E0170, E0171 and the `deprecated use` path (slice 007); E0111 for a refutable inner pattern and the `guard let` fix on E0109 (slice 008); E0112, else falls through (flow checks); the `deprecated` line in `api.agli` (`agl api`) | Slices 007, 008, flow, api | [005-guard-deprecated-unit.md](design/005-guard-deprecated-unit.md) |
 | FMT-1 | A comment kept from a dropped `-> ()` can land at column 0 between the header and the body (`fmt/144`); layout only, idempotent, nothing lost | Next formatter slice | [005-guard-deprecated-unit.md](design/005-guard-deprecated-unit.md) |
-| CHK-1 | Checker-level string and literal rules: E0163 (`{name}` in a plain literal, including `"${x}"`), E0201 (literal out of range), E0910 (SQL must be a plain literal) | Checker slice | [004-string-literals.md](design/004-string-literals.md) |
+| CHK-1 | String and literal rules. E0163 is done (slice 006). Left: E0201 (literal out of range), E0910 (SQL must be a plain literal), and no add-`f` fix on E0163 for a SQL argument (N-19) | Slice 008 | [004-string-literals.md](design/004-string-literals.md) |
+| P-9 | Constructor sub-pattern arity against the declaration | Slice 008 | [decisions.md](decisions.md) |
+| N-18 | E0161 gets no fix on `V(x)` when `V` is outside the package | Slice 007 | [006-names-and-modules.md](design/006-names-and-modules.md) |
 | EXO-4 | `provisional` expected output rests on EX-2 and EX-5 | When those are ruled | [examples README](../conformance/examples/README.md) |
+
+## Checker slices still to build (DOC-SPEC 15 step 2 onward)
+
+Slice 006 (modules, imports and local names) is built. The rest, in order:
+
+| Slice | Covers | Picks up |
+| --- | --- | --- |
+| 007 Items and visibility | Upper-case names (types, variants, interfaces) resolve; members of an imported module exist and are `pub`; a variant from another module is named through it; duplicate items; redefining a prelude name; std module contents; the `deprecated use` path, E0170, E0171 | CHK-2 (part), N-18 |
+| 008 Types without generics (DOC-SPEC 4–7) | E0200, E0201, E0210, E0109 with the `guard let` fix, E0111's inner pattern, constructor arity, E0310, E0311, E0320, E0330, E0331, E0400, E0910, method-based E0028 and E0040, a safe E0161 fix on whole bindings | CHK-1, CHK-2 (part), P-9, L-19, N-15 |
+| 009 Generics and interfaces | E0220, E0230, E0231, E0240, E0250, E0350, E0351 | — |
+| Flow checks (step 4) | E0107, E0108, E0110, E0112, E0410–E0441, E0500, E0501 | CHK-2 (part) |
+| `agl api` (step 8) | `api.agli`, including the `deprecated` line | CHK-2 (part) |

@@ -342,12 +342,9 @@ impl Walk<'_, '_> {
             Some(SyntaxKind::GuardElse) => Fix::Safe(span, "_".into()),
             Some(SyntaxKind::SubPatList) => {
                 let Some(list) = parent else { return Fix::None };
-                let elements = self
-                    .ast
-                    .nodes(list)
-                    .filter(|&c| self.ast.kind(c) != Some(SyntaxKind::RestPat))
-                    .count();
-                if elements > 1 {
+                // Two or more elements, or a `..`, is the field form.
+                let field_form = self.ast.nodes(list).count() > 1;
+                if field_form {
                     return Fix::Safe(span, format!("{name}: _"));
                 }
                 let ctor = self.open.iter().rev().nth(1).copied();
@@ -656,7 +653,17 @@ fn scan_braces(src: &str, span: Span, out: &mut Vec<Brace>) {
     let mut i = 0;
     while let Some(&c) = bytes.get(i) {
         match c {
-            b'\\' => i += 2,
+            b'\\' => {
+                // `\u{HEX}` is one escape: its braces are not braces.
+                if bytes.get(i + 1) == Some(&b'u') && bytes.get(i + 2) == Some(&b'{') {
+                    let close = bytes
+                        .get(i + 3..)
+                        .and_then(|r| r.iter().position(|&b| b == b'}'));
+                    i = close.map_or(bytes.len(), |k| i + 3 + k + 1);
+                } else {
+                    i += 2;
+                }
+            }
             b'{' => {
                 let mut j = i + 1;
                 let ident_start = j;
@@ -744,5 +751,7 @@ mod tests {
         assert_eq!(names(r"\${x}"), vec![(Some("x".into()), false)]);
         assert_eq!(names("{3}"), vec![(None, false), (None, false)]);
         assert_eq!(names("{ a }"), vec![(None, false), (None, false)]);
+        assert_eq!(names(r"\u{ab} {c}"), vec![(Some("c".into()), false)]);
+        assert_eq!(names(r"line\u{a}{b}"), vec![(Some("b".into()), false)]);
     }
 }

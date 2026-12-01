@@ -158,5 +158,85 @@
         "line": 30
       }
     }
+  },
+  {
+    "code": "E0021",
+    "docs": "agl explain E0021",
+    "fixes": [],
+    "message": "there is no nil: a value that may be absent is an `Option`, `None` or `Some(x)`",
+    "related": [],
+    "rule": "foreign-null",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "E0021",
+    "docs": "agl explain E0021",
+    "fixes": [],
+    "message": "there is no undefined: a value that may be absent is an `Option`, `None` or `Some(x)`",
+    "related": [],
+    "rule": "foreign-null",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "E0027",
+    "docs": "agl explain E0027",
+    "fixes": [],
+    "message": "there is no `async`: call the function and pass it `Io`",
+    "related": [],
+    "rule": "foreign-async",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "E0029",
+    "docs": "agl explain E0029",
+    "fixes": [],
+    "message": "printing goes through a capability: `io.console.print(…)` or `io.log.info(…)`",
+    "related": [],
+    "rule": "foreign-print",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 42
+      }
+    }
   }
 ]

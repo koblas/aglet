@@ -101,5 +101,80 @@
         "line": 5
       }
     }
+  },
+  {
+    "code": "E0163",
+    "docs": "agl explain E0163",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "f",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 11
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 11
+              }
+            }
+          },
+          {
+            "replace": "\\",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 12
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 20,
+                "line": 12
+              }
+            }
+          }
+        ],
+        "title": "embed the values with an `f` literal"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "\\",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 12
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 12
+              }
+            }
+          }
+        ],
+        "title": "keep the braces as text"
+      }
+    ],
+    "message": "`{limit}` in a plain literal is two braces and a word, not the value of `limit`; a plain literal is a constant",
+    "related": [],
+    "rule": "placeholder-in-plain-literal",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 12
+      }
+    }
   }
 ]

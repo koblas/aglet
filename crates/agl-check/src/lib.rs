@@ -163,3 +163,81 @@ fn names(manifest: &manifest::Manifest, units: &mut [Unit]) {
         u.diagnostics.extend(d);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MANIFEST: &[u8] = b"[package]\nname = \"app\"\n";
+
+    fn codes(src: PackageSource) -> Vec<(String, &'static str)> {
+        let report = check_package(src);
+        assert!(report.internal.is_empty(), "{:?}", report.internal);
+        report
+            .files
+            .iter()
+            .flat_map(|r| {
+                r.diagnostics
+                    .iter()
+                    .map(|d| (r.file.name().to_string(), d.code))
+            })
+            .collect()
+    }
+
+    fn one(manifest: &[u8], files: &[(&str, &[u8])]) -> Vec<(String, &'static str)> {
+        codes(PackageSource {
+            manifest: manifest.to_vec(),
+            files: files
+                .iter()
+                .map(|(p, b)| (p.to_string(), b.to_vec()))
+                .collect(),
+        })
+    }
+
+    fn pair(file: &str, code: &'static str) -> (String, &'static str) {
+        (file.to_string(), code)
+    }
+
+    #[test]
+    fn odd_manifests_give_one_e0999() {
+        for m in [
+            &b""[..],
+            b"[package",
+            b"package = 3",
+            b"[package]\nname = 3\n",
+            b"[package]\nname = \"std\"\n",
+            b"[package]\nname = \"My-App\"\n",
+            b"\xff\xfe",
+        ] {
+            let got = one(m, &[("src/main.agl", b"module app\n")]);
+            let manifest: Vec<_> = got.iter().filter(|(f, _)| f == "agl.toml").collect();
+            assert_eq!(manifest.len(), 1, "{m:?}: {got:?}");
+            assert!(got.iter().all(|(f, _)| f == "agl.toml"), "{m:?}: {got:?}");
+        }
+    }
+
+    #[test]
+    fn odd_sources_do_not_reach_the_names_pass() {
+        assert_eq!(
+            one(MANIFEST, &[("src/main.agl", b"\xff")]),
+            vec![pair("src/main.agl", "E0017")]
+        );
+        let empty = one(MANIFEST, &[("src/main.agl", b"")]);
+        assert_eq!(empty.len(), 1, "{empty:?}");
+        assert!(one(MANIFEST, &[]).is_empty());
+    }
+
+    #[test]
+    fn a_dependency_named_after_the_package_is_ignored() {
+        let m = b"[package]\nname = \"app\"\n[dependencies]\napp = { path = \"x\" }\n";
+        let got = one(
+            m,
+            &[(
+                "src/main.agl",
+                b"module app\n\nimport app.nope\n\nfn f() -> Int { nope.g() }\n",
+            )],
+        );
+        let names: Vec<_> = got.iter().filter(|(_, c)| *c != "E0010").collect();
+        assert_eq!(names, vec![&pair("src/main.agl", "E0198")]);
+    }
+}

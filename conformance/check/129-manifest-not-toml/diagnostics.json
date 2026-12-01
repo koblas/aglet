@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0999",
+    "docs": "agl explain E0999",
+    "fixes": [],
+    "message": "agl.toml is not valid: unclosed table, expected `]`",
+    "related": [],
+    "rule": "bad-manifest",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 1
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 9,
+        "line": 1
+      }
+    }
+  }
+]

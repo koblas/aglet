@@ -55,14 +55,23 @@ pub(crate) fn read(file: &SourceFile) -> Result<Manifest, Diagnostic> {
         Some(_) => return Err(bad("`[package] name` must be a string".into())),
         None => return Err(bad("agl.toml has no `[package] name`".into())),
     };
+    if name == "std" {
+        return Err(bad(
+            "package name `std` is taken by the standard library: choose another name".into(),
+        ));
+    }
     if !is_module_name(&name) {
         return Err(bad(format!(
             "package name `{name}` is not a module name: it must match `[a-z_][a-z0-9_]*` \
              and not be a reserved word"
         )));
     }
-    Ok(Manifest {
-        name,
-        dependencies: raw.dependencies.into_keys().collect(),
-    })
+    // A dependency named `std` or after this package could never be
+    // imported: those roots resolve first.
+    let dependencies = raw
+        .dependencies
+        .into_keys()
+        .filter(|d| d != "std" && *d != name)
+        .collect();
+    Ok(Manifest { name, dependencies })
 }

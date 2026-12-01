@@ -6,7 +6,7 @@ foreign idioms), 15 (build order step 2, first part; `check/` cases).
 **Pitfalls:** IMP-14 (no shadowing for pattern bindings and closure parameters), IMP-26 (a local
 cannot share a name with an imported module). **Picks up:** CHK-1 (E0163 only), CHK-2 (E0161 on
 the guard's error name only), L-19 (the name-based idioms only).
-**Status:** reviewed
+**Status:** built
 
 ## Scope
 
@@ -242,3 +242,14 @@ expects nothing.
   patterns, idiom table widened, import vs item (N-14), `deprecated use` paths left to 007,
   pinning cases and gap rows added, `result` first in `ensures`, E0163 fix escapes other braces
   and excludes functions, E0199 once per name, `std.test` dropped.
+- spec-reviewer (review, fff1246): fix-then-ship — 5 MAJOR fixed in the fix pass: `\u{…}`
+  escapes skipped by the E0163 scan (false E0163 and corrupting fixes), SQL arguments recorded
+  under N-19 as slice 008's, idiom table and E0999 coverage widened (cases 009, 125, 129–131).
+  MINORs fixed: package name `std`, `..` makes the shorthand fix certain, same-file E0152 and
+  block-literal and constant E0163 cases, sub-pattern discard recorded under N-15.
+- rust-reviewer (review, fff1246): fix-then-ship — 3 MAJOR fixed: the `\u{…}` scan, cycle
+  detection now one iterative Tarjan pass (was O(n³); its tie-break also compared a span with
+  itself), unit tests for odd manifests and sources. MINORs fixed: empty `src/` is a usage
+  error, `serde_json` is a dev-dependency, dependencies named `std` or after the package are
+  dropped, `qualifier` no longer allocates. Left: each clean file is parsed twice (`parse_file`,
+  then `fmt::check_file`); the fix harness counts by (file, code), not span.

@@ -29,3 +29,15 @@ fn g() -> Int {
 fn h() -> Int {
   yield(1)
 }
+
+fn i() -> Int { nil }
+
+fn j() -> Int { undefined }
+
+fn k() -> Int {
+  async(b())
+}
+
+fn l() -> Int {
+  println("x")
+}

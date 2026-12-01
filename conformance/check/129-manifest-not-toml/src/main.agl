@@ -1,0 +1,3 @@
+module app
+
+fn run() -> Int { 0 }

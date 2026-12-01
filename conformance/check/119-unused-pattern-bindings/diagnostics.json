@@ -223,5 +223,46 @@
         "line": 29
       }
     }
+  },
+  {
+    "code": "E0161",
+    "docs": "agl explain E0161",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "k: _",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 36
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 36
+              }
+            }
+          }
+        ],
+        "title": "replace with `k: _`"
+      }
+    ],
+    "message": "`k` is never used",
+    "related": [],
+    "rule": "unused-binding",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 36
+      }
+    }
   }
 ]

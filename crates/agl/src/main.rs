@@ -230,6 +230,10 @@ fn check_package(root: &Path, manifest: &Path, json: bool) -> u8 {
             }
         }
     }
+    if files.is_empty() {
+        eprintln!("agl: no .agl files under {}", root.join("src").display());
+        return USAGE;
+    }
     let report = agl_check::check_package(agl_check::PackageSource { manifest, files });
     let mut status = OK;
     for r in &report.files {

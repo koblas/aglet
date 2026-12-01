@@ -30,3 +30,10 @@ fn kind(v: json.Value) -> Int {
     _ => 0,
   }
 }
+
+fn first(v: json.Value) -> Int {
+  match v {
+    json.Pair(k, ..) => 1,
+    _ => 0,
+  }
+}
