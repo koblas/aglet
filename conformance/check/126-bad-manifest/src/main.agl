@@ -1,0 +1,6 @@
+module app
+
+fn run() -> Int {
+  let unused = 1
+  0
+}

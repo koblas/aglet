@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0161",
+    "docs": "agl explain E0161",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "_",
+            "span": {
+              "end": {
+                "col": 43,
+                "line": 4
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 36,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "replace with `_`"
+      }
+    ],
+    "message": "`problem` is never used",
+    "related": [],
+    "rule": "unused-binding",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 43,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 36,
+        "line": 4
+      }
+    }
+  }
+]

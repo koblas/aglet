@@ -1,0 +1,8 @@
+module app
+
+fn kind(v: Int | String) -> Int {
+  match v {
+    n is Int => 1,
+    s is String => s.len(),
+  }
+}

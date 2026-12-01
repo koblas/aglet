@@ -1,0 +1,3 @@
+module app.quote
+
+pub fn total() -> Int { 1 }

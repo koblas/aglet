@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0999",
+    "docs": "agl explain E0999",
+    "fixes": [],
+    "message": "`[package] name` must be a string",
+    "related": [],
+    "rule": "bad-manifest",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 1,
+        "line": 1
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 1,
+        "line": 1
+      }
+    }
+  }
+]

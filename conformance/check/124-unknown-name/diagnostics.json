@@ -1,0 +1,62 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `totl`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `quotes`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `quotes`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 3
+      },
+      "file": "src/other.agl",
+      "start": {
+        "col": 13,
+        "line": 3
+      }
+    }
+  }
+]

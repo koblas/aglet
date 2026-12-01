@@ -1,0 +1,9 @@
+module app
+
+import app
+
+pub fn one() -> Int {
+  app.two()
+}
+
+pub fn two() -> Int { 2 }

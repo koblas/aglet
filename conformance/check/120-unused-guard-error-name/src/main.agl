@@ -1,0 +1,12 @@
+module app
+
+fn parse(s: String) -> Result<Int, String> {
+  guard let Ok(n) = to_int(s) else problem {
+    return Err("bad")
+  }
+  Ok(n)
+}
+
+fn to_int(s: String) -> Result<Int, String> {
+  Ok(s.len())
+}

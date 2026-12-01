@@ -1,0 +1,9 @@
+module app
+
+import app.paint
+
+type Light = | Red | Green
+
+fn pick() -> paint.Color {
+  paint.Red
+}

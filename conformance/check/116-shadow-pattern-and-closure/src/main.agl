@@ -1,0 +1,30 @@
+module app
+
+fn first(n: Int, xs: List<Int>) -> Int {
+  match xs.first() {
+    Some(n) => n,
+    None => 0,
+  }
+}
+
+fn bump(xs: List<Int>) -> List<Int> {
+  let x = 1
+  xs.map(fn(x) { x + 1 })
+}
+
+fn pair() -> Int {
+  let (a, a) = (1, 2)
+  a
+}
+
+fn parse(s: String) -> Result<Int, String> {
+  let problem = "none"
+  guard let Ok(n) = to_int(s) else problem {
+    return Err(problem)
+  }
+  Ok(n)
+}
+
+fn to_int(s: String) -> Result<Int, String> {
+  Ok(s.len())
+}

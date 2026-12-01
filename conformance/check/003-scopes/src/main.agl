@@ -1,0 +1,45 @@
+module app
+
+import std.string
+
+fn sum(xs: List<Int>) -> Int {
+  guard let Some(x) = xs.first() else {
+    return 0
+  }
+  var total = x
+  for y in xs {
+    let z = y + x
+    total = total + z
+  }
+  for y in xs {
+    total = total + y
+  }
+  if total > 10 {
+    let w = 1
+    total = total + w
+  } else {
+    let w = 2
+    total = total + w
+  }
+  while let Some(v) = xs.last() {
+    total = total + v
+  }
+  match xs.first() {
+    Some(v) => total + v,
+    None => total,
+  }
+}
+
+fn parse(s: String) -> Result<Int, string.ParseError> {
+  guard let Ok(n) = string.to_int(s) else problem {
+    return Err(problem)
+  }
+  Ok(n)
+}
+
+fn parse_twice(s: String) -> Result<Int, string.ParseError> {
+  guard let Ok(n) = string.to_int(s) else problem {
+    return Err(problem)
+  }
+  Ok(n + n)
+}

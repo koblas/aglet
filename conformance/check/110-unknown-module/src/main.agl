@@ -1,0 +1,9 @@
+module app
+
+import std.nope
+import app.missing
+import other.thing
+
+fn run() -> Int {
+  missing.f() + thing.g() + nope.h() + missing.f()
+}

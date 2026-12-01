@@ -1,0 +1,5 @@
+module app.quotes
+
+pub fn total() -> Int {
+  base() + 1
+}

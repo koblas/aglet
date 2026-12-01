@@ -1,0 +1,19 @@
+module app
+
+interface Scaled {
+  fn scale(self, ignore: Int) -> Int
+}
+
+fn ignore(n: Int; verbose: Bool) -> Int { 0 }
+
+fn zeros(xs: List<Int>) -> List<Int> {
+  xs.map(fn(x) { 0 })
+}
+
+foreign fn c_abs(zeros: Int) -> Int = "abs"
+
+test always {
+  forall (n: Int) {
+    expect true
+  }
+}

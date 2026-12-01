@@ -15,7 +15,7 @@ User documentation: <https://koblas.github.io/aglet/> (source in `mkdocs.yml` an
 | Lexer (section 1) | Done, at DOC-SPEC rev 208: string forms `"…"`, `f"…"` and `"""` blocks; no duration literals (design 004). Conformance cases in `conformance/lex` |
 | Parser (DOC-SPEC 2) | Done at rev 208 (`agl parse`, `agl check`), including `guard let`, `deprecated use` and the `()` pattern (design 005). Cases in `conformance/parse`, spec examples in `conformance/spec-examples`, 50 ported Go/Rust by Example programs in `conformance/examples` |
 | Formatter (DOC-SPEC 14) | Done (`agl fmt`; E0010 from `agl check`). Cases in `conformance/fmt`; spec-example layout gaps in `conformance/spec-examples/fmt-defects.json` |
-| Names, types, generics | Not started |
+| Names (DOC-SPEC 3, 7) | Modules, imports and local names done (design 006): `agl check <package>` reports E0150–E0163 and the name-based foreign idioms. Cases in `conformance/check`. Types and generics not started |
 | Interpreter, `agl test` | Not started |
 
 ## Setup

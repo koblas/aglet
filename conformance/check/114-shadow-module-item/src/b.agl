@@ -1,0 +1,6 @@
+module app
+
+fn run() -> Int {
+  let helper = 2
+  helper
+}

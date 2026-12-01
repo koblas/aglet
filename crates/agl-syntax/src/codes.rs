@@ -186,6 +186,42 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0049", "foreign-block-comment", true,
         "block comment",
         "There are no block comments. Comments are `//` to the end of the line; `///` documents the next item.\n\nExample: `/* note */` is written `// note`.";
+    "E0021", "foreign-null", false,
+        "`null`, `nil` or `undefined`",
+        "There is no null value. A value that may be absent has type `Option<T>`, and is `Some(x)` or `None`.\n\nExample: `return null`.\n\nFix: return `None` from a function whose result is an `Option`.";
+    "E0150", "module-path", false,
+        "`module` line does not match the file's directory",
+        "A module is a directory under `src/`, and its path is the package name followed by that directory path. Every file in the directory starts with that path.\n\nExample: `src/quotes/quote.agl` in package `shop` starting with `module shop.quote`.\n\nFix: `module shop.quotes` (safe). A directory whose name is not a module name (`[a-z_][a-z0-9_]*`, not a reserved word) must be renamed.";
+    "E0152", "duplicate-variant", false,
+        "variant name used twice in one module",
+        "Variant names are unique within a module, across all of its types and files, so a bare variant always names one constructor.\n\nExample: `type Color = | Red | Blue` and `type Light = | Red | Green` in one module.\n\nFix: rename one of them, or move one type to another module.";
+    "E0153", "import-clash", false,
+        "two imports with the same last segment",
+        "An import binds the last segment of its path, so two imports in one file cannot end in the same name. There are no aliases.\n\nExample: `import app.left.item` and `import app.right.item`.\n\nFix: remove one. When both name the same module, removing the second is safe.";
+    "E0154", "import-cycle", false,
+        "import cycle",
+        "The import graph of a package's modules is acyclic.\n\nExample: `app.a` imports `app.b`, and `app.b` imports `app.a`.\n\nFix: move what both need into a third module that neither imports, or merge the two.";
+    "E0160", "shadowing", false,
+        "binding reuses a visible name",
+        "There is no shadowing. A binding must not reuse a name visible at that point: a local, a parameter, a module item or an imported module. This covers `let`, `var`, pattern bindings and closure parameters.\n\nExample: `let x = 1` and later, inside a block, `let x = 2`.\n\nFix: give the new binding its own name, or assign with `var` if the value was meant to change.";
+    "E0161", "unused-binding", false,
+        "unused binding",
+        "A local binding that is never used is an error. Write `_` where a value is matched but not needed.\n\nExample: `let (a, b) = pair` where `b` is never read.\n\nFix: `let (a, _) = pair`. A field written in shorthand becomes `b: _`.";
+    "E0162", "unused-import", false,
+        "unused import",
+        "An import whose module is never used is an error.\n\nExample: `import std.math` in a file that never writes `math.`.\n\nFix: remove the import (safe).";
+    "E0163", "placeholder-in-plain-literal", false,
+        "`{name}` in a plain string literal",
+        "A plain literal is a constant, so `{name}` in one is two braces and a word. When `name` is a binding in scope, this is almost always a missing `f`.\n\nExample: `\"hello {name}\"`.\n\nFix: `f\"hello {name}\"` to embed the value, or `\"hello \\{name}\"` to keep the braces.";
+    "E0198", "unknown-module", true,
+        "import of a module that does not exist",
+        "An import names a module of this package (the package name, then its directory under `src/`), a module of the standard library (`std.…`), or a module of a dependency listed in `agl.toml`.\n\nExample: `import app.qoutes` where the directory is `src/quotes/`.\n\nFix: correct the path, or add the module or the dependency.";
+    "E0199", "unknown-name", true,
+        "unknown name",
+        "A name in an expression must be a local, a parameter, an item of this module, or an imported module. A module is used through an import of it in the same file.\n\nExample: `string.join(xs, sep: \",\")` in a file with no `import std.string`.\n\nFix: correct the spelling, declare the name, or add the import.";
+    "E0999", "bad-manifest", true,
+        "`agl.toml` cannot be read",
+        "A package has an `agl.toml` with a `[package]` table whose `name` is a module name: `[a-z_][a-z0-9_]*`, not a reserved word.\n\nExample: an `agl.toml` with no `name`, or `name = \"my-service\"`.\n\nFix: `[package]` then `name = \"my_service\"`.";
 }
 
 pub fn lookup(code: &str) -> Option<&'static CodeInfo> {

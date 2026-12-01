@@ -1,0 +1,3 @@
+module app
+
+fn price(q: quotes.Quote) -> Int { 0 }

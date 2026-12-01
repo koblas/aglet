@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0150",
+    "docs": "agl explain E0150",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "app.quotes",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 1
+              },
+              "file": "src/quotes/quote.agl",
+              "start": {
+                "col": 8,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "write `module app.quotes`"
+      }
+    ],
+    "message": "a file in `src/quotes/` belongs to module `app.quotes`, not `app.quote`",
+    "related": [],
+    "rule": "module-path",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 1
+      },
+      "file": "src/quotes/quote.agl",
+      "start": {
+        "col": 8,
+        "line": 1
+      }
+    }
+  }
+]

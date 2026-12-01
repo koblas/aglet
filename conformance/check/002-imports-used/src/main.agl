@@ -1,0 +1,36 @@
+module app
+
+import std.string
+import app.a
+import app.b
+import app.c
+import app.legacy
+import app.shapes
+import billing.invoices
+
+fn radius() -> Int {
+  match a.make() {
+    shapes.Circle(r) => r,
+    _ => 0,
+  }
+}
+
+fn area(side: b.Size) -> Int {
+  side.value() * 2
+}
+
+fn label() -> String { f"count {c.count()}" }
+
+fn joined() -> String {
+  string.join(["a", "b"], sep: ",")
+}
+
+fn billed() -> Int {
+  invoices.count()
+}
+
+fn old_total() -> Int
+  deprecated use legacy.total
+{
+  radius()
+}

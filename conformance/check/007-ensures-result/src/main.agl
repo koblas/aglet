@@ -1,0 +1,13 @@
+module app
+
+fn double(n: Int) -> Int
+  ensures result == n * 2
+{
+  n * 2
+}
+
+fn bump(n: mut Int)
+  ensures n == old(n) + 1
+{
+  n = n + 1
+}

@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0154",
+    "docs": "agl explain E0154",
+    "fixes": [],
+    "message": "module `app` imports itself",
+    "related": [],
+    "rule": "import-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 3
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 1,
+        "line": 3
+      }
+    }
+  }
+]

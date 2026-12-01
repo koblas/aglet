@@ -1,0 +1,7 @@
+module app
+
+import std.math
+
+fn run() -> Int {
+  math()
+}

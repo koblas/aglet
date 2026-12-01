@@ -1,0 +1,3 @@
+module app
+
+fn greet(name: String) -> String { "hello ${name}" }

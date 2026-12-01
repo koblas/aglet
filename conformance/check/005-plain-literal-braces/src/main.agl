@@ -1,0 +1,13 @@
+module app
+
+let limit: Int = 3
+
+fn total() -> Int { 3 }
+
+fn messages(name: String) -> List<String> {
+  ["{missing}", "{total}", "\{name}", "[A-Z]{3}", "{ name }", f"hello {name}"]
+}
+
+test "limit {limit}" {
+  expect messages("a").len() == 6
+}

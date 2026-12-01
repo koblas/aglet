@@ -1,0 +1,58 @@
+[
+  {
+    "code": "E0153",
+    "docs": "agl explain E0153",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 5
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "remove the repeated import"
+      }
+    ],
+    "message": "`string` is already imported; two imports cannot bind one name, and there are no aliases",
+    "related": [
+      {
+        "message": "`string` is bound here",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 3
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 3
+          }
+        }
+      }
+    ],
+    "rule": "import-clash",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 1,
+        "line": 4
+      }
+    }
+  }
+]

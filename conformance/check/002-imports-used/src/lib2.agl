@@ -1,0 +1,7 @@
+module app
+
+import app.right.item
+
+fn right_value() -> Int {
+  item.value()
+}

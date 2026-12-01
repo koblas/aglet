@@ -1,0 +1,6 @@
+module app
+
+fn other() -> Int {
+  let unused = 2
+  missing
+}

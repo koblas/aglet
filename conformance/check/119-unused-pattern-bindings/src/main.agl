@@ -1,0 +1,39 @@
+module app
+
+import std.json
+
+type Shape =
+  | Circle(r: Int)
+  | Rect(w: Int, h: Int)
+
+fn area(s: Shape) -> Int {
+  match s {
+    Circle(r) => 0,
+    Rect(w, h) => w,
+  }
+}
+
+fn pairs(p: (Int, Int), xs: List<Int>, ps: List<(Int, Int)>) -> Int {
+  let (a, b) = p
+  var n = a
+  for x in xs {
+    n = n + 1
+  }
+  ps.map(fn((k, v)) { k })
+      .len() +
+    n
+}
+
+fn kind(v: json.Value) -> Int {
+  match v {
+    json.Number(x) => 1,
+    _ => 0,
+  }
+}
+
+fn first(v: json.Value) -> Int {
+  match v {
+    json.Pair(k, ..) => 1,
+    _ => 0,
+  }
+}

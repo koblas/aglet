@@ -60,6 +60,26 @@ In the pattern range, E0111 (a `guard let` whose pattern is not `Some(p)` or
 E0038 (`"a" + b`), E0039 (`if let`) and E0042 (foreign interpolation such as
 `${x}`, `\(x)` or `format!(...)`) are in the foreign-idiom range.
 
+## Names and imports
+
+`agl check` on a package (a directory with `agl.toml`) also checks modules,
+imports and local names:
+
+| Code | Meaning |
+| --- | --- |
+| E0150 | A file's `module` line is not the package name plus its directory under `src/`. Safe fix when the directory is a module name |
+| E0152 | A variant name used twice in one module |
+| E0153 | Two imports in one file with the same last segment |
+| E0154 | An import cycle between the package's modules |
+| E0160 | A binding reuses a visible name: a local, parameter, module item or imported module |
+| E0161 | An unused binding. The fix writes `_` |
+| E0162 | An unused import. The safe fix removes it |
+| E0163 | `{name}` in a plain literal where `name` is a binding: a missing `f` |
+
+An unknown name that comes from another language gets its foreign-idiom code
+instead of E0199: `throw` (E0020), `null` (E0021), `range` (E0023), `this`
+(E0025), `await` (E0027), `print` (E0029), `yield` (E0041).
+
 ## Provisional codes
 
 Where the specification has not assigned a code for a rule aglet enforces,
@@ -68,7 +88,7 @@ explain` says so. Each one is recorded, with the conformance case that pins
 it, in [Implementation decisions](https://github.com/koblas/aglet/blob/main/docs/decisions.md)
 as a candidate for the specification's open items.
 
-The lexical ones today:
+The ones today:
 
 | Code | Meaning |
 | --- | --- |
@@ -80,6 +100,9 @@ The lexical ones today:
 | E0018 | Unexpected characters, a byte order mark, or single quotes |
 | E0019 | Malformed number |
 | E0049 | Block comment |
+| E0198 | Import of a module that does not exist |
+| E0199 | Unknown name |
+| E0999 | `agl.toml` has no valid `[package] name` |
 
 ## One diagnostic per root cause
 
