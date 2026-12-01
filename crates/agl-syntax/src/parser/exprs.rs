@@ -1,12 +1,13 @@
 //! Expressions (spec section 2 `Expr` to `Primary`, `If`, `Match`,
-//! `Lambda`, and text literals).
+//! `Lambda`, and string literals).
 //!
 //! Binary operators use one precedence-climbing loop, so a chain such as
 //! `a + b + c` is built by `precede` without recursion. An `else if` chain
 //! is built in a loop too.
 
 use super::{
-    Completed, LineEnd, Mode, Parser, comma_list, items, line_seq, patterns, recover, stmts, types,
+    Completed, LineEnd, Mode, Parser, comma_list, idioms, items, line_seq, patterns, recover,
+    stmts, types,
 };
 use crate::diag::{Applicability, Diagnostic, Edit, Fix};
 use crate::span::Span;
@@ -42,6 +43,8 @@ fn expr_bp(p: &mut Parser<'_>, min: u8) -> Option<Completed> {
     let mut lhs = unary(p)?;
     // Where the right operand of the comparison just built starts.
     let mut compared: Option<usize> = None;
+    // One E0038 or E0042 per chain of operators.
+    let mut string_op = false;
     loop {
         let k = p.current();
         let prec = match binop(k) {
@@ -59,10 +62,19 @@ fn expr_bp(p: &mut Parser<'_>, min: u8) -> Option<Completed> {
         {
             chained(p, start, b);
         }
+        let lhs_string = is_string(p, &lhs);
+        let op = p.cur.current_index();
         let m = lhs.precede(p);
         p.bump();
         let rhs = p.cur.current_index();
-        expr_bp(p, prec + 1);
+        let rhs_string = expr_bp(p, prec + 1).is_some_and(|c| is_string(p, &c));
+        if !string_op
+            && let TokenKind::Punct(o) = k
+            && let Some((code, msg)) = idioms::string_operator(o, lhs_string, rhs_string)
+        {
+            string_op = true;
+            p.report(Diagnostic::error(code, p.span_at(op), msg));
+        }
         lhs = m.complete(p, SyntaxKind::BinExpr);
         compared = (prec == COMPARISON).then_some(rhs);
     }
@@ -264,8 +276,7 @@ fn starts_expr(k: TokenKind) -> bool {
     match k {
         TokenKind::Int
         | TokenKind::Float
-        | TokenKind::Duration(_)
-        | TokenKind::TextStart
+        | TokenKind::StrStart(_)
         | TokenKind::Lower
         | TokenKind::Upper => true,
         TokenKind::Keyword(k) => matches!(
@@ -293,13 +304,13 @@ fn primary(p: &mut Parser<'_>) -> Option<Completed> {
         Some(m.complete(p, kind))
     };
     match p.current() {
-        TokenKind::Int | TokenKind::Float | TokenKind::Duration(_) => leaf(p, SyntaxKind::Literal),
+        TokenKind::Int | TokenKind::Float => leaf(p, SyntaxKind::Literal),
         TokenKind::Keyword(Keyword::True | Keyword::False) => leaf(p, SyntaxKind::Literal),
         TokenKind::Lower | TokenKind::Upper | TokenKind::Keyword(Keyword::SelfValue) => {
             leaf(p, SyntaxKind::NameExpr)
         }
         TokenKind::Keyword(Keyword::Todo) => leaf(p, SyntaxKind::TodoExpr),
-        TokenKind::TextStart => Some(text_lit(p)),
+        TokenKind::StrStart(_) => Some(string_lit(p)),
         TokenKind::Punct(Punct::LParen) => Some(paren(p)),
         TokenKind::Punct(Punct::LBracket) => Some(list(p)),
         TokenKind::Keyword(Keyword::If) => Some(if_expr(p)),
@@ -312,90 +323,101 @@ fn primary(p: &mut Parser<'_>) -> Option<Completed> {
     }
 }
 
-/// A text literal and its interpolations.
-pub(crate) fn text_lit(p: &mut Parser<'_>) -> Completed {
+/// A string literal in any form (section 1), with its placeholders.
+/// Tokens the lexer turned into errors (E0005, E0007) stay inside it.
+pub(crate) fn string_lit(p: &mut Parser<'_>) -> Completed {
     let m = p.start();
     p.bump();
     loop {
         match p.current() {
-            TokenKind::TextPart => p.bump(),
-            TokenKind::InterpOpen => {
-                let i = p.start();
-                let opener = p.cur.current_index();
-                if !interp_closed(p, opener) {
-                    // The lexer reported it (E0003); what follows is its
-                    // consequence.
-                    p.holding = true;
-                }
-                p.bump();
-                p.with_region(
-                    Mode::Insensitive,
-                    TokenKind::InterpClose,
-                    Some(opener),
-                    |p| {
-                        expr(p);
-                        p.expect_closer(TokenKind::InterpClose);
-                    },
-                );
-                i.complete(p, SyntaxKind::Interp);
-            }
-            TokenKind::TextEnd => {
+            TokenKind::StrPart | TokenKind::Error => p.bump(),
+            TokenKind::InterpOpen => placeholder(p),
+            TokenKind::StrEnd => {
                 p.bump();
                 break;
             }
-            // The lexer reported the unterminated literal.
+            // The lexer reported the broken literal.
             _ => break,
         }
     }
-    m.complete(p, SyntaxKind::TextLit)
+    m.complete(p, SyntaxKind::StringLit)
 }
 
-/// Whether the interpolation opened at raw token `open` is closed on its
-/// line.
-fn interp_closed(p: &Parser<'_>, open: usize) -> bool {
-    let mut depth = 0usize;
-    let mut i = open;
-    loop {
-        match p.cur.raw_kind(i) {
-            TokenKind::InterpOpen => depth += 1,
-            TokenKind::InterpClose => {
-                depth = depth.saturating_sub(1);
-                if depth == 0 {
-                    return true;
-                }
+/// `{expr}`. The lexer closed it on its line; anything inside that is not
+/// exactly one expression is one E0007 (L-24) in place of the parse
+/// errors it raised.
+fn placeholder(p: &mut Parser<'_>) {
+    let i = p.start();
+    let opener = p.cur.current_index();
+    p.bump();
+    let before = p.diags.len();
+    p.with_region(
+        Mode::Insensitive,
+        TokenKind::InterpClose,
+        Some(opener),
+        |p| {
+            expr(p);
+            p.expect_closer(TokenKind::InterpClose);
+        },
+    );
+    // Only the syntax errors inside become the one E0007; a diagnostic of
+    // another kind there (a foreign idiom, say) is its own cause and stays.
+    let syntax = |d: &Diagnostic| matches!(d.code, "E0050" | "E0051");
+    if p.diags
+        .get(before..)
+        .is_some_and(|ds| ds.iter().any(syntax))
+    {
+        let mut i = before;
+        while i < p.diags.len() {
+            if p.diags.get(i).is_some_and(syntax) {
+                p.diags.remove(i);
+            } else {
+                i += 1;
             }
-            TokenKind::Newline | TokenKind::Eof => return false,
-            _ => {}
         }
-        i += 1;
+        let end = p.last_tok.unwrap_or(opener).max(opener);
+        p.diags.push(Diagnostic::error(
+            "E0007",
+            p.span_between(opener, end),
+            "a placeholder holds exactly one expression; bind anything larger to a name first",
+        ));
     }
+    i.complete(p, SyntaxKind::Interp);
 }
 
-/// A text literal where the grammar requires one.
-pub(crate) fn expect_text(p: &mut Parser<'_>) {
-    if p.at(TokenKind::TextStart) {
-        text_lit(p);
+/// Whether the node `c` is a string literal.
+pub(crate) fn is_string(p: &Parser<'_>, c: &Completed) -> bool {
+    p.node_kind(c) == Some(SyntaxKind::StringLit)
+}
+
+/// A string literal where the grammar requires one, in either form.
+pub(crate) fn expect_string(p: &mut Parser<'_>) {
+    if matches!(p.current(), TokenKind::StrStart(_)) {
+        string_lit(p);
     } else {
-        p.error("expected a text literal");
+        p.error("expected a string literal");
     }
 }
 
-/// A text literal that must be plain: `what` (a foreign symbol, a test or
-/// bench name, a text pattern) is fixed text, so an interpolation in it is
-/// E0050.
-pub(crate) fn plain_text(p: &mut Parser<'_>, what: &str) -> Option<Completed> {
-    if !p.at(TokenKind::TextStart) {
-        p.error("expected a text literal");
+/// A string literal that must be plain (P-23): `what` (a `matching`
+/// pattern, a foreign symbol, a test or bench name, a literal pattern) is
+/// a constant. An `f` literal there is E0050 when it has a placeholder;
+/// one with none already has E0006, whose fix removes the `f`.
+pub(crate) fn plain_string(p: &mut Parser<'_>, what: &str) -> Option<Completed> {
+    let TokenKind::StrStart(form) = p.current() else {
+        p.error("expected a string literal");
         return None;
-    }
+    };
     let start = p.cur.current_index();
-    let lit = text_lit(p);
+    let lit = string_lit(p);
     let end = p.last_tok.unwrap_or(start);
-    if let Some(i) = (start..=end).find(|&i| p.cur.raw_kind(i) == TokenKind::InterpOpen) {
+    let embeds = (start..=end)
+        .any(|i| matches!(p.cur.raw_kind(i), TokenKind::InterpOpen | TokenKind::Error));
+    if form.embeds() && embeds {
         let d = Diagnostic::error(
             "E0050",
-            p.span_at(i),
-            format!("{what} must be a plain text literal; it cannot interpolate"),
+            p.span_between(start, end),
+            format!("{what} must be a plain string literal; it cannot embed values"),
         );
         p.report(d);
     }

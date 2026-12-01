@@ -1,0 +1,3 @@
+module m
+
+let a: String = f"a } {b}"

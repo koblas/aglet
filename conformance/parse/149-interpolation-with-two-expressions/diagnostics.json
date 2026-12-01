@@ -1,20 +1,20 @@
 [
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "E0007",
+    "docs": "agl explain E0007",
     "fixes": [],
-    "message": "expected `}`, found `b`",
+    "message": "a placeholder holds exactly one expression; bind anything larger to a name first",
     "related": [],
-    "rule": "unexpected-token",
+    "rule": "placeholder-not-simple",
     "severity": "error",
     "span": {
       "end": {
-        "col": 16,
+        "col": 18,
         "line": 4
       },
       "file": "input.agl",
       "start": {
-        "col": 15,
+        "col": 13,
         "line": 4
       }
     }

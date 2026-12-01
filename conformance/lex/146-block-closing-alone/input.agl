@@ -1,0 +1,8 @@
+let s = """
+    ok
+    """
+let e = """
+    """
+let q = """
+    say "hi"
+    """

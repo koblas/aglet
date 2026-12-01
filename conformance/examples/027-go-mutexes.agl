@@ -8,10 +8,10 @@
 
 module mutexes
 
+import std.string
 import std.task
-import std.text
 
-fn bump(io: Io, counters: task.Locked<Map<Text, Int>>; name: Text, times: Natural)
+fn bump(io: Io, counters: task.Locked<Map<String, Int>>; name: String, times: Natural)
   -> Result<(), task.Poisoned | Cancelled>
 {
   for _ in 0..times {
@@ -23,7 +23,7 @@ fn bump(io: Io, counters: task.Locked<Map<Text, Int>>; name: Text, times: Natura
   Ok(())
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), task.Poisoned | Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Poisoned | Cancelled> {
   let counters = task.locked(io, Map.from([("a", 0), ("b", 0)]))
   io.group(fn(g) {
     let first = g.spawn(fn(t) { bump(t, counters, name: "a", times: 10000) })
@@ -35,8 +35,8 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), task.Poisoned | Cancelled> {
   })?
   let totals = counters.read(io)?
   let parts = totals.entries()
-    .map(fn((k, v)) { "{k}:{v}" })
-  let inner = text.join(parts, separator: " ")
-  io.console.print("map[{inner}]")?
+    .map(fn((k, v)) { f"{k}:{v}" })
+  let inner = string.join(parts, separator: " ")
+  io.console.print(f"map[{inner}]")?
   Ok(())
 }

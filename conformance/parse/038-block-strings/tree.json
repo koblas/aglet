@@ -1,0 +1,74 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TestDecl",
+    "keyword test",
+    ["StringLit", "block_start \"\"\"", "string_part \n    a block as a test name", "string_end \"\"\""],
+    ["Block", "punct {", "punct }"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower y",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType",
+      "upper List",
+      ["TypeArgs",
+        "punct <",
+        ["PathType", "upper String"],
+        "punct >"
+      ]
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower a"],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "lower g"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["StringLit", "block_start \"\"\"", "string_part \n      x", "string_end \"\"\""]
+            ],
+            "punct ,",
+            ["Arg",
+              ["NameExpr", "lower y"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["CallExpr",
+          ["FieldExpr",
+            ["StringLit", "block_start \"\"\"", "string_part \n    one\n    two", "string_end \"\"\""],
+            "punct .",
+            "lower lines"
+          ],
+          ["ArgList", "punct (", "punct )"]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

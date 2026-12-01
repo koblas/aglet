@@ -19,7 +19,7 @@
     "punct ->",
     ["PathType", "upper Int"],
     "punct =",
-    ["TextLit", "text_start \"", "text_part x", "text_end \""]
+    ["StringLit", "string_start \"", "string_part x", "string_end \""]
   ],
   "newline \n"
 ]

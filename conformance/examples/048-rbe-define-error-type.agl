@@ -11,10 +11,10 @@ module define_error_type
 type DoubleError = | DoubleError
 
 impl Show for DoubleError {
-  fn show(self) -> Text { "invalid first item to double" }
+  fn show(self) -> String { "invalid first item to double" }
 }
 
-fn double_first(items: List<Text>) -> Result<Int, DoubleError> {
+fn double_first(items: List<String>) -> Result<Int, DoubleError> {
   items.first()
     .ok_or(DoubleError)
     .and_then(fn(s) {
@@ -32,15 +32,15 @@ test double_first {
 
 fn report(console: Console, outcome: Result<Int, DoubleError>) -> Result<(), Cancelled> {
   match outcome {
-    Ok(n) => console.print("The first doubled is {n}"),
-    Err(e) => console.print("Error: {e}"),
+    Ok(n) => console.print(f"The first doubled is {n}"),
+    Err(e) => console.print(f"Error: {e}"),
   }
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let numbers = ["42", "93", "18"]
-  let empty: List<Text> = []
+  let empty: List<String> = []
   let strings = ["tofu", "93", "18"]
   report(console, double_first(numbers))?
   report(console, double_first(empty))?

@@ -1,0 +1,13 @@
+module m
+
+pub fn lookup(io: Io, source: Pricing, sku: Sku) -> Result<Money, Error>
+  deprecated use price_of
+{
+  guard let Some(stock) = inventory.get(sku) else {
+    return Ok(OutOfStock(sku: sku))
+  }
+  guard let Ok(sku) = Sku.parse(sku_text) else problem {
+    return Ok(Unavailable)
+  }
+  price_of(io, source, sku)
+}

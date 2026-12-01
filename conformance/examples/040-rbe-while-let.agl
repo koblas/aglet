@@ -7,7 +7,7 @@
 
 module while_let
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   var optional: Option<Int> = Some(0)
   while let Some(i) = optional {
@@ -15,7 +15,7 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
       console.print("Greater than 9, quit!")?
       optional = None
     } else {
-      console.print("`i` is `{i}`. Try again.")?
+      console.print(f"`i` is `{i}`. Try again.")?
       optional = Some(i + 1)
     }
   }

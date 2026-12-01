@@ -18,7 +18,7 @@ fn f(a: Int, b: Int, c: Bool) -> Result<Int, A | B> {
   C > (b, c)
   let m = 1.f
   let l = 1.5.floor()
-  let k = 800ms.times(2)
+  let k = time.ms(800).times(2)
   let j = 0x1F.f
   let i = a.b.c()
   let h = check((a) < B, C > (b, c))

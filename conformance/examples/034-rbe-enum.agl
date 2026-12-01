@@ -4,7 +4,7 @@
 //   with an exhaustive match; plus a method on an enum that matches on `self`.
 // Adaptation: A sum type's variants carry labeled fields. A single field is passed
 //   positionally (`Paste("my text")`), several are labeled (`Click(x: 20, y: 80)`).
-//   There is no `char`, so the key is `Text`. Rust's type alias for the long enum name
+//   There is no `char`, so the key is `String`. Rust's type alias for the long enum name
 //   is dropped (no aliases in 0.1), and its `Add`/`Subtract` variants are renamed
 //   because `Add` is a prelude interface.
 
@@ -13,17 +13,17 @@ module enums
 type WebEvent =
   | PageLoad
   | PageUnload
-  | KeyPress(key: Text)
-  | Paste(content: Text)
+  | KeyPress(key: String)
+  | Paste(content: String)
   | Click(x: Int, y: Int)
 
 fn inspect(console: Console, event: WebEvent) -> Result<(), Cancelled> {
   match event {
     PageLoad => console.print("page loaded"),
     PageUnload => console.print("page unloaded"),
-    KeyPress(c) => console.print("pressed '{c}'."),
-    Paste(s) => console.print("pasted \"{s}\"."),
-    Click(x, y) => console.print("clicked at x={x}, y={y}."),
+    KeyPress(c) => console.print(f"pressed '{c}'."),
+    Paste(s) => console.print(f"pasted \"{s}\"."),
+    Click(x, y) => console.print(f"clicked at x={x}, y={y}."),
   }
 }
 
@@ -43,7 +43,7 @@ test "operation run" {
   expect Minus.run(2, y: 3) == -1
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   inspect(console, KeyPress("x"))?
   inspect(console, Paste("my text"))?

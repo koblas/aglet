@@ -30,22 +30,22 @@
           ["Literal", "int 4"]
         ],
         "punct ,",
-        ["TextLit",
-          "text_start \"",
-          "text_part expected ",
+        ["StringLit",
+          "fstring_start f\"",
+          "string_part expected ",
           ["Interp",
             "interp_open {",
             ["NameExpr", "lower n"],
             "interp_close }"
           ],
-          "text_part  + ",
+          "string_part  + ",
           ["Interp",
             "interp_open {",
             ["NameExpr", "lower n"],
             "interp_close }"
           ],
-          "text_part  to be 4",
-          "text_end \""
+          "string_part  to be 4",
+          "string_end \""
         ]
       ],
       "newline \n",

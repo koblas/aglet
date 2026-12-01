@@ -10,12 +10,12 @@
             "replace": "\n  \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"\n",
             "span": {
               "end": {
-                "col": 131,
+                "col": 133,
                 "line": 3
               },
               "file": "input.agl",
               "start": {
-                "col": 17,
+                "col": 19,
                 "line": 3
               }
             }
@@ -30,12 +30,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 132,
+        "col": 134,
         "line": 3
       },
       "file": "input.agl",
       "start": {
-        "col": 17,
+        "col": 19,
         "line": 3
       }
     }

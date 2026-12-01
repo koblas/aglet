@@ -8,25 +8,25 @@
 
 module variables
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
 
   let a = "initial"
   console.print(a)?
 
   let (b, c) = (1, 2)
-  console.print("{b} {c}")?
+  console.print(f"{b} {c}")?
 
   let d = true
-  console.print("{d}")?
+  console.print(f"{d}")?
 
   let e: Int = 0
-  console.print("{e}")?
+  console.print(f"{e}")?
 
   let f = "apple"
   console.print(f)?
 
   var count = 0
   count = count + 1
-  console.print("count {count}")
+  console.print(f"count {count}")
 }

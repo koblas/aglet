@@ -1,6 +1,6 @@
 module idioms
 
-fn f(case: Int, from: Text, try: Bool, switch: Int) {
+fn f(case: Int, from: String, try: Bool, switch: Int) {
   for (k, v) in m {
     use(k, v)
   }

@@ -1,0 +1,125 @@
+[
+  {
+    "code": "E0006",
+    "docs": "agl explain E0006",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 1
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 9,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "remove the `f`"
+      }
+    ],
+    "message": "`f` literal with no placeholder; a constant is written without the `f`",
+    "related": [],
+    "rule": "f-without-placeholder",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 1
+      }
+    }
+  },
+  {
+    "code": "E0006",
+    "docs": "agl explain E0006",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 2
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 9,
+                "line": 2
+              }
+            }
+          }
+        ],
+        "title": "remove the `f`"
+      }
+    ],
+    "message": "`f` literal with no placeholder; a constant is written without the `f`",
+    "related": [],
+    "rule": "f-without-placeholder",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 2
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 2
+      }
+    }
+  },
+  {
+    "code": "E0006",
+    "docs": "agl explain E0006",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 3
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 9,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "remove the `f`"
+      }
+    ],
+    "message": "`f` literal with no placeholder; a constant is written without the `f`",
+    "related": [],
+    "rule": "f-without-placeholder",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 3
+      }
+    }
+  }
+]

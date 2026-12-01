@@ -3,18 +3,18 @@
 // Intent: `?` unwraps an `Ok` or returns the `Err` early, so parsing two numbers and
 //   multiplying them reads as straight-line code.
 // Adaptation: `Int.parse` returns an Option; `ok_or` turns it into a Result with this
-//   module's error type, then `?` propagates it (DOC-SPEC 7, 9). The two `Text`
+//   module's error type, then `?` propagates it (DOC-SPEC 7, 9). The two `String`
 //   parameters cannot both be positional (E0310), so the second is labeled.
 
 module question_mark
 
-type ParseIntError = { input: Text }
+type ParseIntError = { input: String }
 
 impl Show for ParseIntError {
-  fn show(self) -> Text { "invalid digit found in string" }
+  fn show(self) -> String { "invalid digit found in string" }
 }
 
-fn multiply(first: Text; second: Text) -> Result<Int, ParseIntError> {
+fn multiply(first: String; second: String) -> Result<Int, ParseIntError> {
   let first_number = Int.parse(first).ok_or(ParseIntError(first))?
   let second_number = Int.parse(second).ok_or(ParseIntError(second))?
   Ok(first_number * second_number)
@@ -27,12 +27,12 @@ test multiply {
 
 fn report(console: Console, outcome: Result<Int, ParseIntError>) -> Result<(), Cancelled> {
   match outcome {
-    Ok(n) => console.print("n is {n}"),
-    Err(e) => console.print("Error: {e}"),
+    Ok(n) => console.print(f"n is {n}"),
+    Err(e) => console.print(f"Error: {e}"),
   }
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   report(console, multiply("10", second: "2"))?
   report(console, multiply("t", second: "2"))

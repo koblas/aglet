@@ -12,7 +12,7 @@
   "newline \n",
   ["ImportDecl",
     "keyword import",
-    ["ModPath", "lower std", "punct .", "lower text"]
+    ["ModPath", "lower std", "punct .", "lower string"]
   ],
   "newline \n",
   "newline \n",
@@ -161,7 +161,7 @@
         "punct )"
       ],
       "punct ->",
-      ["PathType", "upper Text"]
+      ["PathType", "upper String"]
     ],
     "newline \n",
     "punct }"

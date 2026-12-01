@@ -19,9 +19,22 @@
     "keyword let",
     "lower timeout",
     "punct :",
-    ["PathType", "upper Duration"],
+    ["PathType", "lower time", "punct .", "upper Duration"],
     "punct =",
-    ["Literal", "duration 800ms"]
+    ["CallExpr",
+      ["FieldExpr",
+        ["NameExpr", "lower time"],
+        "punct .",
+        "lower ms"
+      ],
+      ["ArgList",
+        "punct (",
+        ["Arg",
+          ["Literal", "int 800"]
+        ],
+        "punct )"
+      ]
+    ]
   ],
   "newline \n",
   ["ConstDecl",
@@ -38,9 +51,9 @@
     "keyword let",
     "lower greeting",
     "punct :",
-    ["PathType", "upper Text"],
+    ["PathType", "upper String"],
     "punct =",
-    ["TextLit", "text_start \"", "text_part hello", "text_end \""]
+    ["StringLit", "string_start \"", "string_part hello", "string_end \""]
   ],
   "newline \n",
   ["ConstDecl",

@@ -41,11 +41,11 @@ impl Geometry for Circle {
 }
 
 impl Show for Rect {
-  fn show(self) -> Text { "\{{self.width} {self.height}\}" }
+  fn show(self) -> String { f"\{{self.width} {self.height}\}" }
 }
 
 impl Show for Circle {
-  fn show(self) -> Text { "\{{self.radius}\}" }
+  fn show(self) -> String { f"\{{self.radius}\}" }
 }
 
 type Shape =
@@ -53,9 +53,9 @@ type Shape =
   | Round(circle: Circle)
 
 fn measure<T: Geometry + Show>(console: Console, shape: T) -> Result<(), Cancelled> {
-  console.print("{shape}")?
-  console.print("{shape.area()}")?
-  console.print("{shape.perim()}")
+  console.print(f"{shape}")?
+  console.print(f"{shape.area()}")?
+  console.print(f"{shape.perim()}")
 }
 
 fn detect_circle(shape: Shape) -> Option<Circle> {
@@ -70,14 +70,14 @@ test detect_circle {
   expect detect_circle(Boxy(Rect(width: 3.0, height: 4.0))) == None
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let r = Rect(width: 3.0, height: 4.0)
   let c = Circle(5.0)
   measure(console, r)?
   measure(console, c)?
   match detect_circle(Round(c)) {
-    Some(found) => console.print("circle with radius {found.radius}")?,
+    Some(found) => console.print(f"circle with radius {found.radius}")?,
     None => console.print("not a circle")?,
   }
   Ok(())

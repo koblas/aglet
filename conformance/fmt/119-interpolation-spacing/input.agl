@@ -1,9 +1,9 @@
 module texts
 
-fn f(a: Int, b: Int) -> Text {
-  let s = "{a+b}"
-  let t = "{a}{b}"
-  let u = "{a} {b}"
-  let v = "x { "inner {a*2}" } y"
+fn f(a: Int, b: Int) -> String {
+  let s = f"{a+b}"
+  let t = f"{a}{b}"
+  let u = f"{a} {b}"
+  let v = f"x { a*2 } y { -a }"
   s
 }

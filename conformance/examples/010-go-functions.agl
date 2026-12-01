@@ -23,8 +23,8 @@ test plus_plus {
   expect plus_plus(1, b: 2, c: 3) == 6
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
-  console.print("1+2 = {plus(1, b: 2)}")?
-  console.print("1+2+3 = {plus_plus(1, b: 2, c: 3)}")
+  console.print(f"1+2 = {plus(1, b: 2)}")?
+  console.print(f"1+2+3 = {plus_plus(1, b: 2, c: 3)}")
 }

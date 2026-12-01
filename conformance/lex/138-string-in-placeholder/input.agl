@@ -1,0 +1,4 @@
+let s = f"a {g("x")} b"
+let t = f"{ {x} }"
+let u = f"{}"
+f"{a // c}"

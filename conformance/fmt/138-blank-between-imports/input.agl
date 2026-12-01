@@ -1,6 +1,6 @@
 module imps
 
-import std.text
+import std.string
 
 import app.util
 

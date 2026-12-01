@@ -7,7 +7,7 @@
 
 module variadic_functions
 
-import std.text
+import std.string
 
 fn sum(nums: List<Int>) -> Int {
   nums.fold(0, fn(total, num) { total + num })
@@ -18,16 +18,16 @@ test sum {
   expect sum([1, 2, 3, 4]) == 10
 }
 
-fn render(nums: List<Int>) -> Text {
-  let inner = text.join(nums.map(fn(n) { "{n}" }), separator: " ")
-  "[{inner}]"
+fn render(nums: List<Int>) -> String {
+  let inner = string.join(nums.map(fn(n) { f"{n}" }), separator: " ")
+  f"[{inner}]"
 }
 
 fn report(console: Console, nums: List<Int>) -> Result<(), Cancelled> {
-  console.print("{render(nums)} {sum(nums)}")
+  console.print(f"{render(nums)} {sum(nums)}")
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   report(console, [1, 2])?
   report(console, [1, 2, 3])?

@@ -1,0 +1,14 @@
+module m
+
+interface Sink {
+  fn put(self, x: Int)
+}
+
+foreign fn flush() = "agl_flush"
+
+fn run(io: Io, f: fn(Io) -> ()) {
+  let g = fn(x: Int) -> () { f(io) }
+  g(1)
+}
+
+fn h() {}

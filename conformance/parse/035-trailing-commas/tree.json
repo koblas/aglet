@@ -165,7 +165,7 @@
           "punct (",
           ["PathType", "upper Int"],
           "punct ,",
-          ["PathType", "upper Text"],
+          ["PathType", "upper String"],
           "punct ,",
           "punct )"
         ],
@@ -174,7 +174,7 @@
           "punct (",
           ["Literal", "int 1"],
           "punct ,",
-          ["TextLit", "text_start \"", "text_part a", "text_end \""],
+          ["StringLit", "string_start \"", "string_part a", "string_end \""],
           "punct )"
         ]
       ],
@@ -367,13 +367,26 @@
   "newline \n",
   ["BenchDecl",
     "keyword bench",
-    ["TextLit", "text_start \"", "text_part b", "text_end \""],
+    ["StringLit", "string_start \"", "string_part b", "string_end \""],
     "keyword budget",
     "punct (",
     ["Budget",
       "lower time",
       "punct :",
-      ["Literal", "duration 1ms"]
+      ["CallExpr",
+        ["FieldExpr",
+          ["NameExpr", "lower time"],
+          "punct .",
+          "lower ms"
+        ],
+        ["ArgList",
+          "punct (",
+          ["Arg",
+            ["Literal", "int 1"]
+          ],
+          "punct )"
+        ]
+      ]
     ],
     "punct ,",
     ["Budget",

@@ -4,12 +4,12 @@
 //   the bound's methods in the body: `print_debug<T: Debug>` and
 //   `area<T: HasArea>`. A type that lacks the trait cannot be passed.
 // Adaptation: Bounds are interfaces (`<T: HasArea>`). `Debug` is the
-//   compiler-provided `Data` bound with `text.debug`. The triangle that does not
+//   compiler-provided `Data` bound with `string.debug`. The triangle that does not
 //   implement `HasArea` is shown only in a comment: passing it is E0240.
 
 module generics_bounds
 
-import std.text
+import std.string
 
 interface HasArea {
   fn area(self) -> Float
@@ -26,7 +26,7 @@ impl HasArea for Rectangle {
 }
 
 fn print_debug<T: Data>(console: Console, value: T) -> Result<(), Cancelled> {
-  console.print(text.debug(value))
+  console.print(string.debug(value))
 }
 
 fn area<T: HasArea>(shape: T) -> Float {
@@ -37,12 +37,12 @@ test area {
   expect area(Rectangle(length: 3.0, height: 4.0)) == 12.0
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let rectangle = Rectangle(length: 3.0, height: 4.0)
   let triangle = Triangle(length: 3.0, height: 4.0)
   print_debug(console, rectangle)?
   print_debug(console, triangle)?
   // area(triangle) would be E0240: Triangle does not implement HasArea.
-  console.print("Area: {area(rectangle)}")
+  console.print(f"Area: {area(rectangle)}")
 }

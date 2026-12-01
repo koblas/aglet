@@ -20,24 +20,24 @@ fn drain(io: Io, queue: task.Receiver<Int>) -> Result<List<Int>, Cancelled> {
   Ok(seen)
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), task.Closed | Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Closed | Cancelled> {
   let console = io.console
   let (jobs, queue) = task.channel<Int>(io, capacity: 5)
   let received = io.group(fn(g) -> Result<List<Int>, task.Closed | Cancelled> {
     let worker = g.spawn(fn(t) { drain(t, queue) })
     for j in 1..=3 {
       jobs.send(g.io, j)?
-      g.io.console.print("sent job {j}")?
+      g.io.console.print(f"sent job {j}")?
     }
     jobs.close(g.io)
     g.io.console.print("sent all jobs")?
     worker.join()
   })?
   for j in received {
-    console.print("received job {j}")?
+    console.print(f"received job {j}")?
   }
   console.print("received all jobs")?
   let more = queue.recv(io)?
-  console.print("received more jobs: {more.is_some()}")?
+  console.print(f"received more jobs: {more.is_some()}")?
   Ok(())
 }

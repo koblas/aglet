@@ -1,0 +1,82 @@
+[
+  {
+    "code": "E0111",
+    "docs": "agl explain E0111",
+    "fixes": [],
+    "message": "`guard let` binds `Some(p)` or `Ok(p)`; a value with other cases uses `match`",
+    "related": [],
+    "rule": "guard-pattern",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 13,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0111",
+    "docs": "agl explain E0111",
+    "fixes": [],
+    "message": "`guard let` binds `Some(p)` or `Ok(p)`; a value with other cases uses `match`",
+    "related": [],
+    "rule": "guard-pattern",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 13,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0111",
+    "docs": "agl explain E0111",
+    "fixes": [],
+    "message": "`guard let` binds `Some(p)` or `Ok(p)`; a value with other cases uses `match`",
+    "related": [],
+    "rule": "guard-pattern",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 10
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 13,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0111",
+    "docs": "agl explain E0111",
+    "fixes": [],
+    "message": "`guard let` binds `Some(p)` or `Ok(p)`; a value with other cases uses `match`",
+    "related": [],
+    "rule": "guard-pattern",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 13
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 13,
+        "line": 13
+      }
+    }
+  }
+]

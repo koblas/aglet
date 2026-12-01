@@ -1,4 +1,15 @@
-let owner = match accounts.get(id) {
-  Some(found) => found,
-  None => { assert false, "id was validated by the caller" },
+pub interface Ord {
+  fn cmp(self, other: Self) -> Ordering
+
+  law antisymmetric(a: Self, b: Self) {
+    a.cmp(b) == b.cmp(a).reverse()
+  }
+
+  law transitive(a: Self, b: Self, c: Self) {
+    !(a.cmp(b) == Less && b.cmp(c) == Less) || a.cmp(c) == Less
+  }
+}
+
+impl Ord for Version {
+  fn cmp(self, other: Version) -> Ordering { todo }
 }

@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0001",
+    "docs": "agl explain E0001",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "\\t",
+            "span": {
+              "end": {
+                "col": 2,
+                "line": 2
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 1,
+                "line": 2
+              }
+            }
+          }
+        ],
+        "title": "replace tabs (two spaces in code and comments, `\\t` in strings)"
+      }
+    ],
+    "message": "tab in source",
+    "related": [],
+    "rule": "tab-or-carriage-return",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 2,
+        "line": 2
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 2
+      }
+    }
+  }
+]

@@ -4,7 +4,7 @@ type Color = | Red | Green | Blue
 
 type Value =
   | Flag(value: Bool)
-  | Word(value: Text)
+  | Word(value: String)
 
 type Mixed =
   | None

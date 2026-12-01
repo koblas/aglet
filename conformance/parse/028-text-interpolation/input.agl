@@ -1,11 +1,11 @@
 module texts
 
-fn f(n: Int, user: User) -> Text {
+fn f(n: Int, user: User) -> String {
   let a = "plain"
-  let b = "total: {n}"
-  let c = "{user.name} has {user.items.len()} items"
-  let d = "nested {"inner {n + 1}"} done"
+  let b = f"total: {n}"
+  let c = f"{user.name} has {user.items.len()} items"
+  let d = f"neg {-n} sum {n + 1} done"
   let e = "escapes \n \t \{ \} \""
   let g = ""
-  "{a}{b}"
+  f"{a}{b}"
 }

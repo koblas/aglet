@@ -37,7 +37,6 @@ pub(crate) fn nests(n: usize) -> Vec<(&'static str, String)> {
             format!("{}a{}", r("match "), r(" { _ => 1, }")),
         ),
         ("lambdas", format!("let f = {}1{}", r("fn() { "), r(" }"))),
-        ("text", format!("let t = {}x{}", r("\"{"), r("}\""))),
         ("types", format!("let x: {}Int{} = 1", r("List<"), r(">"))),
         (
             "tuple types",
@@ -269,15 +268,16 @@ fn recovery_reports_one_cause() {
         ),
         // A lone CR and an unclosed interpolation are the lexer's.
         ("let x = 1\rlet y = 2\n", &["E0001"]),
-        ("let s = \"a {g({x\nlet y = 2\n", &["E0003"]),
+        ("let s = f\"a {g(x\nlet y = 2\n", &["E0005"]),
         // A skipped token ends at its line: later statements are parsed.
         ("let x = 1 2\nlet y = 3 4\n", &["E0050", "E0050"]),
-        // A closed interpolation that holds more than one expression.
-        ("let s = \"{a b}\"\nlet y = 1\n", &["E0050"]),
+        // A closed placeholder that holds more than one expression.
+        ("let s = f\"{a b}\"\nlet y = 1\n", &["E0007"]),
+        ("let s = f\"{a +}\"\nlet y = 1 2\n", &["E0007", "E0050"]),
         // Each bad match arm is its own cause.
         (
-            "module m\nfn f(x: Int) -> Int {\n  match x {\n    1.5 => 1,\n    2ms => 2,\n    () => 3,\n    _ => 4,\n  }\n}\n",
-            &["E0050", "E0050", "E0050"],
+            "module m\nfn f(x: Int) -> Int {\n  match x {\n    1.5 => 1,\n    2kg => 2,\n    (,) => 3,\n    _ => 4,\n  }\n}\n",
+            &["E0050", "E0003", "E0050"],
         ),
         // A missing `}`: the item keyword at column 1 ends the block, and
         // `g` parses as an item.
@@ -287,14 +287,26 @@ fn recovery_reports_one_cause() {
         ),
         // A leading `|` without the `|x|` shape is not a lambda (E0035).
         ("module m\nfn f() {\n  a\n  |> b\n}\n", &["E0050"]),
-        // Foreign symbols and test and bench names are plain text.
-        ("module m\nforeign fn g() -> Int = \"x{y}\"\n", &["E0050"]),
-        ("module m\ntest \"a{b}\" {}\n", &["E0050"]),
-        ("module m\nbench \"a{b}\" budget(time: 1) {}\n", &["E0050"]),
-        ("module m\ntest t {\n  assert x, \"m{y}\"\n}\n", &[]),
-        // An unclosed interpolation inside an unclosed `(` on its line: the
-        // lexer's E0003 is the cause.
-        ("module m\nlet x: Int = f(\"{a", &["E0003"]),
+        // Foreign symbols and test and bench names are plain strings.
+        ("module m\nforeign fn g() -> Int = f\"x{y}\"\n", &["E0050"]),
+        ("module m\ntest f\"a{b}\" {}\n", &["E0050"]),
+        ("module m\nbench f\"a{b}\" budget(time: 1) {}\n", &["E0050"]),
+        ("module m\ntest t {\n  assert x, f\"m{y}\"\n}\n", &[]),
+        // Without a placeholder, E0006 alone covers an `f` there.
+        ("module m\ntest f\"a\" {}\n", &["E0006"]),
+        // Braces in a plain literal are characters.
+        ("module m\ntest \"a{b}\" {}\n", &[]),
+        // A placeholder left open inside an unclosed `(` on its line: the
+        // lexer's E0005 is the cause.
+        ("module m\nlet x: Int = f(f\"{a", &["E0005"]),
+        // An unclosed block takes the rest of the file: no E0051.
+        ("module m\nfn f() {\n  let s = \"\"\"\n    x", &["E0015"]),
+        // String operators from other languages.
+        ("let s = \"a\" + b\n", &["E0038"]),
+        ("let s = a + \"b\" + c\n", &["E0038"]),
+        ("let s = \"%d\" % n\n", &["E0042"]),
+        ("let s = format!(\"{}\", x)\n", &["E0042"]),
+        ("let s = f \"{x}\"\n", &["E0050"]),
         // Every arm missing its `,` is one E0053 with one edit each.
         (
             "module m\nfn f(x: Int) -> Int {\n  match x {\n    0 => 1\n    1 => 2\n    _ => 3\n  }\n}\n",
@@ -406,7 +418,10 @@ fn every_message_is_reachable() {
             "module m\ntype X = 5\n",
             "expected a record, a sum, `new` or a refinement",
         ),
-        ("module m\nforeign fn f() = 5\n", "expected a text literal"),
+        (
+            "module m\nforeign fn f() = 5\n",
+            "expected a string literal",
+        ),
         ("let x: 5 = 1\n", "expected a type"),
         ("let x: a.b = 1\n", "expected a type name"),
         ("module m\n5\n", "expected an item"),
@@ -415,8 +430,8 @@ fn every_message_is_reachable() {
             "expected an item (imports come before the items of a file)",
         ),
         (
-            "module m\nfn f(x: Text) -> Int {\n  match x {\n    \"a{x}\" => 1,\n  }\n}\n",
-            "a text pattern must be a plain text literal",
+            "module m\nfn f(x: String) -> Int {\n  match x {\n    f\"a{x}\" => 1,\n  }\n}\n",
+            "a literal pattern must be a plain string literal",
         ),
         (
             "let (a) = 1\n",

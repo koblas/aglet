@@ -1,0 +1,103 @@
+[
+  {
+    "code": "E0038",
+    "docs": "agl explain E0038",
+    "fixes": [],
+    "message": "`String` has no `+`: embed values with an `f` literal, as in `f\"{a}{b}\"`",
+    "related": [],
+    "rule": "foreign-string-concat",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 15,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0042",
+    "docs": "agl explain E0042",
+    "fixes": [],
+    "message": "there is no `%` formatting: embed values with an `f` literal, as in `f\"total: {n}\"`",
+    "related": [],
+    "rule": "foreign-interpolation",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 16,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0042",
+    "docs": "agl explain E0042",
+    "fixes": [],
+    "message": "there is no `format!`: embed values with an `f` literal, `f\"total: {n}\"`",
+    "related": [],
+    "rule": "foreign-interpolation",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 6
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 11,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 7
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 12,
+                "line": 7
+              }
+            }
+          }
+        ],
+        "title": "remove the space"
+      }
+    ],
+    "message": "the `f` prefix must touch the opening quote: `f\"…\"`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 11,
+        "line": 7
+      }
+    }
+  }
+]

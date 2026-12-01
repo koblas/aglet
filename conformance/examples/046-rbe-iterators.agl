@@ -9,7 +9,7 @@
 
 module iterators
 
-import std.text
+import std.string
 
 type Fibonacci = { curr: Int, next: Int }
 
@@ -28,7 +28,7 @@ test fibonacci {
   expect fibonacci().seq().skip(4).limit(4).to_list() == [3, 5, 8, 13]
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
 
   console.print("Four consecutive `next` calls on 0..3")?
@@ -36,7 +36,7 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
   for _ in 0..4 {
     match rest.split_first() {
       Some((item, tail)) => {
-        console.print("> Some({item})")?
+        console.print(f"> Some({item})")?
         rest = tail
       },
       None => console.print("> None")?,
@@ -45,24 +45,24 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
 
   console.print("Iterate through 0..3 using `for`")?
   for i in 0..3 {
-    console.print("> {i}")?
+    console.print(f"> {i}")?
   }
 
   console.print("The first four terms of the Fibonacci sequence are: ")?
   for i in fibonacci().seq().limit(4) {
-    console.print("> {i}")?
+    console.print(f"> {i}")?
   }
 
   console.print("The next four terms of the Fibonacci sequence are: ")?
   for i in fibonacci().seq().skip(4).limit(4) {
-    console.print("> {i}")?
+    console.print(f"> {i}")?
   }
 
   let array = [1, 3, 3, 7]
-  let shown = text.join(array.map(fn(n) { "{n}" }), separator: ", ")
-  console.print("Iterate the following array [{shown}]")?
+  let shown = string.join(array.map(fn(n) { f"{n}" }), separator: ", ")
+  console.print(f"Iterate the following array [{shown}]")?
   for i in array {
-    console.print("> {i}")?
+    console.print(f"> {i}")?
   }
   Ok(())
 }

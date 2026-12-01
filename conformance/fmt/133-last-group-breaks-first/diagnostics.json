@@ -7,7 +7,7 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "\n  \"a long first line of text\",\n  \"a long second line of text\",\n  \"and a third line\",\n]\n\nfn f(x: Int) -> Map<Text, Int> {\n  build(\n    empty_map(x, x),\n    [x, x + 1, x + 2, x + 3, x + 4, x + 5, x + 6, x + 7, x + 8, x + 9, x + 10, x + 11],\n  ",
+            "replace": "\n  \"a long first line of text\",\n  \"a long second line of text\",\n  \"and a third line\",\n]\n\nfn f(x: Int) -> Map<String, Int> {\n  build(\n    empty_map(x, x),\n    [x, x + 1, x + 2, x + 3, x + 4, x + 5, x + 6, x + 7, x + 8, x + 9, x + 10, x + 11],\n  ",
             "span": {
               "end": {
                 "col": 108,
@@ -15,7 +15,7 @@
               },
               "file": "input.agl",
               "start": {
-                "col": 26,
+                "col": 28,
                 "line": 3
               }
             }
@@ -30,12 +30,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 104,
+        "col": 106,
         "line": 3
       },
       "file": "input.agl",
       "start": {
-        "col": 26,
+        "col": 28,
         "line": 3
       }
     }

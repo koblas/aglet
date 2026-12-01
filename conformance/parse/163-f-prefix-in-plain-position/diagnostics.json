@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0006",
+    "docs": "agl explain E0006",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 7,
+                "line": 3
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 6,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "remove the `f`"
+      }
+    ],
+    "message": "`f` literal with no placeholder; a constant is written without the `f`",
+    "related": [],
+    "rule": "f-without-placeholder",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 6,
+        "line": 3
+      }
+    }
+  }
+]

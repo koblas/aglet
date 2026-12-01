@@ -1,0 +1,7 @@
+module m
+
+fn a() deprecated use a.b.c.d {}
+
+fn b() deprecated use A.b.C {}
+
+fn c() deprecated use 1 {}

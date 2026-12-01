@@ -1,0 +1,25 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList", "punct (", "punct )"],
+    ["Clause",
+      "keyword deprecated",
+      "lower use",
+      ["FnPath", "lower a"]
+    ],
+    ["Clause",
+      "keyword deprecated",
+      "lower use",
+      ["FnPath", "lower b"]
+    ],
+    ["Block", "punct {", "punct }"]
+  ],
+  "newline \n"
+]

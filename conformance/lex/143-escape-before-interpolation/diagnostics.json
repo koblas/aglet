@@ -5,7 +5,7 @@
     "fixes": [],
     "message": "a Unicode escape is `\\u{HEX}` with one to six hex digits",
     "related": [],
-    "rule": "invalid-text-escape",
+    "rule": "unknown-escape",
     "severity": "error",
     "span": {
       "end": {

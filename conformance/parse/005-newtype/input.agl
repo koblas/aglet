@@ -2,6 +2,6 @@ module ids
 
 type AccountId = new Int
 
-pub type Name = new Text
+pub type Name = new String
 
 type Ids = new List<AccountId>

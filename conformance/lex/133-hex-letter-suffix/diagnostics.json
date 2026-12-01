@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0003",
+    "docs": "agl explain E0003",
+    "fixes": [],
+    "message": "`0x10ms`: a number literal cannot be followed directly by a letter",
+    "related": [],
+    "rule": "letter-after-number",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 1
+      }
+    }
+  }
+]

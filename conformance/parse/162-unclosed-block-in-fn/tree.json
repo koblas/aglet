@@ -1,0 +1,25 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList", "punct (", "punct )"],
+    "punct ->",
+    ["PathType", "upper String"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower s"],
+        "punct =",
+        ["StringLit", "block_start \"\"\"", "string_part \n    x\n"]
+      ]
+    ]
+  ]
+]

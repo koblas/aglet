@@ -1,7 +1,7 @@
 module app
 
 import shop.orders
-import std.text
+import std.string
 import shop.inventory
 import std.list
 

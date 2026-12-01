@@ -318,7 +318,7 @@ fn needed(tree: &Tree, tokens: &[Token], parents: &[u32], parent: u32, n: u32) -
         SyntaxKind::PrefixExpr => inner < PRIMARY,
         SyntaxKind::FieldExpr | SyntaxKind::CallExpr | SyntaxKind::TryExpr if first => {
             // `(r.f)(x)` calls a function-valued field; `r.f(x)` is a method
-            // call, which slice 004 may resolve differently.
+            // call, which the checker may resolve differently.
             inner < PRIMARY || kind == SyntaxKind::FieldExpr && parent_kind == SyntaxKind::CallExpr
         }
         SyntaxKind::ErrorExpr => true,
@@ -354,7 +354,7 @@ mod tests {
             ("(a.b).c()", "a.b.c()"),
             ("(1).f", "1.f"),
             ("(1.5).floor()", "1.5.floor()"),
-            ("(800ms).times(2)", "800ms.times(2)"),
+            ("(8).times(2)", "8.times(2)"),
             ("(0x1F).f", "0x1F.f"),
             ("(-1).f", "(-1).f"),
             ("(a)?", "a?"),

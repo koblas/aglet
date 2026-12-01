@@ -3,7 +3,7 @@ module kept
 // About the imports.
 
 // Sorted below.
-import std.text
+import std.string
 import app.util
 
 fn run(a: Bool) -> Int {

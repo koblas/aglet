@@ -8,21 +8,21 @@
 
 module for_loops
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
 
   var i = 1
   while i <= 3 {
-    console.print("{i}")?
+    console.print(f"{i}")?
     i = i + 1
   }
 
   for j in 0..3 {
-    console.print("{j}")?
+    console.print(f"{j}")?
   }
 
   for k in 0..3 {
-    console.print("range {k}")?
+    console.print(f"range {k}")?
   }
 
   while true {
@@ -34,7 +34,7 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
     if n % 2 == 0 {
       continue
     }
-    console.print("{n}")?
+    console.print(f"{n}")?
   }
   Ok(())
 }

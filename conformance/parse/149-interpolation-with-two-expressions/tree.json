@@ -24,7 +24,7 @@
       "punct )"
     ],
     "punct ->",
-    ["PathType", "upper Text"],
+    ["PathType", "upper String"],
     ["Block",
       "punct {",
       "newline \n",
@@ -32,15 +32,15 @@
         "keyword let",
         ["BindPat", "lower s"],
         "punct =",
-        ["TextLit",
-          "text_start \"",
+        ["StringLit",
+          "fstring_start f\"",
           ["Interp",
             "interp_open {",
             ["NameExpr", "lower a"],
             ["Error", "lower b"],
             "interp_close }"
           ],
-          "text_end \""
+          "string_end \""
         ]
       ],
       "newline \n",

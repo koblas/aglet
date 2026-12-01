@@ -287,7 +287,7 @@ fn variant(p: &mut Parser<'_>, m: Option<Marker>) {
     m.complete(p, SyntaxKind::Variant);
 }
 
-/// `Type Refine`, with `Refine = "in" Range | "len" Range | "matching" TextLit`.
+/// `Type Refine`, with `Refine = "in" Range | "len" Range | "matching" StringLit`.
 fn refine_def(p: &mut Parser<'_>) {
     let m = p.start();
     types::type_(p);
@@ -298,7 +298,7 @@ fn refine_def(p: &mut Parser<'_>) {
         range(p);
     } else if p.at_word("matching") {
         p.bump();
-        exprs::expect_text(p);
+        exprs::plain_string(p, "a `matching` pattern");
     } else {
         p.error("expected `in`, `len` or `matching`");
     }
@@ -433,6 +433,7 @@ fn fn_decl(p: &mut Parser<'_>, m: Marker) {
             if p.eat_p(Punct::Arrow) {
                 types::type_(p);
             }
+            let mut deprecated = false;
             loop {
                 let c = p.start();
                 if p.at_kw(Keyword::Requires) || p.at_kw(Keyword::Ensures) {
@@ -440,6 +441,26 @@ fn fn_decl(p: &mut Parser<'_>, m: Marker) {
                     exprs::expr(p);
                 } else if p.at_kw(Keyword::Noalloc) {
                     p.bump();
+                } else if p.at_kw(Keyword::Deprecated) {
+                    // One replacement per function, so E0170's fix has one
+                    // target (P-28).
+                    if deprecated {
+                        let i = p.cur.current_index();
+                        p.report(Diagnostic::error(
+                            "E0050",
+                            p.span_at(i),
+                            "a function has at most one `deprecated use` clause",
+                        ));
+                    }
+                    deprecated = true;
+                    // `use` is a keyword only here (section 5).
+                    p.bump();
+                    if p.at_word("use") {
+                        p.bump();
+                        fn_path(p);
+                    } else {
+                        p.error("expected `use` and the replacement, as in `deprecated use f`");
+                    }
                 } else {
                     c.abandon(p);
                     break;
@@ -453,6 +474,27 @@ fn fn_decl(p: &mut Parser<'_>, m: Marker) {
         stmts::block_rest(p, b);
     }
     m.complete(p, SyntaxKind::FnDecl);
+}
+
+/// `FnPath = [ lower "." ] [ Upper "." ] lower`: `f`, `m.f`, `T.f` or
+/// `m.T.f`.
+fn fn_path(p: &mut Parser<'_>) {
+    let m = p.start();
+    if p.at(TokenKind::Lower) {
+        p.bump();
+        if p.eat_p(Punct::Dot) {
+            if p.at(TokenKind::Upper) {
+                p.bump();
+                p.expect_p(Punct::Dot);
+            }
+            p.expect(TokenKind::Lower, "a function name");
+        }
+    } else {
+        p.expect(TokenKind::Upper, "the replacement function's name");
+        p.expect_p(Punct::Dot);
+        p.expect(TokenKind::Lower, "a method name");
+    }
+    m.complete(p, SyntaxKind::FnPath);
 }
 
 /// The end of a `fn` header: bumps the body's `{` and returns the started
@@ -564,18 +606,18 @@ fn foreign_decl(p: &mut Parser<'_>, m: Marker) {
         p.expect(TokenKind::Upper, "a type name");
     }
     p.expect_p(Punct::Eq);
-    exprs::plain_text(p, "a foreign symbol");
+    exprs::plain_string(p, "a foreign symbol");
     m.complete(p, SyntaxKind::ForeignDecl);
 }
 
-/// `TestDecl = [ "integration" ] "test" ( lower | TextLit ) Block`.
+/// `TestDecl = [ "integration" ] "test" ( lower | StringLit ) Block`.
 fn test_decl(p: &mut Parser<'_>, m: Marker) {
     p.eat_kw(Keyword::Integration);
     p.expect_kw(Keyword::Test);
     if p.at(TokenKind::Lower) {
         p.bump();
     } else {
-        exprs::plain_text(p, "a test name");
+        exprs::plain_string(p, "a test name");
     }
     test_body(p);
     m.complete(p, SyntaxKind::TestDecl);
@@ -588,10 +630,10 @@ fn test_body(p: &mut Parser<'_>) {
     p.in_test = p.in_test.saturating_sub(1);
 }
 
-/// `BenchDecl = "bench" TextLit "budget" "(" Budget { "," Budget } ")" Block`.
+/// `BenchDecl = "bench" StringLit "budget" "(" Budget { "," Budget } ")" Block`.
 fn bench_decl(p: &mut Parser<'_>, m: Marker) {
     p.bump();
-    exprs::plain_text(p, "a bench name");
+    exprs::plain_string(p, "a bench name");
     p.expect_kw(Keyword::Budget);
     p.delimited(
         Punct::LParen,

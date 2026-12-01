@@ -6,6 +6,6 @@
 
 module hello_world
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   io.console.print("hello world")
 }

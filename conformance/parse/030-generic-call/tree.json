@@ -13,7 +13,7 @@
       ["Param",
         "lower text",
         "punct :",
-        ["PathType", "upper Text"]
+        ["PathType", "upper String"]
       ],
       "punct )"
     ],
@@ -106,7 +106,7 @@
               "punct (",
               ["PathType", "upper Int"],
               "punct ,",
-              ["PathType", "upper Text"],
+              ["PathType", "upper String"],
               "punct )"
             ],
             "punct ,",

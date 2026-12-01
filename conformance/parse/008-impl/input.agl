@@ -19,8 +19,8 @@ impl Ord for Version {
 }
 
 impl<T: Show + Ord> Show for Pair<T> {
-  fn show(self) -> Text {
-    "({self.left}, {self.right})"
+  fn show(self) -> String {
+    f"({self.left}, {self.right})"
   }
 }
 

@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "\n  requires y // r\n  noalloc\n{ 1 }\n\nfn b()\n  requires y\n  noalloc // n\n{ 1 }\n\nfn c()\n  // about requires\n  requires x\n  noalloc\n{}\n\nfn d()\n  // blank above\n  requires x\n  noalloc\n// before body\n{",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 19
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 7,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 7,
+        "line": 3
+      }
+    }
+  }
+]

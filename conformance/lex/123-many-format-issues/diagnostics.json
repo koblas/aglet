@@ -49,7 +49,7 @@
             }
           }
         ],
-        "title": "replace tabs (two spaces in code and comments, `\\t` in text)"
+        "title": "replace tabs (two spaces in code and comments, `\\t` in strings)"
       }
     ],
     "message": "tab in source (3 occurrences)",
@@ -118,7 +118,7 @@
             }
           }
         ],
-        "title": "remove carriage returns before LF (in text, write `\\r`)"
+        "title": "remove carriage returns before LF (in a string, write `\\r`)"
       }
     ],
     "message": "carriage return in source (3 occurrences)",

@@ -1,1 +1,10 @@
-type Sku = Text matching "[A-Z]-[0-9]{3}"
+fn copy_file(files: Fs; from: String, to: String) -> Result<(), fs.Error | Cancelled> {
+  let source = files.open(from)?
+  let target = files.create(to)?
+  var chunk = Bytes.empty()
+  while let Some(_) = source.read_into(files, mut chunk, max: 65536)? {
+    target.write(files, chunk)?            // lends chunk: no copy
+  }
+  source.close(files)?
+  target.close(files)
+}

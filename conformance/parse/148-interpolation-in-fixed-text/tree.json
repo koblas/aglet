@@ -13,30 +13,30 @@
     "punct ->",
     ["PathType", "upper Int"],
     "punct =",
-    ["TextLit",
-      "text_start \"",
-      "text_part clock_",
+    ["StringLit",
+      "fstring_start f\"",
+      "string_part clock_",
       ["Interp",
         "interp_open {",
         ["NameExpr", "lower x"],
         "interp_close }"
       ],
-      "text_end \""
+      "string_end \""
     ]
   ],
   "newline \n",
   "newline \n",
   ["TestDecl",
     "keyword test",
-    ["TextLit",
-      "text_start \"",
-      "text_part adds ",
+    ["StringLit",
+      "fstring_start f\"",
+      "string_part adds ",
       ["Interp",
         "interp_open {",
         ["NameExpr", "lower n"],
         "interp_close }"
       ],
-      "text_end \""
+      "string_end \""
     ],
     ["Block", "punct {", "punct }"]
   ],
@@ -44,25 +44,116 @@
   "newline \n",
   ["BenchDecl",
     "keyword bench",
-    ["TextLit",
-      "text_start \"",
-      "text_part sum ",
+    ["StringLit",
+      "fstring_start f\"",
+      "string_part sum ",
       ["Interp",
         "interp_open {",
         ["NameExpr", "lower n"],
         "interp_close }"
       ],
-      "text_end \""
+      "string_end \""
     ],
     "keyword budget",
     "punct (",
     ["Budget",
       "lower time",
       "punct :",
-      ["Literal", "duration 1ms"]
+      ["CallExpr",
+        ["FieldExpr",
+          ["NameExpr", "lower time"],
+          "punct .",
+          "lower ms"
+        ],
+        ["ArgList",
+          "punct (",
+          ["Arg",
+            ["Literal", "int 1"]
+          ],
+          "punct )"
+        ]
+      ]
     ],
     "punct )",
     ["Block", "punct {", "punct }"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Code",
+    "punct =",
+    ["RefineDef",
+      ["PathType", "upper String"],
+      "lower matching",
+      ["StringLit",
+        "fstring_start f\"",
+        "string_part [A-Z]",
+        ["Interp",
+          "interp_open {",
+          ["NameExpr", "lower n"],
+          "interp_close }"
+        ],
+        "string_end \""
+      ]
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower kind",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower s",
+        "punct :",
+        ["PathType", "upper String"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["MatchExpr",
+          "keyword match",
+          ["NameExpr", "lower s"],
+          "punct {",
+          "newline \n",
+          ["MatchArm",
+            ["LiteralPat",
+              ["StringLit",
+                "fstring_start f\"",
+                "string_part a",
+                ["Interp",
+                  "interp_open {",
+                  ["NameExpr", "lower s"],
+                  "interp_close }"
+                ],
+                "string_end \""
+              ]
+            ],
+            "punct =>",
+            ["Literal", "int 1"],
+            "punct ,"
+          ],
+          "newline \n",
+          ["MatchArm",
+            ["WildcardPat", "wildcard _"],
+            "punct =>",
+            ["Literal", "int 2"],
+            "punct ,"
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
   ],
   "newline \n"
 ]

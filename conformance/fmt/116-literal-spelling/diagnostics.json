@@ -7,7 +7,7 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "FF\n\nlet b: Float = 1.5e3\n\nlet c: Float = 2.0e-3\n\nlet d: Int = 0x1E + 1\n\nlet e: Int = 1_000\n\nlet f: Int = 0b1010\n\nlet g: Float = 1.5e3\n\nlet h: Float = 2.0e-3\n\nlet i: Text = \"\\u{41}\\u{FF}\\u{E9}\\\\u{0}\"\n\nlet j: Int = 0x00FF\n\nlet k: Float = 1.50\n\nlet l: Float = 0.0e0\n",
+            "replace": "FF\n\nlet b: Float = 1.5e3\n\nlet c: Float = 2.0e-3\n\nlet d: Int = 0x1E + 1\n\nlet e: Int = 1_000\n\nlet f: Int = 0b1010\n\nlet g: Float = 1.5e3\n\nlet h: Float = 2.0e-3\n\nlet i: String = f\"\\u{41}\\u{FF}\\u{E9}\\\\u{0}\"\n\nlet j: Int = 0x00FF\n\nlet k: Float = 1.50\n\nlet l: Float = 0.0e0\n",
             "span": {
               "end": {
                 "col": 21,

@@ -1,0 +1,41 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower x",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["GuardStmt",
+        "keyword guard",
+        ["BindPat", "lower x"],
+        ["GuardElse"],
+        ["Block"]
+      ],
+      ["Error", "punct >", "int 0", "keyword else", "punct {", "newline \n", "keyword return", "int 0", "newline \n", "punct }"],
+      "newline \n",
+      ["ExprStmt",
+        ["NameExpr", "lower x"]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

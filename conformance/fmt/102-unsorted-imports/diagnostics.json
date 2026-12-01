@@ -7,7 +7,7 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "td.list\nimport std.text\nimport shop.inventory\nimport shop.orders",
+            "replace": "td.list\nimport std.string\nimport shop.inventory\nimport shop.orders",
             "span": {
               "end": {
                 "col": 16,

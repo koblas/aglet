@@ -2,7 +2,7 @@
 module docs // after module
 
 // before import
-import std.text
+import std.string
 
 /// A shape.
 /// Two doc lines.
@@ -28,7 +28,7 @@ impl Money {
 
 pub interface Show {
   /// Renders the value.
-  fn show(self) -> Text
+  fn show(self) -> String
 }
 
 fn f(

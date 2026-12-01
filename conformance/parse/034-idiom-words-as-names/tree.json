@@ -19,7 +19,7 @@
       ["Param",
         "lower from",
         "punct :",
-        ["PathType", "upper Text"]
+        ["PathType", "upper String"]
       ],
       "punct ,",
       ["Param",

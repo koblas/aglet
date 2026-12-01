@@ -19,6 +19,8 @@ struct Printer {
     newline_indent: usize,
     space: bool,
     suffix: Vec<String>,
+    /// The indent of the line holding the open block's opening delimiter.
+    block_base: usize,
 }
 
 impl Printer {
@@ -72,6 +74,30 @@ impl Printer {
         }
     }
 
+    /// A run of block content (F-24).
+    fn block(&mut self, b: &super::BlockPart) {
+        self.materialize();
+        if b.first {
+            let line = self.out.rsplit('\n').next().unwrap_or_default();
+            self.block_base = line.len() - line.trim_start_matches(' ').len();
+        }
+        self.out.push_str(&b.head);
+        self.col += b.head.chars().count();
+        let at = self.block_base + 4;
+        for line in &b.lines {
+            self.out.push('\n');
+            self.col = 0;
+            match line {
+                super::BlockLine::Blank => {}
+                super::BlockLine::Content { rel, text } => {
+                    self.push_indent(at + rel);
+                    self.out.push_str(text);
+                    self.col = at + rel + text.chars().count();
+                }
+            }
+        }
+    }
+
     fn text(&mut self, s: &str) {
         self.materialize();
         self.out.push_str(s);
@@ -89,10 +115,12 @@ pub(crate) fn print(docs: &[Doc], sizes: &Sizes) -> String {
         newline_indent: 0,
         space: false,
         suffix: Vec::new(),
+        block_base: 0,
     };
     for (k, d) in docs.iter().enumerate() {
         match d {
             Doc::Text(s) => p.text(s),
+            Doc::Block(b) => p.block(b),
             Doc::Space => {
                 if p.newlines == 0 {
                     p.space = true;

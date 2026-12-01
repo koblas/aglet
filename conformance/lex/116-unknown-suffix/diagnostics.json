@@ -1,11 +1,11 @@
 [
   {
-    "code": "E0006",
-    "docs": "agl explain E0006",
+    "code": "E0003",
+    "docs": "agl explain E0003",
     "fixes": [],
-    "message": "unknown suffix `kg` on a number literal: duration units are `ns`, `us`, `ms`, `s`, `min` and `h`",
+    "message": "`5kg`: a number literal cannot be followed directly by a letter",
     "related": [],
-    "rule": "unknown-literal-suffix",
+    "rule": "letter-after-number",
     "severity": "error",
     "span": {
       "end": {
@@ -20,12 +20,12 @@
     }
   },
   {
-    "code": "E0006",
-    "docs": "agl explain E0006",
+    "code": "E0003",
+    "docs": "agl explain E0003",
     "fixes": [],
-    "message": "unknown suffix `ms` on a number literal: Float literals take no suffix",
+    "message": "`1.5ms`: a number literal cannot be followed directly by a letter",
     "related": [],
-    "rule": "unknown-literal-suffix",
+    "rule": "letter-after-number",
     "severity": "error",
     "span": {
       "end": {
@@ -40,12 +40,12 @@
     }
   },
   {
-    "code": "E0006",
-    "docs": "agl explain E0006",
+    "code": "E0003",
+    "docs": "agl explain E0003",
     "fixes": [],
-    "message": "unknown suffix `z` on a number literal: only decimal Int literals take a duration unit, and hex and binary take no other suffix",
+    "message": "`0xFFz`: a number literal cannot be followed directly by a letter",
     "related": [],
-    "rule": "unknown-literal-suffix",
+    "rule": "letter-after-number",
     "severity": "error",
     "span": {
       "end": {

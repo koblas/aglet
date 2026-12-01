@@ -13,6 +13,6 @@ integration test reads_the_clock {
   expect io.now() > Instant.zero
 }
 
-bench "sorting a thousand items" budget(time: 2ms, allocs: 1, bytes: 1024, copied: 0) {
+bench "sorting a thousand items" budget(time: time.ms(2), allocs: 1, bytes: 1024, copied: 0) {
   sort(items)
 }

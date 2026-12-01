@@ -13,7 +13,7 @@ what aglet builds today.
 | `agl explain <code>` | Prints the rule, an example and the fix for one diagnostic | Built |
 | `agl lex <file>` | Prints the token stream of one file. A bootstrap aid, not in the specification | Built |
 | `agl fix [--review]` | Applies every `safe` fix; with `--review`, also every `review` fix | Not yet |
-| `agl fmt` | Rewrites files into canonical form | Not yet |
+| `agl fmt` | Rewrites files into canonical form | Built |
 | `agl test [filter]` | Runs the tests whose cache key changed | Not yet |
 | `agl run [-- args]` | Runs `main` in the interpreter with the real `Io` | Not yet |
 | `agl build [--release]` | Compiles through the Rust backend | Phase 2 |
@@ -46,17 +46,17 @@ Text output, from `agl check` on a file with two mistakes:
 ```text
 demo.agl:5:9-5:11: error[E0022] there is no `+=`; write `x = x + y` (foreign-compound-assignment)
   docs: agl explain E0022
-demo.agl:6:13-6:16: error[E0005] a Float literal needs digits on both sides of the dot (malformed-number)
+demo.agl:6:13-6:16: error[E0019] a Float literal needs digits on both sides of the dot (malformed-number)
   fix (safe): write `1.0e9`
     6:13-6:16 -> "1.0e9"
-  docs: agl explain E0005
+  docs: agl explain E0019
 ```
 
 The same second diagnostic with `--json`, pretty-printed here:
 
 ```json
 {
-  "code": "E0005",
+  "code": "E0019",
   "severity": "error",
   "rule": "malformed-number",
   "message": "a Float literal needs digits on both sides of the dot",
@@ -82,7 +82,7 @@ The same second diagnostic with `--json`, pretty-printed here:
       ]
     }
   ],
-  "docs": "agl explain E0005"
+  "docs": "agl explain E0019"
 }
 ```
 
@@ -101,12 +101,17 @@ Codes, their ranges and `agl explain`: [Diagnostics](diagnostics.md).
 cooked value when it differs from the text.
 
 ```text
-$ agl lex wait.agl
+$ agl lex total.agl
     1:1 keyword      "let"
-    1:5 lower        "wait"
-   1:10 punct        "="
-   1:12 duration     "800ms"  = "800"
-   1:17 newline      "\n"
+    1:5 lower        "s"
+    1:7 punct        "="
+    1:9 fstring_start "f\""
+   1:11 string_part  "n: "
+   1:14 interp_open  "{"
+   1:15 lower        "n"
+   1:16 interp_close "}"
+   1:17 string_end   "\""
+   1:18 newline      "\n"
     2:1 eof          ""
 ```
 

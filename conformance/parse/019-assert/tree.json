@@ -33,7 +33,7 @@
           ["ArgList", "punct (", "punct )"]
         ],
         "punct ,",
-        ["TextLit", "text_start \"", "text_part id was validated by the caller", "text_end \""]
+        ["StringLit", "string_start \"", "string_part id was validated by the caller", "string_end \""]
       ],
       "newline \n",
       ["AssertStmt",
@@ -52,15 +52,15 @@
           ]
         ],
         "punct ,",
-        ["TextLit",
-          "text_start \"",
-          "text_part count is ",
+        ["StringLit",
+          "fstring_start f\"",
+          "string_part count is ",
           ["Interp",
             "interp_open {",
             ["NameExpr", "lower count"],
             "interp_close }"
           ],
-          "text_end \""
+          "string_end \""
         ]
       ],
       "newline \n",
@@ -109,7 +109,7 @@
                 "keyword assert",
                 ["Literal", "keyword false"],
                 "punct ,",
-                ["TextLit", "text_start \"", "text_part id was validated by the caller", "text_end \""]
+                ["StringLit", "string_start \"", "string_part id was validated by the caller", "string_end \""]
               ],
               "punct }"
             ],

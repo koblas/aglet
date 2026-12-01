@@ -9,41 +9,44 @@
 
 module maps
 
-import std.text
+import std.string
 
-fn render(m: Map<Text, Int>) -> Text {
+fn render(m: Map<String, Int>) -> String {
   let parts = m.entries()
-    .map(fn((k, v)) { "{k}:{v}" })
-  let inner = text.join(parts, separator: " ")
-  "map[{inner}]"
+    .map(fn((k, v)) { f"{k}:{v}" })
+  let inner = string.join(parts, separator: " ")
+  f"map[{inner}]"
 }
 
 test render {
   expect render(Map.from([("b", 2), ("a", 1)])) == "map[a:1 b:2]"
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
 
-  var m: Map<Text, Int> = Map.from([])
+  var m: Map<String, Int> = Map.from([])
   m.insert("k1", 7)
   m.insert("k2", 13)
-  console.print("map: {render(m)}")?
+  console.print(f"map: {render(m)}")?
 
-  console.print("v1: {m.get("k1").or(0)}")?
-  console.print("v3: {m.get("k3").or(0)}")?
-  console.print("len: {m.len()}")?
+  let v1 = m.get("k1").or(0)
+  console.print(f"v1: {v1}")?
+  let v3 = m.get("k3").or(0)
+  console.print(f"v3: {v3}")?
+  console.print(f"len: {m.len()}")?
 
   let _ = m.remove("k2")
-  console.print("map: {render(m)}")?
+  console.print(f"map: {render(m)}")?
 
   m = Map.from([])
-  console.print("map: {render(m)}")?
+  console.print(f"map: {render(m)}")?
 
-  console.print("prs: {m.has("k2")}")?
+  let prs = m.has("k2")
+  console.print(f"prs: {prs}")?
 
   let n = Map.from([("foo", 1), ("bar", 2)])
-  console.print("map: {render(n)}")?
+  console.print(f"map: {render(n)}")?
 
   let n2 = Map.from([("bar", 2), ("foo", 1)])
   if n == n2 {

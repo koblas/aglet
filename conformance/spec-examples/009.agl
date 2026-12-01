@@ -1,10 +1,6 @@
-fn count_or_zero(io: Io, deps: Deps, sku: Sku) -> Result<Int, Cancelled> {
-  match inventory.count(io, deps.inventory, sku) {
-    Ok(n) => Ok(n),
-    Err(e is inventory.Error) => {
-      io.log.warn("count failed: {e}")
-      Ok(0)
-    },
-    Err(e is Cancelled) => Err(e),
+fn drain(io: Io, inbox: Receiver<Order>, ledger: mut Ledger) -> Result<(), Cancelled> {
+  while let Some(order) = inbox.recv(io)? {
+    ledger.record(order)
   }
+  Ok(())
 }

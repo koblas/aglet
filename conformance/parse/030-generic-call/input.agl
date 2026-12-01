@@ -1,8 +1,8 @@
 module generic
 
-fn f(text: Text) {
+fn f(text: String) {
   let order = json.decode<Order>(text)
   let items = parse<List<Item>>(text)
   let m = Map.empty<Key, Value>()
-  let t = convert<(Int, Text), fn(Int) -> Int>(x)
+  let t = convert<(Int, String), fn(Int) -> Int>(x)
 }

@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0042",
-    "docs": "agl explain E0042",
+    "code": "E0049",
+    "docs": "agl explain E0049",
     "fixes": [],
     "message": "there are no block comments; start each line with `//`",
     "related": [],

@@ -91,7 +91,7 @@
               "newline \n",
               ["MatchArm",
                 ["LiteralPat",
-                  ["TextLit", "text_start \"", "text_part x", "text_end \""]
+                  ["StringLit", "string_start \"", "string_part x", "string_end \""]
                 ],
                 "punct =>",
                 ["Literal", "int 3"],
@@ -232,7 +232,7 @@
                       ["ArgList",
                         "punct (",
                         ["Arg",
-                          ["TextLit", "text_start \"", "text_part empty", "text_end \""]
+                          ["StringLit", "string_start \"", "string_part empty", "string_end \""]
                         ],
                         "punct )"
                       ]

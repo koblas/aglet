@@ -77,7 +77,7 @@
       ["Field",
         "lower owner",
         "punct :",
-        ["PathType", "upper Text"]
+        ["PathType", "upper String"]
       ],
       "punct ,",
       "newline \n",

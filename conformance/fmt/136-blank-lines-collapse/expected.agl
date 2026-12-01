@@ -9,7 +9,7 @@ fn run(io: Io) -> Result<(), Cancelled> {
   // Report the sum.
 
   // Then stop.
-  io.print("{a + b}")?
+  io.print(f"{a + b}")?
 
   let c = fn(x) { x + 1 }
   c(a)

@@ -1,0 +1,5 @@
+module m
+
+let a: String = f"plain"
+let b: String = f"""
+    no placeholder"""

@@ -216,14 +216,14 @@
         "punct )"
       ],
       "punct ->",
-      ["PathType", "upper Text"],
+      ["PathType", "upper String"],
       ["Block",
         "punct {",
         "newline \n",
         ["ExprStmt",
-          ["TextLit",
-            "text_start \"",
-            "text_part (",
+          ["StringLit",
+            "fstring_start f\"",
+            "string_part (",
             ["Interp",
               "interp_open {",
               ["FieldExpr",
@@ -233,7 +233,7 @@
               ],
               "interp_close }"
             ],
-            "text_part , ",
+            "string_part , ",
             ["Interp",
               "interp_open {",
               ["FieldExpr",
@@ -243,8 +243,8 @@
               ],
               "interp_close }"
             ],
-            "text_part )",
-            "text_end \""
+            "string_part )",
+            "string_end \""
           ]
         ],
         "newline \n",

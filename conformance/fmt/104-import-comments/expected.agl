@@ -1,7 +1,7 @@
 module app
 
 // Header comment about the imports.
-import std.text
+import std.string
 // Leads alpha.
 import alpha.first
 import zeta.last // trailing on zeta

@@ -1,0 +1,5 @@
+module m
+
+test f"adds" {}
+
+type Code = String matching "[A-Z]{3}"

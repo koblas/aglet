@@ -10,17 +10,17 @@
 
 module constants
 
-let s: Text = "constant"
+let s: String = "constant"
 
 let n: Int = 500_000_000
 
 let d: Float = 3.0e20 / n.to_float()
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   console.print(s)?
   match d.trunc() {
-    Some(whole) => console.print("{whole}")?,
+    Some(whole) => console.print(f"{whole}")?,
     None => console.print("not finite")?,
   }
   Ok(())

@@ -34,16 +34,31 @@ for types and variants. Any other shape is an error. Comments are `//` and
 comments.
 
 Literals include integers of any size (`1_000`, `0xFF`), floats with digits on
-both sides of the dot (`1.0e9`), durations (`800ms`, `15min`) and one-line
-text with interpolation (`"total: {n}"`). A newline ends a statement unless
+both sides of the dot (`1.0e9`) and strings. There are no duration literals:
+a number followed directly by a letter is error E0003, and a duration is the
+library type `time.Duration`, built with `time.ms(800)` or `time.minutes(15)`.
+A newline ends a statement unless
 the line plainly continues: it ends in an operator or an opening bracket, or
 the next line starts with `.`, `|` or `else`.
+
+The string type is `String`, and there are four string forms:
+
+| Form | Meaning |
+| --- | --- |
+| `"total: {n}"` | A constant. Braces are ordinary characters; nothing is embedded |
+| `f"total: {n}"` | Embeds values. A placeholder is one simple expression on one line, with no string literal, brace or comment inside, and no format options |
+| `"""` ... `"""` | A multi-line block. The opening delimiter ends its line, and the closing `"""` follows the last character of the content, so the string visibly ends there (a closing delimiter on its own line is E0008). The indentation the content lines share is stripped. A `"` just before the closing delimiter is written `\"` |
+| `f"""` ... `"""` | A block that embeds values |
+
+`f` is the only prefix and it must touch the quote. There are no raw or byte
+strings. The escapes, in every form, are `\n \t \r \\ \" \{ \} \u{HEX}`.
 
 ## Types
 
 DOC-SPEC 4. Every value has one static type. There is no `null`, no `any` and
-no cast, and no implicit numeric conversion. `Int` has arbitrary precision,
-so arithmetic cannot overflow.
+no cast, and no implicit numeric conversion. `Int` is a 64-bit integer
+and overflow traps. The sized types `Int8` to `UInt64` and `Float32` are coming;
+aglet does not implement them yet.
 
 User types take four forms:
 
@@ -101,3 +116,9 @@ and generics (6), statements and expressions (7), errors and traps (9),
 values, memory and resources (10), structured concurrency (11) and the
 standard library (13). What 0.1 leaves out on purpose is listed in
 [Deliberate omissions](omissions.md).
+
+aglet parses `guard let` statements and the `deprecated use` clause, and
+checks what their syntax alone shows (E0111: a guard binds `Some(p)` or
+`Ok(p)`). The rules that need types wait for the checker: an `else` block that
+can fall through (E0112), a deprecated call (E0170), and the sized numeric
+types `Int8` to `UInt64` and `Float32` with overflow traps.

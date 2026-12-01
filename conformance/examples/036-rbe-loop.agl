@@ -7,7 +7,7 @@
 
 module loop_example
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   var count = 0
   console.print("Let's count until infinity!")?
@@ -17,7 +17,7 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
       console.print("three")?
       continue
     }
-    console.print("{count}")?
+    console.print(f"{count}")?
     if count == 5 {
       console.print("OK, that's enough")?
       break

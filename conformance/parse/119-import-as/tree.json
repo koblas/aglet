@@ -7,7 +7,7 @@
   "newline \n",
   ["ImportDecl",
     "keyword import",
-    ["ModPath", "lower std", "punct .", "lower text"]
+    ["ModPath", "lower std", "punct .", "lower string"]
   ],
   ["Error", "lower as", "lower t"],
   "newline \n"

@@ -9,7 +9,7 @@ pub type Pair<T> = {
 
 pub opaque type Account = {
   id: AccountId,
-  owner: Text,
+  owner: String,
   balance: Money,
 }
 

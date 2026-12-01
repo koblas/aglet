@@ -1,0 +1,1 @@
+type Percent = Int in 0..=100

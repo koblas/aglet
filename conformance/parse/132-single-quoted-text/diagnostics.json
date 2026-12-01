@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0007",
-    "docs": "agl explain E0007",
+    "code": "E0018",
+    "docs": "agl explain E0018",
     "fixes": [
       {
         "applicability": "review",
@@ -24,7 +24,7 @@
         "title": "write `\"a\"`"
       }
     ],
-    "message": "single quotes do not delimit text; text literals use `\"`",
+    "message": "single quotes do not delimit strings; string literals use `\"`",
     "related": [],
     "rule": "unexpected-character",
     "severity": "error",

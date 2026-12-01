@@ -2,6 +2,6 @@ module sums
 
 type Color = | Red | Green | Blue
 
-type Value = | Flag(value: Bool) | Word(value: Text)
+type Value = | Flag(value: Bool) | Word(value: String)
 
 type Mixed = | None | Some(value: Int)

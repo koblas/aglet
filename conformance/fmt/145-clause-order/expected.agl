@@ -1,0 +1,16 @@
+module m
+
+fn f(x: Int) -> Int
+  deprecated use g
+  requires x > 1
+  requires x < 9
+  ensures result > 0
+  noalloc
+{ x }
+
+fn h(x: Int) -> Int
+  // above: moves with the clause below it
+  requires x > 1
+  ensures result > 0 // trailing: moves with its clause
+  noalloc
+{ x }

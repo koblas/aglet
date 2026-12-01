@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0008",
-    "docs": "agl explain E0008",
+    "code": "E0017",
+    "docs": "agl explain E0017",
     "fixes": [],
     "message": "byte 9 is not valid UTF-8; source files are UTF-8",
     "related": [],

@@ -5,21 +5,21 @@
 //   method mutates the value (shearing the sheep changes its noise).
 // Adaptation: An interface declares signatures only; there are no default methods,
 //   so `talk` is written in the `impl`. Printing goes through a Console parameter.
-//   `new` is reserved, so the constructor is `named`; `&'static str` is `Text`.
+//   `new` is reserved, so the constructor is `named`; `&'static str` is `String`.
 
 module traits
 
 interface Animal {
-  fn named(name: Text) -> Self
+  fn named(name: String) -> Self
 
-  fn name(self) -> Text
+  fn name(self) -> String
 
-  fn noise(self) -> Text
+  fn noise(self) -> String
 
   fn talk(self, console: Console) -> Result<(), Cancelled>
 }
 
-type Sheep = { naked: Bool, name: Text }
+type Sheep = { naked: Bool, name: String }
 
 impl Sheep {
   fn is_naked(self) -> Bool {
@@ -28,24 +28,24 @@ impl Sheep {
 
   fn shear(mut self, console: Console) -> Result<(), Cancelled> {
     if self.is_naked() {
-      console.print("{self.name} is already naked...")
+      console.print(f"{self.name} is already naked...")
     } else {
       self.naked = true
-      console.print("{self.name} gets a haircut!")
+      console.print(f"{self.name} gets a haircut!")
     }
   }
 }
 
 impl Animal for Sheep {
-  fn named(name: Text) -> Sheep {
+  fn named(name: String) -> Sheep {
     Sheep(naked: false, name: name)
   }
 
-  fn name(self) -> Text {
+  fn name(self) -> String {
     self.name
   }
 
-  fn noise(self) -> Text {
+  fn noise(self) -> String {
     if self.is_naked() {
       "baaaaah?"
     } else {
@@ -54,7 +54,7 @@ impl Animal for Sheep {
   }
 
   fn talk(self, console: Console) -> Result<(), Cancelled> {
-    console.print("{self.name} pauses briefly... {self.noise()}")
+    console.print(f"{self.name} pauses briefly... {self.noise()}")
   }
 }
 
@@ -64,7 +64,7 @@ test "shearing changes the noise" {
   expect Sheep(naked: true, name: "Dolly").noise() == "baaaaah?"
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   var dolly = Sheep.named("Dolly")
   dolly.talk(console)?

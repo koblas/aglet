@@ -4,15 +4,15 @@
 //   thread (map), then join the threads and add their results (reduce).
 // Adaptation: Tasks are second-class and cannot be stored in a list (E0440), so the
 //   fan-out is `task.each`, which returns results in input order (DOC-SPEC 11). A
-//   long computation checks for cancellation with `io.checkpoint()`. Text literals
+//   long computation checks for cancellation with `io.checkpoint()`. String literals
 //   are one line, so the data is a list of lines. Digits come from `scalars()`.
 
 module mapreduce
 
+import std.string
 import std.task
-import std.text
 
-let lines: List<Text> = [
+let lines: List<String> = [
   "86967897737416471853297327050364959",
   "11861322575564723963297542624962850",
   "70856234701860851907960690014725639",
@@ -23,7 +23,7 @@ let lines: List<Text> = [
   "16278424637452589860345374828574668",
 ]
 
-fn digit_sum(segment: Text) -> Int {
+fn digit_sum(segment: String) -> Int {
   segment.scalars()
     .fold(0, fn(sum, c) { sum + c - 48 })
 }
@@ -33,17 +33,17 @@ test digit_sum {
   expect digit_sum("") == 0
 }
 
-fn work(io: Io, segment: Text) -> Result<Int, Cancelled> {
+fn work(io: Io, segment: String) -> Result<Int, Cancelled> {
   io.checkpoint()?
   Ok(digit_sum(segment))
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
-  let data = text.join(lines, separator: " ")
+  let data = string.join(lines, separator: " ")
   let segments = data.split(" ")
   for (i, segment) in segments.enumerate() {
-    console.print("data segment {i} is \"{segment}\"")?
+    console.print(f"data segment {i} is \"{segment}\"")?
   }
 
   let results = task.each(io, segments, fn(t, segment) { work(t, segment) }, limit: 8)
@@ -51,8 +51,8 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
   var final_result = 0
   for (i, outcome) in results.enumerate() {
     let partial = outcome?
-    console.print("processed segment {i}, result={partial}")?
+    console.print(f"processed segment {i}, result={partial}")?
     final_result = final_result + partial
   }
-  console.print("Final sum result: {final_result}")
+  console.print(f"Final sum result: {final_result}")
 }

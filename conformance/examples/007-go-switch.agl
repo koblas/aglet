@@ -16,9 +16,9 @@ type Weekday = | Monday | Tuesday | Wednesday | Thursday | Friday | Saturday | S
 type Value =
   | Flag(value: Bool)
   | Number(value: Int)
-  | Word(value: Text)
+  | Word(value: String)
 
-fn spell(i: Int) -> Text {
+fn spell(i: Int) -> String {
   match i {
     1 => "one",
     2 => "two",
@@ -32,7 +32,7 @@ test spell {
   expect spell(9) == "many"
 }
 
-fn day_kind(day: Weekday) -> Text {
+fn day_kind(day: Weekday) -> String {
   match day {
     Saturday => "It's the weekend",
     Sunday => "It's the weekend",
@@ -40,25 +40,25 @@ fn day_kind(day: Weekday) -> Text {
   }
 }
 
-fn part_of_day(hour: Int) -> Text {
+fn part_of_day(hour: Int) -> String {
   match hour {
     0..=11 => "It's before noon",
     _ => "It's after noon",
   }
 }
 
-fn what_am_i(value: Value) -> Text {
+fn what_am_i(value: Value) -> String {
   match value {
     Flag(_) => "I'm a bool",
     Number(_) => "I'm an int",
-    Word(w) => "Don't know type of {w}",
+    Word(w) => f"Don't know type of {w}",
   }
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let i = 2
-  console.print("Write {i} as {spell(i)}")?
+  console.print(f"Write {i} as {spell(i)}")?
   console.print(day_kind(Tuesday))?
   console.print(part_of_day(14))?
   console.print(what_am_i(Flag(true)))?

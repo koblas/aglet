@@ -1,0 +1,83 @@
+[
+  {
+    "code": "E0008",
+    "docs": "agl explain E0008",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 5,
+                "line": 3
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 7,
+                "line": 2
+              }
+            }
+          }
+        ],
+        "title": "join the closing `\"\"\"` onto the last line"
+      }
+    ],
+    "message": "a block's closing `\"\"\"` follows the last character of its content, on the same line; a line break before it would read as part of the string",
+    "related": [],
+    "rule": "block-closing-delimiter",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "E0008",
+    "docs": "agl explain E0008",
+    "fixes": [],
+    "message": "a block's closing `\"\"\"` follows the last character of its content, on the same line; a line break before it would read as part of the string",
+    "related": [],
+    "rule": "block-closing-delimiter",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0008",
+    "docs": "agl explain E0008",
+    "fixes": [],
+    "message": "a block's closing `\"\"\"` follows the last character of its content, on the same line; a line break before it would read as part of the string",
+    "related": [],
+    "rule": "block-closing-delimiter",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 8
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 8
+      }
+    }
+  }
+]

@@ -125,14 +125,14 @@ fn click() {
 ```rust title="AGL"
 type WebEvent =
   | PageLoad
-  | KeyPress(key: Text)
+  | KeyPress(key: String)
   | Click(x: Int, y: Int)
 
-fn inspect(event: WebEvent) -> Text {
+fn inspect(event: WebEvent) -> String {
   match event {
     PageLoad => "page loaded",
-    KeyPress(key) => "pressed '{key}'.",
-    Click(x, y) => "clicked at x={x}, y={y}.",
+    KeyPress(key) => f"pressed '{key}'.",
+    Click(x, y) => f"clicked at x={x}, y={y}.",
   }
 }
 
@@ -152,7 +152,7 @@ test inspect {
 - `match` must cover every variant (E0107), and an arm that can never match
   is an error (E0108). `agl refactor add-variant` adds a `todo` arm to every
   match on the type.
-- `==`, `text.debug`, JSON and test generators come for free for any type
+- `==`, `string.debug`, JSON and test generators come for free for any type
   that holds plain data. There is nothing to derive.
 - A type can refer to itself with no `Box`, and values are never references.
 

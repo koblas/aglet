@@ -1,0 +1,8 @@
+module m
+
+fn f(b: Int, n: Int, x: Int) {
+  let s = "a" + b
+  let t = "%d" % n
+  let u = format!("{}", x)
+  let v = f "{x}"
+}

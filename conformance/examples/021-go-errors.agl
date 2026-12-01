@@ -13,9 +13,9 @@ type ArgError =
   | CantWork(arg: Int)
 
 impl Show for ArgError {
-  fn show(self) -> Text {
+  fn show(self) -> String {
     match self {
-      CantWork(arg) => "can't work with {arg}",
+      CantWork(arg) => f"can't work with {arg}",
     }
   }
 }
@@ -53,12 +53,12 @@ test make_tea {
   expect make_tea(4) == Err(Making(NoPower))
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   for i in [7, 42] {
     match f(i) {
-      Ok(r) => console.print("f worked: {r}")?,
-      Err(e) => console.print("f failed: {e}")?,
+      Ok(r) => console.print(f"f worked: {r}")?,
+      Err(e) => console.print(f"f failed: {e}")?,
     }
   }
 

@@ -4,7 +4,8 @@
 //! the checker decides whether it is the block's value.
 
 use super::{LineEnd, Marker, Mode, Parser, comma_list, exprs, line_seq, patterns, types};
-use crate::diag::Diagnostic;
+use crate::diag::{Applicability, Diagnostic, Edit};
+use crate::span::Span;
 use crate::syntax_kind::SyntaxKind;
 use crate::token::{Keyword, Punct, TokenKind};
 
@@ -58,6 +59,7 @@ fn stmt(p: &mut Parser<'_>) {
             exprs::jump(p);
         }
         TokenKind::Keyword(Keyword::Assert) => assert_stmt(p),
+        TokenKind::Keyword(Keyword::Guard) => guard_stmt(p),
         TokenKind::Keyword(Keyword::Expect) => {
             outside_test(p);
             let m = p.start();
@@ -71,6 +73,122 @@ fn stmt(p: &mut Parser<'_>) {
         }
         _ => expr_stmt(p),
     }
+}
+
+/// `"guard" "let" Pattern "=" Expr "else" [ lower | "_" ] Block` (section
+/// 7). The parser checks what it can see: the pattern's head is `Some(p)`
+/// or `Ok(p)` (E0111), and the `else` names the error exactly when the head
+/// is `Ok` (P-25). Whether `p` itself can fail needs the checker.
+fn guard_stmt(p: &mut Parser<'_>) {
+    let m = p.start();
+    p.bump();
+    if !p.at_kw(Keyword::Let) {
+        // Swift's `guard condition else { … }`.
+        p.error("expected `let` (`guard let Some(x) = e else { … }`; test a condition with `if`)");
+    }
+    p.expect_kw(Keyword::Let);
+    let start = p.cur.current_index();
+    let head = match patterns::pattern(p) {
+        Some(_) => {
+            let end = p.last_tok.unwrap_or(start).max(start);
+            let head = guard_head(p, start, end);
+            if head.is_none() {
+                p.report(Diagnostic::error(
+                    "E0111",
+                    p.span_between(start, end),
+                    "`guard let` binds `Some(p)` or `Ok(p)`; a value with other cases uses \
+                     `match`",
+                ));
+            }
+            head
+        }
+        None => None,
+    };
+    p.expect_p(Punct::Eq);
+    exprs::expr(p);
+    let e = p.start();
+    let else_at = p.cur.current_index();
+    p.expect_kw(Keyword::Else);
+    let name = match p.current() {
+        TokenKind::Lower => Some(SyntaxKind::BindPat),
+        TokenKind::Wildcard => Some(SyntaxKind::WildcardPat),
+        _ => None,
+    };
+    let name_at = p.cur.current_index();
+    if let Some(kind) = name {
+        let n = p.start();
+        p.bump();
+        n.complete(p, kind);
+    }
+    e.complete(p, SyntaxKind::GuardElse);
+    match (head, name.is_some()) {
+        // No fix: discarding the error is a decision the writer makes.
+        (Some(GuardHead::Ok), false) => {
+            p.report(Diagnostic::error(
+                "E0050",
+                p.span_at(else_at),
+                "a `guard let Ok(…)` names the error after `else`: `else problem { … }`, or \
+                 `else _ { … }` to discard it",
+            ));
+        }
+        (Some(GuardHead::Some), true) => {
+            let from = p.span_at(else_at).end as usize;
+            let to = p.span_at(name_at).end as usize;
+            let d = Diagnostic::error(
+                "E0050",
+                p.span_at(name_at),
+                "a `guard let Some(…)` has no error to name; write `else { … }`",
+            )
+            // Review: the block may use the name, which removing it breaks.
+            .with_fix(
+                "remove the name",
+                Applicability::Review,
+                vec![Edit {
+                    span: Span::new(from, to),
+                    replace: String::new(),
+                }],
+            );
+            p.report(d);
+        }
+        _ => {}
+    }
+    block(p);
+    m.complete(p, SyntaxKind::GuardStmt);
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum GuardHead {
+    Some,
+    Ok,
+}
+
+/// The head of a guard pattern at raw tokens `start..=end`, when it is
+/// `Some(…)` or `Ok(…)`: an unqualified constructor with a sub-pattern. The
+/// sub-pattern's shape is the checker's, as for any constructor (P-9).
+fn guard_head(p: &Parser<'_>, start: usize, end: usize) -> Option<GuardHead> {
+    let sig: Vec<usize> = (start..=end)
+        .filter(|&i| {
+            !matches!(
+                p.cur.raw_kind(i),
+                TokenKind::Newline | TokenKind::Comment | TokenKind::DocComment
+            )
+        })
+        .collect();
+    let (&first, rest) = sig.split_first()?;
+    let head = match (p.cur.raw_kind(first), p.text_at(first)) {
+        (TokenKind::Upper, "Some") => GuardHead::Some,
+        (TokenKind::Upper, "Ok") => GuardHead::Ok,
+        _ => return None,
+    };
+    let (&close, inner) = rest.split_last()?;
+    let (&open, inner) = inner.split_first()?;
+    if p.cur.raw_kind(open) != TokenKind::Punct(Punct::LParen)
+        || p.cur.raw_kind(close) != TokenKind::Punct(Punct::RParen)
+        || inner.is_empty()
+    {
+        return None;
+    }
+    Some(head)
 }
 
 /// E0055 for an `expect` or `forall` at the current token outside the body
@@ -221,13 +339,13 @@ fn while_stmt(p: &mut Parser<'_>) {
     }
 }
 
-/// `"assert" Expr "," TextLit` (IMP-5).
+/// `"assert" Expr "," StringLit` (IMP-5).
 fn assert_stmt(p: &mut Parser<'_>) {
     let m = p.start();
     p.bump();
     exprs::expr(p);
     p.expect_p(Punct::Comma);
-    exprs::expect_text(p);
+    exprs::expect_string(p);
     m.complete(p, SyntaxKind::AssertStmt);
 }
 

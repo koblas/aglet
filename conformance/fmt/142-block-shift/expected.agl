@@ -1,0 +1,13 @@
+module m
+
+fn f() -> String {
+  let a = """
+      shallow
+        deeper"""
+  if true {
+    """
+        far"""
+  } else {
+    ""
+  }
+}

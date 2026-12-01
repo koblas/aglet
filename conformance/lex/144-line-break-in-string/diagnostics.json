@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0005",
+    "docs": "agl explain E0005",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "\"",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 1
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 22,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "close it at the end of the line"
+      }
+    ],
+    "message": "string literal is not closed on its line; a string over several lines is a `\"\"\"` block",
+    "related": [],
+    "rule": "line-break-in-string",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 1
+      }
+    }
+  }
+]

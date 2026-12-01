@@ -1,4 +1,4 @@
-import std.text
+import std.string
 
 fn f() -> Int {
   1

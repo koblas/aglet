@@ -18,16 +18,16 @@ type Color =
   | Cmy(c: Int, m: Int, y: Int)
   | Cmyk(c: Int, m: Int, y: Int, k: Int)
 
-fn describe(color: Color) -> Text {
+fn describe(color: Color) -> String {
   match color {
     Red => "The color is Red!",
     Blue => "The color is Blue!",
     Green => "The color is Green!",
-    Rgb(r, g, b) => "Red: {r}, green: {g}, and blue: {b}!",
-    Hsv(h, s, v) => "Hue: {h}, saturation: {s}, value: {v}!",
-    Hsl(h, s, l) => "Hue: {h}, saturation: {s}, lightness: {l}!",
-    Cmy(c, m, y) => "Cyan: {c}, magenta: {m}, yellow: {y}!",
-    Cmyk(c, m, y, k) => "Cyan: {c}, magenta: {m}, yellow: {y}, key (black): {k}!",
+    Rgb(r, g, b) => f"Red: {r}, green: {g}, and blue: {b}!",
+    Hsv(h, s, v) => f"Hue: {h}, saturation: {s}, value: {v}!",
+    Hsl(h, s, l) => f"Hue: {h}, saturation: {s}, lightness: {l}!",
+    Cmy(c, m, y) => f"Cyan: {c}, magenta: {m}, yellow: {y}!",
+    Cmyk(c, m, y, k) => f"Cyan: {c}, magenta: {m}, yellow: {y}, key (black): {k}!",
   }
 }
 
@@ -36,7 +36,7 @@ test describe {
   expect describe(Blue) == "The color is Blue!"
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let color = Rgb(r: 122, g: 17, b: 40)
   console.print("What color is it?")?

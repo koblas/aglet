@@ -31,7 +31,7 @@
   "newline \n",
   ["TestDecl",
     "keyword test",
-    ["TextLit", "text_start \"", "text_part handles the empty list", "text_end \""],
+    ["StringLit", "string_start \"", "string_part handles the empty list", "string_end \""],
     ["Block",
       "punct {",
       "newline \n",
@@ -106,13 +106,26 @@
   "newline \n",
   ["BenchDecl",
     "keyword bench",
-    ["TextLit", "text_start \"", "text_part sorting a thousand items", "text_end \""],
+    ["StringLit", "string_start \"", "string_part sorting a thousand items", "string_end \""],
     "keyword budget",
     "punct (",
     ["Budget",
       "lower time",
       "punct :",
-      ["Literal", "duration 2ms"]
+      ["CallExpr",
+        ["FieldExpr",
+          ["NameExpr", "lower time"],
+          "punct .",
+          "lower ms"
+        ],
+        ["ArgList",
+          "punct (",
+          ["Arg",
+            ["Literal", "int 2"]
+          ],
+          "punct )"
+        ]
+      ]
     ],
     "punct ,",
     ["Budget",

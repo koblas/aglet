@@ -134,11 +134,11 @@ module worker_pool
 import std.task
 
 fn work(io: Io, job: Int) -> Result<Int, Cancelled> {
-  io.clock.sleep(1s)?
+  io.clock.sleep(time.seconds(1))?
   Ok(job * 2)
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let jobs = [1, 2, 3, 4, 5]
   let results = task.each(
     io,
@@ -148,7 +148,7 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
   )
   for (job, outcome) in jobs.zip(results) {
     let doubled = outcome?
-    io.console.print("job {job} -> {doubled}")?
+    io.console.print(f"job {job} -> {doubled}")?
   }
   Ok(())
 }
@@ -265,13 +265,13 @@ match rx.recv_timeout(Duration::from_secs(1)) {
 <div class="compare-row compare-row--agl" markdown>
 
 ```rust title="AGL"
-fn slow(io: Io) -> Result<Text, Cancelled> {
-  io.clock.sleep(2s)?
+fn slow(io: Io) -> Result<String, Cancelled> {
+  io.clock.sleep(time.seconds(2))?
   Ok("result")
 }
 
-fn fetch(io: Io) -> Result<Text, Cancelled> {
-  match io.within(1s, fn(inner) { slow(inner) }) {
+fn fetch(io: Io) -> Result<String, Cancelled> {
+  match io.within(time.seconds(1), fn(inner) { slow(inner) }) {
     Finished(outcome) => outcome,
     TimedOut => Ok("timeout"),
   }

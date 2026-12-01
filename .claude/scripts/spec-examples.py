@@ -41,6 +41,10 @@ def skip_reason(block: str, section: str) -> str | None:
     first = lines[0]
     if section.startswith(LISTING_SECTIONS):
         return "signature listing (gap 4)"
+    if re.match(r"^error(\[E\d+\])?[: ]", first):
+        return "diagnostic output"
+    if first.startswith("// Every ") and section.startswith("4."):
+        return "signature listing (gap 4)"
     if re.search(r"^\s+(traps|reaches)\b", block, re.M):
         return "api.agli listing (gap 4)"
     if first.startswith("{") and '"' in block:

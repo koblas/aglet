@@ -1,14 +1,5 @@
-pub type Pair<T> = { left: T, right: T }
-
-impl<T: Show> Show for Pair<T> {
-  fn show(self) -> Text { "({self.left}, {self.right})" }
-}
-
-pub fn largest<T: Ord>(items: List<T>) -> Option<T> {
-  items.fold(None, fn(best, item) {
-    match best {
-      None => Some(item),
-      Some(b) => if item > b { Some(item) } else { Some(b) },
-    }
-  })
+pub fn lookup(io: Io, source: Pricing, sku: Sku) -> Result<Money, Error>
+  deprecated use price_of
+{
+  price_of(io, source, sku)
 }

@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0007",
-    "docs": "agl explain E0007",
+    "code": "E0018",
+    "docs": "agl explain E0018",
     "fixes": [],
     "message": "unexpected character `#`",
     "related": [],
@@ -20,8 +20,8 @@
     }
   },
   {
-    "code": "E0007",
-    "docs": "agl explain E0007",
+    "code": "E0018",
+    "docs": "agl explain E0018",
     "fixes": [],
     "message": "unexpected character `@`",
     "related": [],
@@ -40,8 +40,8 @@
     }
   },
   {
-    "code": "E0007",
-    "docs": "agl explain E0007",
+    "code": "E0018",
+    "docs": "agl explain E0018",
     "fixes": [],
     "message": "unexpected character `$`",
     "related": [],
@@ -60,16 +60,16 @@
     }
   },
   {
-    "code": "E0007",
-    "docs": "agl explain E0007",
+    "code": "E0042",
+    "docs": "agl explain E0042",
     "fixes": [],
-    "message": "unexpected character ```",
+    "message": "there are no backtick strings; embed values with an `f` literal, as in `f\"total: {n}\"`",
     "related": [],
-    "rule": "unexpected-character",
+    "rule": "foreign-interpolation",
     "severity": "error",
     "span": {
       "end": {
-        "col": 19,
+        "col": 21,
         "line": 1
       },
       "file": "input.agl",
@@ -80,28 +80,8 @@
     }
   },
   {
-    "code": "E0007",
-    "docs": "agl explain E0007",
-    "fixes": [],
-    "message": "unexpected character ```",
-    "related": [],
-    "rule": "unexpected-character",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 21,
-        "line": 1
-      },
-      "file": "input.agl",
-      "start": {
-        "col": 20,
-        "line": 1
-      }
-    }
-  },
-  {
-    "code": "E0007",
-    "docs": "agl explain E0007",
+    "code": "E0018",
+    "docs": "agl explain E0018",
     "fixes": [],
     "message": "unexpected character `~`",
     "related": [],
@@ -120,8 +100,8 @@
     }
   },
   {
-    "code": "E0007",
-    "docs": "agl explain E0007",
+    "code": "E0018",
+    "docs": "agl explain E0018",
     "fixes": [],
     "message": "unexpected character `^`",
     "related": [],

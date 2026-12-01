@@ -1,0 +1,5 @@
+let a = `hello ${name}`
+let b = "x \(y)"
+let c = f"cost ${price}"
+let d = `multi
+line ${x}`

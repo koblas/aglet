@@ -34,8 +34,8 @@ word_enum! {
         Assert = "assert", Todo = "todo", Test = "test", Integration = "integration",
         Expect = "expect", Forall = "forall", Bench = "bench", Budget = "budget",
         Requires = "requires", Ensures = "ensures", Noalloc = "noalloc", Law = "law",
-        Foreign = "foreign", True = "true", False = "false", SelfValue = "self",
-        SelfType = "Self",
+        Foreign = "foreign", Guard = "guard", Deprecated = "deprecated", True = "true",
+        False = "false", SelfValue = "self", SelfType = "Self",
     }
 }
 
@@ -51,27 +51,26 @@ word_enum! {
     }
 }
 
+/// Which of the four string literal forms (spec section 1) a literal is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum DurationUnit {
-    Ns,
-    Us,
-    Ms,
-    S,
-    Min,
-    H,
+pub enum StrForm {
+    /// `"…"`: a constant.
+    Plain,
+    /// `f"…"`: embeds values.
+    F,
+    /// `"""` … `"""`: a constant over several lines.
+    Block,
+    /// `f"""` … `"""`.
+    FBlock,
 }
 
-impl DurationUnit {
-    pub fn from_suffix(s: &str) -> Option<Self> {
-        Some(match s {
-            "ns" => Self::Ns,
-            "us" => Self::Us,
-            "ms" => Self::Ms,
-            "s" => Self::S,
-            "min" => Self::Min,
-            "h" => Self::H,
-            _ => return None,
-        })
+impl StrForm {
+    pub fn embeds(self) -> bool {
+        matches!(self, StrForm::F | StrForm::FBlock)
+    }
+
+    pub fn is_block(self) -> bool {
+        matches!(self, StrForm::Block | StrForm::FBlock)
     }
 }
 
@@ -86,17 +85,19 @@ pub enum TokenKind {
     Keyword(Keyword),
     Int,
     Float,
-    Duration(DurationUnit),
-    /// Opening `"` of a text literal.
-    TextStart,
-    /// A run of literal characters; [`Token::value`] holds it unescaped.
-    TextPart,
-    /// `{` opening an interpolation inside a text literal.
+    /// The opener of a string literal, with its prefix: `"`, `f"`, `"""`
+    /// or `f"""`.
+    StrStart(StrForm),
+    /// A run of literal characters; [`Token::value`] holds it unescaped
+    /// and, in a block, stripped of indentation. In a block its span covers
+    /// the raw line breaks and indentation too.
+    StrPart,
+    /// `{` opening a placeholder inside an `f` literal.
     InterpOpen,
-    /// `}` closing an interpolation.
+    /// `}` closing a placeholder.
     InterpClose,
-    /// Closing `"` of a text literal.
-    TextEnd,
+    /// The closing `"` or `"""` of a string literal.
+    StrEnd,
     Punct(Punct),
     /// Every LF. The parser decides which ones end a statement.
     Newline,
@@ -119,12 +120,14 @@ impl TokenKind {
             TokenKind::Keyword(_) => "keyword",
             TokenKind::Int => "int",
             TokenKind::Float => "float",
-            TokenKind::Duration(_) => "duration",
-            TokenKind::TextStart => "text_start",
-            TokenKind::TextPart => "text_part",
+            TokenKind::StrStart(StrForm::Plain) => "string_start",
+            TokenKind::StrStart(StrForm::F) => "fstring_start",
+            TokenKind::StrStart(StrForm::Block) => "block_start",
+            TokenKind::StrStart(StrForm::FBlock) => "fblock_start",
+            TokenKind::StrPart => "string_part",
             TokenKind::InterpOpen => "interp_open",
             TokenKind::InterpClose => "interp_close",
-            TokenKind::TextEnd => "text_end",
+            TokenKind::StrEnd => "string_end",
             TokenKind::Punct(_) => "punct",
             TokenKind::Newline => "newline",
             TokenKind::Comment => "comment",
@@ -140,7 +143,7 @@ pub struct Token {
     pub kind: TokenKind,
     pub span: Span,
     /// Cooked value where it differs from the source text: the unescaped
-    /// contents of a `TextPart`, or the digits of an `Int`, `Float` or
-    /// `Duration` with `_` removed (hex and binary keep their prefix).
+    /// contents of a `StrPart`, or the digits of an `Int` or `Float` with
+    /// `_` removed (hex and binary keep their prefix).
     pub value: Option<String>,
 }
