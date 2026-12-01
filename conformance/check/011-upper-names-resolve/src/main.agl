@@ -1,0 +1,61 @@
+module app
+
+type Money = { cents: Int, currency: Currency }
+
+type Currency = | Usd | Eur
+
+type Sku = new String
+
+type Ping = | Ping
+
+type Pair<T> = { left: T, right: T }
+
+interface Priced<T> {
+  fn price(self) -> T
+}
+
+impl Priced<Money> for Money {
+  fn price(self) -> Money { self }
+}
+
+impl<T: Ord> Pair<T> {
+  fn first(self) -> T {
+    self.left
+  }
+}
+
+fn largest<T: Ord + Show>(items: List<T>) -> Option<T> {
+  items.first()
+}
+
+fn make(cents: Int) -> Money {
+  Money(cents: cents, currency: Usd)
+}
+
+fn sku(text: String) -> Sku {
+  Sku(text)
+}
+
+fn pong() -> Ping { Ping }
+
+fn parsed(text: String) -> Option<Int> {
+  Int.parse(text)
+}
+
+fn order(a: Int, b: Int) -> Ordering {
+  Ord.cmp(a, b)
+}
+
+fn kind(m: Money) -> Int {
+  match m.currency {
+    Usd => 1,
+    Eur => 2,
+  }
+}
+
+fn wait(t: Timed<Int>) -> Result<Int, Cancelled> {
+  match t {
+    Finished(value) => Ok(value),
+    TimedOut => Err(Cancelled),
+  }
+}

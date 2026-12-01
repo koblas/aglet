@@ -1,0 +1,15 @@
+module app
+
+import app.money
+
+fn make() -> money.Money {
+  money.Money(cents: 5)
+}
+
+fn fine() -> money.Money {
+  money.Money.usd(5)
+}
+
+fn closed() -> money.State {
+  money.Closed
+}

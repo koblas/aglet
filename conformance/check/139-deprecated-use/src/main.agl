@@ -1,0 +1,31 @@
+module app
+
+import app.pricing
+
+fn sum(n: Int) -> Int { n }
+
+test sum {
+  expect total(1) == 1
+}
+
+fn total(n: Int) -> Int
+  deprecated use sum
+{
+  if n == 0 {
+    0
+  } else {
+    total(n - 1)
+  }
+}
+
+fn a() -> Int {
+  pricing.lookup("a") + total(2)
+}
+
+fn b() -> pricing.Money {
+  pricing.Money.dollars(5)
+}
+
+fn c() -> List<Int> {
+  [1].map(total)
+}

@@ -1,0 +1,22 @@
+module app
+
+type Option = { value: Int }
+
+type Answer = | None | Yes
+
+interface Show {
+  fn show(self) -> String
+}
+
+type Trap = { reason: String }
+
+fn none() -> Option<Int> { None }
+
+type Ordering = | Before | After
+
+fn first() -> Int {
+  match Before {
+    Before => 1,
+    After => 2,
+  }
+}

@@ -1,0 +1,102 @@
+[
+  {
+    "code": "E0196",
+    "docs": "agl explain E0196",
+    "fixes": [],
+    "message": "`Option` is a prelude name, which cannot be redefined; choose another name",
+    "related": [],
+    "rule": "duplicate-item",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 3
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "E0196",
+    "docs": "agl explain E0196",
+    "fixes": [],
+    "message": "`None` is a prelude name, which cannot be redefined; choose another name",
+    "related": [],
+    "rule": "duplicate-item",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0196",
+    "docs": "agl explain E0196",
+    "fixes": [],
+    "message": "`Show` is a prelude name, which cannot be redefined; choose another name",
+    "related": [],
+    "rule": "duplicate-item",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0196",
+    "docs": "agl explain E0196",
+    "fixes": [],
+    "message": "`Trap` is a prelude name, which cannot be redefined; choose another name",
+    "related": [],
+    "rule": "duplicate-item",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "E0196",
+    "docs": "agl explain E0196",
+    "fixes": [],
+    "message": "`Ordering` is a prelude name, which cannot be redefined; choose another name",
+    "related": [],
+    "rule": "duplicate-item",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 15
+      }
+    }
+  }
+]

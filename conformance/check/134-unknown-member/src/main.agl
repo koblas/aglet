@@ -1,0 +1,22 @@
+module app
+
+import std.json
+import std.time
+import app.quotes
+
+fn a() -> Int {
+  quotes.nope() + quotes.nope()
+}
+
+fn b(q: quotes.Nope) -> Int { 1 }
+
+fn c(v: json.Value) -> Int {
+  match v {
+    json.Pair(_) => 1,
+    _ => 0,
+  }
+}
+
+fn d() -> time.Duration {
+  time.nope(3)
+}

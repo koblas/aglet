@@ -1,0 +1,125 @@
+[
+  {
+    "code": "E0161",
+    "docs": "agl explain E0161",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "_",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 8
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 8
+              }
+            }
+          }
+        ],
+        "title": "replace with `_`"
+      }
+    ],
+    "message": "`c` is never used",
+    "related": [],
+    "rule": "unused-binding",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0161",
+    "docs": "agl explain E0161",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "high: _",
+            "span": {
+              "end": {
+                "col": 28,
+                "line": 9
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 24,
+                "line": 9
+              }
+            }
+          }
+        ],
+        "title": "replace with `high: _`"
+      }
+    ],
+    "message": "`high` is never used",
+    "related": [],
+    "rule": "unused-binding",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0161",
+    "docs": "agl explain E0161",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "_",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 15
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 15
+              }
+            }
+          }
+        ],
+        "title": "replace with `_`"
+      }
+    ],
+    "message": "`x` is never used",
+    "related": [],
+    "rule": "unused-binding",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 15
+      }
+    }
+  }
+]

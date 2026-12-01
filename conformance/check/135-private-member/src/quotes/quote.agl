@@ -1,0 +1,19 @@
+module app.quotes
+
+type Secret = | Hidden
+
+interface Ranked {
+  fn rank(self) -> Int
+}
+
+let limit: Int = 3
+
+fn helper() -> Int { limit }
+
+pub fn reveal(s: Secret) -> Int {
+  match s {
+    Hidden => helper(),
+  }
+}
+
+foreign resource type Conn = "conn"

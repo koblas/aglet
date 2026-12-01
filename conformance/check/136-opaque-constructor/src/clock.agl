@@ -1,0 +1,7 @@
+module app
+
+import std.time
+
+fn span() -> time.Duration {
+  time.Duration(5)
+}

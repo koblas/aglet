@@ -213,12 +213,24 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0163", "placeholder-in-plain-literal", false,
         "`{name}` in a plain string literal",
         "A plain literal is a constant, so `{name}` in one is two braces and a word. When `name` is a binding in scope, this is almost always a missing `f`.\n\nExample: `\"hello {name}\"`.\n\nFix: `f\"hello {name}\"` to embed the value, or `\"hello \\{name}\"` to keep the braces.";
+    "E0170", "deprecated-use", false,
+        "use of a deprecated function",
+        "A function retired with a `deprecated use` clause may not be used. The clause names its replacement, which has the same signature.\n\nExample: `pricing.lookup(io, source, sku)` where `lookup` declares `deprecated use price_of`.\n\nFix: `pricing.price_of(io, source, sku)` (safe). The inline test of the deprecated function may still use it.";
+    "E0171", "invalid-replacement", false,
+        "invalid replacement in a deprecated clause",
+        "The replacement a `deprecated use` clause names must be a function with the same parameters (names, labels, modes and types) and the same result type, visible wherever the deprecated function is, and not itself deprecated.\n\nExample: `pub fn lookup(sku: Sku) -> Money deprecated use price_of` where `price_of` is not `pub`.\n\nFix: mark the replacement `pub`, or name a replacement that matches.";
+    "E0196", "duplicate-item", true,
+        "item declared twice, or named after a prelude name",
+        "Within one module, two functions or constants, two types or interfaces, or two functions of one type's `impl` blocks cannot share a name, across all of its files. A type and a constructor share a name only when the constructor is the type's own: its record, or its variant of the same name, as in `type Ping = | Ping`. A prelude name (`Option`, `Some`, `Show`, …) cannot be redefined.\n\nExample: `fn total()` in `a.agl` and again in `b.agl` of the same module.\n\nFix: rename one of them.";
+    "E0197", "private-member", true,
+        "member of another module that is not exported",
+        "An item is private to its module unless marked `pub`. A `pub opaque type` exports its name but not its constructor or variants, so other modules can name the type and call its functions, but cannot build or match its values.\n\nExample: `quotes.helper()` where `helper` is declared without `pub` in `app.quotes`.\n\nFix: mark the item `pub` in its module, or use a function that module exports.";
     "E0198", "unknown-module", true,
         "import of a module that does not exist",
         "An import names a module of this package (the package name, then its directory under `src/`), a module of the standard library (`std.…`), or a module of a dependency listed in `agl.toml`.\n\nExample: `import app.qoutes` where the directory is `src/quotes/`.\n\nFix: correct the path, or add the module or the dependency.";
     "E0199", "unknown-name", true,
         "unknown name",
-        "A name in an expression must be a local, a parameter, an item of this module, or an imported module. A module is used through an import of it in the same file.\n\nExample: `string.join(xs, sep: \",\")` in a file with no `import std.string`.\n\nFix: correct the spelling, declare the name, or add the import.";
+        "A name must resolve: a lower-case name to a local, a parameter, an item of this module, or an imported module; an upper-case name to a type, variant or interface of this module, a type parameter, or a prelude name; `m.x` to an item that module `m` declares. A name from another module is written through that module, as `quotes.Priced`, and the module is imported in the same file.\n\nExample: `string.join(xs, separator: \",\")` in a file with no `import std.string`.\n\nFix: correct the spelling, declare the name, or add the import.";
     "E0999", "bad-manifest", true,
         "`agl.toml` cannot be read",
         "A package has an `agl.toml` with a `[package]` table whose `name` is a module name: `[a-z_][a-z0-9_]*`, not a reserved word.\n\nExample: an `agl.toml` with no `name`, or `name = \"my-service\"`.\n\nFix: `[package]` then `name = \"my_service\"`.";

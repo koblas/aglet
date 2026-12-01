@@ -1,0 +1,16 @@
+module app.shop
+
+pub fn price(r: Rate) -> Money {
+  match r {
+    Flat => Money(cents: fee),
+    Percent(value) => Money(cents: value),
+  }
+}
+
+pub fn total(m: Money) -> Int {
+  cents(m)
+}
+
+pub fn cheapest() -> Money {
+  price(Flat)
+}

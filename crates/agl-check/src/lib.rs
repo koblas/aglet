@@ -1,5 +1,5 @@
-//! Package checks for AGL: modules, imports and local names (spec sections
-//! 3 and 7, design note 006).
+//! Package checks for AGL: modules, imports, items, visibility, deprecation
+//! and local names (spec sections 3, 5 and 7; design notes 006 and 007).
 //!
 //! The crate does no I/O. [`check_package`] takes the manifest and the
 //! source files of one package in memory and returns each file's
@@ -7,11 +7,13 @@
 //! The names pass runs only when the manifest is valid and every file
 //! parses, so it never reports on a broken tree.
 
+mod deprecate;
 mod imports;
 mod items;
 mod manifest;
 mod modules;
 mod scope;
+mod std_lib;
 mod syntax;
 
 use agl_syntax::{Diagnostic, Parsed, SourceFile, diag, fmt, load_source, parse_file};
@@ -144,6 +146,12 @@ fn names(manifest: &manifest::Manifest, units: &mut [Unit]) {
     }
     let item_tables = items::build(&pkg, units, &mut extra);
     let mut file_imports = imports::resolve(manifest, &pkg, &item_tables, units, &mut extra);
+    let deps = deprecate::build(&pkg, units, &item_tables, &file_imports, &mut extra);
+    let cx = scope::Context {
+        pkg: &pkg,
+        tables: &item_tables,
+        deps: &deps,
+    };
     for (i, u) in units.iter().enumerate() {
         let (Some(ast), Some(module), Some(imps), Some(out)) = (
             u.ast(),
@@ -153,10 +161,7 @@ fn names(manifest: &manifest::Manifest, units: &mut [Unit]) {
         ) else {
             continue;
         };
-        let Some(table) = item_tables.get(module) else {
-            continue;
-        };
-        scope::check_file(&ast, i, table, &item_tables, imps, out);
+        scope::check_file(&ast, i, module, &cx, imps, out);
     }
     imports::finish(&pkg, units, &file_imports, &mut extra);
     for (u, d) in units.iter_mut().zip(extra) {

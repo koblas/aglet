@@ -1,0 +1,13 @@
+module app.rates
+
+fn rate(sku: String) -> Int { 1 }
+
+pub fn quote(sku: String) -> Int {
+  rate(sku)
+}
+
+type Table = { size: Int }
+
+impl Table {
+  pub fn size_of(sku: String) -> Int { 1 }
+}

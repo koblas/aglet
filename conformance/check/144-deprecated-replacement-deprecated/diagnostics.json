@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0171",
+    "docs": "agl explain E0171",
+    "fixes": [],
+    "message": "the replacement `lookup` is itself deprecated; name a function that is not",
+    "related": [],
+    "rule": "invalid-replacement",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0171",
+    "docs": "agl explain E0171",
+    "fixes": [],
+    "message": "the replacement `spin` is itself deprecated; name a function that is not",
+    "related": [],
+    "rule": "invalid-replacement",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 16
+      }
+    }
+  }
+]

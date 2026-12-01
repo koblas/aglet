@@ -1,0 +1,43 @@
+module app
+
+fn base(sku: String; count: Int) -> Int { count }
+
+fn named(code: String; count: Int) -> Int
+  deprecated use base
+{ 1 }
+
+fn labels(sku: String, count: Int) -> Int
+  deprecated use base
+{ 1 }
+
+fn typed(sku: String; count: Bool) -> Int
+  deprecated use base
+{ 1 }
+
+fn result(sku: String; count: Int) -> String
+  deprecated use base
+{ "" }
+
+fn fewer(sku: String) -> Int
+  deprecated use base
+{ 1 }
+
+fn grow(items: mut List<Int>) {}
+
+fn moded(items: List<Int>)
+  deprecated use grow
+{}
+
+fn pick<T: Ord>(items: List<T>) -> Option<T> {
+  items.first()
+}
+
+fn bound<T: Show>(items: List<T>) -> Option<T>
+  deprecated use pick
+{
+  items.first()
+}
+
+fn ghost(x: Ghost) -> Int
+  deprecated use base
+{ 1 }

@@ -1,0 +1,3 @@
+module app.stock
+
+pub type Level = | Empty | Full

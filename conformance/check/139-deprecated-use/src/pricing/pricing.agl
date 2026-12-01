@@ -1,0 +1,27 @@
+module app.pricing
+
+pub fn price_of(sku: String) -> Int { 1 }
+
+pub fn lookup(sku: String) -> Int
+  deprecated use price_of
+{
+  price_of(sku)
+}
+
+pub type Money = { cents: Int }
+
+impl Money {
+  pub fn usd(cents: Int) -> Money {
+    Money(cents: cents)
+  }
+
+  pub fn dollars(cents: Int) -> Money
+    deprecated use Money.usd
+  {
+    Money.usd(cents)
+  }
+}
+
+fn local() -> Int {
+  lookup("a")
+}

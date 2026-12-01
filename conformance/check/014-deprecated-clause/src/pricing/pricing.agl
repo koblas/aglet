@@ -1,0 +1,11 @@
+module app.pricing
+
+pub type Sku = new String
+
+pub fn price_of(io: Io, sku: Sku; currency: String) -> Result<Int, Cancelled> {
+  Ok(1)
+}
+
+pub fn first<A: Ord>(items: List<A>) -> Option<A> {
+  items.first()
+}

@@ -1,0 +1,19 @@
+module app.quotes
+
+pub type Quote =
+  | Priced(cents: Int)
+  | Pending
+
+pub type Line = { sku: String, cents: Int }
+
+pub interface Totaled {
+  fn total(self) -> Int
+}
+
+pub let max_lines: Int = 10
+
+pub fn quote(cents: Int) -> Quote {
+  Priced(cents)
+}
+
+pub foreign fn checksum(text: String) -> Int = "quote_checksum"

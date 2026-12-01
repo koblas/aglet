@@ -1,0 +1,21 @@
+module app
+
+import app.quotes
+
+fn a() -> Int {
+  quotes.helper() + quotes.limit
+}
+
+fn b(s: quotes.Secret) -> Int {
+  quotes.reveal(quotes.Hidden)
+}
+
+type Score = { value: Int }
+
+impl quotes.Ranked for Score {
+  fn rank(self) -> Int {
+    self.value
+  }
+}
+
+fn open(c: quotes.Conn) -> Int { 1 }

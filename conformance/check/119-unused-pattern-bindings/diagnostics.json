@@ -214,12 +214,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 18,
+        "col": 20,
         "line": 29
       },
       "file": "src/main.agl",
       "start": {
-        "col": 17,
+        "col": 19,
         "line": 29
       }
     }
@@ -235,12 +235,12 @@
             "replace": "k: _",
             "span": {
               "end": {
-                "col": 16,
+                "col": 18,
                 "line": 36
               },
               "file": "src/main.agl",
               "start": {
-                "col": 15,
+                "col": 17,
                 "line": 36
               }
             }
@@ -255,12 +255,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 16,
+        "col": 18,
         "line": 36
       },
       "file": "src/main.agl",
       "start": {
-        "col": 15,
+        "col": 17,
         "line": 36
       }
     }

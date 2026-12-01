@@ -1,0 +1,13 @@
+module app
+
+fn total() -> Int { 1 }
+
+type Shape = | Dot
+
+let limit: Int = 3
+
+type Mode = | Fast
+
+foreign resource type Handle = "handle"
+
+type Figure = | Circle

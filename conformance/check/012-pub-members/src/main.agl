@@ -1,0 +1,73 @@
+module app
+
+import std.c
+import std.fs
+import std.json
+import std.list
+import std.task
+import std.time
+import app.clock
+import app.quotes
+import billing.invoices
+
+fn first(q: quotes.Quote, line: quotes.Line) -> Int {
+  match q {
+    quotes.Priced(cents) => cents + line.cents + quotes.max_lines,
+    quotes.Pending => quotes.checksum("x"),
+  }
+}
+
+fn make() -> quotes.Quote {
+  quotes.quote(3)
+}
+
+fn make_line() -> quotes.Line {
+  quotes.Line(sku: "a", cents: 1)
+}
+
+type Basket = { count: Int }
+
+impl quotes.Totaled for Basket {
+  fn total(self) -> Int {
+    self.count
+  }
+}
+
+fn twice() -> Int {
+  quotes.checksum("a") + clock.quote()
+}
+
+fn start() -> clock.Stamp {
+  clock.Stamp.zero()
+}
+
+fn number(v: json.Value) -> Bool {
+  match v {
+    json.Number(_) => true,
+    json.Null => false,
+    _ => false,
+  }
+}
+
+fn wait() -> time.Duration {
+  time.ms(800)
+}
+
+fn drain(queue: task.Receiver<Int>, cell: task.Locked<Int>) -> Result<(), task.Closed> {
+  Err(task.Closed)
+}
+
+fn missing(e: fs.Error) -> Bool {
+  match e {
+    fs.NotFound(_) => true,
+    _ => false,
+  }
+}
+
+fn size(n: c.Size) -> Int {
+  list.anything(n)
+}
+
+fn billed() -> invoices.Invoice {
+  invoices.Anything(invoices.count())
+}

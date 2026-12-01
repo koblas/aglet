@@ -1,0 +1,31 @@
+module app
+
+import app.rates
+
+fn price(sku: String) -> Int { 1 }
+
+pub fn lookup(sku: String) -> Int
+  deprecated use price
+{
+  price(sku)
+}
+
+fn cost(sku: String) -> Int
+  deprecated use rates.rate
+{
+  rates.quote(sku)
+}
+
+fn size(sku: String) -> Int
+  deprecated use rates.Table.size_of
+{ 1 }
+
+type Local = { size: Int }
+
+impl Local {
+  pub fn make(sku: String) -> Int { 1 }
+}
+
+pub fn build(sku: String) -> Int
+  deprecated use Local.make
+{ 1 }

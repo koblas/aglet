@@ -1,0 +1,82 @@
+[
+  {
+    "code": "E0171",
+    "docs": "agl explain E0171",
+    "fixes": [],
+    "message": "`lookup` is `pub` but its replacement `price` is not, so some callers could not use the replacement; mark it `pub`",
+    "related": [],
+    "rule": "invalid-replacement",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0171",
+    "docs": "agl explain E0171",
+    "fixes": [],
+    "message": "the replacement `rates.rate` is private to its module; mark it `pub`",
+    "related": [],
+    "rule": "invalid-replacement",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0171",
+    "docs": "agl explain E0171",
+    "fixes": [],
+    "message": "the replacement `rates.Table.size_of` belongs to type `Table`, which is private to its module, so some callers could not use it; mark the type `pub`",
+    "related": [],
+    "rule": "invalid-replacement",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0171",
+    "docs": "agl explain E0171",
+    "fixes": [],
+    "message": "the replacement `Local.make` belongs to type `Local`, which is private to its module, so some callers could not use it; mark the type `pub`",
+    "related": [],
+    "rule": "invalid-replacement",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 30
+      }
+    }
+  }
+]

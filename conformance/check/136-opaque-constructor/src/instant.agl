@@ -1,0 +1,9 @@
+module app
+
+import std.time
+
+fn at(i: time.Instant) -> Int {
+  match i {
+    time.Instant(t) => t,
+  }
+}

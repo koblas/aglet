@@ -1,0 +1,21 @@
+module app
+
+fn price(sku: String) -> Int { 1 }
+
+fn lookup(sku: String) -> Int
+  deprecated use price
+{
+  price(sku)
+}
+
+fn fetch(sku: String) -> Int
+  deprecated use lookup
+{ 1 }
+
+fn spin(sku: String) -> Int
+  deprecated use spin
+{ 1 }
+
+fn g() -> Int {
+  fetch("a") + spin("b")
+}
