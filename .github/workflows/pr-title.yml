@@ -13,6 +13,8 @@ on:
 
 permissions:
   pull-requests: read
+  # wip: true reports the result as a commit status.
+  statuses: write
 
 jobs:
   title:
