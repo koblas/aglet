@@ -1,82 +1,107 @@
 {
   "001": {
-    "section": "5. Functions",
-    "line": 276,
-    "entry": "items"
+    "section": "1. Lexical structure",
+    "line": 80,
+    "entry": "stmts"
   },
   "002": {
     "section": "5. Functions",
-    "line": 310,
+    "line": 402,
     "entry": "items"
   },
   "003": {
-    "section": "6. Interfaces, generics and operators",
-    "line": 336,
+    "section": "5. Functions",
+    "line": 436,
     "entry": "items"
   },
   "004": {
-    "section": "6. Interfaces, generics and operators",
-    "line": 361,
+    "section": "5. Functions",
+    "line": 460,
     "entry": "items"
   },
   "005": {
-    "section": "7. Statements and expressions",
-    "line": 459,
-    "entry": "stmts"
+    "section": "6. Interfaces, generics and operators",
+    "line": 483,
+    "entry": "items"
   },
   "006": {
-    "section": "7. Statements and expressions",
-    "line": 489,
+    "section": "6. Interfaces, generics and operators",
+    "line": 508,
     "entry": "items"
   },
   "007": {
     "section": "7. Statements and expressions",
-    "line": 511,
-    "entry": "items"
+    "line": 608,
+    "entry": "stmts"
   },
   "008": {
-    "section": "8. Capabilities and purity",
-    "line": 588,
+    "section": "7. Statements and expressions",
+    "line": 638,
     "entry": "items"
   },
   "009": {
-    "section": "9. Errors and traps",
-    "line": 643,
+    "section": "7. Statements and expressions",
+    "line": 660,
     "entry": "items"
   },
   "010": {
-    "section": "9. Errors and traps",
-    "line": 682,
-    "entry": "items"
+    "section": "7. Statements and expressions",
+    "line": 673,
+    "entry": "stmts"
   },
   "011": {
-    "section": "10. Values, memory and resources",
-    "line": 734,
+    "section": "8. Capabilities and purity",
+    "line": 754,
     "entry": "items"
   },
   "012": {
-    "section": "10. Values, memory and resources",
-    "line": 766,
+    "section": "9. Errors and traps",
+    "line": 823,
     "entry": "items"
   },
   "013": {
-    "section": "12. Contracts, refinements and tests",
-    "line": 866,
+    "section": "9. Errors and traps",
+    "line": 838,
     "entry": "items"
   },
   "014": {
-    "section": "12. Contracts, refinements and tests",
-    "line": 867,
+    "section": "9. Errors and traps",
+    "line": 860,
     "entry": "items"
   },
   "015": {
-    "section": "12. Contracts, refinements and tests",
-    "line": 868,
+    "section": "9. Errors and traps",
+    "line": 922,
     "entry": "items"
   },
   "016": {
+    "section": "10. Values, memory and resources",
+    "line": 974,
+    "entry": "items"
+  },
+  "017": {
+    "section": "10. Values, memory and resources",
+    "line": 1006,
+    "entry": "items"
+  },
+  "018": {
     "section": "12. Contracts, refinements and tests",
-    "line": 869,
+    "line": 1106,
+    "entry": "items"
+  },
+  "019": {
+    "section": "12. Contracts, refinements and tests",
+    "line": 1107,
+    "entry": "items"
+  },
+  "020": {
+    "section": "12. Contracts, refinements and tests",
+    "line": 1108,
+    "entry": "items"
+  },
+  "021": {
+    "section": "12. Contracts, refinements and tests",
+    "line": 1109,
     "entry": "items"
   }
 }

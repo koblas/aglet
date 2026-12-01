@@ -3,7 +3,7 @@
     "code": "E0050",
     "docs": "agl explain E0050",
     "fixes": [],
-    "message": "expected a pattern (literal patterns are Int, Text and Bool; compare other numbers with a guard in the arm body), found `1.5`",
+    "message": "expected a pattern (literal patterns are Int, String and Bool; compare other numbers with a guard in the arm body), found `1.5`",
     "related": [],
     "rule": "unexpected-token",
     "severity": "error",

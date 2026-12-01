@@ -20,8 +20,8 @@ test vals {
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let (a, b) = vals()
-  console.print("{a}")?
-  console.print("{b}")?
+  console.print(f"{a}")?
+  console.print(f"{b}")?
   let (_, c) = vals()
-  console.print("{c}")
+  console.print(f"{c}")
 }

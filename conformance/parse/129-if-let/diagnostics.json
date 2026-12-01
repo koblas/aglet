@@ -3,7 +3,7 @@
     "code": "E0039",
     "docs": "agl explain E0039",
     "fixes": [],
-    "message": "there is no `if let`: use `match`",
+    "message": "there is no `if let`: use `guard let … else { … }`, or `match`",
     "related": [],
     "rule": "foreign-if-let",
     "severity": "error",

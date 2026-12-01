@@ -1,5 +1,15 @@
-foreign resource type Stream = "ZSTD_freeCStream"      // called to abandon one
+fn powers_of_two(limit: Positive) -> Seq<Int> {
+  Seq.unfold(1, fn(n) {
+    if n < limit { Some((n, n * 2)) } else { None }
+  })
+}
 
-foreign fn stream_new() -> Option<Stream> = "ZSTD_createCStream"
-foreign fn compress_bound(size: c.Size) -> c.Size = "ZSTD_compressBound"
-foreign fn compress_into(out: mut Bytes; input: Bytes, level: c.Int32) -> c.Int64 = "agl_zstd_compress"
+test powers_of_two {
+  expect powers_of_two(20).to_list() == [1, 2, 4, 8, 16]
+}
+
+pub fn low_stock(counts: Map<Sku, Natural>, threshold: Natural) -> Seq<Sku> {
+  counts.seq()
+    .filter(fn((_, count)) { count < threshold })
+    .map(fn((sku, _)) { sku })
+}

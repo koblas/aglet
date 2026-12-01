@@ -13,11 +13,11 @@ import std.string
 
 fn render(items: List<String>) -> String {
   let inner = string.join(items, separator: " ")
-  "[{inner}]"
+  f"[{inner}]"
 }
 
 fn render_ints(items: List<Int>) -> String {
-  render(items.map(fn(n) { "{n}" }))
+  render(items.map(fn(n) { f"{n}" }))
 }
 
 fn triangle(rows: Natural) -> List<List<Int>> {
@@ -40,37 +40,37 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
 
   var s: List<String> = []
-  console.print("uninit: {render(s)} {s.is_empty()}")?
+  console.print(f"uninit: {render(s)} {s.is_empty()}")?
 
   s.push("a")
   s.push("b")
   s.push("c")
-  console.print("set: {render(s)}")?
+  console.print(f"set: {render(s)}")?
   match s.get(2) {
-    Some(item) => console.print("get: {item}")?,
+    Some(item) => console.print(f"get: {item}")?,
     None => console.print("get: none")?,
   }
-  console.print("len: {s.len()}")?
+  console.print(f"len: {s.len()}")?
 
   s.push("d")
   s.append(["e", "f"])
-  console.print("apd: {render(s)}")?
+  console.print(f"apd: {render(s)}")?
 
   var copy = s
   copy.push("g")
-  console.print("cpy: {render(s)} vs {render(copy)}")?
+  console.print(f"cpy: {render(s)} vs {render(copy)}")?
 
-  console.print("sl1: {render(s.slice(from: 2, to: 5))}")?
-  console.print("sl2: {render(s.slice(from: 0, to: 5))}")?
-  console.print("sl3: {render(s.slice(from: 2, to: s.len()))}")?
+  console.print(f"sl1: {render(s.slice(from: 2, to: 5))}")?
+  console.print(f"sl2: {render(s.slice(from: 0, to: 5))}")?
+  console.print(f"sl3: {render(s.slice(from: 2, to: s.len()))}")?
 
   let t = ["g", "h", "i"]
-  console.print("dcl: {render(t)}")?
+  console.print(f"dcl: {render(t)}")?
   if t == ["g", "h", "i"] {
     console.print("t == t2")?
   }
 
   let grid = triangle(3)
   let rows = grid.map(fn(row) { render_ints(row) })
-  console.print("2d: {render(rows)}")
+  console.print(f"2d: {render(rows)}")
 }

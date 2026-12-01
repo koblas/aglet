@@ -1,11 +1,11 @@
 [
   {
-    "code": "E0006",
-    "docs": "agl explain E0006",
+    "code": "E0003",
+    "docs": "agl explain E0003",
     "fixes": [],
-    "message": "unknown suffix `ms` on a number literal: Float literals take no suffix",
+    "message": "`1e9ms`: a number literal cannot be followed directly by a letter",
     "related": [],
-    "rule": "unknown-literal-suffix",
+    "rule": "letter-after-number",
     "severity": "error",
     "span": {
       "end": {

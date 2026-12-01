@@ -1,1 +1,7 @@
-type Ratio = Float in 0.0..=1.0
+pub interface Retryable {
+  fn retry_after(self) -> Option<time.Duration>
+}
+
+fn delay(failure: inventory.Error | pricing.Error) -> Option<time.Duration> {
+  failure.retry_after()
+}

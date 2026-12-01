@@ -21,9 +21,9 @@ fn inspect(console: Console, event: WebEvent) -> Result<(), Cancelled> {
   match event {
     PageLoad => console.print("page loaded"),
     PageUnload => console.print("page unloaded"),
-    KeyPress(c) => console.print("pressed '{c}'."),
-    Paste(s) => console.print("pasted \"{s}\"."),
-    Click(x, y) => console.print("clicked at x={x}, y={y}."),
+    KeyPress(c) => console.print(f"pressed '{c}'."),
+    Paste(s) => console.print(f"pasted \"{s}\"."),
+    Click(x, y) => console.print(f"clicked at x={x}, y={y}."),
   }
 }
 

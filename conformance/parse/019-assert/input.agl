@@ -2,7 +2,7 @@ module checks
 
 fn f(id: Id) -> Account {
   assert id.valid(), "id was validated by the caller"
-  assert count > 0 && count < 10, "count is {count}"
+  assert count > 0 && count < 10, f"count is {count}"
   let owner = match accounts.get(id) {
     Some(found) => found,
     None => { assert false, "id was validated by the caller" },

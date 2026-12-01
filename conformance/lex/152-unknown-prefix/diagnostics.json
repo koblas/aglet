@@ -1,0 +1,62 @@
+[
+  {
+    "code": "E0014",
+    "docs": "agl explain E0014",
+    "fixes": [],
+    "message": "`r\"` is not a string literal: `f` is the only literal prefix, and there are no raw or byte strings",
+    "related": [],
+    "rule": "unknown-literal-prefix",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 1
+      }
+    }
+  },
+  {
+    "code": "E0014",
+    "docs": "agl explain E0014",
+    "fixes": [],
+    "message": "`b\"` is not a string literal: `f` is the only literal prefix, and there are no raw or byte strings",
+    "related": [],
+    "rule": "unknown-literal-prefix",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 2
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 2
+      }
+    }
+  },
+  {
+    "code": "E0014",
+    "docs": "agl explain E0014",
+    "fixes": [],
+    "message": "`F\"` is not a string literal: `f` is the only literal prefix, and there are no raw or byte strings",
+    "related": [],
+    "rule": "unknown-literal-prefix",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 3
+      }
+    }
+  }
+]

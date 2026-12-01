@@ -15,7 +15,7 @@ type Person = { name: String, age: Int }
 type Dog = { name: String, is_good: Bool }
 
 impl Show for Person {
-  fn show(self) -> String { "\{{self.name} {self.age}\}" }
+  fn show(self) -> String { f"\{{self.name} {self.age}\}" }
 }
 
 fn new_person(name: String) -> Person {
@@ -28,18 +28,23 @@ test new_person {
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
-  console.print("{Person(name: "Bob", age: 20)}")?
-  console.print("{Person(name: "Alice", age: 30)}")?
-  console.print("{Person(name: "Fred", age: 0)}")?
-  console.print("{Person(name: "Ann", age: 40)}")?
-  console.print("{new_person("Jon")}")?
+  let people = [
+    Person(name: "Bob", age: 20),
+    Person(name: "Alice", age: 30),
+    Person(name: "Fred", age: 0),
+    Person(name: "Ann", age: 40),
+    new_person("Jon"),
+  ]
+  for person in people {
+    console.print(f"{person}")?
+  }
 
   var sean = Person(name: "Sean", age: 50)
   console.print(sean.name)?
-  console.print("{sean.age}")?
+  console.print(f"{sean.age}")?
   sean.age = 51
-  console.print("{sean.age}")?
+  console.print(f"{sean.age}")?
 
   let dog = Dog(name: "Rex", is_good: true)
-  console.print("\{{dog.name} {dog.is_good}\}")
+  console.print(f"\{{dog.name} {dog.is_good}\}")
 }

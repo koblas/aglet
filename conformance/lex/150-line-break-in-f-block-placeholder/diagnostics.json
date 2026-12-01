@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0007",
+    "docs": "agl explain E0007",
+    "fixes": [],
+    "message": "placeholder is not closed on its line; a placeholder holds one expression on one line",
+    "related": [],
+    "rule": "placeholder-not-simple",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 2
+      }
+    }
+  }
+]

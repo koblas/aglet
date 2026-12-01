@@ -20,7 +20,7 @@ test "records round-trip" {
 
 fn first_number(fields: Map<String, json.Value>) -> String {
   match fields.get("num") {
-    Some(json.Number(n)) => "{n}",
+    Some(json.Number(n)) => f"{n}",
     _ => "no number",
   }
 }
@@ -38,15 +38,15 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   match json.parse("\{\"num\":6.13,\"strs\":[\"a\",\"b\"]\}") {
     Ok(json.Object(fields)) => console.print(first_number(fields))?,
     Ok(_) => console.print("not an object")?,
-    Err(e) => console.print("parse error: {e.message}")?,
+    Err(e) => console.print(f"parse error: {e.message}")?,
   }
 
   match json.decode<Response>("\{\"page\": 1, \"fruits\": [\"apple\", \"peach\"]\}") {
     Ok(res) => {
-      console.print("{res.page}")?
+      console.print(f"{res.page}")?
       console.print(res.fruits.first().or("none"))?
     },
-    Err(e) => console.print("decode error: {e.message}")?,
+    Err(e) => console.print(f"decode error: {e.message}")?,
   }
   Ok(())
 }

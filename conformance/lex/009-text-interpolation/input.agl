@@ -1,4 +1,0 @@
-"total: {n}"
-"{a}{b}"
-"x {f("y {z}")} w"
-"rec {Point(x: 1, y: 2)} {m.get(k).or({ 0 })}"

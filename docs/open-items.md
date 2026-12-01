@@ -21,7 +21,6 @@ not just choices where it was silent.
 | P-5 | `Place` and `TypePath` omit `self` and `Self` | [decisions.md](decisions.md) |
 | P-6 | Trailing commas: §14 requires them where §2 forbids them | [decisions.md](decisions.md) |
 | P-7 | `Literal` is used in the grammar but never defined | [decisions.md](decisions.md) |
-| P-20 | `{3}` in a `matching` pattern lexes as interpolation | [decisions.md](decisions.md) |
 | EX-3 | `import std.test` cannot parse: `test` is reserved | [decisions.md](decisions.md) |
 | EX-4 | `main`'s error type cannot implement `Show` | [decisions.md](decisions.md) |
 | EX-6 | `task.each` takes an impure body, against the purity rule | [decisions.md](decisions.md) |
@@ -31,7 +30,9 @@ not just choices where it was silent.
 | F-20 | Trailing lambda: amend §14's "otherwise one element per line" to match the ruling | [decisions.md](decisions.md) |
 | F-6 | Sums with fields always break: §4 `Quote`, §11 `Timed` and §13 net/http/process `Error` are written flat in the spec text | [decisions.md](decisions.md) |
 | F-22, F-23 | Statement `if` and match-arm blocks always break: spec examples 005 and 006 must change | [decisions.md](decisions.md) |
-| EX-2, EX-5 | Example output guesses Float `Show`, `text.debug`, JSON layout, split/replace, and a simulated `main` | [decisions.md](decisions.md) |
+| EX-2, EX-5 | Example output guesses Float `Show`, `string.debug`, JSON layout, split/replace, and a simulated `main` | [decisions.md](decisions.md) |
+| L-25 | E0003 "letter after a number" literally rejects `0xFF` and `1.0e9`; read as excluding a number's own letters | [decisions.md](decisions.md) |
+| F-24 | Block strings: closing `"""` at line indent + 4 (as §1's examples) departs from two-space indent | [decisions.md](decisions.md) |
 
 ## Deferred work (owner: slice)
 
@@ -39,8 +40,9 @@ not just choices where it was silent.
 | --- | --- | --- | --- |
 | D1 | A missing `}` in a match, record type or impl/interface body swallows the rest of the file | Next parser-touching slice | [002-parser.md](design/002-parser.md) |
 | D2 | Two parser messages have no test (unreachable from input) | None unless they become reachable | [002-parser.md](design/002-parser.md) |
-| L-19 | Name-based foreign idioms (E0021, E0028, E0038, E0040, parts of E0023/25/27/29) | Slice 004 | [decisions.md](decisions.md) |
+| L-19 | Name-based foreign idioms (E0021, E0028, E0040, parts of E0023/25/27/29) | Checker slice | [decisions.md](decisions.md) |
 | EXO-1 | `tests/examples.rs` duplicates helpers with `tests/spec_examples.rs` | When a third corpus arrives | [examples README](../conformance/examples/README.md) |
 | EXO-2 | Nothing pins the 50-example count or rejects duplicate manifest keys | If the count becomes a contract | [examples README](../conformance/examples/README.md) |
-| EXO-3 | Two text literals in `049-rbe-hashmap.agl` exceed 100 columns | Formatter slice (003) | [examples README](../conformance/examples/README.md) |
+| EXO-3 | Two string literals in `049-rbe-hashmap.agl` exceed 100 columns | Could become `"""` blocks | [examples README](../conformance/examples/README.md) |
+| CHK-1 | Checker-level string and literal rules: E0163 (`{name}` in a plain literal, including `"${x}"`), E0201 (literal out of range), E0910 (SQL must be a plain literal) | Checker slice | [004-string-literals.md](design/004-string-literals.md) |
 | EXO-4 | `provisional` expected output rests on EX-2 and EX-5 | When those are ruled | [examples README](../conformance/examples/README.md) |

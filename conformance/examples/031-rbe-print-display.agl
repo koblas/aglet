@@ -16,11 +16,11 @@ type MinMax = { low: Int, high: Int }
 type Point2D = { x: Float, y: Float }
 
 impl Show for MinMax {
-  fn show(self) -> String { "({self.low}, {self.high})" }
+  fn show(self) -> String { f"({self.low}, {self.high})" }
 }
 
 impl Show for Point2D {
-  fn show(self) -> String { "x: {self.x}, y: {self.y}" }
+  fn show(self) -> String { f"x: {self.x}, y: {self.y}" }
 }
 
 test "show forms" {
@@ -32,15 +32,15 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let minmax = MinMax(low: 0, high: 14)
   console.print("Compare structures:")?
-  console.print("Display: {minmax}")?
-  console.print("Debug: {string.debug(minmax)}")?
+  console.print(f"Display: {minmax}")?
+  console.print(f"Debug: {string.debug(minmax)}")?
 
   let big_range = MinMax(low: -300, high: 300)
   let small_range = MinMax(low: -3, high: 3)
-  console.print("The big range is {big_range} and the small is {small_range}")?
+  console.print(f"The big range is {big_range} and the small is {small_range}")?
 
   let point = Point2D(x: 3.3, y: 7.2)
   console.print("Compare points:")?
-  console.print("Display: {point}")?
-  console.print("Debug: {string.debug(point)}")
+  console.print(f"Display: {point}")?
+  console.print(f"Debug: {string.debug(point)}")
 }

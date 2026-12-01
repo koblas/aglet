@@ -44,7 +44,7 @@
           "punct (",
           ["Literal", "int 1"],
           "punct ,",
-          ["TextLit", "text_start \"", "text_part two", "text_end \""],
+          ["StringLit", "string_start \"", "string_part two", "string_end \""],
           "punct )"
         ]
       ],

@@ -23,11 +23,11 @@ fn describe(color: Color) -> String {
     Red => "The color is Red!",
     Blue => "The color is Blue!",
     Green => "The color is Green!",
-    Rgb(r, g, b) => "Red: {r}, green: {g}, and blue: {b}!",
-    Hsv(h, s, v) => "Hue: {h}, saturation: {s}, value: {v}!",
-    Hsl(h, s, l) => "Hue: {h}, saturation: {s}, lightness: {l}!",
-    Cmy(c, m, y) => "Cyan: {c}, magenta: {m}, yellow: {y}!",
-    Cmyk(c, m, y, k) => "Cyan: {c}, magenta: {m}, yellow: {y}, key (black): {k}!",
+    Rgb(r, g, b) => f"Red: {r}, green: {g}, and blue: {b}!",
+    Hsv(h, s, v) => f"Hue: {h}, saturation: {s}, value: {v}!",
+    Hsl(h, s, l) => f"Hue: {h}, saturation: {s}, lightness: {l}!",
+    Cmy(c, m, y) => f"Cyan: {c}, magenta: {m}, yellow: {y}!",
+    Cmyk(c, m, y, k) => f"Cyan: {c}, magenta: {m}, yellow: {y}, key (black): {k}!",
   }
 }
 

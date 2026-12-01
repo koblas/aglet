@@ -1,0 +1,11 @@
+let help = """
+    usage: quotes <sku>
+      --json    print JSON
+
+    say "hi" and \"""
+    """
+let empty = """
+  """
+let body = f"""
+    \{"sku": "{sku}", "total": {total}\}
+    """

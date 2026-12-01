@@ -7,7 +7,7 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": " + b}\"\n  let t = \"{a}{b}\"\n  let u = \"{a} {b}\"\n  let v = \"x {\"inner {a * 2}\"",
+            "replace": " + b}\"\n  let t = f\"{a}{b}\"\n  let u = f\"{a} {b}\"\n  let v = f\"x {a * 2} y {-a",
             "span": {
               "end": {
                 "col": 30,
@@ -15,7 +15,7 @@
               },
               "file": "input.agl",
               "start": {
-                "col": 14,
+                "col": 15,
                 "line": 4
               }
             }
@@ -30,12 +30,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 18,
+        "col": 19,
         "line": 4
       },
       "file": "input.agl",
       "start": {
-        "col": 14,
+        "col": 15,
         "line": 4
       }
     }

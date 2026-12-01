@@ -3,7 +3,7 @@ module m
 fn f(x: Int) -> Int {
   match x {
     1.5 => 1,
-    2ms => 2,
+    2kg => 2,
     () => 3,
     _ => 4,
   }

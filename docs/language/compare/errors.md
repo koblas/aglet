@@ -198,10 +198,10 @@ test load {
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let out = io.console
   match load("42") {
-    Ok(n) => out.print("{n}"),
-    Err(e is ArgError) => out.print("{e.arg}: {e.message}"),
-    Err(e is TooBig) => out.print("over {e.limit}"),
-    Err(e is ParseError) => out.print("not a number: {e.input}"),
+    Ok(n) => out.print(f"{n}"),
+    Err(e is ArgError) => out.print(f"{e.arg}: {e.message}"),
+    Err(e is TooBig) => out.print(f"over {e.limit}"),
+    Err(e is ParseError) => out.print(f"not a number: {e.input}"),
   }
 }
 ```

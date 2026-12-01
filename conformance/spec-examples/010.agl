@@ -1,2 +1,5 @@
-pub type Trap = { kind: TrapKind, message: Text, location: Text, trace: List<Text> }
-pub type TrapKind = | Assertion | Contract | Todo | OutOfMemory | StackOverflow
+guard let Some(stock) = inventory.get(sku) else { return Ok(OutOfStock(sku: sku)) }
+guard let Ok(sku) = Sku.parse(sku_text) else problem {
+  io.log.warn(f"bad sku: {problem}")
+  return Ok(Unavailable)
+}

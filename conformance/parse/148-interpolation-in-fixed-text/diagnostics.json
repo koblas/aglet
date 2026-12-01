@@ -3,18 +3,18 @@
     "code": "E0050",
     "docs": "agl explain E0050",
     "fixes": [],
-    "message": "a foreign symbol must be a plain text literal; it cannot interpolate",
+    "message": "a foreign symbol must be a plain string literal; it cannot embed values",
     "related": [],
     "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
-        "col": 35,
+        "col": 39,
         "line": 3
       },
       "file": "input.agl",
       "start": {
-        "col": 34,
+        "col": 27,
         "line": 3
       }
     }
@@ -23,18 +23,18 @@
     "code": "E0050",
     "docs": "agl explain E0050",
     "fixes": [],
-    "message": "a test name must be a plain text literal; it cannot interpolate",
+    "message": "a test name must be a plain string literal; it cannot embed values",
     "related": [],
     "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
-        "col": 13,
+        "col": 17,
         "line": 5
       },
       "file": "input.agl",
       "start": {
-        "col": 12,
+        "col": 6,
         "line": 5
       }
     }
@@ -43,19 +43,59 @@
     "code": "E0050",
     "docs": "agl explain E0050",
     "fixes": [],
-    "message": "a bench name must be a plain text literal; it cannot interpolate",
+    "message": "a bench name must be a plain string literal; it cannot embed values",
     "related": [],
     "rule": "unexpected-token",
     "severity": "error",
     "span": {
       "end": {
-        "col": 13,
+        "col": 17,
         "line": 7
       },
       "file": "input.agl",
       "start": {
-        "col": 12,
+        "col": 7,
         "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "a `matching` pattern must be a plain string literal; it cannot embed values",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 9
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 29,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "a literal pattern must be a plain string literal; it cannot embed values",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 13
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 13
       }
     }
   }

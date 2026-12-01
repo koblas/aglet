@@ -28,10 +28,10 @@ impl Sheep {
 
   fn shear(mut self, console: Console) -> Result<(), Cancelled> {
     if self.is_naked() {
-      console.print("{self.name} is already naked...")
+      console.print(f"{self.name} is already naked...")
     } else {
       self.naked = true
-      console.print("{self.name} gets a haircut!")
+      console.print(f"{self.name} gets a haircut!")
     }
   }
 }
@@ -54,7 +54,7 @@ impl Animal for Sheep {
   }
 
   fn talk(self, console: Console) -> Result<(), Cancelled> {
-    console.print("{self.name} pauses briefly... {self.noise()}")
+    console.print(f"{self.name} pauses briefly... {self.noise()}")
   }
 }
 

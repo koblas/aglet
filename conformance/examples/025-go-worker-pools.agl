@@ -23,7 +23,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let results = task.each(io, jobs, fn(t, job) { work(t, job) }, limit: 3)
   for (job, outcome) in jobs.zip(results) {
     let doubled = outcome?
-    console.print("job {job} -> {doubled}")?
+    console.print(f"job {job} -> {doubled}")?
   }
-  console.print("elapsed ms: {io.elapsed().to_ms()}")
+  console.print(f"elapsed ms: {io.elapsed().to_ms()}")
 }

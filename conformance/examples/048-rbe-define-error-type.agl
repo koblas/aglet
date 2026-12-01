@@ -32,8 +32,8 @@ test double_first {
 
 fn report(console: Console, outcome: Result<Int, DoubleError>) -> Result<(), Cancelled> {
   match outcome {
-    Ok(n) => console.print("The first doubled is {n}"),
-    Err(e) => console.print("Error: {e}"),
+    Ok(n) => console.print(f"The first doubled is {n}"),
+    Err(e) => console.print(f"Error: {e}"),
   }
 }
 

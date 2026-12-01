@@ -1,15 +1,14 @@
-fn powers_of_two(limit: Positive) -> Seq<Int> {
-  Seq.unfold(1, fn(n) {
-    if n < limit { Some((n, n * 2)) } else { None }
+pub type Pair<T> = { left: T, right: T }
+
+impl<T: Show> Show for Pair<T> {
+  fn show(self) -> String { f"({self.left}, {self.right})" }
+}
+
+pub fn largest<T: Ord>(items: List<T>) -> Option<T> {
+  items.fold(None, fn(best, item) {
+    match best {
+      None => Some(item),
+      Some(b) => if item > b { Some(item) } else { Some(b) },
+    }
   })
-}
-
-test powers_of_two {
-  expect powers_of_two(20).to_list() == [1, 2, 4, 8, 16]
-}
-
-pub fn low_stock(counts: Map<Sku, Natural>, threshold: Natural) -> Seq<Sku> {
-  counts.seq()
-    .filter(fn((_, count)) { count < threshold })
-    .map(fn((sku, _)) { sku })
 }

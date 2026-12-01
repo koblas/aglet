@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0008",
+    "docs": "agl explain E0008",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "  ",
+            "span": {
+              "end": {
+                "col": 5,
+                "line": 5
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 1,
+                "line": 5
+              }
+            }
+          }
+        ],
+        "title": "move the closing `\"\"\"` left to the least indented line"
+      }
+    ],
+    "message": "2 block lines are indented less than the closing `\"\"\"`",
+    "related": [],
+    "rule": "block-line-under-indented",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 3
+      }
+    }
+  }
+]

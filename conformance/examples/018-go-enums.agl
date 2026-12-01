@@ -39,7 +39,7 @@ test transition {
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let ns = transition(Idle)
-  console.print("{ns}")?
+  console.print(f"{ns}")?
   let ns2 = transition(ns)
-  console.print("{ns2}")
+  console.print(f"{ns2}")
 }

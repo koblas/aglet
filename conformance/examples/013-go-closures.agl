@@ -32,13 +32,13 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let next_ints = int_seq()
   for n in next_ints.limit(3) {
-    console.print("{n}")?
+    console.print(f"{n}")?
   }
   let new_ints = int_seq()
   match new_ints.first() {
-    Some(n) => console.print("{n}")?,
+    Some(n) => console.print(f"{n}")?,
     None => console.print("empty")?,
   }
   let add_two = adder(2)
-  console.print("adder: {add_two(40)}")
+  console.print(f"adder: {add_two(40)}")
 }

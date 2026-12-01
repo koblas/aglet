@@ -34,16 +34,31 @@ for types and variants. Any other shape is an error. Comments are `//` and
 comments.
 
 Literals include integers of any size (`1_000`, `0xFF`), floats with digits on
-both sides of the dot (`1.0e9`), durations (`800ms`, `15min`) and one-line
-text with interpolation (`"total: {n}"`). A newline ends a statement unless
+both sides of the dot (`1.0e9`) and strings. There are no duration literals:
+a number followed directly by a letter is error E0003, and a duration is the
+library type `time.Duration`, built with `time.ms(800)` or `time.minutes(15)`.
+A newline ends a statement unless
 the line plainly continues: it ends in an operator or an opening bracket, or
 the next line starts with `.`, `|` or `else`.
+
+The string type is `String`, and there are four string forms:
+
+| Form | Meaning |
+| --- | --- |
+| `"total: {n}"` | A constant. Braces are ordinary characters; nothing is embedded |
+| `f"total: {n}"` | Embeds values. A placeholder is one simple expression on one line, with no string literal, brace or comment inside, and no format options |
+| `"""` ... `"""` | A multi-line block. The opening delimiter ends its line; the closing `"""` stands alone at the start of its line, and its indentation is stripped from every content line |
+| `f"""` ... `"""` | A block that embeds values |
+
+`f` is the only prefix and it must touch the quote. There are no raw or byte
+strings. The escapes, in every form, are `\n \t \r \\ \" \{ \} \u{HEX}`.
 
 ## Types
 
 DOC-SPEC 4. Every value has one static type. There is no `null`, no `any` and
-no cast, and no implicit numeric conversion. `Int` has arbitrary precision,
-so arithmetic cannot overflow.
+no cast, and no implicit numeric conversion. `Int` is a 64-bit integer
+and overflow traps. The sized types `Int8` to `UInt64` and `Float32` are coming;
+aglet does not implement them yet.
 
 User types take four forms:
 
@@ -101,3 +116,6 @@ and generics (6), statements and expressions (7), errors and traps (9),
 values, memory and resources (10), structured concurrency (11) and the
 standard library (13). What 0.1 leaves out on purpose is listed in
 [Deliberate omissions](omissions.md).
+
+Three parts of the specification are not built in aglet yet: `guard let`
+statements, the `deprecated use` clause, and the sized numeric types.

@@ -148,7 +148,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   )
   for (job, outcome) in jobs.zip(results) {
     let doubled = outcome?
-    io.console.print("job {job} -> {doubled}")?
+    io.console.print(f"job {job} -> {doubled}")?
   }
   Ok(())
 }

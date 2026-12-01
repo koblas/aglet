@@ -27,6 +27,7 @@ pub(crate) struct Sizes {
 fn flat(d: &Doc) -> usize {
     match d {
         Doc::Text(s) => s.chars().count(),
+        Doc::Block(b) => b.head.chars().count(),
         Doc::Space | Doc::Line => 1,
         _ => 0,
     }
@@ -93,7 +94,11 @@ pub(crate) fn measure(docs: &[Doc]) -> Sizes {
     for (k, d) in docs.iter().enumerate() {
         let w = pw.get(k).copied().unwrap_or(0).saturating_add(flat(d));
         let i = pinf.get(k).copied().unwrap_or(0)
-            + usize::from(hard(d) || matches!(d, Doc::LineSuffix(_)));
+            + usize::from(
+                hard(d)
+                    || matches!(d, Doc::LineSuffix(_))
+                    || matches!(d, Doc::Block(b) if !b.lines.is_empty()),
+            );
         let h = phard.get(k).copied().unwrap_or(0) + usize::from(hard(d));
         if let (Some(a), Some(b), Some(c)) =
             (pw.get_mut(k + 1), pinf.get_mut(k + 1), phard.get_mut(k + 1))

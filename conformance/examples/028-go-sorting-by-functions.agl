@@ -23,7 +23,8 @@ test by_length {
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let fruits = by_length(["peach", "banana", "kiwi"])
-  console.print("[{string.join(fruits, separator: " ")}]")?
+  let fruit_list = string.join(fruits, separator: " ")
+  console.print(f"[{fruit_list}]")?
 
   let people = [
     Person(name: "Jax", age: 37),
@@ -31,6 +32,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     Person(name: "Alex", age: 72),
   ]
   let sorted = people.sort_by(fn(p) { p.age })
-  let shown = sorted.map(fn(p) { "\{{p.name} {p.age}\}" })
-  console.print("[{string.join(shown, separator: " ")}]")
+  let shown = sorted.map(fn(p) { f"\{{p.name} {p.age}\}" })
+  let people_list = string.join(shown, separator: " ")
+  console.print(f"[{people_list}]")
 }

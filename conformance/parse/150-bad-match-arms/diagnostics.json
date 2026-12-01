@@ -3,7 +3,7 @@
     "code": "E0050",
     "docs": "agl explain E0050",
     "fixes": [],
-    "message": "expected a pattern (literal patterns are Int, Text and Bool; compare other numbers with a guard in the arm body), found `1.5`",
+    "message": "expected a pattern (literal patterns are Int, String and Bool; compare other numbers with a guard in the arm body), found `1.5`",
     "related": [],
     "rule": "unexpected-token",
     "severity": "error",
@@ -20,12 +20,12 @@
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "E0003",
+    "docs": "agl explain E0003",
     "fixes": [],
-    "message": "expected a pattern (literal patterns are Int, Text and Bool; compare other numbers with a guard in the arm body), found `2ms`",
+    "message": "`2kg`: a number literal cannot be followed directly by a letter",
     "related": [],
-    "rule": "unexpected-token",
+    "rule": "letter-after-number",
     "severity": "error",
     "span": {
       "end": {

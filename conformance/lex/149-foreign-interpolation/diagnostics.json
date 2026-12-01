@@ -1,0 +1,82 @@
+[
+  {
+    "code": "E0042",
+    "docs": "agl explain E0042",
+    "fixes": [],
+    "message": "there are no backtick strings; embed values with an `f` literal, as in `f\"total: {n}\"`",
+    "related": [],
+    "rule": "foreign-interpolation",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 1
+      }
+    }
+  },
+  {
+    "code": "E0042",
+    "docs": "agl explain E0042",
+    "fixes": [],
+    "message": "`\\(…)` is not interpolation; embed values with an `f` literal, as in `f\"total: {n}\"`",
+    "related": [],
+    "rule": "foreign-interpolation",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 2
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 12,
+        "line": 2
+      }
+    }
+  },
+  {
+    "code": "E0042",
+    "docs": "agl explain E0042",
+    "fixes": [],
+    "message": "a placeholder is `{expr}`, with no `$`",
+    "related": [],
+    "rule": "foreign-interpolation",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 16,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "E0042",
+    "docs": "agl explain E0042",
+    "fixes": [],
+    "message": "there are no backtick strings; embed values with an `f` literal, as in `f\"total: {n}\"`",
+    "related": [],
+    "rule": "foreign-interpolation",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 4
+      }
+    }
+  }
+]

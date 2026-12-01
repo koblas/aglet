@@ -2,13 +2,13 @@
 //!
 //! The lexer never fails. Every byte of input lies inside some token except
 //! spaces, tabs and carriage returns (the last two are reported), and lexing
-//! always ends with `Eof`. Every LF is emitted as a token; which ones end a
-//! statement depends on brackets the lexer cannot classify, so the parser
-//! decides.
+//! always ends with `Eof`. Every LF outside a string block is emitted as a
+//! token; which ones end a statement depends on brackets the lexer cannot
+//! classify, so the parser decides.
 
 use crate::diag::{Applicability, Diagnostic, Edit};
 use crate::span::Span;
-use crate::token::{DurationUnit, Keyword, Punct, Token, TokenKind};
+use crate::token::{Keyword, Punct, StrForm, Token, TokenKind};
 
 /// Spans are 32-bit, so a source file may hold at most this many bytes.
 pub const MAX_SOURCE_LEN: usize = u32::MAX as usize;
@@ -33,9 +33,9 @@ pub fn lex(src: &str) -> Lexed {
     let mut lx = Lexer {
         src,
         pos: 0,
+        limit: src.len(),
         tokens: Vec::new(),
         diags: Vec::new(),
-        modes: Vec::new(),
         tabs: Vec::new(),
         crs: Vec::new(),
         lone_crs: Vec::new(),
@@ -56,27 +56,45 @@ pub fn too_large(len: usize) -> Diagnostic {
     )
 }
 
-#[derive(Clone, Copy, Debug)]
-enum Mode {
-    /// Inside a text literal whose `"` is at `open`.
-    Text { open: usize },
-    /// Inside an interpolation whose `{` is at `open`, `depth` braces deep.
-    Interp { open: usize, depth: u32 },
-}
-
 struct Lexer<'a> {
     src: &'a str,
     pos: usize,
+    /// Lexing stops here. It is the end of input, except while the inside
+    /// of a placeholder is lexed as code: then it is the placeholder's `}`.
+    limit: usize,
     tokens: Vec<Token>,
     diags: Vec<Diagnostic>,
-    modes: Vec<Mode>,
     /// E0001 sites. Each cause is reported once, with one fix holding every
     /// edit, so a CRLF file yields one diagnostic rather than one per line.
     tabs: Vec<Edit>,
     crs: Vec<Edit>,
-    /// Lone CRs outside text. Reading one as a line ending is a guess, so
+    /// Lone CRs outside strings. Reading one as a line ending is a guess, so
     /// they get their own diagnostic with a `review` fix.
     lone_crs: Vec<Edit>,
+}
+
+/// What one string literal has seen so far.
+struct Lit {
+    /// Where the literal starts, at its `f` when it has one.
+    start: usize,
+    embeds: bool,
+    /// After an unknown prefix (E0014): escapes are taken as written.
+    raw: bool,
+    placeholders: usize,
+}
+
+/// A run of content between placeholders: where its span starts, and its
+/// cooked value so far.
+struct Part {
+    start: usize,
+    buf: String,
+}
+
+/// Whether a one-line literal can go on after a character.
+enum Flow {
+    Go,
+    /// A placeholder ran into the end of the line.
+    Broken,
 }
 
 fn is_ident_start(c: char) -> bool {
@@ -98,14 +116,32 @@ fn is_combining_mark(c: char) -> bool {
         | '\u{FE20}'..='\u{FE2F}')
 }
 
+/// How many lines the lexer searches for the `}` of a placeholder that a
+/// block spreads over lines (L-23).
+const PLACEHOLDER_LINES: usize = 8;
+
 const PUNCT_CHARS: &str = "+-*/%=!<>&|.?,:;()[]{}";
 
 /// Whether `c` can begin a token, or is whitespace the lexer handles.
 fn starts_token(c: char) -> bool {
-    matches!(c, ' ' | '\t' | '\r' | '\n' | '"' | '\'' | '\u{FEFF}')
+    matches!(c, ' ' | '\t' | '\r' | '\n' | '"' | '\'' | '`' | '\u{FEFF}')
         || c.is_ascii_digit()
         || is_ident_start(c)
         || PUNCT_CHARS.contains(c)
+}
+
+/// The `std.time` constructor for a unit written after a number, as in
+/// `800ms` (IMP-1). `m` is the old spelling of minutes.
+fn time_fn(unit: &str) -> Option<&'static str> {
+    Some(match unit {
+        "ns" => "ns",
+        "us" => "us",
+        "ms" => "ms",
+        "s" => "seconds",
+        "m" | "min" => "minutes",
+        "h" => "hours",
+        _ => return None,
+    })
 }
 
 impl<'a> Lexer<'a> {
@@ -114,7 +150,7 @@ impl<'a> Lexer<'a> {
     }
 
     fn rest(&self) -> &'a str {
-        self.src.get(self.pos..).unwrap_or_default()
+        self.src.get(self.pos..self.limit).unwrap_or_default()
     }
 
     fn peek(&self) -> Option<char> {
@@ -163,30 +199,37 @@ impl<'a> Lexer<'a> {
         self.diags.push(d);
     }
 
-    fn run(&mut self) {
-        loop {
-            if let Some(Mode::Text { .. }) = self.modes.last() {
-                self.lex_text_run();
-                continue;
-            }
-            let Some(c) = self.peek() else { break };
-            self.lex_code(c);
+    /// The end of the line holding `at`: its LF, or the limit. A CR right
+    /// before the LF is left out.
+    fn line_end(&self, at: usize) -> usize {
+        let end = self
+            .src
+            .get(at..self.limit)
+            .and_then(|s| s.find('\n'))
+            .map_or(self.limit, |n| at + n);
+        if end > at && self.src.as_bytes().get(end - 1) == Some(&b'\r') {
+            end - 1
+        } else {
+            end
         }
-        if !self.modes.is_empty() {
-            self.unterminated();
+    }
+
+    fn run(&mut self) {
+        while let Some(c) = self.peek() {
+            self.lex_code(c);
         }
         self.push(TokenKind::Eof, self.pos);
         let tabs = std::mem::take(&mut self.tabs);
         self.report_format(
             "tab",
-            "replace tabs (two spaces in code and comments, `\\t` in text)",
+            "replace tabs (two spaces in code and comments, `\\t` in strings)",
             Applicability::Safe,
             tabs,
         );
         let crs = std::mem::take(&mut self.crs);
         self.report_format(
             "carriage return",
-            "remove carriage returns before LF (in text, write `\\r`)",
+            "remove carriage returns before LF (in a string, write `\\r`)",
             Applicability::Safe,
             crs,
         );
@@ -234,44 +277,6 @@ impl<'a> Lexer<'a> {
         });
     }
 
-    /// The line ends at `self.pos` with text literals or interpolations
-    /// still open. None can span lines, so all of them end here: one
-    /// diagnostic, with a fix that closes each from the innermost out.
-    fn unterminated(&mut self) {
-        let mut closing = String::new();
-        for m in self.modes.iter().rev() {
-            match m {
-                Mode::Interp { depth, .. } => {
-                    for _ in 0..=*depth {
-                        closing.push('}');
-                    }
-                }
-                Mode::Text { .. } => closing.push('"'),
-            }
-        }
-        let (open, message) = match self.modes.last() {
-            Some(Mode::Interp { open, .. }) => (
-                *open,
-                "interpolation is not closed before the end of the line",
-            ),
-            Some(Mode::Text { open }) => (
-                *open,
-                "text literal is not closed before the end of the line",
-            ),
-            None => return,
-        };
-        let d = Diagnostic::error("E0003", Span::new(open, self.pos), message).with_fix(
-            format!("close it at the end of the line with `{closing}`"),
-            Applicability::Review,
-            vec![Edit {
-                span: Span::new(self.pos, self.pos),
-                replace: closing,
-            }],
-        );
-        self.error(d);
-        self.modes.clear();
-    }
-
     // ---- code mode -------------------------------------------------------
 
     fn lex_code(&mut self, c: char) {
@@ -294,12 +299,12 @@ impl<'a> Lexer<'a> {
             }
             '\n' => {
                 self.bump();
-                self.newline(start);
+                self.push(TokenKind::Newline, start);
             }
             '\u{FEFF}' => {
                 self.bump();
                 let d = Diagnostic::error(
-                    "E0007",
+                    "E0018",
                     Span::new(start, self.pos),
                     "byte order mark; source is UTF-8 without one",
                 )
@@ -309,49 +314,22 @@ impl<'a> Lexer<'a> {
             }
             '/' if self.peek_nth(1) == Some('/') => self.lex_comment(),
             '/' if self.peek_nth(1) == Some('*') => self.lex_block_comment(),
-            '"' => {
-                self.bump();
-                self.push(TokenKind::TextStart, start);
-                self.modes.push(Mode::Text { open: start });
-            }
+            '"' => self.lex_string(start, false, false),
             '\'' => self.lex_single_quoted(),
+            '`' => self.lex_backtick(),
             '0'..='9' => self.lex_number(),
-            c if is_ident_start(c) => self.lex_ident(),
+            c if is_ident_start(c) => self.lex_word(),
             '{' => {
                 self.bump();
-                if let Some(Mode::Interp { depth, .. }) = self.modes.last_mut() {
-                    *depth += 1;
-                }
                 self.push(TokenKind::Punct(Punct::LBrace), start);
             }
             '}' => {
                 self.bump();
-                match self.modes.last_mut() {
-                    Some(Mode::Interp { depth: 0, .. }) => {
-                        self.modes.pop();
-                        self.push(TokenKind::InterpClose, start);
-                    }
-                    Some(Mode::Interp { depth, .. }) => {
-                        *depth -= 1;
-                        self.push(TokenKind::Punct(Punct::RBrace), start);
-                    }
-                    _ => self.push(TokenKind::Punct(Punct::RBrace), start),
-                }
+                self.push(TokenKind::Punct(Punct::RBrace), start);
             }
             c if PUNCT_CHARS.contains(c) => self.lex_punct(c),
             _ => self.lex_unexpected(),
         }
-    }
-
-    fn newline(&mut self, start: usize) {
-        if !self.modes.is_empty() {
-            // A newline inside an interpolation ends the enclosing literal.
-            let end = self.pos;
-            self.pos = start;
-            self.unterminated();
-            self.pos = end;
-        }
-        self.push(TokenKind::Newline, start);
     }
 
     fn lex_comment(&mut self) {
@@ -385,18 +363,18 @@ impl<'a> Lexer<'a> {
         self.bump_n(2);
         match self.rest().find("*/") {
             Some(i) => self.pos += i + 2,
-            None => self.pos = self.src.len(),
+            None => self.pos = self.limit,
         }
         self.error(Diagnostic::error(
-            "E0042",
+            "E0049",
             Span::new(start, self.pos),
             "there are no block comments; start each line with `//`",
         ));
         self.push(TokenKind::Error, start);
     }
 
-    /// `'...'` on one line is one E0007 with a fix to a text literal. A lone
-    /// `'` is part of an unexpected-character run.
+    /// `'...'` on one line is one E0018 with a fix to a string literal. A
+    /// lone `'` is part of an unexpected-character run.
     fn lex_single_quoted(&mut self) {
         let start = self.pos;
         let line = self.rest().split('\n').next().unwrap_or_default();
@@ -407,25 +385,40 @@ impl<'a> Lexer<'a> {
         self.pos += close + 2;
         let mut fixed = String::from("\"");
         for ch in inner.chars() {
-            match ch {
-                '"' | '{' | '}' => {
-                    fixed.push('\\');
-                    fixed.push(ch);
-                }
-                _ => fixed.push(ch),
+            if ch == '"' {
+                fixed.push('\\');
             }
+            fixed.push(ch);
         }
         fixed.push('"');
         let mut d = Diagnostic::error(
-            "E0007",
+            "E0018",
             Span::new(start, self.pos),
-            "single quotes do not delimit text; text literals use `\"`",
+            "single quotes do not delimit strings; string literals use `\"`",
         );
         // With a `\` inside, where the quoted text ends is itself a guess.
         if !inner.contains('\\') {
             d = d.with_replacement(format!("write `{fixed}`"), Applicability::Review, fixed);
         }
         self.error(d);
+        self.push(TokenKind::Error, start);
+    }
+
+    /// `` `...` ``, on one line or several, is a template string from
+    /// another language: one E0042. A lone backtick is an unexpected
+    /// character.
+    fn lex_backtick(&mut self) {
+        let start = self.pos;
+        let Some(close) = self.rest().get(1..).and_then(|l| l.find('`')) else {
+            return self.lex_unexpected();
+        };
+        self.pos += close + 2;
+        self.error(Diagnostic::error(
+            "E0042",
+            Span::new(start, self.pos),
+            "there are no backtick strings; embed values with an `f` literal, as in \
+             `f\"total: {n}\"`",
+        ));
         self.push(TokenKind::Error, start);
     }
 
@@ -442,11 +435,47 @@ impl<'a> Lexer<'a> {
             "unexpected characters"
         };
         self.error(Diagnostic::error(
-            "E0007",
+            "E0018",
             Span::new(start, self.pos),
             format!("{what} `{shown}`"),
         ));
         self.push(TokenKind::Error, start);
+    }
+
+    /// An identifier, or the prefix of a string literal. `f` glued to a `"`
+    /// is the `f` prefix. Any other short word glued to one, as in `r"…"`,
+    /// is a prefix from another language (E0014).
+    fn lex_word(&mut self) {
+        let start = self.pos;
+        let rest = self.rest();
+        let len = rest
+            .find(|c: char| !is_ident_continue(c))
+            .unwrap_or(rest.len());
+        let word = rest.get(..len).unwrap_or_default();
+        if rest.get(len..).is_some_and(|r| r.starts_with('"')) {
+            if word == "f" {
+                self.pos += len;
+                return self.lex_string(start, true, false);
+            }
+            if word.len() <= 2
+                && word.chars().all(|c| c.is_ascii_alphabetic())
+                && Keyword::from_word(word).is_none()
+            {
+                self.pos += len;
+                self.error(Diagnostic::error(
+                    "E0014",
+                    Span::new(start, self.pos),
+                    format!(
+                        "`{word}\"` is not a string literal: `f` is the only literal prefix, and \
+                         there are no raw or byte strings"
+                    ),
+                ));
+                self.push(TokenKind::Error, start);
+                let quote = self.pos;
+                return self.lex_string(quote, false, true);
+            }
+        }
+        self.lex_ident();
     }
 
     fn lex_ident(&mut self) {
@@ -625,6 +654,14 @@ impl<'a> Lexer<'a> {
             ));
         }
         let core_end = self.pos;
+        let is_float = frac_part.is_some() || exp.is_some();
+
+        // A letter glued on makes the whole literal one E0003; nothing else
+        // about its spelling is reported.
+        if self.has_suffix() {
+            let digits = strip_leading_zeros(&normalize_group(int_part)).replace('_', "");
+            return self.letter_after(start, int_part == "0", is_float, &digits);
+        }
 
         // `canonical` keeps the exponent as written: its letter case and a
         // `+` are layout, which the formatter owns. `value` is normalized.
@@ -634,17 +671,13 @@ impl<'a> Lexer<'a> {
             canonical.push_str(&normalize_group(f));
         }
         let mut value = canonical.clone();
-        let mut is_float = frac_part.is_some();
         if let Some((letter, sign, digits)) = exp {
             let digits = normalize_group(digits);
-            if !is_float && self.has_suffix() {
-                // `1e9ms`: the suffix is the error to report; see below.
-                is_float = true;
-            } else if !is_float {
+            if frac_part.is_none() {
                 // `1e9`: a Float needs digits on both sides of the dot.
                 let fixed = format!("{canonical}.0{letter}{sign}{digits}");
                 let d = Diagnostic::error(
-                    "E0005",
+                    "E0019",
                     Span::new(start, core_end),
                     "a Float literal needs digits on both sides of the dot",
                 )
@@ -654,82 +687,27 @@ impl<'a> Lexer<'a> {
                     fixed.clone(),
                 );
                 self.error(d);
-                canonical = fixed;
                 value.push_str(".0");
-                is_float = true;
             } else {
                 canonical.push_str(letter);
                 canonical.push_str(sign);
                 canonical.push_str(&digits);
+                self.check_canonical(start, &canonical);
             }
             value.push('e');
             if sign == "-" {
                 value.push('-');
             }
             value.push_str(&digits);
+        } else {
+            self.check_canonical(start, &canonical);
         }
-        let value = value.replace('_', "");
-        let reported_dot = exp.is_some() && frac_part.is_none() && !self.has_suffix();
-
-        if !self.has_suffix() {
-            if !reported_dot {
-                self.check_canonical(start, &canonical);
-            }
-            let kind = if is_float {
-                TokenKind::Float
-            } else {
-                TokenKind::Int
-            };
-            return self.push_value(kind, start, Some(value));
-        }
-
-        let suffix_start = self.pos;
-        self.eat_while(is_ident_continue);
-        let suffix = self.slice(suffix_start, self.pos);
-        if is_float {
-            self.pos = suffix_start;
-            return self.bad_suffix(start, "Float literals take no suffix");
-        }
-        if let Some(unit) = DurationUnit::from_suffix(suffix) {
-            self.check_canonical_at(start, core_end, &canonical);
-            return self.push_value(TokenKind::Duration(unit), start, Some(value));
-        }
-        if suffix == "m" {
-            self.check_canonical_at(start, core_end, &canonical);
-            let d = Diagnostic::error(
-                "E0006",
-                Span::new(suffix_start, self.pos),
-                "`m` is not a duration unit; minutes are `min`",
-            )
-            .with_replacement("write `min`", Applicability::Review, "min");
-            self.error(d);
-            return self.push_value(TokenKind::Duration(DurationUnit::Min), start, Some(value));
-        }
-        if int_part == "0" && suffix.starts_with(['X', 'B', 'o', 'O']) {
-            let written = self.slice(start, self.pos);
-            let mut d = Diagnostic::error(
-                "E0005",
-                Span::new(start, self.pos),
-                format!(
-                    "`{written}`: the radix prefixes are `0x` and `0b`; there are no octal \
-                     literals"
-                ),
-            );
-            if let Some(rest) = suffix.strip_prefix(['X', 'B']) {
-                let fixed = format!(
-                    "0{}{rest}",
-                    suffix.get(..1).unwrap_or_default().to_lowercase()
-                );
-                d = d.with_replacement(format!("write `{fixed}`"), Applicability::Review, fixed);
-            }
-            self.error(d);
-            return self.push(TokenKind::Error, start);
-        }
-        self.pos = suffix_start;
-        self.bad_suffix(
-            start,
-            "duration units are `ns`, `us`, `ms`, `s`, `min` and `h`",
-        )
+        let kind = if is_float {
+            TokenKind::Float
+        } else {
+            TokenKind::Int
+        };
+        self.push_value(kind, start, Some(value.replace('_', "")))
     }
 
     /// `0x…` or `0b…`, with `prefix` already known to be at `start`.
@@ -743,22 +721,18 @@ impl<'a> Lexer<'a> {
             self.eat_while(is_ident_continue);
             let written = self.slice(start, self.pos);
             self.error(Diagnostic::error(
-                "E0005",
+                "E0019",
                 Span::new(start, self.pos),
                 format!("`{written}` is not a {name} literal: its digits are 0 and 1"),
             ));
             return self.push(TokenKind::Error, start);
         }
         if self.has_suffix() {
-            return self.bad_suffix(
-                start,
-                "only decimal Int literals take a duration unit, and hex and binary take no \
-                 other suffix",
-            );
+            return self.letter_after(start, false, false, "");
         }
         if digits.chars().all(|c| c == '_') {
             self.error(Diagnostic::error(
-                "E0005",
+                "E0019",
                 Span::new(start, self.pos),
                 format!("`{prefix}` must be followed by digits"),
             ));
@@ -773,31 +747,66 @@ impl<'a> Lexer<'a> {
         self.peek().is_some_and(is_ident_start)
     }
 
-    /// The number before `self.pos` has an identifier glued on.
-    fn bad_suffix(&mut self, start: usize, why: &str) {
+    /// E0003: the number at `start..self.pos` has letters glued on. One
+    /// error token covers both. `zero` says the number is a lone `0`, where
+    /// the letters may be a radix prefix; `digits` is a decimal Int's value,
+    /// empty for any other literal.
+    fn letter_after(&mut self, start: usize, zero: bool, is_float: bool, digits: &str) {
         let suffix_start = self.pos;
         self.eat_while(is_ident_continue);
         let suffix = self.slice(suffix_start, self.pos);
-        self.error(Diagnostic::error(
-            "E0006",
-            Span::new(start, self.pos),
-            format!("unknown suffix `{suffix}` on a number literal: {why}"),
-        ));
+        let written = self.slice(start, self.pos);
+        let span = Span::new(start, self.pos);
+        let d = if zero && !is_float && suffix.starts_with(['X', 'B', 'o', 'O']) {
+            let d = Diagnostic::error(
+                "E0003",
+                span,
+                format!(
+                    "`{written}`: the radix prefixes are `0x` and `0b`; there are no octal \
+                     literals"
+                ),
+            );
+            match suffix.strip_prefix(['X', 'B']) {
+                Some(rest) => {
+                    let fixed = format!(
+                        "0{}{rest}",
+                        suffix.get(..1).unwrap_or_default().to_lowercase()
+                    );
+                    d.with_replacement(format!("write `{fixed}`"), Applicability::Review, fixed)
+                }
+                None => d,
+            }
+        } else if let Some(f) = time_fn(suffix).filter(|_| !is_float && !digits.is_empty()) {
+            let fixed = format!("time.{f}({digits})");
+            Diagnostic::error(
+                "E0003",
+                span,
+                format!(
+                    "`{written}`: there are no unit suffixes; a duration is a library value, \
+                     built with `std.time`"
+                ),
+            )
+            .with_replacement(format!("write `{fixed}`"), Applicability::Review, fixed)
+        } else {
+            Diagnostic::error(
+                "E0003",
+                span,
+                format!("`{written}`: a number literal cannot be followed directly by a letter"),
+            )
+        };
+        self.error(d);
         self.push(TokenKind::Error, start);
     }
 
     fn check_canonical(&mut self, start: usize, canonical: &str) {
-        self.check_canonical_at(start, self.pos, canonical);
-    }
-
-    /// Reports E0005 when the literal at `start..end` is not written as
-    /// `canonical`. Dropping a leading zero guesses intent (was `0755`
-    /// meant as octal?), so that fix is `review`; an underscore fix is `safe`.
-    fn check_canonical_at(&mut self, start: usize, end: usize, canonical: &str) {
+        let end = self.pos;
         let written = self.slice(start, end);
         if written == canonical {
             return;
         }
+        // Reports E0019 when the literal is not written as `canonical`.
+        // Dropping a leading zero guesses intent (was `0755` meant as
+        // octal?), so that fix is `review`; an underscore fix is `safe`.
         let int_end = written.find(['.', 'e', 'E']).unwrap_or(written.len());
         let int_written = written.get(..int_end).unwrap_or_default();
         let int_digits = int_written.replace('_', "");
@@ -813,7 +822,7 @@ impl<'a> Lexer<'a> {
         } else {
             ("misplaced `_` in number literal", Applicability::Safe)
         };
-        let d = Diagnostic::error("E0005", Span::new(start, end), message).with_replacement(
+        let d = Diagnostic::error("E0019", Span::new(start, end), message).with_replacement(
             format!("write `{canonical}`"),
             applicability,
             canonical,
@@ -821,92 +830,487 @@ impl<'a> Lexer<'a> {
         self.error(d);
     }
 
-    // ---- text mode -------------------------------------------------------
+    // ---- strings ---------------------------------------------------------
 
-    fn lex_text_run(&mut self) {
-        let part_start = self.pos;
-        let mut buf = String::new();
-        loop {
-            let Some(c) = self.peek() else {
-                self.flush_part(part_start, buf);
-                self.unterminated();
-                return;
+    /// A string literal starting at `start` (its `f`, when `embeds`), with
+    /// `self.pos` at its first `"`. Emits every token of the literal.
+    fn lex_string(&mut self, start: usize, embeds: bool, raw: bool) {
+        let mut lit = Lit {
+            start,
+            embeds,
+            raw,
+            placeholders: 0,
+        };
+        if self.rest().starts_with("\"\"\"") {
+            self.bump_n(3);
+            let form = if embeds {
+                StrForm::FBlock
+            } else {
+                StrForm::Block
             };
-            match c {
-                '\n' => {
-                    self.flush_part(part_start, buf);
-                    self.unterminated();
-                    return;
+            self.push(TokenKind::StrStart(form), start);
+            return self.lex_block(&mut lit);
+        }
+        self.bump();
+        let form = if embeds { StrForm::F } else { StrForm::Plain };
+        self.push(TokenKind::StrStart(form), start);
+        let mut part = Part {
+            start: self.pos,
+            buf: String::new(),
+        };
+        loop {
+            match self.peek() {
+                None | Some('\n') => break self.line_broken(&lit, &mut part, true),
+                Some('\r') if self.peek_nth(1) == Some('\n') => {
+                    break self.line_broken(&lit, &mut part, true);
                 }
-                '\r' if self.peek_nth(1) == Some('\n') => {
-                    self.flush_part(part_start, buf);
-                    self.unterminated();
-                    return;
-                }
-                '"' => {
-                    self.flush_part(part_start, buf);
+                Some('"') => {
+                    self.flush_part(&mut part);
                     let s = self.pos;
                     self.bump();
-                    self.push(TokenKind::TextEnd, s);
-                    self.modes.pop();
-                    return;
+                    self.push(TokenKind::StrEnd, s);
+                    self.no_placeholder(&lit);
+                    break;
                 }
-                '{' => {
-                    self.flush_part(part_start, buf);
-                    let s = self.pos;
-                    self.bump();
-                    self.push(TokenKind::InterpOpen, s);
-                    self.modes.push(Mode::Interp { open: s, depth: 0 });
-                    return;
-                }
-                '}' => {
-                    let s = self.pos;
-                    self.bump();
-                    self.error(
-                        Diagnostic::error(
-                            "E0004",
-                            Span::new(s, self.pos),
-                            "a literal `}` in text is written `\\}`",
-                        )
-                        .with_replacement(
-                            "escape it",
-                            Applicability::Safe,
-                            "\\}",
-                        ),
-                    );
-                    buf.push('}');
-                }
-                '\\' => {
-                    if let Some(ch) = self.lex_escape() {
-                        buf.push(ch);
+                Some(c) => {
+                    if let Flow::Broken = self.string_char(c, &mut lit, &mut part, false) {
+                        break self.line_broken(&lit, &mut part, false);
                     }
-                }
-                '\t' | '\r' => {
-                    let s = self.pos;
-                    self.bump();
-                    // Inside text the character is kept, as its escape.
-                    let fix = if c == '\t' { "\\t" } else { "\\r" };
-                    self.format_issue(c == '\t', s, fix);
-                    buf.push(c);
-                }
-                _ => {
-                    self.bump();
-                    buf.push(c);
                 }
             }
         }
     }
 
-    fn flush_part(&mut self, start: usize, buf: String) {
-        if self.pos > start {
-            self.push_value(TokenKind::TextPart, start, Some(buf));
+    /// E0005: the one-line literal `lit` reaches the end of its line. The
+    /// fix closes it there, unless a placeholder is open (`f"{x`), where
+    /// where the literal should end is a guess.
+    fn line_broken(&mut self, lit: &Lit, part: &mut Part, fixable: bool) {
+        self.flush_part(part);
+        let mut d = Diagnostic::error(
+            "E0005",
+            Span::new(lit.start, self.pos),
+            "string literal is not closed on its line; a string over several lines is a \
+             `\"\"\"` block",
+        );
+        let before = self.slice(lit.start, self.pos);
+        let slashes = before.len() - before.trim_end_matches('\\').len();
+        if fixable && slashes.is_multiple_of(2) {
+            d = d.with_fix(
+                "close it at the end of the line",
+                Applicability::Review,
+                vec![Edit {
+                    span: Span::new(self.pos, self.pos),
+                    replace: "\"".into(),
+                }],
+            );
+        }
+        self.error(d);
+    }
+
+    /// E0006 for a well-formed `f` literal that embeds nothing.
+    fn no_placeholder(&mut self, lit: &Lit) {
+        if !lit.embeds || lit.placeholders > 0 {
+            return;
+        }
+        let d = Diagnostic::error(
+            "E0006",
+            Span::new(lit.start, self.pos),
+            "`f` literal with no placeholder; a constant is written without the `f`",
+        )
+        .with_fix(
+            "remove the `f`",
+            Applicability::Safe,
+            vec![Edit {
+                span: Span::new(lit.start, lit.start + 1),
+                replace: String::new(),
+            }],
+        );
+        self.error(d);
+    }
+
+    /// One character of string content at `self.pos`.
+    fn string_char(&mut self, c: char, lit: &mut Lit, part: &mut Part, block: bool) -> Flow {
+        let s = self.pos;
+        match c {
+            '{' if lit.embeds => {
+                self.flush_part(part);
+                let ok = self.placeholder(block);
+                lit.placeholders += 1;
+                part.start = self.pos;
+                if !ok {
+                    return Flow::Broken;
+                }
+            }
+            '}' if lit.embeds => {
+                self.bump();
+                self.error(
+                    Diagnostic::error(
+                        "E0004",
+                        Span::new(s, self.pos),
+                        "a literal `}` in an `f` literal is written `\\}`",
+                    )
+                    .with_replacement("escape it", Applicability::Safe, "\\}"),
+                );
+                part.buf.push('}');
+            }
+            '$' if lit.embeds && self.peek_nth(1) == Some('{') => {
+                self.bump();
+                self.error(Diagnostic::error(
+                    "E0042",
+                    Span::new(s, self.pos),
+                    "a placeholder is `{expr}`, with no `$`",
+                ));
+                part.buf.push('$');
+            }
+            '\\' => {
+                if let Some(ch) = self.lex_escape(lit.raw) {
+                    part.buf.push(ch);
+                }
+            }
+            '\t' | '\r' => {
+                self.bump();
+                // Inside a string the character is kept, as its escape.
+                let fix = if c == '\t' { "\\t" } else { "\\r" };
+                self.format_issue(c == '\t', s, fix);
+                part.buf.push(c);
+            }
+            _ => {
+                self.bump();
+                part.buf.push(c);
+            }
+        }
+        Flow::Go
+    }
+
+    fn flush_part(&mut self, part: &mut Part) {
+        if self.pos > part.start {
+            let value = std::mem::take(&mut part.buf);
+            self.push_value(TokenKind::StrPart, part.start, Some(value));
+        }
+        part.start = self.pos;
+    }
+
+    /// A placeholder at the `{` at `self.pos`. It ends at the `}` that
+    /// balances that `{` on the same line. Its inside is lexed as code;
+    /// when it is not a simple expression's text (IMP-7) it is one E0007
+    /// and one error token. Returns false when the line ends first in a
+    /// one-line literal: that literal is broken (E0005), and the rest of
+    /// the line is one error token.
+    fn placeholder(&mut self, block: bool) -> bool {
+        let open = self.pos;
+        let close = match self.balancing(open, 1) {
+            Ok(close) => close,
+            Err(end) if !block => {
+                self.pos = end;
+                self.push(TokenKind::Error, open);
+                return false;
+            }
+            Err(end) => {
+                // In a block the writer may have spread one placeholder over
+                // a few lines: it is one E0007, up to the `}` that balances
+                // it. The search is bounded, so lexing stays linear.
+                self.pos = self
+                    .balancing(open, PLACEHOLDER_LINES)
+                    .map_or(end, |c| c + 1);
+                return self.broken_placeholder(open);
+            }
+        };
+        let inside = self.slice(open + 1, close);
+        let why = if inside.trim_matches(' ').is_empty() {
+            Some("empty placeholder")
+        } else if inside.contains('"') {
+            Some("a placeholder cannot hold a string literal")
+        } else if inside.contains('{') {
+            Some("a placeholder cannot hold a brace")
+        } else if inside.contains("//") {
+            Some("a placeholder cannot hold a comment")
+        } else {
+            None
+        };
+        if let Some(why) = why {
+            self.pos = close + 1;
+            self.error(Diagnostic::error(
+                "E0007",
+                Span::new(open, self.pos),
+                format!("{why}; bind the value to a name first, and embed the name"),
+            ));
+            self.push(TokenKind::Error, open);
+            return true;
+        }
+        self.bump();
+        self.push(TokenKind::InterpOpen, open);
+        let saved = self.limit;
+        self.limit = close;
+        while let Some(c) = self.peek() {
+            self.lex_code(c);
+        }
+        self.limit = saved;
+        self.bump();
+        self.push(TokenKind::InterpClose, close);
+        true
+    }
+
+    /// E0007 for a placeholder that ends at `self.pos` without its `}`
+    /// on the line where it opened.
+    fn broken_placeholder(&mut self, open: usize) -> bool {
+        self.error(Diagnostic::error(
+            "E0007",
+            Span::new(open, self.pos),
+            "placeholder is not closed on its line; a placeholder holds one expression on one \
+             line",
+        ));
+        self.push(TokenKind::Error, open);
+        true
+    }
+
+    /// The `}` that balances the `{` at `open`, searching at most `lines`
+    /// lines and never past the limit. Otherwise `Err` with the end of the
+    /// first line (before a CR that ends it).
+    fn balancing(&self, open: usize, lines: usize) -> Result<usize, usize> {
+        let mut depth = 0usize;
+        let mut seen = 0usize;
+        let mut first_end = None;
+        let text = self.slice(open, self.limit);
+        for (i, ch) in text.char_indices() {
+            match ch {
+                '{' => depth += 1,
+                '}' => {
+                    depth = depth.saturating_sub(1);
+                    if depth == 0 {
+                        return Ok(open + i);
+                    }
+                }
+                '\n' => {
+                    first_end.get_or_insert(open + i);
+                    seen += 1;
+                    if seen >= lines {
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        let end = first_end.unwrap_or(open + text.len());
+        Err(
+            if end > open && self.src.as_bytes().get(end - 1) == Some(&b'\r') {
+                end - 1
+            } else {
+                end
+            },
+        )
+    }
+
+    /// A CR right before the LF at `at`: reported, with a safe fix that
+    /// drops it (L-11). `line_end` leaves it out of a block's lines.
+    fn cr_before_lf(&mut self, at: usize) {
+        let bytes = self.src.as_bytes();
+        if bytes.get(at) == Some(&b'\r') && bytes.get(at + 1) == Some(&b'\n') {
+            self.crs.push(Edit {
+                span: Span::new(at, at + 1),
+                replace: String::new(),
+            });
         }
     }
 
-    /// At a `\`. Returns the escaped character, or reports E0004.
-    fn lex_escape(&mut self) -> Option<char> {
+    /// A `"""` block, with `self.pos` just past the opening delimiter.
+    fn lex_block(&mut self, lit: &mut Lit) {
+        let open_end = self.pos;
+        let first_end = self.line_end(open_end);
+        let Some(close) = self.find_block_close(open_end) else {
+            self.error(Diagnostic::error(
+                "E0015",
+                Span::new(lit.start, open_end),
+                "block string is not closed: the rest of the file is its content",
+            ));
+            let text = self.slice(open_end, self.limit).to_string();
+            self.pos = self.limit;
+            if self.pos > open_end {
+                self.push_value(TokenKind::StrPart, open_end, Some(text));
+            }
+            return;
+        };
+        let mut misplaced = None;
+        let tail = self.slice(open_end, first_end.min(close));
+        if let Some(i) = tail.find(|c| c != ' ') {
+            misplaced = Some(Span::new(open_end + i, first_end.min(close)));
+        }
+        if close < first_end {
+            // `"""text"""` (or `""""""`) on one line.
+            misplaced.get_or_insert(Span::new(lit.start, close + 3));
+            self.pos = close;
+            let text = self.slice(open_end, close).to_string();
+            self.push_value(TokenKind::StrPart, open_end, Some(text));
+            return self.close_block(lit, close, misplaced);
+        }
+        let line_start = self.slice(0, close).rfind('\n').map_or(close, |n| n + 1);
+        let lead = self.slice(line_start, close);
+        let lead_spaces = lead.len() - lead.trim_start_matches(' ').len();
+        let closing_text = lead_spaces < lead.len();
+        if closing_text {
+            misplaced.get_or_insert(Span::new(line_start + lead_spaces, close));
+        }
+        let indent = lead_spaces;
+
+        let mut part = Part {
+            start: open_end,
+            buf: String::new(),
+        };
+        self.cr_before_lf(first_end);
+        // The content ends at the closing delimiter, so nothing inside it,
+        // a broken placeholder included, can read past it.
+        let saved = self.limit;
+        self.limit = close;
+        let mut under: Vec<(usize, usize)> = Vec::new();
+        let mut first = true;
+        // Content lines: after the opening line, up to the closing line.
+        let mut ls = self.next_line(open_end);
+        while ls < line_start {
+            let le = self.line_end(ls);
+            let le = self.content_line(lit, &mut part, ls, le, indent, &mut first, &mut under);
+            ls = self.next_line(le);
+        }
+        if closing_text {
+            self.content_line(
+                lit, &mut part, line_start, close, indent, &mut first, &mut under,
+            );
+        }
+        self.limit = saved;
+        self.pos = close;
+        self.flush_part(&mut part);
+        if let Some(&(ls, spaces)) = under.first() {
+            let min = under.iter().map(|u| u.1).min().unwrap_or(spaces);
+            let n = under.len();
+            let what = if n == 1 {
+                "a block line is".to_string()
+            } else {
+                format!("{n} block lines are")
+            };
+            let width = self
+                .slice(ls + spaces, self.limit)
+                .chars()
+                .next()
+                .map_or(0, char::len_utf8);
+            let mut d = Diagnostic::error(
+                "E0008",
+                Span::new(ls, ls + spaces + width),
+                format!("{what} indented less than the closing `\"\"\"`"),
+            );
+            if !closing_text {
+                d = d.with_fix(
+                    "move the closing `\"\"\"` left to the least indented line",
+                    Applicability::Review,
+                    vec![Edit {
+                        span: Span::new(line_start, close),
+                        replace: " ".repeat(min),
+                    }],
+                );
+            }
+            self.error(d);
+        }
+        self.close_block(lit, close, misplaced);
+    }
+
+    /// One content line of a block, at `ls..le`, stripped of `indent`
+    /// spaces. A line of only spaces is blank. Returns where the line
+    /// ends, which is later than `le` when a broken placeholder ran on to
+    /// a later line.
+    #[allow(clippy::too_many_arguments)] // reason: the block's running state, kept local to lex_block
+    fn content_line(
+        &mut self,
+        lit: &mut Lit,
+        part: &mut Part,
+        ls: usize,
+        le: usize,
+        indent: usize,
+        first: &mut bool,
+        under: &mut Vec<(usize, usize)>,
+    ) -> usize {
+        if !*first {
+            part.buf.push('\n');
+        }
+        *first = false;
+        let line = self.slice(ls, le);
+        let spaces = line.len() - line.trim_start_matches(' ').len();
+        if spaces == line.len() {
+            self.cr_before_lf(le);
+            return le;
+        }
+        if spaces < indent {
+            under.push((ls, spaces));
+            self.pos = ls + spaces;
+        } else {
+            self.pos = ls + indent;
+        }
+        let mut le = le;
+        loop {
+            while self.pos < le {
+                let Some(c) = self.peek() else { break };
+                self.string_char(c, lit, part, true);
+            }
+            if self.pos <= le {
+                self.cr_before_lf(le);
+                return le;
+            }
+            le = self.line_end(self.pos);
+        }
+    }
+
+    /// The closing `"""` at `close`: E0016 when a delimiter shares its line
+    /// with text, then the `StrEnd`, then E0006.
+    fn close_block(&mut self, lit: &Lit, close: usize, misplaced: Option<Span>) {
+        if let Some(span) = misplaced {
+            self.error(Diagnostic::error(
+                "E0016",
+                span,
+                "a block's opening `\"\"\"` ends its line, and its closing `\"\"\"` starts its \
+                 line after spaces only",
+            ));
+        }
+        self.pos = close;
+        self.bump_n(3);
+        self.push(TokenKind::StrEnd, close);
+        if misplaced.is_none() {
+            self.no_placeholder(lit);
+        }
+    }
+
+    /// The start of the line after the one holding `at`, or the limit.
+    fn next_line(&self, at: usize) -> usize {
+        self.src
+            .get(at..self.limit)
+            .and_then(|s| s.find('\n'))
+            .map_or(self.limit, |n| at + n + 1)
+    }
+
+    /// The first `"""` from `from` that is not escaped.
+    fn find_block_close(&self, from: usize) -> Option<usize> {
+        let text = self.src.get(from..self.limit)?;
+        let mut chars = text.char_indices();
+        while let Some((i, c)) = chars.next() {
+            match c {
+                '\\' => {
+                    chars.next();
+                }
+                '"' if text.get(i..).is_some_and(|t| t.starts_with("\"\"\"")) => {
+                    return Some(from + i);
+                }
+                _ => {}
+            }
+        }
+        None
+    }
+
+    /// At a `\`. Returns the escaped character, or reports E0004. After an
+    /// unknown prefix (`raw`) the escape is taken as written, unreported.
+    fn lex_escape(&mut self, raw: bool) -> Option<char> {
         let start = self.pos;
         self.bump();
+        if raw {
+            if self.peek().is_some_and(|c| c != '\n' && c != '\r') {
+                self.bump();
+            }
+            return None;
+        }
         let simple = match self.peek() {
             Some('n') => Some('\n'),
             Some('t') => Some('\t'),
@@ -923,6 +1327,16 @@ impl<'a> Lexer<'a> {
         }
         if self.peek() == Some('u') {
             return self.lex_unicode_escape(start);
+        }
+        if self.peek() == Some('(') {
+            self.bump();
+            self.error(Diagnostic::error(
+                "E0042",
+                Span::new(start, self.pos),
+                "`\\(…)` is not interpolation; embed values with an `f` literal, as in \
+                 `f\"total: {n}\"`",
+            ));
+            return None;
         }
         // Unknown escape: consume the next character unless it ends the line.
         if let Some(c) = self.peek()
@@ -1048,21 +1462,28 @@ mod tests {
         lex(src).diagnostics.iter().map(|d| d.code).collect()
     }
 
+    fn parts(src: &str) -> Vec<String> {
+        lex(src)
+            .tokens
+            .iter()
+            .filter(|t| t.kind == TokenKind::StrPart)
+            .filter_map(|t| t.value.clone())
+            .collect()
+    }
+
     #[test]
     fn contextual_words_are_names() {
-        for w in ["result", "old", "len", "matching"] {
+        for w in ["result", "old", "len", "matching", "f"] {
             assert_eq!(kinds(w)[0], TokenKind::Lower, "{w}");
         }
     }
 
     #[test]
-    fn durations_and_methods() {
-        let k = kinds("800ms 5min 5.min");
-        assert_eq!(k[0], TokenKind::Duration(DurationUnit::Ms));
-        assert_eq!(k[1], TokenKind::Duration(DurationUnit::Min));
-        assert_eq!(k[2], TokenKind::Int);
-        assert_eq!(k[3], TokenKind::Punct(Punct::Dot));
-        assert_eq!(k[4], TokenKind::Lower);
+    fn numbers_then_methods() {
+        let k = kinds("5.abs()");
+        assert_eq!(k[0], TokenKind::Int);
+        assert_eq!(k[1], TokenKind::Punct(Punct::Dot));
+        assert_eq!(k[2], TokenKind::Lower);
     }
 
     #[test]
@@ -1075,29 +1496,38 @@ mod tests {
 
     #[test]
     fn number_errors() {
-        assert_eq!(codes("007"), ["E0005"]);
-        assert_eq!(codes("1__000"), ["E0005"]);
-        assert_eq!(codes("1e9"), ["E0005"]);
-        assert_eq!(codes("1e-3"), ["E0005"]);
-        assert_eq!(codes("0b12"), ["E0005"]);
-        assert_eq!(codes("0o17"), ["E0005"]);
-        assert_eq!(codes("5m"), ["E0006"]);
-        assert_eq!(codes("05m"), ["E0005", "E0006"]);
-        assert_eq!(codes("5kg"), ["E0006"]);
-        assert_eq!(codes("0x"), ["E0005"]);
-        assert!(codes("0 0xFF 0b1010 1_000 3.14 1.0e9 1.5e-3 0s").is_empty());
+        assert_eq!(codes("007"), ["E0019"]);
+        assert_eq!(codes("1__000"), ["E0019"]);
+        assert_eq!(codes("1e9"), ["E0019"]);
+        assert_eq!(codes("1e-3"), ["E0019"]);
+        assert_eq!(codes("0b12"), ["E0019"]);
+        assert_eq!(codes("0o17"), ["E0003"]);
+        assert_eq!(codes("5m"), ["E0003"]);
+        assert_eq!(codes("05min"), ["E0003"]);
+        assert_eq!(codes("5kg"), ["E0003"]);
+        assert_eq!(codes("1e9ms"), ["E0003"]);
+        assert_eq!(codes("0x10ms"), ["E0003"]);
+        assert_eq!(codes("0x"), ["E0019"]);
+        assert!(codes("0 0xFF 0b1010 1_000 3.14 1.0e9 1.5e-3 2.0E+10").is_empty());
+    }
+
+    #[test]
+    fn unit_suffix_fix_calls_std_time() {
+        let fix = |src| lex(src).diagnostics[0].fixes[0].edits[0].replace.clone();
+        assert_eq!(fix("800ms"), "time.ms(800)");
+        assert_eq!(fix("2s"), "time.seconds(2)");
+        assert_eq!(fix("5m"), "time.minutes(5)");
+        assert_eq!(fix("1_000h"), "time.hours(1000)");
+        assert!(lex("1.5s").diagnostics[0].fixes.is_empty());
+        assert!(lex("5kg").diagnostics[0].fixes.is_empty());
     }
 
     #[test]
     fn leading_zero_fix_is_review() {
-        for src in ["0755", "0_755", "0_7"] {
+        for src in ["0755", "0_755", "0_7", "0_0"] {
             let d = &lex(src).diagnostics[0];
             assert_eq!(d.fixes[0].applicability, Applicability::Review, "{src}");
         }
-        assert_eq!(
-            lex("0_0").diagnostics[0].fixes[0].applicability,
-            Applicability::Review
-        );
     }
 
     #[test]
@@ -1121,47 +1551,137 @@ mod tests {
     }
 
     #[test]
-    fn interpolation_nests() {
-        use TokenKind::*;
+    fn string_forms() {
+        use StrForm::*;
+        assert_eq!(kinds(r#""a""#)[0], TokenKind::StrStart(Plain));
+        assert_eq!(kinds(r#"f"{a}""#)[0], TokenKind::StrStart(F));
         assert_eq!(
-            kinds(r#""a {f("b {x}")} c""#),
-            [
-                TextStart,
-                TextPart,
-                InterpOpen,
-                Lower,
-                Punct(crate::token::Punct::LParen),
-                TextStart,
-                TextPart,
-                InterpOpen,
-                Lower,
-                InterpClose,
-                TextEnd,
-                Punct(crate::token::Punct::RParen),
-                InterpClose,
-                TextPart,
-                TextEnd,
-                Eof
-            ]
+            kinds("\"\"\"\n  a\n  \"\"\"")[0],
+            TokenKind::StrStart(Block)
         );
+        assert_eq!(
+            kinds("f\"\"\"\n  {a}\n  \"\"\"")[0],
+            TokenKind::StrStart(FBlock)
+        );
+        // Braces are ordinary in a plain literal.
+        assert!(codes(r#""[0-9]{3} { } }""#).is_empty());
+        assert_eq!(parts(r#""a{b}""#), ["a{b}"]);
     }
 
     #[test]
-    fn text_errors() {
-        assert_eq!(codes("\"abc\nx"), ["E0003"]);
-        assert_eq!(codes("\"a {x\n"), ["E0003"]);
+    fn placeholders() {
+        use TokenKind::*;
+        assert_eq!(
+            kinds(r#"f"a {g(x)} c""#),
+            [
+                StrStart(StrForm::F),
+                StrPart,
+                InterpOpen,
+                Lower,
+                Punct(crate::token::Punct::LParen),
+                Lower,
+                Punct(crate::token::Punct::RParen),
+                InterpClose,
+                StrPart,
+                StrEnd,
+                Eof
+            ]
+        );
+        assert!(codes(r#"f"\{ {x} \}""#).is_empty());
+        assert_eq!(parts(r#"f"\{ {x} \}""#), ["{ ", " }"]);
+    }
+
+    #[test]
+    fn string_errors() {
+        assert_eq!(codes("\"abc\nx"), ["E0005"]);
+        assert_eq!(codes("\"abc"), ["E0005"]);
+        assert_eq!(codes("f\"a {x\n"), ["E0005"]);
+        assert!(lex("f\"a {x\n").diagnostics[0].fixes.is_empty());
+        // Appending `"` after a lone `\` would only escape it.
+        let d = lex("f\"{a}\\\nx").diagnostics;
+        assert!(d.iter().all(|d| d.code != "E0005" || d.fixes.is_empty()));
         assert_eq!(codes(r#""\q""#), ["E0004"]);
-        assert_eq!(codes(r#""}""#), ["E0004"]);
+        assert_eq!(codes(r#"f"}{x}""#), ["E0004"]);
         assert_eq!(codes(r#""\u{zz}""#), ["E0004"]);
+        assert_eq!(codes(r#"f"plain""#), ["E0006"]);
+        assert_eq!(codes(r#"f"a\q""#), ["E0004", "E0006"]);
+        assert_eq!(codes(r#"f"{m.get("k")}""#), ["E0007"]);
+        assert_eq!(codes(r#"f"{if a { b } else { c }}""#), ["E0007"]);
+        assert_eq!(codes(r#"f"{}""#), ["E0007"]);
+        assert_eq!(codes(r#"f"{a // b}""#), ["E0007"]);
         let l = lex(r#""\u{1F600}\{\}""#);
         assert!(l.diagnostics.is_empty());
         assert_eq!(l.tokens[1].value.as_deref(), Some("😀{}"));
     }
 
     #[test]
-    fn unterminated_fix_closes_everything() {
-        let d = &lex("\"a {g({x\n").diagnostics[0];
-        assert_eq!(d.fixes[0].edits[0].replace, "}}\"");
+    fn blocks_strip_by_the_closing_delimiter() {
+        let src = "\"\"\"\n    usage\n      --json\n\n    say \"hi\" \\\"\"\"\n    \"\"\"";
+        assert!(codes(src).is_empty(), "{:?}", lex(src).diagnostics);
+        assert_eq!(parts(src), ["usage\n  --json\n\nsay \"hi\" \"\"\""]);
+        assert!(codes("\"\"\"\n  \"\"\"").is_empty());
+        assert_eq!(parts("\"\"\"\n  \"\"\".lines()"), [""]);
+        assert!(!kinds("\"\"\"\n  a\n  b\n  \"\"\"").contains(&TokenKind::Newline));
+    }
+
+    #[test]
+    fn block_errors() {
+        assert_eq!(codes("\"\"\"\n    a\n  b\n    \"\"\""), ["E0008"]);
+        assert_eq!(codes("\"\"\"x\n  a\n  \"\"\""), ["E0016"]);
+        assert_eq!(codes("\"\"\"\n  a\n  b\"\"\""), ["E0016"]);
+        assert_eq!(codes("\"\"\"\n  a\n"), ["E0015"]);
+        assert_eq!(codes("\"\"\"\"\"\""), ["E0016"]);
+        assert_eq!(codes("\"\"\"\n\u{A0}x\n  \"\"\""), ["E0008"]);
+        assert_eq!(codes("f\"\"\"\n  {a\n  }\n  \"\"\""), ["E0007"]);
+        assert_eq!(codes("f\"\"\"\n  a\n  \"\"\""), ["E0006"]);
+    }
+
+    /// Tokens are in order and never overlap, so every byte has one token.
+    fn assert_monotone(src: &str) {
+        let mut at = 0;
+        for t in lex(src).tokens {
+            assert!(
+                t.span.start as usize >= at,
+                "{src:?}: overlap at {:?}",
+                t.span
+            );
+            at = t.span.end as usize;
+        }
+    }
+
+    #[test]
+    fn block_content_stops_at_its_delimiter() {
+        let src = "let s = f\"\"\"\n  a {x\"\"\"} more\n";
+        assert_monotone(src);
+        assert_eq!(codes(src), ["E0007", "E0016"]);
+    }
+
+    #[test]
+    fn crlf_inside_a_block_is_reported() {
+        let src = "let s = \"\"\"\r\n    a\r\n    b\n    \"\"\"\n";
+        let d = &lex(src).diagnostics;
+        assert_eq!(codes(src), ["E0001"]);
+        assert_eq!(d[0].fixes[0].edits.len(), 2);
+    }
+
+    #[test]
+    fn unbalanced_placeholders_lex_in_linear_time() {
+        // Each lone `{` searches a bounded number of lines, so this takes
+        // milliseconds; a search to the block's end would take seconds.
+        let src = format!("f\"\"\"\n{}  \"\"\"\n", "  {\n".repeat(20_000));
+        assert_monotone(&src);
+        assert_eq!(codes(&src), ["E0007"; 20_000]);
+        let line = format!("f\"{}\"", "{a}x".repeat(50_000));
+        assert!(codes(&line).is_empty());
+    }
+
+    #[test]
+    fn prefixes() {
+        assert_eq!(codes(r#"r"\d+""#), ["E0014"]);
+        assert_eq!(codes(r#"b"x" F"y""#), ["E0014", "E0014"]);
+        assert!(codes("let f = f(x)").is_empty());
+        // Reserved words glued to a quote are keywords, not prefixes.
+        assert!(codes(r#"if"a" == b in"c" fn"d""#).is_empty());
     }
 
     #[test]
@@ -1172,13 +1692,18 @@ mod tests {
         assert!(codes("a - -b").is_empty());
         assert!(codes("a -- b").is_empty());
         assert_eq!(codes("&x"), ["E0037"]);
-        assert_eq!(codes("/* a\nb */"), ["E0042"]);
+        assert_eq!(codes("/* a\nb */"), ["E0049"]);
+        assert_eq!(codes("`a ${b}`"), ["E0042"]);
+        assert_eq!(codes("x = a`b\nc`"), ["E0042"]);
+        assert_eq!(codes(r#""a \(b)""#), ["E0042"]);
+        assert_eq!(codes(r#"f"a ${b}""#), ["E0042"]);
+        assert!(codes(r#""${HOME}""#).is_empty());
     }
 
     #[test]
     fn unexpected_runs_report_once() {
-        assert_eq!(codes("@@@@ x"), ["E0007"]);
-        assert_eq!(codes("x = 'a'"), ["E0007"]);
+        assert_eq!(codes("@@@@ x"), ["E0018"]);
+        assert_eq!(codes("x = 'a'"), ["E0018"]);
     }
 
     #[test]
@@ -1189,10 +1714,9 @@ mod tests {
         assert!(!kinds("a\rb").contains(&TokenKind::Newline));
         let d = &lex("// x\rlet y = 1").diagnostics[0];
         assert_eq!(d.fixes[0].applicability, Applicability::Review);
-        assert_eq!(codes("1e9ms"), ["E0006"]);
-        assert_eq!(codes("'\\''"), ["E0007", "E0007"]);
+        assert_eq!(codes("'\\''"), ["E0018", "E0018"]);
         assert!(lex("'\\''").diagnostics[0].fixes.is_empty());
-        assert_eq!(codes(r#""\u{12 {x} y""#), ["E0004"]);
-        assert!(kinds(r#""\u{12 {x} y""#).contains(&TokenKind::InterpOpen));
+        assert_eq!(codes(r#"f"\u{12 {x} y""#), ["E0004"]);
+        assert!(kinds(r#"f"\u{12 {x} y""#).contains(&TokenKind::InterpOpen));
     }
 }

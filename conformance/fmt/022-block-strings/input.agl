@@ -1,0 +1,19 @@
+module m
+
+fn f(sku: String, total: Int) -> String {
+  let help = """
+      usage: quotes <sku>
+        --json    print JSON   
+
+      say "hi" and \"""
+      """
+  let body = f"""
+      \{"sku": "{sku}", "total": {total}\}
+      """
+  body
+}
+
+let top: String = """
+    top level
+      indented
+    """

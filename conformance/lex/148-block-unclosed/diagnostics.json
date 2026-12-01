@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0015",
+    "docs": "agl explain E0015",
+    "fixes": [],
+    "message": "block string is not closed: the rest of the file is its content",
+    "related": [],
+    "rule": "block-not-closed",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 1
+      }
+    }
+  }
+]

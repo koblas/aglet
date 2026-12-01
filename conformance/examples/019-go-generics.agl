@@ -38,7 +38,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let s = ["foo", "bar", "zoo"]
   match index_of(s, "zoo") {
-    Some(i) => console.print("index of zoo: {i}")?,
+    Some(i) => console.print(f"index of zoo: {i}")?,
     None => console.print("zoo not found")?,
   }
 
@@ -48,8 +48,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   stack.push(23)
   let shown = string.join(
     stack.all_elements()
-      .map(fn(n) { "{n}" }),
+      .map(fn(n) { f"{n}" }),
     separator: " ",
   )
-  console.print("list: [{shown}]")
+  console.print(f"list: [{shown}]")
 }

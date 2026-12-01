@@ -35,7 +35,7 @@
             }
           }
         ],
-        "title": "remove carriage returns before LF (in text, write `\\r`)"
+        "title": "remove carriage returns before LF (in a string, write `\\r`)"
       }
     ],
     "message": "carriage return in source (2 occurrences)",

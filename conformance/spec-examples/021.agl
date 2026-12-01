@@ -1,0 +1,1 @@
+type Sku = String matching "[A-Z]-[0-9]{3}"

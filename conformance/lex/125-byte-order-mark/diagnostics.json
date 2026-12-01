@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0007",
-    "docs": "agl explain E0007",
+    "code": "E0018",
+    "docs": "agl explain E0018",
     "fixes": [
       {
         "applicability": "safe",

@@ -1,10 +1,5 @@
-fn copy_file(files: Fs; from: Text, to: Text) -> Result<(), fs.Error | Cancelled> {
-  let source = files.open(from)?
-  let target = files.create(to)?
-  var chunk = Bytes.empty()
-  while let Some(_) = source.read_into(files, mut chunk, max: 65536)? {
-    target.write(files, chunk)?            // lends chunk: no copy
-  }
-  source.close(files)?
-  target.close(files)
-}
+foreign resource type Stream = "ZSTD_freeCStream"      // called to abandon one
+
+foreign fn stream_new() -> Option<Stream> = "ZSTD_createCStream"
+foreign fn compress_bound(size: c.Size) -> c.Size = "ZSTD_compressBound"
+foreign fn compress_into(out: mut Bytes; input: Bytes, level: Int32) -> Int = "agl_zstd_compress"

@@ -10,12 +10,12 @@
             "replace": "\\}",
             "span": {
               "end": {
-                "col": 5,
+                "col": 6,
                 "line": 1
               },
               "file": "input.agl",
               "start": {
-                "col": 4,
+                "col": 5,
                 "line": 1
               }
             }
@@ -24,18 +24,18 @@
         "title": "escape it"
       }
     ],
-    "message": "a literal `}` in text is written `\\}`",
+    "message": "a literal `}` in an `f` literal is written `\\}`",
     "related": [],
-    "rule": "invalid-text-escape",
+    "rule": "unknown-escape",
     "severity": "error",
     "span": {
       "end": {
-        "col": 5,
+        "col": 6,
         "line": 1
       },
       "file": "input.agl",
       "start": {
-        "col": 4,
+        "col": 5,
         "line": 1
       }
     }

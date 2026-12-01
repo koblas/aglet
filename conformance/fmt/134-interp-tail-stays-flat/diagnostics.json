@@ -30,7 +30,7 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 104,
+        "col": 105,
         "line": 3
       },
       "file": "input.agl",

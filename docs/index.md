@@ -75,15 +75,15 @@ test discounted {
 /// Prices one item. A price holds for fifteen minutes.
 pub fn quote(clock: Clock, prices: Map<Sku, Money>, sku: Sku) -> Quote {
   match prices.get(sku) {
-    Some(total) => Priced(total: total, expires: clock.now().plus(15min)),
+    Some(total) => Priced(total: total, expires: clock.now().plus(time.minutes(15))),
     None => OutOfStock(sku),
   }
 }
 
-pub fn describe(quote: Quote) -> Text {
+pub fn describe(quote: Quote) -> String {
   match quote {
-    Priced(total, expires) => "{total} until {expires.to_rfc3339()}",
-    OutOfStock(sku) => "{sku} is out of stock",
+    Priced(total, expires) => f"{total} until {expires.to_rfc3339()}",
+    OutOfStock(sku) => f"{sku} is out of stock",
     Unavailable => "no quote today",
   }
 }
@@ -98,7 +98,7 @@ pub fn describe(quote: Quote) -> Text {
 | 13–14 | A fully annotated signature with a contract. Types are inferred only inside a body |
 | 19–21 | A test that sits next to the function it names and runs with a simulated world |
 | 24 | Effects are parameters. `quote` can read the clock because it was handed a `Clock`; `discounted` cannot, so it is pure |
-| 26 | A `Duration` literal, `15min`. A constructor with two or more fields takes labels |
+| 26 | A duration is a library value, `time.minutes(15)`, not a literal. A constructor with two or more fields takes labels |
 
 </div>
 
@@ -140,10 +140,10 @@ pub fn describe(quote: Quote) -> Text {
 $ agl check demo.agl
 demo.agl:5:9-5:11: error[E0022] there is no `+=`; write `x = x + y` (foreign-compound-assignment)
   docs: agl explain E0022
-demo.agl:6:13-6:16: error[E0005] a Float literal needs digits on both sides of the dot (malformed-number)
+demo.agl:6:13-6:16: error[E0019] a Float literal needs digits on both sides of the dot (malformed-number)
   fix (safe): write `1.0e9`
     6:13-6:16 -> "1.0e9"
-  docs: agl explain E0005
+  docs: agl explain E0019
 ```
 
 <p class="landing-caption">Every command, the exit statuses and the JSON shape: <a href="toolchain/">Toolchain</a>.</p>

@@ -53,7 +53,7 @@
     "punct :",
     ["PathType", "upper String"],
     "punct =",
-    ["TextLit", "text_start \"", "text_part hello", "text_end \""]
+    ["StringLit", "string_start \"", "string_part hello", "string_end \""]
   ],
   "newline \n",
   ["ConstDecl",

@@ -174,7 +174,7 @@
           "punct (",
           ["Literal", "int 1"],
           "punct ,",
-          ["TextLit", "text_start \"", "text_part a", "text_end \""],
+          ["StringLit", "string_start \"", "string_part a", "string_end \""],
           "punct )"
         ]
       ],
@@ -367,7 +367,7 @@
   "newline \n",
   ["BenchDecl",
     "keyword bench",
-    ["TextLit", "text_start \"", "text_part b", "text_end \""],
+    ["StringLit", "string_start \"", "string_part b", "string_end \""],
     "keyword budget",
     "punct (",
     ["Budget",

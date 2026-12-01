@@ -1,3 +1,5 @@
 {
-  "001": "§5 block is one fragment holding an item and then a call-site statement (`transfer(...)?`) after a `// call site` comment; no single entry point parses both (gap 4)"
+  "002": "§5 block is one fragment holding an item and then a call-site statement (`transfer(...)?`) after a `// call site` comment; no single entry point parses both (gap 4)",
+  "004": "§5 `deprecated use` clause: parsed from slice 005",
+  "010": "§7 `guard let`: parsed from slice 005"
 }

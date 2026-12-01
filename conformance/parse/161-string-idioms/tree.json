@@ -1,0 +1,77 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower b",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct ,",
+      ["Param",
+        "lower n",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct ,",
+      ["Param",
+        "lower x",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct )"
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower s"],
+        "punct =",
+        ["BinExpr",
+          ["StringLit", "string_start \"", "string_part a", "string_end \""],
+          "punct +",
+          ["NameExpr", "lower b"]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower t"],
+        "punct =",
+        ["BinExpr",
+          ["StringLit", "string_start \"", "string_part %d", "string_end \""],
+          "punct %",
+          ["NameExpr", "lower n"]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower u"],
+        "punct =",
+        ["NameExpr", "lower format"]
+      ],
+      ["Error", "punct !", "punct (", "string_start \"", "string_part {}", "string_end \"", "punct ,", "lower x", "punct )"],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower v"],
+        "punct =",
+        ["NameExpr", "lower f"]
+      ],
+      ["Error", "string_start \"", "string_part {x}", "string_end \""],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

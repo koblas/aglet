@@ -54,8 +54,8 @@ across the repo, are indexed in `docs/open-items.md`.
 | --- | --- | --- |
 | EXO-1 | `tests/examples.rs` duplicates `dir`, `read_json` and the known-defects reconciliation in `tests/spec_examples.rs` | Worth a shared `tests/common` module only when a third corpus arrives |
 | EXO-2 | Nothing pins the count of 50 or rejects a duplicate key in `manifest.json` (a duplicate silently wins) | Low risk; add if the count becomes a contract |
-| EXO-3 | The two reply literals in `049-rbe-hashmap.agl` exceed the formatter's 100 columns | Text literals are one line and cannot break; resolve when the formatter slice decides how long literals are handled |
-| EXO-4 | Expected `stdout` tagged `provisional` rests on guesses (EX-2, EX-5) | Revisit when the spec settles `Show`, `text.debug`, JSON layout and how `run/` cases supply `Io` |
+| EXO-3 | The two reply literals in `049-rbe-hashmap.agl` exceed the formatter's 100 columns | One-line string literals cannot break; resolve when the formatter slice decides how long literals are handled (a `"""` block is the multi-line form) |
+| EXO-4 | Expected `stdout` tagged `provisional` rests on guesses (EX-2, EX-5) | Revisit when the spec settles `Show`, `string.debug`, JSON layout and how `run/` cases supply `Io` |
 
 ## Index
 
@@ -122,7 +122,7 @@ list:
 | Go: Pointers; RBE: Box, Rc, borrowing, lifetimes, `move` | Values are not references (DOC-SPEC 10, E0037) |
 | Go: Panic, Defer, Recover | Traps cannot be caught by code; `io.isolate` is the boundary (DOC-SPEC 9) |
 | Go: Select, Non-Blocking Channel Operations | No `select`; several sources share one channel with a sum-typed message (DOC-SPEC 11) |
-| Go: String Formatting, Text Templates; RBE: formatted print verbs | No format verbs; interpolation and `Show` only |
+| Go: String Formatting, Text Templates; RBE: formatted print verbs | No format verbs; `f` literals (no format options) and `Show` only |
 | Go: Regular Expressions, XML, SHA256, Base64, URL Parsing | Not in the 0.1 standard library (DOC-SPEC 13, 16) |
 | Go: Struct Embedding; RBE: trait default methods, `derive` | No embedding, no default methods; `Data` is compiler-provided |
 | RBE: macros, `unsafe`, attributes, crates | Not in 0.1 |

@@ -1,0 +1,62 @@
+[
+  {
+    "code": "E0016",
+    "docs": "agl explain E0016",
+    "fixes": [],
+    "message": "a block's opening `\"\"\"` ends its line, and its closing `\"\"\"` starts its line after spaces only",
+    "related": [],
+    "rule": "block-delimiter-misplaced",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 12,
+        "line": 1
+      }
+    }
+  },
+  {
+    "code": "E0016",
+    "docs": "agl explain E0016",
+    "fixes": [],
+    "message": "a block's opening `\"\"\"` ends its line, and its closing `\"\"\"` starts its line after spaces only",
+    "related": [],
+    "rule": "block-delimiter-misplaced",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 6
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0016",
+    "docs": "agl explain E0016",
+    "fixes": [],
+    "message": "a block's opening `\"\"\"` ends its line, and its closing `\"\"\"` starts its line after spaces only",
+    "related": [],
+    "rule": "block-delimiter-misplaced",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 7
+      }
+    }
+  }
+]

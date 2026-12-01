@@ -1,0 +1,207 @@
+[
+  {
+    "code": "E0003",
+    "docs": "agl explain E0003",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "time.ms(800)",
+            "span": {
+              "end": {
+                "col": 6,
+                "line": 1
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 1,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "write `time.ms(800)`"
+      }
+    ],
+    "message": "`800ms`: there are no unit suffixes; a duration is a library value, built with `std.time`",
+    "related": [],
+    "rule": "letter-after-number",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 1
+      }
+    }
+  },
+  {
+    "code": "E0003",
+    "docs": "agl explain E0003",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "time.minutes(5)",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 2
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 1,
+                "line": 2
+              }
+            }
+          }
+        ],
+        "title": "write `time.minutes(5)`"
+      }
+    ],
+    "message": "`5m`: there are no unit suffixes; a duration is a library value, built with `std.time`",
+    "related": [],
+    "rule": "letter-after-number",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 3,
+        "line": 2
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 2
+      }
+    }
+  },
+  {
+    "code": "E0003",
+    "docs": "agl explain E0003",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "time.minutes(5)",
+            "span": {
+              "end": {
+                "col": 5,
+                "line": 3
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 1,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "write `time.minutes(5)`"
+      }
+    ],
+    "message": "`5min`: there are no unit suffixes; a duration is a library value, built with `std.time`",
+    "related": [],
+    "rule": "letter-after-number",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 5,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "E0003",
+    "docs": "agl explain E0003",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "time.seconds(2)",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 4
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 1,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "write `time.seconds(2)`"
+      }
+    ],
+    "message": "`2s`: there are no unit suffixes; a duration is a library value, built with `std.time`",
+    "related": [],
+    "rule": "letter-after-number",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 3,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0003",
+    "docs": "agl explain E0003",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "time.hours(1)",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 5
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 1,
+                "line": 5
+              }
+            }
+          }
+        ],
+        "title": "write `time.hours(1)`"
+      }
+    ],
+    "message": "`1h`: there are no unit suffixes; a duration is a library value, built with `std.time`",
+    "related": [],
+    "rule": "letter-after-number",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 3,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 5
+      }
+    }
+  }
+]

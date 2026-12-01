@@ -1,0 +1,12 @@
+"total"
+"[A-Z]-[0-9]{3}"
+"{ \"a\": 1 }"
+f"total: {n}"
+""
+"${HOME}"
+let f = f(x)
+"""
+  block
+  """
+if"a" == b
+for c in"abc"

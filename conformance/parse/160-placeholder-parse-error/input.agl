@@ -1,0 +1,7 @@
+module m
+
+fn f(a: Int, b: Int) -> String {
+  let s = f"{a b}"
+  let t = f"{a +}"
+  f"{a}"
+}

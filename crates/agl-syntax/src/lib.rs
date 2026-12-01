@@ -18,13 +18,13 @@ pub use diag::{Applicability, Diagnostic, Severity};
 pub use lexer::{Lexed, MAX_SOURCE_LEN, lex};
 pub use span::{LineCol, SourceFile, Span};
 pub use syntax_kind::SyntaxKind;
-pub use token::{Keyword, Punct, Token, TokenKind};
+pub use token::{Keyword, Punct, StrForm, Token, TokenKind};
 pub use tree::{Child, Tree, WalkEvent};
 
 use serde_json::{Map, Value, json};
 
 /// Turns raw file bytes into a `SourceFile`. When the bytes are not UTF-8
-/// (E0008) or are too large (E0009), the diagnostic comes back beside a
+/// (E0017) or are too large (E0009), the diagnostic comes back beside a
 /// lossy copy of the file, and the caller must not lex it.
 pub fn load_source(name: &str, bytes: Vec<u8>) -> (SourceFile, Option<Diagnostic>) {
     if bytes.len() > MAX_SOURCE_LEN {
@@ -37,7 +37,7 @@ pub fn load_source(name: &str, bytes: Vec<u8>) -> (SourceFile, Option<Diagnostic
             let at = e.utf8_error().valid_up_to();
             let text = String::from_utf8_lossy(e.as_bytes()).into_owned();
             let d = Diagnostic::error(
-                "E0008",
+                "E0017",
                 Span::new(at, at + char::REPLACEMENT_CHARACTER.len_utf8()),
                 format!("byte {at} is not valid UTF-8; source files are UTF-8"),
             );
@@ -105,10 +105,12 @@ pub fn parse_root(src: &str, root: Root) -> Parsed {
     let text_errors = lexed
         .diagnostics
         .iter()
-        .filter(|d| matches!(d.code, "E0003" | "E0004"))
+        .filter(|d| matches!(d.code, "E0004" | "E0005"))
         .map(|d| d.span.start)
         .collect();
-    let (tree, parse_diags) = parser::Parser::new(src, &view, text_errors).parse(entry);
+    let rest_is_string = lexed.diagnostics.iter().any(|d| d.code == "E0015");
+    let (tree, parse_diags) =
+        parser::Parser::new(src, &view, text_errors, rest_is_string).parse(entry);
     let mut diagnostics = lexed.diagnostics;
     diagnostics.extend(parse_diags);
     diag::sort(&mut diagnostics);

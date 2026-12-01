@@ -15,33 +15,33 @@ grow from what models actually write.
 
 | Code | Written | Write instead | In aglet |
 | --- | --- | --- | --- |
-| E0020 | `try`, `catch`, `throw` | Return a `Result` and propagate with `?` | Not yet |
+| E0020 | `try`, `catch`, `throw` | Return a `Result` and propagate with `?` | Built |
 | E0021 | `null`, `nil`, `undefined` | `Option` | Not yet |
 | E0022 | `x += 1`, `x++` | `x = x + 1` | Built |
-| E0023 | `for (i = 0; ...)`, `range(n)` | `for i in 0..n` | Not yet |
-| E0024 | `let mut x` | `var x` | Not yet |
-| E0025 | `class`, `this`, `extends` | `type`, `impl` and `self`. There is no inheritance | Not yet |
-| E0026 | `c ? a : b` | `if c { a } else { b }` | Not yet |
-| E0027 | `async`, `await` | A plain call that passes `Io` | Not yet |
+| E0023 | `for (i = 0; ...)`, `range(n)` | `for i in 0..n` | Built |
+| E0024 | `let mut x` | `var x` | Built |
+| E0025 | `class`, `this`, `extends` | `type`, `impl` and `self`. There is no inheritance | Built |
+| E0026 | `c ? a : b` | `if c { a } else { b }` | Built |
+| E0027 | `async`, `await` | A plain call that passes `Io` | Built |
 | E0028 | `.unwrap()`, `.expect("...")` | `match`, `?` or `.or(...)` | Not yet |
-| E0029 | `print(...)`, `println!`, `console.log` | `io.console.print` or `io.log.info` | Not yet |
-| E0030 | `import x as y`, `from x import y`, `use x::*` | `import x`, then `x.name` | Not yet |
-| E0031 | `;` at the end of a statement | Remove it | Not yet |
-| E0032 | `xs[i]` | `xs.get(i)` | Not yet |
-| E0033 | `switch`, `case` | `match` | Not yet |
-| E0034 | `new Foo(...)` | `Foo(...)` | Not yet |
-| E0035 | `x => ...`, `\|x\| ...`, `lambda x:` | `fn(x) { ... }` | Not yet |
-| E0036 | `func`, `def`, `function` | `fn` | Not yet |
+| E0029 | `print(...)`, `println!`, `console.log` | `io.console.print` or `io.log.info` | Built |
+| E0030 | `import x as y`, `from x import y`, `use x::*` | `import x`, then `x.name` | Built |
+| E0031 | `;` at the end of a statement | Remove it | Built |
+| E0032 | `xs[i]` | `xs.get(i)` | Built |
+| E0033 | `switch`, `case` | `match` | Built |
+| E0034 | `new Foo(...)` | `Foo(...)` | Built |
+| E0035 | `x => ...`, `\|x\| ...`, `lambda x:` | `fn(x) { ... }` | Built |
+| E0036 | `func`, `def`, `function` | `fn` | Built |
 | E0037 | `&x`, `*p`, `&mut x` | Values are not references. Mark `mut` at the parameter and the call | Partly: `&` |
-| E0038 | `"a" + b` | Interpolation, `"{a}{b}"` | Not yet |
-| E0039 | `if let Some(x) = e` | `match` | Not yet |
+| E0038 | `"a" + b` | An `f` literal, `f"{a}{b}"` | Built |
+| E0039 | `if let Some(x) = e` | `guard let` or `match` | Built |
 | E0040 | `.iter()`, `.collect()`, `.take(n)` | `.seq()`, `.to_list()`, `.limit(n)` | Not yet |
-| E0041 | `yield` | Return a `Seq` built with `Seq.unfold` | Not yet |
-| E0042 | `/* ... */` | `//` line comments | Built |
+| E0041 | `yield` | Return a `Seq` built with `Seq.unfold` | Built |
+| E0042 | `${x}`, `\(x)`, `format!(...)`, `"%d" % n`, backtick strings | An `f` literal, `f"{x}"` | Built |
 
-E0042 is aglet's provisional code for block comments, which DOC-SPEC 1 rules
-out; the specification does not assign it yet. The rest of the catalog needs
-the parser's error recovery, which is the next slice.
+E0042 is foreign string interpolation. Block comments, `/* ... */`, which
+DOC-SPEC 1 rules out, have the provisional code E0049; aglet builds that one. E0021, E0028, E0040
+and the name-based forms of the others need the checker, which is not built yet.
 
 ## Absent by design
 
@@ -51,7 +51,7 @@ These have no diagnostic of their own: the construct simply does not exist.
 | --- | --- | --- |
 | Truthiness | `Bool` only | DOC-SPEC 4 |
 | Implicit numeric conversions | `x.to_float()`, `f.round()`, `f.floor()`, `f.trunc()` | DOC-SPEC 4 |
-| Integer overflow | `Int` has arbitrary precision | DOC-SPEC 4 |
+| Silent integer overflow | `Int` is 64-bit and overflow traps | DOC-SPEC 4 |
 | Type aliases | A newtype, `type UserId = new Int` | DOC-SPEC 4 |
 | Higher-kinded and associated types | Plain generics with interface bounds | DOC-SPEC 4 |
 | Overridable `==` | Structural equality on every `Data` type | DOC-SPEC 4 |
@@ -65,5 +65,5 @@ These have no diagnostic of their own: the construct simply does not exist.
 ## Not in version 0.1
 
 DOC-SPEC 0 lists what 0.1 leaves for later: macros, reflection,
-interface-typed values, type aliases, default arguments, multi-line text
-literals, a package registry and a proof tier.
+interface-typed values, type aliases, default arguments, a package
+registry and a proof tier.

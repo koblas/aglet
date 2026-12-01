@@ -221,13 +221,13 @@ fn while_stmt(p: &mut Parser<'_>) {
     }
 }
 
-/// `"assert" Expr "," TextLit` (IMP-5).
+/// `"assert" Expr "," StringLit` (IMP-5).
 fn assert_stmt(p: &mut Parser<'_>) {
     let m = p.start();
     p.bump();
     exprs::expr(p);
     p.expect_p(Punct::Comma);
-    exprs::expect_text(p);
+    exprs::expect_string(p);
     m.complete(p, SyntaxKind::AssertStmt);
 }
 

@@ -2,7 +2,9 @@
 //!
 //! [`idiom_at`] runs only on the error path, when an E0050 is about to be
 //! reported, and looks at no more than [`SCAN`] tokens. It picks E0020,
-//! E0023–E0027, E0029–E0037, E0039 or E0041 from the note's table. The
+//! E0023–E0027, E0029–E0037, E0039, E0041 or E0042 from the note's table.
+//! The string operators E0038 and E0042 (`"a" + b`, `"%d" % n`) parse, so
+//! [`string_operator`] checks them on the success path. The
 //! success path has no special cases, so `case`, `catch`, `from`, `try` and
 //! `switch` stay valid names.
 
@@ -42,7 +44,8 @@ fn advice(code: &str) -> &'static str {
             "values are not references, and there is no `*`: mark `mut` at the parameter \
              and at the call"
         }
-        "E0039" => "there is no `if let`: use `match`",
+        "E0039" => "there is no `if let`: use `guard let … else { … }`, or `match`",
+        "E0042" => "there is no `format!`: embed values with an `f` literal, `f\"total: {n}\"`",
         "E0041" => "there is no `yield`: return a `Seq` built with `Seq.unfold`",
         _ => "",
     }
@@ -51,6 +54,9 @@ fn advice(code: &str) -> &'static str {
 /// The idiom diagnostic for an error at raw token `i`, if the tokens there
 /// match one.
 pub(crate) fn idiom_at(p: &Parser<'_>, i: usize) -> Option<Diagnostic> {
+    if let Some(d) = spaced_prefix(p, i) {
+        return Some(d);
+    }
     let (code, at) = classify(p, i)?;
     // `let mut` is one mistake: the span covers both words.
     let span = if code == "E0024" {
@@ -172,7 +178,15 @@ fn classify(p: &Parser<'_>, i: usize) -> Option<(&'static str, usize)> {
                 kind(w) == TokenKind::Lower && p.span_at(w).end == p.span_at(i).start
             }) && next.map(kind) == Some(TokenKind::Punct(Punct::LParen)) =>
         {
-            Some(("E0029", prev.unwrap_or(i)))
+            let w = prev.unwrap_or(i);
+            Some((
+                if word(w) == "format" {
+                    "E0042"
+                } else {
+                    "E0029"
+                },
+                w,
+            ))
         }
         TokenKind::Punct(Punct::LBracket) if after_operand => Some(("E0032", i)),
         _ => None,
@@ -207,8 +221,7 @@ fn ends_operand(k: TokenKind) -> bool {
             | TokenKind::Upper
             | TokenKind::Int
             | TokenKind::Float
-            | TokenKind::Duration(_)
-            | TokenKind::TextEnd
+            | TokenKind::StrEnd
             | TokenKind::Punct(Punct::RParen | Punct::RBracket | Punct::RBrace | Punct::Question)
             | TokenKind::Keyword(
                 Keyword::True | Keyword::False | Keyword::SelfValue | Keyword::Todo
@@ -228,4 +241,53 @@ fn line_has(p: &Parser<'_>, i: usize, f: impl Fn(TokenKind) -> bool) -> bool {
         }
     }
     false
+}
+
+/// `f "x"`: the `f` prefix must touch the opening quote. E0050 at the
+/// literal, with a fix that removes the space.
+fn spaced_prefix(p: &Parser<'_>, i: usize) -> Option<Diagnostic> {
+    if !matches!(p.cur.raw_kind(i), TokenKind::StrStart(_)) {
+        return None;
+    }
+    let w = p.cur.prev_on_line(i)?;
+    if p.cur.raw_kind(w) != TokenKind::Lower || p.text_at(w) != "f" {
+        return None;
+    }
+    let gap = crate::span::Span::new(p.span_at(w).end as usize, p.span_at(i).start as usize);
+    let d = Diagnostic::error(
+        "E0050",
+        p.span_between(w, i),
+        "the `f` prefix must touch the opening quote: `f\"…\"`",
+    )
+    .with_fix(
+        "remove the space",
+        Applicability::Review,
+        vec![Edit {
+            span: gap,
+            replace: String::new(),
+        }],
+    );
+    Some(d)
+}
+
+/// E0038 or E0042 for a binary `+` or `%` with a string literal operand,
+/// given the operator and the kinds of its two operand nodes. Strings have
+/// no `+` (DOC-SPEC 6) and no `%`, so this is never legal code.
+pub(crate) fn string_operator(
+    op: Punct,
+    lhs_string: bool,
+    rhs_string: bool,
+) -> Option<(&'static str, &'static str)> {
+    match op {
+        Punct::Plus if lhs_string || rhs_string => Some((
+            "E0038",
+            "`String` has no `+`: embed values with an `f` literal, as in `f\"{a}{b}\"`",
+        )),
+        Punct::Percent if lhs_string => Some((
+            "E0042",
+            "there is no `%` formatting: embed values with an `f` literal, as in \
+             `f\"total: {n}\"`",
+        )),
+        _ => None,
+    }
 }

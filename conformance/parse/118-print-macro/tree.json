@@ -15,7 +15,7 @@
       ["ExprStmt",
         ["NameExpr", "lower println"]
       ],
-      ["Error", "punct !", "punct (", "text_start \"", "text_part hi", "text_end \"", "punct )"],
+      ["Error", "punct !", "punct (", "string_start \"", "string_part hi", "string_end \"", "punct )"],
       "newline \n",
       "punct }"
     ]

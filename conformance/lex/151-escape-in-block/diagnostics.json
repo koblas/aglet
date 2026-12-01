@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0004",
+    "docs": "agl explain E0004",
+    "fixes": [],
+    "message": "unknown escape `\\q`; escapes are \\n \\t \\r \\\\ \\\" \\{ \\} \\u{HEX}",
+    "related": [],
+    "rule": "unknown-escape",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 2
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 2
+      }
+    }
+  },
+  {
+    "code": "E0004",
+    "docs": "agl explain E0004",
+    "fixes": [],
+    "message": "unknown escape `\\q`; escapes are \\n \\t \\r \\\\ \\\" \\{ \\} \\u{HEX}",
+    "related": [],
+    "rule": "unknown-escape",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 7,
+        "line": 5
+      }
+    }
+  }
+]

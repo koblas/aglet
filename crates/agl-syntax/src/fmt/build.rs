@@ -16,7 +16,7 @@
 use super::imports;
 use super::parens;
 use super::trivia::{Trivia, significant};
-use super::{Doc, Mode};
+use super::{BlockLine, BlockPart, Doc, Mode};
 use crate::Parsed;
 use crate::syntax_kind::SyntaxKind;
 use crate::token::{Keyword, Punct, Token, TokenKind};
@@ -220,6 +220,10 @@ struct Builder<'a> {
     /// The method segments (`FieldExpr`s) of broken-able chains that start
     /// a new line, mapped to whether the break is forced (F-5).
     breaks: HashMap<u32, bool>,
+    /// Each `StrPart` of a `"""` block (F-24): whether it is the block's
+    /// first run, the closing delimiter's column, and whether it is the last
+    /// run. Found in one pass over the tokens.
+    blocks: HashMap<u32, (bool, usize, bool)>,
     imports_done: bool,
     /// How many interpolations the walk is inside. There every line break
     /// prints flat (E0003): a hard line becomes a `Line`, and a chain break
@@ -261,6 +265,7 @@ impl<'a> Builder<'a> {
             info,
             dropped,
             breaks: HashMap::new(),
+            blocks: block_runs(src, tokens),
             docs: Vec::new(),
             suffix: Vec::new(),
             prev: None,
@@ -402,8 +407,11 @@ impl<'a> Builder<'a> {
             return;
         };
         self.leading(t);
-        let text = canonical(tok.kind, self.slice(tok));
-        self.text(tok.kind, parent, text);
+        let doc = match self.block_part(t) {
+            Some(part) => Doc::Block(part),
+            None => Doc::Text(canonical(tok.kind, self.slice(tok))),
+        };
+        self.text_doc(tok.kind, parent, doc);
         for c in self.trivia.take_trailing(t) {
             let text = self.comment_text(c);
             self.suffix.push(text);
@@ -413,6 +421,51 @@ impl<'a> Builder<'a> {
     /// Prints text standing for a token of `kind`, spaced after the
     /// previous token.
     fn text(&mut self, kind: TokenKind, parent: SyntaxKind, text: String) {
+        self.text_doc(kind, parent, Doc::Text(text));
+    }
+
+    /// The block content in token `t`, when it is a `StrPart` of a `"""`
+    /// block (F-24). Each line after a line break is blank, content at an
+    /// indent relative to the closing delimiter, or the closing line.
+    fn block_part(&self, t: u32) -> Option<BlockPart> {
+        let &(first, old, last) = self.blocks.get(&t)?;
+        let tok = self.tokens.get(t as usize)?;
+        let raw = self.slice(tok);
+        let mut segments = raw.split('\n');
+        let head = segments.next().unwrap_or_default();
+        let segments: Vec<&str> = segments.collect();
+        let n = segments.len();
+        let lines = segments
+            .iter()
+            .enumerate()
+            .map(|(i, seg)| {
+                let trailing = i + 1 == n;
+                let spaces = seg.len() - seg.trim_start_matches(' ').len();
+                if trailing && last {
+                    BlockLine::Closing
+                } else if spaces == seg.len() && !trailing {
+                    BlockLine::Blank
+                } else {
+                    BlockLine::Content {
+                        rel: spaces.saturating_sub(old),
+                        text: unicode_escapes(seg.get(spaces..).unwrap_or_default()),
+                    }
+                }
+            })
+            .collect();
+        Some(BlockPart {
+            first,
+            // The opening line holds only spaces after the delimiter.
+            head: if first {
+                String::new()
+            } else {
+                unicode_escapes(head)
+            },
+            lines,
+        })
+    }
+
+    fn text_doc(&mut self, kind: TokenKind, parent: SyntaxKind, doc: Doc) {
         let prefix = match kind {
             TokenKind::Punct(Punct::Bang) => true,
             TokenKind::Punct(Punct::Minus) => match parent {
@@ -436,7 +489,7 @@ impl<'a> Builder<'a> {
         {
             self.push(Doc::Space);
         }
-        self.docs.push(Doc::Text(text));
+        self.docs.push(doc);
         self.gap = false;
         self.prev = Some(next);
     }
@@ -550,7 +603,7 @@ impl<'a> Builder<'a> {
             parts.as_slice(),
             [Child::Node(e)] if matches!(
                 self.tree.kind(self.unparen(*e)),
-                Some(SyntaxKind::Literal | SyntaxKind::TextLit | SyntaxKind::NameExpr | SyntaxKind::TodoExpr)
+                Some(SyntaxKind::Literal | SyntaxKind::StringLit | SyntaxKind::NameExpr | SyntaxKind::TodoExpr)
             )
         )
     }
@@ -1390,8 +1443,7 @@ fn ends_operand(p: Prev) -> bool {
         | TokenKind::Wildcard
         | TokenKind::Int
         | TokenKind::Float
-        | TokenKind::Duration(_)
-        | TokenKind::TextEnd
+        | TokenKind::StrEnd
         | TokenKind::Punct(Punct::RParen | Punct::RBracket | Punct::Question | Punct::RBrace)
         | TokenKind::Keyword(
             Keyword::SelfValue | Keyword::SelfType | Keyword::True | Keyword::False | Keyword::Todo,
@@ -1419,10 +1471,10 @@ fn space_between(prev: Prev, next: Prev) -> bool {
     use TokenKind as T;
     let p = |x: Punct| T::Punct(x);
     // Inside text literals and around interpolation braces.
-    if matches!(prev.kind, T::TextStart | T::InterpOpen | T::TextPart)
+    if matches!(prev.kind, T::StrStart(_) | T::InterpOpen | T::StrPart)
         || matches!(
             next.kind,
-            T::TextPart | T::InterpOpen | T::InterpClose | T::TextEnd
+            T::StrPart | T::InterpOpen | T::InterpClose | T::StrEnd
         )
     {
         return false;
@@ -1489,7 +1541,7 @@ fn canonical(kind: TokenKind, text: &str) -> String {
             let digits = if trimmed.is_empty() { "0" } else { trimmed };
             format!("{mantissa}e{sign}{digits}")
         }
-        TokenKind::TextPart => unicode_escapes(text),
+        TokenKind::StrPart => unicode_escapes(text),
         TokenKind::Comment | TokenKind::DocComment => text.trim_end().to_string(),
         _ => text.to_string(),
     }
@@ -1531,6 +1583,48 @@ fn unicode_escapes(text: &str) -> String {
         out.push('{');
         out.push_str(&digits.to_ascii_uppercase());
         out.push('}');
+    }
+    out
+}
+
+/// The `StrPart` runs of every `"""` block (F-24), keyed by token index:
+/// whether the run is the block's first, the column of the closing
+/// delimiter, and whether the run is the last. Literals do not nest, so one
+/// pass that remembers the open literal finds them all.
+fn block_runs(src: &str, tokens: &[Token]) -> HashMap<u32, (bool, usize, bool)> {
+    let mut out = HashMap::new();
+    let mut open: Option<(bool, Vec<u32>)> = None;
+    for (i, tok) in tokens.iter().enumerate() {
+        let Ok(i) = u32::try_from(i) else { break };
+        match tok.kind {
+            TokenKind::StrStart(form) => open = Some((form.is_block(), Vec::new())),
+            TokenKind::StrPart => {
+                if let Some((true, runs)) = open.as_mut() {
+                    runs.push(i);
+                }
+            }
+            TokenKind::StrEnd => {
+                let Some((true, runs)) = open.take() else {
+                    continue;
+                };
+                let at = tok.span.start as usize;
+                let line_start = src
+                    .get(..at)
+                    .and_then(|s| s.rfind('\n'))
+                    .map_or(0, |n| n + 1);
+                let old = at - line_start;
+                let n = runs.len();
+                for (k, &r) in runs.iter().enumerate() {
+                    let first = k == 0
+                        && r > 0
+                        && tokens
+                            .get(r as usize - 1)
+                            .is_some_and(|t| matches!(t.kind, TokenKind::StrStart(_)));
+                    out.insert(r, (first, old, k + 1 == n && r + 1 == i));
+                }
+            }
+            _ => {}
+        }
     }
     out
 }

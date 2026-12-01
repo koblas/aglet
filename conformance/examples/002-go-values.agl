@@ -11,11 +11,11 @@ import std.string
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   console.print(string.concat(["go", "lang"]))?
-  console.print("1+1 = {1 + 1}")?
-  console.print("7.0/3.0 = {7.0 / 3.0}")?
-  console.print("{true && false}")?
-  console.print("{true || false}")?
-  console.print("{!true}")
+  console.print(f"1+1 = {1 + 1}")?
+  console.print(f"7.0/3.0 = {7.0 / 3.0}")?
+  console.print(f"{true && false}")?
+  console.print(f"{true || false}")?
+  console.print(f"{!true}")
 }
 
 test "operators on values" {

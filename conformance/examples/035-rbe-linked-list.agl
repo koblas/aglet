@@ -29,7 +29,7 @@ impl IntList {
 
   fn stringify(self) -> String {
     match self {
-      Cons(head, tail) => "{head}, {tail.stringify()}",
+      Cons(head, tail) => f"{head}, {tail.stringify()}",
       Nil => "Nil",
     }
   }
@@ -47,6 +47,6 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   list = list.prepend(1)
   list = list.prepend(2)
   list = list.prepend(3)
-  console.print("linked list has length: {list.len()}")?
+  console.print(f"linked list has length: {list.len()}")?
   console.print(list.stringify())
 }

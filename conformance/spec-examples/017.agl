@@ -1,0 +1,5 @@
+fn save(files: Fs, path: String; content: String) -> Result<(), fs.Error | Cancelled> {
+  let file = files.create(path)?
+  file.write(files, content.to_bytes())?   // on Err, the runtime abandons file
+  file.close(files)                        // finishing call: flushes and reports
+}

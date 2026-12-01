@@ -32,22 +32,22 @@
         "keyword let",
         ["BindPat", "lower a"],
         "punct =",
-        ["TextLit", "text_start \"", "text_part plain", "text_end \""]
+        ["StringLit", "string_start \"", "string_part plain", "string_end \""]
       ],
       "newline \n",
       ["LetStmt",
         "keyword let",
         ["BindPat", "lower b"],
         "punct =",
-        ["TextLit",
-          "text_start \"",
-          "text_part total: ",
+        ["StringLit",
+          "fstring_start f\"",
+          "string_part total: ",
           ["Interp",
             "interp_open {",
             ["NameExpr", "lower n"],
             "interp_close }"
           ],
-          "text_end \""
+          "string_end \""
         ]
       ],
       "newline \n",
@@ -55,8 +55,8 @@
         "keyword let",
         ["BindPat", "lower c"],
         "punct =",
-        ["TextLit",
-          "text_start \"",
+        ["StringLit",
+          "fstring_start f\"",
           ["Interp",
             "interp_open {",
             ["FieldExpr",
@@ -66,7 +66,7 @@
             ],
             "interp_close }"
           ],
-          "text_part  has ",
+          "string_part  has ",
           ["Interp",
             "interp_open {",
             ["CallExpr",
@@ -83,8 +83,8 @@
             ],
             "interp_close }"
           ],
-          "text_part  items",
-          "text_end \""
+          "string_part  items",
+          "string_end \""
         ]
       ],
       "newline \n",
@@ -92,29 +92,29 @@
         "keyword let",
         ["BindPat", "lower d"],
         "punct =",
-        ["TextLit",
-          "text_start \"",
-          "text_part nested ",
+        ["StringLit",
+          "fstring_start f\"",
+          "string_part neg ",
           ["Interp",
             "interp_open {",
-            ["TextLit",
-              "text_start \"",
-              "text_part inner ",
-              ["Interp",
-                "interp_open {",
-                ["BinExpr",
-                  ["NameExpr", "lower n"],
-                  "punct +",
-                  ["Literal", "int 1"]
-                ],
-                "interp_close }"
-              ],
-              "text_end \""
+            ["PrefixExpr",
+              "punct -",
+              ["NameExpr", "lower n"]
             ],
             "interp_close }"
           ],
-          "text_part  done",
-          "text_end \""
+          "string_part  sum ",
+          ["Interp",
+            "interp_open {",
+            ["BinExpr",
+              ["NameExpr", "lower n"],
+              "punct +",
+              ["Literal", "int 1"]
+            ],
+            "interp_close }"
+          ],
+          "string_part  done",
+          "string_end \""
         ]
       ],
       "newline \n",
@@ -122,19 +122,19 @@
         "keyword let",
         ["BindPat", "lower e"],
         "punct =",
-        ["TextLit", "text_start \"", "text_part escapes \\n \\t \\{ \\} \\\"", "text_end \""]
+        ["StringLit", "string_start \"", "string_part escapes \\n \\t \\{ \\} \\\"", "string_end \""]
       ],
       "newline \n",
       ["LetStmt",
         "keyword let",
         ["BindPat", "lower g"],
         "punct =",
-        ["TextLit", "text_start \"", "text_end \""]
+        ["StringLit", "string_start \"", "string_end \""]
       ],
       "newline \n",
       ["ExprStmt",
-        ["TextLit",
-          "text_start \"",
+        ["StringLit",
+          "fstring_start f\"",
           ["Interp",
             "interp_open {",
             ["NameExpr", "lower a"],
@@ -145,7 +145,7 @@
             ["NameExpr", "lower b"],
             "interp_close }"
           ],
-          "text_end \""
+          "string_end \""
         ]
       ],
       "newline \n",

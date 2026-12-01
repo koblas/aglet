@@ -44,27 +44,45 @@ codes! {
     "E0010", "not-canonical", false,
         "not in canonical form",
         "Every file has one layout, the one `agl fmt` prints (spec section 14): two-space indent, 100 columns, imports sorted with `std` first, one blank line between items, a list on one line when it fits and otherwise one element per line with a trailing comma, no redundant parentheses. The diagnostic points at the first place the file differs.\n\nExample: `fn f(a:Int)->Int{a}`.\n\nFix: run `agl fmt`, or `agl fix`, which applies this diagnostic's safe fix.";
-    "E0003", "unterminated-text", true,
-        "text literal or interpolation is not closed on its line",
-        "A text literal is one line, and so is each `{expr}` inside one. There are no multi-line text literals in 0.1.\n\nExample: `let s = \"total: {n` ends the line with both the `{` and the `\"` open.\n\nFix: close what is open, innermost first: `let s = \"total: {n}\"`.";
-    "E0004", "invalid-text-escape", true,
-        "invalid escape or brace in a text literal",
-        "Escapes are `\\n \\t \\r \\\\ \\\" \\{ \\} \\u{HEX}`. A literal `{` or `}` is written `\\{` or `\\}`, because `{expr}` interpolates.\n\nExample: `\"set: {}\"` is written `\"set: \\{\\}\"`.";
-    "E0005", "malformed-number", true,
-        "malformed number literal",
-        "Int literals have no leading zeros and no octal. The only radix prefixes are `0x` and `0b`. `_` separates digits but cannot lead, trail or double. Float literals need digits on both sides of the dot.\n\nExample: `1e9` is written `1.0e9`; `0o17` is written `0xF` or `15`.";
-    "E0006", "unknown-literal-suffix", true,
-        "unknown suffix on a number literal",
-        "A Duration literal is a decimal Int literal followed at once by `ns`, `us`, `ms`, `s`, `min` or `h`. No other literal takes a suffix.\n\nExample: `5m` is written `5min`.";
-    "E0007", "unexpected-character", true,
-        "characters that do not begin any token",
-        "Outside text literals and comments, source uses ASCII identifiers, numbers and the operators of spec section 1. Text uses double quotes. A file has no byte order mark.\n\nExample: `x = 'a'` is written `x = \"a\"`.\n\nFix: remove the characters, or write them inside a text literal or a comment.";
-    "E0008", "not-utf8", true,
-        "source is not valid UTF-8",
-        "Source files are UTF-8. The diagnostic points at the first byte that is not.\n\nFix: re-save the file as UTF-8.";
+    "E0003", "letter-after-number", false,
+        "letter directly after a number",
+        "A number literal ends at its last digit. A letter glued to it is not a unit or a type marker: there are no unit suffixes, and a duration is a library value. The letters of a number's own spelling (`0x`, `0b`, hex digits, the exponent `e`) are not affected.\n\nExample: `800ms` is written `time.ms(800)`; `5kg` needs a type of its own.\n\nFix: for a time unit, call the `std.time` constructor (`time.ns`, `time.us`, `time.ms`, `time.seconds`, `time.minutes`, `time.hours`).";
+    "E0004", "unknown-escape", false,
+        "unknown escape in a string literal",
+        "Escapes are the same in every string form: `\\n \\t \\r \\\\ \\\" \\{ \\} \\u{HEX}`. In an `f` literal a literal brace is written `\\{` or `\\}`, because `{` opens a placeholder.\n\nExample: `\"\\q\"`, or `f\"set: {}\"` where an empty brace pair was meant.";
+    "E0005", "line-break-in-string", false,
+        "line break in a one-line string literal",
+        "A one-line literal ends on the line where it starts. The diagnostic points at the opening quote, so a missing quote is found where it happens.\n\nExample: `let s = \"total` with no closing quote.\n\nFix: close the literal on its line, or write a `\"\"\"` block for text over several lines.";
+    "E0006", "f-without-placeholder", false,
+        "`f` literal with no placeholder",
+        "Only an `f` literal embeds values, and one that embeds none has a plain spelling. Each string has one valid spelling.\n\nExample: `f\"total\"` is written `\"total\"`.\n\nFix: remove the `f` (safe).";
+    "E0007", "placeholder-not-simple", false,
+        "placeholder is not a simple expression",
+        "A placeholder `{expr}` holds one expression on one line, with no string literal, no brace and no comment inside. There are no format options.\n\nExample: `f\"{m.get(\"k\")}\"`, `f\"{}\"`, `f\"{if a { b } else { c }}\"`.\n\nFix: bind the value to a name first, then embed the name: `let v = m.get(\"k\")` and `f\"{v}\"`.";
+    "E0008", "block-line-under-indented", false,
+        "block line indented less than its closing delimiter",
+        "A `\"\"\"` block is stripped by the indentation of its closing delimiter, so every content line must be indented at least that far. Blank lines are exempt.\n\nExample: a content line at column 3 above a closing `\"\"\"` at column 5.\n\nFix: indent the line, or move the closing delimiter left.";
     "E0009", "source-too-large", true,
         "source file is too large",
         "A source file holds at most 4 GiB (2^32 - 1 bytes), so that positions fit in 32 bits.\n\nFix: split the module across several files.";
+    "E0014", "unknown-literal-prefix", true,
+        "unknown string literal prefix",
+        "`f` is the only literal prefix, and it must touch the opening quote. There are no raw, byte or other prefixed strings.\n\nExample: `r\"\\d+\"` or `b\"abc\"`.\n\nFix: write a plain literal and escape what needs escaping (`\"\\\\d+\"`), or use `Bytes` functions for bytes.";
+    "E0015", "block-not-closed", true,
+        "block string is not closed",
+        "A `\"\"\"` block runs until the next `\"\"\"`. The input ended first, so the rest of the file was read as the block.\n\nFix: add the closing `\"\"\"` on its own line after the last content line.";
+    "E0016", "block-delimiter-misplaced", true,
+        "block delimiter shares its line with text",
+        "The opening `\"\"\"` (or `f\"\"\"`) ends its line, and the closing `\"\"\"` stands alone at the start of its line, after spaces only. Code may follow the closing delimiter.\n\nExample: `\"\"\"text` or `  more\"\"\"`.\n\nFix: put the content on its own lines between the delimiters, or use a one-line literal.";
+    "E0017", "not-utf8", true,
+        "source is not valid UTF-8",
+        "Source files are UTF-8. The diagnostic points at the first byte that is not.\n\nFix: re-save the file as UTF-8.";
+    "E0018", "unexpected-character", true,
+        "characters that do not begin any token",
+        "Outside string literals and comments, source uses ASCII identifiers, numbers and the operators of spec section 1. Strings use double quotes. A file has no byte order mark.\n\nExample: `x = 'a'` is written `x = \"a\"`.\n\nFix: remove the characters, or write them inside a string literal or a comment.";
+    "E0019", "malformed-number", true,
+        "malformed number literal",
+        "Int literals have no leading zeros and no octal. The only radix prefixes are `0x` and `0b`. `_` separates digits but cannot lead, trail or double. Float literals need digits on both sides of the dot.\n\nExample: `1e9` is written `1.0e9`; `0755` is written `755`.";
     "E0050", "unexpected-token", true,
         "unexpected token",
         "The parser met a token that the grammar of spec section 2 does not allow here. The message says what was expected.\n\nExample: `let x = )` has `)` where an expression must start.";
@@ -79,7 +97,7 @@ codes! {
         "Every match arm ends with `,`, the last one included. A line end does not end an arm, so `0 => a` followed by a line `-1 => b,` would otherwise read as `a - 1`.\n\nExample: `Some(v) => v` with no comma.\n\nFix: add `,` after the arm.";
     "E0054", "module-line", true,
         "`module` line missing or not first",
-        "A source file starts with `module path`, then its imports, then its items.\n\nExample: a file that starts with `import std.text`.\n\nFix: add the file's `module` line before everything else.";
+        "A source file starts with `module path`, then its imports, then its items.\n\nExample: a file that starts with `import std.string`.\n\nFix: add the file's `module` line before everything else.";
     "E0055", "expect-outside-test", true,
         "`expect` or `forall` outside a test",
         "`expect` and `forall` state what a test or a law checks. They appear only in the body of a `test` or a `law`. Ordinary code checks with `assert` or a contract.\n\nExample: `expect x > 0` inside a `fn`.\n\nFix: use `assert x > 0, \"why\"`, or a `requires` clause, or move the check into a test.";
@@ -121,7 +139,7 @@ codes! {
         "There are no macros, and printing goes through a capability.\n\nExample: `println!(\"hi\")`.\n\nFix: `io.console.print(\"hi\")`, or `io.log.info(\"hi\")`.";
     "E0030", "foreign-import", false,
         "import form",
-        "An import names a module, and its members are used through the module name. There is no renaming, no selective import and no glob.\n\nExample: `import std.text as t`, `from std import text`, `use std::text::*`.\n\nFix: `import std.text`, then write `text.name`.";
+        "An import names a module, and its members are used through the module name. There is no renaming, no selective import and no glob.\n\nExample: `import std.string as t`, `from std import text`, `use std::text::*`.\n\nFix: `import std.string`, then write `text.name`.";
     "E0031", "foreign-semicolon", false,
         "semicolon",
         "A statement ends at the end of its line. There are no semicolons.\n\nExample: `let x = 1;`.\n\nFix: remove the `;`. Two statements on one line go on two lines.";
@@ -140,9 +158,12 @@ codes! {
     "E0036", "foreign-fn-keyword", false,
         "foreign function keyword",
         "Functions are declared with `fn`, not `func`, `def` or `function`.\n\nExample: `def area(r):`.\n\nFix: `fn area(r: Float) -> Float { … }`.";
+    "E0038", "foreign-string-concat", false,
+        "string concatenation with `+`",
+        "`String` has no `+`. Values are embedded with an `f` literal, and a list of strings is joined with `string.concat` or `string.join`.\n\nExample: `\"total: \" + n`.\n\nFix: `f\"total: {n}\"`.";
     "E0039", "foreign-if-let", false,
         "`if let`",
-        "There is no `if let`; matching is done with `match`.\n\nExample: `if let Some(x) = e { … }`.\n\nFix: `match e { Some(x) => …, None => …, }`.";
+        "There is no `if let`. An early exit uses `guard let`; anything else uses `match`.\n\nExample: `if let Some(x) = e { … }`.\n\nFix: `guard let Some(x) = e else { return … }`, or `match e { Some(x) => …, None => …, }`.";
     "E0041", "foreign-yield", false,
         "`yield`",
         "There are no generators and no `yield`.\n\nExample: `yield x`.\n\nFix: return a `Seq` built with `Seq.unfold`.";
@@ -152,7 +173,10 @@ codes! {
     "E0037", "foreign-reference", false,
         "reference or pointer syntax",
         "Values are not references, and there are no bitwise operators, so `&` alone is not an operator. To let a callee change a value, mark `mut` at the parameter and at the call: `fn bump(n: mut Int)` and `bump(mut count)`. Logical and is `&&`.";
-    "E0042", "foreign-block-comment", true,
+    "E0042", "foreign-interpolation", false,
+        "foreign interpolation or format syntax",
+        "Values are embedded with an `f` literal and `{expr}` placeholders. There is no `${x}`, `\\(x)`, `format!`, `%` formatting, and there are no backtick strings.\n\nExample: `` `cost ${price}` ``, `\"%d\" % n`, `format!(\"{}\", x)`.\n\nFix: `f\"cost {price}\"`.";
+    "E0049", "foreign-block-comment", true,
         "block comment",
         "There are no block comments. Comments are `//` to the end of the line; `///` documents the next item.\n\nExample: `/* note */` is written `// note`.";
 }

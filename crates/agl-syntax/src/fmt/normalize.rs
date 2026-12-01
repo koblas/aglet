@@ -170,11 +170,11 @@ fn normalise(src: &str, p: &Parsed) -> Normal {
                     {
                         None
                     }
-                    TokenKind::Int | TokenKind::Float | TokenKind::Duration(_) => {
+                    TokenKind::Int | TokenKind::Float => {
                         Some(Item::Tok(tok.kind.name(), literal_key(tok.kind, raw)))
                     }
                     // The lexer's cooked value: escapes resolved.
-                    TokenKind::TextPart => Some(Item::Tok(
+                    TokenKind::StrPart => Some(Item::Tok(
                         tok.kind.name(),
                         tok.value.clone().unwrap_or_else(|| raw.to_string()),
                     )),

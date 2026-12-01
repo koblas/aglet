@@ -35,8 +35,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), task.Poisoned | Cancelled>
   })?
   let totals = counters.read(io)?
   let parts = totals.entries()
-    .map(fn((k, v)) { "{k}:{v}" })
+    .map(fn((k, v)) { f"{k}:{v}" })
   let inner = string.join(parts, separator: " ")
-  io.console.print("map[{inner}]")?
+  io.console.print(f"map[{inner}]")?
   Ok(())
 }

@@ -74,7 +74,7 @@ syntax_kinds! {
     ConstDecl,
     /// `ForeignDecl`.
     ForeignDecl,
-    /// `TestDecl = [ "integration" ] "test" ( lower | TextLit ) Block`.
+    /// `TestDecl = [ "integration" ] "test" ( lower | StringLit ) Block`.
     TestDecl,
     /// `BenchDecl`.
     BenchDecl,
@@ -116,7 +116,7 @@ syntax_kinds! {
     BreakStmt,
     /// `"continue"`.
     ContinueStmt,
-    /// `"assert" Expr "," TextLit`.
+    /// `"assert" Expr "," StringLit`.
     AssertStmt,
     /// `"expect" Expr`.
     ExpectStmt,
@@ -130,7 +130,7 @@ syntax_kinds! {
     /// `IntLit | FloatLit | DurationLit | "true" | "false"`.
     Literal,
     /// A text literal, with its interpolations.
-    TextLit,
+    StringLit,
     /// `{ Expr }` inside a text literal.
     Interp,
     /// `lower | Upper | "self"`.
@@ -179,7 +179,7 @@ syntax_kinds! {
     WildcardPat,
     /// `lower`.
     BindPat,
-    /// `Literal = [ "-" ] IntLit | TextLit | "true" | "false"` (gap 9).
+    /// `Literal = [ "-" ] IntLit | StringLit | "true" | "false"` (gap 9).
     LiteralPat,
     /// `[ "-" ] IntLit ( ".." | "..=" ) [ "-" ] IntLit`.
     RangePat,

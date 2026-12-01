@@ -1,7 +1,8 @@
-pub fn transfer(io: Io, ledger: mut Ledger; from: AccountId, to: AccountId, amount: Money)
-  -> Result<Receipt, LedgerError | Cancelled>
-  requires amount > Money.zero
-{ todo }
+let help = """
+    usage: quotes <sku>
+      --json    print JSON
+    """
 
-// call site
-transfer(io, mut ledger, from: a, to: b, amount: m)?
+let body = f"""
+    \{"sku": "{sku}", "total": {total}\}
+    """

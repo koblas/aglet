@@ -31,18 +31,29 @@ test repeat {
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
-  console.print("Contains:   {"test".contains("es")}")?
-  console.print("Count:      {count("test", needle: "t")}")?
-  console.print("HasPrefix:  {"test".starts_with("te")}")?
-  console.print("HasSuffix:  {"test".ends_with("st")}")?
-  match "test".find("e") {
-    Some(i) => console.print("Index:      {i}")?,
+  let word = "test"
+  let contains = word.contains("es")
+  console.print(f"Contains:   {contains}")?
+  let ts = count(word, needle: "t")
+  console.print(f"Count:      {ts}")?
+  let has_prefix = word.starts_with("te")
+  console.print(f"HasPrefix:  {has_prefix}")?
+  let has_suffix = word.ends_with("st")
+  console.print(f"HasSuffix:  {has_suffix}")?
+  match word.find("e") {
+    Some(i) => console.print(f"Index:      {i}")?,
     None => console.print("Index:      none")?,
   }
-  console.print("Join:       {string.join(["a", "b"], separator: "-")}")?
-  console.print("Repeat:     {repeat("a", times: 5)}")?
-  console.print("Replace:    {"foo".replace(from: "o", to: "0")}")?
-  console.print("Split:      [{string.join("a-b-c-d-e".split("-"), separator: " ")}]")?
-  console.print("ToLower:    {"TEST".lower()}")?
-  console.print("ToUpper:    {"test".upper()}")
+  let joined = string.join(["a", "b"], separator: "-")
+  console.print(f"Join:       {joined}")?
+  let repeated = repeat("a", times: 5)
+  console.print(f"Repeat:     {repeated}")?
+  let replaced = "foo".replace(from: "o", to: "0")
+  console.print(f"Replace:    {replaced}")?
+  let parts = string.join("a-b-c-d-e".split("-"), separator: " ")
+  console.print(f"Split:      [{parts}]")?
+  let lower = "TEST".lower()
+  console.print(f"ToLower:    {lower}")?
+  let upper = word.upper()
+  console.print(f"ToUpper:    {upper}")
 }

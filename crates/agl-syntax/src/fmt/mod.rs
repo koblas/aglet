@@ -80,6 +80,33 @@ pub(crate) enum Doc {
     /// `Flat` holds an interpolation on one line (E0003).
     ModeOpen(Mode),
     ModeClose,
+    /// One run of a `"""` block's content (F-24). Its lines are printed at
+    /// an absolute indent: four columns right of the line that holds the
+    /// opening delimiter, plus each line's own relative indent.
+    Block(BlockPart),
+}
+
+/// A run of block content between the delimiters and placeholders.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct BlockPart {
+    /// The first run of the literal: the printer fixes the block's base
+    /// indent here.
+    pub(crate) first: bool,
+    /// Text that continues the current line (after a placeholder).
+    pub(crate) head: String,
+    pub(crate) lines: Vec<BlockLine>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum BlockLine {
+    Blank,
+    /// `rel` columns right of the closing delimiter, then `text`.
+    Content {
+        rel: usize,
+        text: String,
+    },
+    /// The indent of the closing `"""`.
+    Closing,
 }
 
 /// Formats a whole source file.

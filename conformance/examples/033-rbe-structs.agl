@@ -47,20 +47,20 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
 
   let point = Point(x: 5.2, y: 0.4)
   let another_point = Point(x: 10.3, y: 0.2)
-  console.print("point coordinates: ({point.x}, {point.y})")?
+  console.print(f"point coordinates: ({point.x}, {point.y})")?
 
   let bottom_right = Point(x: 10.3, y: another_point.y)
-  console.print("second point: ({bottom_right.x}, {bottom_right.y})")?
+  console.print(f"second point: ({bottom_right.x}, {bottom_right.y})")?
 
   let Point(x: left_edge, y: top_edge) = point
   let rectangle = Rectangle(top_left: Point(x: left_edge, y: top_edge), bottom_right: bottom_right)
-  console.print("area: {rect_area(rectangle)}")?
+  console.print(f"area: {rect_area(rectangle)}")?
 
   let unit = Unit
   console.print(string.debug(unit))?
 
   let pair = Pair(integer: 1, decimal: 0.1)
-  console.print("pair contains {pair.integer} and {pair.decimal}")?
+  console.print(f"pair contains {pair.integer} and {pair.decimal}")?
   let Pair(integer: integer, decimal: decimal) = pair
-  console.print("pair contains {integer} and {decimal}")
+  console.print(f"pair contains {integer} and {decimal}")
 }

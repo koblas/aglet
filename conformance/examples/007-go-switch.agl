@@ -51,14 +51,14 @@ fn what_am_i(value: Value) -> String {
   match value {
     Flag(_) => "I'm a bool",
     Number(_) => "I'm an int",
-    Word(w) => "Don't know type of {w}",
+    Word(w) => f"Don't know type of {w}",
   }
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let i = 2
-  console.print("Write {i} as {spell(i)}")?
+  console.print(f"Write {i} as {spell(i)}")?
   console.print(day_kind(Tuesday))?
   console.print(part_of_day(14))?
   console.print(what_am_i(Flag(true)))?

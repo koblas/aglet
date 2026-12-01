@@ -43,7 +43,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let data = string.join(lines, separator: " ")
   let segments = data.split(" ")
   for (i, segment) in segments.enumerate() {
-    console.print("data segment {i} is \"{segment}\"")?
+    console.print(f"data segment {i} is \"{segment}\"")?
   }
 
   let results = task.each(io, segments, fn(t, segment) { work(t, segment) }, limit: 8)
@@ -51,8 +51,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   var final_result = 0
   for (i, outcome) in results.enumerate() {
     let partial = outcome?
-    console.print("processed segment {i}, result={partial}")?
+    console.print(f"processed segment {i}, result={partial}")?
     final_result = final_result + partial
   }
-  console.print("Final sum result: {final_result}")
+  console.print(f"Final sum result: {final_result}")
 }

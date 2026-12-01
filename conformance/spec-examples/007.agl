@@ -1,6 +1,4 @@
-fn drain(io: Io, inbox: Receiver<Order>, ledger: mut Ledger) -> Result<(), Cancelled> {
-  while let Some(order) = inbox.recv(io)? {
-    ledger.record(order)
-  }
-  Ok(())
+let owner = match accounts.get(id) {
+  Some(found) => found,
+  None => { assert false, "id was validated by the caller" },
 }

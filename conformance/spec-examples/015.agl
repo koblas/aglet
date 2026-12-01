@@ -1,1 +1,2 @@
-type Name = Text len 1..=64
+pub type Trap = { kind: TrapKind, message: String, location: String, trace: List<String> }
+pub type TrapKind = | Assertion | Contract | Todo | OutOfMemory | StackOverflow | Overflow

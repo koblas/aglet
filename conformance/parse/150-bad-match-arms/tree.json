@@ -30,7 +30,7 @@
           "newline \n",
           ["Error", "float 1.5", "punct =>", "int 1", "punct ,"],
           "newline \n",
-          ["Error", "duration 2ms", "punct =>", "int 2", "punct ,"],
+          ["Error", "error 2kg", "punct =>", "int 2", "punct ,"],
           "newline \n",
           ["MatchArm",
             ["TuplePat", "punct (", "punct )"],

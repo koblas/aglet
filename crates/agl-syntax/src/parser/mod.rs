@@ -83,6 +83,7 @@ pub(crate) struct Parser<'t> {
     /// Where the lexer reported a broken text literal (E0003, E0004),
     /// sorted: what follows on that line is its consequence.
     text_errors: Vec<u32>,
+    rest_is_string: bool,
     recog: Recogniser,
 }
 
@@ -93,6 +94,16 @@ pub(crate) struct Marker(u32);
 /// A completed node, which `precede` can wrap.
 #[derive(Clone, Copy)]
 pub(crate) struct Completed(u32);
+
+impl Parser<'_> {
+    /// The kind a completed node was given.
+    pub(crate) fn node_kind(&self, c: &Completed) -> Option<SyntaxKind> {
+        match self.events.get(c.0 as usize) {
+            Some(Event::Start { kind, .. }) => *kind,
+            _ => None,
+        }
+    }
+}
 
 impl Marker {
     pub(crate) fn complete(self, p: &mut Parser<'_>, kind: SyntaxKind) -> Completed {
@@ -130,8 +141,15 @@ impl Completed {
 }
 
 impl<'t> Parser<'t> {
-    /// `text_errors` holds where the lexer reported a broken text literal.
-    pub(crate) fn new(src: &'t str, tokens: &'t [Token], mut text_errors: Vec<u32>) -> Self {
+    /// `text_errors` holds where the lexer reported a broken string
+    /// literal. `rest_is_string` says an unclosed block (E0015) took the
+    /// rest of the input, so no bracket is reported unclosed.
+    pub(crate) fn new(
+        src: &'t str,
+        tokens: &'t [Token],
+        mut text_errors: Vec<u32>,
+        rest_is_string: bool,
+    ) -> Self {
         text_errors.sort_unstable();
         Parser {
             src,
@@ -149,6 +167,7 @@ impl<'t> Parser<'t> {
             module_reported: false,
             docs_used: vec![false; tokens.len()],
             text_errors,
+            rest_is_string,
             recog: Recogniser::default(),
         }
     }
@@ -642,6 +661,9 @@ impl<'t> Parser<'t> {
     /// Whether the lexer reported a broken text literal on the line of raw
     /// token `i`.
     pub(crate) fn text_error_on_line(&self, i: usize) -> bool {
+        if self.rest_is_string {
+            return true;
+        }
         let at = self.span_at(i).start as usize;
         let start = self
             .src
@@ -765,7 +787,7 @@ pub(crate) fn comma_list(
 }
 
 /// The tokens as the parser sees them. A lexer error token that stands for
-/// a block comment (E0042) or a byte order mark (E0007) is a comment there:
+/// a block comment (E0049) or a byte order mark (E0018) is a comment there:
 /// it fills no slot, and its diagnostic is already reported. The lexer's
 /// tokens are borrowed unless one of those is present.
 pub(crate) fn view<'a>(src: &str, tokens: &'a [Token]) -> Cow<'a, [Token]> {

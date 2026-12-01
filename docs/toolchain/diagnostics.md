@@ -10,12 +10,12 @@ Every diagnostic has a code of the form `Ennnn` and a rule name, such as
 the codes aglet emits; this page does not repeat them.
 
 ```text
-$ agl explain E0005
-E0005 malformed-number: malformed number literal
+$ agl explain E0019
+E0019 malformed-number: malformed number literal
 
 Int literals have no leading zeros and no octal. The only radix prefixes are `0x` and `0b`. `_` separates digits but cannot lead, trail or double. Float literals need digits on both sides of the dot.
 
-Example: `1e9` is written `1.0e9`; `0o17` is written `0xF` or `15`.
+Example: `1e9` is written `1.0e9`; `0755` is written `755`.
 
 (Provisional code assigned by the bootstrap compiler; see docs/decisions.md.)
 ```
@@ -41,6 +41,22 @@ defined yet` and exit status 2.
 | E0800–E0899 | Tests and oracle |
 | E0900–E0999 | Foreign code and packages |
 
+## Lexical codes
+
+The specification assigns these:
+
+| Code | Meaning |
+| --- | --- |
+| E0003 | A letter directly after a number, such as `800ms`. Durations are library values: `time.ms(800)` |
+| E0004 | Unknown escape in a string |
+| E0005 | Line break in a one-line string; reported at the opening quote |
+| E0006 | An `f` literal with no placeholder; the safe fix removes the `f` |
+| E0007 | A placeholder that is not a simple expression |
+| E0008 | A block line indented less than its closing `"""` |
+
+E0038 (`"a" + b`), E0039 (`if let`) and E0042 (foreign interpolation such as
+`${x}`, `\(x)` or `format!(...)`) are in the foreign-idiom range.
+
 ## Provisional codes
 
 Where the specification has not assigned a code for a rule aglet enforces,
@@ -48,6 +64,19 @@ aglet assigns one inside the right range and marks it provisional; `agl
 explain` says so. Each one is recorded, with the conformance case that pins
 it, in [Implementation decisions](https://github.com/koblas/aglet/blob/main/docs/decisions.md)
 as a candidate for the specification's open items.
+
+The lexical ones today:
+
+| Code | Meaning |
+| --- | --- |
+| E0009 | Source too large |
+| E0014 | Unknown literal prefix, such as `r"..."` or `b"..."` |
+| E0015 | A `"""` block is not closed |
+| E0016 | A block delimiter shares its line with text |
+| E0017 | Source is not UTF-8 |
+| E0018 | Unexpected characters, a byte order mark, or single quotes |
+| E0019 | Malformed number |
+| E0049 | Block comment |
 
 ## One diagnostic per root cause
 

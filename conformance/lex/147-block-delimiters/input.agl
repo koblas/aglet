@@ -1,0 +1,7 @@
+let s = """text after
+  x
+  """
+let t = """
+  y
+  more"""
+let e = """"""

@@ -5,7 +5,7 @@
     "fixes": [],
     "message": "unknown escape `\\q`; escapes are \\n \\t \\r \\\\ \\\" \\{ \\} \\u{HEX}",
     "related": [],
-    "rule": "invalid-text-escape",
+    "rule": "unknown-escape",
     "severity": "error",
     "span": {
       "end": {
@@ -25,7 +25,7 @@
     "fixes": [],
     "message": "`\\u{110000}` is not a Unicode scalar value",
     "related": [],
-    "rule": "invalid-text-escape",
+    "rule": "unknown-escape",
     "severity": "error",
     "span": {
       "end": {
@@ -45,7 +45,7 @@
     "fixes": [],
     "message": "a Unicode escape is `\\u{HEX}` with one to six hex digits",
     "related": [],
-    "rule": "invalid-text-escape",
+    "rule": "unknown-escape",
     "severity": "error",
     "span": {
       "end": {

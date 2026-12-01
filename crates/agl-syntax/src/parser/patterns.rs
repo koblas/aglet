@@ -13,9 +13,9 @@ pub(crate) fn pattern(p: &mut Parser<'_>) -> Option<Completed> {
     match p.current() {
         TokenKind::Wildcard => Some(leaf(p, SyntaxKind::WildcardPat)),
         TokenKind::Punct(Punct::Minus) | TokenKind::Int => Some(int_pat(p)),
-        TokenKind::TextStart => {
+        TokenKind::StrStart(_) => {
             let m = p.start();
-            exprs::plain_text(p, "a text pattern");
+            exprs::plain_string(p, "a literal pattern");
             Some(m.complete(p, SyntaxKind::LiteralPat))
         }
         TokenKind::Punct(Punct::DotDot | Punct::DotDotEq) => {
@@ -41,9 +41,9 @@ pub(crate) fn pattern(p: &mut Parser<'_>) -> Option<Completed> {
                 Some(leaf(p, SyntaxKind::BindPat))
             }
         }
-        TokenKind::Float | TokenKind::Duration(_) => {
+        TokenKind::Float => {
             p.error(
-                "expected a pattern (literal patterns are Int, Text and Bool; compare other \
+                "expected a pattern (literal patterns are Int, String and Bool; compare other \
                  numbers with a guard in the arm body)",
             );
             None
@@ -61,7 +61,7 @@ pub(crate) fn starts_pattern(k: TokenKind) -> bool {
         k,
         TokenKind::Wildcard
             | TokenKind::Int
-            | TokenKind::TextStart
+            | TokenKind::StrStart(_)
             | TokenKind::Upper
             | TokenKind::Lower
             | TokenKind::Keyword(Keyword::True | Keyword::False)

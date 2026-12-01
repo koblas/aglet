@@ -46,17 +46,17 @@ Text output, from `agl check` on a file with two mistakes:
 ```text
 demo.agl:5:9-5:11: error[E0022] there is no `+=`; write `x = x + y` (foreign-compound-assignment)
   docs: agl explain E0022
-demo.agl:6:13-6:16: error[E0005] a Float literal needs digits on both sides of the dot (malformed-number)
+demo.agl:6:13-6:16: error[E0019] a Float literal needs digits on both sides of the dot (malformed-number)
   fix (safe): write `1.0e9`
     6:13-6:16 -> "1.0e9"
-  docs: agl explain E0005
+  docs: agl explain E0019
 ```
 
 The same second diagnostic with `--json`, pretty-printed here:
 
 ```json
 {
-  "code": "E0005",
+  "code": "E0019",
   "severity": "error",
   "rule": "malformed-number",
   "message": "a Float literal needs digits on both sides of the dot",
@@ -82,7 +82,7 @@ The same second diagnostic with `--json`, pretty-printed here:
       ]
     }
   ],
-  "docs": "agl explain E0005"
+  "docs": "agl explain E0019"
 }
 ```
 
@@ -101,12 +101,17 @@ Codes, their ranges and `agl explain`: [Diagnostics](diagnostics.md).
 cooked value when it differs from the text.
 
 ```text
-$ agl lex wait.agl
+$ agl lex total.agl
     1:1 keyword      "let"
-    1:5 lower        "wait"
-   1:10 punct        "="
-   1:12 duration     "800ms"  = "800"
-   1:17 newline      "\n"
+    1:5 lower        "s"
+    1:7 punct        "="
+    1:9 fstring_start "f\""
+   1:11 string_part  "n: "
+   1:14 interp_open  "{"
+   1:15 lower        "n"
+   1:16 interp_close "}"
+   1:17 string_end   "\""
+   1:18 newline      "\n"
     2:1 eof          ""
 ```
 

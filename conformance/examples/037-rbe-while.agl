@@ -14,7 +14,7 @@ fn fizzbuzz(n: Int) -> String {
   } else if n % 5 == 0 {
     "buzz"
   } else {
-    "{n}"
+    f"{n}"
   }
 }
 

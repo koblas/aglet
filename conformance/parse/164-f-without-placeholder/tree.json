@@ -1,0 +1,26 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["ConstDecl",
+    "keyword let",
+    "lower a",
+    "punct :",
+    ["PathType", "upper String"],
+    "punct =",
+    ["StringLit", "fstring_start f\"", "string_part plain", "string_end \""]
+  ],
+  "newline \n",
+  ["ConstDecl",
+    "keyword let",
+    "lower b",
+    "punct :",
+    ["PathType", "upper String"],
+    "punct =",
+    ["StringLit", "fblock_start f\"\"\"", "string_part \n    no placeholder\n    ", "string_end \"\"\""]
+  ],
+  "newline \n"
+]

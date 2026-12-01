@@ -41,5 +41,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   }
 
   let num = 9
-  console.print("{num} {digits(num)}")
+  console.print(f"{num} {digits(num)}")
 }

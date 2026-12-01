@@ -30,7 +30,7 @@ test describe {
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let number = 13
-  console.print("Tell me about {number}")?
+  console.print(f"Tell me about {number}")?
   console.print(describe(number))?
 
   let boolean = true
@@ -38,5 +38,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     false => 0,
     true => 1,
   }
-  console.print("{boolean} -> {binary}")
+  console.print(f"{boolean} -> {binary}")
 }
