@@ -13,7 +13,10 @@ module switch
 
 type Weekday = | Monday | Tuesday | Wednesday | Thursday | Friday | Saturday | Sunday
 
-type Value = | Flag(value: Bool) | Number(value: Int) | Word(value: Text)
+type Value =
+  | Flag(value: Bool)
+  | Number(value: Int)
+  | Word(value: Text)
 
 fn spell(i: Int) -> Text {
   match i {

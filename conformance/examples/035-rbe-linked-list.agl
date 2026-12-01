@@ -9,7 +9,9 @@
 
 module linked_list
 
-type IntList = | Cons(head: Int, tail: IntList) | Nil
+type IntList =
+  | Cons(head: Int, tail: IntList)
+  | Nil
 
 impl IntList {
   fn empty() -> IntList { Nil }

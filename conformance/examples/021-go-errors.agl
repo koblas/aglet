@@ -9,7 +9,8 @@
 
 module errors
 
-type ArgError = | CantWork(arg: Int)
+type ArgError =
+  | CantWork(arg: Int)
 
 impl Show for ArgError {
   fn show(self) -> Text {
@@ -34,7 +35,8 @@ test f {
 
 type TeaError = | OutOfTea | NoPower
 
-type MakeError = | Making(cause: TeaError)
+type MakeError =
+  | Making(cause: TeaError)
 
 fn make_tea(arg: Int) -> Result<(), MakeError> {
   if arg == 2 {

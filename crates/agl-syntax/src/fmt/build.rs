@@ -662,6 +662,35 @@ impl<'a> Builder<'a> {
         self.info.blocks_in(*s) == 0 && !self.has_comment(n)
     }
 
+    /// Whether the root `if` `n` is used as a statement: its parent, through
+    /// dropped parens and a postfix `?`, is an `ExprStmt` (F-22).
+    fn statement_if(&self, n: u32) -> bool {
+        let mut below = self.frames.len();
+        let mut node = n;
+        while let Some((i, p, _)) = self.logical_parent(below, node) {
+            match p.kind {
+                SyntaxKind::ExprStmt => return true,
+                SyntaxKind::TryExpr => {
+                    below = i;
+                    node = p.node;
+                }
+                _ => return false,
+            }
+        }
+        false
+    }
+
+    /// Whether a sum has a variant with fields, so it always breaks (F-6).
+    fn sum_has_fields(&self, n: u32) -> bool {
+        self.child_nodes(n).any(|v| {
+            self.tree.kind(v) == Some(SyntaxKind::Variant)
+                && self.tree.children(v).iter().any(|c| match c {
+                    Child::Token(t) => self.is_punct(*t, Punct::LParen),
+                    Child::Node(_) => false,
+                })
+        })
+    }
+
     /// Whether every branch of the `if` chain rooted at `n` is small.
     fn chain_small(&self, n: u32) -> bool {
         let mut at = Some(n);
@@ -751,15 +780,10 @@ impl<'a> Builder<'a> {
                 // An `if` used as a statement, through dropped parens,
                 // always breaks; only one used as a value may sit on one
                 // line (F-22).
-                _ if self
-                    .logical_parent(self.frames.len(), n)
-                    .is_some_and(|(_, p, _)| p.kind == K::ExprStmt) =>
-                {
-                    Layout::If {
-                        root: true,
-                        small: false,
-                    }
-                }
+                _ if self.statement_if(n) => Layout::If {
+                    root: true,
+                    small: false,
+                },
                 _ => Layout::If {
                     root: true,
                     small: self.chain_small(n),
@@ -777,7 +801,7 @@ impl<'a> Builder<'a> {
                     head: self.interp == 0 && self.trailing_lambda(),
                 },
                 Some((K::MatchArm, _)) => Layout::Block {
-                    flat: self.small(n),
+                    flat: false,
                     group: true,
                     head: false,
                 },
@@ -862,7 +886,8 @@ impl<'a> Builder<'a> {
                 }
             }
             Layout::Braced { blank } if f.phase == Phase::Inside => {
-                let sep = if f.count > 0 && blank {
+                let kept = self.stmt_start(n);
+                let sep = if f.count > 0 && (blank || kept) {
                     Doc::BlankLine
                 } else {
                     Doc::HardLine
@@ -875,7 +900,10 @@ impl<'a> Builder<'a> {
                     self.push(if blank { Doc::BlankLine } else { Doc::HardLine });
                 }
             }
-            Layout::SumDef => self.push(Doc::Line),
+            Layout::SumDef => {
+                let hard = self.sum_has_fields(f.node);
+                self.push(if hard { Doc::HardLine } else { Doc::Line });
+            }
             Layout::FnDecl => self.fn_child(f, kind),
             Layout::Lambda if kind == SyntaxKind::Block => {
                 if f.arrow {
@@ -1052,8 +1080,15 @@ impl<'a> Builder<'a> {
                 if trailing {
                     self.drop_token(t);
                 } else {
+                    let blank = match self.next_sibling() {
+                        Some(Child::Node(m)) => self.stmt_start(Some(m)),
+                        _ => false,
+                    };
                     self.emit(t);
                     self.push(Doc::Line);
+                    if blank {
+                        self.push(Doc::BlankIfBroken);
+                    }
                 }
             }
             Phase::Inside if self.is_punct(t, Punct::Semi) => {

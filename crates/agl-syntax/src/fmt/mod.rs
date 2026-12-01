@@ -64,6 +64,8 @@ pub(crate) enum Doc {
     CommentBreak,
     /// Printed only when the innermost group is broken.
     IfBroken(&'static str),
+    /// One empty line, only when the innermost group is broken (F-1).
+    BlankIfBroken,
     /// A trailing comment, printed before the next newline.
     LineSuffix(String),
     GroupOpen,

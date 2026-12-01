@@ -1,0 +1,17 @@
+module tries
+
+fn f(io: Io, a: Bool) -> Result<(), Cancelled> {
+  if a {
+    io.print("a")
+  } else {
+    io.print("b")
+  }?
+  match a {
+    true => {
+      io.print("yes")?
+    },
+    false => io.print("no")?,
+  }
+  let v = if a { 1 } else { 2 }
+  ok(())
+}

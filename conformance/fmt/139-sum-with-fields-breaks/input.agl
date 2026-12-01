@@ -1,0 +1,7 @@
+module sums
+
+type Color = | Red | Green | Blue
+
+type Value = | Flag(value: Bool) | Word(value: Text)
+
+type Mixed = | None | Some(value: Int)

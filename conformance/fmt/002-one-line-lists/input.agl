@@ -2,7 +2,9 @@ module lists
 
 type Point = { x: Int, y: Int }
 
-type Shape = | Circle(radius: Float) | Rect(width: Float, height: Float)
+type Shape =
+  | Circle(radius: Float)
+  | Rect(width: Float, height: Float)
 
 fn pair<A, B>(a: A, b: B) -> (A, B) {
   let xs = [1, 2, 3]

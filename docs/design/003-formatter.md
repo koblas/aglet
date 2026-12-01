@@ -92,13 +92,13 @@
 
 | Construct | Flat | Broken |
 | --- | --- | --- |
-| Comma lists: args, params, type args and params, tuples, list literals, record fields and patterns, lambda params | `(a, b)`, `{ a: T, b: T }` | one element per line, indented, trailing `,` |
+| Comma lists: args, params, type args and params, tuples, list literals, record fields and patterns, lambda params | `(a, b)`, `{ a: T, b: T }` | one element per line, indented, trailing `,`; a single source blank line between elements is kept (F-1) |
 | **Trailing lambda** (F-20): a call whose last argument is a lambda, labelled or not | the other arguments stay on the call line, and the lambda's body breaks inside its braces (spec 004, 006) | the full list rule, if the head up to `fn(…) {` does not fit |
 | Body of a `fn`, `law`, `test` or `bench` | `{ e }` only when the one statement is an atom: a literal (an interpolated text literal included), a name or `todo` (spec 001, 003, 004) | `{`, statements, `}` |
-| Small block: lambda body, `if`/`else` branch, or match-arm block, with one statement that contains no block and no comment | `{ e }` (spec 004, 005, 006) | `{`, statement, `}` |
+| Small block: lambda body or `if`/`else` branch, with one statement that contains no block and no comment (a match-arm block always breaks, F-23) | `{ e }` (spec 004, 005, 006) | `{`, statement, `}` |
 | Any other block | — | always broken, one statement per line; a single source blank line between statements or comments is kept, none after `{` or before `}` (F-1) |
 | `match` body | — | always broken, one arm per line, each ending in `,` |
-| `if c { a } else { b }` | only as a value (not an `ExprStmt`), and only if every branch of the whole `else if` chain is small and the chain fits (F-22) | `} else {`, `} else if` |
+| `if c { a } else { b }` | only as a value (not an `ExprStmt`, looking through `?` and dropped parens), and only if every branch of the whole `else if` chain is small and the chain fits (F-22) | `} else {`, `} else if` |
 | Binary chain | `a + b * c` | break after each operator of the outermost level, +2 |
 | Postfix chain (≥ 2 `.name` segments, fields or calls; `?` attaches) | flat if it fits, unless ≥ 2 calls and a lambda argument after the receiver | receiver and first segment stay; each later segment on its own line, +2. With the lambda, only calls break, always (spec 006) |
 | Union type | `A \| B` | a break before each `\|`, +2 |
@@ -108,7 +108,7 @@
 | Header of a `FnSig`, `foreign fn` or fn type (ordinary newline rules, P-1) | one line | break only inside `( )`, never before `->` or `=` |
 | Clauses (`requires`, `ensures`, `noalloc`, all of §2 `Clause`) | — | one per line, +2; then `{` on its own line |
 | `;` parameter separator | `a: A; b: B` | one parameter per line; the last positional line ends in `;`, with no `,` before it (F-18) |
-| Sum def | `= | A | B` | one `| Variant` per line, +2 |
+| Sum def | `= | A | B`, only when no variant has fields (F-6) | one `| Variant` per line, +2 |
 | Items and members | — | one blank line between items (fn and `test` included), and between `impl` and `interface` members; doc comments directly above. A comment block between items gets the blank line **before** it, so it attaches to the next item. Comments after the last item follow one blank line |
 | File | — | `module`, blank, imports (no blanks between them), blank, items |
 
@@ -156,7 +156,7 @@ After the drop decisions, every comparison `<` whose left operand would end, in 
 | F-3 | One-line blocks | Item bodies only for an atom that fits; after clauses, `{ x }` on its own line. Small blocks for one block-free statement. Others never | Matches spec 001, 003, 004, 005 |
 | F-4 | `match` layout | Always broken | Spec examples; arms end in `,` |
 | F-5 | Postfix chains | Segments are `.name`s, fields or calls. Flat if it fits, unless two or more calls and a lambda argument force the calls to break. Otherwise receiver and first segment, then one segment per line | Spec 006 breaks a chain that fits |
-| F-6 | Sum layout | Flat with leading `|` if it fits; otherwise one variant per line | Spec 010 |
+| F-6 | Sum layout | Flat only when no variant has fields and it fits; otherwise one variant per line | User ruling: comprehension over compactness |
 | F-7 | Long binary expressions | Break after each operator of the outermost level | P-3 allows a break only after the operator |
 | F-8 | Literal spelling (L-5, L-13) | Exponent `e` lowercase, no `+`, no leading zeros. Hex digits uppercase. `\u{…}` uppercase, no leading zeros. **Kept as written**: `_` grouping, zeros after `0x`/`0b`, trailing zeros of a float, an escape versus its character | INV-8 would argue for normalising these, but grouping carries intent (`0xFFFF_0000`): **ruled by the user: keep as written** |
 | F-9 | Redundant parens | Removed exactly when the re-parse gives the same tree; also kept around a field used as a callee, `(r.f)(x)` | DOC-SPEC 14, INV-8; a function-valued field may resolve differently from a method in slice 004 |
@@ -173,6 +173,7 @@ After the drop decisions, every comparison `<` whose left operand would end, in 
 | F-20 | **Spec defect; ruled by the user: the lambda stays on the call line.** Trailing lambda | The last-argument lambda stays on the call line, and its body breaks | Spec 004 and 006 do this. DOC-SPEC 14's "otherwise one element per line" would break every argument. |
 | F-21 | Width of a trailing comment | Not counted. `f(a, b) // long` keeps the list flat | A comment never changes code layout |
 | F-22 | `if` layout | A statement `if` (an `ExprStmt`, through dropped parens) always breaks; a value `if` may be one line | User ruling: comprehension over compactness |
+| F-23 | Match-arm blocks | An arm written with braces always breaks its block | User ruling: comprehension over compactness |
 
 ## Conformance plan
 

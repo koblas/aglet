@@ -48,7 +48,9 @@ impl Show for Circle {
   fn show(self) -> Text { "\{{self.radius}\}" }
 }
 
-type Shape = | Boxy(rect: Rect) | Round(circle: Circle)
+type Shape =
+  | Boxy(rect: Rect)
+  | Round(circle: Circle)
 
 fn measure<T: Geometry + Show>(console: Console, shape: T) -> Result<(), Cancelled> {
   console.print("{shape}")?
