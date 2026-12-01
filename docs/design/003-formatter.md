@@ -74,7 +74,7 @@
    The list of kinds is derived from the loops in the parser that build left-nested nodes with `precede`. Each kind has its own stress test. A chain root decides F-5 (segment count, lambda argument) from its left spine; lambda presence uses prefix counts of `Lambda` over the preorder numbering, so each lookup is O(1). A flag stack keeps `Enter`/`Leave` matched. One chain is then one group with one indent, so `a+a+…` with 100,000 terms prints in O(n) output, not O(n²), and breaks after every operator of the level at once.
 5. **Measure** (`measure.rs`) is one backward pass with two accumulators. For each `Group(Open)` it computes:
    - its flat width, counting `IfBroken` as 0;
-   - its **tail**: the flat width of what follows, up to the next line break outside it, counting `IfBroken` as 1.
+   - its **tail**: the flat width of what follows, up to the next line break outside it, counting `IfBroken` as 1. A later group counts only up to its own first line break, since it can break on its own (`let x: List<T> = [ … ]` breaks the list, not `<T>`; fmt 133). Inside an interpolation, where groups cannot break, it counts at its flat width.
 
    A `LineSuffix` is emitted at its token's position, and a group's `Close` goes before the suffix of the group's last token. A `LineSuffix` between a group's `Open` and `Close` makes that group infinite. In a tail it counts 0, so `f(a, b) // long` stays flat (F-21) while `(b // y` + newline + `, c)` breaks. A group containing a `HardLine` has infinite width.
    - **Trailing lambda (F-20).** The call's argument list closes its group at the lambda's `{` (`Group(HeadClose)`), so the head is measured only up to there. The body sits outside that group. Its `HardLine`s still make every *ancestor* group infinite.

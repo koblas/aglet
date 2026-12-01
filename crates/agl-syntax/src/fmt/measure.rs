@@ -5,8 +5,9 @@
 //! accumulators make it linear: prefix sums of flat widths, and a backward
 //! pass for the tails. A hard line or a trailing comment inside a group makes
 //! it infinitely wide; in a tail a trailing comment counts nothing (F-21).
-//! Later sibling groups count at their flat width, up to their first hard
-//! line. A group ended by `GroupHeadClose` (a trailing lambda's head) has a
+//! A later group counts only up to its first line break, since it can break
+//! on its own; inside a forced-flat region (an interpolation) it counts at its
+//! flat width, up to its first hard line. A group ended by `GroupHeadClose` (a trailing lambda's head) has a
 //! tail of 0, because the lambda's body starts on a new line or decides its
 //! own layout.
 
@@ -69,6 +70,21 @@ pub(crate) fn measure(docs: &[Doc]) -> Sizes {
             _ => {}
         }
     }
+    // Whether each position lies in a `ModeOpen(Flat)` region (innermost mode).
+    let mut flat_region = vec![false; n];
+    let mut modes: Vec<bool> = Vec::new();
+    for (k, d) in docs.iter().enumerate() {
+        match d {
+            Doc::ModeOpen(m) => modes.push(matches!(m, super::Mode::Flat)),
+            Doc::ModeClose => {
+                modes.pop();
+            }
+            _ => {}
+        }
+        if let Some(f) = flat_region.get_mut(k) {
+            *f = modes.last().copied().unwrap_or(false);
+        }
+    }
     // Prefix sums: flat width, infinite elements, hard lines.
     let mut pw = vec![0usize; n + 1];
     let mut pinf = vec![0usize; n + 1];
@@ -104,6 +120,11 @@ pub(crate) fn measure(docs: &[Doc]) -> Sizes {
         };
         let r = match d {
             Doc::Line | Doc::SoftLine | Doc::HardLine | Doc::BlankLine | Doc::CommentBreak => 0,
+            // A later group outside a forced-flat region may break, so the
+            // tail runs into it only up to its first line break.
+            Doc::GroupOpen if !flat_region.get(k).copied().unwrap_or(false) => {
+                run.get(k + 1).copied().unwrap_or(0)
+            }
             Doc::GroupOpen => {
                 let c = end.get(k).copied().unwrap_or(n);
                 if range(&phard, k + 1, c) > 0 {
