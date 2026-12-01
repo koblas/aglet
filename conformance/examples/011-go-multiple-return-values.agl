@@ -4,6 +4,7 @@
 //   to ignore one of them.
 // Adaptation: The function returns a tuple. Tuples have no field access; they are
 //   taken apart by a `let` pattern, and `_` binds nothing.
+
 module multiple_return_values
 
 fn vals() -> (Int, Int) {

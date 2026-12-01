@@ -5,20 +5,27 @@
 // Adaptation: `let` binds immutably and `var` declares a mutable variable. Several
 //   names come from a tuple pattern. There are no zero values: every binding has an
 //   initializer, and an annotation is needed only when inference has nothing to go on.
+
 module variables
 
 pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
   let console = io.console
+
   let a = "initial"
   console.print(a)?
+
   let (b, c) = (1, 2)
   console.print("{b} {c}")?
+
   let d = true
   console.print("{d}")?
+
   let e: Int = 0
   console.print("{e}")?
+
   let f = "apple"
   console.print(f)?
+
   var count = 0
   count = count + 1
   console.print("count {count}")

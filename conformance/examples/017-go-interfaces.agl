@@ -5,6 +5,7 @@
 // Adaptation: Conformance is explicit (`impl Geometry for Rect`). There are no
 //   interface-typed values, so `measure` is generic with a bound and is compiled per
 //   type. The type assertion becomes a match over a closed sum of shapes.
+
 module interfaces
 
 let pi: Float = 3.141592653589793

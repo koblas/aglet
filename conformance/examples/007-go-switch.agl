@@ -8,6 +8,7 @@
 //   weekday and the hour come from fixed values, not the clock, so the output is
 //   stable. There are no interface-typed values, so the type switch becomes a match
 //   over a closed sum type.
+
 module switch
 
 type Weekday = | Monday | Tuesday | Wednesday | Thursday | Friday | Saturday | Sunday

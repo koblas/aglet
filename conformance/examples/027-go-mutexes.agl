@@ -5,6 +5,7 @@
 // Adaptation: Shared mutable state is a `Locked<T>` cell (DOC-SPEC 11). `with` runs a
 //   body with exclusive access; the body gets no capability, so it cannot block or
 //   take a second lock. A trap inside it poisons the cell.
+
 module mutexes
 
 import std.task

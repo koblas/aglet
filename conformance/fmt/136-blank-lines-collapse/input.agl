@@ -1,0 +1,28 @@
+// A header comment.
+
+
+module blanks
+
+fn run(io: Io) -> Result<(), Cancelled> {
+
+  let a = 1
+  let b = 2
+
+
+
+  // Report the sum.
+
+  // Then stop.
+  io.print("{a + b}")?
+
+  let c = fn(x) {
+
+    x + 1
+
+
+  }
+  c(a)
+
+  // A note at the end.
+
+}

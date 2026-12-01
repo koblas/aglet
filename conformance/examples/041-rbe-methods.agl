@@ -8,6 +8,7 @@
 //   parameters cannot both be positional (E0310). `&mut self` becomes `mut self` on a
 //   `var`. A consuming `take self` exists only for resource types, so Rust's
 //   `Pair::destroy` is not ported.
+
 module methods
 
 type Point = { x: Float, y: Float }
@@ -56,6 +57,7 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
   let rectangle = Rectangle(p1: Point.origin(), p2: Point.at(3.0, y: 4.0))
   console.print("Rectangle perimeter: {rectangle.perimeter()}")?
   console.print("Rectangle area: {rectangle.area()}")?
+
   var square = Rectangle(p1: Point.origin(), p2: Point.at(1.0, y: 1.0))
   square.translate(x: 1.0, y: 1.0)
   console.print("Square moved to ({square.p1.x}, {square.p1.y})")

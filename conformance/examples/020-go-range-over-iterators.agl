@@ -6,6 +6,7 @@
 // Adaptation: There is no iterator interface and no `yield` (E0041). A type is
 //   iterable by offering a method that returns a `Seq<T>` (DOC-SPEC 7). An infinite
 //   generator is `Seq.unfold`, bounded here with `keep_while` instead of a break.
+
 module range_over_iterators
 
 import std.text
@@ -32,6 +33,7 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
   for e in stack.all() {
     console.print("{e}")?
   }
+
   let all = text.join(
     stack.all()
       .map(fn(n) { "{n}" })
@@ -39,9 +41,11 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
     separator: " ",
   )
   console.print("all: [{all}]")?
+
   for part in "go by example".split(" ") {
     console.print("part: {part}")?
   }
+
   for n in gen_fib().keep_while(fn(n) { n < 10 }) {
     console.print("{n}")?
   }

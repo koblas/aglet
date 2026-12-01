@@ -7,7 +7,7 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "  let a = 1\n  let b = 2\n  use(a, b)",
+            "replace": "  let a = 1\n\n  let b = 2\n\n  use(a, b)",
             "span": {
               "end": {
                 "col": 1,

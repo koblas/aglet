@@ -6,6 +6,7 @@
 // Adaptation: `comparable` is the compiler-provided `Data` bound, which grants `==`.
 //   The container is a generic record over a `List`, with methods in `impl<T>`.
 //   A missing value is `None`, not -1.
+
 module generics
 
 import std.text
@@ -40,6 +41,7 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
     Some(i) => console.print("index of zoo: {i}")?,
     None => console.print("zoo not found")?,
   }
+
   var stack: Stack<Int> = Stack(items: [])
   stack.push(10)
   stack.push(13)

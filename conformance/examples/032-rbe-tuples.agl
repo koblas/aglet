@@ -6,6 +6,7 @@
 // Adaptation: Tuples have two or more elements and no `.0` access (DOC-SPEC 4): they
 //   are read only by pattern. A one-element tuple does not exist (P-6), so that line
 //   is dropped.
+
 module tuples
 
 import std.text
@@ -39,11 +40,14 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
   let (first, second, _, _, _, _) = long_tuple
   console.print("Long tuple first value: {first}")?
   console.print("Long tuple second value: {second}")?
+
   let pair = (1, true)
   console.print("Pair is {text.debug(pair)}")?
   console.print("The reversed pair is {text.debug(reverse(pair))}")?
+
   let (a, b, c, d) = (1, "hello", 4.5, true)
   console.print("{a}, {b}, {c}, {d}")?
+
   let matrix = (1.1, 1.2, 2.1, 2.2)
   console.print("Matrix:\n{render(matrix)}")?
   console.print("Transpose:\n{render(transpose(matrix))}")

@@ -7,6 +7,7 @@
 //   fields; a unit struct becomes a one-variant sum (`| Unit`). There is no update
 //   syntax, so the new point is built in full. `let Point(x: left, y: top) = point`
 //   destructures a record.
+
 module structs
 
 import std.text
@@ -43,16 +44,21 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
   let console = io.console
   let peter = Person(name: "Peter", age: 27)
   console.print(text.debug(peter))?
+
   let point = Point(x: 5.2, y: 0.4)
   let another_point = Point(x: 10.3, y: 0.2)
   console.print("point coordinates: ({point.x}, {point.y})")?
+
   let bottom_right = Point(x: 10.3, y: another_point.y)
   console.print("second point: ({bottom_right.x}, {bottom_right.y})")?
+
   let Point(x: left_edge, y: top_edge) = point
   let rectangle = Rectangle(top_left: Point(x: left_edge, y: top_edge), bottom_right: bottom_right)
   console.print("area: {rect_area(rectangle)}")?
+
   let unit = Unit
   console.print(text.debug(unit))?
+
   let pair = Pair(integer: 1, decimal: 0.1)
   console.print("pair contains {pair.integer} and {pair.decimal}")?
   let Pair(integer: integer, decimal: decimal) = pair

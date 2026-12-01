@@ -8,6 +8,7 @@
 //   `Seq` built by `Seq.unfold`; each traversal restarts, which gives the "new
 //   generator starts at 1" behaviour. A capturing closure is still shown by
 //   `adder`, which returns a function that remembers its argument.
+
 module closures
 
 fn int_seq() -> Seq<Int> {

@@ -6,6 +6,7 @@
 // Adaptation: Bounds are interfaces (`<T: HasArea>`). `Debug` is the
 //   compiler-provided `Data` bound with `text.debug`. The triangle that does not
 //   implement `HasArea` is shown only in a comment: passing it is E0240.
+
 module generics_bounds
 
 import std.text

@@ -6,6 +6,7 @@
 //   returns an Option instead of a zero value, and `.or(0)` stands in for Go's zero.
 //   Presence is `has`, not the two-value lookup. Clearing assigns a fresh empty map.
 //   `==` on maps is built in and structural.
+
 module maps
 
 import std.text
@@ -23,20 +24,27 @@ test render {
 
 pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
   let console = io.console
+
   var m: Map<Text, Int> = Map.from([])
   m.insert("k1", 7)
   m.insert("k2", 13)
   console.print("map: {render(m)}")?
+
   console.print("v1: {m.get("k1").or(0)}")?
   console.print("v3: {m.get("k3").or(0)}")?
   console.print("len: {m.len()}")?
+
   let _ = m.remove("k2")
   console.print("map: {render(m)}")?
+
   m = Map.from([])
   console.print("map: {render(m)}")?
+
   console.print("prs: {m.has("k2")}")?
+
   let n = Map.from([("foo", 1), ("bar", 2)])
   console.print("map: {render(n)}")?
+
   let n2 = Map.from([("bar", 2), ("foo", 1)])
   if n == n2 {
     console.print("n == n2")?

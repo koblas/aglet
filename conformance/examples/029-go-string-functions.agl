@@ -7,6 +7,7 @@
 //   `Seq.repeat` and `text.concat`. `find` returns an Option, not -1. Go's
 //   replace-once line is dropped. DOC-SPEC 13 does not say whether `split` keeps empty
 //   pieces or whether `replace` replaces every occurrence; this port assumes both (EX-2).
+
 module string_functions
 
 import std.text

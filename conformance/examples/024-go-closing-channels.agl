@@ -7,6 +7,7 @@
 //   ends when the channel is closed and drained (DOC-SPEC 7, 11). Joining the task
 //   replaces the `done` channel. The worker returns the jobs it saw instead of
 //   printing them, so the output order does not depend on the schedule.
+
 module closing_channels
 
 import std.task

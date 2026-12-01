@@ -223,6 +223,21 @@ struct Builder<'a> {
     /// prints flat (E0003): a hard line becomes a `Line`, and a chain break
     /// nothing.
     interp: u32,
+    /// The token whose leading comments keep single blank lines (F-1), and
+    /// how.
+    blanks: Option<(u32, Blanks)>,
+}
+
+/// Where a single source blank line survives around a token's leading
+/// comments (F-1).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Blanks {
+    /// The token starts a statement or item: between its comments, and
+    /// between the last comment and the token.
+    Stmt,
+    /// The token is a block's `}` after a statement: before and between its
+    /// comments, never before the `}` itself.
+    Close,
 }
 
 impl<'a> Builder<'a> {
@@ -248,6 +263,7 @@ impl<'a> Builder<'a> {
             skip: None,
             imports_done: false,
             interp: 0,
+            blanks: None,
         }
     }
 
@@ -326,18 +342,43 @@ impl<'a> Builder<'a> {
             .unwrap_or_default()
     }
 
-    /// Prints the leading comments of `t`, each on its own line.
+    /// Prints the leading comments of `t`, each on its own line, keeping a
+    /// single source blank line where `self.blanks` allows (F-1).
     fn leading(&mut self, t: u32) {
+        let mode = match self.blanks {
+            Some((at, m)) if at == t => {
+                self.blanks = None;
+                Some(m)
+            }
+            _ => None,
+        };
         let cs = self.trivia.take_leading(t);
         if cs.is_empty() {
             return;
         }
-        for c in cs {
-            self.push(Doc::HardLine);
+        for (i, &c) in cs.iter().enumerate() {
+            let blank = match mode {
+                Some(Blanks::Close) => self.trivia.blank(c),
+                Some(Blanks::Stmt) => i > 0 && self.trivia.blank(c),
+                None => false,
+            };
+            self.push(if blank { Doc::BlankLine } else { Doc::HardLine });
             let text = self.comment_text(c);
             self.push(Doc::Text(text));
         }
-        self.push(Doc::HardLine);
+        let blank = mode == Some(Blanks::Stmt) && self.trivia.blank(t);
+        self.push(if blank { Doc::BlankLine } else { Doc::HardLine });
+    }
+
+    /// Marks the first token of child `n` as a statement start (F-1) and
+    /// says whether a blank line comes before the child in the source.
+    fn stmt_start(&mut self, n: Option<u32>) -> bool {
+        let Some(t) = n.and_then(|n| self.first_token(n)) else {
+            return false;
+        };
+        self.blanks = Some((t, Blanks::Stmt));
+        let first = self.trivia.first_leading(t).unwrap_or(t);
+        self.trivia.blank(first)
     }
 
     fn parent_kind(&self) -> SyntaxKind {
@@ -757,7 +798,7 @@ impl<'a> Builder<'a> {
             self.skip = Some(n);
             return;
         }
-        self.before_child(kind);
+        self.before_child(kind, Some(n));
         let mut layout = self.layout_for(n, kind);
         if layout == (Layout::Postfix { root: true }) {
             layout = Layout::Postfix {
@@ -794,14 +835,15 @@ impl<'a> Builder<'a> {
     }
 
     /// Separators the innermost frame prints before a child node.
-    fn before_child(&mut self, kind: SyntaxKind) {
+    fn before_child(&mut self, kind: SyntaxKind, n: Option<u32>) {
         let Some(f) = self.frames.last().copied() else {
             return;
         };
         match f.layout {
             Layout::Root => {
+                let blank = self.stmt_start(n);
                 if f.count > 0 {
-                    let sep = if f.kind == SyntaxKind::StmtList {
+                    let sep = if f.kind == SyntaxKind::StmtList && !blank {
                         Doc::HardLine
                     } else {
                         Doc::BlankLine
@@ -817,8 +859,11 @@ impl<'a> Builder<'a> {
                 };
                 self.push(sep);
             }
-            Layout::Block { .. } if f.phase == Phase::Inside && f.count > 0 => {
-                self.push(Doc::HardLine);
+            Layout::Block { .. } if f.phase == Phase::Inside => {
+                let blank = self.stmt_start(n);
+                if f.count > 0 {
+                    self.push(if blank { Doc::BlankLine } else { Doc::HardLine });
+                }
             }
             Layout::SumDef => self.push(Doc::Line),
             Layout::FnDecl => self.fn_child(f, kind),
@@ -1116,6 +1161,9 @@ impl<'a> Builder<'a> {
                     self.push(Doc::IndentClose);
                     self.emit(t);
                 } else {
+                    if f.count > 0 {
+                        self.blanks = Some((t, Blanks::Close));
+                    }
                     self.closer(t, Some(line));
                 }
                 if group {
@@ -1238,7 +1286,7 @@ impl<'a> Builder<'a> {
         let Some(root) = self.frames.last().map(|f| f.node) else {
             return;
         };
-        self.before_child(SyntaxKind::ImportDecl);
+        self.before_child(SyntaxKind::ImportDecl, None);
         let first = self
             .child_nodes(root)
             .find(|&n| self.tree.kind(n) == Some(SyntaxKind::ImportDecl))

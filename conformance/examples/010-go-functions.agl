@@ -4,6 +4,7 @@
 // Adaptation: Two positional parameters may not share a type (E0310), so `plus(a, b
 //   int)` puts `b` after `;` and the call labels it. Every signature is fully
 //   annotated; the result is the block's final expression.
+
 module functions
 
 fn plus(a: Int; b: Int) -> Int {

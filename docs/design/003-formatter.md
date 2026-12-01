@@ -21,7 +21,7 @@
 
 ## Design
 
-**Principle.** The output depends only on the significant tokens and the comments, plus one bit per comment: whether a newline precedes it (own-line or trailing). Spacing, indentation, blank lines and line breaks in the input are discarded.
+**Principle.** The output depends only on the significant tokens and the comments, plus one bit per comment: whether a newline precedes it (own-line or trailing), and one bit per comment and statement start: whether a blank line precedes it (F-1). Spacing, indentation, runs of blank lines and other line breaks in the input are discarded.
 
 **Modules** in `crates/agl-syntax/src/fmt/`:
 
@@ -96,7 +96,7 @@
 | **Trailing lambda** (F-20): a call whose last argument is a lambda, labelled or not | the other arguments stay on the call line, and the lambda's body breaks inside its braces (spec 004, 006) | the full list rule, if the head up to `fn(…) {` does not fit |
 | Body of a `fn`, `law`, `test` or `bench` | `{ e }` only when the one statement is an atom: a literal (an interpolated text literal included), a name or `todo` (spec 001, 003, 004) | `{`, statements, `}` |
 | Small block: lambda body, `if`/`else` branch, or match-arm block, with one statement that contains no block and no comment | `{ e }` (spec 004, 005, 006) | `{`, statement, `}` |
-| Any other block | — | always broken, one statement per line, no blank lines (F-1) |
+| Any other block | — | always broken, one statement per line; a single source blank line between statements or comments is kept, none after `{` or before `}` (F-1) |
 | `match` body | — | always broken, one arm per line, each ending in `,` |
 | `if c { a } else { b }` | only as a value (not an `ExprStmt`), and only if every branch of the whole `else if` chain is small and the chain fits (F-22) | `} else {`, `} else if` |
 | Binary chain | `a + b * c` | break after each operator of the outermost level, +2 |
@@ -151,7 +151,7 @@ After the drop decisions, every comparison `<` whose left operand would end, in 
 
 | Id | Question | Choice | Why |
 | --- | --- | --- | --- |
-| F-1 | Blank lines inside blocks | Dropped | INV-8. Not forced, because the lexer's LF tokens would allow keeping one: **for the user to rule on** |
+| F-1 | Blank lines inside blocks | A run collapses to one; a single blank line is kept (user ruling, gofumpt style) | Readability over compactness; weakens INV-8 by design |
 | F-2 | Who reports E0010 | `agl check` only, on error-free files, with a safe fix | D-04 rejected "an optional formatter". The fix lets `agl fix` format |
 | F-3 | One-line blocks | Item bodies only for an atom that fits; after clauses, `{ x }` on its own line. Small blocks for one block-free statement. Others never | Matches spec 001, 003, 004, 005 |
 | F-4 | `match` layout | Always broken | Spec examples; arms end in `,` |

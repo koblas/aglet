@@ -4,6 +4,7 @@
 //   awkward `loop` + `match` + `break`.
 // Adaptation: `while let` accepts only `Some` (DOC-SPEC 7, E0110), which is exactly
 //   this example. The loop variable is a `var` that the body reassigns.
+
 module while_let
 
 pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {

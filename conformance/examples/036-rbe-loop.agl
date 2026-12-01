@@ -4,6 +4,7 @@
 //   `break` to leave the loop.
 // Adaptation: There is no `loop` keyword; `while true` is the endless loop. There is
 //   no `+=` (E0022).
+
 module loop_example
 
 pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {

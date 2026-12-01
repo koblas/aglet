@@ -6,6 +6,7 @@
 //   fan-out is `task.each`, which returns results in input order (DOC-SPEC 11). A
 //   long computation checks for cancellation with `io.checkpoint()`. Text literals
 //   are one line, so the data is a list of lines. Digits come from `scalars()`.
+
 module mapreduce
 
 import std.task
@@ -44,7 +45,9 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
   for (i, segment) in segments.enumerate() {
     console.print("data segment {i} is \"{segment}\"")?
   }
+
   let results = task.each(io, segments, fn(t, segment) { work(t, segment) }, limit: 8)
+
   var final_result = 0
   for (i, outcome) in results.enumerate() {
     let partial = outcome?

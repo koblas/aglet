@@ -3,6 +3,7 @@
 // Intent: The smallest complete program: print one line and exit.
 // Adaptation: Output goes through the Console capability that `main` receives
 //   (DOC-SPEC 8); there is no ambient `print` (E0029). `main` returns a Result.
+
 module hello_world
 
 pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {

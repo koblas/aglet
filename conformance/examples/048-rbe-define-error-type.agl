@@ -5,6 +5,7 @@
 // Adaptation: The error is a one-variant sum with a `Show` impl. The combinators keep
 //   their names (DOC-SPEC 13); `vec.first()` is `List.first`. Rust's `Result<T>`
 //   alias is dropped (no type aliases in 0.1).
+
 module define_error_type
 
 type DoubleError = | DoubleError

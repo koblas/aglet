@@ -4,6 +4,7 @@
 //   (Fibonacci) that must be declared before it can refer to itself.
 // Adaptation: Recursion is allowed (DOC-SPEC 5). A closure cannot name itself and
 //   cannot be generic, so the recursive Fibonacci is a named function.
+
 module recursion
 
 fn fact(n: Int) -> Int {

@@ -9,5 +9,6 @@ fn f() {
 }
 
 // one
+
 // two
 let x: Int = 1

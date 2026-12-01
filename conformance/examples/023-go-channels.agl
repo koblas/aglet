@@ -6,6 +6,7 @@
 //   group and joined. Channels are bounded with capacity at least 1, so Go's
 //   unbuffered channel becomes capacity 1. `recv` returns `None` once the channel is
 //   closed and drained.
+
 module channels
 
 import std.task

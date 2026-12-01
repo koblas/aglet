@@ -6,6 +6,7 @@
 //   (E0032): `get` returns an Option. Lists are values, so `let copy = s` is already
 //   an independent copy, which the example shows by changing one and not the other.
 //   `slice(from:, to:)` copies the range. There is no capacity.
+
 module slices
 
 import std.text
@@ -37,8 +38,10 @@ test triangle {
 
 pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
   let console = io.console
+
   var s: List<Text> = []
   console.print("uninit: {render(s)} {s.is_empty()}")?
+
   s.push("a")
   s.push("b")
   s.push("c")
@@ -48,20 +51,25 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
     None => console.print("get: none")?,
   }
   console.print("len: {s.len()}")?
+
   s.push("d")
   s.append(["e", "f"])
   console.print("apd: {render(s)}")?
+
   var copy = s
   copy.push("g")
   console.print("cpy: {render(s)} vs {render(copy)}")?
+
   console.print("sl1: {render(s.slice(from: 2, to: 5))}")?
   console.print("sl2: {render(s.slice(from: 0, to: 5))}")?
   console.print("sl3: {render(s.slice(from: 2, to: s.len()))}")?
+
   let t = ["g", "h", "i"]
   console.print("dcl: {render(t)}")?
   if t == ["g", "h", "i"] {
     console.print("t == t2")?
   }
+
   let grid = triangle(3)
   let rows = grid.map(fn(row) { render_ints(row) })
   console.print("2d: {render(rows)}")

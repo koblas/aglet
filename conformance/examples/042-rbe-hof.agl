@@ -6,6 +6,7 @@
 // Adaptation: The unbounded range `0..` is `Seq.count_from(0)`; `take_while` is
 //   `keep_while` and `sum` is a `fold` (DOC-SPEC 13). Every function given to a `Seq`
 //   is pure.
+
 module hof
 
 fn is_odd(n: Int) -> Bool {

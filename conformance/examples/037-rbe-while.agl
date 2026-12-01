@@ -3,6 +3,7 @@
 // Intent: A `while` loop driven by a mutable counter, used for FizzBuzz from 1 to 100.
 // Adaptation: Same shape. The choice of word is pulled into a pure function so a test
 //   can pin it.
+
 module while_example
 
 fn fizzbuzz(n: Int) -> Text {

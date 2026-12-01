@@ -6,6 +6,7 @@
 // Adaptation: A fallible function returns `Result<T, E>`. Sentinel errors become the
 //   variants of a closed sum, so errors.Is is a `match` on the variant. Wrapping is
 //   modelled by an outer error type that carries the inner one.
+
 module errors
 
 type ArgError = | CantWork(arg: Int)
@@ -58,6 +59,7 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
       Err(e) => console.print("f failed: {e}")?,
     }
   }
+
   for i in 0..5 {
     match make_tea(i) {
       Ok(_) => console.print("Tea is ready!")?,
