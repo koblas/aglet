@@ -5,7 +5,6 @@
 // Adaptation: `Map<K, V>` is ordered by key, so iteration order is fixed (Rust's
 //   HashMap order is unspecified). Text literals are one line only, so the multi-line
 //   replies are joined into single lines. Text literals are legal patterns.
-
 module hashmap
 
 fn call(number: Text) -> Text {
@@ -27,21 +26,16 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
   contacts.insert("Ashley", "645-7689")
   contacts.insert("Katie", "435-8291")
   contacts.insert("Robert", "956-1745")
-
   match contacts.get("Daniel") {
     Some(number) => console.print("Calling Daniel: {call(number)}")?,
     None => console.print("Don't have Daniel's number.")?,
   }
-
   contacts.insert("Daniel", "164-6743")
-
   match contacts.get("Ashley") {
     Some(number) => console.print("Calling Ashley: {call(number)}")?,
     None => console.print("Don't have Ashley's number.")?,
   }
-
   let _ = contacts.remove("Ashley")
-
   for (contact, number) in contacts {
     console.print("Calling {contact}: {call(number)}")?
   }

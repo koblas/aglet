@@ -6,7 +6,6 @@
 //   body under a deadline and yields `Finished(value)` or `TimedOut` (DOC-SPEC 11).
 //   Cancellation is cooperative, so the sleeping body returns `Err(Cancelled)` at the
 //   deadline.
-
 module timeouts
 
 fn slow(io: Io, reply: Text) -> Result<Text, Cancelled> {
@@ -16,12 +15,10 @@ fn slow(io: Io, reply: Text) -> Result<Text, Cancelled> {
 
 pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
   let console = io.console
-
   match io.within(1s, fn(inner) { slow(inner, "result 1") }) {
     Finished(reply) => console.print(reply?)?,
     TimedOut => console.print("timeout 1")?,
   }
-
   match io.within(3s, fn(inner) { slow(inner, "result 2") }) {
     Finished(reply) => console.print(reply?)?,
     TimedOut => console.print("timeout 2")?,

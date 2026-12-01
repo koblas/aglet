@@ -6,7 +6,6 @@
 // Adaptation: Bounds are interfaces (`<T: HasArea>`). `Debug` is the
 //   compiler-provided `Data` bound with `text.debug`. The triangle that does not
 //   implement `HasArea` is shown only in a comment: passing it is E0240.
-
 module generics_bounds
 
 import std.text
@@ -20,7 +19,9 @@ type Rectangle = { length: Float, height: Float }
 type Triangle = { length: Float, height: Float }
 
 impl HasArea for Rectangle {
-  fn area(self) -> Float { self.length * self.height }
+  fn area(self) -> Float {
+    self.length * self.height
+  }
 }
 
 fn print_debug<T: Data>(console: Console, value: T) -> Result<(), Cancelled> {

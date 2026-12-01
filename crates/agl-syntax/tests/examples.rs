@@ -8,10 +8,13 @@
 //! URL, so the port can be checked against the intent of the original. A program
 //! that produces diagnostics must be listed in `known-defects.json` with the
 //! reason; a listed program that parses cleanly fails, so the list cannot go stale.
+//! A program that parses cleanly must also be in canonical form (DOC-SPEC 14):
+//! run `agl fmt conformance/examples` after editing one.
 
 // reason: a test harness; a failed read should stop the test.
 #![allow(clippy::panic, clippy::expect_used)]
 
+use agl_syntax::fmt::format;
 use agl_syntax::{SourceFile, parse_file};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -109,7 +112,14 @@ fn examples_parse_and_cite_their_origin() {
         let parsed = parse_file(file.text());
         let listed = defects.contains_key(name);
         match (parsed.diagnostics.is_empty(), listed) {
-            (true, false) | (false, true) => {}
+            (true, false) => match format(file.text()) {
+                Ok(out) if out == file.text() => {}
+                Ok(_) => failures.push(format!(
+                    "{name}: not in canonical form; run `agl fmt conformance/examples`"
+                )),
+                Err(e) => failures.push(format!("{name}: formatter failed: {e:?}")),
+            },
+            (false, true) => {}
             (true, true) => failures.push(format!(
                 "{name}: parses cleanly but is listed in known-defects.json; remove it"
             )),

@@ -5,13 +5,13 @@
 // Adaptation: Conformance is explicit (`impl Geometry for Rect`). There are no
 //   interface-typed values, so `measure` is generic with a bound and is compiled per
 //   type. The type assertion becomes a match over a closed sum of shapes.
-
 module interfaces
 
 let pi: Float = 3.141592653589793
 
 interface Geometry {
   fn area(self) -> Float
+
   fn perim(self) -> Float
 }
 
@@ -20,13 +20,23 @@ type Rect = { width: Float, height: Float }
 type Circle = { radius: Float }
 
 impl Geometry for Rect {
-  fn area(self) -> Float { self.width * self.height }
-  fn perim(self) -> Float { 2.0 * self.width + 2.0 * self.height }
+  fn area(self) -> Float {
+    self.width * self.height
+  }
+
+  fn perim(self) -> Float {
+    2.0 * self.width + 2.0 * self.height
+  }
 }
 
 impl Geometry for Circle {
-  fn area(self) -> Float { pi * self.radius * self.radius }
-  fn perim(self) -> Float { 2.0 * pi * self.radius }
+  fn area(self) -> Float {
+    pi * self.radius * self.radius
+  }
+
+  fn perim(self) -> Float {
+    2.0 * pi * self.radius
+  }
 }
 
 impl Show for Rect {

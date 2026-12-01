@@ -5,7 +5,6 @@
 // Adaptation: Go builds enums from `iota` constants; AGL has closed sum types, and
 //   `match` must cover every variant (E0107), so the "unknown state" panic in the
 //   original cannot arise.
-
 module enums
 
 type ServerState = | Idle | Connected | Error | Retrying

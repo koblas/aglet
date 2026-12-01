@@ -5,7 +5,6 @@
 // Adaptation: `sort_by` takes a pure key function (DOC-SPEC 13) and returns a new list
 //   rather than sorting in place. The keys here are distinct, so the result does not
 //   depend on whether `sort_by` is stable, which DOC-SPEC 13 says only of `sort`.
-
 module sorting_by_functions
 
 import std.text
@@ -24,7 +23,6 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
   let console = io.console
   let fruits = by_length(["peach", "banana", "kiwi"])
   console.print("[{text.join(fruits, separator: " ")}]")?
-
   let people = [
     Person(name: "Jax", age: 37),
     Person(name: "TJ", age: 25),

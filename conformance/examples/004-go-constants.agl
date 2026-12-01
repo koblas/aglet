@@ -7,11 +7,12 @@
 //   implicit conversion do not exist: Int to Float is `to_float()` and Float to Int
 //   is `trunc()`, which returns an Option. The `math.Sin` line is dropped (no std.math
 //   listing in 0.1).
-
 module constants
 
 let s: Text = "constant"
+
 let n: Int = 500_000_000
+
 let d: Float = 3.0e20 / n.to_float()
 
 pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {

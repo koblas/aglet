@@ -5,7 +5,6 @@
 // Adaptation: The error is a one-variant sum with a `Show` impl. The combinators keep
 //   their names (DOC-SPEC 13); `vec.first()` is `List.first`. Rust's `Result<T>`
 //   alias is dropped (no type aliases in 0.1).
-
 module define_error_type
 
 type DoubleError = | DoubleError
@@ -17,7 +16,11 @@ impl Show for DoubleError {
 fn double_first(items: List<Text>) -> Result<Int, DoubleError> {
   items.first()
     .ok_or(DoubleError)
-    .and_then(fn(s) { Int.parse(s).ok_or(DoubleError).map(fn(i) { 2 * i }) })
+    .and_then(fn(s) {
+      Int.parse(s)
+        .ok_or(DoubleError)
+        .map(fn(i) { 2 * i })
+    })
 }
 
 test double_first {

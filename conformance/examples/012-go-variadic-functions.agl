@@ -4,7 +4,6 @@
 //   arguments or with an existing slice spread into it.
 // Adaptation: There are no variadic parameters. The function takes a `List<Int>`,
 //   and a list literal at the call takes the place of the spread.
-
 module variadic_functions
 
 import std.text

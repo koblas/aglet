@@ -6,7 +6,6 @@
 //   fixed mapping (DOC-SPEC 13): a record is an object keyed by its field names, so
 //   Go's struct tags are not needed. Untyped decoding returns a `json.Value` sum read
 //   with `match`. Braces in text literals are escaped as `\{` and `\}`.
-
 module json_example
 
 import std.json
@@ -34,13 +33,11 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
   console.print(json.encode(["apple", "peach", "pear"]))?
   console.print(json.encode(Map.from([("apple", 5), ("lettuce", 7)])))?
   console.print(json.encode(Response(page: 1, fruits: ["apple", "peach", "pear"])))?
-
   match json.parse("\{\"num\":6.13,\"strs\":[\"a\",\"b\"]\}") {
     Ok(json.Object(fields)) => console.print(first_number(fields))?,
     Ok(_) => console.print("not an object")?,
     Err(e) => console.print("parse error: {e.message}")?,
   }
-
   match json.decode<Response>("\{\"page\": 1, \"fruits\": [\"apple\", \"peach\"]\}") {
     Ok(res) => {
       console.print("{res.page}")?

@@ -7,7 +7,6 @@
 //   There is no `char`, so the key is `Text`. Rust's type alias for the long enum name
 //   is dropped (no aliases in 0.1), and its `Add`/`Subtract` variants are renamed
 //   because `Add` is a prelude interface.
-
 module enums
 
 type WebEvent =

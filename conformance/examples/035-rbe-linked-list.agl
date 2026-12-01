@@ -6,15 +6,12 @@
 //   counted (DOC-SPEC 10). `List` is a prelude name, so the type is `IntList`, and
 //   `new` is a reserved word, so the empty constructor is `empty`. Values are
 //   immutable, so `prepend` returns a new list.
-
 module linked_list
 
 type IntList = | Cons(head: Int, tail: IntList) | Nil
 
 impl IntList {
-  fn empty() -> IntList {
-    Nil
-  }
+  fn empty() -> IntList { Nil }
 
   fn prepend(self, elem: Int) -> IntList {
     Cons(head: elem, tail: self)

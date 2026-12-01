@@ -6,7 +6,6 @@
 // Adaptation: The unbounded range `0..` is `Seq.count_from(0)`; `take_while` is
 //   `keep_while` and `sum` is a `fold` (DOC-SPEC 13). Every function given to a `Seq`
 //   is pure.
-
 module hof
 
 fn is_odd(n: Int) -> Bool {
@@ -18,11 +17,7 @@ fn imperative(upper: Int) -> Int {
   var n = 0
   while true {
     let n_squared = n * n
-    if n_squared >= upper {
-      break
-    } else if is_odd(n_squared) {
-      acc = acc + n
-    }
+    if n_squared >= upper { break } else if is_odd(n_squared) { acc = acc + n }
     n = n + 1
   }
   acc

@@ -5,7 +5,6 @@
 // Adaptation: An error type is an ordinary record. A function whose error set has
 //   several members returns a union (`ArgError | TooBig`), and `e is ArgError`
 //   recovers one member with its type (DOC-SPEC 4, 9), which is what errors.As does.
-
 module custom_errors
 
 type ArgError = { arg: Int, message: Text }

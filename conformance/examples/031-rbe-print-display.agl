@@ -6,7 +6,6 @@
 //   (DOC-SPEC 6). The debug form is compiler-provided for every `Data` type as
 //   `text.debug`, in literal syntax. Rust's tuple struct `MinMax(i64, i64)` becomes a
 //   record with named fields, since AGL has no tuple structs.
-
 module print_display
 
 import std.text
@@ -34,11 +33,9 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
   console.print("Compare structures:")?
   console.print("Display: {minmax}")?
   console.print("Debug: {text.debug(minmax)}")?
-
   let big_range = MinMax(low: -300, high: 300)
   let small_range = MinMax(low: -3, high: 3)
   console.print("The big range is {big_range} and the small is {small_range}")?
-
   let point = Point2D(x: 3.3, y: 7.2)
   console.print("Compare points:")?
   console.print("Display: {point}")?

@@ -4,7 +4,6 @@
 //   inclusive range, a catch-all; and `match` used as an expression.
 // Adaptation: Patterns cannot be joined with `|`, so each prime gets its own arm.
 //   Ranges (`13..=19`) and `_` work as in Rust.
-
 module match_example
 
 fn describe(number: Int) -> Text {
@@ -32,7 +31,6 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
   let number = 13
   console.print("Tell me about {number}")?
   console.print(describe(number))?
-
   let boolean = true
   let binary = match boolean {
     false => 0,

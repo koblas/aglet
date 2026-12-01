@@ -6,7 +6,6 @@
 //   `fn add(self, other: Self) -> Self` (DOC-SPEC 6). Both operands have one type, so
 //   Rust's `Foo + Bar = FooBar` cannot be written; the example adds 2-D vectors
 //   instead. Operator methods must be pure and carry laws the test runner checks.
-
 module operator_overloading
 
 type Vec2 = { x: Int, y: Int }

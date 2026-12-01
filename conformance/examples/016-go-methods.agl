@@ -5,7 +5,6 @@
 // Adaptation: Methods live in an `impl` block. A read receiver is `self`; Go's
 //   pointer receiver becomes `mut self`, used here by `scale`. There are no
 //   pointers, so the second round of calls is made on a copy.
-
 module methods
 
 type Rect = { width: Int, height: Int }
@@ -36,11 +35,9 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
   let r = Rect(width: 10, height: 5)
   console.print("area:  {r.area()}")?
   console.print("perim: {r.perim()}")?
-
   var rp = r
   console.print("area:  {rp.area()}")?
   console.print("perim: {rp.perim()}")?
-
   rp.scale(2)
   console.print("scaled area: {rp.area()}, original area: {r.area()}")
 }

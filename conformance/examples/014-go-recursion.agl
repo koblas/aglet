@@ -4,15 +4,10 @@
 //   (Fibonacci) that must be declared before it can refer to itself.
 // Adaptation: Recursion is allowed (DOC-SPEC 5). A closure cannot name itself and
 //   cannot be generic, so the recursive Fibonacci is a named function.
-
 module recursion
 
 fn fact(n: Int) -> Int {
-  if n <= 0 {
-    1
-  } else {
-    n * fact(n - 1)
-  }
+  if n <= 0 { 1 } else { n * fact(n - 1) }
 }
 
 test fact {
@@ -21,11 +16,7 @@ test fact {
 }
 
 fn fib(n: Int) -> Int {
-  if n < 2 {
-    n
-  } else {
-    fib(n - 1) + fib(n - 2)
-  }
+  if n < 2 { n } else { fib(n - 1) + fib(n - 2) }
 }
 
 test fib {

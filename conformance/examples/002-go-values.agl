@@ -3,7 +3,6 @@
 // Intent: The basic value types (text, integers, floats, booleans) and their operators.
 // Adaptation: Text has no `+` (E0038), so "go" + "lang" becomes `text.concat`.
 //   Values are printed through interpolation, which needs `Show`.
-
 module values
 
 import std.text
