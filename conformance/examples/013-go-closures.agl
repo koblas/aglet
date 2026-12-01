@@ -28,7 +28,7 @@ test adder {
   expect add_ten(5) == 15
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let next_ints = int_seq()
   for n in next_ints.limit(3) {

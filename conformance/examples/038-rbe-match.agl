@@ -7,7 +7,7 @@
 
 module match_example
 
-fn describe(number: Int) -> Text {
+fn describe(number: Int) -> String {
   match number {
     1 => "One!",
     2 => "This is a prime",
@@ -27,7 +27,7 @@ test describe {
   expect describe(20) == "Ain't special"
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let number = 13
   console.print("Tell me about {number}")?

@@ -1,16 +1,16 @@
 // Origin: Go by Example, "Values"
 //   https://gobyexample.com/values
 // Intent: The basic value types (text, integers, floats, booleans) and their operators.
-// Adaptation: Text has no `+` (E0038), so "go" + "lang" becomes `text.concat`.
+// Adaptation: String has no `+` (E0038), so "go" + "lang" becomes `string.concat`.
 //   Values are printed through interpolation, which needs `Show`.
 
 module values
 
-import std.text
+import std.string
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
-  console.print(text.concat(["go", "lang"]))?
+  console.print(string.concat(["go", "lang"]))?
   console.print("1+1 = {1 + 1}")?
   console.print("7.0/3.0 = {7.0 / 3.0}")?
   console.print("{true && false}")?
@@ -19,7 +19,7 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
 }
 
 test "operators on values" {
-  expect text.concat(["go", "lang"]) == "golang"
+  expect string.concat(["go", "lang"]) == "golang"
   expect 1 + 1 == 2
   expect !(true && false)
   expect true || false

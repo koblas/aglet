@@ -1,6 +1,6 @@
 module width
 
-fn f(count: Int) -> Text {
+fn f(count: Int) -> String {
   let s = greet("héllo wörld ñandú héllo wörld ñandú héllo wörld ñandú héllo wörld ñandú hé", count)
   s
 }

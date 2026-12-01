@@ -8,11 +8,11 @@
 
 module sorting_by_functions
 
-import std.text
+import std.string
 
-type Person = { name: Text, age: Int }
+type Person = { name: String, age: Int }
 
-fn by_length(fruits: List<Text>) -> List<Text> {
+fn by_length(fruits: List<String>) -> List<String> {
   fruits.sort_by(fn(fruit) { fruit.len() })
 }
 
@@ -20,10 +20,10 @@ test by_length {
   expect by_length(["peach", "banana", "kiwi"]) == ["kiwi", "peach", "banana"]
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let fruits = by_length(["peach", "banana", "kiwi"])
-  console.print("[{text.join(fruits, separator: " ")}]")?
+  console.print("[{string.join(fruits, separator: " ")}]")?
 
   let people = [
     Person(name: "Jax", age: 37),
@@ -32,5 +32,5 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
   ]
   let sorted = people.sort_by(fn(p) { p.age })
   let shown = sorted.map(fn(p) { "\{{p.name} {p.age}\}" })
-  console.print("[{text.join(shown, separator: " ")}]")
+  console.print("[{string.join(shown, separator: " ")}]")
 }

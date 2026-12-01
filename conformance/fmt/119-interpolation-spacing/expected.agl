@@ -1,6 +1,6 @@
 module texts
 
-fn f(a: Int, b: Int) -> Text {
+fn f(a: Int, b: Int) -> String {
   let s = "{a + b}"
   let t = "{a}{b}"
   let u = "{a} {b}"

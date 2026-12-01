@@ -9,12 +9,12 @@
 
 module maps
 
-import std.text
+import std.string
 
-fn render(m: Map<Text, Int>) -> Text {
+fn render(m: Map<String, Int>) -> String {
   let parts = m.entries()
     .map(fn((k, v)) { "{k}:{v}" })
-  let inner = text.join(parts, separator: " ")
+  let inner = string.join(parts, separator: " ")
   "map[{inner}]"
 }
 
@@ -22,10 +22,10 @@ test render {
   expect render(Map.from([("b", 2), ("a", 1)])) == "map[a:1 b:2]"
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
 
-  var m: Map<Text, Int> = Map.from([])
+  var m: Map<String, Int> = Map.from([])
   m.insert("k1", 7)
   m.insert("k2", 13)
   console.print("map: {render(m)}")?

@@ -56,7 +56,7 @@
     "upper Name",
     "punct =",
     ["RefineDef",
-      ["PathType", "upper Text"],
+      ["PathType", "upper String"],
       "lower len",
       ["Range",
         ["Literal", "int 1"],
@@ -97,7 +97,7 @@
     "upper Sku",
     "punct =",
     ["RefineDef",
-      ["PathType", "upper Text"],
+      ["PathType", "upper String"],
       "lower matching",
       ["TextLit", "text_start \"", "text_part [A-Z]-[0-9]\\{3\\}", "text_end \""]
     ]

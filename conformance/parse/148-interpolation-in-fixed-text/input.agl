@@ -4,4 +4,4 @@ foreign fn now() -> Int = "clock_{x}"
 
 test "adds {n}" {}
 
-bench "sum {n}" budget(time: 1ms) {}
+bench "sum {n}" budget(time: time.ms(1)) {}

@@ -20,7 +20,7 @@ fn drain(io: Io, queue: task.Receiver<Int>) -> Result<List<Int>, Cancelled> {
   Ok(seen)
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), task.Closed | Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Closed | Cancelled> {
   let console = io.console
   let (jobs, queue) = task.channel<Int>(io, capacity: 5)
   let received = io.group(fn(g) -> Result<List<Int>, task.Closed | Cancelled> {

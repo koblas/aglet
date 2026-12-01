@@ -20,6 +20,16 @@ def main(argv):
         sys.exit(__doc__)
     raw = open(argv[0], encoding="utf-8").read()
     result, _ = json.JSONDecoder().raw_decode(raw)
+    # Some harnesses save the tool result as a list of content blocks; the
+    # export itself is the JSON text of the block that holds "data".
+    if isinstance(result, list):
+        for block in result:
+            text = block.get("text", "") if isinstance(block, dict) else ""
+            if '"data"' in text:
+                result, _ = json.JSONDecoder().raw_decode(text[text.index("{"):])
+                break
+        else:
+            sys.exit("no export payload found in the saved result")
     data = result["data"]
     if data.get("format") != "markdown":
         sys.exit(f"expected a markdown export, got {data.get('format')!r}")

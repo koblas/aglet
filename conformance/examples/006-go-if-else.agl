@@ -7,7 +7,7 @@
 
 module if_else
 
-fn digits(num: Int) -> Text {
+fn digits(num: Int) -> String {
   if num < 0 {
     "is negative"
   } else if num < 10 {
@@ -23,7 +23,7 @@ test digits {
   expect digits(10) == "has multiple digits"
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
 
   if 7 % 2 == 0 {

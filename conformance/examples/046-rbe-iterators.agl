@@ -9,7 +9,7 @@
 
 module iterators
 
-import std.text
+import std.string
 
 type Fibonacci = { curr: Int, next: Int }
 
@@ -28,7 +28,7 @@ test fibonacci {
   expect fibonacci().seq().skip(4).limit(4).to_list() == [3, 5, 8, 13]
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
 
   console.print("Four consecutive `next` calls on 0..3")?
@@ -59,7 +59,7 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
   }
 
   let array = [1, 3, 3, 7]
-  let shown = text.join(array.map(fn(n) { "{n}" }), separator: ", ")
+  let shown = string.join(array.map(fn(n) { "{n}" }), separator: ", ")
   console.print("Iterate the following array [{shown}]")?
   for i in array {
     console.print("> {i}")?

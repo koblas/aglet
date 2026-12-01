@@ -7,7 +7,7 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "A | B> {\n  let x = a + b\n  let y = a * b + b\n  let z = if c { 1 } else { 2 } + 1\n  let w = match a {\n    _ => b,\n  }.f()\n  let v = fn() { 1 }()\n  let u = a\n  let t = a < b\n  let s = check(a < b, c)\n  let r = check(a < B)\n  let q = check((a) < B, C > (b, c))\n  let p = check(a < B, C > b)\n  let o = a < B\n  C > (b, c)\n  let m = 1.f\n  let l = 1.5.floor()\n  let k = 800ms.times(2)\n  let j = 0x1F.f\n  let i = a.b.c()\n  let h = check((a) < B, C > (b, c))\n  let g = check((a) < B, C > (b, c))\n  let e = check(-a",
+            "replace": "A | B> {\n  let x = a + b\n  let y = a * b + b\n  let z = if c { 1 } else { 2 } + 1\n  let w = match a {\n    _ => b,\n  }.f()\n  let v = fn() { 1 }()\n  let u = a\n  let t = a < b\n  let s = check(a < b, c)\n  let r = check(a < B)\n  let q = check((a) < B, C > (b, c))\n  let p = check(a < B, C > b)\n  let o = a < B\n  C > (b, c)\n  let m = 1.f\n  let l = 1.5.floor()\n  let k = time.ms(800).times(2)\n  let j = 0x1F.f\n  let i = a.b.c()\n  let h = check((a) < B, C > (b, c))\n  let g = check((a) < B, C > (b, c))\n  let e = check(-a",
             "span": {
               "end": {
                 "col": 21,

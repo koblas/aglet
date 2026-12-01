@@ -3,12 +3,12 @@
 // Intent: A key-value store: insert, look up (an Option), overwrite, remove, and
 //   iterate over every entry; matching on text values.
 // Adaptation: `Map<K, V>` is ordered by key, so iteration order is fixed (Rust's
-//   HashMap order is unspecified). Text literals are one line only, so the multi-line
-//   replies are joined into single lines. Text literals are legal patterns.
+//   HashMap order is unspecified). String literals are one line only, so the multi-line
+//   replies are joined into single lines. String literals are legal patterns.
 
 module hashmap
 
-fn call(number: Text) -> Text {
+fn call(number: String) -> String {
   match number {
     "798-1364" => "We're sorry, the call cannot be completed as dialed. Please hang up and try again.",
     "645-7689" => "Hello, this is Mr. Awesome's Pizza. My name is Fred. What can I get for you today?",
@@ -20,9 +20,9 @@ test call {
   expect call("000-0000") == "Hi! Who is this again?"
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
-  var contacts: Map<Text, Text> = Map.from([])
+  var contacts: Map<String, String> = Map.from([])
   contacts.insert("Daniel", "798-1364")
   contacts.insert("Ashley", "645-7689")
   contacts.insert("Katie", "435-8291")

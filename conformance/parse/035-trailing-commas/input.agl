@@ -7,7 +7,7 @@ type Shape = | Circle(radius: Float,) | Empty
 fn f<T: Ord,>(a: Int, b: List<T,>,; c: Int,) -> Map<Int, Int,> {
   let xs = [1, 2, 3,]
   let t = (1, 2,)
-  let u: (Int, Text,) = (1, "a")
+  let u: (Int, String,) = (1, "a")
   g(a, b, c: 1,)
   let h = fn(x, y,) { x }
   let k: fn(Int, Int,) -> Int = add
@@ -23,7 +23,7 @@ test binders {
   }
 }
 
-bench "b" budget(time: 1ms, allocs: 0,) {
+bench "b" budget(time: time.ms(1), allocs: 0,) {
   f()
 }
 

@@ -24,7 +24,7 @@ impl Sub for Vec2 {
 }
 
 impl Show for Vec2 {
-  fn show(self) -> Text { "Vec2({self.x}, {self.y})" }
+  fn show(self) -> String { "Vec2({self.x}, {self.y})" }
 }
 
 test "vector arithmetic" {
@@ -34,7 +34,7 @@ test "vector arithmetic" {
   expect a + b - b == a
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let a = Vec2(x: 1, y: 2)
   let b = Vec2(x: 2, y: 3)

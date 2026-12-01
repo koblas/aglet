@@ -59,7 +59,20 @@
     ["Budget",
       "lower time",
       "punct :",
-      ["Literal", "duration 1ms"]
+      ["CallExpr",
+        ["FieldExpr",
+          ["NameExpr", "lower time"],
+          "punct .",
+          "lower ms"
+        ],
+        ["ArgList",
+          "punct (",
+          ["Arg",
+            ["Literal", "int 1"]
+          ],
+          "punct )"
+        ]
+      ]
     ],
     "punct )",
     ["Block", "punct {", "punct }"]

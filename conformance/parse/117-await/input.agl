@@ -1,5 +1,5 @@
 module m
 
-fn f(url: Text) {
+fn f(url: String) {
   let r = await fetch(url)
 }

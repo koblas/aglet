@@ -4,6 +4,6 @@ fn zero() -> Int {
   0
 }
 
-fn name(u: User) -> Text { u.name }
+fn name(u: User) -> String { u.name }
 
 fn add(a: Int, b: Int) -> Int { a + b }

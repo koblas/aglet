@@ -3,7 +3,7 @@ module app
 import zeta.last // trailing on zeta
 // Leads alpha.
 import alpha.first
-import std.text
+import std.string
 
 fn main() {
   run()

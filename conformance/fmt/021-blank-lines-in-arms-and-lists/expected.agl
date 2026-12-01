@@ -1,7 +1,7 @@
 module kept
 
 type Config = {
-  service_name_for_logging: Text,
+  service_name_for_logging: String,
   listening_port_number: Int,
 
   verbose_diagnostic_output: Bool,

@@ -7,7 +7,7 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": " 0 }\n\nfn name(u: User) -> Text {\n  u.name\n}\n\nfn add(a: Int, b: Int) -> Int {\n  a + b\n",
+            "replace": " 0 }\n\nfn name(u: User) -> String {\n  u.name\n}\n\nfn add(a: Int, b: Int) -> Int {\n  a + b\n",
             "span": {
               "end": {
                 "col": 39,

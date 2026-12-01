@@ -24,7 +24,7 @@
       "punct )"
     ],
     "punct ->",
-    ["PathType", "upper Text"],
+    ["PathType", "upper String"],
     ["Block",
       "punct {",
       "newline \n",

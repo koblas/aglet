@@ -9,20 +9,22 @@
 
 module timeouts
 
-fn slow(io: Io, reply: Text) -> Result<Text, Cancelled> {
-  io.clock.sleep(2s)?
+import std.time
+
+fn slow(io: Io, reply: String) -> Result<String, Cancelled> {
+  io.clock.sleep(time.seconds(2))?
   Ok(reply)
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
 
-  match io.within(1s, fn(inner) { slow(inner, "result 1") }) {
+  match io.within(time.seconds(1), fn(inner) { slow(inner, "result 1") }) {
     Finished(reply) => console.print(reply?)?,
     TimedOut => console.print("timeout 1")?,
   }
 
-  match io.within(3s, fn(inner) { slow(inner, "result 2") }) {
+  match io.within(time.seconds(3), fn(inner) { slow(inner, "result 2") }) {
     Finished(reply) => console.print(reply?)?,
     TimedOut => console.print("timeout 2")?,
   }

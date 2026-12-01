@@ -6,7 +6,7 @@ fn pending() { todo }
 
 fn empty() {}
 
-fn name(user: User) -> Text {
+fn name(user: User) -> String {
   user.name
 }
 

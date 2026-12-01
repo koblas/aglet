@@ -1,3 +1,3 @@
 module interp
 
-let vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv: List<Text> = "{g(aaaaaaaa, bbbbbbbbbbbb)} tail"
+let vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv: List<String> = "{g(aaaaaaaa, bbbbbbbbbbbb)} tail"

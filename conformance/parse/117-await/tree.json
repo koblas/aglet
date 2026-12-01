@@ -13,7 +13,7 @@
       ["Param",
         "lower url",
         "punct :",
-        ["PathType", "upper Text"]
+        ["PathType", "upper String"]
       ],
       "punct )"
     ],

@@ -2,17 +2,17 @@
 //   https://gobyexample.com/string-functions
 // Intent: A tour of the standard string helpers: contains, count, prefix and suffix
 //   tests, index, join, repeat, replace, split, and case conversion.
-// Adaptation: Most helpers are methods on `Text` (DOC-SPEC 13); join is `text.join`.
+// Adaptation: Most helpers are methods on `String` (DOC-SPEC 13); join is `string.join`.
 //   There is no count or repeat: count is derived from `split`, repeat from
-//   `Seq.repeat` and `text.concat`. `find` returns an Option, not -1. Go's
+//   `Seq.repeat` and `string.concat`. `find` returns an Option, not -1. Go's
 //   replace-once line is dropped. DOC-SPEC 13 does not say whether `split` keeps empty
 //   pieces or whether `replace` replaces every occurrence; this port assumes both (EX-2).
 
 module string_functions
 
-import std.text
+import std.string
 
-fn count(haystack: Text; needle: Text) -> Int {
+fn count(haystack: String; needle: String) -> Int {
   haystack.split(needle).len() - 1
 }
 
@@ -21,15 +21,15 @@ test count {
   expect count("abc", needle: "z") == 0
 }
 
-fn repeat(piece: Text; times: Natural) -> Text {
-  text.concat(Seq.repeat(piece).limit(times).to_list())
+fn repeat(piece: String; times: Natural) -> String {
+  string.concat(Seq.repeat(piece).limit(times).to_list())
 }
 
 test repeat {
   expect repeat("a", times: 5) == "aaaaa"
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   console.print("Contains:   {"test".contains("es")}")?
   console.print("Count:      {count("test", needle: "t")}")?
@@ -39,10 +39,10 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
     Some(i) => console.print("Index:      {i}")?,
     None => console.print("Index:      none")?,
   }
-  console.print("Join:       {text.join(["a", "b"], separator: "-")}")?
+  console.print("Join:       {string.join(["a", "b"], separator: "-")}")?
   console.print("Repeat:     {repeat("a", times: 5)}")?
   console.print("Replace:    {"foo".replace(from: "o", to: "0")}")?
-  console.print("Split:      [{text.join("a-b-c-d-e".split("-"), separator: " ")}]")?
+  console.print("Split:      [{string.join("a-b-c-d-e".split("-"), separator: " ")}]")?
   console.print("ToLower:    {"TEST".lower()}")?
   console.print("ToUpper:    {"test".upper()}")
 }

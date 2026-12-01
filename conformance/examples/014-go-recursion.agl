@@ -32,7 +32,7 @@ test fib {
   expect fib(7) == 13
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   console.print("{fact(7)}")?
   console.print("{fib(7)}")

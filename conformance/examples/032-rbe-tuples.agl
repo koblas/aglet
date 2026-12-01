@@ -9,7 +9,7 @@
 
 module tuples
 
-import std.text
+import std.string
 
 fn reverse(pair: (Int, Bool)) -> (Bool, Int) {
   let (int_param, bool_param) = pair
@@ -29,12 +29,12 @@ test transpose {
   expect transpose((1.1, 1.2, 2.1, 2.2)) == (1.1, 2.1, 1.2, 2.2)
 }
 
-fn render(m: (Float, Float, Float, Float)) -> Text {
+fn render(m: (Float, Float, Float, Float)) -> String {
   let (a, b, c, d) = m
   "( {a} {b} )\n( {c} {d} )"
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let long_tuple = (1, 2, -1, 0.1, "a", true)
   let (first, second, _, _, _, _) = long_tuple
@@ -42,8 +42,8 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
   console.print("Long tuple second value: {second}")?
 
   let pair = (1, true)
-  console.print("Pair is {text.debug(pair)}")?
-  console.print("The reversed pair is {text.debug(reverse(pair))}")?
+  console.print("Pair is {string.debug(pair)}")?
+  console.print("The reversed pair is {string.debug(reverse(pair))}")?
 
   let (a, b, c, d) = (1, "hello", 4.5, true)
   console.print("{a}, {b}, {c}, {d}")?

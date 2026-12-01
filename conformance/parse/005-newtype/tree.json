@@ -23,7 +23,7 @@
     "punct =",
     ["NewtypeDef",
       "keyword new",
-      ["PathType", "upper Text"]
+      ["PathType", "upper String"]
     ]
   ],
   "newline \n",

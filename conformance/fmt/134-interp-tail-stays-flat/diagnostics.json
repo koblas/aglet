@@ -7,10 +7,10 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "\n  Text,\n",
+            "replace": "\n  String,\n",
             "span": {
               "end": {
-                "col": 64,
+                "col": 66,
                 "line": 3
               },
               "file": "input.agl",
@@ -30,7 +30,7 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 102,
+        "col": 104,
         "line": 3
       },
       "file": "input.agl",

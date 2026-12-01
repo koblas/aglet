@@ -125,10 +125,10 @@ fn click() {
 ```rust title="AGL"
 type WebEvent =
   | PageLoad
-  | KeyPress(key: Text)
+  | KeyPress(key: String)
   | Click(x: Int, y: Int)
 
-fn inspect(event: WebEvent) -> Text {
+fn inspect(event: WebEvent) -> String {
   match event {
     PageLoad => "page loaded",
     KeyPress(key) => "pressed '{key}'.",

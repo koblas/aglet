@@ -167,9 +167,9 @@ fn main() {
 ```rust title="AGL"
 module errors_demo
 
-type ParseError = { input: Text }
+type ParseError = { input: String }
 
-type ArgError = { arg: Int, message: Text }
+type ArgError = { arg: Int, message: String }
 
 type TooBig = { limit: Int }
 
@@ -183,7 +183,7 @@ fn f(arg: Int) -> Result<Int, ArgError | TooBig> {
   }
 }
 
-fn load(text: Text)
+fn load(text: String)
   -> Result<Int, ParseError | ArgError | TooBig>
 {
   let n = Int.parse(text).ok_or(ParseError(text))?
@@ -195,7 +195,7 @@ test load {
   expect load("x") == Err(ParseError("x"))
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let out = io.console
   match load("42") {
     Ok(n) => out.print("{n}"),

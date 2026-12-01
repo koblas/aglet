@@ -18,7 +18,7 @@ type Color =
   | Cmy(c: Int, m: Int, y: Int)
   | Cmyk(c: Int, m: Int, y: Int, k: Int)
 
-fn describe(color: Color) -> Text {
+fn describe(color: Color) -> String {
   match color {
     Red => "The color is Red!",
     Blue => "The color is Blue!",
@@ -36,7 +36,7 @@ test describe {
   expect describe(Blue) == "The color is Blue!"
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let color = Rgb(r: 122, g: 17, b: 40)
   console.print("What color is it?")?

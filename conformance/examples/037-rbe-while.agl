@@ -6,7 +6,7 @@
 
 module while_example
 
-fn fizzbuzz(n: Int) -> Text {
+fn fizzbuzz(n: Int) -> String {
   if n % 15 == 0 {
     "fizzbuzz"
   } else if n % 3 == 0 {
@@ -25,7 +25,7 @@ test fizzbuzz {
   expect fizzbuzz(7) == "7"
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   var n = 1
   while n < 101 {

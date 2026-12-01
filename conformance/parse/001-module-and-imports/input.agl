@@ -1,5 +1,5 @@
 module shop.orders
-import std.text
+import std.string
 import shop.inventory
 
 fn main() {

@@ -7,10 +7,10 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "\n// Header comment about the imports.\nimport std.text\n// Leads alpha.\nimport alpha.first\nimport zeta.last // trailing on zeta",
+            "replace": "\n// Header comment about the imports.\nimport std.string\n// Leads alpha.\nimport alpha.first\nimport zeta.last // trailing on zeta",
             "span": {
               "end": {
-                "col": 16,
+                "col": 18,
                 "line": 6
               },
               "file": "input.agl",

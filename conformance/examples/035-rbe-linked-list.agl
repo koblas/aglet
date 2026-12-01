@@ -27,7 +27,7 @@ impl IntList {
     }
   }
 
-  fn stringify(self) -> Text {
+  fn stringify(self) -> String {
     match self {
       Cons(head, tail) => "{head}, {tail.stringify()}",
       Nil => "Nil",
@@ -41,7 +41,7 @@ test "linked list" {
   expect list.stringify() == "3, 2, 1, Nil"
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   var list = IntList.empty()
   list = list.prepend(1)

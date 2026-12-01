@@ -165,7 +165,7 @@
           "punct (",
           ["PathType", "upper Int"],
           "punct ,",
-          ["PathType", "upper Text"],
+          ["PathType", "upper String"],
           "punct ,",
           "punct )"
         ],
@@ -373,7 +373,20 @@
     ["Budget",
       "lower time",
       "punct :",
-      ["Literal", "duration 1ms"]
+      ["CallExpr",
+        ["FieldExpr",
+          ["NameExpr", "lower time"],
+          "punct .",
+          "lower ms"
+        ],
+        ["ArgList",
+          "punct (",
+          ["Arg",
+            ["Literal", "int 1"]
+          ],
+          "punct )"
+        ]
+      ]
     ],
     "punct ,",
     ["Budget",

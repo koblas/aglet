@@ -16,7 +16,7 @@ let g: Float = 1.5e3
 
 let h: Float = 2.0e-3
 
-let i: Text = "\u{41}\u{FF}\u{E9}\\u{0}"
+let i: String = "\u{41}\u{FF}\u{E9}\\u{0}"
 
 let j: Int = 0x00FF
 
@@ -24,4 +24,4 @@ let k: Float = 1.50
 
 let l: Float = 0.0e0
 
-let m: Text = "\u{41}A"
+let m: String = "\u{41}A"

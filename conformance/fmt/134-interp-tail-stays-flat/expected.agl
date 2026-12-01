@@ -1,5 +1,5 @@
 module interp
 
 let vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv: List<
-  Text,
+  String,
 > = "{g(aaaaaaaa, bbbbbbbbbbbb)} tail"

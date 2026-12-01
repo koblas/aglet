@@ -11,9 +11,9 @@ module channels
 
 import std.task
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), task.Closed | Cancelled> {
-  let (messages, inbox) = task.channel<Text>(io, capacity: 1)
-  let received = io.group(fn(g) -> Result<Option<Text>, task.Closed | Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Closed | Cancelled> {
+  let (messages, inbox) = task.channel<String>(io, capacity: 1)
+  let received = io.group(fn(g) -> Result<Option<String>, task.Closed | Cancelled> {
     let pinger = g.spawn(fn(t) { messages.send(t, "ping") })
     let message = inbox.recv(g.io)?
     pinger.join()?

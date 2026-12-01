@@ -10,13 +10,14 @@
 module worker_pools
 
 import std.task
+import std.time
 
 fn work(io: Io, job: Int) -> Result<Int, Cancelled> {
-  io.clock.sleep(1s)?
+  io.clock.sleep(time.seconds(1))?
   Ok(job * 2)
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let jobs = [1, 2, 3, 4, 5]
   let results = task.each(io, jobs, fn(t, job) { work(t, job) }, limit: 3)

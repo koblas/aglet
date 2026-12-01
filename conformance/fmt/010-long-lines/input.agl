@@ -1,6 +1,6 @@
 module long
 
-let greeting: Text = "this text literal is deliberately much longer than one hundred columns so it cannot fit"
+let greeting: String = "this text literal is deliberately much longer than one hundred columns so it cannot fit"
 
 // This comment line is deliberately much longer than one hundred columns, and the formatter keeps it as it is.
 fn f(a: Int, b: Int) -> Int {

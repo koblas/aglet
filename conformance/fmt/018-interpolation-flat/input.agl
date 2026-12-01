@@ -1,6 +1,6 @@
 module interp
 
-fn f(xs: List<Int>, a: Int, b: Text) -> Text {
+fn f(xs: List<Int>, a: Int, b: String) -> String {
   let n = "{xs.map(fn(x) { x }).filter(fn(y) { y }).count()}"
   let r = "{run(a, fn() { if a { 1 } else { 2 } })}"
   "a{match a { _ => b, }}c"

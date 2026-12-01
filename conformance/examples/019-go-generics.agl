@@ -9,7 +9,7 @@
 
 module generics
 
-import std.text
+import std.string
 
 fn index_of<T: Data>(items: List<T>, value: T) -> Option<Natural> {
   items.enumerate()
@@ -34,7 +34,7 @@ impl<T> Stack<T> {
   }
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let s = ["foo", "bar", "zoo"]
   match index_of(s, "zoo") {
@@ -46,7 +46,7 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
   stack.push(10)
   stack.push(13)
   stack.push(23)
-  let shown = text.join(
+  let shown = string.join(
     stack.all_elements()
       .map(fn(n) { "{n}" }),
     separator: " ",

@@ -2,14 +2,14 @@ module lists
 
 type Account = {
   id: AccountId,
-  owner: Text,
+  owner: String,
   balance: Money,
   created_at: Instant,
   updated_at: Instant,
   status: AccountStatus,
 }
 
-fn open(ledger: mut Ledger, owner: Text) -> Account {
+fn open(ledger: mut Ledger, owner: String) -> Account {
   let account = Account(
     id: AccountId.next(ledger),
     owner: owner,

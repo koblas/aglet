@@ -41,11 +41,11 @@ impl Geometry for Circle {
 }
 
 impl Show for Rect {
-  fn show(self) -> Text { "\{{self.width} {self.height}\}" }
+  fn show(self) -> String { "\{{self.width} {self.height}\}" }
 }
 
 impl Show for Circle {
-  fn show(self) -> Text { "\{{self.radius}\}" }
+  fn show(self) -> String { "\{{self.radius}\}" }
 }
 
 type Shape =
@@ -70,7 +70,7 @@ test detect_circle {
   expect detect_circle(Boxy(Rect(width: 3.0, height: 4.0))) == None
 }
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let r = Rect(width: 3.0, height: 4.0)
   let c = Circle(5.0)

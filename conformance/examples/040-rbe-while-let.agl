@@ -7,7 +7,7 @@
 
 module while_let
 
-pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   var optional: Option<Int> = Some(0)
   while let Some(i) = optional {

@@ -1,7 +1,7 @@
 module later
 
-let lines: List<Text> = ["a long first line of text", "a long second line of text", "and a third line"]
+let lines: List<String> = ["a long first line of text", "a long second line of text", "and a third line"]
 
-fn f(x: Int) -> Map<Text, Int> {
+fn f(x: Int) -> Map<String, Int> {
   build(empty_map(x, x), [x, x + 1, x + 2, x + 3, x + 4, x + 5, x + 6, x + 7, x + 8, x + 9, x + 10, x + 11])
 }

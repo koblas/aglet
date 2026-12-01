@@ -112,7 +112,20 @@
     ["Budget",
       "lower time",
       "punct :",
-      ["Literal", "duration 2ms"]
+      ["CallExpr",
+        ["FieldExpr",
+          ["NameExpr", "lower time"],
+          "punct .",
+          "lower ms"
+        ],
+        ["ArgList",
+          "punct (",
+          ["Arg",
+            ["Literal", "int 2"]
+          ],
+          "punct )"
+        ]
+      ]
     ],
     "punct ,",
     ["Budget",

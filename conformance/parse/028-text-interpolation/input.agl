@@ -1,6 +1,6 @@
 module texts
 
-fn f(n: Int, user: User) -> Text {
+fn f(n: Int, user: User) -> String {
   let a = "plain"
   let b = "total: {n}"
   let c = "{user.name} has {user.items.len()} items"
