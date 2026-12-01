@@ -1,5 +1,6 @@
 {
   "001": "does not parse with any one root (known-defects.json: an item and a call-site statement in one fragment, P-21), so it is never formatted",
+  "006": "an `if` used as a statement on one line; it always breaks (F-22, readability over compactness)",
   "008": "adjacent items with no blank line; a trailing comment aligned by hand (F-19); and a foreign fn header over 100 columns, which DOC-SPEC 14 breaks inside ( )",
   "010": "adjacent items with no blank line between them",
   "011": "a trailing comment aligned by hand (F-19)",

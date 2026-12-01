@@ -7,7 +7,7 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "spacing\n\nfn f(a: Int, b: Int) -> Int {\n  let x = a + b * 2\n  let y = -x\n  if x > 0 { y } else { x ",
+            "replace": "spacing\n\nfn f(a: Int, b: Int) -> Int {\n  let x = a + b * 2\n  let y = -x\n  if x > 0 {\n    y\n  } else {\n    x\n  ",
             "span": {
               "end": {
                 "col": 18,

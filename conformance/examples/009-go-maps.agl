@@ -38,6 +38,8 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
   let n = Map.from([("foo", 1), ("bar", 2)])
   console.print("map: {render(n)}")?
   let n2 = Map.from([("bar", 2), ("foo", 1)])
-  if n == n2 { console.print("n == n2")? }
+  if n == n2 {
+    console.print("n == n2")?
+  }
   Ok(())
 }

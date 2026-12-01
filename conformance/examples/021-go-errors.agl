@@ -19,7 +19,11 @@ impl Show for ArgError {
 }
 
 fn f(arg: Int) -> Result<Int, ArgError> {
-  if arg == 42 { Err(CantWork(arg)) } else { Ok(arg + 3) }
+  if arg == 42 {
+    Err(CantWork(arg))
+  } else {
+    Ok(arg + 3)
+  }
 }
 
 test f {
@@ -32,7 +36,13 @@ type TeaError = | OutOfTea | NoPower
 type MakeError = | Making(cause: TeaError)
 
 fn make_tea(arg: Int) -> Result<(), MakeError> {
-  if arg == 2 { Err(Making(OutOfTea)) } else if arg == 4 { Err(Making(NoPower)) } else { Ok(()) }
+  if arg == 2 {
+    Err(Making(OutOfTea))
+  } else if arg == 4 {
+    Err(Making(NoPower))
+  } else {
+    Ok(())
+  }
 }
 
 test make_tea {

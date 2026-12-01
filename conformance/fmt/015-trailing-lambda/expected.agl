@@ -2,7 +2,11 @@ module lambdas
 
 fn powers(limit: Positive) -> Seq<Int> {
   Seq.unfold(1, fn(n) {
-    if n < limit { Some((n, n * 2)) } else { None }
+    if n < limit {
+      Some((n, n * 2))
+    } else {
+      None
+    }
   })
 }
 

@@ -59,7 +59,9 @@ pub fn main(io: Io, args: List<Text>) -> Result<(), Cancelled> {
   console.print("sl3: {render(s.slice(from: 2, to: s.len()))}")?
   let t = ["g", "h", "i"]
   console.print("dcl: {render(t)}")?
-  if t == ["g", "h", "i"] { console.print("t == t2")? }
+  if t == ["g", "h", "i"] {
+    console.print("t == t2")?
+  }
   let grid = triangle(3)
   let rows = grid.map(fn(row) { render_ints(row) })
   console.print("2d: {render(rows)}")

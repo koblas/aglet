@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "\n    1\n  } else {\n    n * fact(n - 1)\n  }\n}\n\nfn run(io: Io, n: Int) -> Result<(), Cancelled> {\n  if n % 2 == 0 {\n    io.print(\"even\")?\n  }\n  let parity = if n % 2 == 0 { \"even\" } else { \"odd\" }\n  let r = each(xs, fn(x) {\n    if x > n {\n      x\n    } else {\n      n\n    }\n ",
+            "span": {
+              "end": {
+                "col": 53,
+                "line": 10
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 14,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 43,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 14,
+        "line": 4
+      }
+    }
+  }
+]

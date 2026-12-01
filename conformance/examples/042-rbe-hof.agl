@@ -17,7 +17,11 @@ fn imperative(upper: Int) -> Int {
   var n = 0
   while true {
     let n_squared = n * n
-    if n_squared >= upper { break } else if is_odd(n_squared) { acc = acc + n }
+    if n_squared >= upper {
+      break
+    } else if is_odd(n_squared) {
+      acc = acc + n
+    }
     n = n + 1
   }
   acc

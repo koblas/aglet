@@ -45,7 +45,11 @@ impl Animal for Sheep {
   }
 
   fn noise(self) -> Text {
-    if self.is_naked() { "baaaaah?" } else { "baaaaah!" }
+    if self.is_naked() {
+      "baaaaah?"
+    } else {
+      "baaaaah!"
+    }
   }
 
   fn talk(self, console: Console) -> Result<(), Cancelled> {

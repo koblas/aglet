@@ -1,0 +1,16 @@
+module ifs
+
+fn fact(n: Int) -> Int {
+  if n <= 0 { 1 } else { n * fact(n - 1) }
+}
+
+fn run(io: Io, n: Int) -> Result<(), Cancelled> {
+  if n % 2 == 0 { io.print("even")? }
+  let parity = if n % 2 == 0 { "even" } else { "odd" }
+  let r = each(xs, fn(x) { if x > n { x } else { n } })
+  let m = match n {
+    0 => if parity == "even" { 1 } else { 2 },
+    _ => 3,
+  }
+  ok(pick(if m > 1 { m } else { 1 }))
+}

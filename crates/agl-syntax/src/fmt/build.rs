@@ -703,6 +703,12 @@ impl<'a> Builder<'a> {
                 {
                     Layout::If { root: false, small }
                 }
+                // An `if` used as a statement always breaks; only one used
+                // as a value may sit on one line (F-22).
+                Some((K::ExprStmt, _)) => Layout::If {
+                    root: true,
+                    small: false,
+                },
                 _ => Layout::If {
                     root: true,
                     small: self.chain_small(n),

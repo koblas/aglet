@@ -98,7 +98,7 @@
 | Small block: lambda body, `if`/`else` branch, or match-arm block, with one statement that contains no block and no comment | `{ e }` (spec 004, 005, 006) | `{`, statement, `}` |
 | Any other block | — | always broken, one statement per line, no blank lines (F-1) |
 | `match` body | — | always broken, one arm per line, each ending in `,` |
-| `if c { a } else { b }` | one line if every branch of the whole `else if` chain is small and the chain fits | `} else {`, `} else if` |
+| `if c { a } else { b }` | only as a value (not an `ExprStmt`), and only if every branch of the whole `else if` chain is small and the chain fits (F-22) | `} else {`, `} else if` |
 | Binary chain | `a + b * c` | break after each operator of the outermost level, +2 |
 | Postfix chain (≥ 2 `.name` segments, fields or calls; `?` attaches) | flat if it fits, unless ≥ 2 calls and a lambda argument after the receiver | receiver and first segment stay; each later segment on its own line, +2. With the lambda, only calls break, always (spec 006) |
 | Union type | `A \| B` | a break before each `\|`, +2 |

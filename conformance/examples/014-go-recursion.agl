@@ -7,7 +7,11 @@
 module recursion
 
 fn fact(n: Int) -> Int {
-  if n <= 0 { 1 } else { n * fact(n - 1) }
+  if n <= 0 {
+    1
+  } else {
+    n * fact(n - 1)
+  }
 }
 
 test fact {
@@ -16,7 +20,11 @@ test fact {
 }
 
 fn fib(n: Int) -> Int {
-  if n < 2 { n } else { fib(n - 1) + fib(n - 2) }
+  if n < 2 {
+    n
+  } else {
+    fib(n - 1) + fib(n - 2)
+  }
 }
 
 test fib {
