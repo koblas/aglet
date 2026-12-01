@@ -17,8 +17,10 @@ the release notes, not for the session that made it.
 | `docs` | Documentation | User-facing docs: the docs site (`docs/` pages under `mkdocs.yml`), README |
 | `test`, `build`, `ci`, `chore` | hidden | Tests, devenv and Cargo, workflows, and internal records: design notes, `docs/decisions.md`, `docs/open-items.md`, hand-offs (`chore(design): …`) |
 
-No other types. The visible/hidden split is in `release-please-config.json`; keep this table in
-step with it.
+No other types. The visible/hidden split is in `release-please-config.json`; keep this table and
+the type list in `.github/workflows/pr-title.yml` in step with it. That workflow fails a PR whose
+title breaks the format, the lower-case rule or the 72-character limit, or whose single commit's
+subject differs from the title.
 
 - **Scope**: the area changed, lower case: `lexer`, `parser`, `fmt`, `check`, `cli`, `diag`,
   `conformance`, `examples`, `devenv`, `design`. It prints in bold before the line. Leave it out
