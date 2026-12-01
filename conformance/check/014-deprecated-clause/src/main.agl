@@ -1,0 +1,87 @@
+module app
+
+import std.string
+import app.pricing
+import billing.invoices
+
+type Missing = | Missing
+
+type Late = | Late
+
+pub fn lookup(io: Io, sku: pricing.Sku; currency: String) -> Result<Int, Cancelled>
+  deprecated use pricing.price_of
+{
+  pricing.price_of(io, sku, currency: currency)
+}
+
+test lookup {
+  expect lookup(Io.simulated(seed: 1), pricing.Sku("a"), currency: "usd") == Ok(1)
+}
+
+fn head<T: Ord>(items: List<T>) -> Option<T>
+  deprecated use pricing.first
+{
+  pricing.first(items)
+}
+
+fn check(code: Int) -> Result<(), Missing | Late> {
+  Ok(())
+}
+
+fn verify(code: Int) -> Result<(), Late | Missing>
+  deprecated use check
+{
+  check(code)
+}
+
+type Counter = { count: Int }
+
+impl Counter {
+  fn bump(self, by: Int) -> Counter {
+    Counter(count: self.count + by)
+  }
+
+  fn add(self, by: Int) -> Counter
+    deprecated use Counter.bump
+  {
+    self.bump(by)
+  }
+
+  fn zero() -> Counter {
+    Counter(count: 0)
+  }
+
+  fn empty() -> Counter
+    deprecated use Counter.zero
+  {
+    Counter.zero()
+  }
+}
+
+fn glue(parts: List<String>; separator: String) -> String
+  deprecated use string.join
+{
+  string.join(parts, separator: separator)
+}
+
+fn to_int(text: String) -> Option<Int>
+  deprecated use Int.parse
+{
+  Int.parse(text)
+}
+
+fn billed() -> Int
+  deprecated use invoices.count
+{
+  invoices.count()
+}
+
+fn apply(pair: (Int, String), step: fn(Int) -> Int; seen: Missing | Late) -> Int {
+  step(1)
+}
+
+fn run(pair: (Int, String), step: fn(Int) -> Int; seen: Late | Missing) -> Int
+  deprecated use apply
+{
+  apply(pair, step, seen: seen)
+}

@@ -1,0 +1,29 @@
+module app
+
+interface Sized {
+  fn size(self) -> Int
+}
+
+type Box = { width: Int }
+
+impl Box {
+  fn size(self) -> Int {
+    self.width
+  }
+
+  fn area(self) -> Int {
+    self.width * self.width
+  }
+}
+
+impl Sized for Box {
+  fn size(self) -> Int
+    deprecated use Box.area
+  {
+    self.width
+  }
+}
+
+fn measure(b: Box) -> Int {
+  Box.size(b)
+}

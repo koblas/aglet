@@ -1,0 +1,13 @@
+module app.shop
+
+pub opaque type Money = { cents: Int }
+
+type Rate =
+  | Flat
+  | Percent(value: Int)
+
+let fee: Int = 3
+
+fn cents(m: Money) -> Int {
+  m.cents
+}

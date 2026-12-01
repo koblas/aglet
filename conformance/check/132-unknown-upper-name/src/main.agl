@@ -1,0 +1,26 @@
+module app
+
+type Box<T> = { item: T }
+
+fn wrap<T>(item: T) -> Box<T> {
+  Box(item: item)
+}
+
+fn loose(item: T) -> Int { 0 }
+
+fn price(q: Quote) -> Money {
+  match q {
+    Priced(c) => c,
+    _ => Money(cents: 0),
+  }
+}
+
+fn other(q: Quote) -> Int { 1 }
+
+fn ranked<T: Ranked>(items: List<T>) -> Int { 0 }
+
+fn count() -> Int {
+  Counter.zero()
+}
+
+fn kind() -> TrapKind { Overflow }

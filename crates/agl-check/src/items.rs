@@ -1,16 +1,44 @@
-//! Module item tables (spec section 3): the lower-case items every file of a
-//! module sees, and the constructors with their field counts. E0152.
+//! Module item tables (spec section 3): each module's values, types and
+//! constructors, with their visibility, and the inherent methods of its
+//! types. E0152 for a repeated variant; E0196 for any other repeated item
+//! and for an item named after a prelude name.
+//!
+//! The three namespaces are separate (design note 007), but a type name
+//! and a constructor name meet only when the constructor is that type's
+//! own: a record or newtype, or a sum type's variant of the same name, as
+//! the prelude's `Cancelled` is.
 
 use crate::Unit;
 use crate::modules::Package;
+use crate::std_lib;
+use crate::syntax::Ast;
+use agl_syntax::diag::Related;
 use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ItemKind {
     Fn,
     Const,
     Foreign,
+    Type,
+    Interface,
+    ForeignType,
+    Ctor,
+}
+
+impl ItemKind {
+    pub(crate) fn noun(self) -> &'static str {
+        match self {
+            ItemKind::Fn => "function",
+            ItemKind::Const => "constant",
+            ItemKind::Foreign => "foreign function",
+            ItemKind::Type => "type",
+            ItemKind::Interface => "interface",
+            ItemKind::ForeignType => "foreign type",
+            ItemKind::Ctor => "constructor",
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -18,26 +46,47 @@ pub(crate) struct Item {
     pub(crate) unit: usize,
     pub(crate) span: Span,
     pub(crate) kind: ItemKind,
+    /// Marked `pub`. For a constructor: its type is `pub` and not `opaque`.
+    pub(crate) public: bool,
+    /// The declaring node: a `FnDecl` for a function or method.
+    pub(crate) node: u32,
+    /// Field count, for a constructor.
+    pub(crate) fields: usize,
+    /// The `TypeDecl` that declares a constructor, the `ImplDecl` that
+    /// holds a method, and the item's own node otherwise.
+    pub(crate) owner: u32,
 }
 
 #[derive(Default)]
 pub(crate) struct ItemTable {
-    /// Top-level `fn`, `let` constants and `foreign fn`, by name. The first
-    /// declaration wins; duplicates are slice 007's.
+    /// Top-level `fn`, `let` constants and `foreign fn`.
     pub(crate) lower: HashMap<String, Item>,
-    /// Variants, record types and newtypes, by name, with their field count.
-    pub(crate) ctors: HashMap<String, usize>,
+    /// Types, interfaces and foreign resource types.
+    pub(crate) types: HashMap<String, Item>,
+    /// Variants, and the names of records and newtypes. A refinement is
+    /// built with `.of`, so it is not a constructor.
+    pub(crate) ctors: HashMap<String, Item>,
+    /// The functions of each type's inherent `impl` blocks, by type name.
+    pub(crate) methods: HashMap<String, HashMap<String, Item>>,
+    /// Upper-case names that were declared but dropped by E0196. Their uses
+    /// resolve, so the E0196 stays the only diagnostic.
+    pub(crate) dropped: HashSet<String>,
 }
 
-/// One table per module, in module order. Reports E0152 into `out`.
+/// One table per module, in module order. Reports E0152 and E0196 into
+/// `out`. The first declaration of a name wins.
 pub(crate) fn build(pkg: &Package, units: &[Unit], out: &mut [Vec<Diagnostic>]) -> Vec<ItemTable> {
     let mut tables: Vec<ItemTable> = pkg.modules.iter().map(|_| ItemTable::default()).collect();
     for (m, module) in pkg.modules.iter().enumerate() {
         let Some(table) = tables.get_mut(m) else {
             continue;
         };
-        // The first variant of each name, as (unit, span).
-        let mut variants: HashMap<String, (usize, Span)> = HashMap::new();
+        let mut b = Builder {
+            table,
+            units,
+            out: &mut *out,
+            module: &module.path,
+        };
         for &i in &module.files {
             let Some(ast) = units.get(i).and_then(Unit::ast) else {
                 continue;
@@ -46,104 +95,292 @@ pub(crate) fn build(pkg: &Package, units: &[Unit], out: &mut [Vec<Diagnostic>]) 
                 continue;
             };
             for n in ast.nodes(root) {
-                match ast.kind(n) {
-                    Some(SyntaxKind::FnDecl) => add_lower(table, &ast, n, i, ItemKind::Fn),
-                    Some(SyntaxKind::ConstDecl) => add_lower(table, &ast, n, i, ItemKind::Const),
-                    Some(SyntaxKind::ForeignDecl) if ast.has_keyword(n, Keyword::Fn) => {
-                        add_lower(table, &ast, n, i, ItemKind::Foreign);
-                    }
-                    Some(SyntaxKind::TypeDecl) => {
-                        let name = ast.upper(n).map(|t| ast.text(t).to_string());
-                        for def in ast.nodes(n) {
-                            match ast.kind(def) {
-                                Some(SyntaxKind::RecordDef) => {
-                                    if let Some(name) = &name {
-                                        table.ctors.insert(name.clone(), count_fields(&ast, def));
-                                    }
-                                }
-                                Some(SyntaxKind::NewtypeDef | SyntaxKind::RefineDef) => {
-                                    if let Some(name) = &name {
-                                        table.ctors.insert(name.clone(), 1);
-                                    }
-                                }
-                                Some(SyntaxKind::SumDef) => {
-                                    for v in ast.nodes(def) {
-                                        if ast.kind(v) != Some(SyntaxKind::Variant) {
-                                            continue;
-                                        }
-                                        let Some(t) = ast.upper(v) else { continue };
-                                        let vname = ast.text(t).to_string();
-                                        let span = ast.token_span(t);
-                                        match variants.get(&vname) {
-                                            Some(&(first_unit, first_span)) => {
-                                                let mut d = Diagnostic::error(
-                                                    "E0152",
-                                                    span,
-                                                    duplicate_message(
-                                                        &vname,
-                                                        &module.path,
-                                                        first_unit == i,
-                                                        units.get(first_unit),
-                                                    ),
-                                                );
-                                                if first_unit == i {
-                                                    d.related.push(agl_syntax::diag::Related {
-                                                        span: first_span,
-                                                        message: format!(
-                                                            "`{vname}` is first declared here"
-                                                        ),
-                                                    });
-                                                }
-                                                if let Some(o) = out.get_mut(i) {
-                                                    o.push(d);
-                                                }
-                                            }
-                                            None => {
-                                                variants.insert(vname.clone(), (i, span));
-                                                table.ctors.insert(vname, count_fields(&ast, v));
-                                            }
-                                        }
-                                    }
-                                }
-                                _ => {}
-                            }
-                        }
-                    }
-                    _ => {}
-                }
+                b.item(&ast, i, n);
             }
         }
     }
     tables
 }
 
-fn duplicate_message(name: &str, module: &str, same_file: bool, first: Option<&Unit>) -> String {
-    let place = match (same_file, first) {
-        (false, Some(u)) => format!(" (first declared in {})", u.file.name()),
-        _ => String::new(),
-    };
-    format!(
-        "variant `{name}` is already declared in module `{module}`{place}; variant names are \
-         unique within a module"
-    )
+struct Builder<'t, 'u, 'o> {
+    table: &'t mut ItemTable,
+    units: &'u [Unit],
+    out: &'o mut [Vec<Diagnostic>],
+    module: &'u str,
 }
 
-fn add_lower(
-    table: &mut ItemTable,
-    ast: &crate::syntax::Ast<'_>,
-    n: u32,
-    unit: usize,
-    kind: ItemKind,
-) {
-    let Some(t) = ast.lower(n) else { return };
-    table.lower.entry(ast.text(t).to_string()).or_insert(Item {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Space {
+    Lower,
+    Types,
+    Ctors,
+}
+
+/// An item before its name's span is known.
+fn item(unit: usize, kind: ItemKind, public: bool, node: u32, owner: u32, fields: usize) -> Item {
+    Item {
         unit,
-        span: ast.token_span(t),
+        span: Span::default(),
         kind,
-    });
+        public,
+        node,
+        fields,
+        owner,
+    }
 }
 
-fn count_fields(ast: &crate::syntax::Ast<'_>, n: u32) -> usize {
+/// The type an inherent `impl T { … }` adds functions to: `None` for an
+/// `impl` of an interface, or one whose target is not a local type name.
+pub(crate) fn inherent_type(ast: &Ast<'_>, imp: u32) -> Option<String> {
+    if ast.has_keyword(imp, Keyword::For) {
+        return None;
+    }
+    let target = ast
+        .nodes(imp)
+        .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))?;
+    if ast.kind(target) != Some(SyntaxKind::PathType) || ast.qualifier(target).is_some() {
+        return None;
+    }
+    ast.upper(target).map(|t| ast.text(t).to_string())
+}
+
+impl Builder<'_, '_, '_> {
+    fn item(&mut self, ast: &Ast<'_>, unit: usize, n: u32) {
+        let public = ast.has_keyword(n, Keyword::Pub);
+        let plain = |kind| item(unit, kind, public, n, n, 0);
+        match ast.kind(n) {
+            Some(SyntaxKind::FnDecl) => self.lower(ast, n, plain(ItemKind::Fn)),
+            Some(SyntaxKind::ConstDecl) => self.lower(ast, n, plain(ItemKind::Const)),
+            Some(SyntaxKind::ForeignDecl) => {
+                if ast.has_keyword(n, Keyword::Fn) {
+                    self.lower(ast, n, plain(ItemKind::Foreign));
+                } else if let Some(t) = ast.upper(n) {
+                    self.add(ast, t, Space::Types, plain(ItemKind::ForeignType));
+                }
+            }
+            Some(SyntaxKind::InterfaceDecl) => {
+                if let Some(t) = ast.upper(n) {
+                    self.add(ast, t, Space::Types, plain(ItemKind::Interface));
+                }
+            }
+            Some(SyntaxKind::TypeDecl) => self.type_decl(ast, unit, n, public),
+            Some(SyntaxKind::ImplDecl) => self.impl_decl(ast, unit, n),
+            _ => {}
+        }
+    }
+
+    fn lower(&mut self, ast: &Ast<'_>, n: u32, it: Item) {
+        if let Some(t) = ast.lower(n) {
+            self.add(ast, t, Space::Lower, it);
+        }
+    }
+
+    fn type_decl(&mut self, ast: &Ast<'_>, unit: usize, n: u32, public: bool) {
+        let Some(t) = ast.upper(n) else { return };
+        let exported = public && !ast.has_keyword(n, Keyword::Opaque);
+        let added = self.add(
+            ast,
+            t,
+            Space::Types,
+            item(unit, ItemKind::Type, public, n, n, 0),
+        );
+        // Every constructor's owner is this declaration (decision N-21).
+        // A dropped type keeps its variants, so their uses do not cascade;
+        // its record or newtype constructor goes with its name.
+        let ctor = |node, fields| item(unit, ItemKind::Ctor, exported, node, n, fields);
+        for def in ast.nodes(n) {
+            match ast.kind(def) {
+                Some(SyntaxKind::RecordDef) if added => {
+                    self.add(ast, t, Space::Ctors, ctor(n, count_fields(ast, def)));
+                }
+                Some(SyntaxKind::NewtypeDef) if added => {
+                    self.add(ast, t, Space::Ctors, ctor(n, 1));
+                }
+                Some(SyntaxKind::SumDef) => {
+                    for v in ast.nodes(def) {
+                        if ast.kind(v) != Some(SyntaxKind::Variant) {
+                            continue;
+                        }
+                        if let Some(vt) = ast.upper(v) {
+                            self.add(ast, vt, Space::Ctors, ctor(v, count_fields(ast, v)));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// Records the functions of an inherent `impl T { … }`, each owned by
+    /// its `ImplDecl`. E0196 for a second function of one name on one type.
+    /// An `impl` of an interface adds nothing: its methods are found through
+    /// the interface.
+    fn impl_decl(&mut self, ast: &Ast<'_>, unit: usize, n: u32) {
+        let Some(type_name) = inherent_type(ast, n) else {
+            return;
+        };
+        for f in ast.nodes(n) {
+            if ast.kind(f) != Some(SyntaxKind::FnDecl) {
+                continue;
+            }
+            let Some(t) = ast.lower(f) else { continue };
+            let name = ast.text(t);
+            let span = ast.token_span(t);
+            let methods = self.table.methods.entry(type_name.clone()).or_default();
+            if let Some(first) = methods.get(name).copied() {
+                let d = self.duplicate(
+                    &format!("{type_name}.{name}"),
+                    unit,
+                    span,
+                    first,
+                    false,
+                    ItemKind::Fn,
+                );
+                self.push(unit, d);
+                continue;
+            }
+            let mut it = item(
+                unit,
+                ItemKind::Fn,
+                ast.has_keyword(f, Keyword::Pub),
+                f,
+                n,
+                0,
+            );
+            it.span = span;
+            methods.insert(name.to_string(), it);
+        }
+    }
+
+    /// Adds `it`, named by token `t`, or reports E0152 or E0196 and records
+    /// an upper-case name as dropped. Returns whether it was added.
+    fn add(&mut self, ast: &Ast<'_>, t: u32, space: Space, it: Item) -> bool {
+        let added = self.try_add(ast, t, space, it);
+        if !added && space != Space::Lower {
+            self.table.dropped.insert(ast.text(t).to_string());
+        }
+        added
+    }
+
+    fn try_add(&mut self, ast: &Ast<'_>, t: u32, space: Space, mut it: Item) -> bool {
+        let name = ast.text(t);
+        let span = ast.token_span(t);
+        it.span = span;
+        let unit = it.unit;
+        if space != Space::Lower && std_lib::in_prelude(name) {
+            // A record named after the prelude stops at its type name, so
+            // this is reported once per name.
+            self.push(
+                unit,
+                Diagnostic::error(
+                    "E0196",
+                    span,
+                    format!(
+                        "`{name}` is a prelude name, which cannot be redefined; choose another \
+                         name"
+                    ),
+                ),
+            );
+            return false;
+        }
+        let map = match space {
+            Space::Lower => &self.table.lower,
+            Space::Types => &self.table.types,
+            Space::Ctors => &self.table.ctors,
+        };
+        if let Some(first) = map.get(name).copied() {
+            let is_variant = |u: usize, node: u32| {
+                self.units
+                    .get(u)
+                    .and_then(Unit::ast)
+                    .and_then(|a| a.kind(node))
+                    == Some(SyntaxKind::Variant)
+            };
+            let both_variants = space == Space::Ctors
+                && is_variant(unit, it.node)
+                && is_variant(first.unit, first.node);
+            let d = self.duplicate(name, unit, span, first, both_variants, it.kind);
+            self.push(unit, d);
+            return false;
+        }
+        // A type and a constructor share a name only when the constructor
+        // is the type's own (decision N-21).
+        let other_space = match space {
+            Space::Types => self.table.ctors.get(name),
+            Space::Ctors => self.table.types.get(name),
+            Space::Lower => None,
+        };
+        if let Some(first) = other_space.copied()
+            && (first.unit, first.owner) != (unit, it.owner)
+        {
+            let d = self.duplicate(name, unit, span, first, false, it.kind);
+            self.push(unit, d);
+            return false;
+        }
+        let map = match space {
+            Space::Lower => &mut self.table.lower,
+            Space::Types => &mut self.table.types,
+            Space::Ctors => &mut self.table.ctors,
+        };
+        map.insert(name.to_string(), it);
+        true
+    }
+
+    fn duplicate(
+        &self,
+        name: &str,
+        unit: usize,
+        span: Span,
+        first: Item,
+        both_variants: bool,
+        kind: ItemKind,
+    ) -> Diagnostic {
+        let module = self.module;
+        let place = match (first.unit == unit, self.units.get(first.unit)) {
+            (false, Some(u)) => format!(" (first declared in {})", u.file.name()),
+            _ => String::new(),
+        };
+        let mut d = if both_variants {
+            Diagnostic::error(
+                "E0152",
+                span,
+                format!(
+                    "variant `{name}` is already declared in module `{module}`{place}; variant \
+                     names are unique within a module"
+                ),
+            )
+        } else {
+            let what = if kind == first.kind {
+                String::new()
+            } else {
+                format!(" as a {}", first.kind.noun())
+            };
+            Diagnostic::error(
+                "E0196",
+                span,
+                format!(
+                    "`{name}` is already declared in module `{module}`{what}{place}; rename one \
+                     of them"
+                ),
+            )
+        };
+        if first.unit == unit {
+            d.related.push(Related {
+                span: first.span,
+                message: format!("`{name}` is first declared here"),
+            });
+        }
+        d
+    }
+
+    fn push(&mut self, unit: usize, d: Diagnostic) {
+        if let Some(o) = self.out.get_mut(unit) {
+            o.push(d);
+        }
+    }
+}
+
+fn count_fields(ast: &Ast<'_>, n: u32) -> usize {
     ast.nodes(n)
         .filter(|&f| ast.kind(f) == Some(SyntaxKind::Field))
         .count()

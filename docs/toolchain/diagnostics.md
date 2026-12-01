@@ -63,7 +63,7 @@ E0038 (`"a" + b`), E0039 (`if let`) and E0042 (foreign interpolation such as
 ## Names and imports
 
 `agl check` on a package (a directory with `agl.toml`) also checks modules,
-imports and local names:
+imports, items, visibility, deprecation and local names:
 
 | Code | Meaning |
 | --- | --- |
@@ -75,6 +75,12 @@ imports and local names:
 | E0161 | An unused binding. The fix writes `_` |
 | E0162 | An unused import. The safe fix removes it |
 | E0163 | `{name}` in a plain literal where `name` is a binding: a missing `f` |
+| E0170 | A use of a deprecated function. The safe fix renames it to the replacement its `deprecated use` clause names |
+| E0171 | A `deprecated use` replacement that does not exist, is not visible where the deprecated function is, has another signature, or is itself deprecated |
+
+A name from another module is written through that module: `quotes.Priced`,
+not `Priced`. When one import of the file has the name, E0199 carries a safe
+fix that adds the module to every use.
 
 An unknown name that comes from another language gets its foreign-idiom code
 instead of E0199: `throw` (E0020), `null` (E0021), `range` (E0023), `this`
@@ -100,8 +106,10 @@ The ones today:
 | E0018 | Unexpected characters, a byte order mark, or single quotes |
 | E0019 | Malformed number |
 | E0049 | Block comment |
+| E0196 | An item declared twice in one module, or named after a prelude name |
+| E0197 | A member of another module that is not `pub`, or the constructor of a `pub opaque` type |
 | E0198 | Import of a module that does not exist |
-| E0199 | Unknown name |
+| E0199 | Unknown name, or a member `m.x` that module `m` does not have |
 | E0999 | `agl.toml` has no valid `[package] name` |
 
 ## One diagnostic per root cause

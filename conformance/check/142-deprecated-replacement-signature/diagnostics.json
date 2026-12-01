@@ -1,0 +1,162 @@
+[
+  {
+    "code": "E0171",
+    "docs": "agl explain E0171",
+    "fixes": [],
+    "message": "the replacement `base` must have the same signature: parameter 1 is `sku`, not `code`",
+    "related": [],
+    "rule": "invalid-replacement",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0171",
+    "docs": "agl explain E0171",
+    "fixes": [],
+    "message": "the replacement `base` must have the same signature: `count` is labeled where the deprecated function has it positional",
+    "related": [],
+    "rule": "invalid-replacement",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0171",
+    "docs": "agl explain E0171",
+    "fixes": [],
+    "message": "the replacement `base` must have the same signature: `count` has type `Int` where the deprecated function has `Bool`",
+    "related": [],
+    "rule": "invalid-replacement",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0171",
+    "docs": "agl explain E0171",
+    "fixes": [],
+    "message": "the replacement `base` must have the same signature: it returns `Int` where the deprecated function returns `String`",
+    "related": [],
+    "rule": "invalid-replacement",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0171",
+    "docs": "agl explain E0171",
+    "fixes": [],
+    "message": "the replacement `base` must have the same signature: it takes 2 parameter(s) where the deprecated function takes 1",
+    "related": [],
+    "rule": "invalid-replacement",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "E0171",
+    "docs": "agl explain E0171",
+    "fixes": [],
+    "message": "the replacement `grow` must have the same signature: `items` takes `mut` where the deprecated function has no mode",
+    "related": [],
+    "rule": "invalid-replacement",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0171",
+    "docs": "agl explain E0171",
+    "fixes": [],
+    "message": "the replacement `pick` must have the same signature: the type parameters or their bounds differ",
+    "related": [],
+    "rule": "invalid-replacement",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `Ghost`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 41
+      }
+    }
+  }
+]

@@ -1,0 +1,9 @@
+module app.quotes
+
+pub type Quote =
+  | Priced(cents: Int)
+  | Pending
+
+pub interface Pretty {
+  fn pretty(self) -> String
+}

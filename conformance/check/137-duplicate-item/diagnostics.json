@@ -1,0 +1,282 @@
+[
+  {
+    "code": "E0196",
+    "docs": "agl explain E0196",
+    "fixes": [],
+    "message": "`total` is already declared in module `app` (first declared in src/a.agl); rename one of them",
+    "related": [],
+    "rule": "duplicate-item",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 3
+      },
+      "file": "src/b.agl",
+      "start": {
+        "col": 4,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "E0196",
+    "docs": "agl explain E0196",
+    "fixes": [],
+    "message": "`Shape` is already declared in module `app` as a type (first declared in src/a.agl); rename one of them",
+    "related": [],
+    "rule": "duplicate-item",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 5
+      },
+      "file": "src/b.agl",
+      "start": {
+        "col": 11,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0196",
+    "docs": "agl explain E0196",
+    "fixes": [],
+    "message": "`limit` is already declared in module `app` as a constant (first declared in src/a.agl); rename one of them",
+    "related": [],
+    "rule": "duplicate-item",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 9
+      },
+      "file": "src/b.agl",
+      "start": {
+        "col": 4,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0196",
+    "docs": "agl explain E0196",
+    "fixes": [],
+    "message": "`Point` is already declared in module `app`; rename one of them",
+    "related": [
+      {
+        "message": "`Point` is first declared here",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 13
+          },
+          "file": "src/b.agl",
+          "start": {
+            "col": 6,
+            "line": 13
+          }
+        }
+      }
+    ],
+    "rule": "duplicate-item",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 15
+      },
+      "file": "src/b.agl",
+      "start": {
+        "col": 6,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0196",
+    "docs": "agl explain E0196",
+    "fixes": [],
+    "message": "`Point` is already declared in module `app`; rename one of them",
+    "related": [
+      {
+        "message": "`Point` is first declared here",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 13
+          },
+          "file": "src/b.agl",
+          "start": {
+            "col": 6,
+            "line": 13
+          }
+        }
+      }
+    ],
+    "rule": "duplicate-item",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 21
+      },
+      "file": "src/b.agl",
+      "start": {
+        "col": 15,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "E0196",
+    "docs": "agl explain E0196",
+    "fixes": [],
+    "message": "`Dot` is already declared in module `app` as a constructor (first declared in src/a.agl); rename one of them",
+    "related": [],
+    "rule": "duplicate-item",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 23
+      },
+      "file": "src/b.agl",
+      "start": {
+        "col": 11,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "E0196",
+    "docs": "agl explain E0196",
+    "fixes": [],
+    "message": "`origin` is already declared in module `app` as a function; rename one of them",
+    "related": [
+      {
+        "message": "`origin` is first declared here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 17
+          },
+          "file": "src/b.agl",
+          "start": {
+            "col": 4,
+            "line": 17
+          }
+        }
+      }
+    ],
+    "rule": "duplicate-item",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 27
+      },
+      "file": "src/b.agl",
+      "start": {
+        "col": 12,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0196",
+    "docs": "agl explain E0196",
+    "fixes": [],
+    "message": "`Crate.depth` is already declared in module `app`; rename one of them",
+    "related": [
+      {
+        "message": "`Crate.depth` is first declared here",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 32
+          },
+          "file": "src/b.agl",
+          "start": {
+            "col": 6,
+            "line": 32
+          }
+        }
+      }
+    ],
+    "rule": "duplicate-item",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 38
+      },
+      "file": "src/b.agl",
+      "start": {
+        "col": 6,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "E0196",
+    "docs": "agl explain E0196",
+    "fixes": [],
+    "message": "`Mode` is already declared in module `app` (first declared in src/a.agl); rename one of them",
+    "related": [],
+    "rule": "duplicate-item",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 41
+      },
+      "file": "src/b.agl",
+      "start": {
+        "col": 6,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "E0196",
+    "docs": "agl explain E0196",
+    "fixes": [],
+    "message": "`Handle` is already declared in module `app` as a foreign type (first declared in src/a.agl); rename one of them",
+    "related": [],
+    "rule": "duplicate-item",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 43
+      },
+      "file": "src/b.agl",
+      "start": {
+        "col": 6,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "E0196",
+    "docs": "agl explain E0196",
+    "fixes": [],
+    "message": "`Circle` is already declared in module `app` as a constructor (first declared in src/a.agl); rename one of them",
+    "related": [],
+    "rule": "duplicate-item",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 45
+      },
+      "file": "src/b.agl",
+      "start": {
+        "col": 6,
+        "line": 45
+      }
+    }
+  }
+]

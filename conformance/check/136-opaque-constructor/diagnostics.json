@@ -1,0 +1,102 @@
+[
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`money.Money` cannot be used here: module `app.money` does not export the constructor, because its type is private or `pub opaque`",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 7
+      },
+      "file": "src/cents.agl",
+      "start": {
+        "col": 5,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`time.Duration` cannot be built here: module `std.time` exports the type `Duration` but no constructor for it",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 6
+      },
+      "file": "src/clock.agl",
+      "start": {
+        "col": 3,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`time.Instant` cannot be built here: module `std.time` exports the type `Instant` but no constructor for it",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 7
+      },
+      "file": "src/instant.agl",
+      "start": {
+        "col": 5,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`money.Money` cannot be used here: module `app.money` does not export the constructor, because its type is private or `pub opaque`",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`money.Closed` cannot be used here: module `app.money` does not export the constructor, because its type is private or `pub opaque`",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 14
+      }
+    }
+  }
+]

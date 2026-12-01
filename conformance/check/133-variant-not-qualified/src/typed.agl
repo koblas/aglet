@@ -1,0 +1,9 @@
+module app
+
+import app.quotes
+
+fn priced(p: Priced) -> quotes.Quote {
+  quotes.Pending
+}
+
+fn show<T: Pretty>(item: T) -> Int { 1 }

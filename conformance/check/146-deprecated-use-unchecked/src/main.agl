@@ -1,0 +1,31 @@
+module app
+
+import std.string
+import billing.invoices
+
+fn glue(parts: List<String>; separator: String) -> String
+  deprecated use string.join
+{
+  string.join(parts, separator: separator)
+}
+
+fn to_int(text: String) -> Option<Int>
+  deprecated use Int.parse
+{
+  Int.parse(text)
+}
+
+fn billed() -> Int
+  deprecated use invoices.count
+{
+  invoices.count()
+}
+
+fn uses() -> Int {
+  let joined = glue(["a"], separator: ",")
+  billed() + joined.len()
+}
+
+fn parsed() -> Option<Int> {
+  to_int("3")
+}

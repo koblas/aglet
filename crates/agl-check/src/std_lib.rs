@@ -1,0 +1,308 @@
+//! What the checker knows of the standard library (spec section 13, and
+//! section 11 for `std.task`): the names each module exports. Signatures
+//! are not modelled.
+
+/// One std module's exports. Every export is `pub`.
+pub(crate) struct StdModule {
+    pub(crate) name: &'static str,
+    /// `false` when the spec gives no listing: any member is accepted.
+    pub(crate) closed: bool,
+    pub(crate) values: &'static [&'static str],
+    /// Types, and whether each is `opaque`.
+    pub(crate) types: &'static [(&'static str, bool)],
+    /// Constructors with their field counts: variants, records and
+    /// newtypes of types that are not opaque, so every one is exported.
+    pub(crate) ctors: &'static [(&'static str, usize)],
+}
+
+const fn open(name: &'static str) -> StdModule {
+    StdModule {
+        name,
+        closed: false,
+        values: &[],
+        types: &[],
+        ctors: &[],
+    }
+}
+
+/// The modules of spec section 13. `std.test` is left out: `test` is a
+/// reserved word, so the import cannot be written.
+pub(crate) const MODULES: &[StdModule] = &[
+    StdModule {
+        name: "string",
+        closed: true,
+        values: &["concat", "join", "debug"],
+        types: &[],
+        ctors: &[],
+    },
+    open("list"),
+    open("math"),
+    open("bytes"),
+    StdModule {
+        name: "time",
+        closed: true,
+        values: &[
+            "ns",
+            "us",
+            "ms",
+            "seconds",
+            "minutes",
+            "hours",
+            "parse_rfc3339",
+        ],
+        types: &[("Duration", true), ("Instant", true)],
+        ctors: &[],
+    },
+    StdModule {
+        name: "json",
+        closed: true,
+        values: &["parse", "encode", "decode"],
+        types: &[("Value", false), ("Error", false)],
+        ctors: &[
+            ("Null", 0),
+            ("Boolean", 1),
+            ("Number", 1),
+            ("Text", 1),
+            ("Array", 1),
+            ("Object", 1),
+            ("Error", 2),
+        ],
+    },
+    StdModule {
+        name: "task",
+        closed: true,
+        values: &["channel", "locked", "each"],
+        // `Sender`, `Receiver` and `Locked` are not declared in section 11's
+        // listing but live here (decision EX-7).
+        types: &[
+            ("Closed", false),
+            ("Poisoned", false),
+            ("Sender", true),
+            ("Receiver", true),
+            ("Locked", true),
+        ],
+        ctors: &[("Closed", 0), ("Poisoned", 0)],
+    },
+    StdModule {
+        name: "fs",
+        closed: true,
+        values: &[],
+        types: &[("File", true), ("Error", false), ("Entry", false)],
+        ctors: &[
+            ("NotFound", 1),
+            ("Denied", 1),
+            ("Exists", 1),
+            ("Failed", 1),
+            ("Entry", 4),
+        ],
+    },
+    StdModule {
+        name: "net",
+        closed: true,
+        values: &["serve"],
+        types: &[
+            ("Conn", true),
+            ("Listener", true),
+            ("Port", false),
+            ("Error", false),
+        ],
+        ctors: &[
+            ("Refused", 0),
+            ("Unreachable", 0),
+            ("Reset", 0),
+            ("Denied", 1),
+            ("Failed", 1),
+        ],
+    },
+    StdModule {
+        name: "http",
+        closed: true,
+        values: &["send", "get", "serve", "text", "json"],
+        types: &[
+            ("Method", false),
+            ("Status", false),
+            ("Request", false),
+            ("Response", false),
+            ("Error", false),
+        ],
+        ctors: &[
+            ("Get", 0),
+            ("Post", 0),
+            ("Put", 0),
+            ("Patch", 0),
+            ("Delete", 0),
+            ("Head", 0),
+            ("Options", 0),
+            ("Request", 4),
+            ("Response", 3),
+            ("BadUrl", 1),
+            ("Connect", 1),
+            ("Protocol", 1),
+        ],
+    },
+    StdModule {
+        name: "proc",
+        closed: true,
+        values: &[],
+        types: &[("Output", false), ("Error", false)],
+        ctors: &[("Output", 3), ("NotFound", 1), ("Denied", 1), ("Failed", 1)],
+    },
+    open("service"),
+    open("sql"),
+    StdModule {
+        name: "c",
+        closed: true,
+        values: &[],
+        types: &[
+            ("Int8", false),
+            ("Int16", false),
+            ("Int32", false),
+            ("Int64", false),
+            ("UInt8", false),
+            ("UInt16", false),
+            ("UInt32", false),
+            ("UInt64", false),
+            ("Size", false),
+            ("Str", true),
+        ],
+        // Refinements are built with `.of`, not a constructor.
+        ctors: &[],
+    },
+];
+
+pub(crate) fn module(name: &str) -> Option<&'static StdModule> {
+    MODULES.iter().find(|m| m.name == name)
+}
+
+/// The prelude of spec section 3. Every name here is in scope everywhere
+/// and cannot be redefined.
+pub(crate) const PRELUDE_TYPES: &[&str] = &[
+    "Int",
+    "Int8",
+    "Int16",
+    "Int32",
+    "UInt8",
+    "UInt16",
+    "UInt32",
+    "UInt64",
+    "Float",
+    "Float32",
+    "Bool",
+    "String",
+    "Bytes",
+    "Natural",
+    "Positive",
+    "Byte",
+    "List",
+    "Map",
+    "Set",
+    "Option",
+    "Result",
+    "Ordering",
+    "Never",
+    "Cancelled",
+    "Timed",
+    "Trap",
+    "TrapKind",
+    "Io",
+    "Clock",
+    "Net",
+    "Fs",
+    "Rand",
+    "Env",
+    "Proc",
+    "Console",
+    "Log",
+    "Group",
+    "Task",
+    "Seq",
+    "Data",
+    "Show",
+    "Ord",
+    "Add",
+    "Sub",
+    "Mul",
+];
+
+/// Prelude constructors and their field counts. `TrapKind`'s variants are
+/// not in section 3's list (decision N-24). The record `Trap` is a
+/// constructor; the refinements `Natural`, `Positive` and `Byte` are not.
+pub(crate) const PRELUDE_CTORS: &[(&str, usize)] = &[
+    ("Some", 1),
+    ("None", 0),
+    ("Ok", 1),
+    ("Err", 1),
+    ("Less", 0),
+    ("Equal", 0),
+    ("Greater", 0),
+    ("Cancelled", 0),
+    ("Finished", 1),
+    ("TimedOut", 0),
+    ("Trap", 4),
+];
+
+/// Every name of the prelude list, for E0196.
+pub(crate) fn in_prelude(name: &str) -> bool {
+    PRELUDE_TYPES.contains(&name) || PRELUDE_CTORS.iter().any(|(n, _)| *n == name)
+}
+
+pub(crate) fn prelude_ctor(name: &str) -> Option<usize> {
+    PRELUDE_CTORS
+        .iter()
+        .find(|(n, _)| *n == name)
+        .map(|&(_, k)| k)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    fn unique<'a>(names: impl Iterator<Item = &'a str>) -> bool {
+        let mut seen = HashSet::new();
+        names.into_iter().all(|n| seen.insert(n))
+    }
+
+    #[test]
+    fn module_names_and_members_are_unique() {
+        assert!(unique(MODULES.iter().map(|m| m.name)));
+        for m in MODULES {
+            assert!(unique(m.values.iter().copied()), "{}", m.name);
+            assert!(unique(m.types.iter().map(|t| t.0)), "{}", m.name);
+            assert!(unique(m.ctors.iter().map(|c| c.0)), "{}", m.name);
+        }
+    }
+
+    #[test]
+    fn open_modules_list_nothing() {
+        for m in MODULES.iter().filter(|m| !m.closed) {
+            assert!(
+                m.values.is_empty() && m.types.is_empty() && m.ctors.is_empty(),
+                "{}",
+                m.name
+            );
+        }
+    }
+
+    #[test]
+    fn an_opaque_type_has_no_constructor() {
+        for m in MODULES {
+            for (t, opaque) in m.types {
+                if *opaque {
+                    assert!(m.ctors.iter().all(|(c, _)| c != t), "{}.{t}", m.name);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn prelude_lists_are_disjoint_except_own_variants() {
+        // `Cancelled` is a type and its own variant; `Trap` is a record.
+        for (c, _) in PRELUDE_CTORS {
+            if PRELUDE_TYPES.contains(c) {
+                assert!(matches!(*c, "Cancelled" | "Trap"), "{c}");
+            }
+        }
+        assert!(unique(PRELUDE_TYPES.iter().copied()));
+    }
+}

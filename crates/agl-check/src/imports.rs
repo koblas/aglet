@@ -6,39 +6,36 @@ use crate::Unit;
 use crate::items::ItemTable;
 use crate::manifest::Manifest;
 use crate::modules::Package;
+use crate::std_lib::{self, StdModule};
 use agl_syntax::diag::{Edit, Related};
 use agl_syntax::{Applicability, Diagnostic, Span, SyntaxKind};
 use std::collections::HashMap;
 
-/// The standard library modules of spec section 13. `std.test` is left
-/// out: `test` is a reserved word, so the import cannot be written.
-const STD_MODULES: &[&str] = &[
-    "string", "list", "math", "bytes", "time", "json", "task", "fs", "net", "http", "proc",
-    "service", "sql", "c",
-];
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy)]
 pub(crate) enum Target {
     /// A module of this package, by index.
     Module(usize),
-    Std,
+    Std(&'static StdModule),
     Dependency,
     /// E0198 was reported. The name still binds, so its uses cascade no
     /// further.
     Unknown,
 }
 
-#[derive(Debug)]
 pub(crate) struct Import {
     pub(crate) span: Span,
+    /// The last segment, the name the import binds when it binds.
+    pub(crate) name: String,
     pub(crate) target: Target,
     /// Whether this import binds its last segment. It does not after
     /// E0153 or an E0160 against a module item.
     pub(crate) binds: bool,
     pub(crate) used: bool,
+    /// How many names in the file go through this import.
+    pub(crate) uses: usize,
 }
 
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub(crate) struct FileImports {
     pub(crate) list: Vec<Import>,
     /// The binding imports, by last segment.
@@ -51,6 +48,7 @@ impl FileImports {
         match self.by_name.get(name).and_then(|&i| self.list.get_mut(i)) {
             Some(imp) => {
                 imp.used = true;
+                imp.uses += 1;
                 true
             }
             None => false,
@@ -104,7 +102,9 @@ pub(crate) fn resolve(
             let span = ast.span(decl);
             let target = if first == "std" {
                 match segs.get(1) {
-                    Some(m) if segs.len() == 2 && STD_MODULES.contains(m) => Target::Std,
+                    Some(m) if segs.len() == 2 => {
+                        std_lib::module(m).map_or(Target::Unknown, Target::Std)
+                    }
                     _ => Target::Unknown,
                 }
             } else if first == manifest.name {
@@ -116,7 +116,7 @@ pub(crate) fn resolve(
             } else {
                 Target::Unknown
             };
-            if target == Target::Unknown {
+            if matches!(target, Target::Unknown) {
                 o.push(Diagnostic::error(
                     "E0198",
                     ast.span(path_node),
@@ -172,9 +172,11 @@ pub(crate) fn resolve(
             }
             fi.list.push(Import {
                 span,
+                name: last.to_string(),
                 target,
                 binds,
                 used: false,
+                uses: 0,
             });
         }
         all.push(fi);
@@ -186,9 +188,9 @@ fn unknown_module_message(path: &str, first: &str, package: &str) -> String {
     if first == "std" {
         format!(
             "`{path}` is not a standard library module; they are {}",
-            STD_MODULES
+            std_lib::MODULES
                 .iter()
-                .map(|m| format!("`std.{m}`"))
+                .map(|m| format!("`std.{}`", m.name))
                 .collect::<Vec<_>>()
                 .join(", ")
         )
@@ -205,7 +207,7 @@ fn unknown_module_message(path: &str, first: &str, package: &str) -> String {
 
 /// An edit that deletes the line holding `span`, and the blank line after
 /// it when the line is alone between two blank lines.
-fn delete_line(src: &str, span: Span) -> Edit {
+pub(crate) fn delete_line(src: &str, span: Span) -> Edit {
     let start = src
         .get(..span.start as usize)
         .and_then(|s| s.rfind('\n'))
@@ -240,7 +242,7 @@ pub(crate) fn finish(
             continue;
         };
         for imp in &fi.list {
-            if !imp.binds || imp.target == Target::Unknown {
+            if !imp.binds || matches!(imp.target, Target::Unknown) {
                 continue;
             }
             if !imp.used {

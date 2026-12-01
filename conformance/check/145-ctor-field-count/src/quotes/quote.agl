@@ -1,0 +1,5 @@
+module app.quotes
+
+pub type Quote =
+  | Priced(cents: Int)
+  | Ranged(low: Int, high: Int)

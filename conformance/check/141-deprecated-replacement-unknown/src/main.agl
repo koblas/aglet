@@ -1,0 +1,35 @@
+module app
+
+import std.string
+
+let limit: Int = 3
+
+type Counter = { count: Int }
+
+fn a() -> Int
+  deprecated use nope
+{ 1 }
+
+fn b() -> String
+  deprecated use string.nope
+{ "" }
+
+fn c() -> Int
+  deprecated use Counter.nope
+{ 1 }
+
+fn d() -> Int
+  deprecated use limit
+{ limit }
+
+fn e() -> Int
+  deprecated use ghost.f
+{ 1 }
+
+fn f() -> String {
+  string.concat([])
+}
+
+fn g() -> Int {
+  a() + c() + d() + e()
+}

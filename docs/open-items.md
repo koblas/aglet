@@ -37,6 +37,12 @@ not just choices where it was silent.
 | N-8 | Ruled: an unused `x is T` is E0161 with no fix. DOC-SPEC 7 should say so | [decisions.md](decisions.md) |
 | N-14 | Ruled: an import that names a module item is E0160. DOC-SPEC 7 should say so | [decisions.md](decisions.md) |
 | N-15 | Ruled: E0161's fix on a whole binding is review until types exist. DOC-SPEC 7's "safe fix" should be qualified | [decisions.md](decisions.md) |
+| N-20 | Provisional E0196 (duplicate item, prelude name) and E0197 (private member); E0199 extended to unknown upper-case names and members `m.x`. Needs a ruling | [decisions.md](decisions.md) |
+| N-24 | `TrapKind`'s variants are not in the prelude list, so nothing can name them | [decisions.md](decisions.md) |
+| N-30 | A type-parameter bound cannot name another module's interface (`TypeParam` takes a bare `Upper`) | [decisions.md](decisions.md) |
+| N-31 | `std.c` declares prelude names (`Int8`…`UInt64`) and `Int64`, which §4 says does not exist | [decisions.md](decisions.md) |
+| N-29 | E0170 gives no fix when the use site lacks the replacement's import or the replacement is unchecked; DOC-SPEC 5 and 16 promise every caller a safe fix | [decisions.md](decisions.md) |
+| N-32 | A deprecated method cannot have an inline test, so DOC-SPEC 5's exemption does not reach methods | [decisions.md](decisions.md) |
 
 ## Deferred work (owner: slice)
 
@@ -48,21 +54,21 @@ not just choices where it was silent.
 | EXO-1 | `tests/examples.rs` duplicates helpers with `tests/spec_examples.rs` | When a third corpus arrives | [examples README](../conformance/examples/README.md) |
 | EXO-2 | Nothing pins the 50-example count or rejects duplicate manifest keys | If the count becomes a contract | [examples README](../conformance/examples/README.md) |
 | EXO-3 | Two string literals in `049-rbe-hashmap.agl` exceed 100 columns | Could become `"""` blocks | [examples README](../conformance/examples/README.md) |
-| CHK-2 | Guard and deprecation rules. E0161 on an unused error name is done (slice 006). Left: E0170, E0171 and the `deprecated use` path (slice 007); E0111 for a refutable inner pattern and the `guard let` fix on E0109 (slice 008); E0112, else falls through (flow checks); the `deprecated` line in `api.agli` (`agl api`) | Slices 007, 008, flow, api | [005-guard-deprecated-unit.md](design/005-guard-deprecated-unit.md) |
+| CHK-2 | Guard and deprecation rules. Done: E0161 on an unused error name (slice 006); E0170 on functions and associated paths, E0171, the `deprecated use` path (slice 007). Left: E0170 on method-call syntax and interface calls, and E0171's comparison on slice 008's type identity (N-27, N-29); E0111 for a refutable inner pattern and the `guard let` fix on E0109 (slice 008); E0112, else falls through (flow checks); the `deprecated` line in `api.agli` (`agl api`) | Slices 008, flow, api | [005-guard-deprecated-unit.md](design/005-guard-deprecated-unit.md), [007-items-and-visibility.md](design/007-items-and-visibility.md) |
 | FMT-1 | A comment kept from a dropped `-> ()` can land at column 0 between the header and the body (`fmt/144`); layout only, idempotent, nothing lost | Next formatter slice | [005-guard-deprecated-unit.md](design/005-guard-deprecated-unit.md) |
 | CHK-1 | String and literal rules. E0163 is done (slice 006). Left: E0201 (literal out of range), E0910 (SQL must be a plain literal), and no add-`f` fix on E0163 for a SQL argument (N-19) | Slice 008 | [004-string-literals.md](design/004-string-literals.md) |
 | P-9 | Constructor sub-pattern arity against the declaration | Slice 008 | [decisions.md](decisions.md) |
-| N-18 | E0161 gets no fix on `V(x)` when `V` is outside the package | Slice 007 | [006-names-and-modules.md](design/006-names-and-modules.md) |
+| VIS-1 | Visibility left after slice 007: `pub` on `impl` members beyond E0171, fields through `pub opaque`, members of `Type.member`, a private type in a `pub` signature, an opaque sum's name used as a value (`m.State`), calls on refinements (`Positive(3)`), a type parameter named like a type | Slices 008, 009 | [007-items-and-visibility.md](design/007-items-and-visibility.md) |
 | EXO-4 | `provisional` expected output rests on EX-2 and EX-5 | When those are ruled | [examples README](../conformance/examples/README.md) |
 
 ## Checker slices still to build (DOC-SPEC 15 step 2 onward)
 
-Slice 006 (modules, imports and local names) is built. The rest, in order:
+Slices 006 (modules, imports and local names) and 007 (items and visibility) are built. The
+rest, in order:
 
 | Slice | Covers | Picks up |
 | --- | --- | --- |
-| 007 Items and visibility | Upper-case names (types, variants, interfaces) resolve; members of an imported module exist and are `pub`; a variant from another module is named through it; duplicate items; redefining a prelude name; std module contents; the `deprecated use` path, E0170, E0171 | CHK-2 (part), N-18 |
-| 008 Types without generics (DOC-SPEC 4–7) | E0200, E0201, E0210, E0109 with the `guard let` fix, E0111's inner pattern, constructor arity, E0310, E0311, E0320, E0330, E0331, E0400, E0910, method-based E0028 and E0040, a safe E0161 fix on whole bindings | CHK-1, CHK-2 (part), P-9, L-19, N-15 |
-| 009 Generics and interfaces | E0220, E0230, E0231, E0240, E0250, E0350, E0351 | — |
+| 008 Types without generics (DOC-SPEC 4–7) | E0200, E0201, E0210, E0109 with the `guard let` fix, E0111's inner pattern, constructor arity, E0310, E0311, E0320, E0330, E0331, E0400, E0910, method-based E0028 and E0040, a safe E0161 fix on whole bindings, E0170 on method calls | CHK-1, CHK-2 (part), P-9, L-19, N-15, VIS-1 (part) |
+| 009 Generics and interfaces | E0220, E0230, E0231, E0240, E0250, E0350, E0351 | VIS-1 (type parameters) |
 | Flow checks (step 4) | E0107, E0108, E0110, E0112, E0410–E0441, E0500, E0501 | CHK-2 (part) |
 | `agl api` (step 8) | `api.agli`, including the `deprecated` line | CHK-2 (part) |

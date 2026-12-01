@@ -1,0 +1,122 @@
+[
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`quotes.helper` is private to module `app.quotes`; mark the function `pub` there to use it here",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`quotes.limit` is private to module `app.quotes`; mark the constant `pub` there to use it here",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`quotes.Secret` is private to module `app.quotes`; mark the type `pub` there to use it here",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`quotes.Hidden` cannot be used here: module `app.quotes` does not export the constructor, because its type is private or `pub opaque`",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`quotes.Ranked` is private to module `app.quotes`; mark the interface `pub` there to use it here",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`quotes.Conn` is private to module `app.quotes`; mark the foreign type `pub` there to use it here",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 21
+      }
+    }
+  }
+]

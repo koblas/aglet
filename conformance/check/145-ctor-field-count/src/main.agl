@@ -1,0 +1,18 @@
+module app
+
+import std.json
+import app.quotes
+
+fn a(q: quotes.Quote) -> Int {
+  match q {
+    quotes.Priced(c) => 1,
+    quotes.Ranged(low, high) => low,
+  }
+}
+
+fn b(v: json.Value) -> Int {
+  match v {
+    json.Number(x) => 1,
+    _ => 0,
+  }
+}

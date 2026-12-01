@@ -1,0 +1,20 @@
+module app
+
+import app.quotes
+
+fn cents(q: quotes.Quote) -> Int {
+  match q {
+    Priced(c) => c,
+    Pending => 0,
+  }
+}
+
+fn make() -> quotes.Quote {
+  Priced(3)
+}
+
+fn level() -> Int {
+  match Empty {
+    _ => 0,
+  }
+}

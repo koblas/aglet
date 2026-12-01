@@ -1,0 +1,49 @@
+module app
+
+fn total() -> Int { 2 }
+
+interface Shape {
+  fn area(self) -> Int
+}
+
+fn limit() -> Int {
+  total()
+}
+
+type Point = { x: Int }
+
+type Point = { y: Int }
+
+fn origin() -> Point {
+  Point(x: 0)
+}
+
+type Mark = | Point
+
+interface Dot {
+  fn x(self) -> Int
+}
+
+foreign fn origin() -> Int = "origin"
+
+type Crate = { depth: Int }
+
+impl Crate {
+  fn depth(self) -> Int {
+    self.depth
+  }
+}
+
+impl Crate {
+  fn depth(self) -> Int { 0 }
+}
+
+type Mode = | Slow
+
+type Handle = | Open
+
+type Circle = { r: Int }
+
+fn mode() -> Mode { Slow }
+
+fn area(c: Circle) -> Int { 0 }

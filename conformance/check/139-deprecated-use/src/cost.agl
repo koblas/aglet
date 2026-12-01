@@ -1,0 +1,8 @@
+module app
+
+import app.old
+import app.rates
+
+fn cost() -> Int {
+  old.rate("a")
+}

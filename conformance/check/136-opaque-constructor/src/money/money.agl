@@ -1,0 +1,13 @@
+module app.money
+
+pub opaque type Money = { cents: Int }
+
+pub opaque type State = | Open | Closed
+
+impl Money {
+  pub fn usd(cents: Int) -> Money {
+    Money(cents: cents)
+  }
+}
+
+pub fn open() -> State { Open }

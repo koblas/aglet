@@ -1,0 +1,158 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "quotes.",
+            "span": {
+              "end": {
+                "col": 5,
+                "line": 7
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 7
+              }
+            }
+          },
+          {
+            "replace": "quotes.",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 13
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 13
+              }
+            }
+          }
+        ],
+        "title": "write `quotes.Priced`"
+      }
+    ],
+    "message": "unknown name `Priced`: a name from another module is written through it, as `quotes.Priced`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "quotes.",
+            "span": {
+              "end": {
+                "col": 5,
+                "line": 8
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 8
+              }
+            }
+          }
+        ],
+        "title": "write `quotes.Pending`"
+      }
+    ],
+    "message": "unknown name `Pending`: a name from another module is written through it, as `quotes.Pending`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `Empty`: it is declared in module `app.stock`; import that module and write `stock.Empty`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `Priced`: module `app.quotes` exports `Priced` as a constructor, but a type is needed here",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 5
+      },
+      "file": "src/typed.agl",
+      "start": {
+        "col": 14,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `Pretty`: a bound names an interface of this module or the prelude; `Pretty` of module `app.quotes` cannot be written as a bound",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 9
+      },
+      "file": "src/typed.agl",
+      "start": {
+        "col": 12,
+        "line": 9
+      }
+    }
+  }
+]

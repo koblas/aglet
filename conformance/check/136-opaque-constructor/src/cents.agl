@@ -1,0 +1,9 @@
+module app
+
+import app.money
+
+fn cents(m: money.Money) -> Int {
+  match m {
+    money.Money(c) => c,
+  }
+}

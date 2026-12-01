@@ -1,6 +1,6 @@
 module app
 
-import std.string
+import std.json
 
 fn sum(xs: List<Int>) -> Int {
   guard let Some(x) = xs.first() else {
@@ -30,15 +30,15 @@ fn sum(xs: List<Int>) -> Int {
   }
 }
 
-fn parse(s: String) -> Result<Int, string.ParseError> {
-  guard let Ok(n) = string.to_int(s) else problem {
+fn parse(s: String) -> Result<Int, json.Error> {
+  guard let Ok(n) = json.decode(s) else problem {
     return Err(problem)
   }
   Ok(n)
 }
 
-fn parse_twice(s: String) -> Result<Int, string.ParseError> {
-  guard let Ok(n) = string.to_int(s) else problem {
+fn parse_twice(s: String) -> Result<Int, json.Error> {
+  guard let Ok(n) = json.decode(s) else problem {
     return Err(problem)
   }
   Ok(n + n)

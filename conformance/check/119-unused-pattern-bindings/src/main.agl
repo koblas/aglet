@@ -1,6 +1,6 @@
 module app
 
-import std.json
+import billing.ledger
 
 type Shape =
   | Circle(r: Int)
@@ -24,16 +24,16 @@ fn pairs(p: (Int, Int), xs: List<Int>, ps: List<(Int, Int)>) -> Int {
     n
 }
 
-fn kind(v: json.Value) -> Int {
+fn kind(v: ledger.Value) -> Int {
   match v {
-    json.Number(x) => 1,
+    ledger.Number(x) => 1,
     _ => 0,
   }
 }
 
-fn first(v: json.Value) -> Int {
+fn first(v: ledger.Value) -> Int {
   match v {
-    json.Pair(k, ..) => 1,
+    ledger.Pair(k, ..) => 1,
     _ => 0,
   }
 }

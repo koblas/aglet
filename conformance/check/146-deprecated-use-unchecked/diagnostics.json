@@ -1,0 +1,62 @@
+[
+  {
+    "code": "E0170",
+    "docs": "agl explain E0170",
+    "fixes": [],
+    "message": "`glue` is deprecated: use `string.join`",
+    "related": [],
+    "rule": "deprecated-use",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0170",
+    "docs": "agl explain E0170",
+    "fixes": [],
+    "message": "`billed` is deprecated: use `invoices.count`",
+    "related": [],
+    "rule": "deprecated-use",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "E0170",
+    "docs": "agl explain E0170",
+    "fixes": [],
+    "message": "`to_int` is deprecated: use `Int.parse`",
+    "related": [],
+    "rule": "deprecated-use",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 30
+      }
+    }
+  }
+]
