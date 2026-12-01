@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected an interface, found `>`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 19,
+        "line": 3
+      }
+    }
+  }
+]

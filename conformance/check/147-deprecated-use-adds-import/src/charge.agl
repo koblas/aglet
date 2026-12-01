@@ -1,0 +1,7 @@
+module app
+
+import app.legacy.rates
+
+fn charged() -> Int {
+  rates.charge("c")
+}

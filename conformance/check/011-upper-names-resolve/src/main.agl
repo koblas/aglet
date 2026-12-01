@@ -59,3 +59,14 @@ fn wait(t: Timed<Int>) -> Result<Int, Cancelled> {
     TimedOut => Err(Cancelled),
   }
 }
+
+fn trap_rank(trap: TrapKind) -> Int {
+  match trap {
+    Assertion => 1,
+    Contract => 2,
+    Todo => 3,
+    OutOfMemory => 4,
+    StackOverflow => 5,
+    Overflow => 6,
+  }
+}

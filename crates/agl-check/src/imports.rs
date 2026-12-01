@@ -26,6 +26,8 @@ pub(crate) struct Import {
     pub(crate) span: Span,
     /// The last segment, the name the import binds when it binds.
     pub(crate) name: String,
+    /// The whole path, as `app.quotes`.
+    pub(crate) path: String,
     pub(crate) target: Target,
     /// Whether this import binds its last segment. It does not after
     /// E0153 or an E0160 against a module item.
@@ -116,15 +118,32 @@ pub(crate) fn resolve(
             } else {
                 Target::Unknown
             };
-            if matches!(target, Target::Unknown) {
+            // An import names a module; one that names a module's item is
+            // E0160 and binds nothing (spec section 7).
+            let item_of = matches!(target, Target::Unknown)
+                .then(|| names_item(manifest, pkg, tables, &segs))
+                .flatten();
+            if let Some(parent) = &item_of {
+                let seg = parent.rsplit('.').next().unwrap_or_default();
+                o.push(Diagnostic::error(
+                    "E0160",
+                    ast.span(path_node),
+                    format!(
+                        "`{path}` names the item `{last}` of module `{parent}`, not a module; \
+                         import `{parent}` and write `{seg}.{last}`"
+                    ),
+                ));
+            } else if matches!(target, Target::Unknown) {
                 o.push(Diagnostic::error(
                     "E0198",
                     ast.span(path_node),
                     unknown_module_message(&path, first, &manifest.name),
                 ));
             }
-            let mut binds = true;
-            if let Some(&earlier) = fi.by_name.get(last) {
+            let mut binds = item_of.is_none();
+            if !binds {
+                // E0160 above: the import binds nothing.
+            } else if let Some(&earlier) = fi.by_name.get(last) {
                 binds = false;
                 let mut d = Diagnostic::error(
                     "E0153",
@@ -173,6 +192,7 @@ pub(crate) fn resolve(
             fi.list.push(Import {
                 span,
                 name: last.to_string(),
+                path: path.clone(),
                 target,
                 binds,
                 used: false,
@@ -182,6 +202,33 @@ pub(crate) fn resolve(
         all.push(fi);
     }
     all
+}
+
+/// The module whose lower-case item an import path names, as `app.pricing`
+/// for `import app.pricing.lookup`.
+fn names_item(
+    manifest: &Manifest,
+    pkg: &Package,
+    tables: &[ItemTable],
+    segs: &[&str],
+) -> Option<String> {
+    let (&last, parent) = segs.split_last()?;
+    let parent_path = parent.join(".");
+    match parent.first() {
+        Some(&"std") if parent.len() == 2 => {
+            let sm = std_lib::module(parent.get(1)?)?;
+            (sm.closed && sm.values.contains(&last)).then_some(parent_path)
+        }
+        Some(&first) if first == manifest.name => {
+            let &m = pkg.by_path.get(&parent_path)?;
+            tables
+                .get(m)?
+                .lower
+                .contains_key(last)
+                .then_some(parent_path)
+        }
+        _ => None,
+    }
 }
 
 fn unknown_module_message(path: &str, first: &str, package: &str) -> String {

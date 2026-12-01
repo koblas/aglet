@@ -71,3 +71,5 @@ fn size(n: c.Size) -> Int {
 fn billed() -> invoices.Invoice {
   invoices.Anything(invoices.count())
 }
+
+fn totals<T: quotes.Totaled + Ord>(items: List<T>) -> Int { 0 }

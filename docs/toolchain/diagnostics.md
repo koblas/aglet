@@ -71,12 +71,16 @@ imports, items, visibility, deprecation and local names:
 | E0152 | A variant name used twice in one module |
 | E0153 | Two imports in one file with the same last segment |
 | E0154 | An import cycle between the package's modules |
-| E0160 | A binding reuses a visible name: a local, parameter, module item or imported module |
+| E0160 | A binding reuses a visible name: a local, parameter, module item or imported module; or an import names an item, not a module |
 | E0161 | An unused binding. The fix writes `_` |
 | E0162 | An unused import. The safe fix removes it |
 | E0163 | `{name}` in a plain literal where `name` is a binding: a missing `f` |
-| E0170 | A use of a deprecated function. The safe fix renames it to the replacement its `deprecated use` clause names |
+| E0170 | A use of a deprecated function. The safe fix renames it to the replacement its `deprecated use` clause names, importing that module when the file does not yet |
 | E0171 | A `deprecated use` replacement that does not exist, is not visible where the deprecated function is, has another signature, or is itself deprecated |
+| E0196 | An item declared twice in one module, or named after a prelude name |
+| E0197 | A member of another module that is not `pub`, or the constructor of a `pub opaque` type |
+| E0198 | Import of a module that does not exist |
+| E0199 | Unknown name, or a member `m.x` that module `m` does not have |
 
 A name from another module is written through that module: `quotes.Priced`,
 not `Priced`. When one import of the file has the name, E0199 carries a safe
@@ -106,10 +110,6 @@ The ones today:
 | E0018 | Unexpected characters, a byte order mark, or single quotes |
 | E0019 | Malformed number |
 | E0049 | Block comment |
-| E0196 | An item declared twice in one module, or named after a prelude name |
-| E0197 | A member of another module that is not `pub`, or the constructor of a `pub opaque` type |
-| E0198 | Import of a module that does not exist |
-| E0199 | Unknown name, or a member `m.x` that module `m` does not have |
 | E0999 | `agl.toml` has no valid `[package] name` |
 
 ## One diagnostic per root cause

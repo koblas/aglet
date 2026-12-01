@@ -85,3 +85,9 @@ fn run(pair: (Int, String), step: fn(Int) -> Int; seen: Late | Missing) -> Int
 {
   apply(pair, step, seen: seen)
 }
+
+fn top<T: pricing.Scored>(items: List<T>) -> Option<T>
+  deprecated use pricing.best
+{
+  pricing.best(items)
+}

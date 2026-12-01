@@ -98,5 +98,25 @@
         "line": 15
       }
     }
+  },
+  {
+    "code": "E0196",
+    "docs": "agl explain E0196",
+    "fixes": [],
+    "message": "`Overflow` is a prelude name, which cannot be redefined; choose another name",
+    "related": [],
+    "rule": "duplicate-item",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 24
+      }
+    }
   }
 ]

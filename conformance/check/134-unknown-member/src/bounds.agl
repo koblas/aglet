@@ -1,0 +1,5 @@
+module app
+
+import app.quotes
+
+fn ranked<T: quotes.Nope>(item: T) -> Int { 1 }

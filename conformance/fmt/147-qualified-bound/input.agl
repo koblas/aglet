@@ -1,0 +1,3 @@
+module app
+
+fn show<T:pretty . Pretty+Ord>(item: T) -> Int { 1 }

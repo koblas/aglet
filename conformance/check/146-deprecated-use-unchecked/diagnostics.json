@@ -2,7 +2,28 @@
   {
     "code": "E0170",
     "docs": "agl explain E0170",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "string.join",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 25
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 25
+              }
+            }
+          }
+        ],
+        "title": "rename the call to `string.join`"
+      }
+    ],
     "message": "`glue` is deprecated: use `string.join`",
     "related": [],
     "rule": "deprecated-use",
@@ -22,7 +43,28 @@
   {
     "code": "E0170",
     "docs": "agl explain E0170",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "invoices.count",
+            "span": {
+              "end": {
+                "col": 9,
+                "line": 26
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 26
+              }
+            }
+          }
+        ],
+        "title": "rename the call to `invoices.count`"
+      }
+    ],
     "message": "`billed` is deprecated: use `invoices.count`",
     "related": [],
     "rule": "deprecated-use",
@@ -42,7 +84,28 @@
   {
     "code": "E0170",
     "docs": "agl explain E0170",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Int.parse",
+            "span": {
+              "end": {
+                "col": 9,
+                "line": 30
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 30
+              }
+            }
+          }
+        ],
+        "title": "rename the call to `Int.parse`"
+      }
+    ],
     "message": "`to_int` is deprecated: use `Int.parse`",
     "related": [],
     "rule": "deprecated-use",

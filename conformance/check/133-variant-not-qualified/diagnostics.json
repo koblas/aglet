@@ -138,8 +138,29 @@
   {
     "code": "E0199",
     "docs": "agl explain E0199",
-    "fixes": [],
-    "message": "unknown name `Pretty`: a bound names an interface of this module or the prelude; `Pretty` of module `app.quotes` cannot be written as a bound",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "quotes.",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 9
+              },
+              "file": "src/typed.agl",
+              "start": {
+                "col": 12,
+                "line": 9
+              }
+            }
+          }
+        ],
+        "title": "write `quotes.Pretty`"
+      }
+    ],
+    "message": "unknown name `Pretty`: a name from another module is written through it, as `quotes.Pretty`",
     "related": [],
     "rule": "unknown-name",
     "severity": "error",

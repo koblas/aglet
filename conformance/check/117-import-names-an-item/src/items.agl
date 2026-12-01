@@ -1,0 +1,6 @@
+module app
+
+import std.string.join
+import app.pricing.lookup
+
+fn total() -> Int { 2 }

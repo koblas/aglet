@@ -118,25 +118,5 @@
         "line": 23
       }
     }
-  },
-  {
-    "code": "E0199",
-    "docs": "agl explain E0199",
-    "fixes": [],
-    "message": "unknown name `Overflow`: not a type, variant or interface of this module, a type parameter, or a prelude name",
-    "related": [],
-    "rule": "unknown-name",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 33,
-        "line": 26
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 25,
-        "line": 26
-      }
-    }
   }
 ]

@@ -13,4 +13,4 @@ pub opaque type Account = {
   balance: Money,
 }
 
-resource type Handle = { fd: c.Int32 }
+resource type Handle = { fd: Int32 }

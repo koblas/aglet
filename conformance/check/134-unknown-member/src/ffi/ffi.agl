@@ -1,0 +1,7 @@
+module app.ffi
+
+import std.c
+
+fn wide(n: c.Int64) -> Int { 1 }
+
+fn narrow(n: c.Int8) -> Int { 1 }

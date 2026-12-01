@@ -79,7 +79,7 @@
     "lower now",
     ["ParamList", "punct (", "punct )"],
     "punct ->",
-    ["PathType", "lower c", "punct .", "upper Int64"],
+    ["PathType", "upper Int"],
     "punct =",
     ["StringLit", "string_start \"", "string_part agl_now", "string_end \""]
   ],

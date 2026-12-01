@@ -26,23 +26,10 @@ not just choices where it was silent.
 | EX-6 | `task.each` takes an impure body, against the purity rule | [decisions.md](decisions.md) |
 | EX-7 | `Sender`, `Receiver`, `Locked` missing from the prelude | [decisions.md](decisions.md) |
 | EX-8 | Sum types: no discriminants, variant listing, derived `Ord` or `Show` | [decisions.md](decisions.md) |
-| F-1 | Blank lines: §14 is silent; ruled gofumpt style (keep one, collapse runs), to be written into §14 | [decisions.md](decisions.md) |
-| F-20 | Trailing lambda: amend §14's "otherwise one element per line" to match the ruling | [decisions.md](decisions.md) |
 | F-6 | Sums with fields always break: §4 `Quote`, §11 `Timed` and §13 net/http/process `Error` are written flat in the spec text | [decisions.md](decisions.md) |
 | F-22, F-23 | Statement `if` and match-arm blocks always break: spec examples 005 and 006 must change | [decisions.md](decisions.md) |
 | EX-2, EX-5 | Example output guesses Float `Show`, `string.debug`, JSON layout, split/replace, and a simulated `main` | [decisions.md](decisions.md) |
 | L-25 | E0003 "letter after a number" literally rejects `0xFF` and `1.0e9`; read as excluding a number's own letters | [decisions.md](decisions.md) |
-| F-26 | Ruled: a `guard` block always breaks. DOC-SPEC 7's one-line example (spec example `010`) should be updated to match | [decisions.md](decisions.md) |
-| N-2 | Ruled: E0199 for an unknown name, E0198 for an unknown module. DOC-SPEC 14 should assign both | [decisions.md](decisions.md) |
-| N-8 | Ruled: an unused `x is T` is E0161 with no fix. DOC-SPEC 7 should say so | [decisions.md](decisions.md) |
-| N-14 | Ruled: an import that names a module item is E0160. DOC-SPEC 7 should say so | [decisions.md](decisions.md) |
-| N-15 | Ruled: E0161's fix on a whole binding is review until types exist. DOC-SPEC 7's "safe fix" should be qualified | [decisions.md](decisions.md) |
-| N-20 | Provisional E0196 (duplicate item, prelude name) and E0197 (private member); E0199 extended to unknown upper-case names and members `m.x`. Needs a ruling | [decisions.md](decisions.md) |
-| N-24 | `TrapKind`'s variants are not in the prelude list, so nothing can name them | [decisions.md](decisions.md) |
-| N-30 | A type-parameter bound cannot name another module's interface (`TypeParam` takes a bare `Upper`) | [decisions.md](decisions.md) |
-| N-31 | `std.c` declares prelude names (`Int8`…`UInt64`) and `Int64`, which §4 says does not exist | [decisions.md](decisions.md) |
-| N-29 | E0170 gives no fix when the use site lacks the replacement's import or the replacement is unchecked; DOC-SPEC 5 and 16 promise every caller a safe fix | [decisions.md](decisions.md) |
-| N-32 | A deprecated method cannot have an inline test, so DOC-SPEC 5's exemption does not reach methods | [decisions.md](decisions.md) |
 
 ## Deferred work (owner: slice)
 

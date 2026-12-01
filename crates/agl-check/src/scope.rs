@@ -13,7 +13,8 @@ use crate::items::{Item, ItemKind, ItemTable};
 use crate::modules::Package;
 use crate::std_lib;
 use crate::syntax::Ast;
-use agl_syntax::diag::{Edit, Related};
+use agl_syntax::diag::{self, Edit, Related};
+use agl_syntax::fmt::import_key;
 use agl_syntax::{
     Applicability, Diagnostic, Keyword, Span, StrForm, SyntaxKind, TokenKind, WalkEvent,
 };
@@ -119,9 +120,26 @@ enum Want {
     CtorOrType,
     /// A type, else a constructor: the base of a path, as `m.T` in `m.T.f`.
     TypeOrCtor,
-    /// A type-parameter bound: a type, but one that cannot be qualified
-    /// (decision N-30), so no fix can add a module.
-    Bound,
+}
+
+/// How a file reaches a replacement.
+#[derive(Clone)]
+enum Via {
+    /// By its bare name: the same module, or a prelude type.
+    Here,
+    /// Through an import of the file, by its bound name.
+    Import(String),
+    /// Through a new import: its path and the name it binds.
+    Add(String, String),
+}
+
+/// An E0170 whose fix is settled after the walk.
+struct Rename {
+    at: usize,
+    edit: Edit,
+    what: &'static str,
+    qualifier: Option<String>,
+    via: Via,
 }
 
 /// The package-wide context of one file's walk.
@@ -159,9 +177,8 @@ struct Walk<'a, 'b> {
     unknown_upper: Vec<(String, Vec<(Span, Want)>)>,
     /// Index into `unknown_upper` by name.
     unknown_upper_at: HashMap<String, usize>,
-    /// E0170 diagnostics with a rename fix, by index in `out`, and the
-    /// import their path starts with.
-    renamed: Vec<(usize, String)>,
+    /// E0170 diagnostics whose fix is settled after the walk.
+    renamed: Vec<Rename>,
 }
 
 /// Runs the scope walk over one file.
@@ -352,20 +369,17 @@ impl Walk<'_, '_> {
                 }
             }
             SyntaxKind::TypeParam => {
-                // The first name is the parameter; the rest are its bounds.
-                let bounds: Vec<u32> = self
-                    .ast
-                    .tokens(n)
-                    .filter(|&t| {
-                        self.ast
-                            .token(t)
-                            .is_some_and(|k| k.kind == TokenKind::Upper)
-                    })
-                    .skip(1)
-                    .collect();
-                for t in bounds {
-                    if !self.type_known(self.ast.text(t)) {
-                        self.unknown_upper(t, Want::Bound);
+                for (q, t) in self.ast.bounds(n) {
+                    match q {
+                        Some(q) => {
+                            if self.use_qualifier(q) {
+                                self.member(q, t, Want::Type);
+                            }
+                        }
+                        None if !self.type_known(self.ast.text(t)) => {
+                            self.unknown_upper(t, Want::Type);
+                        }
+                        None => {}
                     }
                 }
             }
@@ -762,7 +776,6 @@ impl Walk<'_, '_> {
             Want::Type => "type",
             Want::Ctor => "constructor",
             Want::CtorOrType | Want::TypeOrCtor => "constructor or type",
-            Want::Bound => "interface",
         };
         let problem = match target {
             Target::Module(m) => {
@@ -772,7 +785,7 @@ impl Walk<'_, '_> {
                 };
                 let found: Option<&Item> = match want {
                     Want::Value => table.lower.get(name),
-                    Want::Type | Want::Bound => table.types.get(name),
+                    Want::Type => table.types.get(name),
                     Want::Ctor => table.ctors.get(name),
                     Want::CtorOrType => table.ctors.get(name).or_else(|| table.types.get(name)),
                     Want::TypeOrCtor => table.types.get(name).or_else(|| table.ctors.get(name)),
@@ -809,7 +822,7 @@ impl Walk<'_, '_> {
                 let opaque = ty.is_some_and(|&(_, o)| o);
                 let found = match want {
                     Want::Value => value,
-                    Want::Type | Want::Bound => ty.is_some(),
+                    Want::Type => ty.is_some(),
                     Want::Ctor => ctor,
                     Want::CtorOrType | Want::TypeOrCtor => ctor || ty.is_some(),
                 };
@@ -894,7 +907,6 @@ impl Walk<'_, '_> {
                     _ => (false, false),
                 };
                 let exports = uses.iter().all(|&(_, want)| match want {
-                    Want::Bound => false,
                     Want::Type => ty,
                     Want::Ctor => ctor,
                     _ => ctor || ty,
@@ -937,20 +949,8 @@ impl Walk<'_, '_> {
                     || t.types.get(&name).is_some_and(|c| c.public);
                 has.then(|| self.pkg.modules.get(m).map(|md| md.path.as_str()))?
             });
-            if let Some(path) = imported_other
-                && uses.iter().any(|&(_, w)| w == Want::Bound)
-            {
-                let message = format!(
-                    "unknown name `{name}`: a bound names an interface of this module or the \
-                     prelude; `{name}` of module `{path}` cannot be written as a bound"
-                );
-                self.out.push(Diagnostic::error("E0199", first, message));
-                continue;
-            }
             if let Some(path) = imported_other {
-                let wants_type = uses
-                    .iter()
-                    .any(|&(_, w)| matches!(w, Want::Type | Want::Bound));
+                let wants_type = uses.iter().any(|&(_, w)| w == Want::Type);
                 let (has, needs) = if wants_type {
                     ("a constructor", "a type")
                 } else {
@@ -989,7 +989,8 @@ impl Walk<'_, '_> {
     }
 
     /// E0170 when `key` is a deprecated function whose clause is usable.
-    /// `node` is the use: a `NameExpr` or a `FieldExpr` path.
+    /// `node` is the use: a `NameExpr` or a `FieldExpr` path. Its fix is
+    /// put together after the walk, in `settle_renames`.
     fn deprecated_use(&mut self, key: &FnKey, node: u32, span: Span) {
         let Some(Some(repl)) = self.deps.map.get(key) else {
             return;
@@ -1001,54 +1002,66 @@ impl Walk<'_, '_> {
             return;
         }
         let written = self.ast.src.get(span.range()).unwrap_or_default();
-        let (message, fix) = match &repl.home {
-            Home::Unchecked(path) => (format!("`{written}` is deprecated: use `{path}`"), None),
-            Home::Module(m) => match self.render(*m, repl) {
-                Some((r, via)) => {
-                    if let Some(seg) = &via {
-                        // The fix makes this import used.
-                        self.imports.use_name(seg);
-                    }
-                    (format!("`{written}` is deprecated: use `{r}`"), Some(r))
-                }
-                None => {
-                    let module = self
-                        .pkg
-                        .modules
-                        .get(*m)
-                        .map(|m| m.path.clone())
-                        .unwrap_or_default();
-                    let last = module.rsplit('.').next().unwrap_or_default();
-                    (
-                        format!(
-                            "`{written}` is deprecated: use `{last}.{}`, after importing \
-                             `{module}` in this file",
-                            tail(repl)
-                        ),
-                        None,
-                    )
-                }
-            },
+        let via = self.via(&repl.home);
+        let text = match &via {
+            Via::Here => tail(repl),
+            Via::Import(seg) | Via::Add(_, seg) => format!("{seg}.{}", tail(repl)),
         };
-        let mut d = Diagnostic::error("E0170", span, message);
-        if let Some(r) = fix {
-            let is_call = self.parent().is_some_and(|p| {
-                self.ast.kind(p) == Some(SyntaxKind::CallExpr)
-                    && self.ast.nodes(p).next() == Some(node)
-            });
-            let what = if is_call { "call" } else { "use" };
-            d = d.with_fix(
-                format!("rename the {what} to `{r}`"),
-                Applicability::Safe,
-                vec![Edit { span, replace: r }],
-            );
-            // The qualifier's import may lose its only use; settled after
-            // the walk.
-            if let Some(q) = self.qualifier_of(node) {
-                self.renamed.push((self.out.len(), q));
+        if let Via::Import(seg) = &via {
+            // The fix makes this import used.
+            self.imports.use_name(seg);
+        }
+        let is_call = self.parent().is_some_and(|p| {
+            self.ast.kind(p) == Some(SyntaxKind::CallExpr) && self.ast.nodes(p).next() == Some(node)
+        });
+        self.renamed.push(Rename {
+            at: self.out.len(),
+            edit: Edit {
+                span,
+                replace: text.clone(),
+            },
+            what: if is_call { "call" } else { "use" },
+            qualifier: self.qualifier_of(node),
+            via,
+        });
+        self.out.push(Diagnostic::error(
+            "E0170",
+            span,
+            format!("`{written}` is deprecated: use `{text}`"),
+        ));
+    }
+
+    /// How this file reaches a replacement's home.
+    fn via(&self, home: &Home) -> Via {
+        let path = match home {
+            Home::Prelude => return Via::Here,
+            Home::Module(m) if *m == self.module => return Via::Here,
+            Home::Module(m) => self
+                .pkg
+                .modules
+                .get(*m)
+                .map(|md| md.path.clone())
+                .unwrap_or_default(),
+            Home::Std(name) => format!("std.{name}"),
+            Home::Dependency(path) => path.clone(),
+        };
+        // In source order, so the choice never depends on hashing.
+        let found = self.imports.list.iter().find(|imp| {
+            imp.binds
+                && match (home, imp.target) {
+                    (Home::Module(m), Target::Module(t)) => *m == t,
+                    (Home::Std(a), Target::Std(sm)) => *a == sm.name,
+                    (Home::Dependency(p), Target::Dependency) => *p == imp.path,
+                    _ => false,
+                }
+        });
+        match found {
+            Some(imp) => Via::Import(imp.name.clone()),
+            None => {
+                let seg = path.rsplit('.').next().unwrap_or_default().to_string();
+                Via::Add(path, seg)
             }
         }
-        self.out.push(d);
     }
 
     /// The import named by the first segment of a `FieldExpr` path.
@@ -1064,53 +1077,112 @@ impl Walk<'_, '_> {
         self.imports.by_name.contains_key(q).then(|| q.to_string())
     }
 
-    /// After the walk: a rename that takes away an import's only use also
-    /// removes that import, so applying it adds no E0162.
+    /// After the walk, gives each E0170 its safe fix (decision N-29): the
+    /// rename; the import of the replacement's module when the file lacks
+    /// it; and the removal of the path's own import when the rename took its
+    /// only use. Applied alone, the fix leaves no new diagnostic.
     fn settle_renames(&mut self) {
-        for (at, q) in std::mem::take(&mut self.renamed) {
-            let Some(imp) = self
-                .imports
-                .by_name
-                .get(&q)
-                .and_then(|&i| self.imports.list.get(i))
-            else {
-                continue;
-            };
-            if imp.uses != 1 {
-                continue;
-            }
-            let span = imp.span;
-            let Some(edits) = self
-                .out
-                .get_mut(at)
-                .and_then(|d| d.fixes.first_mut())
-                .map(|f| &mut f.edits)
-            else {
-                continue;
-            };
-            let stays = edits
-                .first()
-                .is_some_and(|e| e.replace.starts_with(&format!("{q}.")));
-            if !stays {
+        for r in std::mem::take(&mut self.renamed) {
+            let mut edits = vec![r.edit.clone()];
+            let drop_import = r.qualifier.as_ref().and_then(|q| {
+                let imp = self
+                    .imports
+                    .by_name
+                    .get(q)
+                    .and_then(|&i| self.imports.list.get(i))?;
+                // The import stays when the replacement is reached through it.
+                let stays = matches!(&r.via, Via::Import(seg) if seg == q);
+                (imp.uses == 1 && !stays).then_some(imp.span)
+            });
+            let mut title = format!("rename the {} to `{}`", r.what, r.edit.replace);
+            if let Via::Add(path, seg) = &r.via {
+                let freed = r.qualifier.as_deref().filter(|_| drop_import.is_some());
+                if let Some(why) = self.cannot_import(path, seg, freed) {
+                    if let Some(d) = self.out.get_mut(r.at) {
+                        d.message = format!("{}; {why}", d.message);
+                    }
+                    continue;
+                }
+                edits.extend(self.add_import(path, drop_import));
+                title = format!("{title} and import `{path}`");
+            } else if let Some(span) = drop_import {
                 edits.push(delete_line(self.ast.src, span));
+            }
+            if let Some(d) = self.out.get_mut(r.at) {
+                d.fixes.push(diag::Fix {
+                    title,
+                    applicability: Applicability::Safe,
+                    edits,
+                });
             }
         }
     }
 
-    /// The replacement as this file writes it, and the import it goes
-    /// through, when it can be written without a new import (N-29).
-    fn render(&self, m: usize, r: &Replacement) -> Option<(String, Option<String>)> {
-        if m == self.module {
-            return Some((tail(r), None));
+    /// Why this file cannot import `path` as `seg`, if it cannot: the name
+    /// is taken (the only case where an E0170 keeps no fix). A new import
+    /// cannot close a cycle: the deprecated function's module already
+    /// imports the replacement's, and the use site reaches that module.
+    /// The binding check ignores scope, so it may withhold a fix that would
+    /// have been safe, never offer one that is not.
+    /// `freed` is the import this fix removes: its name becomes free.
+    fn cannot_import(&self, path: &str, seg: &str, freed: Option<&str>) -> Option<String> {
+        let taken = (self.imports.by_name.contains_key(seg) && freed != Some(seg))
+            || self.table.lower.contains_key(seg)
+            || self.bindings.iter().any(|b| b.name == seg)
+            || self.unknown_reported.contains(seg);
+        taken.then(|| {
+            format!("importing `{path}` here would bind `{seg}`, a name this file already uses")
+        })
+    }
+
+    /// The edit that adds `import <path>` where `agl fmt` would put it, or
+    /// replaces the line of the import `dropping` removes when it holds
+    /// that place, so the edits never overlap. An insert goes at a line's
+    /// end, after any trailing comment, or at a line's start.
+    fn add_import(&self, path: &str, dropping: Option<Span>) -> Vec<Edit> {
+        let src = self.ast.src;
+        let new_key = import_key(path);
+        let line = format!("import {path}");
+        let imports: Vec<&crate::imports::Import> = self.imports.list.iter().collect();
+        let after = imports.iter().find(|imp| import_key(&imp.path) > new_key);
+        let anchor = after.or(imports.last()).map(|imp| imp.span);
+        if let (Some(a), Some(d)) = (anchor, dropping)
+            && a == d
+        {
+            // The dropped import sits exactly where the new one goes: its
+            // whole line, comment included, becomes the new import.
+            let start = line_start(src, d.start as usize);
+            return vec![Edit {
+                span: Span::new(start, line_end(src, d.end as usize)),
+                replace: line,
+            }];
         }
-        // In source order, so the choice never depends on hashing.
-        let imp = self
-            .imports
-            .list
-            .iter()
-            .find(|imp| imp.binds && matches!(imp.target, Target::Module(t) if t == m))?;
-        let seg = imp.name.clone();
-        Some((format!("{seg}.{}", tail(r)), Some(seg)))
+        let mut edits = Vec::new();
+        if let Some(d) = dropping {
+            edits.push(delete_line(src, d));
+        }
+        let (at, replace) = match (after, imports.last()) {
+            (Some(imp), _) => (
+                line_start(src, imp.span.start as usize),
+                format!("{line}\n"),
+            ),
+            (None, Some(last)) => (line_end(src, last.span.end as usize), format!("\n{line}")),
+            (None, None) => (line_end(src, self.module_end()), format!("\n\n{line}")),
+        };
+        edits.push(Edit {
+            span: Span::new(at, at),
+            replace,
+        });
+        edits
+    }
+
+    /// The end of the file's `module` declaration.
+    fn module_end(&self) -> usize {
+        self.ast
+            .tree()
+            .root()
+            .and_then(|r| self.ast.node_of(r, SyntaxKind::ModuleDecl))
+            .map_or(0, |m| self.ast.span(m).end as usize)
     }
 
     /// E0199, or the idiom's code, once per name per file (decision N-17).
@@ -1233,6 +1305,20 @@ impl Walk<'_, '_> {
             .get(name)
             .is_some_and(|i| i.kind == ItemKind::Const)
     }
+}
+
+/// The start of the line that holds byte `at`.
+fn line_start(src: &str, at: usize) -> usize {
+    src.get(..at)
+        .and_then(|s| s.rfind('\n'))
+        .map_or(0, |i| i + 1)
+}
+
+/// The end of the line that holds byte `at`, before its newline.
+fn line_end(src: &str, at: usize) -> usize {
+    src.get(at..)
+        .and_then(|s| s.find('\n'))
+        .map_or(src.len(), |i| at + i)
 }
 
 /// `T.f` or `f`.

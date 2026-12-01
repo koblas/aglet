@@ -1,0 +1,3 @@
+module app.pricing
+
+pub fn lookup() -> Int { 1 }

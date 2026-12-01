@@ -74,12 +74,12 @@
       ["Param",
         "lower level",
         "punct :",
-        ["PathType", "lower c", "punct .", "upper Int32"]
+        ["PathType", "upper Int32"]
       ],
       "punct )"
     ],
     "punct ->",
-    ["PathType", "lower c", "punct .", "upper Int64"],
+    ["PathType", "upper Int"],
     "punct =",
     ["StringLit", "string_start \"", "string_part agl_zstd_compress", "string_end \""]
   ],

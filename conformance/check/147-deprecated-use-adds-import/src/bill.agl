@@ -1,0 +1,5 @@
+module app // billing helpers
+
+fn twice() -> Int {
+  billed() + billed()
+}

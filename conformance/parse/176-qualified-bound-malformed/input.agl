@@ -1,0 +1,3 @@
+module app
+
+fn show<T: pretty.>(item: T) -> Int { 1 }

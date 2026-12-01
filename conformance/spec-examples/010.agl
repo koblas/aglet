@@ -1,4 +1,6 @@
-guard let Some(stock) = inventory.get(sku) else { return Ok(OutOfStock(sku: sku)) }
+guard let Some(stock) = inventory.get(sku) else {
+  return Ok(OutOfStock(sku: sku))
+}
 guard let Ok(sku) = Sku.parse(sku_text) else problem {
   io.log.warn(f"bad sku: {problem}")
   return Ok(Unavailable)

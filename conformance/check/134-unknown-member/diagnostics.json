@@ -3,6 +3,66 @@
     "code": "E0199",
     "docs": "agl explain E0199",
     "fixes": [],
+    "message": "module `app.quotes` has no type `Nope`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 5
+      },
+      "file": "src/bounds.agl",
+      "start": {
+        "col": 14,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "module `std.c` has no type `Int64`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 5
+      },
+      "file": "src/ffi/ffi.agl",
+      "start": {
+        "col": 12,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "module `std.c` has no type `Int8`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 7
+      },
+      "file": "src/ffi/ffi.agl",
+      "start": {
+        "col": 14,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
     "message": "module `app.quotes` has no function or constant `nope`",
     "related": [],
     "rule": "unknown-name",

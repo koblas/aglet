@@ -7,7 +7,7 @@ pub interface Ord {
   }
 }
 
-foreign fn now() -> c.Int64 = "agl_now"
+foreign fn now() -> Int = "agl_now"
 fn uses_now() {
   let total = 1 +
     2 +

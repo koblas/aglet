@@ -196,7 +196,14 @@ pub fn apply_edits(src: &str, edits: &[Edit]) -> String {
     let mut out = src.to_string();
     // Start of the lowest edit applied so far; later edits must end before it.
     let mut limit = src.len();
+    let mut last: Option<&Edit> = None;
     for e in sorted {
+        // Two fixes may carry the same edit, as two renames that each add
+        // one import; applied together, it is made once.
+        if last == Some(e) {
+            continue;
+        }
+        last = Some(e);
         let (start, end) = (e.span.start as usize, e.span.end as usize);
         if start > end || end > limit || !src.is_char_boundary(start) || !src.is_char_boundary(end)
         {
@@ -223,6 +230,12 @@ mod tests {
     fn apply_edits_in_any_order() {
         let got = apply_edits("abcdef", &[edit(0, 1, "X"), edit(4, 6, "")]);
         assert_eq!(got, "Xbcd");
+    }
+
+    #[test]
+    fn apply_edits_makes_a_repeated_edit_once() {
+        let got = apply_edits("ab", &[edit(1, 1, "X"), edit(0, 0, "Y"), edit(1, 1, "X")]);
+        assert_eq!(got, "YaXb");
     }
 
     #[test]
