@@ -117,5 +117,8 @@ values, memory and resources (10), structured concurrency (11) and the
 standard library (13). What 0.1 leaves out on purpose is listed in
 [Deliberate omissions](omissions.md).
 
-Three parts of the specification are not built in aglet yet: `guard let`
-statements, the `deprecated use` clause, and the sized numeric types.
+aglet parses `guard let` statements and the `deprecated use` clause, and
+checks what their syntax alone shows (E0111: a guard binds `Some(p)` or
+`Ok(p)`). The rules that need types wait for the checker: an `else` block that
+can fall through (E0112), a deprecated call (E0170), and the sized numeric
+types `Int8` to `UInt64` and `Float32` with overflow traps.

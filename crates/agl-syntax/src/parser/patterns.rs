@@ -1,7 +1,7 @@
 //! Patterns (spec section 2 `Pattern`; `Literal` per gap 9).
 //!
 //! Constructor sub-patterns are one generic list of `FieldPat`, `Pattern`
-//! and `..`; slice 004 checks them against the constructor's arity. A bare
+//! and `..`; the checker matches them against the constructor's arity. A bare
 //! `lower` in that list is a `BindPat`.
 
 use super::{Completed, Mode, Parser, comma_list, exprs, stmts, types};

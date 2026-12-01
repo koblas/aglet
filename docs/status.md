@@ -9,9 +9,9 @@ slice at a time.
 
 | Step | Covers | State |
 | --- | --- | --- |
-| 1 | Lexer | Done. Cases in `conformance/lex` |
-| 1 | Parser: a lossless syntax tree that keeps comments | Valid input done. Cases in `conformance/parse`. Error recovery and the foreign-idiom catalog are next |
-| 1 | Formatter, tested for idempotence | Not started |
+| 1 | Lexer | Done, at specification rev 208 (string forms, no duration literals). Cases in `conformance/lex` |
+| 1 | Parser: a lossless syntax tree that keeps comments | Done, with error recovery and the syntax-level foreign idioms; includes `guard let` and `deprecated use`. Cases in `conformance/parse` |
+| 1 | Formatter, tested for idempotence | Done (`agl fmt`, E0010). Cases in `conformance/fmt` |
 | 2 | Name resolution and modules; types, then generics and interfaces | Not started |
 | 3 | An interpreter for pure code, and `agl test` with `expect` | Not started |
 | 4 | Flow checks: exhaustiveness, second-class values, exclusivity, linearity, intervals | Not started |

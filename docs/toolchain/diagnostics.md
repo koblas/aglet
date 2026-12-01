@@ -54,6 +54,9 @@ The specification assigns these:
 | E0007 | A placeholder that is not a simple expression |
 | E0008 | A block line indented less than its closing `"""` |
 
+In the pattern range, E0111 (a `guard let` whose pattern is not `Some(p)` or
+`Ok(p)`) is built; the other pattern codes need the checker.
+
 E0038 (`"a" + b`), E0039 (`if let`) and E0042 (foreign interpolation such as
 `${x}`, `\(x)` or `format!(...)`) are in the foreign-idiom range.
 

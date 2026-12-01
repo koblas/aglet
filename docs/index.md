@@ -129,10 +129,11 @@ pub fn describe(quote: Quote) -> String {
 
 | Command | Does | In aglet |
 | --- | --- | --- |
-| `agl check` | Parses and checks; one diagnostic per root cause | Lexical checks |
+| `agl check` | Parses and checks; one diagnostic per root cause | Syntax and format |
 | `agl explain <code>` | Prints the rule, an example and the fix for a code | Built |
 | `agl lex <file>` | Prints the token stream (a bootstrap aid) | Built |
-| `agl fix`, `agl fmt` | Applies fixes; rewrites into canonical form | Not yet |
+| `agl fmt` | Rewrites into canonical form | Built |
+| `agl fix` | Applies fixes | Not yet |
 | `agl test`, `agl run` | Runs tests and programs in the interpreter | Not yet |
 | `agl build` | Compiles through the Rust backend | Phase 2 |
 

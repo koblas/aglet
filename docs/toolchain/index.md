@@ -13,7 +13,7 @@ what aglet builds today.
 | `agl explain <code>` | Prints the rule, an example and the fix for one diagnostic | Built |
 | `agl lex <file>` | Prints the token stream of one file. A bootstrap aid, not in the specification | Built |
 | `agl fix [--review]` | Applies every `safe` fix; with `--review`, also every `review` fix | Not yet |
-| `agl fmt` | Rewrites files into canonical form | Not yet |
+| `agl fmt` | Rewrites files into canonical form | Built |
 | `agl test [filter]` | Runs the tests whose cache key changed | Not yet |
 | `agl run [-- args]` | Runs `main` in the interpreter with the real `Io` | Not yet |
 | `agl build [--release]` | Compiles through the Rust backend | Phase 2 |

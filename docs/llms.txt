@@ -2,7 +2,7 @@
 
 > aglet is the bootstrap compiler, written in Rust, for AGL (a working name): a programming language designed for code that agents write and people review. aglet is a spike aimed at gate G1, the passing Phase 1 conformance suite. The language specification (draft 0.1) is normative and lives outside this repository.
 
-Status: the lexer is done; the parser handles valid input; error recovery, the formatter, types, the interpreter and most tools are not built yet. `agl check` runs lexical checks only. `agl explain <code>` and `--json` output work.
+Status: the lexer, the parser (with error recovery) and the formatter are done, at specification rev 208; types, the interpreter and most tools are not built yet. `agl check` reports syntax and format diagnostics. `agl explain <code>` and `--json` output work.
 
 Do not treat these pages as a language reference for writing AGL. The specification is the reference; `agl guide`, which will print a compact one, is not built yet.
 
