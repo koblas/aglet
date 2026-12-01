@@ -25,8 +25,7 @@ const fn open(name: &'static str) -> StdModule {
     }
 }
 
-/// The modules of spec section 13. `std.test` is left out: `test` is a
-/// reserved word, so the import cannot be written.
+/// The modules of spec section 13.
 pub(crate) const MODULES: &[StdModule] = &[
     StdModule {
         name: "string",
@@ -146,6 +145,22 @@ pub(crate) const MODULES: &[StdModule] = &[
         values: &[],
         types: &[("Output", false), ("Error", false)],
         ctors: &[("Output", 3), ("NotFound", 1), ("Denied", 1), ("Failed", 1)],
+    },
+    StdModule {
+        name: "testing",
+        closed: true,
+        values: &[
+            "file",
+            "host",
+            "env",
+            "stdin",
+            "advance",
+            "log_lines",
+            "printed",
+            "stand_in",
+        ],
+        types: &[],
+        ctors: &[],
     },
     open("service"),
     open("sql"),

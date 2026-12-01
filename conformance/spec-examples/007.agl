@@ -1,4 +1,6 @@
 let owner = match accounts.get(id) {
   Some(found) => found,
-  None => { assert false, "id was validated by the caller" },
+  None => {
+    assert false, "id was validated by the caller"
+  },
 }

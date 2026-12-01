@@ -1,0 +1,7 @@
+module app
+
+import std.testing
+
+fn t() -> Int {
+  testing.nope()
+}

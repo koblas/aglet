@@ -138,5 +138,25 @@
         "line": 21
       }
     }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "module `std.testing` has no function or constant `nope`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 6
+      },
+      "file": "src/testing_use.agl",
+      "start": {
+        "col": 3,
+        "line": 6
+      }
+    }
   }
 ]

@@ -1,4 +1,4 @@
-fn drain(io: Io, inbox: Receiver<Order>, ledger: mut Ledger) -> Result<(), Cancelled> {
+fn drain(io: Io, inbox: task.Receiver<Order>, ledger: mut Ledger) -> Result<(), Cancelled> {
   while let Some(order) = inbox.recv(io)? {
     ledger.record(order)
   }
