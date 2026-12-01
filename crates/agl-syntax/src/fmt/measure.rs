@@ -6,10 +6,11 @@
 //! pass for the tails. A hard line or a trailing comment inside a group makes
 //! it infinitely wide; in a tail a trailing comment counts nothing (F-21).
 //! A later group counts only up to its first line break, since it can break
-//! on its own; inside a forced-flat region (an interpolation) it counts at its
-//! flat width, up to its first hard line. A group ended by `GroupHeadClose` (a trailing lambda's head) has a
-//! tail of 0, because the lambda's body starts on a new line or decides its
-//! own layout.
+//! on its own; inside a forced-flat region (an interpolation) it counts at
+//! its flat width, up to its first hard line. A `Broken` region nested in a
+//! flat one counts as not flat. A group ended by `GroupHeadClose` (a trailing
+//! lambda's head) has a tail of 0, because the lambda's body starts on a new
+//! line or decides its own layout.
 
 use super::Doc;
 
