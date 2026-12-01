@@ -153,7 +153,7 @@ After the drop decisions, every comparison `<` whose left operand would end, in 
 | --- | --- | --- | --- |
 | F-1 | Blank lines inside blocks | A run collapses to one; a single blank line is kept (user ruling, gofumpt style) | Readability over compactness; weakens INV-8 by design |
 | F-2 | Who reports E0010 | `agl check` only, on error-free files, with a safe fix | D-04 rejected "an optional formatter". The fix lets `agl fix` format |
-| F-3 | One-line blocks | Item bodies only for an atom that fits; after clauses, `{ x }` on its own line. Small blocks for one block-free statement. Others never | Matches spec 001, 003, 004, 005 |
+| F-3 | One-line blocks | Item bodies only for an atom that fits; after clauses, `{ x }` on its own line. Small lambda and `if` branch blocks for one block-free statement; match-arm blocks never (F-23). Others never | Matches spec 001, 003, 004 |
 | F-4 | `match` layout | Always broken | Spec examples; arms end in `,` |
 | F-5 | Postfix chains | Segments are `.name`s, fields or calls. Flat if it fits, unless two or more calls and a lambda argument force the calls to break. Otherwise receiver and first segment, then one segment per line | Spec 006 breaks a chain that fits |
 | F-6 | Sum layout | Flat only when no variant has fields and it fits; otherwise one variant per line | User ruling: comprehension over compactness |
@@ -164,7 +164,7 @@ After the drop decisions, every comparison `<` whose left operand would end, in 
 | F-11 | Comments | Text unchanged except trailing spaces. A trailing comment moves only past `,` or `;`; otherwise the line breaks after it, +2 | "Kept in place, never reflowed" |
 | F-12 | Lines over 100 columns | Allowed where no break exists (a long literal, name or comment, a range). Unions break before `|`, chains before `.`. Width counts scalar values | Not an error |
 | F-13 | Interpolations | Flat, with normal spacing; a forced break prints as a space, or nothing before `.` | E0003 forbids a break |
-| F-14 | Spec examples | Formatted with their manifest root. Not fixed points: 001 (a fragment, P-21), 006 (a statement `if` on one line, F-22), 008 and 010 (adjacent items with no blank line), 008, 011 and 012 (comments aligned by hand). Listed in `conformance/spec-examples/fmt-defects.json`, not `known-defects.json`, which means "does not parse" | DOC-SPEC 14 wins over the examples (W-2) |
+| F-14 | Spec examples | Formatted with their manifest root. Not fixed points: 001 (a fragment, P-21), 005 (a match-arm block on one line, F-23), 006 (a statement `if` on one line, F-22), 008 and 010 (adjacent items with no blank line), 008, 011 and 012 (comments aligned by hand). Listed in `conformance/spec-examples/fmt-defects.json`, not `known-defects.json`, which means "does not parse" | DOC-SPEC 14 wins over the examples (W-2) |
 | F-15 | E0010 position and fix | First differing byte. One minimal safe edit | One diagnostic per file |
 | F-16 | Files with syntax errors | Not formatted, no E0010. `agl fmt` prints the diagnostics and exits 1 | One root cause |
 | F-17 | Broken `fn` header | FnDecl and lambda, measured through `{`: break before `->` first, `{` on its own line. FnSig, foreign fn and fn type: break inside `( )` only | P-1: a newline before `->` is legal only inside the header region (spec-reviewer probe) |
@@ -194,7 +194,7 @@ After the drop decisions, every comparison `<` whose left operand would end, in 
 | --- | --- | --- |
 | 001-canonical-file | accepts | module, imports, items, spacing |
 | 002-one-line-lists, 003-broken-lists | accepts | list rule, trailing comma |
-| 004-blocks-and-if, 005-match | accepts | F-3, F-4 |
+| 004-blocks-and-if, 005-match | accepts | F-3, F-4, F-23 |
 | 006-chains, 007-sums, 008-binary-break | accepts | F-5, F-6, F-7 |
 | 009-comments, 010-long-lines | accepts | F-11, F-12, F-21 (a long literal, a long comment, a trailing comment past column 100) |
 | 011-fn-header-broken, 012-semicolon-params-broken, 013-sig-and-foreign-broken | accepts | F-17, F-18 |
@@ -260,3 +260,8 @@ Unit tests: measure at element ends of 99, 100 and 101 columns; the stress tests
 
 - spec-reviewer (review, 2e8ba90): fix-then-ship. BLOCKER (statement `if` in dropped parens not idempotent) fixed, `fmt/137`. MAJOR blank lines between comments in a comment-only block, before imports and at end of file fixed, `fmt/137`, `fmt/020`. MAJOR coverage: `fmt/020` (accepting), `fmt/138` (blank between imports; broken value `if` collapses), `fmt::tests::statement_roots_keep_one_blank_line`. MINORs fixed: F-22 exceptions, F-1 scope (arms, fields, elements), stale "for the user" notes, F-14 lists 006, design F-22 row, INV-8 wording, open-items rows.
 - rust-reviewer (review, 2e8ba90): fix-then-ship. MAJOR 1 = the BLOCKER above (`logical_parent` skips dropped parens). MAJOR 2 = the comment blank lines above. MINOR `blanks` invariant documented on the field. MINOR coverage as above.
+
+### Rulings round 2 (F-6, F-1 arms and lists, F-22 `?`, F-23; base 2e8ba90, head 559734d)
+
+- spec-reviewer (review, 559734d): fix-then-ship. Round 1 closed. MAJOR spec text writes field-carrying sums flat (§4, §11, §13): recorded in F-6 and open-items as a DOC-SPEC 16 item. MAJOR accepting coverage for blank arms and broken lists and records: `fmt/021`. MINORs fixed: F-1 says variant lines drop blanks and cites the stmts unit test; F-3, F-14 and the case map name F-23 and spec 005.
+- rust-reviewer (review, 559734d): fix-then-ship. MAJOR quadratic `sum_has_fields` per variant: computed once per sum on the frame (20,000 variants: 29.2s to 0.16s, debug); `chains_format_in_linear_size` gains a sum with fields. MINOR variant blank lines: recorded in F-1.

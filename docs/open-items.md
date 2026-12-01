@@ -29,6 +29,7 @@ not just choices where it was silent.
 | EX-8 | Sum types: no discriminants, variant listing, derived `Ord` or `Show` | [decisions.md](decisions.md) |
 | F-1 | Blank lines: §14 is silent; ruled gofumpt style (keep one, collapse runs), to be written into §14 | [decisions.md](decisions.md) |
 | F-20 | Trailing lambda: amend §14's "otherwise one element per line" to match the ruling | [decisions.md](decisions.md) |
+| F-6 | Sums with fields always break: §4 `Quote`, §11 `Timed` and §13 net/http/process `Error` are written flat in the spec text | [decisions.md](decisions.md) |
 | F-22, F-23 | Statement `if` and match-arm blocks always break: spec examples 005 and 006 must change | [decisions.md](decisions.md) |
 | EX-2, EX-5 | Example output guesses Float `Show`, `text.debug`, JSON layout, split/replace, and a simulated `main` | [decisions.md](decisions.md) |
 

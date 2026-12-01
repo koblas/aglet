@@ -101,6 +101,8 @@ struct Frame {
     clauses: bool,
     /// Variant: its `|` is printed.
     pipe: bool,
+    /// SumDef: some variant has fields, so it always breaks (F-6).
+    fields: bool,
 }
 
 /// The last significant token printed, for spacing.
@@ -865,6 +867,7 @@ impl<'a> Builder<'a> {
             arrow: false,
             clauses: false,
             pipe: false,
+            fields: layout == Layout::SumDef && self.sum_has_fields(n),
         });
     }
 
@@ -901,8 +904,7 @@ impl<'a> Builder<'a> {
                 }
             }
             Layout::SumDef => {
-                let hard = self.sum_has_fields(f.node);
-                self.push(if hard { Doc::HardLine } else { Doc::Line });
+                self.push(if f.fields { Doc::HardLine } else { Doc::Line });
             }
             Layout::FnDecl => self.fn_child(f, kind),
             Layout::Lambda if kind == SyntaxKind::Block => {

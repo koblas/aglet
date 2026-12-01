@@ -1,0 +1,22 @@
+module kept
+
+type Config = {
+  service_name_for_logging: Text,
+  listening_port_number: Int,
+
+  verbose_diagnostic_output: Bool,
+}
+
+fn f(n: Int) -> Int {
+  let m = match n {
+    0 => 1,
+
+    _ => 2,
+  }
+  combine(
+    first_argument_with_a_long_name,
+    second_argument_with_a_long_name,
+
+    third_argument_with_a_long_name,
+  )
+}

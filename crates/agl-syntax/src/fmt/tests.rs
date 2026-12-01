@@ -59,6 +59,11 @@ fn chains_format_in_linear_size() {
                 Root::Stmts,
             ),
             ("sum", format!("type T ={}", " | A".repeat(n)), Root::Items),
+            (
+                "sum with fields",
+                format!("type T = | B(x: Int){}", " | A".repeat(n)),
+                Root::Items,
+            ),
         ];
         for (name, src, root) in cases {
             let out = stable(name, &src, root);
