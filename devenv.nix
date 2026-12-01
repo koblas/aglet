@@ -18,6 +18,7 @@
   # The bootstrap compiler (crates/) is Rust. The toolchain is pinned through
   # rust-overlay (see devenv.yaml) so every checkout builds with the same
   # rustc; bump `version` deliberately, not by channel drift.
+  # .github/workflows/rust.yml reads `version` from this file.
   languages.rust = {
     enable = true;
     channel = "stable";

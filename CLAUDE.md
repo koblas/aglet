@@ -29,7 +29,7 @@ invoke `agl-slice`.
 - Never edit the spec doc unless asked. Stop and ask before anything that weakens an invariant.
 - Every rule and every error code gets an accepting and a rejecting case under `conformance/`.
 - The front end never panics on input, and emits one diagnostic per root cause.
-- `verify.sh` must exit 0 before you commit. Use Conventional Commit messages.
+- `verify.sh` must exit 0 before you commit. Commit and PR titles feed release-please: follow `.claude/rules/git.md`.
 
 ## Environment
 

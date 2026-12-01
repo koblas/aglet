@@ -1,0 +1,52 @@
+name: pr-title
+
+# The squash commit of a PR becomes a release-please CHANGELOG line, so its
+# title must be a Conventional Commit. The rules are in .claude/rules/git.md;
+# keep the type list in step with release-please-config.json.
+#
+# pull_request_target lets the check run on PRs from forks. It is safe here
+# because no job checks out or runs the PR's code.
+
+on:
+  pull_request_target:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  title:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: amannn/action-semantic-pull-request@v6
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          types: |
+            feat
+            fix
+            perf
+            refactor
+            docs
+            test
+            build
+            ci
+            chore
+          requireScope: false
+          subjectPattern: ^(?![A-Z]).+$
+          subjectPatternError: |
+            The subject "{subject}" in "{title}" must start with a lower-case letter.
+          wip: true
+          # A one-commit PR is squashed under the commit's subject, not the
+          # PR title, so the two must match.
+          validateSingleCommit: true
+          validateSingleCommitMatchesPrTitle: true
+
+      - name: Title is at most 72 characters
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if [ "${#TITLE}" -gt 72 ]; then
+            echo "::error::PR title is ${#TITLE} characters; the limit is 72."
+            exit 1
+          fi
