@@ -1,0 +1,76 @@
+module app
+
+import std.sql
+
+let bad: sql.Statement = f"select {1}"
+
+type Query = { text: sql.Statement }
+
+fn run(q: sql.Statement) -> Int { 1 }
+
+fn run_all(qs: List<sql.Statement>) -> Int {
+  qs.len()
+}
+
+fn maybe(q: Option<sql.Statement>) -> Int { 1 }
+
+fn text() -> String { "select 1" }
+
+fn back(name: String) -> sql.Statement { name }
+
+fn plain(s: sql.Statement) -> String { s }
+
+fn uses(id: Int, name: String, names: List<String>, s: sql.Statement; c: Bool) -> Int {
+  let a = run(f"select * from users where id = {id}")
+  let b = run(
+    f"""
+        select *
+        from users
+        where id = {id}""",
+  )
+  let c1 = run(name)
+  let q = "select 1"
+  let d = run(q)
+  let e = run(text())
+  let f = Query(name)
+  let g = run_all([f"select {id}"])
+  let h = maybe(Some(name))
+  let i = run(if c { "select 1" } else { name })
+  let j = run(sql.Statement(name))
+  let k = run(name + name)
+  let l = run(name % id)
+  let m = if s == name { 1 } else { 0 }
+  let q1 = run(name + id + id)
+  let q2 = run(name % id % id)
+  let q3 = if s == if c { name } else { "x" } { 1 } else { 0 }
+  let q4 = run(sql.Statement.of(f"select {name}"))
+  let q5 = match s {
+    "select 1" => 1,
+    _ => 0,
+  }
+  let n = run_all(names)
+  let o = run(name.trim())
+  let p = run("select * from users where name = {name}")
+  a +
+    b +
+    c1 +
+    d +
+    e +
+    f.text.len() +
+    g +
+    h +
+    i +
+    j +
+    k +
+    l +
+    m +
+    q1 +
+    q2 +
+    q3 +
+    q4 +
+    q5 +
+    n +
+    o +
+    p +
+    bad.len()
+}

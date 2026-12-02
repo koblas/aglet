@@ -1,0 +1,51 @@
+module app
+
+import std.sql
+
+let count: sql.Statement = "select count(*) from users"
+
+fn run(q: sql.Statement) -> Int { 1 }
+
+fn run_all(qs: List<sql.Statement>) -> Int {
+  qs.len()
+}
+
+fn maybe(q: Option<sql.Statement>) -> Int { 1 }
+
+fn id<T>(x: T) -> T { x }
+
+fn wrapped(q: sql.Statement) -> Int {
+  run(q)
+}
+
+fn named() -> sql.Statement { "select name from users" }
+
+fn uses(n: Int; c: Bool) -> Int {
+  let s: sql.Statement = "select 1"
+  let block = run(
+    """
+        select id, name
+        from users
+        where id = ?""",
+  )
+  let picked = run(if c { "select 1" } else { "select 2" })
+  let matched = run(
+    match n {
+      0 => "select 0",
+      _ => "select n",
+    },
+  )
+  let same = if s == "select 1" { 1 } else { 0 }
+  let braces = run("select '{not a name}'")
+  block +
+    picked +
+    matched +
+    same +
+    braces +
+    run(s) +
+    wrapped(named()) +
+    run(count) +
+    run(id("select 3")) +
+    maybe(Some("select 4")) +
+    run_all(["select 5", "select 6"])
+}
