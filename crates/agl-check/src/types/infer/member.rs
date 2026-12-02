@@ -8,7 +8,7 @@ use crate::items::{Item, ItemKind};
 use crate::types::env::Found;
 use crate::types::ty::Mode;
 use crate::types::ty::{Def, Ty};
-use agl_syntax::diag::Related;
+use agl_syntax::diag::{Applicability, Edit, Related};
 use agl_syntax::{Diagnostic, Span, SyntaxKind, TokenKind};
 
 /// Method names of other languages, their codes and advice (spec
@@ -169,6 +169,7 @@ impl Walk<'_, '_> {
             if matches!(sig.receiver, Some((Mode::Mut, _))) {
                 self.mut_receiver(n, member);
             }
+            self.deprecated_method(bt, it, member, span);
             return self.sig_value(n, member.to_string(), &sig, Some(bt));
         }
         let tn = self.head_name(bt);
@@ -232,6 +233,32 @@ impl Walk<'_, '_> {
                 "`{member}` takes `mut self`, and this receiver is a temporary value whose change would be lost: bind it with `var` first"
             ),
         );
+    }
+
+    /// E0170 when method `it`, reached through a method call, is
+    /// deprecated and its clause is usable; the safe fix renames the
+    /// member (design 012).
+    fn deprecated_method(&mut self, t: &Ty, it: &Item, member: &str, span: Span) {
+        let Some(Some(repl)) = self.env.deps.by_decl.get(&(it.unit, it.node)) else {
+            return;
+        };
+        // A private method used from another module already has its E0197.
+        if !it.public && self.env.module_of(it.unit) != Some(self.module) {
+            return;
+        }
+        let to = repl.name.clone();
+        let tn = self.head_name(t);
+        let d = Diagnostic::error(
+            "E0170",
+            span,
+            format!("`{tn}.{member}` is deprecated: use `{tn}.{to}`"),
+        )
+        .with_fix(
+            format!("rename the call to `{to}`"),
+            Applicability::Safe,
+            vec![Edit { span, replace: to }],
+        );
+        self.out.push(d);
     }
 
     /// The type of `T.member` for package type `ty` of module `m`.

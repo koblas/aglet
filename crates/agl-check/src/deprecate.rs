@@ -10,7 +10,7 @@ use crate::modules::Package;
 use crate::std_lib;
 use crate::syntax::Ast;
 use agl_syntax::{Child, Diagnostic, Keyword, Punct, SyntaxKind, TokenKind};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// A function or method of a package module: (module, type, name).
 pub(crate) type FnKey = (usize, Option<String>, String);
@@ -43,6 +43,13 @@ pub(crate) struct Replacement {
 #[derive(Default)]
 pub(crate) struct Deprecations {
     pub(crate) map: HashMap<FnKey, Option<Replacement>>,
+    /// Every deprecated function by its declaration (unit, `FnDecl`),
+    /// functions of `impl I for T` included, for the type pass's method
+    /// calls (design 012).
+    pub(crate) by_decl: HashMap<(usize, u32), Option<Replacement>>,
+    /// The keyed functions that take `self`: a `T.m` path to one is the
+    /// type pass's E0199 (MB-8), not an E0170 (decision MD-4).
+    pub(crate) methods: HashSet<FnKey>,
 }
 
 /// A deprecated function as found in the tree.
@@ -50,6 +57,8 @@ struct Found {
     key: FnKey,
     unit: usize,
     decl: u32,
+    /// The whole `deprecated use …` clause.
+    clause: u32,
     path: u32,
     /// The `ImplDecl` holding a method.
     imp: Option<u32>,
@@ -115,9 +124,29 @@ pub(crate) fn build(
             units,
             all_imports: imports,
         };
-        match cx.check(f, &deps) {
-            Ok(r) if f.keyed => checked.push((f.key.clone(), Some(r))),
-            Ok(_) => {}
+        // Callers reach a function of `impl I for T` through the interface
+        // too (operators, bounds, interpolation), where no rename applies,
+        // and the impl must keep it (E0230): the whole clause is rejected
+        // (ruled by the user, decision MD-1). The scope walk skips it.
+        if !f.keyed {
+            if let Some(o) = out.get_mut(f.unit) {
+                o.push(Diagnostic::error(
+                    "E0171",
+                    ast.span(f.clause),
+                    "a function of `impl I for T` cannot be deprecated: callers also reach it \
+                     through the interface, where no rename applies",
+                ));
+            }
+            deps.by_decl.insert((f.unit, f.decl), None);
+            continue;
+        }
+        if takes_self(&ast, f.decl) {
+            deps.methods.insert(f.key.clone());
+        }
+        let result = cx.check(f, &deps);
+        let kept = result.as_ref().ok().cloned();
+        match result {
+            Ok(r) => checked.push((f.key.clone(), Some(r))),
             Err(Some(message)) => {
                 if let Some(o) = out.get_mut(f.unit) {
                     o.push(Diagnostic::error("E0171", ast.span(f.path), message));
@@ -125,6 +154,7 @@ pub(crate) fn build(
             }
             Err(None) => {}
         }
+        deps.by_decl.insert((f.unit, f.decl), kept);
     }
     for (k, r) in checked {
         deps.map.insert(k, r);
@@ -151,6 +181,7 @@ fn collect(
                 key: (module, ty.clone(), ast.text(name).to_string()),
                 unit,
                 decl,
+                clause: c,
                 path,
                 imp,
                 keyed: true,
@@ -158,6 +189,24 @@ fn collect(
             return;
         }
     }
+}
+
+/// E0171's message for a method replaced from outside the package: its
+/// call `x.m()` could not be renamed to a method that is known to exist
+/// (decision MD-2).
+fn not_a_method(written: &str) -> String {
+    format!(
+        "a method must be replaced by a method of its own type, so that `x.m(…)` renames to \
+         `x.g(…)`: `{written}` is not one"
+    )
+}
+
+/// Whether function `f` takes `self`.
+fn takes_self(ast: &Ast<'_>, f: u32) -> bool {
+    ast.node_of(f, SyntaxKind::ParamList).is_some_and(|ps| {
+        ast.nodes(ps)
+            .any(|p| ast.has_keyword(p, Keyword::SelfValue))
+    })
 }
 
 /// The unqualified type name of `impl T` or `impl I for T`: what `Self`
@@ -215,6 +264,7 @@ impl Cx<'_, '_> {
         };
         let name_s = ast.text(name).to_string();
         let ty_s = ty.map(|t| ast.text(t).to_string());
+        let method = f.imp.is_some() && takes_self(ast, f.decl);
         let target = match qual {
             None => {
                 // The path reads as an expression path would (decision N-26):
@@ -226,6 +276,9 @@ impl Cx<'_, '_> {
                         .is_some_and(|tb| tb.types.contains_key(t))
                     && std_lib::PRELUDE_TYPES.contains(&t.as_str())
                 {
+                    if method {
+                        return Err(Some(not_a_method(written)));
+                    }
                     return Ok(Replacement {
                         home: Home::Prelude,
                         ty: ty_s,
@@ -265,6 +318,9 @@ impl Cx<'_, '_> {
                             name: name_s,
                             item: item.map(|&i| (table, i)),
                         }
+                    }
+                    Target::Std(_) | Target::Dependency if method => {
+                        return Err(Some(not_a_method(written)));
                     }
                     Target::Std(sm) => {
                         let known = !sm.closed || ty_s.is_some() || sm.values.contains(&&*name_s);

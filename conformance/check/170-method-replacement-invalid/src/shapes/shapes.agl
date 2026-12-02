@@ -1,0 +1,43 @@
+module app.shapes
+
+pub interface Walk {
+  fn walk(self) -> Int
+
+  fn named(width: Int) -> Self
+}
+
+pub type Box = { width: Int }
+
+impl Box {
+  fn hidden(self) -> Int { 0 }
+
+  pub fn shown(self) -> Int { 1 }
+
+  fn secret(self) -> Int
+    deprecated use Box.shown
+  { 2 }
+
+  pub fn tally(self) -> Int
+    deprecated use Box.hidden
+  { 0 }
+}
+
+pub fn build(width: Int) -> Box {
+  Box(width)
+}
+
+impl Walk for Box {
+  fn walk(self) -> Int
+    deprecated use Box.shown
+  { 1 }
+
+  fn named(width: Int) -> Box
+    deprecated use build
+  {
+    Box(width)
+  }
+}
+
+pub fn other(b: Box) -> Int {
+  b.shown() + b.secret() + b.walk() + Box.named(1).width + b.tally()
+}

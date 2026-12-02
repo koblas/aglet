@@ -1,0 +1,36 @@
+module app
+
+import std.string
+import app.shapes
+
+type Pad = { n: Int }
+
+impl Pad {
+  fn joined(self) -> String
+    deprecated use string.join
+  { "" }
+
+  fn grow(self) -> Int
+    deprecated use Pad.step
+  {
+    self.n
+  }
+}
+
+interface Step {
+  fn step(self) -> Int
+}
+
+impl Step for Pad {
+  fn step(self) -> Int
+    deprecated use ghost.f
+  { 0 }
+}
+
+pub fn first(p: Pad) -> Int {
+  p.step()
+}
+
+pub fn across(b: shapes.Box) -> Int {
+  b.secret()
+}

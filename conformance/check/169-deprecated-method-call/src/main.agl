@@ -1,0 +1,78 @@
+module app
+
+import app.kit
+
+interface Walk {
+  fn walk(self) -> Int
+
+  fn named(width: Int) -> Self
+}
+
+type Box = { width: Int }
+
+impl Box {
+  fn size(self) -> Int
+    deprecated use Box.area
+  {
+    self.size()
+  }
+
+  fn area(self) -> Int {
+    self.width * self.width
+  }
+
+  fn stride(self) -> Int { 2 }
+
+  fn broken(self) -> Int
+    deprecated use Box.nope
+  { 0 }
+
+  fn plain(self) -> Int
+    deprecated use helper
+  { 0 }
+
+  fn bumped(self) -> Int
+    deprecated use Box.grown
+  { 0 }
+
+  fn grown(mut self) -> Int { 0 }
+
+  fn parsed(self) -> Int
+    deprecated use Int.parse
+  { 0 }
+
+  fn old(width: Int) -> Box
+    deprecated use made_box
+  {
+    Box(width)
+  }
+}
+
+fn helper(b: Box) -> Int {
+  b.width
+}
+
+fn made_box(width: Int) -> Box {
+  Box(width)
+}
+
+impl Walk for Box {
+  fn walk(self) -> Int
+    deprecated use Box.stride
+  { 1 }
+
+  fn named(width: Int) -> Box {
+    Box(width)
+  }
+}
+
+fn uses(b: Box) -> Int {
+  let c = Box.named(2)
+  let d = Box.old(3)
+  let total = b.size() + b.walk() + b.broken() + b.plain() + b.bumped() + b.parsed()
+  total + c.width + d.width + Box.size(b)
+}
+
+fn across(k: kit.Kit) -> Int {
+  k.old()
+}

@@ -22,6 +22,8 @@ pub(crate) struct Env<'a> {
     pub(crate) tables: &'a [ItemTable],
     pub(crate) units: &'a [Unit],
     pub(crate) imports: &'a [FileImports],
+    /// The package's deprecated functions.
+    pub(crate) deps: &'a crate::deprecate::Deprecations,
     /// Every `impl I for T` of the package, built by [`Env::index_impls`].
     pub(crate) impls: Vec<ImplEntry<'a>>,
 }

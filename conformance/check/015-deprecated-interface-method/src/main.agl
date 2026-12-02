@@ -17,9 +17,7 @@ impl Box {
 }
 
 impl Sized for Box {
-  fn size(self) -> Int
-    deprecated use Box.area
-  {
+  fn size(self) -> Int {
     self.width
   }
 }

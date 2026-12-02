@@ -1,0 +1,15 @@
+module app.kit
+
+pub type Kit = { n: Int }
+
+impl Kit {
+  pub fn old(self) -> Int
+    deprecated use Kit.fresh
+  {
+    self.n
+  }
+
+  pub fn fresh(self) -> Int {
+    self.n
+  }
+}

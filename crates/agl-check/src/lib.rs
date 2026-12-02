@@ -173,6 +173,7 @@ fn names(manifest: &manifest::Manifest, units: &mut [Unit]) {
         tables: &item_tables,
         units,
         imports: &file_imports,
+        deps: &deps,
         impls: Vec::new(),
     };
     env.index_impls();
