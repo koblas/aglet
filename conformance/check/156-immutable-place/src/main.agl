@@ -1,0 +1,30 @@
+module app
+
+type Counter = { count: Int }
+
+let limit: Int = 10
+
+impl Counter {
+  pub fn bump(self) {
+    self.count = self.count + 1
+  }
+}
+
+fn grow(n: mut Int) {
+  n = n + 1
+}
+
+fn places(c: Counter, n: Int) -> Int {
+  let x = 1
+  let k = Counter(0)
+  x = 2
+  n = 3
+  c.count = 4
+  k.count = 5
+  limit = 6
+  grow(mut x)
+  for i in 0..3 {
+    i = 0
+  }
+  x + n + c.count + k.count
+}

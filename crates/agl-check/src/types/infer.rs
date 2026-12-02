@@ -1,0 +1,2435 @@
+//! Expression and pattern typing for one file (spec sections 4, 5 and 7):
+//! E0200, E0201, E0210, E0320, E0330, E0331, E0038 and E0042 on typed
+//! operands. Design note 008.
+//!
+//! Expressions nest without bound (operator, postfix and `else if`
+//! chains open no parser region), so the walk never recurses over them.
+//! It follows the tree's preorder events with a frame stack: entering a
+//! node computes what its parent expects of it, and leaving it computes
+//! its type and hands that to the parent. Patterns and type syntax nest
+//! only inside bracket regions, which the parser bounds, and are walked
+//! with a work list when their statement is reached.
+
+use super::env::{Ctor, Env, Param, Scope, Sig, prelude_ctor, result_type};
+use super::ty::{
+    Def, Lit, LitValue, MAX_DEPTH, Mode, Origin, ParamId, Prim, Table, Tri, Ty, subst,
+};
+use crate::imports::Target;
+use crate::scope::Resolved;
+use crate::syntax::Ast;
+use agl_syntax::diag::Edit;
+use agl_syntax::{
+    Applicability, Diagnostic, Keyword, Punct, Span, SyntaxKind, TokenKind, WalkEvent,
+};
+use std::collections::HashMap;
+
+/// What a node's parent expects of it.
+#[derive(Clone, Debug)]
+enum Expect {
+    None,
+    Ty(Ty),
+    /// A statement: its value is discarded (E0330).
+    Discard,
+}
+
+/// A callable as a call sees it: its type parameters already instantiated.
+#[derive(Clone, Debug)]
+struct Callee {
+    /// How a message names it.
+    name: String,
+    params: Vec<Param>,
+    result: Ty,
+    /// The instantiated type parameters, for explicit type arguments.
+    targs: Vec<Ty>,
+}
+
+#[derive(Default)]
+struct Frame {
+    node: u32,
+    kind: Option<SyntaxKind>,
+    expect: Option<Expect>,
+    /// Typed child nodes, in order.
+    kids: Vec<(u32, Ty)>,
+    /// A `let`/`var` annotation, a `const` type, a lambda's result.
+    ann: Option<Ty>,
+    /// A pattern waiting for its value.
+    pattern: Option<u32>,
+    /// The operator of a `BinExpr` or `PrefixExpr`.
+    op: Option<Punct>,
+    /// A `for` over a range.
+    range: bool,
+    /// The final expression of a block.
+    last_expr: Option<u32>,
+    /// A value `if`'s or `match`'s first branch that is not `Never`.
+    first: Option<Ty>,
+    /// An `if` has an `else`.
+    has_else: bool,
+    /// The callee of a call, once its arguments are matched.
+    callee: Option<Callee>,
+    /// What each `Arg` of an `ArgList` expects.
+    args: HashMap<u32, Ty>,
+    /// A lambda's parameter types.
+    params: Vec<Ty>,
+}
+
+/// The function a `?` or `return` acts on.
+enum FnCx {
+    /// A function with its result type.
+    Fn(Ty),
+    /// A closure: its result, and its `?` sites so far (DOC-SPEC 7, IMP-11).
+    Closure {
+        result: Ty,
+        inferred: bool,
+        sites: Vec<(Span, Ty)>,
+    },
+    /// A test or bench: `?` may return any error (DOC-SPEC 12).
+    Test,
+    /// A constant, a contract, a law: `?` has nothing to return from.
+    Other,
+}
+
+pub(crate) struct Walk<'e, 'a> {
+    env: &'e Env<'a>,
+    ast: Ast<'a>,
+    unit: usize,
+    module: usize,
+    res: &'e Resolved,
+    out: &'e mut Vec<Diagnostic>,
+    tab: Table,
+    frames: Vec<Frame>,
+    bindings: HashMap<usize, Ty>,
+    scope: Scope,
+    saved_scopes: Vec<(u32, Scope)>,
+    fns: Vec<(u32, FnCx)>,
+    /// Literal variables that get their default type at the end of the
+    /// current statement.
+    lits: Vec<u32>,
+    /// E0201s found while binding literal variables, kept until the
+    /// binding is known to stand.
+    lit_errs: Vec<Diagnostic>,
+    /// Callables found by name, by callee node.
+    callees: HashMap<u32, Callee>,
+    skip: Option<u32>,
+    /// What the arguments of the `ArgList` being entered expect.
+    pending_args: Option<(u32, HashMap<u32, Ty>)>,
+    /// The type of each `let`/`var` value, for E0161's fix.
+    pub(crate) values: HashMap<u32, Ty>,
+    ensures: usize,
+}
+
+/// Types one file. Returns the settled type of each `let`/`var` value.
+pub(crate) fn check_file(
+    env: &Env<'_>,
+    unit: usize,
+    res: &Resolved,
+    out: &mut Vec<Diagnostic>,
+) -> HashMap<u32, Ty> {
+    let (Some(ast), Some(module)) = (env.ast(unit), env.module_of(unit)) else {
+        return HashMap::new();
+    };
+    let mut w = Walk {
+        env,
+        ast,
+        unit,
+        module,
+        res,
+        out,
+        tab: Table::default(),
+        frames: Vec::new(),
+        bindings: HashMap::new(),
+        scope: Scope {
+            unit,
+            ..Scope::default()
+        },
+        saved_scopes: Vec::new(),
+        fns: Vec::new(),
+        lits: Vec::new(),
+        lit_errs: Vec::new(),
+        callees: HashMap::new(),
+        skip: None,
+        pending_args: None,
+        values: HashMap::new(),
+        ensures: 0,
+    };
+    for ev in ast.tree().preorder() {
+        match ev {
+            WalkEvent::Enter(n) => w.enter(n),
+            WalkEvent::Leave(n) => w.leave(n),
+            WalkEvent::Token(_) => {}
+        }
+    }
+    w.values
+}
+
+fn is_expr(k: SyntaxKind) -> bool {
+    matches!(
+        k,
+        SyntaxKind::Literal
+            | SyntaxKind::StringLit
+            | SyntaxKind::NameExpr
+            | SyntaxKind::TodoExpr
+            | SyntaxKind::UnitExpr
+            | SyntaxKind::ParenExpr
+            | SyntaxKind::TupleExpr
+            | SyntaxKind::ListExpr
+            | SyntaxKind::IfExpr
+            | SyntaxKind::MatchExpr
+            | SyntaxKind::Lambda
+            | SyntaxKind::BinExpr
+            | SyntaxKind::PrefixExpr
+            | SyntaxKind::FieldExpr
+            | SyntaxKind::CallExpr
+            | SyntaxKind::TryExpr
+            | SyntaxKind::Block
+            | SyntaxKind::ErrorExpr
+    )
+}
+
+fn is_pattern(k: SyntaxKind) -> bool {
+    matches!(
+        k,
+        SyntaxKind::WildcardPat
+            | SyntaxKind::BindPat
+            | SyntaxKind::LiteralPat
+            | SyntaxKind::RangePat
+            | SyntaxKind::CtorPat
+            | SyntaxKind::TuplePat
+            | SyntaxKind::IsPat
+            | SyntaxKind::UnitPat
+    )
+}
+
+fn has_type_params(k: SyntaxKind) -> bool {
+    matches!(
+        k,
+        SyntaxKind::FnDecl | SyntaxKind::TypeDecl | SyntaxKind::InterfaceDecl | SyntaxKind::FnSig
+    )
+}
+
+impl Walk<'_, '_> {
+    fn name_of(&self, t: &Ty) -> String {
+        let env = self.env;
+        let unit = self.unit;
+        self.tab.display(t, &|d| env.def_name(unit, d))
+    }
+
+    fn error(&mut self, code: &'static str, span: Span, message: String) {
+        self.out.push(Diagnostic::error(code, span, message));
+    }
+
+    fn mismatch(&mut self, span: Span, expected: &Ty, found: &Ty) {
+        let (e, f) = (self.name_of(expected), self.name_of(found));
+        let found = match self.tab.shallow(found) {
+            Ty::Var(v) if self.tab.origin(v) == Some(Origin::IntLit) => {
+                "an integer literal".to_string()
+            }
+            Ty::Var(v) if self.tab.origin(v) == Some(Origin::FloatLit) => {
+                "a float literal".to_string()
+            }
+            _ => format!("`{f}`"),
+        };
+        self.error("E0200", span, format!("expected `{e}`, found {found}"));
+    }
+
+    fn punct(&self, n: u32) -> Option<Punct> {
+        self.ast
+            .tokens(n)
+            .find_map(|t| match self.ast.token(t).map(|k| k.kind) {
+                Some(TokenKind::Punct(p)) => Some(p),
+                _ => None,
+            })
+    }
+
+    fn parent_kind(&self) -> Option<SyntaxKind> {
+        self.frames.last().and_then(|f| f.kind)
+    }
+
+    // ---- the walk ----
+
+    fn enter(&mut self, n: u32) {
+        if self.skip.is_some() {
+            return;
+        }
+        let Some(kind) = self.ast.kind(n) else {
+            // Kept in step with `leave`, which ends the skip here.
+            self.skip = Some(n);
+            return;
+        };
+        let expect = match self.child_expect(n, kind) {
+            Some(e) => e,
+            None => {
+                self.skip = Some(n);
+                return;
+            }
+        };
+        self.open_scope(n, kind);
+        let mut frame = Frame {
+            node: n,
+            kind: Some(kind),
+            expect: Some(expect),
+            ..Frame::default()
+        };
+        self.setup(&mut frame);
+        self.frames.push(frame);
+    }
+
+    fn leave(&mut self, n: u32) {
+        if let Some(s) = self.skip {
+            if s == n {
+                self.skip = None;
+            }
+            return;
+        }
+        let Some(frame) = self.frames.pop() else {
+            return;
+        };
+        let kind = frame.kind;
+        let node = frame.node;
+        let ty = self.synth(frame);
+        if let Some(k) = kind {
+            self.close_scope(node, k);
+            if let Some(parent) = self.parent_kind()
+                && matches!(
+                    parent,
+                    SyntaxKind::Block | SyntaxKind::File | SyntaxKind::ImplDecl
+                )
+            {
+                self.default_lits();
+            }
+        }
+        self.child_done(node, kind, ty);
+    }
+
+    fn open_scope(&mut self, n: u32, kind: SyntaxKind) {
+        if kind == SyntaxKind::ImplDecl {
+            let sc = self.env.impl_scope(self.unit, n);
+            let old = std::mem::replace(&mut self.scope, sc);
+            self.saved_scopes.push((n, old));
+        } else if has_type_params(kind) {
+            let names = Env::tparam_names(&self.ast, n);
+            self.scope.tparams.push((n, names));
+        }
+    }
+
+    fn close_scope(&mut self, n: u32, kind: SyntaxKind) {
+        if kind == SyntaxKind::ImplDecl {
+            if let Some((o, old)) = self.saved_scopes.pop()
+                && o == n
+            {
+                self.scope = old;
+            }
+        } else if has_type_params(kind) && self.scope.tparams.last().is_some_and(|(o, _)| *o == n) {
+            self.scope.tparams.pop();
+        }
+        if self.fns.last().is_some_and(|(o, _)| *o == n) {
+            self.fns.pop();
+        }
+    }
+
+    /// What the open parent expects of its child `n`; `None` skips `n`.
+    fn child_expect(&mut self, n: u32, kind: SyntaxKind) -> Option<Expect> {
+        let Some(parent) = self.frames.last() else {
+            return Some(Expect::None);
+        };
+        let pk = parent.kind?;
+        let index = parent.kids.len();
+        let pexpect = parent.expect.clone().unwrap_or(Expect::None);
+        let pnode = parent.node;
+        let p_last = parent.last_expr;
+        let p_ann = parent.ann.clone();
+        let p_kid0 = parent.kids.first().map(|(_, t)| t.clone());
+        let p_range = parent.range;
+        let p_has_else = parent.has_else;
+        let p_first = parent.first.clone();
+        let p_op = parent.op;
+        let p_pattern = parent.pattern;
+        if kind.is_type() {
+            // Annotations are lowered where they are read.
+            if matches!(
+                pk,
+                SyntaxKind::LetStmt | SyntaxKind::VarStmt | SyntaxKind::ConstDecl
+            ) {
+                let t = self.env.lower(&self.scope, n);
+                if let Some(f) = self.frames.last_mut() {
+                    f.ann = Some(t);
+                }
+            }
+            return None;
+        }
+        if is_pattern(kind) {
+            match pk {
+                SyntaxKind::MatchArm => {
+                    let scrut = self
+                        .frames
+                        .iter()
+                        .rev()
+                        .nth(1)
+                        .and_then(|m| m.kids.first())
+                        .map(|(_, t)| t.clone())
+                        .unwrap_or(Ty::Unknown);
+                    self.bind_pattern(n, scrut);
+                }
+                _ => {
+                    if let Some(f) = self.frames.last_mut() {
+                        f.pattern = Some(n);
+                    }
+                }
+            }
+            return None;
+        }
+        Some(match pk {
+            SyntaxKind::File | SyntaxKind::ImplDecl | SyntaxKind::InterfaceDecl => match kind {
+                SyntaxKind::ImplDecl | SyntaxKind::InterfaceDecl if pk == SyntaxKind::File => {
+                    Expect::None
+                }
+                SyntaxKind::FnDecl
+                | SyntaxKind::ConstDecl
+                | SyntaxKind::TestDecl
+                | SyntaxKind::BenchDecl
+                | SyntaxKind::LawDecl => Expect::None,
+                _ => return None,
+            },
+            SyntaxKind::FnDecl => match kind {
+                SyntaxKind::Block => {
+                    let has_result = result_type(&self.ast, pnode).is_some();
+                    match self.fns.last() {
+                        Some((_, FnCx::Fn(r))) if has_result => Expect::Ty(r.clone()),
+                        _ => Expect::Discard,
+                    }
+                }
+                SyntaxKind::Clause => Expect::None,
+                _ => return None,
+            },
+            SyntaxKind::Clause => {
+                if kind == SyntaxKind::FnPath {
+                    return None;
+                }
+                Expect::Ty(Ty::Prim(Prim::Bool))
+            }
+            SyntaxKind::LawDecl => match kind {
+                SyntaxKind::Block => Expect::Ty(Ty::Prim(Prim::Bool)),
+                _ => return None,
+            },
+            SyntaxKind::TestDecl | SyntaxKind::BenchDecl => match kind {
+                SyntaxKind::Block => Expect::Discard,
+                _ => return None,
+            },
+            SyntaxKind::ConstDecl => Expect::Ty(p_ann.unwrap_or(Ty::Unknown)),
+            SyntaxKind::Block => {
+                if kind == SyntaxKind::ExprStmt && p_last == Some(n) {
+                    pexpect
+                } else if kind == SyntaxKind::ExprStmt {
+                    Expect::Discard
+                } else {
+                    Expect::None
+                }
+            }
+            SyntaxKind::ExprStmt | SyntaxKind::ParenExpr | SyntaxKind::Arg => {
+                if pk == SyntaxKind::Arg {
+                    match parent_arg_expect(&self.frames, pnode) {
+                        Some(t) => Expect::Ty(t),
+                        None => Expect::None,
+                    }
+                } else {
+                    pexpect
+                }
+            }
+            SyntaxKind::LetStmt | SyntaxKind::VarStmt => match p_ann {
+                Some(t) => Expect::Ty(t),
+                None => Expect::None,
+            },
+            SyntaxKind::AssignStmt => match p_kid0 {
+                Some(t) if index == 1 => Expect::Ty(t),
+                _ => Expect::None,
+            },
+            SyntaxKind::ForStmt => {
+                if kind == SyntaxKind::Block {
+                    let elem = self.loop_element();
+                    if let Some(p) = self.frames.last().and_then(|f| f.pattern) {
+                        self.bind_pattern(p, elem);
+                    }
+                    Expect::Discard
+                } else if p_range {
+                    Expect::Ty(Ty::Prim(Prim::Int))
+                } else {
+                    Expect::None
+                }
+            }
+            SyntaxKind::WhileStmt => match kind {
+                SyntaxKind::Block => Expect::Discard,
+                _ => Expect::Ty(Ty::Prim(Prim::Bool)),
+            },
+            SyntaxKind::WhileLetStmt => match kind {
+                SyntaxKind::Block => {
+                    if let (Some(p), Some(v)) = (p_pattern, p_kid0) {
+                        self.bind_pattern(p, v);
+                    }
+                    Expect::Discard
+                }
+                _ => Expect::None,
+            },
+            SyntaxKind::GuardStmt => match kind {
+                SyntaxKind::GuardElse => {
+                    let v = p_kid0.unwrap_or(Ty::Unknown);
+                    if let Some(p) = p_pattern {
+                        self.bind_pattern(p, v.clone());
+                    }
+                    let err = match self.tab.shallow(&self.tab.resolve(&v)) {
+                        Ty::Named(Def::Prelude("Result"), args) => {
+                            args.get(1).cloned().unwrap_or(Ty::Unknown)
+                        }
+                        _ => Ty::Unknown,
+                    };
+                    for b in self.ast.nodes(n) {
+                        if let Some(&id) = self.res.binds.get(&b) {
+                            let t = self.tab.settle(&err);
+                            self.bindings.insert(id, t);
+                        }
+                    }
+                    return None;
+                }
+                _ => Expect::None,
+            },
+            SyntaxKind::ReturnStmt => match self.fn_result() {
+                Some(t) => Expect::Ty(t),
+                None => Expect::None,
+            },
+            SyntaxKind::AssertStmt | SyntaxKind::ExpectStmt => match kind {
+                SyntaxKind::StringLit => Expect::None,
+                _ => Expect::Ty(Ty::Prim(Prim::Bool)),
+            },
+            SyntaxKind::ForallStmt => match kind {
+                SyntaxKind::Binder => {
+                    let ty = self
+                        .ast
+                        .nodes(n)
+                        .find(|&c| self.ast.kind(c).is_some_and(SyntaxKind::is_type))
+                        .map(|c| self.env.lower(&self.scope, c))
+                        .unwrap_or(Ty::Unknown);
+                    if let Some(&id) = self.res.binds.get(&n) {
+                        self.bindings.insert(id, ty);
+                    }
+                    return None;
+                }
+                _ => Expect::Discard,
+            },
+            SyntaxKind::IfExpr => {
+                if index == 0 {
+                    Expect::Ty(Ty::Prim(Prim::Bool))
+                } else {
+                    match pexpect {
+                        Expect::Discard => Expect::Discard,
+                        Expect::Ty(e) if p_has_else => Expect::Ty(e),
+                        // A value `if` with no `else` is E0200 at the `if`.
+                        Expect::Ty(_) => Expect::None,
+                        Expect::None if !p_has_else => Expect::Discard,
+                        Expect::None => match p_first {
+                            Some(t) if index == 2 => Expect::Ty(t),
+                            _ => Expect::None,
+                        },
+                    }
+                }
+            }
+            SyntaxKind::MatchExpr => match kind {
+                SyntaxKind::MatchArm => match pexpect {
+                    Expect::Discard => Expect::Discard,
+                    Expect::Ty(e) => Expect::Ty(e),
+                    Expect::None => match p_first {
+                        Some(t) => Expect::Ty(t),
+                        None => Expect::None,
+                    },
+                },
+                _ => Expect::None,
+            },
+            SyntaxKind::MatchArm => pexpect,
+            SyntaxKind::TupleExpr => match pexpect {
+                Expect::Ty(t) => match self.tab.shallow(&t) {
+                    Ty::Tuple(ts) => match ts.get(index) {
+                        Some(x) => Expect::Ty(x.clone()),
+                        None => Expect::None,
+                    },
+                    _ => Expect::None,
+                },
+                _ => Expect::None,
+            },
+            SyntaxKind::ListExpr => {
+                let elem = match pexpect {
+                    Expect::Ty(t) => match self.tab.shallow(&t) {
+                        Ty::Named(Def::Prelude("List"), a) => a.first().cloned(),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                match elem.or(p_kid0) {
+                    Some(t) => Expect::Ty(t),
+                    None => Expect::None,
+                }
+            }
+            SyntaxKind::CallExpr => match kind {
+                SyntaxKind::TypeArgs => {
+                    self.explicit_type_args(n);
+                    return None;
+                }
+                SyntaxKind::ArgList => {
+                    self.match_args(n);
+                    Expect::None
+                }
+                _ => Expect::None,
+            },
+            SyntaxKind::PrefixExpr => match p_op {
+                Some(Punct::Bang) => Expect::Ty(Ty::Prim(Prim::Bool)),
+                _ => match pexpect {
+                    Expect::Ty(t) if self.is_numeric(&self.env.root(&t)) => {
+                        Expect::Ty(self.env.root(&t))
+                    }
+                    _ => Expect::None,
+                },
+            },
+            SyntaxKind::BinExpr => self.operand_expect(p_op, index, &pexpect, p_kid0),
+            SyntaxKind::Lambda => match kind {
+                SyntaxKind::LamParamList => return None,
+                _ => match self.fns.last() {
+                    Some((_, FnCx::Closure { result, .. })) => Expect::Ty(result.clone()),
+                    _ => Expect::None,
+                },
+            },
+            SyntaxKind::TryExpr
+            | SyntaxKind::FieldExpr
+            | SyntaxKind::StringLit
+            | SyntaxKind::Interp
+            | SyntaxKind::ArgList => Expect::None,
+            _ => Expect::None,
+        })
+    }
+
+    /// Prepares a frame as it opens.
+    fn setup(&mut self, f: &mut Frame) {
+        let n = f.node;
+        let Some(kind) = f.kind else { return };
+        match kind {
+            SyntaxKind::FnDecl => {
+                // The scope already holds this function's type parameters.
+                let mut outer = self.scope.clone();
+                if outer.tparams.last().is_some_and(|(o, _)| *o == n) {
+                    outer.tparams.pop();
+                }
+                let sig = self.env.sig(self.unit, n, Some(&outer));
+                if let Some(list) = self.ast.node_of(n, SyntaxKind::ParamList) {
+                    let mut params = sig.params.iter();
+                    for p in self.ast.nodes(list) {
+                        if self.ast.has_keyword(p, Keyword::SelfValue) {
+                            continue;
+                        }
+                        let ty = params.next().map(|x| x.ty.clone()).unwrap_or(Ty::Unknown);
+                        if let Some(&id) = self.res.binds.get(&p) {
+                            self.bindings.insert(id, ty);
+                        }
+                    }
+                }
+                self.fns.push((n, FnCx::Fn(sig.result)));
+            }
+            SyntaxKind::LawDecl => {
+                if let Some(list) = self.ast.node_of(n, SyntaxKind::ParamList) {
+                    for p in self.ast.nodes(list) {
+                        let ty = self
+                            .ast
+                            .nodes(p)
+                            .find(|&c| self.ast.kind(c).is_some_and(SyntaxKind::is_type))
+                            .map(|c| self.env.lower(&self.scope, c))
+                            .unwrap_or(Ty::Unknown);
+                        if let Some(&id) = self.res.binds.get(&p) {
+                            self.bindings.insert(id, ty);
+                        }
+                    }
+                }
+                self.fns.push((n, FnCx::Other));
+            }
+            SyntaxKind::TestDecl | SyntaxKind::BenchDecl => self.fns.push((n, FnCx::Test)),
+            SyntaxKind::ConstDecl => self.fns.push((n, FnCx::Other)),
+            SyntaxKind::Clause => {
+                if self.ast.has_keyword(n, Keyword::Ensures) {
+                    self.ensures += 1;
+                }
+            }
+            SyntaxKind::Lambda => self.setup_lambda(f),
+            SyntaxKind::Block => {
+                f.last_expr = self
+                    .ast
+                    .nodes(n)
+                    .last()
+                    .filter(|&c| self.ast.kind(c) == Some(SyntaxKind::ExprStmt));
+            }
+            SyntaxKind::ForStmt => {
+                f.range = self.ast.tokens(n).any(|t| {
+                    matches!(
+                        self.ast.token(t).map(|k| k.kind),
+                        Some(TokenKind::Punct(Punct::DotDot | Punct::DotDotEq))
+                    )
+                });
+            }
+            SyntaxKind::IfExpr => f.has_else = self.ast.nodes(n).count() >= 3,
+            SyntaxKind::BinExpr | SyntaxKind::PrefixExpr => f.op = self.punct(n),
+            SyntaxKind::ArgList => {
+                if let Some((list, args)) = self.pending_args.take()
+                    && list == n
+                {
+                    f.args = args;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn setup_lambda(&mut self, f: &mut Frame) {
+        let n = f.node;
+        let expected = match &f.expect {
+            Some(Expect::Ty(t)) => match self.tab.shallow(t) {
+                Ty::Fn(ps, r) => Some((ps, *r)),
+                _ => None,
+            },
+            _ => None,
+        };
+        let mut tys = Vec::new();
+        if let Some(list) = self.ast.node_of(n, SyntaxKind::LamParamList) {
+            for (i, p) in self.ast.nodes(list).enumerate() {
+                let ann = self
+                    .ast
+                    .nodes(p)
+                    .find(|&c| self.ast.kind(c).is_some_and(SyntaxKind::is_type))
+                    .map(|c| self.env.lower(&self.scope, c));
+                let from_expected = expected
+                    .as_ref()
+                    .and_then(|(ps, _)| ps.get(i))
+                    .map(|(_, t)| t.clone());
+                let ty = ann.or(from_expected).unwrap_or(Ty::Unknown);
+                if let Some(&id) = self.res.binds.get(&p) {
+                    self.bindings.insert(id, ty.clone());
+                }
+                if let Some(tp) = self.ast.node_of(p, SyntaxKind::TuplePat) {
+                    self.bind_pattern(tp, ty.clone());
+                }
+                tys.push(ty);
+            }
+        }
+        let declared = result_type(&self.ast, n).map(|r| self.env.lower(&self.scope, r));
+        let (result, inferred) = match (declared, expected) {
+            (Some(t), _) => (t, false),
+            (None, Some((_, r))) => (r, false),
+            (None, None) => (self.tab.fresh(Origin::Param), true),
+        };
+        f.ann = Some(result.clone());
+        f.params = tys;
+        self.fns.push((
+            n,
+            FnCx::Closure {
+                result,
+                inferred,
+                sites: Vec::new(),
+            },
+        ));
+    }
+
+    /// Records a typed child in its parent.
+    fn child_done(&mut self, node: u32, kind: Option<SyntaxKind>, ty: Ty) {
+        let Some(parent) = self.frames.last_mut() else {
+            return;
+        };
+        // A value `if` or `match` takes its type from its first branch that
+        // is not `Never`.
+        let never = matches!(self.tab.shallow(&ty), Ty::Never);
+        let first = match parent.kind {
+            Some(SyntaxKind::IfExpr) => parent.kids.len() == 1,
+            Some(SyntaxKind::MatchExpr) => {
+                kind == Some(SyntaxKind::MatchArm) && parent.first.is_none()
+            }
+            _ => false,
+        };
+        if first && !never {
+            parent.first = Some(ty.clone());
+        }
+        parent.kids.push((node, ty));
+    }
+
+    fn fn_result(&self) -> Option<Ty> {
+        match self.fns.last() {
+            Some((_, FnCx::Fn(t))) => Some(t.clone()),
+            Some((_, FnCx::Closure { result, .. })) => Some(result.clone()),
+            _ => None,
+        }
+    }
+
+    fn operand_expect(
+        &self,
+        op: Option<Punct>,
+        index: usize,
+        pexpect: &Expect,
+        left: Option<Ty>,
+    ) -> Expect {
+        let Some(op) = op else { return Expect::None };
+        match op {
+            Punct::AndAnd | Punct::OrOr => Expect::Ty(Ty::Prim(Prim::Bool)),
+            Punct::Plus | Punct::Minus | Punct::Star | Punct::Slash | Punct::Percent => {
+                if index == 0 {
+                    match pexpect {
+                        Expect::Ty(t) if self.is_numeric(&self.env.root(t)) => {
+                            Expect::Ty(self.env.root(t))
+                        }
+                        _ => Expect::None,
+                    }
+                } else if matches!(op, Punct::Plus | Punct::Percent) {
+                    // Checked against the left in `bin_type`, so a `String`
+                    // on either side is E0038 or E0042, not E0200.
+                    Expect::None
+                } else {
+                    let left = left
+                        .map(|t| self.env.root(&self.tab.shallow(&t)))
+                        .unwrap_or(Ty::Unknown);
+                    if self.is_numeric(&left)
+                        || matches!(left, Ty::Named(Def::Pkg { .. }, _) | Ty::Param(_))
+                    {
+                        Expect::Ty(left)
+                    } else {
+                        Expect::None
+                    }
+                }
+            }
+            Punct::EqEq | Punct::NotEq | Punct::Lt | Punct::Le | Punct::Gt | Punct::Ge => {
+                match left {
+                    Some(t) if index == 1 => match self.tab.shallow(&t) {
+                        Ty::Unknown => Expect::None,
+                        t => Expect::Ty(t),
+                    },
+                    _ => Expect::None,
+                }
+            }
+            _ => Expect::None,
+        }
+    }
+
+    fn is_numeric(&self, t: &Ty) -> bool {
+        match self.tab.shallow(t) {
+            Ty::Prim(p) => p.is_int() || p.is_float(),
+            Ty::Var(v) => self.tab.is_literal(v),
+            _ => false,
+        }
+    }
+
+    // ---- synthesis ----
+
+    fn synth(&mut self, f: Frame) -> Ty {
+        let Some(kind) = f.kind else {
+            return Ty::Unknown;
+        };
+        let expect = f.expect.clone().unwrap_or(Expect::None);
+        let n = f.node;
+        let kid = |i: usize| f.kids.get(i).map(|(_, t)| t.clone()).unwrap_or(Ty::Unknown);
+        let ty = match kind {
+            SyntaxKind::Literal => self.literal(n),
+            SyntaxKind::StringLit => Ty::Prim(Prim::String),
+            SyntaxKind::NameExpr => self.name_expr(n),
+            SyntaxKind::FieldExpr => self.field_expr(n, &f.kids),
+            SyntaxKind::TodoExpr => Ty::Never,
+            SyntaxKind::UnitExpr => Ty::Unit,
+            SyntaxKind::ErrorExpr => Ty::Unknown,
+            SyntaxKind::ParenExpr | SyntaxKind::Arg | SyntaxKind::MatchArm => kid(0),
+            SyntaxKind::TupleExpr => Ty::Tuple(f.kids.iter().map(|(_, t)| t.clone()).collect()),
+            SyntaxKind::ListExpr => match (&expect, f.kids.first()) {
+                (_, Some((_, t))) => Ty::prelude("List", vec![t.clone()]),
+                (Expect::Ty(e), None)
+                    if matches!(self.tab.shallow(e), Ty::Named(Def::Prelude("List"), _)) =>
+                {
+                    e.clone()
+                }
+                _ => {
+                    let v = self.tab.fresh(Origin::EmptyList);
+                    Ty::prelude("List", vec![v])
+                }
+            },
+            SyntaxKind::IfExpr => self.if_type(&f, &expect),
+            SyntaxKind::MatchExpr => match &expect {
+                Expect::Discard => Ty::Unit,
+                Expect::Ty(e) => e.clone(),
+                Expect::None => {
+                    let arms: Vec<Ty> = f.kids.iter().skip(1).map(|(_, t)| t.clone()).collect();
+                    match &f.first {
+                        Some(t) => t.clone(),
+                        None if arms.is_empty() => Ty::Unknown,
+                        None => Ty::Never,
+                    }
+                }
+            },
+            SyntaxKind::Block => self.block_type(&f, &expect),
+            SyntaxKind::ExprStmt => self.expr_stmt(&f, &expect),
+            SyntaxKind::CallExpr => self.call_type(&f),
+            SyntaxKind::TryExpr => self.try_type(n, kid(0)),
+            SyntaxKind::PrefixExpr => self.prefix_type(n, f.op, kid(0)),
+            SyntaxKind::BinExpr => self.bin_type(n, f.op, &f.kids),
+            SyntaxKind::Lambda => {
+                let declared = f.ann.clone().unwrap_or(Ty::Unknown);
+                let result = self.finish_closure(n).unwrap_or(declared);
+                let params = f.params.iter().map(|t| (Mode::Read, t.clone())).collect();
+                Ty::Fn(params, Box::new(result))
+            }
+            SyntaxKind::LetStmt | SyntaxKind::VarStmt => {
+                self.binding(&f);
+                Ty::Unit
+            }
+            SyntaxKind::ReturnStmt => {
+                if f.kids.is_empty()
+                    && let Some(r) = self.fn_result()
+                    && !self.fits(&Ty::Unit, &r)
+                {
+                    let rn = self.name_of(&r);
+                    self.error(
+                        "E0200",
+                        self.ast.span(n),
+                        format!("`return` needs a value: this function returns `{rn}`"),
+                    );
+                }
+                Ty::Never
+            }
+            SyntaxKind::BreakStmt | SyntaxKind::ContinueStmt => Ty::Never,
+            SyntaxKind::AssertStmt => {
+                let literal_false = self.ast.nodes(n).next().is_some_and(|c| {
+                    self.ast.kind(c) == Some(SyntaxKind::Literal)
+                        && self.ast.has_keyword(c, Keyword::False)
+                });
+                if literal_false { Ty::Never } else { Ty::Unit }
+            }
+            SyntaxKind::Clause => {
+                if self.ast.has_keyword(n, Keyword::Ensures) {
+                    self.ensures = self.ensures.saturating_sub(1);
+                }
+                self.default_lits();
+                Ty::Unit
+            }
+            _ => Ty::Unit,
+        };
+        if !is_expr(kind) {
+            return ty;
+        }
+        match expect {
+            Expect::Discard => self.discard(n, kind, &ty),
+            Expect::Ty(e) => {
+                if self.fits(&ty, &e) {
+                    ty
+                } else {
+                    let span = self.ast.span(n);
+                    if kind == SyntaxKind::IfExpr && !f.has_else {
+                        let en = self.name_of(&e);
+                        self.error(
+                            "E0200",
+                            span,
+                            format!(
+                                "expected `{en}`, found `()`: an `if` used as a value needs an `else`"
+                            ),
+                        );
+                    } else {
+                        self.mismatch(span, &e, &ty);
+                    }
+                    e
+                }
+            }
+            _ => ty,
+        }
+    }
+
+    fn if_type(&mut self, f: &Frame, expect: &Expect) -> Ty {
+        match expect {
+            Expect::Discard => Ty::Unit,
+            _ if !f.has_else => Ty::Unit,
+            Expect::Ty(e) => e.clone(),
+            Expect::None => {
+                let then = f.kids.get(1).map(|(_, t)| t.clone()).unwrap_or(Ty::Unknown);
+                let other = f.kids.get(2).map(|(_, t)| t.clone()).unwrap_or(Ty::Unknown);
+                match f.first.clone() {
+                    Some(t) => t,
+                    None if matches!(self.tab.shallow(&then), Ty::Never) => other,
+                    None => then,
+                }
+            }
+        }
+    }
+
+    fn block_type(&mut self, f: &Frame, expect: &Expect) -> Ty {
+        if let Some(last) = f.last_expr {
+            if matches!(expect, Expect::Discard) {
+                return match f.kids.last() {
+                    Some((_, t)) if matches!(self.tab.shallow(t), Ty::Never) => Ty::Never,
+                    _ => Ty::Unit,
+                };
+            }
+            return f
+                .kids
+                .iter()
+                .find(|(c, _)| *c == last)
+                .map(|(_, t)| t.clone())
+                .unwrap_or(Ty::Unknown);
+        }
+        match f.kids.last() {
+            Some((_, t)) if matches!(self.tab.shallow(t), Ty::Never) => Ty::Never,
+            _ => Ty::Unit,
+        }
+    }
+
+    fn expr_stmt(&mut self, f: &Frame, expect: &Expect) -> Ty {
+        let t = f.kids.first().map(|(_, t)| t.clone()).unwrap_or(Ty::Unit);
+        match expect {
+            Expect::Discard if matches!(self.tab.shallow(&t), Ty::Never) => Ty::Never,
+            Expect::Discard => Ty::Unit,
+            _ => t,
+        }
+    }
+
+    /// E0330: a value in a discarding place that is neither `()` nor
+    /// `Never`. An `if` or `match` there passes the discard to its
+    /// branches, and a block to its final expression.
+    fn discard(&mut self, n: u32, kind: SyntaxKind, t: &Ty) -> Ty {
+        if matches!(
+            kind,
+            SyntaxKind::IfExpr | SyntaxKind::MatchExpr | SyntaxKind::Block
+        ) {
+            return t.clone();
+        }
+        let mut t = self.tab.resolve(t);
+        if let Ty::Var(v) = t {
+            t = self.tab.literal_default(v).unwrap_or(Ty::Unknown);
+        }
+        match t {
+            Ty::Unit | Ty::Unknown | Ty::Var(_) | Ty::Never => t,
+            other => {
+                let tn = self.name_of(&other);
+                let span = self.ast.span(n);
+                let risky = self.env.risky(&other);
+                let message = if risky == Tri::Yes {
+                    format!(
+                        "this `{tn}` is never used; handle it with `?` or `match`, or return it"
+                    )
+                } else {
+                    format!("the value of this `{tn}` expression is never used")
+                };
+                let mut d = Diagnostic::error("E0330", span, message);
+                if risky == Tri::No {
+                    d = d.with_fix(
+                        "discard it with `let _ =`",
+                        Applicability::Review,
+                        vec![Edit {
+                            span: Span::new(span.start as usize, span.start as usize),
+                            replace: "let _ = ".into(),
+                        }],
+                    );
+                }
+                self.out.push(d);
+                Ty::Unit
+            }
+        }
+    }
+
+    fn literal(&mut self, n: u32) -> Ty {
+        let Some(tok) = self.ast.tokens(n).next() else {
+            return Ty::Unknown;
+        };
+        let Some(token) = self.ast.token(tok) else {
+            return Ty::Unknown;
+        };
+        let negative = self
+            .frames
+            .last()
+            .is_some_and(|p| p.kind == Some(SyntaxKind::PrefixExpr) && p.op == Some(Punct::Minus));
+        match token.kind {
+            TokenKind::Keyword(Keyword::True | Keyword::False) => Ty::Prim(Prim::Bool),
+            TokenKind::Int => {
+                let text = token.value.as_deref().unwrap_or_else(|| self.ast.text(tok));
+                let v = self.tab.literal(Lit {
+                    value: LitValue::Int(parse_int(text)),
+                    negative,
+                    span: self.ast.span(n),
+                });
+                self.lits.push(v);
+                Ty::Var(v)
+            }
+            TokenKind::Float => {
+                let text = token.value.as_deref().unwrap_or_else(|| self.ast.text(tok));
+                let value = text
+                    .replace('_', "")
+                    .parse::<f64>()
+                    .unwrap_or(f64::INFINITY);
+                let v = self.tab.literal(Lit {
+                    value: LitValue::Float(value),
+                    negative,
+                    span: self.ast.span(n),
+                });
+                self.lits.push(v);
+                Ty::Var(v)
+            }
+            _ => Ty::Unknown,
+        }
+    }
+
+    // ---- names and members ----
+
+    fn is_callee(&self, n: u32) -> bool {
+        self.frames.last().is_some_and(|p| {
+            p.kind == Some(SyntaxKind::CallExpr) && p.kids.is_empty() && p.node != n
+        })
+    }
+
+    fn name_expr(&mut self, n: u32) -> Ty {
+        if self.ast.has_keyword(n, Keyword::SelfValue) {
+            return self.scope.self_ty.clone().unwrap_or(Ty::Unknown);
+        }
+        if let Some(t) = self.ast.lower(n) {
+            if self.res.shadowed.contains(&n) {
+                return Ty::Unknown;
+            }
+            if let Some(id) = self.res.locals.get(&n) {
+                return self.bindings.get(id).cloned().unwrap_or(Ty::Unknown);
+            }
+            let name = self.ast.text(t);
+            if let Some(table) = self.env.table(self.module)
+                && let Some(it) = table.lower.get(name).copied()
+            {
+                return self.item_value(n, name, &it);
+            }
+            if self.ensures > 0 && name == "result" {
+                return self.fn_result().unwrap_or(Ty::Unknown);
+            }
+            return Ty::Unknown;
+        }
+        if let Some(t) = self.ast.upper(n) {
+            let name = self.ast.text(t).to_string();
+            let ctor = self
+                .env
+                .table(self.module)
+                .and_then(|tb| tb.ctors.get(&name))
+                .and_then(|_| self.env.pkg_ctor(self.module, &name))
+                .or_else(|| prelude_ctor(&name));
+            if let Some(c) = ctor {
+                return self.ctor_value(n, &name, c);
+            }
+        }
+        Ty::Unknown
+    }
+
+    fn item_value(&mut self, n: u32, name: &str, it: &crate::items::Item) -> Ty {
+        use crate::items::ItemKind;
+        match it.kind {
+            ItemKind::Fn | ItemKind::Foreign => {
+                let sig = self.env.item_sig(it);
+                self.sig_value(n, name.to_string(), &sig, None)
+            }
+            ItemKind::Const => self.env.const_type(it),
+            _ => Ty::Unknown,
+        }
+    }
+
+    /// Instantiates a signature; registers it when `n` is a callee.
+    fn sig_value(&mut self, n: u32, name: String, sig: &Sig, receiver: Option<&Ty>) -> Ty {
+        let vars: Vec<(ParamId, Ty)> = sig
+            .tparams
+            .iter()
+            .map(|p| (p.clone(), self.tab.fresh(Origin::Param)))
+            .collect();
+        let map = |p: &ParamId| vars.iter().find(|(q, _)| q == p).map(|(_, v)| v.clone());
+        let params: Vec<Param> = sig
+            .params
+            .iter()
+            .map(|p| Param {
+                ty: subst(&p.ty, &map, 0),
+                ..p.clone()
+            })
+            .collect();
+        let result = subst(&sig.result, &map, 0);
+        if let (Some(recv), Some((_, rt))) = (receiver, &sig.receiver) {
+            let rt = subst(rt, &map, 0);
+            self.try_unify(recv, &rt);
+        }
+        let own: Vec<Ty> = vars
+            .iter()
+            .filter(|(p, _)| sig.tparams.last().is_some_and(|l| l.owner == p.owner))
+            .map(|(_, v)| v.clone())
+            .collect();
+        let ty = Ty::Fn(
+            params.iter().map(|p| (p.mode, p.ty.clone())).collect(),
+            Box::new(result.clone()),
+        );
+        if self.is_callee(n) {
+            self.callees.insert(
+                n,
+                Callee {
+                    name,
+                    params,
+                    result,
+                    targs: own,
+                },
+            );
+        }
+        ty
+    }
+
+    fn ctor_value(&mut self, n: u32, name: &str, c: Ctor) -> Ty {
+        let vars: Vec<(ParamId, Ty)> = c
+            .tparams
+            .iter()
+            .map(|p| {
+                let origin = if name == "None" {
+                    Origin::NoneValue
+                } else {
+                    Origin::Param
+                };
+                (p.clone(), self.tab.fresh(origin))
+            })
+            .collect();
+        let map = |p: &ParamId| vars.iter().find(|(q, _)| q == p).map(|(_, v)| v.clone());
+        let owner = subst(&c.owner, &map, 0);
+        if c.fields.is_empty() {
+            return owner;
+        }
+        let labeled = c.fields.len() > 1;
+        let params: Vec<Param> = c
+            .fields
+            .iter()
+            .map(|(l, t)| Param {
+                node: 0,
+                name: l.clone(),
+                labeled,
+                mode: Mode::Read,
+                ty: subst(t, &map, 0),
+            })
+            .collect();
+        let ty = Ty::Fn(
+            params.iter().map(|p| (Mode::Read, p.ty.clone())).collect(),
+            Box::new(owner.clone()),
+        );
+        if self.is_callee(n) {
+            self.callees.insert(
+                n,
+                Callee {
+                    name: name.to_string(),
+                    params,
+                    result: owner,
+                    targs: vars.into_iter().map(|(_, v)| v).collect(),
+                },
+            );
+        }
+        ty
+    }
+
+    /// The import a base `NameExpr` names, when it is not a local or item.
+    fn import_of(&self, base: u32) -> Option<Target> {
+        if self.ast.kind(base) != Some(SyntaxKind::NameExpr) || self.res.locals.contains_key(&base)
+        {
+            return None;
+        }
+        let name = self.ast.text(self.ast.lower(base)?);
+        if self
+            .env
+            .table(self.module)
+            .is_some_and(|tb| tb.lower.contains_key(name))
+        {
+            return None;
+        }
+        self.env.import(self.unit, name)
+    }
+
+    /// The package type a type path `T` or `m.T` names.
+    fn type_path(&self, base: u32) -> Option<(usize, String)> {
+        match self.ast.kind(base)? {
+            SyntaxKind::NameExpr => {
+                let t = self.ast.upper(base)?;
+                let name = self.ast.text(t);
+                self.env
+                    .table(self.module)?
+                    .types
+                    .contains_key(name)
+                    .then(|| (self.module, name.to_string()))
+            }
+            SyntaxKind::FieldExpr => {
+                let inner = self.ast.nodes(base).next()?;
+                let t = self.ast.tokens(base).last()?;
+                if self.ast.token(t)?.kind != TokenKind::Upper {
+                    return None;
+                }
+                let Some(Target::Module(m)) = self.import_of(inner) else {
+                    return None;
+                };
+                let name = self.ast.text(t);
+                self.env
+                    .table(m)?
+                    .types
+                    .contains_key(name)
+                    .then(|| (m, name.to_string()))
+            }
+            _ => None,
+        }
+    }
+
+    fn field_expr(&mut self, n: u32, kids: &[(u32, Ty)]) -> Ty {
+        let Some((base, bt)) = kids.first().cloned() else {
+            return Ty::Unknown;
+        };
+        let Some(mt) = self.ast.tokens(n).last() else {
+            return Ty::Unknown;
+        };
+        let member = self.ast.text(mt).to_string();
+        let upper = self.ast.token(mt).map(|k| k.kind) == Some(TokenKind::Upper);
+        if let Some(target) = self.import_of(base) {
+            let Target::Module(m) = target else {
+                return Ty::Unknown;
+            };
+            // A member the module does not export is E0197; its use is
+            // not typed further.
+            let here = m == self.module;
+            if upper {
+                let has = self
+                    .env
+                    .table(m)
+                    .and_then(|tb| tb.ctors.get(&member))
+                    .is_some_and(|c| here || c.public);
+                return match self.env.pkg_ctor(m, &member).filter(|_| has) {
+                    Some(c) => self.ctor_value(n, &member, c),
+                    None => Ty::Unknown,
+                };
+            }
+            let it = self
+                .env
+                .table(m)
+                .and_then(|tb| tb.lower.get(&member))
+                .filter(|it| here || it.public)
+                .copied();
+            return match it {
+                Some(it) => self.item_value(n, &member, &it),
+                None => Ty::Unknown,
+            };
+        }
+        if let Some((m, ty)) = self.type_path(base) {
+            let it = self
+                .env
+                .table(m)
+                .and_then(|tb| tb.methods.get(&ty))
+                .and_then(|ms| ms.get(&member))
+                .copied();
+            if let Some(it) = it {
+                let sig = self.env.item_sig(&it);
+                if sig.receiver.is_none() {
+                    return self.sig_value(n, format!("{ty}.{member}"), &sig, None);
+                }
+            }
+            return Ty::Unknown;
+        }
+        let bt = self.tab.resolve(&bt);
+        if let Some(it) = self.env.method(&bt, &member) {
+            let sig = self.env.item_sig(&it);
+            if sig.receiver.is_some() {
+                return self.sig_value(n, member, &sig, Some(&bt));
+            }
+            return Ty::Unknown;
+        }
+        if let Some(fields) = self.env.fields(&bt)
+            && let Some((_, t)) = fields.iter().find(|(l, _)| *l == member)
+        {
+            return t.clone();
+        }
+        Ty::Unknown
+    }
+
+    // ---- calls ----
+
+    /// Matches the arguments of the call whose `ArgList` is `list` against
+    /// its callee, and stores what each argument expects.
+    fn match_args(&mut self, list: u32) {
+        let Some(call) = self.frames.last() else {
+            return;
+        };
+        let call_expect = call.expect.clone();
+        let Some((callee_node, callee_ty)) = call.kids.first().cloned() else {
+            return;
+        };
+        let callee = match self.callees.remove(&callee_node) {
+            Some(c) => Some(c),
+            None => {
+                match self.tab.shallow(&callee_ty) {
+                    Ty::Fn(ps, r) => Some(Callee {
+                        name: self.name_of(&callee_ty),
+                        params: ps
+                            .iter()
+                            .map(|(m, t)| Param {
+                                node: 0,
+                                name: String::new(),
+                                labeled: false,
+                                mode: *m,
+                                ty: t.clone(),
+                            })
+                            .collect(),
+                        result: *r,
+                        targs: Vec::new(),
+                    }),
+                    Ty::Unknown | Ty::Var(_) | Ty::Never => None,
+                    other => {
+                        let tn = self.name_of(&other);
+                        self.error(
+                        "E0200",
+                        self.ast.span(callee_node),
+                        format!("this has type `{tn}`, which is not a function, so it cannot be called"),
+                    );
+                        None
+                    }
+                }
+            }
+        };
+        let Some(callee) = callee else {
+            if let Some(f) = self.frames.last_mut() {
+                f.callee = None;
+            }
+            return;
+        };
+        // The expected type first: `Ok(1)` against `Result<Int32, E>`.
+        if let Some(Expect::Ty(e)) = &call_expect {
+            self.try_unify(&callee.result, e);
+        }
+        let args: Vec<u32> = self.ast.nodes(list).collect();
+        let mut expects = HashMap::new();
+        if self.shape_fits(&callee, &args) {
+            let mut positional = callee.params.iter().filter(|p| !p.labeled);
+            let mut labeled = callee.params.iter().filter(|p| p.labeled);
+            for &a in &args {
+                let p = if arg_label(&self.ast, a).is_some() {
+                    labeled.next()
+                } else {
+                    positional.next()
+                };
+                let Some(p) = p else { continue };
+                let mode = arg_mode(&self.ast, a);
+                let span = self.ast.span(a);
+                // A `mut` marker on a place that cannot be `mut` is E0400
+                // already: one diagnostic for one marker.
+                if mode != p.mode && !self.res.bad_mut_args.contains(&a) {
+                    let message = match p.mode {
+                        Mode::Read => format!(
+                            "this argument is marked `{}`, but the parameter takes it by read",
+                            mode.marker().trim()
+                        ),
+                        pm => format!(
+                            "the parameter `{}` is `{}`: mark the argument `{}` at the call",
+                            p.name,
+                            pm.marker().trim(),
+                            pm.marker().trim()
+                        ),
+                    };
+                    self.error("E0200", span, message);
+                }
+                expects.insert(a, p.ty.clone());
+            }
+        } else {
+            let shape = shape_text(&callee, |t| self.name_of(t));
+            self.error(
+                "E0200",
+                self.ast.span(list),
+                format!("this call does not match `{}{shape}`", callee.name),
+            );
+        }
+        if let Some(f) = self.frames.last_mut() {
+            f.callee = Some(callee);
+        }
+        self.pending_args = Some((list, expects));
+    }
+
+    fn shape_fits(&self, callee: &Callee, args: &[u32]) -> bool {
+        let pos: Vec<&Param> = callee.params.iter().filter(|p| !p.labeled).collect();
+        let lab: Vec<&Param> = callee.params.iter().filter(|p| p.labeled).collect();
+        let mut seen_label = false;
+        let mut n_pos = 0;
+        let mut labels = Vec::new();
+        for &a in args {
+            match arg_label(&self.ast, a) {
+                Some(l) => {
+                    seen_label = true;
+                    labels.push(l);
+                }
+                None if seen_label => return false,
+                None => n_pos += 1,
+            }
+        }
+        n_pos == pos.len()
+            && labels.len() == lab.len()
+            && labels.iter().zip(&lab).all(|(l, p)| *l == p.name)
+    }
+
+    fn explicit_type_args(&mut self, n: u32) {
+        let Some(call) = self.frames.last() else {
+            return;
+        };
+        let Some((callee_node, _)) = call.kids.first().cloned() else {
+            return;
+        };
+        let tys: Vec<Ty> = self
+            .ast
+            .nodes(n)
+            .filter(|&c| self.ast.kind(c).is_some_and(SyntaxKind::is_type))
+            .map(|c| self.env.lower(&self.scope, c))
+            .collect();
+        let Some(targs) = self.callees.get(&callee_node).map(|c| c.targs.clone()) else {
+            return;
+        };
+        for (v, t) in targs.iter().zip(&tys) {
+            self.try_unify(t, v);
+        }
+    }
+
+    fn call_type(&mut self, f: &Frame) -> Ty {
+        match &f.callee {
+            Some(c) => c.result.clone(),
+            None => Ty::Unknown,
+        }
+    }
+
+    // ---- operators ----
+
+    fn prefix_type(&mut self, n: u32, op: Option<Punct>, t: Ty) -> Ty {
+        match op {
+            Some(Punct::Bang) => Ty::Prim(Prim::Bool),
+            Some(Punct::Minus) => {
+                let r = self.env.root(&self.tab.resolve(&t));
+                match self.tab.shallow(&r) {
+                    Ty::Unknown | Ty::Var(_) => r,
+                    Ty::Named(Def::Std("time", "Duration"), _) => r,
+                    x if self.is_numeric(&x) => r,
+                    other => {
+                        let tn = self.name_of(&other);
+                        self.error(
+                            "E0200",
+                            self.ast.span(n),
+                            format!("unary `-` is not defined for `{tn}`"),
+                        );
+                        Ty::Unknown
+                    }
+                }
+            }
+            _ => Ty::Unknown,
+        }
+    }
+
+    fn bin_type(&mut self, n: u32, op: Option<Punct>, kids: &[(u32, Ty)]) -> Ty {
+        let Some(op) = op else { return Ty::Unknown };
+        let (Some((ln, l)), Some((rn, r))) = (kids.first().cloned(), kids.get(1).cloned()) else {
+            return Ty::Unknown;
+        };
+        let span = self.ast.span(n);
+        let sym = op.as_str();
+        if matches!(op, Punct::Plus | Punct::Percent) {
+            let string = |w: &Self, t: &Ty| matches!(w.tab.walk(t), Ty::Prim(Prim::String));
+            if string(self, &l) || string(self, &r) {
+                return self.string_operator(n, op, ln, &l);
+            }
+            if !self.fits(&r, &l) && !matches!(self.tab.walk(&l), Ty::Unknown) {
+                let l = self.env.root(&self.tab.resolve(&l));
+                if !self.fits(&r, &l) {
+                    self.mismatch(self.ast.span(rn), &l, &r);
+                }
+            }
+        }
+        let l = self.env.root(&self.tab.resolve(&l));
+        let r = self.env.root(&self.tab.resolve(&r));
+        let t = match self.tab.shallow(&l) {
+            Ty::Unknown => self.tab.shallow(&r),
+            x => x,
+        };
+        match op {
+            Punct::AndAnd | Punct::OrOr | Punct::EqEq | Punct::NotEq => Ty::Prim(Prim::Bool),
+            Punct::Lt | Punct::Le | Punct::Gt | Punct::Ge => {
+                // Built in for numbers, `String` and `Bytes`; through `Ord`
+                // for package types and type parameters (slice 009). No
+                // other built-in type is ordered (decision T-23).
+                let ordered = match &t {
+                    Ty::Prim(p) => *p != Prim::Bool,
+                    Ty::Unknown | Ty::Var(_) | Ty::Param(_) | Ty::Never => true,
+                    Ty::Named(Def::Pkg { .. }, _) | Ty::Named(Def::Std(..), _) => true,
+                    _ => false,
+                };
+                if !ordered {
+                    let tn = self.name_of(&t);
+                    self.error("E0200", span, format!("`{sym}` is not defined for `{tn}`"));
+                }
+                Ty::Prim(Prim::Bool)
+            }
+            _ => {
+                let user = matches!(t, Ty::Named(Def::Pkg { .. }, _) | Ty::Param(_))
+                    && matches!(op, Punct::Plus | Punct::Minus | Punct::Star);
+                match t {
+                    Ty::Unknown | Ty::Var(_) => t,
+                    _ if self.is_numeric(&t) || user => t,
+                    other => {
+                        let tn = self.name_of(&other);
+                        self.error("E0200", span, format!("`{sym}` is not defined for `{tn}`"));
+                        Ty::Unknown
+                    }
+                }
+            }
+        }
+    }
+
+    /// E0038 or E0042 on a typed `String` operand, worded as the parser
+    /// words the literal case; once per chain, at the operator.
+    fn string_operator(&mut self, n: u32, op: Punct, left: u32, lt: &Ty) -> Ty {
+        let reported = self.ast.kind(left) == Some(SyntaxKind::BinExpr)
+            && self.punct(left) == Some(op)
+            && matches!(self.tab.walk(lt), Ty::Prim(Prim::String));
+        if !reported {
+            let at = self
+                .ast
+                .tokens(n)
+                .find(|&t| self.ast.token(t).map(|k| k.kind) == Some(TokenKind::Punct(op)))
+                .map(|t| self.ast.token_span(t))
+                .unwrap_or_else(|| self.ast.span(n));
+            let (code, message) = if op == Punct::Plus {
+                (
+                    "E0038",
+                    "`String` has no `+`: embed values with an `f` literal, as in `f\"{a}{b}\"`",
+                )
+            } else {
+                (
+                    "E0042",
+                    "there is no `%` formatting: embed values with an `f` literal, as in `f\"total: {n}\"`",
+                )
+            };
+            self.error(code, at, message.into());
+        }
+        Ty::Prim(Prim::String)
+    }
+
+    // ---- `?` ----
+
+    fn try_type(&mut self, n: u32, t: Ty) -> Ty {
+        let span = self.ast.span(n);
+        let t = self.tab.resolve(&t);
+        let (kind, inner, err) = match self.tab.shallow(&t) {
+            Ty::Named(Def::Prelude("Option"), a) => {
+                ("Option", a.first().cloned().unwrap_or(Ty::Unknown), None)
+            }
+            Ty::Named(Def::Prelude("Result"), a) => (
+                "Result",
+                a.first().cloned().unwrap_or(Ty::Unknown),
+                Some(a.get(1).cloned().unwrap_or(Ty::Unknown)),
+            ),
+            Ty::Unknown | Ty::Var(_) => ("", Ty::Unknown, None),
+            Ty::Never => return Ty::Never,
+            other => {
+                let tn = self.name_of(&other);
+                self.error(
+                    "E0320",
+                    span,
+                    format!("`?` takes an `Option` or a `Result`, not a `{tn}`"),
+                );
+                return Ty::Unknown;
+            }
+        };
+        let ctx = self.fns.last().map(|(_, c)| match c {
+            FnCx::Fn(r) => Some(r.clone()),
+            FnCx::Closure { result, .. } => Some(result.clone()),
+            FnCx::Test => None,
+            FnCx::Other => Some(Ty::Never),
+        });
+        let Some(ctx) = ctx else { return inner };
+        let Some(r) = ctx else { return inner };
+        if let Some((
+            _,
+            FnCx::Closure {
+                inferred: true,
+                sites,
+                ..
+            },
+        )) = self.fns.last_mut()
+        {
+            if !kind.is_empty() {
+                sites.push((span, t.clone()));
+            }
+            return inner;
+        }
+        let r = self.tab.resolve(&r);
+        let rk = match self.tab.shallow(&r) {
+            Ty::Named(Def::Prelude("Option"), _) => "Option",
+            Ty::Named(Def::Prelude("Result"), _) => "Result",
+            Ty::Unknown | Ty::Var(_) => return inner,
+            Ty::Never => {
+                self.error(
+                    "E0320",
+                    span,
+                    "`?` is allowed only in a function, a closure or a test".into(),
+                );
+                return Ty::Unknown;
+            }
+            _ => "",
+        };
+        if kind.is_empty() {
+            if rk.is_empty() {
+                let rn = self.name_of(&r);
+                self.error(
+                    "E0320",
+                    span,
+                    format!("`?` needs a function that returns an `Option` or a `Result`; this one returns `{rn}`"),
+                );
+            }
+            return inner;
+        }
+        if kind != rk {
+            let rn = self.name_of(&r);
+            let what = if kind == "Option" {
+                "an `Option`"
+            } else {
+                "a `Result`"
+            };
+            self.error(
+                "E0320",
+                span,
+                format!(
+                    "`?` on {what} needs a function that returns {what}; this one returns `{rn}`"
+                ),
+            );
+            return Ty::Unknown;
+        }
+        if let (Some(e), Ty::Named(_, ra)) = (err, self.tab.shallow(&r)) {
+            let fe = ra.get(1).cloned().unwrap_or(Ty::Unknown);
+            let missing = self.missing_members(&e, &fe);
+            if !missing.is_empty() {
+                let fen = self.name_of(&fe);
+                self.error(
+                    "E0320",
+                    span,
+                    format!(
+                        "`?` can return {}, which this function's error set `{fen}` does not include",
+                        super::ty::join_names(&missing)
+                    ),
+                );
+            }
+        }
+        inner
+    }
+
+    /// The members of `e` that fit no member of `set`.
+    fn missing_members(&mut self, e: &Ty, set: &Ty) -> Vec<String> {
+        let e = self.tab.resolve(e);
+        let set = self.tab.resolve(set);
+        if matches!(self.tab.shallow(&set), Ty::Var(_)) {
+            self.try_unify(&e, &set);
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        for m in e.members() {
+            if matches!(m, Ty::Unknown | Ty::Var(_) | Ty::Never) {
+                continue;
+            }
+            let ok = set
+                .members()
+                .iter()
+                .any(|s| matches!(s, Ty::Unknown) || *s == m);
+            if !ok {
+                out.push(self.name_of(&m));
+            }
+        }
+        out
+    }
+
+    /// Settles an inferred closure result from its `?` sites (IMP-11):
+    /// all `Option`, or all `Result` with the error set widened by every
+    /// site's errors. Returns the closure's result type.
+    fn finish_closure(&mut self, n: u32) -> Option<Ty> {
+        let Some((
+            owner,
+            FnCx::Closure {
+                result,
+                inferred,
+                sites,
+            },
+        )) = self.fns.last().map(|(o, c)| (*o, c))
+        else {
+            return None;
+        };
+        if owner != n || !*inferred || sites.is_empty() {
+            return None;
+        }
+        let result = result.clone();
+        let sites = sites.clone();
+        let opt = |w: &Self, t: &Ty| matches!(w.tab.walk(t), Ty::Named(Def::Prelude("Option"), _));
+        let first_opt = sites.first().is_some_and(|(_, t)| opt(self, t));
+        if let Some((span, _)) = sites.iter().find(|(_, t)| opt(self, t) != first_opt) {
+            self.error(
+                "E0320",
+                *span,
+                "this closure uses `?` on both an `Option` and a `Result`; they do not mix".into(),
+            );
+            return None;
+        }
+        let first_span = sites.first().map(|(s, _)| *s).unwrap_or_default();
+        let r = self.tab.resolve(&result);
+        if first_opt {
+            let target = Ty::prelude("Option", vec![self.tab.fresh(Origin::Param)]);
+            if !self.try_unify(&r, &target) {
+                self.closure_not_either(first_span, &r);
+            }
+            return Some(self.tab.resolve(&result));
+        }
+        let mut errs: Vec<Ty> = Vec::new();
+        for (_, t) in &sites {
+            if let Ty::Named(_, a) = self.tab.walk(t) {
+                errs.push(self.tab.resolve(&a.get(1).cloned().unwrap_or(Ty::Unknown)));
+            }
+        }
+        match self.tab.shallow(&r) {
+            Ty::Var(_) => {
+                let target = Ty::prelude(
+                    "Result",
+                    vec![self.tab.fresh(Origin::Param), Ty::union(errs)],
+                );
+                self.try_unify(&r, &target);
+                Some(self.tab.resolve(&result))
+            }
+            Ty::Named(Def::Prelude("Result"), a) => {
+                let ok = a.first().cloned().unwrap_or(Ty::Unknown);
+                let body = self.tab.resolve(&a.get(1).cloned().unwrap_or(Ty::Unknown));
+                if let Ty::Var(v) = self.tab.walk(&body).clone() {
+                    self.tab.bind(v, Ty::union(errs));
+                    return Some(self.tab.resolve(&result));
+                }
+                errs.push(body);
+                Some(Ty::prelude("Result", vec![ok, Ty::union(errs)]))
+            }
+            _ => {
+                self.closure_not_either(first_span, &r);
+                None
+            }
+        }
+    }
+
+    fn closure_not_either(&mut self, span: Span, r: &Ty) {
+        let rn = self.name_of(r);
+        self.error(
+            "E0320",
+            span,
+            format!("`?` needs the closure to return an `Option` or a `Result`; it returns `{rn}`"),
+        );
+    }
+
+    // ---- bindings ----
+
+    fn binding(&mut self, f: &Frame) {
+        self.default_lits();
+        let value = f.kids.last().map(|(_, t)| t.clone()).unwrap_or(Ty::Unknown);
+        let value_node = f.kids.last().map(|(n, _)| *n);
+        let ty = match &f.ann {
+            Some(a) => a.clone(),
+            None => self.tab.resolve(&value),
+        };
+        let target = match f.kind {
+            Some(SyntaxKind::VarStmt) => Some(f.node),
+            _ => f.pattern,
+        };
+        if f.ann.is_none() {
+            let mut free = Vec::new();
+            self.tab.free_vars(&ty, &mut free);
+            if !free.is_empty() {
+                let span = target.map(|t| self.ast.span(t)).unwrap_or_default();
+                let span = match f.kind {
+                    Some(SyntaxKind::VarStmt) => self
+                        .ast
+                        .lower(f.node)
+                        .map(|t| self.ast.token_span(t))
+                        .unwrap_or(span),
+                    _ => span,
+                };
+                let tn = self.name_of(&ty);
+                self.error(
+                    "E0210",
+                    span,
+                    format!(
+                        "cannot infer the type of this binding: `{tn}` is not decided by its value; annotate it, as in `let xs: List<Int> = []`"
+                    ),
+                );
+                for v in free {
+                    self.tab.bind(v, Ty::Unknown);
+                }
+            }
+        }
+        let settled = self.tab.settle(&ty);
+        if let Some(v) = value_node {
+            self.values.insert(v, settled.clone());
+        }
+        if f.kind == Some(SyntaxKind::LetStmt)
+            && let Some(p) = f.pattern
+            && self.ast.kind(p) == Some(SyntaxKind::WildcardPat)
+            && self.env.risky(&settled) == Tri::Yes
+        {
+            let tn = self.name_of(&settled);
+            self.error(
+                "E0331",
+                self.ast.span(f.node),
+                format!(
+                    "`let _ =` discards this `{tn}`; handle it with `?` or `match`, or return it"
+                ),
+            );
+        }
+        match f.kind {
+            Some(SyntaxKind::VarStmt) => {
+                if let Some(&id) = self.res.binds.get(&f.node) {
+                    self.bindings.insert(id, settled);
+                }
+            }
+            _ => {
+                if let Some(p) = f.pattern {
+                    self.bind_pattern(p, settled);
+                }
+            }
+        }
+    }
+
+    fn loop_element(&mut self) -> Ty {
+        let Some(f) = self.frames.last() else {
+            return Ty::Unknown;
+        };
+        if f.range {
+            return Ty::Prim(Prim::Int);
+        }
+        let Some((iter, t)) = f.kids.first().cloned() else {
+            return Ty::Unknown;
+        };
+        let t = self.tab.resolve(&t);
+        match self.tab.shallow(&t) {
+            Ty::Named(Def::Prelude("List" | "Set" | "Seq"), a) => {
+                self.tab.settle(&a.first().cloned().unwrap_or(Ty::Unknown))
+            }
+            Ty::Named(Def::Prelude("Map"), a) => self.tab.settle(&Ty::Tuple(vec![
+                a.first().cloned().unwrap_or(Ty::Unknown),
+                a.get(1).cloned().unwrap_or(Ty::Unknown),
+            ])),
+            Ty::Unknown | Ty::Var(_) => Ty::Unknown,
+            other => {
+                let tn = self.name_of(&other);
+                self.error(
+                    "E0200",
+                    self.ast.span(iter),
+                    format!("`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `{tn}`"),
+                );
+                Ty::Unknown
+            }
+        }
+    }
+
+    /// Types a pattern against the value it matches and binds its names.
+    fn bind_pattern(&mut self, p: u32, ty: Ty) {
+        let mut work = vec![(p, ty)];
+        let mut steps = 0usize;
+        while let Some((p, ty)) = work.pop() {
+            steps += 1;
+            if steps > 100_000 {
+                return;
+            }
+            let ty = self.tab.resolve(&ty);
+            match self.ast.kind(p) {
+                Some(SyntaxKind::BindPat) => {
+                    if let Some(&id) = self.res.binds.get(&p) {
+                        let t = self.tab.settle(&ty);
+                        self.bindings.insert(id, t);
+                    }
+                }
+                Some(SyntaxKind::IsPat) => {
+                    let t = self
+                        .ast
+                        .nodes(p)
+                        .find(|&c| self.ast.kind(c).is_some_and(SyntaxKind::is_type))
+                        .map(|c| self.env.lower(&self.scope, c))
+                        .unwrap_or(Ty::Unknown);
+                    if let Some(&id) = self.res.binds.get(&p) {
+                        self.bindings.insert(id, t);
+                    }
+                }
+                Some(SyntaxKind::TuplePat) => {
+                    let kids: Vec<u32> = self.ast.nodes(p).collect();
+                    match self.tab.shallow(&ty) {
+                        Ty::Tuple(ts) if ts.len() == kids.len() => {
+                            work.extend(kids.into_iter().zip(ts));
+                        }
+                        Ty::Unknown | Ty::Var(_) => {
+                            work.extend(kids.into_iter().map(|k| (k, Ty::Unknown)));
+                        }
+                        other => {
+                            self.pattern_mismatch(p, &other, "a tuple pattern");
+                            work.extend(kids.into_iter().map(|k| (k, Ty::Unknown)));
+                        }
+                    }
+                }
+                Some(SyntaxKind::UnitPat) => {
+                    if !self.fits(&Ty::Unit, &ty) {
+                        self.pattern_mismatch(p, &ty, "`()`");
+                    }
+                }
+                Some(SyntaxKind::LiteralPat) => self.literal_pattern(p, &ty),
+                Some(SyntaxKind::RangePat) => self.range_pattern(p, &ty),
+                Some(SyntaxKind::CtorPat) => self.ctor_pattern(p, ty, &mut work),
+                _ => {}
+            }
+        }
+    }
+
+    fn pattern_mismatch(&mut self, p: u32, ty: &Ty, what: &str) {
+        let tn = self.name_of(ty);
+        self.error(
+            "E0200",
+            self.ast.span(p),
+            format!("{what} cannot match a value of type `{tn}`"),
+        );
+    }
+
+    fn ctor_pattern(&mut self, p: u32, ty: Ty, work: &mut Vec<(u32, Ty)>) {
+        let subs: Vec<u32> = self
+            .ast
+            .node_of(p, SyntaxKind::SubPatList)
+            .map(|l| self.ast.nodes(l).collect())
+            .unwrap_or_default();
+        let unknown = |work: &mut Vec<(u32, Ty)>, ast: &Ast<'_>| {
+            for s in &subs {
+                let target = if ast.kind(*s) == Some(SyntaxKind::FieldPat) {
+                    ast.nodes(*s).next()
+                } else {
+                    Some(*s)
+                };
+                if let Some(t) = target {
+                    work.push((t, Ty::Unknown));
+                }
+            }
+        };
+        let Some(t) = self.ast.upper(p) else {
+            unknown(work, &self.ast);
+            return;
+        };
+        let name = self.ast.text(t).to_string();
+        let ctor = match self.ast.qualifier(p) {
+            Some(q) => match self.env.import(self.unit, self.ast.text(q)) {
+                Some(Target::Module(m)) => self
+                    .env
+                    .table(m)
+                    .and_then(|tb| tb.ctors.get(&name))
+                    .filter(|c| m == self.module || c.public)
+                    .and_then(|_| self.env.pkg_ctor(m, &name)),
+                _ => None,
+            },
+            None => self
+                .env
+                .table(self.module)
+                .filter(|tb| tb.ctors.contains_key(&name))
+                .and_then(|_| self.env.pkg_ctor(self.module, &name))
+                .or_else(|| prelude_ctor(&name)),
+        };
+        let Some(c) = ctor else {
+            unknown(work, &self.ast);
+            return;
+        };
+        let vars: Vec<(ParamId, Ty)> = c
+            .tparams
+            .iter()
+            .map(|q| (q.clone(), self.tab.fresh(Origin::Param)))
+            .collect();
+        let map = |q: &ParamId| vars.iter().find(|(r, _)| r == q).map(|(_, v)| v.clone());
+        let owner = subst(&c.owner, &map, 0);
+        if !self.fits(&owner, &ty) {
+            let (on, tn) = (self.name_of(&owner), self.name_of(&ty));
+            self.error(
+                "E0200",
+                self.ast.span(p),
+                format!("the pattern `{name}` matches `{on}`, but the value has type `{tn}`"),
+            );
+            unknown(work, &self.ast);
+            return;
+        }
+        let fields: Vec<(String, Ty)> = c
+            .fields
+            .iter()
+            .map(|(l, t)| (l.clone(), self.tab.resolve(&subst(t, &map, 0))))
+            .collect();
+        let mut index = 0;
+        for s in subs {
+            match self.ast.kind(s) {
+                Some(SyntaxKind::RestPat) => {}
+                Some(SyntaxKind::FieldPat) => {
+                    let label = self
+                        .ast
+                        .lower(s)
+                        .map(|t| self.ast.text(t))
+                        .unwrap_or_default();
+                    let ft = fields
+                        .iter()
+                        .find(|(l, _)| l == label)
+                        .map(|(_, t)| t.clone())
+                        .unwrap_or(Ty::Unknown);
+                    if let Some(inner) = self.ast.nodes(s).next() {
+                        work.push((inner, ft));
+                    }
+                }
+                _ => {
+                    let ft = fields
+                        .get(index)
+                        .map(|(_, t)| t.clone())
+                        .unwrap_or(Ty::Unknown);
+                    work.push((s, ft));
+                    index += 1;
+                }
+            }
+        }
+    }
+
+    fn literal_pattern(&mut self, p: u32, ty: &Ty) {
+        let negative = self
+            .ast
+            .tokens(p)
+            .any(|t| self.ast.token(t).map(|k| k.kind) == Some(TokenKind::Punct(Punct::Minus)));
+        let token = self
+            .ast
+            .tokens(p)
+            .last()
+            .and_then(|t| self.ast.token(t).map(|k| (t, k)));
+        let found = match token.map(|(_, k)| k.kind).unwrap_or(TokenKind::Eof) {
+            TokenKind::Int => {
+                let Some((tok, token)) = token else { return };
+                let text = token.value.as_deref().unwrap_or_else(|| self.ast.text(tok));
+                let lit = Lit {
+                    value: LitValue::Int(parse_int(text)),
+                    negative,
+                    span: self.ast.span(p),
+                };
+                self.int_pattern(p, ty, &[lit]);
+                return;
+            }
+            TokenKind::Keyword(Keyword::True | Keyword::False) => Ty::Prim(Prim::Bool),
+            _ if self.ast.node_of(p, SyntaxKind::StringLit).is_some() => Ty::Prim(Prim::String),
+            _ => return,
+        };
+        if !self.fits(&found, ty) {
+            let fname = self.name_of(&found);
+            self.pattern_mismatch(p, ty, &format!("a `{fname}` pattern"));
+        }
+    }
+
+    fn range_pattern(&mut self, p: u32, ty: &Ty) {
+        let mut lits = Vec::new();
+        let mut negative = false;
+        for t in self.ast.tokens(p) {
+            match self.ast.token(t).map(|k| (k.kind, k.value.clone())) {
+                Some((TokenKind::Punct(Punct::Minus), _)) => negative = true,
+                Some((TokenKind::Int, value)) => {
+                    let text = value.unwrap_or_else(|| self.ast.text(t).to_string());
+                    lits.push(Lit {
+                        value: LitValue::Int(parse_int(&text)),
+                        negative,
+                        span: self.ast.token_span(t),
+                    });
+                    negative = false;
+                }
+                _ => {}
+            }
+        }
+        self.int_pattern(p, ty, &lits);
+    }
+
+    fn int_pattern(&mut self, p: u32, ty: &Ty, lits: &[Lit]) {
+        let root = self.env.root(&self.tab.resolve(ty));
+        match self.tab.shallow(&root) {
+            Ty::Unknown | Ty::Var(_) => {}
+            Ty::Prim(pr) if pr.is_int() => {
+                let errs = Self::range_errors(pr, lits);
+                self.out.extend(errs);
+            }
+            other => self.pattern_mismatch(p, &other, "an integer pattern"),
+        }
+    }
+
+    // ---- compatibility ----
+
+    /// Whether `actual` fits `expected`, binding variables if it does.
+    fn fits(&mut self, actual: &Ty, expected: &Ty) -> bool {
+        self.attempt(|w| w.unify_top(actual, expected))
+    }
+
+    /// Whether `a` and `b` are the same type, binding variables if they
+    /// are (no top-level relaxation).
+    fn try_unify(&mut self, a: &Ty, b: &Ty) -> bool {
+        self.attempt(|w| w.unify(a, b, 0))
+    }
+
+    /// Runs one unification: on success its range errors are reported,
+    /// on failure every binding, merge and queued error it made is undone.
+    fn attempt(&mut self, f: impl FnOnce(&mut Self) -> bool) -> bool {
+        let mark = self.tab.mark();
+        let errs = self.lit_errs.len();
+        if f(self) {
+            let found: Vec<Diagnostic> = self.lit_errs.drain(errs..).collect();
+            self.out.extend(found);
+            true
+        } else {
+            self.tab.rollback(mark);
+            self.lit_errs.truncate(errs);
+            false
+        }
+    }
+
+    /// The top level, where `Never`, refinements and union members relax
+    /// the match (DOC-SPEC 4, subtyping).
+    fn unify_top(&mut self, a: &Ty, e: &Ty) -> bool {
+        let a = self.tab.shallow(a);
+        let e = self.tab.shallow(e);
+        if matches!(a, Ty::Never) {
+            return true;
+        }
+        if let Ty::Union(ms) = &e
+            && !matches!(a, Ty::Union(_) | Ty::Var(_) | Ty::Unknown)
+        {
+            return ms.contains(&a);
+        }
+        let (ra, re) = (self.env.refinement_base(&a), self.env.refinement_base(&e));
+        if ra.is_some() || re.is_some() {
+            let (ra, re) = (self.env.root(&a), self.env.root(&e));
+            return self.unify(&ra, &re, 0);
+        }
+        self.unify(&a, &e, 0)
+    }
+
+    fn unify(&mut self, a: &Ty, e: &Ty, depth: usize) -> bool {
+        if depth > MAX_DEPTH {
+            return true;
+        }
+        let a = self.tab.shallow(a);
+        let e = self.tab.shallow(e);
+        match (&a, &e) {
+            (Ty::Var(x), Ty::Var(y)) if x == y => true,
+            // A variable meeting `Unknown` becomes `Unknown`, so it is not
+            // later reported as undecided (E0210).
+            (Ty::Var(x), _) => self.bind_var(*x, &e),
+            (_, Ty::Var(y)) => self.bind_var(*y, &a),
+            (Ty::Unknown, _) | (_, Ty::Unknown) => true,
+            (Ty::Never, Ty::Never) | (Ty::Unit, Ty::Unit) => true,
+            (Ty::Prim(p), Ty::Prim(q)) => p == q,
+            (Ty::Param(p), Ty::Param(q)) => p == q,
+            (Ty::Named(da, aa), Ty::Named(de, ae)) => {
+                if da != de || aa.len() != ae.len() {
+                    return false;
+                }
+                if *da == Def::Prelude("Result") && aa.len() == 2 {
+                    return match (aa.first(), ae.first(), aa.get(1), ae.get(1)) {
+                        (Some(ta), Some(te), Some(ea), Some(ee)) => {
+                            self.unify(ta, te, depth + 1) && self.errors_fit(ea, ee, depth + 1)
+                        }
+                        _ => false,
+                    };
+                }
+                aa.iter().zip(ae).all(|(x, y)| self.unify(x, y, depth + 1))
+            }
+            (Ty::Tuple(xs), Ty::Tuple(ys)) => {
+                xs.len() == ys.len() && xs.iter().zip(ys).all(|(x, y)| self.unify(x, y, depth + 1))
+            }
+            (Ty::Fn(pa, ra), Ty::Fn(pe, re)) => {
+                pa.len() == pe.len()
+                    && pa
+                        .iter()
+                        .zip(pe)
+                        .all(|((ma, x), (me, y))| ma == me && self.unify(x, y, depth + 1))
+                    && self.unify(ra, re, depth + 1)
+            }
+            (Ty::Union(xs), Ty::Union(ys)) => xs == ys,
+            _ => false,
+        }
+    }
+
+    /// Error set inclusion: every member of `a` is a member of `e`.
+    fn errors_fit(&mut self, a: &Ty, e: &Ty, depth: usize) -> bool {
+        let a = self.tab.shallow(a);
+        let e = self.tab.shallow(e);
+        if matches!(a, Ty::Var(_) | Ty::Unknown) || matches!(e, Ty::Var(_) | Ty::Unknown) {
+            return self.unify(&a, &e, depth);
+        }
+        let em = e.members();
+        a.members().iter().all(|m| {
+            matches!(m, Ty::Unknown) || em.iter().any(|x| x == m || matches!(x, Ty::Unknown))
+        })
+    }
+
+    fn bind_var(&mut self, v: u32, t: &Ty) -> bool {
+        let Some(origin) = self.tab.origin(v) else {
+            return false;
+        };
+        let target = self.tab.shallow(t);
+        if !origin.is_literal() {
+            if let Ty::Var(w) = target
+                && self.tab.is_literal(w)
+            {
+                self.tab.bind(v, Ty::Var(w));
+                return true;
+            }
+            if occurs(&self.tab, v, &target, 0) {
+                return false;
+            }
+            self.tab.bind(v, target);
+            return true;
+        }
+        match target {
+            Ty::Var(w) => match self.tab.origin(w) {
+                Some(o) if o == origin => {
+                    self.tab.merge_literals(v, w);
+                    true
+                }
+                Some(o) if o.is_literal() => false,
+                _ => {
+                    self.tab.bind(w, Ty::Var(v));
+                    true
+                }
+            },
+            Ty::Unknown => {
+                self.tab.bind(v, Ty::Unknown);
+                true
+            }
+            other => {
+                let Ty::Prim(p) = self.env.root(&other) else {
+                    return false;
+                };
+                let fits = if origin == Origin::IntLit {
+                    p.is_int()
+                } else {
+                    p.is_float()
+                };
+                if !fits {
+                    return false;
+                }
+                let errs = Self::range_errors(p, self.tab.lits(v));
+                self.lit_errs.extend(errs);
+                self.tab.bind(v, other);
+                true
+            }
+        }
+    }
+
+    /// E0201 for each literal outside `p`'s range.
+    fn range_errors(p: Prim, lits: &[Lit]) -> Vec<Diagnostic> {
+        let mut out = Vec::new();
+        if p.is_float() {
+            for l in lits {
+                let LitValue::Float(value) = l.value else {
+                    continue;
+                };
+                let over = value.is_infinite()
+                    || (p == Prim::Float32 && value.abs() > f64::from(f32::MAX));
+                if over {
+                    out.push(Diagnostic::error(
+                        "E0201",
+                        l.span,
+                        format!("this literal is out of range for `{}`", p.name()),
+                    ));
+                }
+            }
+            return out;
+        }
+        let Some((lo, hi)) = p.int_range() else {
+            return out;
+        };
+        for l in lits {
+            let ok = l.signed().is_some_and(|v| lo <= v && v <= hi);
+            if !ok {
+                out.push(Diagnostic::error(
+                    "E0201",
+                    l.span,
+                    format!(
+                        "this literal is out of range for `{}`, which holds {lo} to {hi}",
+                        p.name()
+                    ),
+                ));
+            }
+        }
+        out
+    }
+
+    /// Gives every literal left undecided at the end of a statement its
+    /// default type: `Int` or `Float` (decision T-4).
+    fn default_lits(&mut self) {
+        let lits = std::mem::take(&mut self.lits);
+        for v in lits {
+            if let Ty::Var(w) = self.tab.shallow(&Ty::Var(v))
+                && let Some(def) = self.tab.literal_default(w)
+            {
+                self.fits(&Ty::Var(w), &def);
+            }
+        }
+    }
+}
+
+fn occurs(tab: &Table, v: u32, t: &Ty, depth: usize) -> bool {
+    if depth > MAX_DEPTH {
+        return false;
+    }
+    match tab.walk(t) {
+        Ty::Var(w) => *w == v,
+        Ty::Named(_, ts) | Ty::Tuple(ts) | Ty::Union(ts) => {
+            ts.iter().any(|x| occurs(tab, v, x, depth + 1))
+        }
+        Ty::Fn(ps, r) => {
+            ps.iter().any(|(_, x)| occurs(tab, v, x, depth + 1)) || occurs(tab, v, r, depth + 1)
+        }
+        _ => false,
+    }
+}
+
+/// An integer literal's magnitude: decimal, `0x` or `0b`, with `_` removed.
+fn parse_int(text: &str) -> Option<u64> {
+    let t = text.replace('_', "");
+    if let Some(h) = t.strip_prefix("0x") {
+        u64::from_str_radix(h, 16).ok()
+    } else if let Some(b) = t.strip_prefix("0b") {
+        u64::from_str_radix(b, 2).ok()
+    } else {
+        t.parse().ok()
+    }
+}
+
+fn arg_label(ast: &Ast<'_>, a: u32) -> Option<String> {
+    let mut toks = ast.tokens(a);
+    let first = toks.next()?;
+    let second = toks.next()?;
+    let is_label = ast.token(first)?.kind == TokenKind::Lower
+        && ast.token(second)?.kind == TokenKind::Punct(Punct::Colon);
+    is_label.then(|| ast.text(first).to_string())
+}
+
+fn arg_mode(ast: &Ast<'_>, a: u32) -> Mode {
+    if ast.has_keyword(a, Keyword::Mut) {
+        Mode::Mut
+    } else if ast.has_keyword(a, Keyword::Take) {
+        Mode::Take
+    } else {
+        Mode::Read
+    }
+}
+
+fn shape_text(c: &Callee, name: impl Fn(&Ty) -> String) -> String {
+    let mut s = String::from("(");
+    let pos: Vec<String> = c
+        .params
+        .iter()
+        .filter(|p| !p.labeled)
+        .map(|p| format!("{}{}", p.mode.marker(), name(&p.ty)))
+        .collect();
+    let lab: Vec<String> = c
+        .params
+        .iter()
+        .filter(|p| p.labeled)
+        .map(|p| format!("{}: {}{}", p.name, p.mode.marker(), name(&p.ty)))
+        .collect();
+    s.push_str(&pos.join(", "));
+    if !lab.is_empty() {
+        s.push_str("; ");
+        s.push_str(&lab.join(", "));
+    }
+    s.push(')');
+    s
+}
+
+fn parent_arg_expect(frames: &[Frame], arg: u32) -> Option<Ty> {
+    frames
+        .iter()
+        .rev()
+        .find(|f| f.kind == Some(SyntaxKind::ArgList))
+        .and_then(|f| f.args.get(&arg).cloned())
+}

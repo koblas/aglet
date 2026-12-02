@@ -16,7 +16,7 @@ fn radius() -> Int {
 }
 
 fn area(side: b.Size) -> Int {
-  side.value() * 2
+  side.value * 2
 }
 
 fn label() -> String { f"count {c.count()}" }

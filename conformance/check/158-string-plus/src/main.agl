@@ -1,0 +1,17 @@
+module app
+
+fn greet(name: String; greeting: String) -> String {
+  greeting + name
+}
+
+fn format(pattern: String; n: Int) -> String {
+  pattern % n
+}
+
+fn chain(s: String; t: String) -> String {
+  s + t + s
+}
+
+fn right(n: Int; s: String) -> String {
+  n + s
+}

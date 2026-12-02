@@ -1,0 +1,737 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found an integer literal",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found an integer literal",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found `Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Bool`, found `Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Float`, found an integer literal",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `Float`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 56
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Bool`, found `Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 60
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 60
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 64
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 64
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 68
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 68
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `UserId`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 72
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 72
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `()`: an `if` used as a value needs an `else`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 86
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 84
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this call does not match `takes(Int; label: String)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 90
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 90
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this call does not match `takes(Int; label: String)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 94
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 94
+      }
+    }
+  },
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`n` cannot be passed as `mut`: `n` is a parameter without `mut`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`n` is bound here",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 97
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 15,
+            "line": 97
+          }
+        }
+      }
+    ],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 98
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 98
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this has type `Int`, which is not a function, so it cannot be called",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 102
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 102
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "the pattern `Circle` matches `Shape`, but the value has type `Color`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 107
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 107
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int32`, found `Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 113
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 113
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `List<Natural>`, found `List<Int>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 50,
+        "line": 116
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 48,
+        "line": 116
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "the pattern `Some` matches `Option<_>`, but the value has type `Result<Int, Color>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 119
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 119
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Bool`, found `Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 126
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 126
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found a float literal",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 130
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 130
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found a float literal",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 130
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 130
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this call does not match `takes(Int; label: String)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 136
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 136
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "the parameter `n` is `mut`: mark the argument `mut` at the call",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 145
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 145
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this argument is marked `mut`, but the parameter takes it by read",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 146
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 146
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Bool`, found an integer literal",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 152
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 152
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Bool`, found `Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 156
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 156
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Bool`, found `Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 158
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 158
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Bool`, found `Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 159
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 159
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Bool`, found `Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 165
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 165
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "a `String` pattern cannot match a value of type `Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 170
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 170
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`<` is not defined for `(Int, String)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 176
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 176
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`<` is not defined for `Option<Int>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 176
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 176
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found `Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 181
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 181
+      }
+    }
+  }
+]

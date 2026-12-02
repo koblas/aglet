@@ -4,7 +4,7 @@ pub opaque type Stamp = { ticks: Int }
 
 impl Stamp {
   pub fn zero() -> Stamp {
-    Stamp(ticks: 0)
+    Stamp(0)
   }
 }
 

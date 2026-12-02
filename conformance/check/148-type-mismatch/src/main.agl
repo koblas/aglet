@@ -1,0 +1,183 @@
+module app
+
+type Money = { cents: Int, currency: String }
+
+type UserId = new Int
+
+type Shape =
+  | Circle(radius: Float)
+  | Dot
+
+type Color = | Red | Blue
+
+fn takes(n: Int; label: String) -> Int {
+  n + label.len()
+}
+
+fn annotation() -> Int {
+  let s: String = 1
+  s.len()
+}
+
+fn argument() -> Int {
+  takes("one", label: "x")
+}
+
+fn result() -> String { 42 }
+
+fn early(n: Int) -> String {
+  if n > 0 {
+    return n
+  }
+  "x"
+}
+
+fn condition(n: Int) -> Int {
+  if n {
+    1
+  } else {
+    0
+  }
+}
+
+fn branches(n: Int) -> Int {
+  let v = if n > 0 { 1 } else { "one" }
+  v.len()
+}
+
+fn arms(s: Shape) -> Float {
+  match s {
+    Circle(radius) => radius,
+    Dot => 0,
+  }
+}
+
+fn operands(n: Int, x: Float) -> Bool {
+  n == x
+}
+
+fn logic(n: Int) -> Bool {
+  n && true
+}
+
+fn elements() -> List<Int> {
+  [1, "two", 3]
+}
+
+fn fields() -> Money {
+  Money(cents: "ten", currency: "USD")
+}
+
+fn newtype() -> Int {
+  UserId(7)
+}
+
+fn loops() -> Int {
+  var t = 0
+  for i in 5 {
+    t = t + i
+  }
+  t
+}
+
+fn without_else(n: Int) -> Int {
+  if n > 0 {
+    1
+  }
+}
+
+fn shape_count() -> Int {
+  takes(1)
+}
+
+fn shape_label() -> Int {
+  takes(1, name: "x")
+}
+
+fn shape_mode(n: Int) -> Int {
+  takes(mut n, label: "x")
+}
+
+fn not_a_function(n: Int) -> Int {
+  n(1)
+}
+
+fn pattern(c: Color) -> Int {
+  match c {
+    Circle(_) => 1,
+    _ => 0,
+  }
+}
+
+fn widths(a: Int32; b: Int) -> Int32 {
+  a + b
+}
+
+fn invariant(xs: List<Int>) -> List<Natural> { xs }
+
+fn while_result(r: Result<Int, Color>) -> Int {
+  while let Some(x) = r {
+    let _ = x
+  }
+  0
+}
+
+fn contract(n: Int) -> Int
+  requires n
+{ n }
+
+fn float_range() {
+  for f in 0.0..1.0 {
+    let _ = f
+  }
+}
+
+fn shape_then_args() -> Int {
+  takes("a", "b", "c")
+}
+
+fn bump(n: mut Int) {
+  n = n + 1
+}
+
+fn modes(n: Int) -> Int {
+  var m = n
+  bump(m)
+  takes(mut m, label: "x")
+}
+
+interface Size {
+  fn size(self) -> Int
+
+  law positive(a: Self) { 1 }
+}
+
+fn conditions(n: Int) -> Int
+  ensures n
+{
+  while n {
+    assert n, "never"
+  }
+  n
+}
+
+test conditions {
+  expect conditions(1)
+}
+
+fn string_pattern(n: Int) -> Int {
+  match n {
+    "x" => 1,
+    _ => 0,
+  }
+}
+
+fn ordered(x: (Int, String); y: (Int, String), o: Option<Int>) -> Bool {
+  x < y || o < o
+}
+
+impl UserId {
+  pub fn doubled(self) -> String {
+    self.value * 2
+  }
+}

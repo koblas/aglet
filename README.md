@@ -15,7 +15,7 @@ User documentation: <https://koblas.github.io/aglet/> (source in `mkdocs.yml` an
 | Lexer (section 1) | Done, at DOC-SPEC rev 208: string forms `"…"`, `f"…"` and `"""` blocks; no duration literals (design 004). Conformance cases in `conformance/lex` |
 | Parser (DOC-SPEC 2) | Done at rev 208 (`agl parse`, `agl check`), including `guard let`, `deprecated use` and the `()` pattern (design 005). Cases in `conformance/parse`, spec examples in `conformance/spec-examples`, 50 ported Go/Rust by Example programs in `conformance/examples` |
 | Formatter (DOC-SPEC 14) | Done (`agl fmt`; E0010 from `agl check`). Cases in `conformance/fmt`; spec-example layout gaps in `conformance/spec-examples/fmt-defects.json` |
-| Names (DOC-SPEC 3, 5, 7) | Modules, imports and local names (design 006), items and visibility (design 007) done: `agl check <package>` reports E0150–E0171, E0196–E0199 and the name-based foreign idioms, and knows the std modules' contents. Cases in `conformance/check`. Types and generics not started |
+| Names (DOC-SPEC 3, 5, 7) | Modules, imports and local names (design 006), items and visibility (design 007) done: `agl check <package>` reports E0150–E0171, E0196–E0199 and the name-based foreign idioms, and knows the std modules' contents. Types of expressions (design 008, slice 008a) done: E0200, E0201, E0210, E0310, E0311, E0320, E0330, E0331, E0400. Cases in `conformance/check`. Patterns and members (008b), generics and interfaces (009) not started |
 | Interpreter, `agl test` | Not started |
 
 ## Setup

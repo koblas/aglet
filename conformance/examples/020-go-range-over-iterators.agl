@@ -29,7 +29,7 @@ test gen_fib {
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
-  let stack = Stack(items: [10, 13, 23])
+  let stack = Stack([10, 13, 23])
   for e in stack.all() {
     console.print(f"{e}")?
   }

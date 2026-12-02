@@ -3,5 +3,5 @@ module app.a
 import app.shapes
 
 pub fn make() -> shapes.Shape {
-  shapes.Circle(r: 1)
+  shapes.Circle(1)
 }

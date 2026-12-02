@@ -38,7 +38,7 @@ type Counter = { count: Int }
 
 impl Counter {
   fn bump(self, by: Int) -> Counter {
-    Counter(count: self.count + by)
+    Counter(self.count + by)
   }
 
   fn add(self, by: Int) -> Counter
@@ -48,7 +48,7 @@ impl Counter {
   }
 
   fn zero() -> Counter {
-    Counter(count: 0)
+    Counter(0)
   }
 
   fn empty() -> Counter

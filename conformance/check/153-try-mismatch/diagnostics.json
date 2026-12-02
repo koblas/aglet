@@ -1,0 +1,162 @@
+[
+  {
+    "code": "E0320",
+    "docs": "agl explain E0320",
+    "fixes": [],
+    "message": "`?` on an `Option` needs a function that returns an `Option`; this one returns `Result<Int, Missing>`",
+    "related": [],
+    "rule": "try-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "E0320",
+    "docs": "agl explain E0320",
+    "fixes": [],
+    "message": "`?` on a `Result` needs a function that returns a `Result`; this one returns `Option<Int>`",
+    "related": [],
+    "rule": "try-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "E0320",
+    "docs": "agl explain E0320",
+    "fixes": [],
+    "message": "`?` takes an `Option` or a `Result`, not a `Int`",
+    "related": [],
+    "rule": "try-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "E0320",
+    "docs": "agl explain E0320",
+    "fixes": [],
+    "message": "`?` can return `Invalid`, which this function's error set `Missing` does not include",
+    "related": [],
+    "rule": "try-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "E0320",
+    "docs": "agl explain E0320",
+    "fixes": [],
+    "message": "`?` on an `Option` needs a function that returns an `Option`; this one returns `()`",
+    "related": [],
+    "rule": "try-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "E0320",
+    "docs": "agl explain E0320",
+    "fixes": [],
+    "message": "`?` on a `Result` needs a function that returns a `Result`; this one returns `Option<Int>`",
+    "related": [],
+    "rule": "try-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 52,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 44,
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "E0320",
+    "docs": "agl explain E0320",
+    "fixes": [],
+    "message": "`?` needs a function that returns an `Option` or a `Result`; this one returns `Int`",
+    "related": [],
+    "rule": "try-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 59
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 59
+      }
+    }
+  },
+  {
+    "code": "E0320",
+    "docs": "agl explain E0320",
+    "fixes": [],
+    "message": "this closure uses `?` on both an `Option` and a `Result`; they do not mix",
+    "related": [],
+    "rule": "try-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 69,
+        "line": 63
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 67,
+        "line": 63
+      }
+    }
+  }
+]

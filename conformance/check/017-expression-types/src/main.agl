@@ -1,0 +1,205 @@
+module app
+
+import std.json
+import std.time
+
+type Percent = Int in 0..=100
+
+type UserId = new Int
+
+type Money = { cents: Int, currency: String }
+
+type Shape =
+  | Circle(radius: Float)
+  | Square(side: Float)
+  | Dot
+
+type Missing = | Missing
+
+type Invalid = | Invalid
+
+impl Money {
+  pub fn usd(amount: Int) -> Money {
+    Money(cents: amount * 100, currency: "USD")
+  }
+
+  pub fn times(self, n: Int) -> Money {
+    Money(cents: self.cents * n, currency: self.currency)
+  }
+}
+
+fn sized() -> Int {
+  let small: Int8 = -128
+  let big: UInt64 = 18446744073709551615
+  let ratio: Float32 = 0.5
+  let byte: UInt8 = 255
+  let level: Int32 = 3 + 4
+  let total = level * 2
+  if small < 0 && big > 0 && ratio > 0.0 && byte > 0 && total > 0 {
+    1
+  } else {
+    0
+  }
+}
+
+fn refined(p: Percent, n: Natural) -> Int {
+  let q: Percent = 50
+  let back: Int = p
+  let next: Natural = n - 1
+  back + q + next
+}
+
+fn options(n: Int) -> Option<Int> {
+  let none: Option<Int> = None
+  let items: List<String> = []
+  let more = [1, 2, 3]
+  if n > 0 {
+    Some(more.len() + items.len())
+  } else {
+    none
+  }
+}
+
+fn results(text: String) -> Result<Int32, Missing> {
+  if text == "" {
+    Err(Missing)
+  } else {
+    Ok(7)
+  }
+}
+
+fn widened(text: String) -> Result<Int32, Invalid | Missing> {
+  let n = results(text)?
+  Ok(n + 1)
+}
+
+fn values(s: Shape) -> Float {
+  let area = match s {
+    Circle(radius) => radius * radius * 3.14,
+    Square(side) => side * side,
+    Dot => 0.0,
+  }
+  let id = UserId(7)
+  let raw: Int = id.value
+  let price = Money.usd(raw).times(2)
+  let word = if price.cents > 100 { "big" } else { "small" }
+  let pair = (word, area)
+  let (label, size) = pair
+  if label == "big" {
+    size
+  } else {
+    -size
+  }
+}
+
+fn apply(f: fn(Int) -> Int, x: Int) -> Int {
+  f(x)
+}
+
+fn closures() -> Int {
+  let double = fn(n: Int) -> Int { n * 2 }
+  let shown = json.encode(double(3))
+  apply(fn(n) { n + shown.len() }, 4)
+}
+
+fn first<T>(items: List<T>, fallback: T) -> T {
+  match items.get(0) {
+    Some(item) => item,
+    None => fallback,
+  }
+}
+
+fn generic() -> String {
+  let name = first(["a"], "b")
+  let count: Int = first([1], 2)
+  if count > 0 {
+    name
+  } else {
+    "none"
+  }
+}
+
+fn never(n: Int) -> Int {
+  if n > 0 {
+    return n
+  }
+  todo
+}
+
+fn lowest() -> Int {
+  -9223372036854775808
+}
+
+fn percents(p: Percent) -> Int {
+  let over: Percent = 101
+  let scaled = 10 * p
+  scaled + over
+}
+
+fn annotated() -> Int {
+  var maybe: Option<Int> = None
+  let empty: List<Int> = []
+  maybe = Some(empty.len())
+  match maybe {
+    Some(n) => n,
+    None => 0,
+  }
+}
+
+fn union_member(n: Int) -> Result<Int, Missing | Invalid> {
+  if n > 0 {
+    Err(Missing)
+  } else {
+    Ok(n)
+  }
+}
+
+fn never_arm(o: Option<Int>) -> Int {
+  let v = match o {
+    None => return 0,
+    Some(x) => x,
+  }
+  v
+}
+
+fn account_owner(accounts: Map<Int, String>, id: Int) -> String {
+  let owner = match accounts.get(id) {
+    Some(found) => found,
+    None => {
+      assert false, "id was validated by the caller"
+    },
+  }
+  owner
+}
+
+fn inferred_closure(o: Option<Int>, r: Result<Int, Missing>) -> Int {
+  let g = fn(a: Option<Int>) { Some(a? + 1) }
+  let h = fn(b: Result<Int, Missing>) { Ok(b? * 2) }
+  match (g(o), h(r)) {
+    (Some(x), Ok(y)) => x + y,
+    _ => 0,
+  }
+}
+
+fn negate(d: time.Duration) -> time.Duration {
+  -d
+}
+
+fn widen(n: Int) -> Int {
+  let f = fn(k: Int) {
+    let v = results("x")?
+    if k > 0 {
+      Err(Invalid)
+    } else {
+      Ok(v.to_int())
+    }
+  }
+  match f(n) {
+    Ok(v) => v,
+    Err(_) => 0,
+  }
+}
+
+fn never_try() -> Int {
+  todo?
+}

@@ -6,6 +6,7 @@
 use agl_syntax::{Child, Keyword, Parsed, Punct, Span, SyntaxKind, Token, TokenKind, Tree};
 
 /// One parsed file and its text.
+#[derive(Clone, Copy)]
 pub(crate) struct Ast<'a> {
     pub(crate) src: &'a str,
     pub(crate) parsed: &'a Parsed,

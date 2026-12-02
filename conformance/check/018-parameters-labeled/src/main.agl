@@ -1,0 +1,56 @@
+module app
+
+type Natural2 = Int in 0..
+
+type Point = { x: Int, y: Int }
+
+interface Measure {
+  fn distance(self, other: Self) -> Int
+
+  law symmetric(a: Self, b: Self) {
+    a.distance(b) == b.distance(a)
+  }
+}
+
+impl Measure for Point {
+  fn distance(self, other: Point) -> Int {
+    self.x - other.x + self.y - other.y
+  }
+}
+
+impl Point {
+  pub fn shifted(self, by: Point; up: Bool) -> Point {
+    if up {
+      Point(x: self.x + by.x, y: self.y + by.y)
+    } else {
+      self
+    }
+  }
+}
+
+foreign fn c_abs(value: Int) -> Int = "abs"
+
+fn mixed(count: Int, ratio: Float, name: String; verbose: Bool) -> String {
+  if verbose && count > 0 && ratio > 0.0 {
+    name
+  } else {
+    ""
+  }
+}
+
+fn labeled(a: Int; b: Int, c: Int) -> Int {
+  a + b + c
+}
+
+fn refined(n: Natural2, m: Int) -> Int {
+  n + m
+}
+
+fn calls() -> Int {
+  let add = fn(a: Int, b: Int) -> Int { a + b }
+  let p = Point(x: 1, y: 2).shifted(Point(x: 0, y: 0), up: true)
+  labeled(1, b: 2, c: 3) +
+    refined(4, 5) +
+    add(p.x, c_abs(-1)) +
+    mixed(1, 2.0, "n", verbose: false).len()
+}

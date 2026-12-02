@@ -1,0 +1,28 @@
+module app
+
+type Counter = { count: Int, step: Int }
+
+impl Counter {
+  pub fn bump(mut self) {
+    self.count = self.count + self.step
+  }
+}
+
+fn reset(c: mut Counter) {
+  c.count = 0
+}
+
+fn grow(n: mut Int; by: Int) {
+  n = n + by
+}
+
+fn run() -> Int {
+  var total = 0
+  var c = Counter(count: 1, step: 2)
+  c.bump()
+  reset(mut c)
+  grow(mut total, by: 3)
+  grow(mut c.count, by: 1)
+  total = total + c.count
+  total
+}

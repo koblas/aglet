@@ -1,0 +1,29 @@
+module app
+
+fn ints() -> Int {
+  let a: Int8 = 128
+  let b: Int8 = -129
+  let c: UInt8 = -1
+  let d: Int8 = 0xFF
+  let e = 9223372036854775808
+  let f: Int16 = 32767
+  let g: Int = -9223372036854775808
+  a.to_int() + b.to_int() + c.to_int() + d.to_int() + e + f.to_int() + g
+}
+
+fn floats() -> Float32 { 1.0e39 }
+
+fn patterns(b: UInt8) -> Int {
+  match b {
+    0 => 0,
+    256 => 1,
+    _ => 2,
+  }
+}
+
+fn huge() -> Float { 1.0e400 }
+
+fn no_cascade() -> Int8 {
+  let small: Int8 = 200
+  small
+}

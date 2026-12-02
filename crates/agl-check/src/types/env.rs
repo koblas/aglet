@@ -1,0 +1,654 @@
+//! Declared types across the package: type syntax lowered to [`Ty`],
+//! function signatures, constructors, record fields and refinements
+//! (spec sections 4 and 5).
+//!
+//! Type syntax nests only inside `< >` and `( )` regions and function-type
+//! return links, which the parser bounds (decision P-16), so lowering may
+//! recurse; it also stops at [`MAX_DEPTH`].
+
+use super::ty::{Def, MAX_DEPTH, Mode, ParamId, Prim, Tri, Ty};
+use crate::Unit;
+use crate::imports::{FileImports, Target};
+use crate::items::{Item, ItemTable};
+use crate::modules::Package;
+use crate::std_lib;
+use crate::syntax::Ast;
+use agl_syntax::{Keyword, SyntaxKind, TokenKind};
+use std::rc::Rc;
+
+/// The package-wide facts the type pass reads.
+pub(crate) struct Env<'a> {
+    pub(crate) pkg: &'a Package,
+    pub(crate) tables: &'a [ItemTable],
+    pub(crate) units: &'a [Unit],
+    pub(crate) imports: &'a [FileImports],
+}
+
+/// Where a type is written: its file, the type parameters in scope
+/// (owning node and names, outermost first), and what `Self` means.
+#[derive(Clone, Default)]
+pub(crate) struct Scope {
+    pub(crate) unit: usize,
+    pub(crate) tparams: Vec<(u32, Vec<String>)>,
+    pub(crate) self_ty: Option<Ty>,
+}
+
+/// One parameter of a signature.
+#[derive(Clone, Debug)]
+pub(crate) struct Param {
+    /// The `Param` node, or 0 for a parameter with no declaration.
+    pub(crate) node: u32,
+    pub(crate) name: String,
+    /// Written after `;`.
+    pub(crate) labeled: bool,
+    pub(crate) mode: Mode,
+    pub(crate) ty: Ty,
+}
+
+/// A callable's signature, with its type parameters still free.
+#[derive(Clone, Debug)]
+pub(crate) struct Sig {
+    pub(crate) params: Vec<Param>,
+    pub(crate) result: Ty,
+    pub(crate) tparams: Vec<ParamId>,
+    /// The receiver's mode and type, for a method.
+    pub(crate) receiver: Option<(Mode, Ty)>,
+}
+
+/// The std types that are resources (spec section 13).
+const STD_RESOURCES: &[(&str, &str)] = &[("fs", "File"), ("net", "Conn"), ("net", "Listener")];
+
+/// The prelude refinements of `Int` (spec section 13).
+const PRELUDE_REFINEMENTS: &[&str] = &["Natural", "Positive", "Byte"];
+
+impl<'a> Env<'a> {
+    pub(crate) fn ast(&self, unit: usize) -> Option<Ast<'a>> {
+        self.units.get(unit).and_then(Unit::ast)
+    }
+
+    pub(crate) fn module_of(&self, unit: usize) -> Option<usize> {
+        self.pkg.module_of.get(unit).copied()
+    }
+
+    pub(crate) fn table(&self, module: usize) -> Option<&'a ItemTable> {
+        self.tables.get(module)
+    }
+
+    /// The import of `unit` bound to `name`.
+    pub(crate) fn import(&self, unit: usize, name: &str) -> Option<Target> {
+        let imps = self.imports.get(unit)?;
+        let i = *imps.by_name.get(name)?;
+        imps.list.get(i).map(|imp| imp.target)
+    }
+
+    /// The display of a definition as `unit` would write it.
+    pub(crate) fn def_name(&self, unit: usize, d: &Def) -> String {
+        match d {
+            Def::Prelude(n) => (*n).to_string(),
+            Def::Std(m, n) => format!("{m}.{n}"),
+            Def::Pkg { module, name } => {
+                if self.module_of(unit) == Some(*module) {
+                    return name.to_string();
+                }
+                let path = self.pkg.modules.get(*module).map(|m| m.path.as_str());
+                let seg = path.and_then(|p| p.rsplit('.').next()).unwrap_or_default();
+                format!("{seg}.{name}")
+            }
+        }
+    }
+
+    // ---- type syntax ----
+
+    /// Lowers the type node `n` of `sc.unit`.
+    pub(crate) fn lower(&self, sc: &Scope, n: u32) -> Ty {
+        self.lower_at(sc, n, 0)
+    }
+
+    fn lower_at(&self, sc: &Scope, n: u32, depth: usize) -> Ty {
+        if depth > MAX_DEPTH {
+            return Ty::Unknown;
+        }
+        let Some(ast) = self.ast(sc.unit) else {
+            return Ty::Unknown;
+        };
+        let kids = |n: u32| -> Vec<Ty> {
+            ast.nodes(n)
+                .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+                .map(|c| self.lower_at(sc, c, depth + 1))
+                .collect()
+        };
+        match ast.kind(n) {
+            Some(SyntaxKind::UnitType) => Ty::Unit,
+            Some(SyntaxKind::ParenType) => kids(n).into_iter().next().unwrap_or(Ty::Unknown),
+            Some(SyntaxKind::TupleType) => Ty::Tuple(kids(n)),
+            Some(SyntaxKind::UnionType) => Ty::union(kids(n)),
+            Some(SyntaxKind::FnType) => {
+                // Each parameter type may be preceded by a mode keyword.
+                let mut params = Vec::new();
+                let mut mode = Mode::Read;
+                let mut result = Ty::Unit;
+                let mut after_arrow = false;
+                for c in ast.tree().children(n) {
+                    match c {
+                        agl_syntax::Child::Token(t) => match ast.token(*t).map(|k| k.kind) {
+                            Some(TokenKind::Keyword(Keyword::Mut)) => mode = Mode::Mut,
+                            Some(TokenKind::Keyword(Keyword::Take)) => mode = Mode::Take,
+                            Some(TokenKind::Punct(agl_syntax::Punct::Arrow)) => after_arrow = true,
+                            _ => {}
+                        },
+                        agl_syntax::Child::Node(m) => {
+                            let t = self.lower_at(sc, *m, depth + 1);
+                            if after_arrow {
+                                result = t;
+                            } else {
+                                params.push((mode, t));
+                                mode = Mode::Read;
+                            }
+                        }
+                    }
+                }
+                Ty::Fn(params, Box::new(result))
+            }
+            Some(SyntaxKind::PathType) => {
+                let args = ast
+                    .node_of(n, SyntaxKind::TypeArgs)
+                    .map(&kids)
+                    .unwrap_or_default();
+                self.path_type(sc, &ast, n, args)
+            }
+            _ => Ty::Unknown,
+        }
+    }
+
+    fn path_type(&self, sc: &Scope, ast: &Ast<'_>, n: u32, args: Vec<Ty>) -> Ty {
+        if ast.has_keyword(n, Keyword::SelfType) {
+            return sc.self_ty.clone().unwrap_or(Ty::Unknown);
+        }
+        let Some(t) = ast.upper(n) else {
+            return Ty::Unknown;
+        };
+        let name = ast.text(t);
+        if let Some(q) = ast.qualifier(n) {
+            return match self.import(sc.unit, ast.text(q)) {
+                Some(Target::Module(m)) => self.pkg_type(m, name, args),
+                Some(Target::Std(sm)) => match sm.types.iter().find(|(x, _)| *x == name) {
+                    Some((x, _)) => Ty::Named(Def::Std(sm.name, x), args),
+                    None => Ty::Unknown,
+                },
+                _ => Ty::Unknown,
+            };
+        }
+        for (owner, names) in sc.tparams.iter().rev() {
+            if let Some(index) = names.iter().position(|p| p == name) {
+                return Ty::Param(ParamId {
+                    unit: sc.unit,
+                    owner: *owner,
+                    index,
+                    name: Rc::from(name),
+                });
+            }
+        }
+        if let Some(m) = self.module_of(sc.unit)
+            && self.table(m).is_some_and(|tb| tb.types.contains_key(name))
+        {
+            return self.pkg_type(m, name, args);
+        }
+        if let Some(p) = Prim::from_name(name) {
+            return Ty::Prim(p);
+        }
+        match std_lib::PRELUDE_TYPES.iter().find(|x| **x == name) {
+            Some(x) => Ty::prelude(x, args),
+            None => Ty::Unknown,
+        }
+    }
+
+    fn pkg_type(&self, module: usize, name: &str, args: Vec<Ty>) -> Ty {
+        match self.table(module).and_then(|tb| tb.types.get(name)) {
+            Some(_) => Ty::Named(
+                Def::Pkg {
+                    module,
+                    name: Rc::from(name),
+                },
+                args,
+            ),
+            None => Ty::Unknown,
+        }
+    }
+
+    // ---- declarations ----
+
+    /// The type parameter names a node declares.
+    pub(crate) fn tparam_names(ast: &Ast<'_>, n: u32) -> Vec<String> {
+        ast.node_of(n, SyntaxKind::TypeParams)
+            .map(|tp| {
+                ast.nodes(tp)
+                    .filter_map(|p| ast.upper(p))
+                    .map(|t| ast.text(t).to_string())
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    fn param_ids(&self, unit: usize, owner: u32, names: &[String]) -> Vec<ParamId> {
+        names
+            .iter()
+            .enumerate()
+            .map(|(index, name)| ParamId {
+                unit,
+                owner,
+                index,
+                name: Rc::from(name.as_str()),
+            })
+            .collect()
+    }
+
+    /// The scope of an `impl`: its type parameters and its `Self`.
+    pub(crate) fn impl_scope(&self, unit: usize, imp: u32) -> Scope {
+        let Some(ast) = self.ast(unit) else {
+            return Scope::default();
+        };
+        let mut sc = Scope {
+            unit,
+            tparams: vec![(imp, Self::tparam_names(&ast, imp))],
+            self_ty: None,
+        };
+        let target = ast
+            .nodes(imp)
+            .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+            .last();
+        sc.self_ty = target.map(|t| self.lower(&sc, t));
+        sc
+    }
+
+    /// The signature of a `FnDecl`, `FnSig` or `ForeignDecl` of `unit`,
+    /// within `outer` (an `impl`'s scope, or none).
+    pub(crate) fn sig(&self, unit: usize, f: u32, outer: Option<&Scope>) -> Sig {
+        let mut sc = outer.cloned().unwrap_or(Scope {
+            unit,
+            ..Scope::default()
+        });
+        let Some(ast) = self.ast(unit) else {
+            return Sig {
+                params: Vec::new(),
+                result: Ty::Unknown,
+                tparams: Vec::new(),
+                receiver: None,
+            };
+        };
+        let own = Self::tparam_names(&ast, f);
+        let mut tparams: Vec<ParamId> = Vec::new();
+        for (owner, names) in &sc.tparams {
+            tparams.extend(self.param_ids(unit, *owner, names));
+        }
+        tparams.extend(self.param_ids(unit, f, &own));
+        sc.tparams.push((f, own));
+        let mut params = Vec::new();
+        let mut receiver = None;
+        if let Some(list) = ast.node_of(f, SyntaxKind::ParamList) {
+            let mut labeled = false;
+            for c in ast.tree().children(list) {
+                match c {
+                    agl_syntax::Child::Token(t) => {
+                        if ast.token(*t).map(|k| k.kind)
+                            == Some(TokenKind::Punct(agl_syntax::Punct::Semi))
+                        {
+                            labeled = true;
+                        }
+                    }
+                    agl_syntax::Child::Node(p) => {
+                        let mode = param_mode(&ast, *p);
+                        if ast.has_keyword(*p, Keyword::SelfValue) {
+                            let ty = sc.self_ty.clone().unwrap_or(Ty::Unknown);
+                            receiver = Some((mode, ty));
+                            continue;
+                        }
+                        let ty = ast
+                            .nodes(*p)
+                            .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+                            .map(|c| self.lower(&sc, c))
+                            .unwrap_or(Ty::Unknown);
+                        let name = ast.lower(*p).map(|t| ast.text(t)).unwrap_or_default();
+                        params.push(Param {
+                            node: *p,
+                            name: name.to_string(),
+                            labeled,
+                            mode,
+                            ty,
+                        });
+                    }
+                }
+            }
+        }
+        let result = result_type(&ast, f)
+            .map(|r| self.lower(&sc, r))
+            .unwrap_or(Ty::Unit);
+        Sig {
+            params,
+            result,
+            tparams,
+            receiver,
+        }
+    }
+
+    /// The scope a declaration of `unit` sits in: an `impl`'s, when `owner`
+    /// is one.
+    pub(crate) fn owner_scope(&self, unit: usize, owner: u32) -> Option<Scope> {
+        let ast = self.ast(unit)?;
+        (ast.kind(owner) == Some(SyntaxKind::ImplDecl)).then(|| self.impl_scope(unit, owner))
+    }
+
+    /// The signature of a package item (a function or a method).
+    pub(crate) fn item_sig(&self, it: &Item) -> Sig {
+        let outer = if it.owner != it.node {
+            self.owner_scope(it.unit, it.owner)
+        } else {
+            None
+        };
+        self.sig(it.unit, it.node, outer.as_ref())
+    }
+
+    /// The declared type of a constant.
+    pub(crate) fn const_type(&self, it: &Item) -> Ty {
+        let Some(ast) = self.ast(it.unit) else {
+            return Ty::Unknown;
+        };
+        let sc = Scope {
+            unit: it.unit,
+            ..Scope::default()
+        };
+        ast.nodes(it.node)
+            .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+            .map(|c| self.lower(&sc, c))
+            .unwrap_or(Ty::Unknown)
+    }
+
+    /// The `TypeDecl` of a package type: its unit and node.
+    pub(crate) fn type_decl(&self, module: usize, name: &str) -> Option<(usize, u32)> {
+        let it = self.table(module)?.types.get(name)?;
+        let ast = self.ast(it.unit)?;
+        (ast.kind(it.node) == Some(SyntaxKind::TypeDecl)).then_some((it.unit, it.node))
+    }
+
+    fn decl_scope(&self, unit: usize, decl: u32) -> Scope {
+        let names = self
+            .ast(unit)
+            .map(|a| Self::tparam_names(&a, decl))
+            .unwrap_or_default();
+        Scope {
+            unit,
+            tparams: vec![(decl, names)],
+            self_ty: None,
+        }
+    }
+
+    /// A package type with its own parameters as arguments.
+    fn decl_type(&self, module: usize, unit: usize, decl: u32) -> (Ty, Vec<ParamId>) {
+        let Some(ast) = self.ast(unit) else {
+            return (Ty::Unknown, Vec::new());
+        };
+        let names = Self::tparam_names(&ast, decl);
+        let ids = self.param_ids(unit, decl, &names);
+        let name = ast.upper(decl).map(|t| ast.text(t)).unwrap_or_default();
+        let ty = Ty::Named(
+            Def::Pkg {
+                module,
+                name: Rc::from(name),
+            },
+            ids.iter().cloned().map(Ty::Param).collect(),
+        );
+        (ty, ids)
+    }
+
+    /// A package constructor's owner type, type parameters and fields.
+    pub(crate) fn pkg_ctor(&self, module: usize, name: &str) -> Option<Ctor> {
+        let it = self.table(module)?.ctors.get(name)?;
+        let ast = self.ast(it.unit)?;
+        let (owner, tparams) = self.decl_type(module, it.unit, it.owner);
+        let sc = self.decl_scope(it.unit, it.owner);
+        let fields_of = |n: u32| -> Vec<(String, Ty)> {
+            ast.nodes(n)
+                .filter(|&f| ast.kind(f) == Some(SyntaxKind::Field))
+                .map(|f| {
+                    let label = ast.lower(f).map(|t| ast.text(t)).unwrap_or_default();
+                    let ty = ast
+                        .nodes(f)
+                        .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+                        .map(|c| self.lower(&sc, c))
+                        .unwrap_or(Ty::Unknown);
+                    (label.to_string(), ty)
+                })
+                .collect()
+        };
+        let fields = if it.node != it.owner {
+            fields_of(it.node)
+        } else if let Some(rec) = ast.node_of(it.owner, SyntaxKind::RecordDef) {
+            fields_of(rec)
+        } else if let Some(nt) = ast.node_of(it.owner, SyntaxKind::NewtypeDef) {
+            let inner = ast
+                .nodes(nt)
+                .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+                .map(|c| self.lower(&sc, c))
+                .unwrap_or(Ty::Unknown);
+            vec![("value".to_string(), inner)]
+        } else {
+            Vec::new()
+        };
+        Some(Ctor {
+            owner,
+            tparams,
+            fields,
+        })
+    }
+
+    /// The fields of a record or newtype value of type `t`, its type
+    /// arguments substituted.
+    pub(crate) fn fields(&self, t: &Ty) -> Option<Vec<(String, Ty)>> {
+        let Ty::Named(Def::Pkg { module, name }, args) = t else {
+            return None;
+        };
+        let (unit, decl) = self.type_decl(*module, name)?;
+        let ast = self.ast(unit)?;
+        let is_product = ast.node_of(decl, SyntaxKind::RecordDef).is_some()
+            || ast.node_of(decl, SyntaxKind::NewtypeDef).is_some();
+        if !is_product {
+            return None;
+        }
+        let c = self.pkg_ctor(*module, name)?;
+        let map = |p: &ParamId| {
+            c.tparams
+                .iter()
+                .position(|q| q == p)
+                .and_then(|i| args.get(i).cloned())
+        };
+        Some(
+            c.fields
+                .iter()
+                .map(|(l, ft)| (l.clone(), super::ty::subst(ft, &map, 0)))
+                .collect(),
+        )
+    }
+
+    /// The base of a refinement type, if `t` is one.
+    pub(crate) fn refinement_base(&self, t: &Ty) -> Option<Ty> {
+        match t {
+            Ty::Named(Def::Prelude(n), _) if PRELUDE_REFINEMENTS.contains(n) => {
+                Some(Ty::Prim(Prim::Int))
+            }
+            Ty::Named(Def::Pkg { module, name }, _) => {
+                let (unit, decl) = self.type_decl(*module, name)?;
+                let ast = self.ast(unit)?;
+                let rd = ast.node_of(decl, SyntaxKind::RefineDef)?;
+                let base = ast
+                    .nodes(rd)
+                    .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))?;
+                Some(self.lower(&self.decl_scope(unit, decl), base))
+            }
+            Ty::Named(Def::Std("net", "Port"), _) => Some(Ty::Prim(Prim::Int)),
+            _ => None,
+        }
+    }
+
+    /// `t` with refinements stripped down to their base.
+    pub(crate) fn root(&self, t: &Ty) -> Ty {
+        let mut t = t.clone();
+        for _ in 0..MAX_DEPTH {
+            match self.refinement_base(&t) {
+                Some(b) => t = b,
+                None => return t,
+            }
+        }
+        Ty::Unknown
+    }
+
+    /// Whether binding `t` to `_` would discard what must not be
+    /// discarded: a `Result`, a task, or a resource (decision T-8).
+    pub(crate) fn risky(&self, t: &Ty) -> Tri {
+        self.risky_at(t, 0)
+    }
+
+    fn risky_at(&self, t: &Ty, depth: usize) -> Tri {
+        if depth > 8 {
+            return Tri::Unknown;
+        }
+        // The worst answer over the parts: a tuple or record that holds a
+        // `Result` would discard it too.
+        let worst = |ts: &mut dyn Iterator<Item = Tri>| {
+            ts.fold(Tri::No, |acc, x| match (acc, x) {
+                (Tri::Yes, _) | (_, Tri::Yes) => Tri::Yes,
+                (Tri::Unknown, _) | (_, Tri::Unknown) => Tri::Unknown,
+                _ => Tri::No,
+            })
+        };
+        match t {
+            Ty::Tuple(ts) => worst(&mut ts.iter().map(|x| self.risky_at(x, depth + 1))),
+            Ty::Unknown | Ty::Var(_) | Ty::Param(_) => Tri::Unknown,
+            Ty::Named(Def::Prelude("Result" | "Task"), _) => Tri::Yes,
+            // A resource may sit in an `Option` (spec section 10).
+            Ty::Named(Def::Prelude("Option"), args) => match args.first() {
+                Some(t) => self.risky_at(t, depth + 1),
+                None => Tri::Unknown,
+            },
+            Ty::Named(Def::Std(m, n), _) if STD_RESOURCES.contains(&(m, n)) => Tri::Yes,
+            Ty::Named(Def::Std(..), _) => Tri::Unknown,
+            Ty::Named(Def::Pkg { module, name }, _) => {
+                let Some(it) = self.table(*module).and_then(|tb| tb.types.get(&**name)) else {
+                    return Tri::Unknown;
+                };
+                let Some(ast) = self.ast(it.unit) else {
+                    return Tri::Unknown;
+                };
+                if ast.has_keyword(it.node, Keyword::Resource) {
+                    return Tri::Yes;
+                }
+                match self.fields(t) {
+                    Some(fs) => worst(&mut fs.iter().map(|(_, x)| self.risky_at(x, depth + 1))),
+                    None => Tri::No,
+                }
+            }
+            _ => Tri::No,
+        }
+    }
+
+    /// The inherent method `name` of a package type.
+    pub(crate) fn method(&self, t: &Ty, name: &str) -> Option<Item> {
+        let Ty::Named(Def::Pkg { module, name: ty }, _) = t else {
+            return None;
+        };
+        self.table(*module)?.methods.get(&**ty)?.get(name).copied()
+    }
+}
+
+/// A constructor: the type it builds (with its own parameters free), those
+/// parameters, and its fields in declaration order.
+#[derive(Clone, Debug)]
+pub(crate) struct Ctor {
+    pub(crate) owner: Ty,
+    pub(crate) tparams: Vec<ParamId>,
+    pub(crate) fields: Vec<(String, Ty)>,
+}
+
+fn prelude_param(index: usize, name: &str) -> ParamId {
+    ParamId {
+        unit: usize::MAX,
+        owner: u32::MAX,
+        index,
+        name: Rc::from(name),
+    }
+}
+
+/// A prelude constructor. `Trap`'s fields are not modelled.
+pub(crate) fn prelude_ctor(name: &str) -> Option<Ctor> {
+    let t = || prelude_param(0, "T");
+    let e = || prelude_param(1, "E");
+    let simple = |ty: &'static str| Ctor {
+        owner: Ty::prelude(ty, Vec::new()),
+        tparams: Vec::new(),
+        fields: Vec::new(),
+    };
+    Some(match name {
+        "Some" | "None" => Ctor {
+            owner: Ty::prelude("Option", vec![Ty::Param(t())]),
+            tparams: vec![t()],
+            fields: if name == "Some" {
+                vec![("value".into(), Ty::Param(t()))]
+            } else {
+                Vec::new()
+            },
+        },
+        "Ok" | "Err" => Ctor {
+            owner: Ty::prelude("Result", vec![Ty::Param(t()), Ty::Param(e())]),
+            tparams: vec![t(), e()],
+            fields: if name == "Ok" {
+                vec![("value".into(), Ty::Param(t()))]
+            } else {
+                vec![("error".into(), Ty::Param(e()))]
+            },
+        },
+        "Less" | "Equal" | "Greater" => simple("Ordering"),
+        "Cancelled" => simple("Cancelled"),
+        "Finished" | "TimedOut" => Ctor {
+            owner: Ty::prelude("Timed", vec![Ty::Param(t())]),
+            tparams: vec![t()],
+            fields: if name == "Finished" {
+                vec![("value".into(), Ty::Param(t()))]
+            } else {
+                Vec::new()
+            },
+        },
+        "Assertion" | "Contract" | "Todo" | "OutOfMemory" | "StackOverflow" | "Overflow" => {
+            simple("TrapKind")
+        }
+        _ => return None,
+    })
+}
+
+fn param_mode(ast: &Ast<'_>, p: u32) -> Mode {
+    if ast.has_keyword(p, Keyword::Mut) {
+        Mode::Mut
+    } else if ast.has_keyword(p, Keyword::Take) {
+        Mode::Take
+    } else {
+        Mode::Read
+    }
+}
+
+/// The result type node of a function: the type after `->`.
+pub(crate) fn result_type(ast: &Ast<'_>, f: u32) -> Option<u32> {
+    let mut arrow = false;
+    for c in ast.tree().children(f) {
+        match c {
+            agl_syntax::Child::Token(t) => {
+                if ast.token(*t).map(|k| k.kind) == Some(TokenKind::Punct(agl_syntax::Punct::Arrow))
+                {
+                    arrow = true;
+                }
+            }
+            agl_syntax::Child::Node(m) => {
+                if arrow && ast.kind(*m).is_some_and(SyntaxKind::is_type) {
+                    return Some(*m);
+                }
+            }
+        }
+    }
+    None
+}

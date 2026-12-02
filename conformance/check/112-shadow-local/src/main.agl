@@ -1,6 +1,6 @@
 module app
 
-fn f(c: Bool) -> Int {
+fn f(; c: Bool) -> Int {
   let x = 1
   if c {
     let x = 2

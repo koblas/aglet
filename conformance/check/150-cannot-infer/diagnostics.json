@@ -1,0 +1,102 @@
+[
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer the type of this binding: `List<_>` is not decided by its value; annotate it, as in `let xs: List<Int> = []`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer the type of this binding: `Option<_>` is not decided by its value; annotate it, as in `let xs: List<Int> = []`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer the type of this binding: `(Option<_>, Int)` is not decided by its value; annotate it, as in `let xs: List<Int> = []`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer the type of this binding: `Result<Int, _>` is not decided by its value; annotate it, as in `let xs: List<Int> = []`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer the type of this binding: `List<_>` is not decided by its value; annotate it, as in `let xs: List<Int> = []`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 18
+      }
+    }
+  }
+]

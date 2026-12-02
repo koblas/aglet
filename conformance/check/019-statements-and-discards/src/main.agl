@@ -1,0 +1,46 @@
+module app
+
+import std.json
+
+fn log(message: String) {
+  let _ = message
+}
+
+fn unit_body(io: Io, n: Int) {
+  log("start")
+  io.log.info("unknown result")
+  let _ = 5
+  let _ = json.encode(n)
+  if n > 0 {
+    log("positive")
+  }
+  for i in 0..n {
+    log(json.encode(i))
+  }
+  var k = 0
+  while k < n {
+    k = k + 1
+  }
+}
+
+fn parse(text: String) -> Result<Int, json.Error> {
+  let v = json.parse(text)?
+  match v {
+    json.Number(_) => Ok(1),
+    _ => Ok(0),
+  }
+}
+
+fn maybe(n: Int) -> Option<Int> {
+  if n > 0 {
+    Some(n)
+  } else {
+    None
+  }
+}
+
+test parse {
+  let n = parse("1")?
+  let m = maybe(n)?
+  expect m == 1
+}

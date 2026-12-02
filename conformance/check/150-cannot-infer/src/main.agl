@@ -1,0 +1,20 @@
+module app
+
+fn empty() -> Int {
+  let xs = []
+  var y = None
+  let p = (None, 1)
+  let fine: List<Int> = []
+  let ok = Ok(1)
+  y = Some(2)
+  xs.len() + fine.len() + p.len() + ok.len()
+}
+
+fn nothing<T>() -> List<T> {
+  []
+}
+
+fn generic() -> Int {
+  let xs = nothing()
+  xs.len()
+}

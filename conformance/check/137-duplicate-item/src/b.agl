@@ -15,7 +15,7 @@ type Point = { x: Int }
 type Point = { y: Int }
 
 fn origin() -> Point {
-  Point(x: 0)
+  Point(0)
 }
 
 type Mark = | Point

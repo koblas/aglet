@@ -1,0 +1,122 @@
+[
+  {
+    "code": "E0311",
+    "docs": "agl explain E0311",
+    "fixes": [],
+    "message": "`on` is a positional `Bool` parameter; a `Bool` is labeled: move it after `;`",
+    "related": [],
+    "rule": "unlabeled-bool",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0311",
+    "docs": "agl explain E0311",
+    "fixes": [],
+    "message": "`flag` is a positional `Bool` parameter; a `Bool` is labeled: move it after `;`",
+    "related": [],
+    "rule": "unlabeled-bool",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0311",
+    "docs": "agl explain E0311",
+    "fixes": [],
+    "message": "`a` is a positional `Bool` parameter; a `Bool` is labeled: move it after `;`",
+    "related": [],
+    "rule": "unlabeled-bool",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0311",
+    "docs": "agl explain E0311",
+    "fixes": [],
+    "message": "`b` is a positional `Bool` parameter; a `Bool` is labeled: move it after `;`",
+    "related": [],
+    "rule": "unlabeled-bool",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0311",
+    "docs": "agl explain E0311",
+    "fixes": [],
+    "message": "`verbose` is a positional `Bool` parameter; a `Bool` is labeled: move it after `;`",
+    "related": [],
+    "rule": "unlabeled-bool",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0311",
+    "docs": "agl explain E0311",
+    "fixes": [],
+    "message": "`on` is a positional `Bool` parameter; a `Bool` is labeled: move it after `;`",
+    "related": [],
+    "rule": "unlabeled-bool",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 27
+      }
+    }
+  }
+]

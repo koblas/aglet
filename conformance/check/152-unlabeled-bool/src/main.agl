@@ -1,0 +1,35 @@
+module app
+
+interface Toggle {
+  fn set(self, on: Bool)
+}
+
+fn one(flag: Bool) -> Int {
+  if flag {
+    1
+  } else {
+    0
+  }
+}
+
+fn two(a: Bool, b: Bool) -> Bool {
+  a && b
+}
+
+fn mixed(n: Int, verbose: Bool; label: String) -> Int {
+  if verbose {
+    n + label.len()
+  } else {
+    n
+  }
+}
+
+foreign fn c_flag(on: Bool) -> Int = "flag"
+
+type Lamp = { lit: Bool }
+
+impl Toggle for Lamp {
+  fn set(self, on: Bool) {
+    let _ = on
+  }
+}

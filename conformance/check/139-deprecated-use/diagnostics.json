@@ -301,6 +301,26 @@
     }
   },
   {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this call does not match `Money(Int)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 15
+      },
+      "file": "src/pricing/pricing.agl",
+      "start": {
+        "col": 10,
+        "line": 15
+      }
+    }
+  },
+  {
     "code": "E0170",
     "docs": "agl explain E0170",
     "fixes": [
