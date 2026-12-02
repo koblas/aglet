@@ -17,7 +17,6 @@ not just choices where it was silent.
 
 | ID | Summary | Record |
 | --- | --- | --- |
-| T-5b | **Spec conflict.** `let p: Percent = 101`: DOC-SPEC 1 makes an out-of-range literal E0201, DOC-SPEC 12 makes an out-of-interval value at a refined type E0700. Built: E0201 checks only the refinement's base | [decisions.md](decisions.md), [008-types.md](design/008-types.md) |
 
 ## Deferred work (owner: slice)
 
