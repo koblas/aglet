@@ -22,5 +22,3 @@ fn ranked<T: Ranked>(items: List<T>) -> Int { 0 }
 fn count() -> Int {
   Counter.zero()
 }
-
-fn kind() -> TrapKind { Overflow }

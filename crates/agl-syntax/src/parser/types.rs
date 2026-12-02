@@ -145,9 +145,9 @@ pub(crate) fn type_params(p: &mut Parser<'_>) -> Completed {
                 let m = p.start();
                 p.expect(TokenKind::Upper, "a type parameter");
                 if p.eat_p(Punct::Colon) {
-                    p.expect(TokenKind::Upper, "an interface");
+                    bound(p);
                     while p.eat_p(Punct::Plus) {
-                        p.expect(TokenKind::Upper, "an interface");
+                        bound(p);
                     }
                 }
                 m.complete(p, SyntaxKind::TypeParam);
@@ -156,6 +156,16 @@ pub(crate) fn type_params(p: &mut Parser<'_>) -> Completed {
         },
     );
     m.complete(p, SyntaxKind::TypeParams)
+}
+
+/// `Bound = [ lower "." ] Upper`: an interface, qualified by its module when
+/// it is another module's (decision N-30).
+fn bound(p: &mut Parser<'_>) {
+    if p.at(TokenKind::Lower) && p.nth(1) == TokenKind::Punct(Punct::Dot) {
+        p.bump();
+        p.bump();
+    }
+    p.expect(TokenKind::Upper, "an interface");
 }
 
 /// How deep the recogniser nests brackets before it gives up: the parser's

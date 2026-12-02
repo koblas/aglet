@@ -1,0 +1,14 @@
+module app
+
+import app.pricing
+import billing.invoices
+
+pub fn billed() -> Int
+  deprecated use invoices.count
+{
+  invoices.count()
+}
+
+fn a() -> Int {
+  pricing.lookup("a") + pricing.base()
+}

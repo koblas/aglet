@@ -3,6 +3,46 @@
     "code": "E0160",
     "docs": "agl explain E0160",
     "fixes": [],
+    "message": "`std.string.join` names the item `join` of module `std.string`, not a module; import `std.string` and write `string.join`",
+    "related": [],
+    "rule": "shadowing",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 3
+      },
+      "file": "src/items.agl",
+      "start": {
+        "col": 8,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "E0160",
+    "docs": "agl explain E0160",
+    "fixes": [],
+    "message": "`app.pricing.lookup` names the item `lookup` of module `app.pricing`, not a module; import `app.pricing` and write `pricing.lookup`",
+    "related": [],
+    "rule": "shadowing",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 4
+      },
+      "file": "src/items.agl",
+      "start": {
+        "col": 8,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0160",
+    "docs": "agl explain E0160",
+    "fixes": [],
     "message": "this import binds `math`, which is already an item of this module; rename the item",
     "related": [],
     "rule": "shadowing",

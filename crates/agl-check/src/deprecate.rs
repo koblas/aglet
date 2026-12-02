@@ -15,13 +15,18 @@ use std::collections::HashMap;
 /// A function or method of a package module: (module, type, name).
 pub(crate) type FnKey = (usize, Option<String>, String);
 
-/// Where a replacement lives.
+/// Where a replacement lives. Only a package module's replacement has its
+/// signature checked; std, dependency and prelude ones are taken as written.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Home {
     Module(usize),
-    /// A std module, a dependency or a prelude type: the replacement is not
-    /// checked, so its uses get no fix. Holds the path as the clause wrote it.
-    Unchecked(String),
+    /// A std module, by name.
+    Std(&'static str),
+    /// A dependency's module, by its full import path.
+    Dependency(String),
+    /// A prelude type's associated function, as `Int.parse`: every file
+    /// can name it.
+    Prelude,
 }
 
 /// A usable replacement.
@@ -222,7 +227,7 @@ impl Cx<'_, '_> {
                     && std_lib::PRELUDE_TYPES.contains(&t.as_str())
                 {
                     return Ok(Replacement {
-                        home: Home::Unchecked(written.to_string()),
+                        home: Home::Prelude,
                         ty: ty_s,
                         name: name_s,
                     });
@@ -271,14 +276,14 @@ impl Cx<'_, '_> {
                             )));
                         }
                         return Ok(Replacement {
-                            home: Home::Unchecked(written.to_string()),
+                            home: Home::Std(sm.name),
                             ty: ty_s,
                             name: name_s,
                         });
                     }
                     Target::Dependency => {
                         return Ok(Replacement {
-                            home: Home::Unchecked(written.to_string()),
+                            home: Home::Dependency(imp.path.clone()),
                             ty: ty_s,
                             name: name_s,
                         });
@@ -335,7 +340,7 @@ impl Cx<'_, '_> {
             Home::Module(m) => deps
                 .map
                 .contains_key(&(m, target.ty.clone(), target.name.clone())),
-            Home::Unchecked(_) => false,
+            Home::Std(_) | Home::Dependency(_) | Home::Prelude => false,
         };
         if deprecated {
             return Err(Some(format!(
@@ -353,7 +358,7 @@ impl Cx<'_, '_> {
         );
         let there = match target.home {
             Home::Module(m) => self.signature_of(item, m),
-            Home::Unchecked(_) => None,
+            Home::Std(_) | Home::Dependency(_) | Home::Prelude => None,
         };
         if let (Some(a), Some(b)) = (here, there)
             && let Some(diff) = differ(&a, &b)
@@ -484,13 +489,9 @@ fn sig(
     for owner in [Some(decl), imp].into_iter().flatten() {
         if let Some(tp) = ast.node_of(owner, SyntaxKind::TypeParams) {
             for p in ast.nodes(tp) {
-                let mut uppers = ast
-                    .tokens(p)
-                    .filter(|&t| ast.token(t).is_some_and(|k| k.kind == TokenKind::Upper));
-                if let Some(n) = uppers.next() {
+                if let Some(n) = ast.upper(p) {
                     c.tparams.push(ast.text(n).to_string());
-                    let rest: Vec<u32> = uppers.collect();
-                    bounds.push(rest);
+                    bounds.push(ast.bounds(p));
                 }
             }
         }
@@ -504,7 +505,10 @@ fn sig(
         .map(|bs| {
             let mut v: Vec<String> = bs
                 .iter()
-                .map(|&b| c.named(ast.text(b)))
+                .map(|&(q, b)| match q {
+                    Some(q) => c.qualified(q, b),
+                    None => c.named(ast.text(b)),
+                })
                 .collect::<Option<_>>()?;
             v.sort();
             Some(v.join("+"))
@@ -594,29 +598,33 @@ impl Canon<'_, '_> {
             .then(|| name.to_string())
     }
 
+    /// The resolved form of `q.T`: the module `q` imports, and `T`.
+    fn qualified(&self, q: u32, t: u32) -> Option<String> {
+        let ast = self.ast;
+        let imp = self
+            .imports
+            .by_name
+            .get(ast.text(q))
+            .and_then(|&i| self.imports.list.get(i))?;
+        let name = ast.text(t);
+        match imp.target {
+            Target::Module(m) => {
+                self.tables.get(m)?.types.get(name)?;
+                Some(format!("{m}:{name}"))
+            }
+            Target::Std(sm) => Some(format!("std.{}:{name}", sm.name)),
+            Target::Dependency => Some(format!("dep.{}:{name}", ast.text(q))),
+            Target::Unknown => None,
+        }
+    }
+
     /// The resolved form of a type node.
     fn ty(&self, n: u32) -> Option<String> {
         let ast = self.ast;
         match ast.kind(n)? {
             SyntaxKind::PathType => {
                 let base = match ast.qualifier(n) {
-                    Some(q) => {
-                        let imp = self
-                            .imports
-                            .by_name
-                            .get(ast.text(q))
-                            .and_then(|&i| self.imports.list.get(i))?;
-                        let name = ast.text(ast.upper(n)?);
-                        match imp.target {
-                            Target::Module(m) => {
-                                self.tables.get(m)?.types.get(name)?;
-                                format!("{m}:{name}")
-                            }
-                            Target::Std(sm) => format!("std.{}:{name}", sm.name),
-                            Target::Dependency => format!("dep.{}:{name}", ast.text(q)),
-                            Target::Unknown => return None,
-                        }
-                    }
+                    Some(q) => self.qualified(q, ast.upper(n)?)?,
                     None if ast.has_keyword(n, Keyword::SelfType) => self.self_ty.clone()?,
                     None => self.named(ast.text(ast.upper(n)?))?,
                 };

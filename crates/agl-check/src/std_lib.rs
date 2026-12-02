@@ -25,8 +25,7 @@ const fn open(name: &'static str) -> StdModule {
     }
 }
 
-/// The modules of spec section 13. `std.test` is left out: `test` is a
-/// reserved word, so the import cannot be written.
+/// The modules of spec section 13.
 pub(crate) const MODULES: &[StdModule] = &[
     StdModule {
         name: "string",
@@ -147,24 +146,31 @@ pub(crate) const MODULES: &[StdModule] = &[
         types: &[("Output", false), ("Error", false)],
         ctors: &[("Output", 3), ("NotFound", 1), ("Denied", 1), ("Failed", 1)],
     },
+    StdModule {
+        name: "testing",
+        closed: true,
+        values: &[
+            "file",
+            "host",
+            "env",
+            "stdin",
+            "advance",
+            "log_lines",
+            "printed",
+            "stand_in",
+        ],
+        types: &[],
+        ctors: &[],
+    },
     open("service"),
     open("sql"),
     StdModule {
         name: "c",
         closed: true,
         values: &[],
-        types: &[
-            ("Int8", false),
-            ("Int16", false),
-            ("Int32", false),
-            ("Int64", false),
-            ("UInt8", false),
-            ("UInt16", false),
-            ("UInt32", false),
-            ("UInt64", false),
-            ("Size", false),
-            ("Str", true),
-        ],
+        // The sized integers are the prelude's (decision N-31); `std.c` adds
+        // only what the prelude lacks.
+        types: &[("Size", false), ("Str", true)],
         // Refinements are built with `.of`, not a constructor.
         ctors: &[],
     },
@@ -224,9 +230,9 @@ pub(crate) const PRELUDE_TYPES: &[&str] = &[
     "Mul",
 ];
 
-/// Prelude constructors and their field counts. `TrapKind`'s variants are
-/// not in section 3's list (decision N-24). The record `Trap` is a
-/// constructor; the refinements `Natural`, `Positive` and `Byte` are not.
+/// Prelude constructors and their field counts, `TrapKind`'s variants
+/// included (decision N-24). The record `Trap` is a constructor; the
+/// refinements `Natural`, `Positive` and `Byte` are not.
 pub(crate) const PRELUDE_CTORS: &[(&str, usize)] = &[
     ("Some", 1),
     ("None", 0),
@@ -239,6 +245,12 @@ pub(crate) const PRELUDE_CTORS: &[(&str, usize)] = &[
     ("Finished", 1),
     ("TimedOut", 0),
     ("Trap", 4),
+    ("Assertion", 0),
+    ("Contract", 0),
+    ("Todo", 0),
+    ("OutOfMemory", 0),
+    ("StackOverflow", 0),
+    ("Overflow", 0),
 ];
 
 /// Every name of the prelude list, for E0196.

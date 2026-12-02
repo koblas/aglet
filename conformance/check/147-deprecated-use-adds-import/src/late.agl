@@ -1,0 +1,7 @@
+module app
+
+import app.pricing // prices
+
+fn late() -> Int {
+  pricing.lookup("b") + pricing.base()
+}

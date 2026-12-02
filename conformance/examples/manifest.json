@@ -28,9 +28,6 @@
       "false",
       "true",
       "false"
-    ],
-    "provisional": [
-      "float-show"
     ]
   },
   "003-go-variables": {
@@ -319,9 +316,6 @@
       "78.53981633974483",
       "31.41592653589793",
       "circle with radius 5.0"
-    ],
-    "provisional": [
-      "float-show"
     ]
   },
   "018-go-enums": {
@@ -431,9 +425,6 @@
     "exit": 0,
     "stdout": [
       "ping"
-    ],
-    "provisional": [
-      "simulated-main"
     ]
   },
   "024-go-closing-channels": {
@@ -457,9 +448,6 @@
       "received job 3",
       "received all jobs",
       "received more jobs: false"
-    ],
-    "provisional": [
-      "simulated-main"
     ]
   },
   "025-go-worker-pools": {
@@ -480,9 +468,6 @@
       "job 4 -> 8",
       "job 5 -> 10",
       "elapsed ms: 2000"
-    ],
-    "provisional": [
-      "simulated-main"
     ]
   },
   "026-go-timeouts": {
@@ -499,9 +484,6 @@
     "stdout": [
       "timeout 1",
       "result 2"
-    ],
-    "provisional": [
-      "simulated-main"
     ]
   },
   "027-go-mutexes": {
@@ -516,9 +498,6 @@
     "exit": 0,
     "stdout": [
       "map[a:20000 b:10000]"
-    ],
-    "provisional": [
-      "simulated-main"
     ]
   },
   "028-go-sorting-by-functions": {
@@ -557,9 +536,6 @@
       "Split:      [a b c d e]",
       "ToLower:    test",
       "ToUpper:    TEST"
-    ],
-    "provisional": [
-      "text-split-replace"
     ]
   },
   "030-go-json": {
@@ -584,10 +560,6 @@
       "6.13",
       "1",
       "apple"
-    ],
-    "provisional": [
-      "float-show",
-      "json-layout"
     ]
   },
   "031-rbe-print-display": {
@@ -607,10 +579,6 @@
       "Compare points:",
       "Display: x: 3.3, y: 7.2",
       "Debug: Point2D(x: 3.3, y: 7.2)"
-    ],
-    "provisional": [
-      "float-show",
-      "debug-format"
     ]
   },
   "032-rbe-tuples": {
@@ -635,10 +603,6 @@
       "Transpose:",
       "( 1.1 2.1 )",
       "( 1.2 2.2 )"
-    ],
-    "provisional": [
-      "float-show",
-      "debug-format"
     ]
   },
   "033-rbe-structs": {
@@ -661,10 +625,6 @@
       "Unit",
       "pair contains 1 and 0.1",
       "pair contains 1 and 0.1"
-    ],
-    "provisional": [
-      "float-show",
-      "debug-format"
     ]
   },
   "034-rbe-enum": {
@@ -903,9 +863,6 @@
       "Rectangle perimeter: 14.0",
       "Rectangle area: 12.0",
       "Square moved to (1.0, 1.0)"
-    ],
-    "provisional": [
-      "float-show"
     ]
   },
   "042-rbe-hof": {
@@ -941,10 +898,6 @@
       "Rectangle(length: 3.0, height: 4.0)",
       "Triangle(length: 3.0, height: 4.0)",
       "Area: 12.0"
-    ],
-    "provisional": [
-      "float-show",
-      "debug-format"
     ]
   },
   "044-rbe-trait": {
@@ -1097,9 +1050,6 @@
       "processed segment 6, result=165",
       "processed segment 7, result=177",
       "Final sum result: 1342"
-    ],
-    "provisional": [
-      "simulated-main"
     ]
   }
 }

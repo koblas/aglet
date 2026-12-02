@@ -103,7 +103,7 @@
       ["Field",
         "lower fd",
         "punct :",
-        ["PathType", "lower c", "punct .", "upper Int32"]
+        ["PathType", "upper Int32"]
       ],
       "punct }"
     ]

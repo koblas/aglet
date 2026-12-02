@@ -95,6 +95,36 @@ impl<'a> Ast<'a> {
         })
     }
 
+    /// The bounds of a `TypeParam`, each as (qualifier, interface name):
+    /// `T: m.Show + Ord` gives `[(Some(m), Show), (None, Ord)]`.
+    pub(crate) fn bounds(&self, n: u32) -> Vec<(Option<u32>, u32)> {
+        let toks: Vec<u32> = self.tokens(n).collect();
+        let kind = |t: u32| self.token(t).map(|k| k.kind);
+        let mut out = Vec::new();
+        let mut i = 1; // past the parameter's own name
+        while let Some(&t) = toks.get(i) {
+            match kind(t) {
+                Some(TokenKind::Lower)
+                    if toks.get(i + 1).and_then(|&d| kind(d))
+                        == Some(TokenKind::Punct(Punct::Dot)) =>
+                {
+                    if let Some(&u) = toks.get(i + 2)
+                        && kind(u) == Some(TokenKind::Upper)
+                    {
+                        out.push((Some(t), u));
+                    }
+                    i += 3;
+                }
+                Some(TokenKind::Upper) => {
+                    out.push((None, t));
+                    i += 1;
+                }
+                _ => i += 1,
+            }
+        }
+        out
+    }
+
     /// The qualifier of a path node: a `lower` token followed directly by
     /// `.` among the direct tokens of `n`, as in `quotes.Quote`.
     pub(crate) fn qualifier(&self, n: u32) -> Option<u32> {

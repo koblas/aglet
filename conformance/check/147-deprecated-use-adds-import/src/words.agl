@@ -1,0 +1,8 @@
+module app
+
+import std.json
+import app.text // shared text helpers
+
+fn words() -> String {
+  text.glue(["a"], separator: json.encode(1))
+}

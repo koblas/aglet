@@ -20,3 +20,5 @@ fn first() -> Int {
     After => 2,
   }
 }
+
+type Fault = | Overflow

@@ -25,8 +25,7 @@ current AGL shape:
 | --- | --- |
 | `source`, `title`, `url` | Where the example comes from |
 | `features` | Tags for the language features it exercises |
-| `stdout`, `exit` | Expected output of `main` under the simulated `Io`, for when the interpreter lands (DOC-SPEC 15 `run/` cases) |
-| `provisional` | The expected output depends on something the spec leaves open: `float-show`, `debug-format`, `json-layout` or `text-split-replace` (decision EX-2), or `simulated-main`, a `main` run under the simulated `Io` (EX-5) |
+| `stdout`, `exit` | Expected output of `main` under `Io.simulated(seed: n)` (DOC-SPEC 15 `run/` cases), in the text formats of DOC-SPEC 13, for when the interpreter lands |
 
 `known-defects.json` lists any example that does not parse, with the reason. It is
 empty.
@@ -47,7 +46,7 @@ scheduling is collected and printed afterwards, so `stdout` does not depend on t
 ## Open items
 
 Deferred from the code review of the corpus (rust-reviewer and spec-reviewer, PR #4).
-Spec defects and gaps found while porting are in `docs/decisions.md` (EX-2 to EX-8). All open items,
+Spec defects and gaps found while porting are in `docs/decisions.md` (EX-2 to EX-8); all are written into DOC-SPEC as of rev 238. All open items,
 across the repo, are indexed in `docs/open-items.md`.
 
 | ID | Item | Why deferred |
@@ -55,7 +54,6 @@ across the repo, are indexed in `docs/open-items.md`.
 | EXO-1 | `tests/examples.rs` duplicates `dir`, `read_json` and the known-defects reconciliation in `tests/spec_examples.rs` | Worth a shared `tests/common` module only when a third corpus arrives |
 | EXO-2 | Nothing pins the count of 50 or rejects a duplicate key in `manifest.json` (a duplicate silently wins) | Low risk; add if the count becomes a contract |
 | EXO-3 | The two reply literals in `049-rbe-hashmap.agl` exceed the formatter's 100 columns | One-line string literals cannot break; resolve when the formatter slice decides how long literals are handled (a `"""` block is the multi-line form) |
-| EXO-4 | Expected `stdout` tagged `provisional` rests on guesses (EX-2, EX-5) | Revisit when the spec settles `Show`, `string.debug`, JSON layout and how `run/` cases supply `Io` |
 
 ## Index
 

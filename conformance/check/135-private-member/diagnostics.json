@@ -3,6 +3,26 @@
     "code": "E0197",
     "docs": "agl explain E0197",
     "fixes": [],
+    "message": "`quotes.Ranked` is private to module `app.quotes`; mark the interface `pub` there to use it here",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 5
+      },
+      "file": "src/bounds.agl",
+      "start": {
+        "col": 14,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
     "message": "`quotes.helper` is private to module `app.quotes`; mark the function `pub` there to use it here",
     "related": [],
     "rule": "private-member",

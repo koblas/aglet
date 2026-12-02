@@ -3,4 +3,4 @@ module zstd
 foreign resource type Stream = "ZSTD_freeCStream"
 foreign fn stream_new() -> Option<Stream> = "ZSTD_createCStream"
 foreign fn compress_bound(size: c.Size) -> c.Size = "ZSTD_compressBound"
-pub foreign fn compress_into(out: mut Bytes; input: Bytes, level: c.Int32) -> c.Int64 = "agl_zstd_compress"
+pub foreign fn compress_into(out: mut Bytes; input: Bytes, level: Int32) -> Int = "agl_zstd_compress"

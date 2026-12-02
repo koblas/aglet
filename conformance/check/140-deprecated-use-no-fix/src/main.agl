@@ -3,5 +3,6 @@ module app
 import app.pricing
 
 fn a() -> Int {
-  pricing.lookup("a")
+  let rates = 2
+  pricing.lookup("a") + rates
 }

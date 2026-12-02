@@ -86,8 +86,8 @@ used only within one file. E0154 names the other modules of the cycle in its mes
    constants, `foreign fn`) and upper-case constructors with their field counts (variants, record
    and newtype names). E0152 at each repeat of a variant name, in path-then-offset order.
 5. **Imports** (`imports.rs`). Per file. Resolve each path: `std.<m>` against the DOC-SPEC 13 list
-   (`string list math bytes time json task fs net http proc service sql c`; `std.test` cannot be
-   written, EX-3); a path starting with the package name against the module table; a path
+   (`string list math bytes time json task fs net http proc service sql c`; `std.test` could not be
+   written, EX-3; DOC-SPEC rev 238 renamed it `std.testing`, which slice 007 checks); a path starting with the package name against the module table; a path
    starting with a `[dependencies]` key is accepted unchecked; anything else is E0198. E0153 at
    the later of two imports with one last segment, with a safe fix that deletes it when the paths
    are equal. The earlier one binds. An import whose name is a lower-case item of the module is
@@ -241,7 +241,7 @@ expects nothing.
   revision: whole-binding fix is review (N-15), reserved words in module names, tuple lambda
   patterns, idiom table widened, import vs item (N-14), `deprecated use` paths left to 007,
   pinning cases and gap rows added, `result` first in `ensures`, E0163 fix escapes other braces
-  and excludes functions, E0199 once per name, `std.test` dropped.
+  and excludes functions, E0199 once per name, `std.test` dropped (since rev 238 it is `std.testing`, design 007).
 - spec-reviewer (review, fff1246): fix-then-ship — 5 MAJOR fixed in the fix pass: `\u{…}`
   escapes skipped by the E0163 scan (false E0163 and corrupting fixes), SQL arguments recorded
   under N-19 as slice 008's, idiom table and E0999 coverage widened (cases 009, 125, 129–131).

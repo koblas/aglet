@@ -32,15 +32,26 @@ pub(super) fn sorted(src: &str, tokens: &[Token], tree: &Tree, root: u32) -> Vec
                         .to_string()
                 })
                 .collect();
-            let not_std = segments.first().is_none_or(|s| s != "std");
             Import {
                 tokens: toks,
-                key: (not_std, segments),
+                key: key_of(segments),
             }
         })
         .collect();
     out.sort_by(|a, b| a.key.cmp(&b.key));
     out
+}
+
+/// The sort key of an import path such as `std.string` or `app.quotes`:
+/// `std` first, then segment by segment. The checker uses it to insert an
+/// import where `agl fmt` would put it.
+pub fn import_key(path: &str) -> (bool, Vec<String>) {
+    key_of(path.split('.').map(str::to_string).collect())
+}
+
+fn key_of(segments: Vec<String>) -> (bool, Vec<String>) {
+    let not_std = segments.first().is_none_or(|s| s != "std");
+    (not_std, segments)
 }
 
 /// The tokens under `n` in order, with the kind of each token's parent,

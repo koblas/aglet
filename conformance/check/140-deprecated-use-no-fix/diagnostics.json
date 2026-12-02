@@ -3,19 +3,19 @@
     "code": "E0170",
     "docs": "agl explain E0170",
     "fixes": [],
-    "message": "`pricing.lookup` is deprecated: use `rates.rate`, after importing `app.rates` in this file",
+    "message": "`pricing.lookup` is deprecated: use `rates.rate`; importing `app.rates` here would bind `rates`, a name this file already uses",
     "related": [],
     "rule": "deprecated-use",
     "severity": "error",
     "span": {
       "end": {
         "col": 17,
-        "line": 6
+        "line": 7
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 6
+        "line": 7
       }
     }
   }

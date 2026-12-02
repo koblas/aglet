@@ -22,6 +22,7 @@ mod trivia;
 mod tests;
 
 pub use check::check_file;
+pub use imports::import_key;
 
 use crate::diag::{Diagnostic, Severity};
 use crate::syntax_kind::SyntaxKind;

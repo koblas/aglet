@@ -15,6 +15,6 @@ pub interface Store {
 foreign fn compress_into_buffer(
   out: mut Bytes;
   input: Bytes,
-  level: c.Int32,
-  window: c.Int32,
-) -> c.Int64 = "agl_zstd_compress_into_buffer"
+  level: Int32,
+  window: Int32,
+) -> Int = "agl_zstd_compress_into_buffer"

@@ -9,3 +9,11 @@ pub fn price_of(io: Io, sku: Sku; currency: String) -> Result<Int, Cancelled> {
 pub fn first<A: Ord>(items: List<A>) -> Option<A> {
   items.first()
 }
+
+pub interface Scored {
+  fn score(self) -> Int
+}
+
+pub fn best<A: Scored>(items: List<A>) -> Option<A> {
+  items.first()
+}

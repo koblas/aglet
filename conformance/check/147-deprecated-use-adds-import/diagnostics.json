@@ -1,0 +1,332 @@
+[
+  {
+    "code": "E0170",
+    "docs": "agl explain E0170",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "invoices.count",
+            "span": {
+              "end": {
+                "col": 9,
+                "line": 4
+              },
+              "file": "src/bill.agl",
+              "start": {
+                "col": 3,
+                "line": 4
+              }
+            }
+          },
+          {
+            "replace": "\n\nimport billing.invoices",
+            "span": {
+              "end": {
+                "col": 30,
+                "line": 1
+              },
+              "file": "src/bill.agl",
+              "start": {
+                "col": 30,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "rename the call to `invoices.count` and import `billing.invoices`"
+      }
+    ],
+    "message": "`billed` is deprecated: use `invoices.count`",
+    "related": [],
+    "rule": "deprecated-use",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 4
+      },
+      "file": "src/bill.agl",
+      "start": {
+        "col": 3,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0170",
+    "docs": "agl explain E0170",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "invoices.count",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 4
+              },
+              "file": "src/bill.agl",
+              "start": {
+                "col": 14,
+                "line": 4
+              }
+            }
+          },
+          {
+            "replace": "\n\nimport billing.invoices",
+            "span": {
+              "end": {
+                "col": 30,
+                "line": 1
+              },
+              "file": "src/bill.agl",
+              "start": {
+                "col": 30,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "rename the call to `invoices.count` and import `billing.invoices`"
+      }
+    ],
+    "message": "`billed` is deprecated: use `invoices.count`",
+    "related": [],
+    "rule": "deprecated-use",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 4
+      },
+      "file": "src/bill.agl",
+      "start": {
+        "col": 14,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0170",
+    "docs": "agl explain E0170",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "rates.rate",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 6
+              },
+              "file": "src/charge.agl",
+              "start": {
+                "col": 3,
+                "line": 6
+              }
+            }
+          },
+          {
+            "replace": "import app.rates",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 3
+              },
+              "file": "src/charge.agl",
+              "start": {
+                "col": 1,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "rename the call to `rates.rate` and import `app.rates`"
+      }
+    ],
+    "message": "`rates.charge` is deprecated: use `rates.rate`",
+    "related": [],
+    "rule": "deprecated-use",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 6
+      },
+      "file": "src/charge.agl",
+      "start": {
+        "col": 3,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0170",
+    "docs": "agl explain E0170",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "rates.rate",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 6
+              },
+              "file": "src/late.agl",
+              "start": {
+                "col": 3,
+                "line": 6
+              }
+            }
+          },
+          {
+            "replace": "\nimport app.rates",
+            "span": {
+              "end": {
+                "col": 29,
+                "line": 3
+              },
+              "file": "src/late.agl",
+              "start": {
+                "col": 29,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "rename the call to `rates.rate` and import `app.rates`"
+      }
+    ],
+    "message": "`pricing.lookup` is deprecated: use `rates.rate`",
+    "related": [],
+    "rule": "deprecated-use",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 6
+      },
+      "file": "src/late.agl",
+      "start": {
+        "col": 3,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0170",
+    "docs": "agl explain E0170",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "rates.rate",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 13
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 13
+              }
+            }
+          },
+          {
+            "replace": "import app.rates\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 4
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "rename the call to `rates.rate` and import `app.rates`"
+      }
+    ],
+    "message": "`pricing.lookup` is deprecated: use `rates.rate`",
+    "related": [],
+    "rule": "deprecated-use",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0170",
+    "docs": "agl explain E0170",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "string.join",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 7
+              },
+              "file": "src/words.agl",
+              "start": {
+                "col": 3,
+                "line": 7
+              }
+            }
+          },
+          {
+            "replace": "import std.string",
+            "span": {
+              "end": {
+                "col": 39,
+                "line": 4
+              },
+              "file": "src/words.agl",
+              "start": {
+                "col": 1,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "rename the call to `string.join` and import `std.string`"
+      }
+    ],
+    "message": "`text.glue` is deprecated: use `string.join`",
+    "related": [],
+    "rule": "deprecated-use",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 7
+      },
+      "file": "src/words.agl",
+      "start": {
+        "col": 3,
+        "line": 7
+      }
+    }
+  }
+]
