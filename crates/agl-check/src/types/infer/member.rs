@@ -6,8 +6,10 @@
 use super::Walk;
 use crate::items::{Item, ItemKind};
 use crate::types::env::Found;
+use crate::types::ty::Mode;
 use crate::types::ty::{Def, Ty};
-use agl_syntax::{Span, TokenKind};
+use agl_syntax::diag::Related;
+use agl_syntax::{Diagnostic, Span, SyntaxKind, TokenKind};
 
 /// Method names of other languages, their codes and advice (spec
 /// section 14). The parser's table (`agl_syntax` `parser/idioms.rs`,
@@ -164,6 +166,9 @@ impl Walk<'_, '_> {
     fn receiver_call(&mut self, n: u32, bt: &Ty, member: &str, it: &Item, span: Span) -> Ty {
         let sig = self.env.item_sig(it);
         if it.kind == ItemKind::Fn && sig.receiver.is_some() {
+            if matches!(sig.receiver, Some((Mode::Mut, _))) {
+                self.mut_receiver(n, member);
+            }
             return self.sig_value(n, member.to_string(), &sig, Some(bt));
         }
         let tn = self.head_name(bt);
@@ -180,6 +185,53 @@ impl Walk<'_, '_> {
             format!("`{member}` is {noun} of type `{tn}`, not a method: write `{tn}.{member}`"),
         );
         Ty::Unknown
+    }
+
+    /// E0400 when the receiver of `….member(…)`, a `mut self` method,
+    /// cannot change: its root name is frozen (the scope walk's reason),
+    /// or it is a temporary (decision MC-1).
+    fn mut_receiver(&mut self, n: u32, member: &str) {
+        let Some(mut root) = self.ast.nodes(n).next() else {
+            return;
+        };
+        let receiver = root;
+        while matches!(
+            self.ast.kind(root),
+            Some(SyntaxKind::FieldExpr | SyntaxKind::ParenExpr)
+        ) {
+            let Some(c) = self.ast.nodes(root).next() else {
+                return;
+            };
+            root = c;
+        }
+        if self.ast.kind(root) == Some(SyntaxKind::NameExpr) {
+            let Some(f) = self.res.frozen.get(&root) else {
+                return;
+            };
+            let mut d = Diagnostic::error(
+                "E0400",
+                self.ast.span(root),
+                format!(
+                    "`{}` cannot be changed by `{member}`, which takes `mut self`: {}; only a `var` or a `mut` parameter can",
+                    f.name, f.why
+                ),
+            );
+            if let Some(r) = f.related {
+                d.related.push(Related {
+                    span: r,
+                    message: format!("`{}` is bound here", f.name),
+                });
+            }
+            self.out.push(d);
+            return;
+        }
+        self.error(
+            "E0400",
+            self.ast.span(receiver),
+            format!(
+                "`{member}` takes `mut self`, and this receiver is a temporary value whose change would be lost: bind it with `var` first"
+            ),
+        );
     }
 
     /// The type of `T.member` for package type `ty` of module `m`.

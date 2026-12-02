@@ -1,0 +1,48 @@
+module app
+
+type Counter = { count: Int }
+
+type Holder = { counter: Counter }
+
+impl Counter {
+  fn bump(mut self) {
+    self.count = self.count + 1
+  }
+
+  fn twice(mut self) {
+    self.bump()
+    self.bump()
+  }
+
+  fn read(self) -> Int {
+    self.count
+  }
+
+  fn size(self) -> Int {
+    self.count
+  }
+
+  fn area(self) -> Int {
+    self.count
+  }
+}
+
+fn grow(c: mut Counter) -> Int {
+  c.bump()
+  c.read()
+}
+
+fn std_unmodelled(xs: List<Int>) -> Int {
+  xs.push(1)
+  xs.len()
+}
+
+fn local() -> Int {
+  var c = Counter(0)
+  var h = Holder(Counter(1))
+  c.bump()
+  h.counter.bump()
+  c.bump()
+  let r = Counter(2)
+  c.read() + h.counter.read() + r.read() + r.size() + grow(mut c)
+}

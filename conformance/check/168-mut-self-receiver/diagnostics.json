@@ -1,0 +1,482 @@
+[
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`self` cannot be changed by `bump`, which takes `mut self`: the method takes `take self`, not `mut self`; only a `var` or a `mut` parameter can",
+    "related": [],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`self` cannot be changed by `bump`, which takes `mut self`: the method takes `self`, not `mut self`; only a `var` or a `mut` parameter can",
+    "related": [],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`l` cannot be changed by `bump`, which takes `mut self`: `l` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`l` is bound here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 34
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 34
+          }
+        }
+      }
+    ],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`c` cannot be changed by `bump`, which takes `mut self`: `c` is a parameter without `mut`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`c` is bound here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 33
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 33
+          }
+        }
+      }
+    ],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`h` cannot be changed by `bump`, which takes `mut self`: `h` is a parameter without `mut`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`h` is bound here",
+        "span": {
+          "end": {
+            "col": 24,
+            "line": 33
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 23,
+            "line": 33
+          }
+        }
+      }
+    ],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`start` cannot be changed by `bump`, which takes `mut self`: `start` is a constant of this module; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`start` is bound here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 9
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 5,
+            "line": 9
+          }
+        }
+      }
+    ],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`bump` takes `mut self`, and this receiver is a temporary value whose change would be lost: bind it with `var` first",
+    "related": [],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 39
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `nowhere`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`c` cannot be changed by `bump`, which takes `mut self`: `c` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`c` is bound here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 54
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 54
+          }
+        }
+      }
+    ],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 55
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 55
+      }
+    }
+  },
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`c` cannot be changed by `bump`, which takes `mut self`: `c` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`c` is bound here",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 58
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 58
+          }
+        }
+      }
+    ],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 58
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 58
+      }
+    }
+  },
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`Counter` cannot be changed by `bump`, which takes `mut self`: `Counter` builds a new value, a temporary whose change would be lost; only a `var` or a `mut` parameter can",
+    "related": [],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 61
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 61
+      }
+    }
+  },
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`other` cannot be changed by `bump`, which takes `mut self`: `other` is a module, and a path through it names its items; only a `var` or a `mut` parameter can",
+    "related": [],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 62
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 62
+      }
+    }
+  },
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`other` cannot be assigned: `other` is a module, and a path through it names its items; only a `var` or a `mut` parameter can",
+    "related": [],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 63
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 63
+      }
+    }
+  },
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "this is a temporary value, so it cannot be passed as `mut`: only a `var`, a `mut` parameter or a field path of one can",
+    "related": [],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 73
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 73
+      }
+    }
+  },
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`k` cannot be passed as `mut`: `k` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`k` is bound here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 72
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 72
+          }
+        }
+      }
+    ],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 73
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 73
+      }
+    }
+  },
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`k` cannot be changed by `bump`, which takes `mut self`: `k` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`k` is bound here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 77
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 77
+          }
+        }
+      }
+    ],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 79
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 79
+      }
+    }
+  },
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`self` cannot be changed by `bump`, which takes `mut self`: the method takes `self`, not `mut self`; only a `var` or a `mut` parameter can",
+    "related": [],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 96
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 96
+      }
+    }
+  },
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`Red` cannot be changed by `toggle`, which takes `mut self`: `Red` builds a new value, a temporary whose change would be lost; only a `var` or a `mut` parameter can",
+    "related": [],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 104
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 104
+      }
+    }
+  }
+]

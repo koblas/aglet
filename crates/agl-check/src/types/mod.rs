@@ -22,7 +22,7 @@ use agl_syntax::{Applicability, Diagnostic};
 /// (decision N-15).
 pub(crate) fn check_file(env: &Env<'_>, unit: usize, res: &Resolved, out: &mut Vec<Diagnostic>) {
     sig::check_file(env, unit, out);
-    let values = infer::check_file(env, unit, res, out);
+    let (values, stray) = infer::check_file(env, unit, res, out);
     for &(index, value) in &res.wholes {
         let safe = values.get(&value).is_some_and(|t| env.risky(t) == Tri::No);
         if safe && let Some(d) = out.get_mut(index) {
@@ -30,5 +30,11 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, res: &Resolved, out: &mut V
                 f.applicability = Applicability::Safe;
             }
         }
+    }
+    // PAT-1: a bare sub-pattern name that is no field has its E0200; the
+    // scope walk's E0161 on it (fix `t: _`) would leave that standing.
+    // Removed last, since `wholes` holds indices into `out`.
+    if !stray.is_empty() {
+        out.retain(|d| !(d.code == "E0161" && stray.contains(&d.span)));
     }
 }

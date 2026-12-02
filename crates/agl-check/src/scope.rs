@@ -101,8 +101,6 @@ struct Binding {
     fix: Fix,
     /// A `var`, or a `mut` parameter: a place may start here (E0400).
     mutable: bool,
-    /// How many closures enclose the binding.
-    depth: u32,
     /// For a whole `let x = e` or `var x = e`: the node of `e`, whose type
     /// decides whether E0161's fix is safe (decision N-15).
     whole: Option<u32>,
@@ -127,6 +125,19 @@ pub(crate) struct Resolved {
     pub(crate) shadowed: HashSet<u32>,
     /// `Arg`s whose `mut` marker got E0400.
     pub(crate) bad_mut_args: HashSet<u32>,
+    /// The root `NameExpr` of each method call's receiver that cannot
+    /// change, with why: the type pass reports E0400 when the method takes
+    /// `mut self` (design 011).
+    pub(crate) frozen: HashMap<u32, Frozen>,
+}
+
+/// Why a place cannot change (E0400).
+#[derive(Clone, Debug)]
+pub(crate) struct Frozen {
+    pub(crate) name: String,
+    pub(crate) why: String,
+    /// The binding or item, when it is in this file.
+    pub(crate) related: Option<Span>,
 }
 
 /// Where a pattern's names go once the pattern is read.
@@ -467,6 +478,7 @@ impl Walk<'_, '_> {
                 }
             }
             SyntaxKind::Lambda => self.lambdas = self.lambdas.saturating_sub(1),
+            SyntaxKind::CallExpr => self.method_receiver(n),
             SyntaxKind::AssignStmt => {
                 if let Some(place) = self.ast.nodes(n).next() {
                     self.check_place(place, true);
@@ -503,7 +515,6 @@ impl Walk<'_, '_> {
             used: false,
             fix,
             mutable: false,
-            depth: self.lambdas,
             whole: None,
             dropped: false,
         });
@@ -1391,56 +1402,32 @@ impl Walk<'_, '_> {
     /// `mut self`. An unresolved root, or a `var` captured by a closure
     /// (E0420, flow checks), is not reported here.
     fn check_place(&mut self, place: u32, assign: bool) {
-        let ast = self.ast;
-        let mut root = place;
-        while ast.kind(root) == Some(SyntaxKind::FieldExpr) {
-            let Some(base) = ast.nodes(root).next() else {
-                return;
-            };
-            root = base;
-        }
-        if ast.kind(root) != Some(SyntaxKind::NameExpr) {
+        let Some(root) = self.place_root(place) else {
             return;
-        }
+        };
         let verb = if assign {
             "assigned"
         } else {
             "passed as `mut`"
         };
-        let span = ast.span(root);
-        let (name, why, related) = if ast.has_keyword(root, Keyword::SelfValue) {
-            if self.lambdas > 0 || self.receiver_is_mut() != Some(false) {
+        let span = self.ast.span(root);
+        match self.ast.kind(root) {
+            Some(SyntaxKind::NameExpr) => {}
+            Some(SyntaxKind::ErrorExpr) | None => return,
+            // A call's result, a literal, a constructor: a temporary
+            // (decision MC-1).
+            Some(_) => {
+                self.out.push(Diagnostic::error(
+                    "E0400",
+                    span,
+                    format!(
+                        "this is a temporary value, so it cannot be {verb}: only a `var`, a `mut` parameter or a field path of one can"
+                    ),
+                ));
                 return;
             }
-            (
-                "self".to_string(),
-                "the method takes `self`, not `mut self`".to_string(),
-                None,
-            )
-        } else if let Some(t) = ast.lower(root) {
-            let name = ast.text(t).to_string();
-            if let Some(&id) = self.res.locals.get(&root) {
-                let Some(b) = self.bindings.get(id) else {
-                    return;
-                };
-                if b.mutable || b.depth < self.lambdas {
-                    return;
-                }
-                let why = if b.param {
-                    format!("`{name}` is a parameter without `mut`")
-                } else {
-                    format!("`{name}` is bound with `let` or by a pattern, not `var`")
-                };
-                (name, why, Some(b.span))
-            } else if let Some(item) = self.table.lower.get(&name) {
-                let what = item.kind.noun();
-                let related = (item.unit == self.unit).then_some(item.span);
-                let why = format!("`{name}` is a {what} of this module");
-                (name, why, related)
-            } else {
-                return;
-            }
-        } else {
+        }
+        let Some(Frozen { name, why, related }) = self.frozen(root) else {
             return;
         };
         let mut d = Diagnostic::error(
@@ -1455,6 +1442,134 @@ impl Walk<'_, '_> {
             });
         }
         self.out.push(d);
+    }
+
+    /// The expression a place starts at, through its fields and
+    /// parentheses, which are transparent (decision MC-4).
+    fn place_root(&self, place: u32) -> Option<u32> {
+        let mut root = place;
+        while matches!(
+            self.ast.kind(root),
+            Some(SyntaxKind::FieldExpr | SyntaxKind::ParenExpr)
+        ) {
+            root = self.ast.nodes(root).next()?;
+        }
+        Some(root)
+    }
+
+    /// Why the name `root` cannot change, or `None` when it can (or when
+    /// that is another rule's: a capture is E0420's).
+    fn frozen(&self, root: u32) -> Option<Frozen> {
+        let ast = self.ast;
+        if ast.kind(root) != Some(SyntaxKind::NameExpr) {
+            return None;
+        }
+        if ast.has_keyword(root, Keyword::SelfValue) {
+            // `self` without `mut self` is frozen, captured or not (MC-5);
+            // a captured `mut self` is E0420's.
+            if self.receiver_is_mut() != Some(false) {
+                return None;
+            }
+            let written = if self.receiver_is_take() {
+                "take self"
+            } else {
+                "self"
+            };
+            return Some(Frozen {
+                name: "self".to_string(),
+                why: format!("the method takes `{written}`, not `mut self`"),
+                related: None,
+            });
+        }
+        if let Some(t) = ast.upper(root) {
+            let name = ast.text(t).to_string();
+            if self.table.ctors.contains_key(&name) || std_lib::prelude_ctor(&name).is_some() {
+                return Some(Frozen {
+                    why: format!(
+                        "`{name}` builds a new value, a temporary whose change would be lost"
+                    ),
+                    name,
+                    related: None,
+                });
+            }
+            return Some(Frozen {
+                why: format!("`{name}` is a type, and a path through it names a constant"),
+                name,
+                related: None,
+            });
+        }
+        let name = ast.text(ast.lower(root)?).to_string();
+        if let Some(&id) = self.res.locals.get(&root) {
+            let b = self.bindings.get(id)?;
+            // A captured `var` or `mut` parameter is E0420's (flow
+            // checks); a captured `let` is as frozen as an uncaptured one
+            // (decision MC-5).
+            if b.mutable {
+                return None;
+            }
+            let why = if b.param {
+                format!("`{name}` is a parameter without `mut`")
+            } else {
+                format!("`{name}` is bound with `let` or by a pattern, not `var`")
+            };
+            return Some(Frozen {
+                name,
+                why,
+                related: Some(b.span),
+            });
+        }
+        if self.imports.by_name.contains_key(&name) && !self.table.lower.contains_key(&name) {
+            return Some(Frozen {
+                why: format!("`{name}` is a module, and a path through it names its items"),
+                name,
+                related: None,
+            });
+        }
+        let item = self.table.lower.get(&name)?;
+        let what = item.kind.noun();
+        Some(Frozen {
+            why: format!("`{name}` is a {what} of this module"),
+            related: (item.unit == self.unit).then_some(item.span),
+            name,
+        })
+    }
+
+    /// For a method call `r.m(…)`, records why `r`'s root cannot change.
+    fn method_receiver(&mut self, call: u32) {
+        let Some(callee) = self.ast.nodes(call).next() else {
+            return;
+        };
+        if self.ast.kind(callee) != Some(SyntaxKind::FieldExpr) {
+            return;
+        }
+        let Some(base) = self.ast.nodes(callee).next() else {
+            return;
+        };
+        if let Some(root) = self.place_root(base)
+            && let Some(f) = self.frozen(root)
+        {
+            self.res.frozen.insert(root, f);
+        }
+    }
+
+    /// Whether the innermost open function's receiver is `take self`.
+    fn receiver_is_take(&self) -> bool {
+        let Some(f) = self
+            .open
+            .iter()
+            .rev()
+            .find(|&&n| self.ast.kind(n) == Some(SyntaxKind::FnDecl))
+        else {
+            return false;
+        };
+        self.ast
+            .node_of(*f, SyntaxKind::ParamList)
+            .and_then(|ps| {
+                self.ast
+                    .nodes(ps)
+                    .find(|&p| self.ast.has_keyword(p, Keyword::SelfValue))
+            })
+            .is_some_and(|r| self.ast.has_keyword(r, Keyword::Take))
     }
 
     /// Whether the innermost open function's receiver is `mut self`;

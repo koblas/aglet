@@ -21,6 +21,7 @@ not just choices where it was silent.
 | PM-3 | Whether a one-variant sum's pattern, a newtype's pattern (`let UserId(n) = id`, a second way to read `.value`) and `let () = …` are irrefutable `let` patterns | [decisions.md](decisions.md) |
 | PM-6 | A refutable pattern in a `for` header or a lambda's tuple parameter has no code (candidate E0109) | [decisions.md](decisions.md) |
 | PM-9 | `total: total` and `total` are two spellings of one field pattern (INV-8) | [decisions.md](decisions.md) |
+| MC-8 | `take self` on a type that is neither a resource nor a task has no code (DOC-SPEC 5 limits Take to those) | [decisions.md](decisions.md), [011-method-calls.md](design/011-method-calls.md) |
 | MB-3 | `pub fn` inside `impl I for T` is a second spelling (the interface decides visibility); no code fits | [decisions.md](decisions.md), [010-members.md](design/010-members.md) |
 | MB-8 | `Money.percent(m, 25)` is E0199 for now: which code, and is `I.m(a, b)` allowed when no E0220 forces it | [decisions.md](decisions.md), [010-members.md](design/010-members.md) |
 | MB-9 | E0220 between two interfaces' associated functions has no working way to choose (`Animal.named("D")` cannot infer `Self`) | [decisions.md](decisions.md), [010-members.md](design/010-members.md) |
@@ -35,24 +36,23 @@ not just choices where it was silent.
 | EXO-1 | `tests/examples.rs` duplicates helpers with `tests/spec_examples.rs` | When a third corpus arrives | [examples README](../conformance/examples/README.md) |
 | EXO-2 | Nothing pins the 50-example count or rejects duplicate manifest keys | If the count becomes a contract | [examples README](../conformance/examples/README.md) |
 | EXO-3 | Two string literals in `049-rbe-hashmap.agl` exceed 100 columns | Could become `"""` blocks | [examples README](../conformance/examples/README.md) |
-| CHK-2 | Guard and deprecation rules. Done: E0161 on an unused error name (slice 006); E0170 on functions and associated paths, E0171, the `deprecated use` path (slice 007). Left: E0170 on method-call syntax and interface calls, and E0171's comparison on slice 008a's type identity (N-27, N-29); E0111 for a refutable inner pattern and the `guard let` fix on E0109 are done (slice 008b); E0170 on method calls (slice 008e), on interface calls (008d); E0112, else falls through (flow checks); the `deprecated` line in `api.agli` (`agl api`) | Slices 008e, 008d, flow, api | [005-guard-deprecated-unit.md](design/005-guard-deprecated-unit.md), [007-items-and-visibility.md](design/007-items-and-visibility.md) |
+| CHK-2 | Guard and deprecation rules. Done: E0161 on an unused error name (slice 006); E0170 on functions and associated paths, E0171, the `deprecated use` path (slice 007). Left: E0170 on method-call syntax and interface calls, and E0171's comparison on slice 008a's type identity (N-27, N-29); E0111 for a refutable inner pattern and the `guard let` fix on E0109 are done (slice 008b); E0170 on method calls (slice 008f), on interface calls (008d); E0112, else falls through (flow checks); the `deprecated` line in `api.agli` (`agl api`) | Slices 008f, 008d, flow, api | [005-guard-deprecated-unit.md](design/005-guard-deprecated-unit.md), [007-items-and-visibility.md](design/007-items-and-visibility.md) |
 | FMT-1 | A comment kept from a dropped `-> ()` can land at column 0 between the header and the body (`fmt/144`); layout only, idempotent, nothing lost | Next formatter slice | [005-guard-deprecated-unit.md](design/005-guard-deprecated-unit.md) |
 | CHK-1 | String and literal rules. E0163 (slice 006) and E0201 (slice 008a) are done. Left: E0910 (SQL must be a plain literal) and no add-`f` fix on E0163 for a SQL argument (N-19), on `sql.Statement` as ruled in T-17 | Slice 008d | [004-string-literals.md](design/004-string-literals.md) |
 | VIS-1 | Visibility left after slices 007 and 008c (008c did `pub` on `impl` members, fields through `pub opaque`, `Type.member`): a private type in a `pub` signature (MB-4), an opaque sum's name used as a value (`m.State`), calls on refinements (`Positive(3)`), a type parameter named like a type | Slices 008d, 009 | [007-items-and-visibility.md](design/007-items-and-visibility.md) |
 
-| TY-1 | Slice 008a's deferred findings: stored binding types not shared, `-(128)` folding, per-arm cascades after a wrong closure result, `mut self` calls on a `let`, E0171 on `Ty` identity | Slice 008e (#4), 008d (#5); when profiling or the formatter rule says (#1–#3) | [008-types.md](design/008-types.md) |
-| PAT-1 | Slice 008b's deferred finding: N-18's safe E0161 fix writes `t: _` for a sub-pattern whose name is not a field (`Priced(t, e)`), leaving the E0200 | When the scope walk learns field names, or slice 008e | [009-patterns.md](design/009-patterns.md) |
-| STD-1 | Std and prelude signatures (DOC-SPEC 13) are not modelled: their calls are `Unknown`, so `files.write(…)` as a statement is not E0330 and `json.parse(t)?` is not checked against the operand | A slice of its own, before G1 | [008-types.md](design/008-types.md) (T-2, T-19) |
+| TY-1 | Slice 008a's deferred findings: stored binding types not shared, `-(128)` folding, per-arm cascades after a wrong closure result, E0171 on `Ty` identity (#4, `mut self` calls, done in slice 008e) | 008d (#5); when profiling or the formatter rule says (#1–#3) | [008-types.md](design/008-types.md) |
+| STD-1 | Std and prelude signatures (DOC-SPEC 13) are not modelled: their calls are `Unknown`, so `files.write(…)` as a statement is not E0330 and `json.parse(t)?` is not checked against the operand, and a `mut self` std method such as `xs.push(1)` on a read parameter is not E0400 | A slice of its own, before G1 | [008-types.md](design/008-types.md) (T-2, T-19) |
 
 ## Checker slices still to build (DOC-SPEC 15 step 2 onward)
 
 Slices 006 (modules, imports and local names), 007 (items and visibility), 008a (types of
-expressions), 008b (patterns) and 008c (members) are built. The rest, in order:
+expressions), 008b (patterns), 008c (members) and 008e (`mut self` receivers) are built. The rest, in order:
 
 | Slice | Covers | Picks up |
 | --- | --- | --- |
-| 008e Method calls (DOC-SPEC 5, 7) | E0400 on a `mut self` call (needs `check_place`'s reason in `Resolved`) and a temporary receiver `make().bump()`; E0170 on method-call syntax (every one gets the safe rename) and the method clause's E0171; PAT-1. Design 010's split | CHK-2 (part), TY-1 #4, PAT-1 |
+| 008f Deprecated method calls (DOC-SPEC 5) | E0170 on method-call syntax with a safe rename, and the method clause's E0171 it needs first: a replacement visible where an `impl I for T` method is (MB-3), a free-function replacement for an associated function (N-29 path rewrite), a prelude type's replacement that exists; `Box.size(b)` reporting E0170 and E0199 together. Design 011's split | CHK-2 (part) |
 | 008d Values (DOC-SPEC 1, 5, 13) | E0910 with `sql.Statement`, E0171 on `Ty` identity, E0170 on interface calls, `m.State`, `Positive(3)`, interface-path calls (`Ord.cmp(a, b)`, MB-8) | CHK-1, CHK-2 (part), T-17, TY-1 #5, VIS-1 (part) |
-| 009 Generics and interfaces | E0230, E0231, E0240, E0250, E0350, E0351 | VIS-1 (type parameters), MB-4, MB-5, MB-10 |
-| Flow checks (step 4) | E0107, E0108, E0110, E0112, E0410–E0441, E0500, E0501 | CHK-2 (part) |
+| 009 Generics and interfaces | E0400 on a `mut self` call through a bound (`x.bump()` with `T: Bump`), E0230, E0231, E0240, E0250, E0350, E0351 | VIS-1 (type parameters), MB-4, MB-5, MB-10 |
+| Flow checks (step 4) | E0107, E0108, E0110, E0112, E0410–E0441 (E0410 with a receiver, `v.merge(v)`; E0420 for a captured `var` receiver), E0500, E0501 | CHK-2 (part) |
 | `agl api` (step 8) | `api.agli`, including the `deprecated` line | CHK-2 (part) |

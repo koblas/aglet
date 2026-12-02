@@ -221,6 +221,20 @@ mod tests {
         (file.to_string(), code)
     }
 
+    /// Decision MC-4: parentheses in a place are transparent. `agl fmt`
+    /// removes them, so no conformance case can hold them; E0010 says so.
+    #[test]
+    fn parenthesised_places_are_transparent() {
+        let src = b"module app\n\ntype C = { n: Int }\n\nimpl C {\n  fn bump(mut self) {\n    self.n = self.n + 1\n  }\n}\n\nfn grow(c: mut C) -> Int { c.n }\n\nfn ok() -> Int {\n  var v = C(0)\n  (v).bump()\n  grow(mut (v))\n}\n\nfn bad() -> Int {\n  let k = C(0)\n  (k).bump()\n  grow(mut (k))\n}\n";
+        let got = one(MANIFEST, &[("src/main.agl", &src[..])]);
+        let e0400 = got.iter().filter(|(_, c)| *c == "E0400").count();
+        assert_eq!(e0400, 2, "{got:?}");
+        assert!(
+            got.iter().all(|(_, c)| matches!(*c, "E0400" | "E0010")),
+            "{got:?}"
+        );
+    }
+
     #[test]
     fn odd_manifests_give_one_e0999() {
         for m in [
