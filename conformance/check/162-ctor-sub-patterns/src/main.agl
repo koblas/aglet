@@ -1,0 +1,97 @@
+module app
+
+type Money = { cents: Int, currency: String }
+
+type Quote =
+  | Priced(total: Money, expires: Int)
+  | OutOfStock(sku: String)
+  | Unavailable
+
+fn one_labeled(o: Option<Int>) -> Int {
+  match o {
+    Some(value: v) => v,
+    None => 0,
+  }
+}
+
+fn one_labeled_variant(q: Quote) -> Int {
+  match q {
+    OutOfStock(sku: s) => s.len(),
+    _ => 0,
+  }
+}
+
+fn one_too_many(o: Option<Int>) -> Int {
+  match o {
+    Some(a, b) => a + b,
+    None => 0,
+  }
+}
+
+fn one_with_rest(o: Option<Int>) -> Int {
+  match o {
+    Some(x, ..) => x,
+    None => 0,
+  }
+}
+
+fn bare_with_fields(o: Option<Int>) -> Int {
+  match o {
+    Some => 1,
+    None => 0,
+  }
+}
+
+fn none_with_fields(o: Option<Int>) -> Int {
+  match o {
+    Some(_) => 1,
+    None(x) => x,
+  }
+}
+
+fn not_a_field(q: Quote) -> Int {
+  match q {
+    Priced(t, ..) => t.cents,
+    _ => 0,
+  }
+}
+
+fn not_a_name(q: Quote) -> Int {
+  match q {
+    Priced(_, expires) => expires,
+    _ => 0,
+  }
+}
+
+fn missing(q: Quote) -> Int {
+  match q {
+    Priced(total) => total.cents,
+    _ => 0,
+  }
+}
+
+fn order(q: Quote) -> Int {
+  match q {
+    Priced(expires, total) => total.cents + expires,
+    _ => 0,
+  }
+}
+
+fn twice(q: Quote) -> Int {
+  match q {
+    Priced(total, total: t, ..) => t.cents,
+    _ => 0,
+  }
+}
+
+fn rest_skips_nothing(q: Quote) -> Int {
+  match q {
+    Priced(total, expires, ..) => total.cents + expires,
+    _ => 0,
+  }
+}
+
+fn record_let(m: Money) -> Int {
+  let Money(cents) = m
+  cents
+}

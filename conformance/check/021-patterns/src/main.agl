@@ -1,0 +1,118 @@
+module app
+
+type Currency =
+  | Usd
+  | Eur
+
+type Money = { cents: Int, currency: Currency }
+
+type UserId = new Int
+
+type Quote =
+  | Priced(total: Money, expires: Int)
+  | OutOfStock(sku: String)
+
+type Done =
+  | Done
+
+type Missing = { key: String }
+
+fn tuple(pair: (Int, String)) -> Int {
+  let (n, label) = pair
+  n + label.len()
+}
+
+fn record(m: Money) -> Int {
+  let Money(cents, currency) = m
+  match currency {
+    Usd => cents,
+    Eur => cents * 2,
+  }
+}
+
+fn record_rest(m: Money) -> Int {
+  let Money(cents: c, ..) = m
+  c
+}
+
+fn fields_by_name(q: Quote) -> Int {
+  match q {
+    Priced(total, expires) => total.cents + expires,
+    OutOfStock(sku) => sku.len(),
+  }
+}
+
+fn fields_mixed(q: Quote) -> Int {
+  match q {
+    Priced(total: t, ..) => t.cents,
+    OutOfStock(_) => 0,
+  }
+}
+
+fn fields_bare_and_labeled(q: Quote) -> Int {
+  match q {
+    Priced(total, expires: e) => total.cents + e,
+    OutOfStock(s) => s.len(),
+  }
+}
+
+fn newtype(id: UserId) -> Int {
+  let UserId(n) = id
+  n
+}
+
+fn one_variant(d: Done) -> Int {
+  let Done = d
+  1
+}
+
+fn unit() -> Int {
+  let () = ()
+  0
+}
+
+fn nested(pair: (Money, Int)) -> Int {
+  let (Money(cents, ..), extra) = pair
+  cents + extra
+}
+
+fn guard_tuple(o: Option<(Int, Int)>) -> Int {
+  guard let Some((a, b)) = o else {
+    return 0
+  }
+  a + b
+}
+
+fn guard_record(r: Result<Money, Missing>) -> Int {
+  guard let Ok(Money(cents, ..)) = r else problem {
+    return problem.key.len()
+  }
+  cents
+}
+
+fn options(o: Option<Int>, r: Result<(), Missing>) -> Int {
+  let a = match o {
+    Some(x) => x,
+    None => 0,
+  }
+  let b = match r {
+    Ok(()) => 1,
+    Err(Missing(key)) => key.len(),
+  }
+  a + b
+}
+
+fn loop_pattern(xs: List<Option<Int>>) -> Int {
+  var sum = 0
+  for Some(x) in xs {
+    sum = sum + x
+  }
+  sum
+}
+
+fn label_repeats_name(q: Quote) -> Int {
+  match q {
+    Priced(total: total, expires) => total.cents + expires,
+    OutOfStock(_) => 0,
+  }
+}
