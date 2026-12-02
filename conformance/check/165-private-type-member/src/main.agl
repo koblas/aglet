@@ -1,0 +1,22 @@
+module app
+
+import app.money
+
+pub fn reach(m: money.Money) -> Int {
+  let t = money.token()
+  let i = money.inner()
+  let k = m.limit
+  let c = money.cents()
+  let a = money.Money.assemble()
+  let j = money.Money.conjure()
+  m.secret() +
+    m.secret() +
+    money.Money.limit +
+    m.hide() +
+    t.secret +
+    i.x +
+    m.shown() +
+    c.value + k +
+    a.cents +
+    j.cents
+}

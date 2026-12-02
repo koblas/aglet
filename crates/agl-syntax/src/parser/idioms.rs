@@ -45,6 +45,8 @@ fn advice(code: &str) -> &'static str {
              and at the call"
         }
         "E0039" => "there is no `if let`: use `guard let … else { … }`, or `match`",
+        "E0028" => "there is no `.expect(…)`: use `match`, `?` or `.or(…)`",
+        "E0040" => "there is no `.take(n)`: use `.limit(n)`",
         "E0042" => "there is no `format!`: embed values with an `f` literal, `f\"total: {n}\"`",
         "E0041" => "there is no `yield`: return a `Seq` built with `Seq.unfold`",
         _ => "",
@@ -96,6 +98,16 @@ fn classify(p: &Parser<'_>, i: usize) -> Option<(&'static str, usize)> {
     let next = p.cur.next_on_line(i);
     let prev = p.cur.prev_on_line(i);
     let start = p.stmt_start;
+
+    // `expect` and `take` are keywords, so `.expect(` and `.take(` stop the
+    // member name.
+    if prev.map(kind) == Some(TokenKind::Punct(Punct::Dot)) {
+        match k {
+            TokenKind::Keyword(Keyword::Expect) => return Some(("E0028", i)),
+            TokenKind::Keyword(Keyword::Take) => return Some(("E0040", i)),
+            _ => {}
+        }
+    }
 
     // The error token is the foreign word itself.
     match word(i) {

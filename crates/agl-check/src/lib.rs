@@ -168,12 +168,14 @@ fn names(manifest: &manifest::Manifest, units: &mut [Unit]) {
             *slot = Some(res);
         }
     }
-    let env = types::Env {
+    let mut env = types::Env {
         pkg: &pkg,
         tables: &item_tables,
         units,
         imports: &file_imports,
+        impls: Vec::new(),
     };
+    env.index_impls();
     for (i, res) in resolved.iter().enumerate() {
         if let (Some(res), Some(out)) = (res, extra.get_mut(i)) {
             types::check_file(&env, i, res, out);

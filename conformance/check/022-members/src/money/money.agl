@@ -1,0 +1,52 @@
+module app.money
+
+import app.show
+
+pub type Money = { cents: Int }
+
+pub opaque type Token = { secret: Int }
+
+pub type Cents = new Int
+
+pub type Fault = { code: Int }
+
+impl Money {
+  pub let zero: Money = Money(0)
+
+  pub fn usd(amount: Int) -> Money {
+    Money(amount * 100)
+  }
+
+  pub fn percent(self, pct: Int) -> Money {
+    Money(self.cents * pct / 100)
+  }
+
+  pub fn cents(self) -> Int {
+    self.cents
+  }
+}
+
+impl show.Fmt for Money {
+  fn fmt(self) -> String { f"{self.cents} cents" }
+}
+
+impl show.Make for Money {
+  fn build(cents: Int) -> Money {
+    Money(cents)
+  }
+}
+
+impl Token {
+  pub fn reveal(self) -> Int {
+    self.secret
+  }
+
+  fn hidden(self) -> Int {
+    self.secret + 1
+  }
+}
+
+pub fn token() -> Token {
+  let t = Token(7)
+  Token(t.secret + t.hidden())
+}

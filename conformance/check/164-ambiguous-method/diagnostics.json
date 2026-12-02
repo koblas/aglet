@@ -1,0 +1,82 @@
+[
+  {
+    "code": "E0220",
+    "docs": "agl explain E0220",
+    "fixes": [],
+    "message": "`named` comes from both `Named` and `Titled`, and nothing chooses between them here: rename one",
+    "related": [],
+    "rule": "ambiguous-method",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 56
+      }
+    }
+  },
+  {
+    "code": "E0220",
+    "docs": "agl explain E0220",
+    "fixes": [],
+    "message": "`cmp` is a method of `Ord`, `Rank` and `Weigh`: call it as `Ord.cmp(…)` to choose",
+    "related": [],
+    "rule": "ambiguous-method",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 61
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 61
+      }
+    }
+  },
+  {
+    "code": "E0220",
+    "docs": "agl explain E0220",
+    "fixes": [],
+    "message": "`cmp` is a method of both `Ord` and `Rank`: call it as `Ord.cmp(…)` to choose",
+    "related": [],
+    "rule": "ambiguous-method",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "E0220",
+    "docs": "agl explain E0220",
+    "fixes": [],
+    "message": "`cmp` is a method of both `Ord` and `Rank`: call it as `Ord.cmp(…)` to choose",
+    "related": [],
+    "rule": "ambiguous-method",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 66
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 66
+      }
+    }
+  }
+]

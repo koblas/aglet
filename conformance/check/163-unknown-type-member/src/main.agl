@@ -1,0 +1,66 @@
+module app
+
+type Crate = { depth: Int }
+
+type Mode = | Slow | Fast
+
+type Sized = { len: Int, apply: fn(Int) -> Int }
+
+impl Sized {
+  let zero: Int = 0
+
+  fn len(self) -> String { "method" }
+
+  fn make() -> Sized {
+    Sized(len: 0, apply: fn(x) { x })
+  }
+}
+
+impl Crate {
+  fn size(self) -> Int {
+    self.depth
+  }
+}
+
+fn unknown(c: Crate, m: Mode) -> Int {
+  let a = c.nope
+  let b = c.nope
+  let d = c.missing(1, "two")
+  let e = m.weight()
+  let g = Crate.build(3)
+  let h = c.nope.deeper
+  a + b + d + e + g + h + c.size()
+}
+
+fn after_unknown_receiver(x: Int) -> Int {
+  let v = nowhere.thing
+  v + x
+}
+
+fn spellings(s: Sized, t: (Int, Int)) -> Int {
+  let wrong_field: String = s.len
+  let wrong_method: Int = s.len()
+  let applied = s.apply(1)
+  let made = s.make()
+  let bound = Sized.len(s)
+  let first = t.first
+  let unit = ().x
+  let constant = s.zero
+  wrong_field.len() + wrong_method + applied + made.len + bound.len() + first + unit + constant
+}
+
+fn method_value(c: Crate) -> Int {
+  let f = c.size
+  f + 1
+}
+
+fn variants(c: Crate) -> Mode {
+  let bare = c.unwrap
+  match bare {
+    _ => Mode.Slow,
+  }
+}
+
+fn no_variant() -> Mode {
+  Mode.Nope
+}

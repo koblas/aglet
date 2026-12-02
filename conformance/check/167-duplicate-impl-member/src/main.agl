@@ -1,0 +1,21 @@
+module app
+
+type Version = { major: Int }
+
+impl Ord for Version {
+  fn cmp(self, other: Version) -> Ordering { Equal }
+
+  fn cmp(self, other: Version) -> Ordering { Less }
+}
+
+impl Version {
+  let size: Int = 1
+
+  fn size(self) -> Int {
+    self.major
+  }
+}
+
+pub fn use_it(v: Version) -> Int {
+  v.major + Version.size
+}

@@ -1,0 +1,9 @@
+module app.show
+
+pub interface Fmt {
+  fn fmt(self) -> String
+}
+
+pub interface Make {
+  fn build(cents: Int) -> Self
+}

@@ -129,6 +129,12 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0020", "foreign-exceptions", false,
         "exceptions",
         "There are no exceptions: no `try`, `catch` or `throw`.\n\nExample: `try { f() } catch (e) { … }`.\n\nFix: return a `Result` and propagate errors with `?`.";
+    "E0028", "foreign-unwrap", false,
+        "`.unwrap()` or `.expect(…)`",
+        "There is no `.unwrap()` and no `.expect(…)`: a value that may be absent or an error is taken apart, never assumed.\n\nExample: `let port = parse(text).unwrap()`.\n\nFix: `match` on it, propagate it with `?`, or give a default with `.or(…)`.";
+    "E0040", "foreign-iterator", false,
+        "`.iter()`, `.collect()` or `.take(n)`",
+        "There are no iterators. A lazy sequence is a `Seq`: `xs.seq()` starts one, `.to_list()` ends one, and `.limit(n)` keeps the first `n` values.\n\nExample: `xs.iter().take(3).collect()`.\n\nFix: `xs.seq().limit(3).to_list()`.";
     "E0023", "foreign-c-for", false,
         "C-style loop",
         "There is no C-style `for` and no `range(n)`.\n\nExample: `for (i = 0; i < n; i = i + 1) { … }`.\n\nFix: `for i in 0..n { … }`.";
@@ -225,9 +231,12 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0196", "duplicate-item", false,
         "item declared twice, or named after a prelude name",
         "Within one module, two functions or constants, two types or interfaces, or two functions of one type's `impl` blocks cannot share a name, across all of its files. A type and a constructor share a name only when the constructor is the type's own: its record, or its variant of the same name, as in `type Ping = | Ping`. A prelude name (`Option`, `Some`, `Show`, …) cannot be redefined.\n\nExample: `fn total()` in `a.agl` and again in `b.agl` of the same module.\n\nFix: rename one of them.";
+    "E0220", "ambiguous-method", false,
+        "method supplied by two interfaces",
+        "Method lookup tries the type's own methods first, then the methods of the interfaces implemented for it. When two of those interfaces declare the method, the call does not say which one it means.\n\nExample: `a.cmp(b)` where the type implements both `Ord` and `Rank`, each with `cmp`.\n\nFix: call it through the interface: `Ord.cmp(a, b)`.";
     "E0197", "private-member", false,
         "member of another module that is not exported",
-        "An item is private to its module unless marked `pub`. A `pub opaque type` exports its name but not its constructor or variants, so other modules can name the type and call its functions, but cannot build or match its values.\n\nExample: `quotes.helper()` where `helper` is declared without `pub` in `app.quotes`.\n\nFix: mark the item `pub` in its module, or use a function that module exports.";
+        "An item is private to its module unless marked `pub`. A `pub opaque type` exports its name but not its constructor or variants, so other modules can name the type and call its functions, but cannot build or match its values or read its fields. A method is private unless marked `pub`; a method of `impl I for T` is visible wherever the interface `I` is.\n\nExample: `quotes.helper()` where `helper` is declared without `pub` in `app.quotes`.\n\nFix: mark the item `pub` in its module, or use a function that module exports.";
     "E0198", "unknown-module", false,
         "import of a module that does not exist",
         "An import names a module of this package (the package name, then its directory under `src/`), a module of the standard library (`std.…`), or a module of a dependency listed in `agl.toml`.\n\nExample: `import app.qoutes` where the directory is `src/quotes/`.\n\nFix: correct the path, or add the module or the dependency.";

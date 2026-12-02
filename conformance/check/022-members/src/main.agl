@@ -1,0 +1,127 @@
+module app
+
+import app.money
+
+interface Walk {
+  fn iter(self) -> Int
+}
+
+impl Walk for List<Int> {
+  fn iter(self) -> Int { 0 }
+}
+
+interface Describe {
+  fn describe(self) -> String
+}
+
+impl<T> Describe for T {
+  fn describe(self) -> String { "a value" }
+}
+
+interface Area {
+  fn area(self) -> Int
+
+  fn perimeter(self) -> Int
+}
+
+impl Area for (Int, Int) {
+  fn area(self) -> Int { 1 }
+}
+
+type Pair = { left: Int, right: Int }
+
+type Holder<T> = { item: T }
+
+interface Step {
+  fn step(self) -> Int
+}
+
+interface Stride {
+  fn step(self) -> Int
+}
+
+impl Step for Holder<Int> {
+  pub fn step(self) -> Int {
+    self.item
+  }
+}
+
+impl Stride for Holder<String> {
+  fn step(self) -> Int { 0 }
+}
+
+interface Twice {
+  fn twice(self) -> Int
+}
+
+impl Twice for Int {
+  fn twice(self) -> Int {
+    self * 2
+  }
+}
+
+type Pct = Int in 0..=100
+
+type Wrapped = { inner: Option<Int> }
+
+impl Wrapped {
+  fn unwrap(self) -> Int { 0 }
+
+  fn collect(self) -> List<Int> {
+    []
+  }
+}
+
+type Sized = { len: Int, apply: fn(Int) -> Int }
+
+impl Sized {
+  fn len(self) -> String { "method" }
+}
+
+impl Show for Pair {
+  fn show(self) -> String { "from Show" }
+}
+
+impl Pair {
+  fn show(self) -> String { "inherent" }
+
+  fn sum(self) -> Int {
+    self.left + self.right
+  }
+}
+
+fn spelled(s: Sized, c: money.Cents, f: money.Fault; a: Int, b: Int) -> Int {
+  let field: Int = s.len
+  let method: String = s.len()
+  let called = (s.apply)(1)
+  let order = Ord.cmp(a, b)
+  let cause = f.find_cause<money.Fault>()
+  let built = money.Money.build(3)
+  match (order, cause) {
+    (Less, Some(_)) => field + called + c.value + method.len() + built.cents,
+    _ => 0,
+  }
+}
+
+fn own_names(h: Holder<Int>, g: Holder<String>, pct: Pct, w: Wrapped) -> Int {
+  let doubled: Int = pct.twice()
+  h.step() + g.step() + doubled + w.unwrap() + w.collect().len()
+}
+
+fn either(v: Pair | Wrapped) -> Int {
+  v.anything()
+}
+
+fn shapes(t: (Int, Int)) -> Int {
+  t.area() + t.perimeter()
+}
+
+pub fn members(m: money.Money, xs: List<Int>, p: Pair, n: Positive) -> Int {
+  let zero = money.Money.zero
+  let price = money.Money.usd(2).percent(25)
+  let read = m.cents + m.cents() + zero.cents + price.cents
+  let shown = f"{m.fmt()} {n.describe()} {p.show()}"
+  let open = xs.limit(3)
+  let t = money.token()
+  read + xs.iter() + p.sum() + t.reveal() + shown.len() + open.len() + n.anything()
+}

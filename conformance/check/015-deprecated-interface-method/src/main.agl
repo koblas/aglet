@@ -25,5 +25,5 @@ impl Sized for Box {
 }
 
 fn measure(b: Box) -> Int {
-  Box.size(b)
+  b.size()
 }

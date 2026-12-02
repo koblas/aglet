@@ -57,6 +57,14 @@ pub(crate) struct Item {
     pub(crate) owner: u32,
 }
 
+/// An `impl I for T`: its `ImplDecl` and its functions by name, each owned
+/// by the `ImplDecl`.
+pub(crate) struct ImplFor {
+    pub(crate) unit: usize,
+    pub(crate) node: u32,
+    pub(crate) methods: HashMap<String, Item>,
+}
+
 #[derive(Default)]
 pub(crate) struct ItemTable {
     /// Top-level `fn`, `let` constants and `foreign fn`.
@@ -66,8 +74,11 @@ pub(crate) struct ItemTable {
     /// Variants, and the names of records and newtypes. A refinement is
     /// built with `.of`, so it is not a constructor.
     pub(crate) ctors: HashMap<String, Item>,
-    /// The functions of each type's inherent `impl` blocks, by type name.
+    /// The functions and constants of each type's inherent `impl` blocks,
+    /// by type name.
     pub(crate) methods: HashMap<String, HashMap<String, Item>>,
+    /// Each `impl I for T` of the module, in source order.
+    pub(crate) impls: Vec<ImplFor>,
     /// Upper-case names that were declared but dropped by E0196. Their uses
     /// resolve, so the E0196 stays the only diagnostic.
     pub(crate) dropped: HashSet<String>,
@@ -211,44 +222,54 @@ impl Builder<'_, '_, '_> {
         }
     }
 
-    /// Records the functions of an inherent `impl T { … }`, each owned by
-    /// its `ImplDecl`. E0196 for a second function of one name on one type.
-    /// An `impl` of an interface adds nothing: its methods are found through
-    /// the interface.
+    /// Records the functions and constants of an inherent `impl T { … }`,
+    /// and the functions of an `impl I for T`, each owned by its
+    /// `ImplDecl`. E0196 for a second member of one name in one table.
     fn impl_decl(&mut self, ast: &Ast<'_>, unit: usize, n: u32) {
-        let Some(type_name) = inherent_type(ast, n) else {
+        let inherent = inherent_type(ast, n);
+        if inherent.is_none() && !ast.has_keyword(n, Keyword::For) {
             return;
-        };
+        }
+        // The target's name, for messages about an `impl I for T`.
+        let target = ast
+            .nodes(n)
+            .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+            .last()
+            .and_then(|c| ast.upper(c))
+            .map(|u| ast.text(u).to_string());
+        let mut own: HashMap<String, Item> = HashMap::new();
         for f in ast.nodes(n) {
-            if ast.kind(f) != Some(SyntaxKind::FnDecl) {
-                continue;
-            }
+            let kind = match ast.kind(f) {
+                Some(SyntaxKind::FnDecl) => ItemKind::Fn,
+                Some(SyntaxKind::ConstDecl) if inherent.is_some() => ItemKind::Const,
+                _ => continue,
+            };
             let Some(t) = ast.lower(f) else { continue };
             let name = ast.text(t);
             let span = ast.token_span(t);
-            let methods = self.table.methods.entry(type_name.clone()).or_default();
-            if let Some(first) = methods.get(name).copied() {
-                let d = self.duplicate(
-                    &format!("{type_name}.{name}"),
-                    unit,
-                    span,
-                    first,
-                    false,
-                    ItemKind::Fn,
-                );
+            let members = match &inherent {
+                Some(ty) => self.table.methods.entry(ty.clone()).or_default(),
+                None => &mut own,
+            };
+            if let Some(first) = members.get(name).copied() {
+                let label = match inherent.as_ref().or(target.as_ref()) {
+                    Some(ty) => format!("{ty}.{name}"),
+                    None => name.to_string(),
+                };
+                let d = self.duplicate(&label, unit, span, first, false, kind);
                 self.push(unit, d);
                 continue;
             }
-            let mut it = item(
-                unit,
-                ItemKind::Fn,
-                ast.has_keyword(f, Keyword::Pub),
-                f,
-                n,
-                0,
-            );
+            let mut it = item(unit, kind, ast.has_keyword(f, Keyword::Pub), f, n, 0);
             it.span = span;
-            methods.insert(name.to_string(), it);
+            members.insert(name.to_string(), it);
+        }
+        if inherent.is_none() {
+            self.table.impls.push(ImplFor {
+                unit,
+                node: n,
+                methods: own,
+            });
         }
     }
 
