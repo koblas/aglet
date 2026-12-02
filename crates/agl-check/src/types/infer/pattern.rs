@@ -10,6 +10,7 @@
 use super::super::env::{Ctor, prelude_ctor};
 use super::Walk;
 use crate::imports::Target;
+use crate::std_lib::PRELUDE_CTORS;
 use crate::syntax::Ast;
 use crate::types::ty::{Def, Ty};
 use agl_syntax::diag::Edit;
@@ -58,11 +59,14 @@ impl Walk<'_, '_> {
     /// newtype and a one-variant sum.
     fn ctor_count(&self, owner: &Ty) -> Option<usize> {
         match owner {
-            Ty::Named(Def::Prelude(n), _) => match *n {
-                "Cancelled" => Some(1),
-                "Option" | "Result" | "Ordering" | "Timed" | "TrapKind" => Some(2),
-                _ => None,
-            },
+            Ty::Named(Def::Prelude(n), _) => {
+                let count = PRELUDE_CTORS
+                    .iter()
+                    .filter_map(|(c, _)| prelude_ctor(c))
+                    .filter(|c| matches!(&c.owner, Ty::Named(Def::Prelude(m), _) if m == n))
+                    .count();
+                (count > 0).then_some(count)
+            }
             Ty::Named(Def::Pkg { module, name }, _) => {
                 let (unit, decl) = self.env.type_decl(*module, name)?;
                 let ast = self.env.ast(unit)?;
@@ -132,30 +136,24 @@ impl Walk<'_, '_> {
             .map(|(_, t)| t.clone())
             .unwrap_or(Ty::Unknown);
         match subs {
-            [s] if self.ast.kind(*s) == Some(SyntaxKind::RestPat) => {
-                // `V(..)` is the parser's E0050.
-            }
             [s] if self.ast.kind(*s) == Some(SyntaxKind::FieldPat) => {
                 let Some(inner) = self.ast.nodes(*s).next() else {
                     return;
                 };
                 out.push((inner, field_ty));
                 let (outer, at) = (self.ast.span(*s), self.ast.span(inner));
-                let d = Diagnostic::error(
+                let mut d = Diagnostic::error(
                     "E0200",
                     outer,
                     format!(
                         "`{name}` has one field, so it takes its sub-pattern positionally, without a label"
                     ),
-                )
-                .with_fix(
-                    "remove the label",
-                    Applicability::Safe,
-                    vec![Edit {
-                        span: Span::new(outer.start as usize, at.start as usize),
-                        replace: String::new(),
-                    }],
                 );
+                if let Some(edits) =
+                    self.deletion(Span::new(outer.start as usize, at.start as usize))
+                {
+                    d = d.with_fix("remove the label", Applicability::Safe, edits);
+                }
                 self.out.push(d);
             }
             [s] => out.push((*s, field_ty)),
@@ -274,27 +272,24 @@ impl Walk<'_, '_> {
                 ),
             )),
             Some((r, Some(before))) if missing.is_empty() => {
-                let span = Span::new(
-                    self.ast.span(before).end as usize,
-                    self.ast.span(r).end as usize,
+                // A trailing comma after the `..` goes with it.
+                let mut end = self.ast.span(r).end as usize;
+                if let Some(rest) = self.ast.src.get(end..)
+                    && let Some(after) = rest.strip_prefix(',')
+                    && after.trim_start().starts_with(')')
+                {
+                    end += 1;
+                }
+                let span = Span::new(self.ast.span(before).end as usize, end);
+                let mut d = Diagnostic::error(
+                    "E0200",
+                    self.ast.span(r),
+                    format!("this pattern names every field of `{name}`, so `..` skips nothing"),
                 );
-                note(
-                    Diagnostic::error(
-                        "E0200",
-                        self.ast.span(r),
-                        format!(
-                            "this pattern names every field of `{name}`, so `..` skips nothing"
-                        ),
-                    )
-                    .with_fix(
-                        "remove the `..`",
-                        Applicability::Safe,
-                        vec![Edit {
-                            span,
-                            replace: String::new(),
-                        }],
-                    ),
-                );
+                if let Some(edits) = self.deletion(span) {
+                    d = d.with_fix("remove the `..`", Applicability::Safe, edits);
+                }
+                note(d);
             }
             _ => {}
         }
@@ -354,11 +349,26 @@ impl Walk<'_, '_> {
         (positional && subs.next().is_none()).then_some(s)
     }
 
-    fn source(&self, n: u32) -> &str {
-        self.ast
+    /// The source text of `n` on one line, for a message.
+    fn source(&self, n: u32) -> String {
+        let text = self
+            .ast
             .src
             .get(self.ast.span(n).range())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        text.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    /// One edit deleting `span`, unless it holds a comment: a safe fix
+    /// must not lose the author's text.
+    fn deletion(&self, span: Span) -> Option<Vec<Edit>> {
+        let text = self.ast.src.get(span.range())?;
+        (!text.contains("//")).then(|| {
+            vec![Edit {
+                span,
+                replace: String::new(),
+            }]
+        })
     }
 
     /// E0109 on `let pat = value` when `pat` can fail. `annotated` is
@@ -374,17 +384,25 @@ impl Walk<'_, '_> {
         let Refut::Yes(at) = self.refutable(pat) else {
             return;
         };
-        let what = self.source(at).to_string();
+        let what = self.source(at);
+        let head = (self.ast.kind(pat) == Some(SyntaxKind::CtorPat)
+            && self.ast.qualifier(pat).is_none())
+        .then(|| self.ast.upper(pat).map(|t| self.ast.text(t)))
+        .flatten();
+        // `guard let` takes only `Some(p)` and `Ok(p)` (E0111).
+        let how = if matches!(head, Some("Some" | "Ok")) {
+            "take the value apart with `match`, or with `guard let … else`"
+        } else {
+            "take the value apart with `match`"
+        };
         let mut d = Diagnostic::error(
             "E0109",
             self.ast.span(pat),
             format!(
-                "this `let` pattern can fail to match (`{what}` does not cover every value); take the value apart with `match`, or with `guard let … else`"
+                "this `let` pattern can fail to match (`{what}` does not cover every value); {how}"
             ),
         );
-        let some = self.ast.kind(pat) == Some(SyntaxKind::CtorPat)
-            && self.ast.qualifier(pat).is_none()
-            && self.ast.upper(pat).map(|t| self.ast.text(t)) == Some("Some");
+        let some = head == Some("Some");
         let inner_ok = self
             .only_sub(pat)
             .is_some_and(|s| self.refutable(s) == Refut::No);
@@ -434,12 +452,10 @@ impl Walk<'_, '_> {
             return;
         };
         if let Refut::Yes(at) = self.refutable(inner) {
-            let what = self.source(at).to_string();
-            let wrapper = self
-                .ast
-                .upper(head)
-                .map(|t| self.ast.text(t))
-                .unwrap_or("Some");
+            let what = self.source(at);
+            let Some(wrapper) = self.ast.upper(head).map(|t| self.ast.text(t)) else {
+                return;
+            };
             self.error(
                 "E0111",
                 self.ast.span(inner),

@@ -71,3 +71,13 @@ fn indented(o: Option<Int>; flag: Bool) -> Int {
   }
   0
 }
+
+fn unresolved(q: Int) -> Int {
+  let Nope(x) = q
+  x
+}
+
+fn literal_out_of_range(n: Int8) -> Int8 {
+  let 300 = n
+  n
+}

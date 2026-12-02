@@ -474,6 +474,8 @@ impl Walk<'_, '_> {
                 SyntaxKind::GuardElse => {
                     let v = p_kid0.unwrap_or(Ty::Unknown);
                     if let Some(p) = p_pattern {
+                        // Any diagnostic from binding the pattern (shape,
+                        // arity) is its root cause: no E0111 after it.
                         let before = self.out.len();
                         self.bind_pattern(p, v.clone());
                         if self.out.len() == before {
@@ -1883,8 +1885,8 @@ impl Walk<'_, '_> {
                 if let Some(p) = f.pattern {
                     let before = self.out.len();
                     self.bind_pattern(p, settled);
-                    // A pattern with a shape or arity error is not checked
-                    // again for refutability: one root cause.
+                    // Any diagnostic from binding the pattern (shape,
+                    // arity) is its root cause: no E0109 after it.
                     if f.kind == Some(SyntaxKind::LetStmt) && self.out.len() == before {
                         self.refutable_let(f.node, p, value_node, f.ann.is_some());
                     }

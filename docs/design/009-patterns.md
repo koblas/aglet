@@ -2,7 +2,7 @@
 
 **Implements:** DOC-SPEC 2 ("Constructor patterns", `SubPats`), 4 (a constructor with one field
 takes it positionally), 7 (E0109, the `guard` pattern rule E0111, the patterns table).
-**Picks up:** P-9, P-26, T-21's pattern half, CHK-2 (E0111, E0109's fix). **Status:** reviewed
+**Picks up:** P-9, P-26, T-21's pattern half, CHK-2 (E0111, E0109's fix). **Status:** built
 
 This note is numbered 009 because it is the next free design note. It is **slice 008b**, not the
 "009 Generics and interfaces" slice of `docs/open-items.md`.
@@ -111,7 +111,15 @@ E0109 when a constructor does not resolve (E0199 only).
 | PM-8 | A trailing `..` that skips nothing, `Priced(total, expires, ..)` | E0200 with a safe fix that deletes it (INV-8) |
 | PM-9 | **Spec gap, for the user.** `total: total` against `total` (INV-8: two spellings) | Accepted in 008b; a rule belongs to the formatter or a ruling |
 
+| PM-10 | What stops E0109 and E0111 | Any diagnostic raised while the pattern is bound (shape or arity E0200, an E0201 in a literal pattern), not only E0200: its root cause comes first |
+
 PM-1, PM-4, PM-4b and PM-5 of the first draft move to 008c with members.
+
+## Deferred
+
+| # | Finding | Why deferred |
+| --- | --- | --- |
+| 1 | `Priced(t, e) => 1` with `t` unused: the scope walk's E0161 offers the safe fix `t: _` (N-18), which gives `Priced(t: _, e)`, still E0200 "no field `t`" (spec r1 MINOR) | The E0200 is already there and is the root cause; the fix removes its own E0161. Dropping N-18's fix where the label is not a field needs the field reading in the scope walk, or the type pass editing the walk's fixes |
 
 ## Conformance plan
 
@@ -126,6 +134,33 @@ Re-blessed: `check/017` and `check/119`, whose multi-field patterns 008a read po
 any binding changes type; `check/145` (N-18's `x: _` fix stays right under the field reading).
 Existing accepting cases (`check/0*`, `conformance/examples`, spec examples) must stay clean.
 
+## Carried to 008c
+
+Design review r1 of this note's first draft covered members too. Its findings, for 008c's note:
+
+- A method's deprecated clause naming a free function is E0171 ("parameter 1 is `m`, not
+  `self`"), so every method-call E0170 gets the safe rename (N-29). `new` is reserved: pick
+  other replacement names in cases.
+- Look prelude and std receivers up in the impl index: `impl Walk for List<Int>` with
+  `fn iter(self)` makes `xs.iter()` valid, not E0040. A blanket `impl<T: Show> Fmt for T` opens
+  every member set (else a false E0199 on `m.fmt()`).
+- E0028/E0040 fire only on an `Unknown` that came from std or the prelude: a dependency type's
+  own `fn iter(self)` is fine, and `let v = m.nope` then `v.unwrap()` is E0199 alone. This needs
+  an origin tag on `Unknown`.
+- One rule for the visibility of `impl I for T` methods across modules (a private interface,
+  a `pub` type, a call from another module).
+- A field of a private type reached through a `pub fn` is read three times: pick one root
+  (one per type per file, or slice 009's signature error).
+- Field against method of the same name (`type R = { len: Int }` with `fn len(self)`): record
+  the precedence with a case.
+- Refinements exist only over `Int`, `Float` and `String` (DOC-SPEC 12).
+- `x.expect("m")` and `x.take(3)` are the parser's E0050 today (`parser/exprs.rs`,
+  `postfix_rest`): report E0028/E0040 there and keep the keyword as the member.
+- Impl constants (`pub let zero: Money` in `impl Money`) are missing from `items.rs`'s method
+  table (`impl_decl` records only `FnDecl`); add them before reporting an unknown `T.member`.
+- E0400 on a `mut self` call: hand the scope walk's `check_place` reason to the type pass in
+  `Resolved`. A temporary receiver (`make().bump()`) is a gap for the user.
+
 ## Review
 
 - spec-reviewer (design, uncommitted draft r1): fix-then-ship — 1 BLOCKER, 9 MAJOR. Taken: the
@@ -136,3 +171,11 @@ Existing accepting cases (`check/0*`, `conformance/examples`, spec examples) mus
   findings (no-fix E0170 branch unreachable, interface and blanket impls on prelude types,
   `Unknown` origin for E0028/E0040, PM-5's two rules, case 164's three E0197s, field-vs-method
   order, refinements only over built-ins) go to 008c's note.
+- spec-reviewer (review, b5e55f4): fix-then-ship — 1 MAJOR fixed: `let Nope(x) = q` (E0199, no
+  E0109) pinned in `check/160`. MINORs fixed: a two-problem pattern pinned (one E0200), the
+  wider binding gate recorded (PM-10, `let 300 = n` pinned), E0109 points to `guard let` only
+  for `Some`/`Ok`, E0109's explain text, `()` added to PM-3. Deferred #1.
+- rust-reviewer (review, b5e55f4): fix-then-ship — 1 MAJOR fixed: a safe fix whose span holds a
+  comment (the label fix, the `..` fix) is dropped, pinned in `check/162`. MINORs fixed: prelude
+  constructor counts come from `PRELUDE_CTORS`; a `..,` takes its trailing comma; messages put
+  a multi-line pattern on one line; unreachable arms removed; the binding gate commented.

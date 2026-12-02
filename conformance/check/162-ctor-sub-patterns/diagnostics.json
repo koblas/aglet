@@ -321,5 +321,65 @@
         "line": 95
       }
     }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`Some` has one field, so it takes its sub-pattern positionally, without a label",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 103
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 102
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this pattern names every field of `Money`, so `..` skips nothing",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 113
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 113
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`Priced` has no field `t`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 120
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 120
+      }
+    }
   }
 ]

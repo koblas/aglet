@@ -95,3 +95,29 @@ fn record_let(m: Money) -> Int {
   let Money(cents) = m
   cents
 }
+
+fn label_with_comment(o: Option<Int>) -> Int {
+  match o {
+    Some(
+      value: // kept
+        v,
+    ) => v,
+    None => 0,
+  }
+}
+
+fn rest_with_comment(m: Money) -> Int {
+  let Money(
+    cents,
+    currency, // kept
+    ..,
+  ) = m
+  cents + currency.len()
+}
+
+fn two_problems(q: Quote) -> Int {
+  match q {
+    Priced(t, e) => t.cents + e,
+    _ => 0,
+  }
+}
