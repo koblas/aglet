@@ -111,7 +111,7 @@ all use it (T-8).
 | E0310 | Two positional parameters of one declared type, compared after resolution and before instantiation (IMP-9); the receiver and `Bool` parameters are exempt; `fn`, interface `fn` signatures and `foreign fn`; not laws, closures, or the functions of an `impl I for T`, whose signature the interface fixes (T-11) |
 | E0311 | A positional `Bool` parameter, on the same items |
 | E0320 | `?` in a function whose result is neither an `Option` nor a `Result` (whatever the operand), or outside a function, closure or test; `?` on a value that is not an `Option` or a `Result`; on an `Option` where the function returns no `Option`, or on a `Result` where it returns no `Result`; a `Result` whose error members are not all in the function's error set (the message names the missing ones). In a closure, against the closure's result type when it is known. In a `test`, any `Option` or `Result` (DOC-SPEC 12: a test fails when `?` returns an error from it) (T-10) |
-| E0330 | An expression statement of a known type other than `()` and `Never`. A block's final expression in a discarding context is a statement: the body of a function with no `->`, of a loop, `test` or `bench`, and the branches of an `if` with no `else`. An `if` or `match` in statement position passes the discard to its branches and arms (T-7). Review fix `let _ = …` when `risky` is `No` |
+| E0330 | An expression statement of a known type other than `()` and `Never`. A block's final expression in a discarding context is a statement: the body of a function with no `->`, of a loop, `test` or `bench`, and the branches of an `if` with no `else`. An `if` or `match` in statement position passes the discard to its branches and arms, so each non-unit branch value is its own E0330 (T-7). Review fix `let _ = …` when `risky` is `No` |
 | E0331 | `let _ = e` where `risky(e)` is `Yes` |
 | E0400 | An assignment whose place starts at a binding that is not a `var` or a `mut` parameter, or at `self` without `mut self`; a `mut` argument with such a root. In the scope walk. Unresolved roots and captured `var`s (E0420, flow checks) are not reported (T-12) |
 | E0161 | The fix on a whole `let`/`var` is safe when `risky` of the value is `No`, review otherwise (N-15) |
@@ -121,7 +121,9 @@ all use it (T-8).
 
 A node whose check fails gets its expected type when it has one, else `Unknown`, so the error is
 reported once. Cascades it must not emit, each pinned by a rejecting case: an unknown name in an
-expression (E0199 only); a binding dropped by E0160 (no E0200 at its uses); E0201 then no E0200;
+expression (E0199 only); a binding dropped by E0160 (the scope walk marks every use of its name
+while it is in scope, and the type pass leaves those `Unknown`, so no E0200 at its uses, `113`,
+`159`); a member that is E0197 (not typed, `136`); E0201 then no E0200;
 a call-shape E0200 then no E0200 per argument; E0210 then nothing at the binding's uses; E0330 on
 a statement `if`, not on each branch as well; an `if` with no `else` where a value is expected
 gets E0200 alone (its branch is not also E0330); an operator E0200 types its result `Unknown`.
@@ -150,6 +152,8 @@ gets E0200 alone (its branch is not also E0330); an operator E0200 types its res
 | T-18 | "Counts over `Int`" | Both bounds of `for i in a..b` are `Int`; another integer type is E0200 |
 | T-19 | Std signatures | Not modelled in 008a, so `files.write(…)` as a statement is not E0330 yet. A later slice models DOC-SPEC 13's listings (open item STD-1) |
 | T-20 | `==` on functions and `Seq` | Accepted in 008a; it is E0250 (`Data`), slice 009 |
+| T-21 | A one-field constructor called with its label, `Stack(items: [])` | E0200 (call shape): DOC-SPEC 4 says one field is positional. Examples `019` and `020` and cases `002`, `013`, `132`, `137` wrote the label and are re-authored |
+| T-22 | A wrong `mut` marker on a place that cannot be `mut` | E0400 only; the call-shape E0200 for the marker is dropped (one root cause) |
 | T-17 | **Spec gap, needs the user.** E0910: `std.sql` has no listing, so nothing says which argument of which function is "the SQL statement" | Open item for the user; 008b implements the ruling |
 
 ## Conformance plan
@@ -174,7 +178,8 @@ gets E0200 alone (its branch is not also E0330); an operator E0200 types its res
 | `check/159-no-type-cascade` | rejects | E0199 in an expression, and an E0160-dropped binding, give no E0200 |
 
 `check/118` is re-blessed: its whole-binding fixes become safe where the value is known not to be
-risky.
+risky. Cases `009`, `011`, `112` and `154`'s first draft had repeated positional `Int`s or a
+positional `Bool`; `002` called a newtype's `.value` as a method. All re-authored (T-21).
 
 ## Review
 
