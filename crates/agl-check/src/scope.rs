@@ -263,15 +263,27 @@ pub(crate) fn check_file(
         lambdas: 0,
         dropped: HashMap::new(),
     };
+    // A `deprecated use` clause in `impl I for T` is E0171 as a whole
+    // (decision MD-1): its path is not resolved, so no E0199 joins it.
+    let mut skipped: Option<u32> = None;
     for ev in ast.tree().preorder() {
         match ev {
             WalkEvent::Enter(n) => {
-                w.enter(n);
+                if skipped.is_none() && w.rejected_clause(n) {
+                    skipped = Some(n);
+                }
+                if skipped.is_none() {
+                    w.enter(n);
+                }
                 w.open.push(n);
             }
             WalkEvent::Leave(n) => {
                 w.open.pop();
-                w.leave(n);
+                if skipped == Some(n) {
+                    skipped = None;
+                } else if skipped.is_none() {
+                    w.leave(n);
+                }
             }
             WalkEvent::Token(_) => {}
         }
@@ -1102,6 +1114,11 @@ impl Walk<'_, '_> {
         let Some(Some(repl)) = self.deps.map.get(key) else {
             return;
         };
+        // `T.m` on a method that takes `self` is the type pass's E0199
+        // (MB-8), whose fix comes first (decision MD-4).
+        if self.deps.methods.contains(key) {
+            return;
+        }
         let exempt = key.0 == self.module
             && key.1.is_none()
             && self.test_name.as_deref() == Some(key.2.as_str());
@@ -1550,6 +1567,17 @@ impl Walk<'_, '_> {
         {
             self.res.frozen.insert(root, f);
         }
+    }
+
+    /// Whether `n` is a `deprecated use` clause of a function in an
+    /// `impl I for T`, which is rejected whole (decision MD-1).
+    fn rejected_clause(&self, n: u32) -> bool {
+        self.ast.kind(n) == Some(SyntaxKind::Clause)
+            && self.ast.has_keyword(n, Keyword::Deprecated)
+            && self.open.iter().rev().any(|&o| {
+                self.ast.kind(o) == Some(SyntaxKind::ImplDecl)
+                    && self.ast.has_keyword(o, Keyword::For)
+            })
     }
 
     /// Whether the innermost open function's receiver is `take self`.

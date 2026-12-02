@@ -1,0 +1,25 @@
+module app.shapes
+
+pub interface Walk {
+  fn walk(self) -> Int
+}
+
+pub type Box = { width: Int }
+
+impl Box {
+  pub fn size(self) -> Int
+    deprecated use Box.area
+  {
+    self.width
+  }
+
+  pub fn area(self) -> Int {
+    self.width * self.width
+  }
+
+  pub fn stride(self) -> Int { 2 }
+}
+
+impl Walk for Box {
+  fn walk(self) -> Int { 1 }
+}

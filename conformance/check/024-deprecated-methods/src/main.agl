@@ -1,0 +1,7 @@
+module app
+
+import app.shapes
+
+pub fn uses(b: shapes.Box) -> Int {
+  b.area() + b.stride() + b.walk()
+}
