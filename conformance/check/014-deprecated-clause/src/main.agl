@@ -47,6 +47,16 @@ impl Counter {
     self.bump(by)
   }
 
+  fn merged(self, other: Self) -> Self
+    deprecated use Counter.join
+  {
+    self.join(other)
+  }
+
+  fn join(self, other: Counter) -> Counter {
+    Counter(self.count + other.count)
+  }
+
   fn zero() -> Counter {
     Counter(0)
   }

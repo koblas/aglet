@@ -82,6 +82,24 @@ pub(crate) struct ItemTable {
     /// Upper-case names that were declared but dropped by E0196. Their uses
     /// resolve, so the E0196 stays the only diagnostic.
     pub(crate) dropped: HashSet<String>,
+    /// What each refinement and sum is, by type name: a type used as a
+    /// value says how a value of it is made (design 013).
+    pub(crate) shapes: HashMap<String, Shape>,
+}
+
+/// A type that has no constructor of its own name.
+#[derive(Clone, Debug)]
+pub(crate) enum Shape {
+    /// `opaque` hides its `.of` from other modules (decision VA-8).
+    /// `int` says its base is an integer type, so `3` is an example
+    /// literal; `generic` that it has type parameters.
+    Refinement {
+        opaque: bool,
+        int: bool,
+        generic: bool,
+    },
+    /// A sum: its first variant, and whether that variant has fields.
+    Sum { first: String, fields: bool },
 }
 
 /// One table per module, in module order. Reports E0152 and E0196 into
@@ -188,7 +206,8 @@ impl Builder<'_, '_, '_> {
 
     fn type_decl(&mut self, ast: &Ast<'_>, unit: usize, n: u32, public: bool) {
         let Some(t) = ast.upper(n) else { return };
-        let exported = public && !ast.has_keyword(n, Keyword::Opaque);
+        let opaque = ast.has_keyword(n, Keyword::Opaque);
+        let exported = public && !opaque;
         let added = self.add(
             ast,
             t,
@@ -207,7 +226,50 @@ impl Builder<'_, '_, '_> {
                 Some(SyntaxKind::NewtypeDef) if added => {
                     self.add(ast, t, Space::Ctors, ctor(n, 1));
                 }
+                Some(SyntaxKind::RefineDef) if added => {
+                    let base = ast
+                        .nodes(def)
+                        .find(|&c| ast.kind(c) == Some(SyntaxKind::PathType))
+                        .filter(|&c| ast.qualifier(c).is_none())
+                        .and_then(|c| ast.upper(c))
+                        .map(|u| ast.text(u));
+                    let int = base.is_some_and(|b| {
+                        matches!(
+                            b,
+                            "Int"
+                                | "Int8"
+                                | "Int16"
+                                | "Int32"
+                                | "UInt8"
+                                | "UInt16"
+                                | "UInt32"
+                                | "UInt64"
+                                | "Natural"
+                                | "Positive"
+                                | "Byte"
+                        )
+                    });
+                    let generic = ast.node_of(n, SyntaxKind::TypeParams).is_some();
+                    let shape = Shape::Refinement {
+                        opaque,
+                        int,
+                        generic,
+                    };
+                    self.table.shapes.insert(ast.text(t).to_string(), shape);
+                }
                 Some(SyntaxKind::SumDef) => {
+                    let first = ast
+                        .nodes(def)
+                        .find(|&v| ast.kind(v) == Some(SyntaxKind::Variant));
+                    if let Some(v) = first.filter(|_| added)
+                        && let Some(vt) = ast.upper(v)
+                    {
+                        let shape = Shape::Sum {
+                            first: ast.text(vt).to_string(),
+                            fields: count_fields(ast, v) > 0,
+                        };
+                        self.table.shapes.insert(ast.text(t).to_string(), shape);
+                    }
                     for v in ast.nodes(def) {
                         if ast.kind(v) != Some(SyntaxKind::Variant) {
                             continue;

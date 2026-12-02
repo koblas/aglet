@@ -105,9 +105,6 @@ pub(crate) struct Sig {
 /// The std types that are resources (spec section 13).
 const STD_RESOURCES: &[(&str, &str)] = &[("fs", "File"), ("net", "Conn"), ("net", "Listener")];
 
-/// The prelude refinements of `Int` (spec section 13).
-const PRELUDE_REFINEMENTS: &[&str] = &["Natural", "Positive", "Byte"];
-
 impl<'a> Env<'a> {
     /// Fills [`Env::impls`] from the item tables.
     pub(crate) fn index_impls(&mut self) {
@@ -592,7 +589,7 @@ impl<'a> Env<'a> {
     /// The base of a refinement type, if `t` is one.
     pub(crate) fn refinement_base(&self, t: &Ty) -> Option<Ty> {
         match t {
-            Ty::Named(Def::Prelude(n), _) if PRELUDE_REFINEMENTS.contains(n) => {
+            Ty::Named(Def::Prelude(n), _) if std_lib::PRELUDE_REFINEMENTS.contains(n) => {
                 Some(Ty::Prim(Prim::Int))
             }
             Ty::Named(Def::Pkg { module, name }, _) => {

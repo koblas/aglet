@@ -1,0 +1,68 @@
+module app
+
+import std.json
+import app.m
+
+type Pct = Int in 0..=100
+
+type Small = Int in 0..=9
+
+type Tiny = Int in 0..=3
+
+type Wide = Int in 0..=999
+
+type Name = String len 1..=64
+
+type Few<T> = List<T> len 1..=3
+
+foreign resource type Handle = "handle"
+
+type Shade = | Light | Dark
+
+interface Walk {
+  fn walk(self) -> Int
+}
+
+fn sums() -> Int {
+  let _ = Shade
+  let _ = Shade
+  let _ = m.State
+  let _ = m.Color
+  let _ = Option
+  let _ = Result
+  let _ = Ordering
+  let _ = TrapKind
+  let _ = Timed
+  let _ = json.Value
+  let _ = m.Walk
+  0
+}
+
+fn refinements(x: Int) -> Int {
+  let _ = Pct(3)
+  let _: Int = Small(4)
+  let _: Option<Tiny> = Tiny(1)
+  let _: Option<Tiny> = Wide(2)
+  let _ = Positive(5)
+  let _ = m.Level(2)
+  let _ = m.Opq(3)
+  let _ = Name("x")
+  let _ = Few([1])
+  0
+}
+
+fn others<T>(x: T, f: Float) -> Int {
+  let _ = Walk
+  let _ = Show
+  let _ = Int(f)
+  let _ = Io
+  let _ = Handle
+  let _ = T
+  0
+}
+
+fn hidden() -> Int {
+  let _ = m.Box
+  let _ = m.Hidden
+  0
+}

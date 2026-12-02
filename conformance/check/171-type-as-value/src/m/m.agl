@@ -1,0 +1,21 @@
+module app.m
+
+pub opaque type State = | Idle | Busy
+
+pub type Color =
+  | Red(level: Int)
+  | Blue
+
+pub opaque type Box = { w: Int }
+
+type Hidden = | Gone
+
+pub fn idle() -> State { Idle }
+
+pub type Level = Int in 0..=5
+
+pub interface Walk {
+  fn walk(self) -> Int
+}
+
+pub opaque type Opq = Int in 0..=9

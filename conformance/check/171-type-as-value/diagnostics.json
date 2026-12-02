@@ -1,0 +1,647 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`Shade` is a sum type, not a value: name a variant, as `Light`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`m.State` is a sum type, not a value, and its variants are private to module `app.m`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`m.Color` is a sum type, not a value: name a variant, as `m.Red(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`Option` is a sum type, not a value: name a variant, as `Some(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`Result` is a sum type, not a value: name a variant, as `Ok(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`Ordering` is a sum type, not a value: name a variant, as `Less`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`TrapKind` is a sum type, not a value: name a variant, as `Assertion`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`Timed` is a sum type, not a value: name a variant, as `Finished(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`json.Value` is a type, not a value",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`m.Walk` is an interface, not a value: its methods are called on a value of a type that implements it",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ".of",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 42
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 42
+              }
+            }
+          }
+        ],
+        "title": "check the value with `Pct.of`, which returns an `Option`"
+      }
+    ],
+    "message": "`Pct` is a refinement, not a constructor: `Pct.of(x)` checks a value and returns `Option<Pct>`, and a literal of its base type takes the type from context, as `let p: Pct = 3`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`Small` is a refinement, not a constructor: `Small.of(x)` checks a value and returns `Option<Small>`, and a literal of its base type takes the type from context, as `let p: Small = 3`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ".of",
+            "span": {
+              "end": {
+                "col": 29,
+                "line": 44
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 29,
+                "line": 44
+              }
+            }
+          }
+        ],
+        "title": "check the value with `Tiny.of`, which returns an `Option`"
+      }
+    ],
+    "message": "`Tiny` is a refinement, not a constructor: `Tiny.of(x)` checks a value and returns `Option<Tiny>`, and a literal of its base type takes the type from context, as `let p: Tiny = 3`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`Wide` is a refinement, not a constructor: `Wide.of(x)` checks a value and returns `Option<Wide>`, and a literal of its base type takes the type from context, as `let p: Wide = 3`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 45
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`Positive` is a refinement, not a constructor: `Positive.of(x)` checks a value and returns `Option<Positive>`, and a literal of its base type takes the type from context, as `let p: Positive = 3`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ".of",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 47
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 47
+              }
+            }
+          }
+        ],
+        "title": "check the value with `m.Level.of`, which returns an `Option`"
+      }
+    ],
+    "message": "`m.Level` is a refinement, not a constructor: `m.Level.of(x)` checks a value and returns `Option<m.Level>`, and a literal of its base type takes the type from context, as `let p: m.Level = 3`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`m.Opq` is a refinement, not a constructor, and its checked constructor `m.Opq.of` is private to module `app.m`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 48
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 48
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ".of",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 49
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 49
+              }
+            }
+          }
+        ],
+        "title": "check the value with `Name.of`, which returns an `Option`"
+      }
+    ],
+    "message": "`Name` is a refinement, not a constructor: `Name.of(x)` checks a value and returns `Option<Name>`, and a literal of its base type takes the type from context",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 49
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 49
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ".of",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 50
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 50
+              }
+            }
+          }
+        ],
+        "title": "check the value with `Few.of`, which returns an `Option`"
+      }
+    ],
+    "message": "`Few` is a refinement, not a constructor: `Few.of(x)` checks a value and returns an `Option`, and a literal of its base type takes the type from context",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 50
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 50
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`Walk` is an interface, not a value: its methods are called on a value of a type that implements it",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 55
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 55
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`Show` is an interface, not a value: its methods are called on a value of a type that implements it",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 56
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`Int` is a type, not a value: there are no casts; convert with a named method, as `x.to_int()` or `f.round()`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 57
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 57
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`Io` is a type, not a value",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 58
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 58
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`Handle` is a type, not a value",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 59
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 59
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`T` is a type parameter, not a value",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 60
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 60
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`m.Box` cannot be used here: module `app.m` does not export the constructor, because its type is private or `pub opaque`",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`m.Hidden` is private to module `app.m`; mark the type `pub` there to use it here",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 66
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 66
+      }
+    }
+  }
+]

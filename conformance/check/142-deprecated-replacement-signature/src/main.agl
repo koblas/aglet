@@ -41,3 +41,13 @@ fn bound<T: Show>(items: List<T>) -> Option<T>
 fn ghost(x: Ghost) -> Int
   deprecated use base
 { 1 }
+
+type Counter = { count: Int }
+
+impl Counter {
+  fn merged(self, other: Self) -> Self
+    deprecated use Counter.shrink
+  { self }
+
+  fn shrink(self, other: Int) -> Counter { self }
+}

@@ -1,0 +1,21 @@
+module app.m
+
+pub type Pct = Int in 0..=100
+
+pub type T = { w: Int }
+
+impl T {
+  pub fn wide() -> T {
+    T(9)
+  }
+}
+
+pub interface Walk {
+  fn walk(self) -> Int
+}
+
+pub opaque type Opq = Int in 0..=9
+
+pub fn opq() -> Option<Opq> {
+  Opq.of(3)
+}

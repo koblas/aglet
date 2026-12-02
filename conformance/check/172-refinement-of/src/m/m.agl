@@ -1,0 +1,5 @@
+module app.m
+
+pub opaque type Opq = Int in 0..=9
+
+pub type Open = Int in 0..=9

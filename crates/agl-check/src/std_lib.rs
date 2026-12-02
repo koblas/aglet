@@ -230,6 +230,22 @@ pub(crate) const PRELUDE_TYPES: &[&str] = &[
     "Mul",
 ];
 
+/// The prelude refinements of `Int` (spec section 13).
+pub(crate) const PRELUDE_REFINEMENTS: &[&str] = &["Natural", "Positive", "Byte"];
+
+/// The prelude sums, each with its first variant and whether that variant
+/// has fields: a sum used as a value names one (design 013).
+pub(crate) const PRELUDE_SUMS: &[(&str, &str, bool)] = &[
+    ("Option", "Some", true),
+    ("Result", "Ok", true),
+    ("Ordering", "Less", false),
+    ("TrapKind", "Assertion", false),
+    ("Timed", "Finished", true),
+];
+
+/// The prelude interfaces.
+pub(crate) const PRELUDE_INTERFACES: &[&str] = &["Data", "Show", "Ord", "Add", "Sub", "Mul"];
+
 /// Prelude constructors and their field counts, `TrapKind`'s variants
 /// included (decision N-24). The record `Trap` is a constructor; the
 /// refinements `Natural`, `Positive` and `Byte` are not.
@@ -304,6 +320,38 @@ mod tests {
                     assert!(m.ctors.iter().all(|(c, _)| c != t), "{}.{t}", m.name);
                 }
             }
+        }
+    }
+
+    /// Design 013: each prelude type with no constructor of its name is
+    /// classified on purpose, so a type used as a value says how to make
+    /// one. Every sum's first variant is a prelude constructor.
+    #[test]
+    fn prelude_types_are_classified() {
+        let handles = [
+            "Bool", "String", "Bytes", "List", "Map", "Set", "Never", "Io", "Clock", "Net", "Fs",
+            "Rand", "Env", "Proc", "Console", "Log", "Group", "Task", "Seq",
+        ];
+        for t in PRELUDE_TYPES {
+            let numeric =
+                crate::types::Prim::from_name(t).is_some_and(|p| p.is_int() || p.is_float());
+            let kinds = [
+                PRELUDE_REFINEMENTS.contains(t),
+                PRELUDE_SUMS.iter().any(|s| s.0 == *t),
+                PRELUDE_INTERFACES.contains(t),
+                numeric,
+                handles.contains(t),
+                prelude_ctor(t).is_some(),
+            ];
+            assert_eq!(kinds.iter().filter(|k| **k).count(), 1, "{t}");
+        }
+        for (sum, first, fields) in PRELUDE_SUMS {
+            assert!(PRELUDE_TYPES.contains(sum), "{sum}");
+            assert_eq!(
+                prelude_ctor(first).map(|k| k > 0),
+                Some(*fields),
+                "{sum}.{first}"
+            );
         }
     }
 

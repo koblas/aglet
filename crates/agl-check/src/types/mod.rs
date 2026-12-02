@@ -12,7 +12,7 @@ mod sig;
 mod ty;
 
 pub(crate) use env::Env;
-pub(crate) use ty::Tri;
+pub(crate) use ty::{Prim, Tri};
 
 use crate::scope::Resolved;
 use agl_syntax::{Applicability, Diagnostic};
@@ -22,19 +22,31 @@ use agl_syntax::{Applicability, Diagnostic};
 /// (decision N-15).
 pub(crate) fn check_file(env: &Env<'_>, unit: usize, res: &Resolved, out: &mut Vec<Diagnostic>) {
     sig::check_file(env, unit, out);
-    let (values, stray) = infer::check_file(env, unit, res, out);
+    let typed = infer::check_file(env, unit, res, out);
     for &(index, value) in &res.wholes {
-        let safe = values.get(&value).is_some_and(|t| env.risky(t) == Tri::No);
+        let safe = typed
+            .values
+            .get(&value)
+            .is_some_and(|t| env.risky(t) == Tri::No);
         if safe && let Some(d) = out.get_mut(index) {
             for f in &mut d.fixes {
                 f.applicability = Applicability::Safe;
             }
         }
     }
+    // Design 013: `Pct(3)` where no `Option` fits keeps its E0199 but not
+    // the `.of` fix, which would only trade it for an E0200.
+    for &(index, call) in &res.of_fixes {
+        if typed.of_drops.contains(&call)
+            && let Some(d) = out.get_mut(index)
+        {
+            d.fixes.clear();
+        }
+    }
     // PAT-1: a bare sub-pattern name that is no field has its E0200; the
     // scope walk's E0161 on it (fix `t: _`) would leave that standing.
-    // Removed last, since `wholes` holds indices into `out`.
-    if !stray.is_empty() {
-        out.retain(|d| !(d.code == "E0161" && stray.contains(&d.span)));
+    // Removed last, since `wholes` and `of_fixes` hold indices into `out`.
+    if !typed.stray.is_empty() {
+        out.retain(|d| !(d.code == "E0161" && typed.stray.contains(&d.span)));
     }
 }
