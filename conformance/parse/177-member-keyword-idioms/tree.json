@@ -1,0 +1,142 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower app"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower idioms",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower x",
+        "punct :",
+        ["PathType",
+          "upper Option",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct ,",
+      ["Param",
+        "lower xs",
+        "punct :",
+        ["PathType",
+          "upper List",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower a"],
+        "punct =",
+        ["CallExpr",
+          ["FieldExpr",
+            ["NameExpr", "lower x"],
+            "punct .",
+            "keyword expect"
+          ],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["StringLit", "string_start \"", "string_part missing", "string_end \""]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower b"],
+        "punct =",
+        ["CallExpr",
+          ["FieldExpr",
+            ["NameExpr", "lower xs"],
+            "punct .",
+            "keyword take"
+          ],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["Literal", "int 3"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower c"],
+        "punct =",
+        ["CallExpr",
+          ["FieldExpr",
+            ["CallExpr",
+              ["FieldExpr",
+                ["NameExpr", "lower xs"],
+                "punct .",
+                "keyword take"
+              ],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["Literal", "int 2"]
+                ],
+                "punct )"
+              ]
+            ],
+            "punct .",
+            "lower to_list"
+          ],
+          ["ArgList", "punct (", "punct )"]
+        ]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["BinExpr",
+          ["BinExpr",
+            ["NameExpr", "lower a"],
+            "punct +",
+            ["CallExpr",
+              ["FieldExpr",
+                ["NameExpr", "lower b"],
+                "punct .",
+                "lower len"
+              ],
+              ["ArgList", "punct (", "punct )"]
+            ]
+          ],
+          "punct +",
+          ["CallExpr",
+            ["FieldExpr",
+              ["NameExpr", "lower c"],
+              "punct .",
+              "lower len"
+            ],
+            ["ArgList", "punct (", "punct )"]
+          ]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

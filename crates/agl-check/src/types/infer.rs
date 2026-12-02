@@ -23,6 +23,7 @@ use agl_syntax::{
 };
 use std::collections::HashMap;
 
+mod member;
 mod pattern;
 
 /// What a node's parent expects of it.
@@ -117,6 +118,13 @@ pub(crate) struct Walk<'e, 'a> {
     /// The type of each `let`/`var` value, for E0161's fix.
     pub(crate) values: HashMap<u32, Ty>,
     ensures: usize,
+    /// Member diagnostics already reported: (type, member, message).
+    member_seen: std::collections::HashSet<(String, String, String)>,
+    /// Member nodes whose `Unknown` type came from the prelude or std
+    /// (decision MB-6).
+    std_unknown: std::collections::HashSet<u32>,
+    /// `let` bindings whose `Unknown` value came from the prelude or std.
+    std_bindings: std::collections::HashSet<usize>,
 }
 
 /// Types one file. Returns the settled type of each `let`/`var` value.
@@ -152,6 +160,9 @@ pub(crate) fn check_file(
         pending_args: None,
         values: HashMap::new(),
         ensures: 0,
+        member_seen: std::collections::HashSet::new(),
+        std_unknown: std::collections::HashSet::new(),
+        std_bindings: std::collections::HashSet::new(),
     };
     for ev in ast.tree().preorder() {
         match ev {
@@ -1283,6 +1294,10 @@ impl Walk<'_, '_> {
         let upper = self.ast.token(mt).map(|k| k.kind) == Some(TokenKind::Upper);
         if let Some(target) = self.import_of(base) {
             let Target::Module(m) = target else {
+                // A std module's members are not modelled yet.
+                if matches!(target, Target::Std(_)) {
+                    self.std_unknown.insert(n);
+                }
                 return Ty::Unknown;
             };
             // A member the module does not export is E0197; its use is
@@ -1310,35 +1325,40 @@ impl Walk<'_, '_> {
                 None => Ty::Unknown,
             };
         }
+        let span = self.ast.token_span(mt);
         if let Some((m, ty)) = self.type_path(base) {
-            let it = self
-                .env
-                .table(m)
-                .and_then(|tb| tb.methods.get(&ty))
-                .and_then(|ms| ms.get(&member))
-                .copied();
-            if let Some(it) = it {
-                let sig = self.env.item_sig(&it);
-                if sig.receiver.is_none() {
-                    return self.sig_value(n, format!("{ty}.{member}"), &sig, None);
-                }
+            if upper {
+                return self.type_upper_member(m, &ty, &member, span);
             }
-            return Ty::Unknown;
+            return self.type_member(n, m, &ty, &member, span);
         }
         let bt = self.tab.resolve(&bt);
-        if let Some(it) = self.env.method(&bt, &member) {
-            let sig = self.env.item_sig(&it);
-            if sig.receiver.is_some() {
-                return self.sig_value(n, member, &sig, Some(&bt));
+        let std_origin = matches!(bt, Ty::Unknown) && self.std_origin_of(base);
+        self.value_member(n, &bt, &member, span, std_origin)
+    }
+
+    /// Whether expression `e`'s `Unknown` type came from an unmodelled
+    /// prelude or std member, through calls, `?` and parentheses.
+    fn std_origin_of(&self, e: u32) -> bool {
+        let mut e = e;
+        for _ in 0..MAX_DEPTH {
+            if self.std_unknown.contains(&e) {
+                return true;
             }
-            return Ty::Unknown;
+            if let Some(id) = self.res.locals.get(&e) {
+                return self.std_bindings.contains(id);
+            }
+            match self.ast.kind(e) {
+                Some(SyntaxKind::CallExpr | SyntaxKind::TryExpr | SyntaxKind::ParenExpr) => {
+                    match self.ast.nodes(e).next() {
+                        Some(c) => e = c,
+                        None => return false,
+                    }
+                }
+                _ => return false,
+            }
         }
-        if let Some(fields) = self.env.fields(&bt)
-            && let Some((_, t)) = fields.iter().find(|(l, _)| *l == member)
-        {
-            return t.clone();
-        }
-        Ty::Unknown
+        false
     }
 
     // ---- calls ----
@@ -1883,6 +1903,15 @@ impl Walk<'_, '_> {
             }
             _ => {
                 if let Some(p) = f.pattern {
+                    // `let g = xs.get(0)` keeps the prelude origin of an
+                    // `Unknown` for the idioms (decision MB-6).
+                    if matches!(settled, Ty::Unknown)
+                        && self.ast.kind(p) == Some(SyntaxKind::BindPat)
+                        && value_node.is_some_and(|v| self.std_origin_of(v))
+                        && let Some(&id) = self.res.binds.get(&p)
+                    {
+                        self.std_bindings.insert(id);
+                    }
                     let before = self.out.len();
                     self.bind_pattern(p, settled);
                     // Any diagnostic from binding the pattern (shape,

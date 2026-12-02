@@ -22,7 +22,52 @@ pub(crate) struct Env<'a> {
     pub(crate) tables: &'a [ItemTable],
     pub(crate) units: &'a [Unit],
     pub(crate) imports: &'a [FileImports],
+    /// Every `impl I for T` of the package, built by [`Env::index_impls`].
+    pub(crate) impls: Vec<ImplEntry<'a>>,
 }
+
+/// What an `impl I for T` applies to.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum ImplKey {
+    /// A named type, whatever its arguments.
+    Named(Def),
+    /// A primitive type.
+    Prim(Prim),
+    /// A tuple of this many elements, whatever their types.
+    Tuple(usize),
+    /// `()`.
+    Unit,
+    /// A parameter of the `impl` itself: every type.
+    Blanket,
+}
+
+/// One `impl I for T`, ready for member lookup.
+pub(crate) struct ImplEntry<'a> {
+    pub(crate) key: ImplKey,
+    /// The lowered target, with the `impl`'s own parameters free.
+    pub(crate) target: Ty,
+    /// The `ImplDecl`, which owns those parameters.
+    pub(crate) node: u32,
+    /// The interface: its definition, when it lowers to one.
+    pub(crate) iface: Option<Def>,
+    /// The module the `impl` is in.
+    pub(crate) module: usize,
+    /// The `impl`'s own functions by name.
+    pub(crate) methods: &'a std::collections::HashMap<String, Item>,
+    /// The method names the interface declares; the impl's own when the
+    /// interface's are not known.
+    pub(crate) names: Vec<String>,
+}
+
+/// The methods of the prelude interfaces (spec sections 6 and 13).
+const PRELUDE_IFACE_METHODS: &[(&str, &[&str])] = &[
+    ("Ord", &["cmp"]),
+    ("Show", &["show"]),
+    ("Add", &["add"]),
+    ("Sub", &["sub"]),
+    ("Mul", &["mul"]),
+    ("Data", &[]),
+];
 
 /// Where a type is written: its file, the type parameters in scope
 /// (owning node and names, outermost first), and what `Self` means.
@@ -62,6 +107,80 @@ const STD_RESOURCES: &[(&str, &str)] = &[("fs", "File"), ("net", "Conn"), ("net"
 const PRELUDE_REFINEMENTS: &[&str] = &["Natural", "Positive", "Byte"];
 
 impl<'a> Env<'a> {
+    /// Fills [`Env::impls`] from the item tables.
+    pub(crate) fn index_impls(&mut self) {
+        let tables: &'a [ItemTable] = self.tables;
+        let mut out = Vec::new();
+        for (module, tb) in tables.iter().enumerate() {
+            for imp in &tb.impls {
+                if let Some(e) = self.impl_entry(module, imp) {
+                    out.push(e);
+                }
+            }
+        }
+        self.impls = out;
+    }
+
+    fn impl_entry(&self, module: usize, imp: &'a crate::items::ImplFor) -> Option<ImplEntry<'a>> {
+        let ast = self.ast(imp.unit)?;
+        let sc = self.impl_scope(imp.unit, imp.node);
+        let target = sc.self_ty.clone()?;
+        let key = match &target {
+            Ty::Named(d, _) => ImplKey::Named(d.clone()),
+            Ty::Prim(p) => ImplKey::Prim(*p),
+            Ty::Tuple(ts) => ImplKey::Tuple(ts.len()),
+            Ty::Unit => ImplKey::Unit,
+            Ty::Param(p) if p.owner == imp.node => ImplKey::Blanket,
+            _ => return None,
+        };
+        let iface_node = ast
+            .nodes(imp.node)
+            .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))?;
+        let iface = match self.lower(&sc, iface_node) {
+            Ty::Named(d, _) => Some(d),
+            _ => None,
+        };
+        let mut names = match &iface {
+            Some(Def::Prelude(n)) => PRELUDE_IFACE_METHODS
+                .iter()
+                .find(|(i, _)| i == n)
+                .map(|(_, ms)| ms.iter().map(|m| (*m).to_string()).collect()),
+            Some(Def::Pkg { module, name }) => self.iface_methods(*module, name),
+            _ => None,
+        }
+        .unwrap_or_default();
+        for m in imp.methods.keys() {
+            if !names.contains(m) {
+                names.push(m.clone());
+            }
+        }
+        Some(ImplEntry {
+            key,
+            target,
+            node: imp.node,
+            iface,
+            module,
+            methods: &imp.methods,
+            names,
+        })
+    }
+
+    /// The method names a package interface declares.
+    pub(crate) fn iface_methods(&self, module: usize, name: &str) -> Option<Vec<String>> {
+        let it = self.table(module)?.types.get(name)?;
+        let ast = self.ast(it.unit)?;
+        if ast.kind(it.node) != Some(SyntaxKind::InterfaceDecl) {
+            return None;
+        }
+        Some(
+            ast.nodes(it.node)
+                .filter(|&f| ast.kind(f) == Some(SyntaxKind::FnSig))
+                .filter_map(|f| ast.lower(f))
+                .map(|t| ast.text(t).to_string())
+                .collect(),
+        )
+    }
+
     pub(crate) fn ast(&self, unit: usize) -> Option<Ast<'a>> {
         self.units.get(unit).and_then(Unit::ast)
     }
@@ -549,13 +668,190 @@ impl<'a> Env<'a> {
         }
     }
 
-    /// The inherent method `name` of a package type.
+    /// The inherent method or constant `name` of a package type.
     pub(crate) fn method(&self, t: &Ty, name: &str) -> Option<Item> {
         let Ty::Named(Def::Pkg { module, name: ty }, _) = t else {
             return None;
         };
         self.table(*module)?.methods.get(&**ty)?.get(name).copied()
     }
+
+    /// Looks member `name` up on a receiver of type `t` (spec section 5,
+    /// decision MB-1). In a call (`call`) the candidates are methods:
+    /// inherent ones, then those of the interfaces implemented for `t`.
+    /// Outside a call they are fields; a method there, or a field in a
+    /// call, is reported as such.
+    pub(crate) fn member(&self, t: &Ty, name: &str, call: bool) -> Found {
+        if !call {
+            if let Some(ft) = self.field(t, name) {
+                return Found::Field(ft);
+            }
+            return match self.method_of(t, name) {
+                Found::Nothing => Found::Nothing,
+                Found::Own(it) => Found::MethodValue(Some(it)),
+                _ => Found::MethodValue(None),
+            };
+        }
+        match self.method_of(t, name) {
+            Found::Nothing if self.field(t, name).is_some() => Found::FieldCall,
+            found => found,
+        }
+    }
+
+    /// The inherent member, or the interface method, `name` of `t`; a
+    /// refinement also has its base type's (DOC-SPEC 4, subtyping).
+    fn method_of(&self, t: &Ty, name: &str) -> Found {
+        match self.method_here(t, name) {
+            Found::Nothing => match self.refinement_base(t) {
+                Some(b) if b != *t => self.method_here(&b, name),
+                _ => Found::Nothing,
+            },
+            found => found,
+        }
+    }
+
+    fn method_here(&self, t: &Ty, name: &str) -> Found {
+        if let Some(it) = self.method(t, name) {
+            return Found::Own(it);
+        }
+        let key = match t {
+            Ty::Named(d, _) => Some(ImplKey::Named(d.clone())),
+            Ty::Prim(p) => Some(ImplKey::Prim(*p)),
+            Ty::Tuple(ts) => Some(ImplKey::Tuple(ts.len())),
+            Ty::Unit => Some(ImplKey::Unit),
+            _ => None,
+        };
+        // A second impl of one interface for one type breaks coherence
+        // (DOC-SPEC 6, slice 009): the first in package order serves.
+        let mut hits: Vec<&ImplEntry<'a>> = Vec::new();
+        for e in &self.impls {
+            let applies = e.key == ImplKey::Blanket
+                || (key.as_ref() == Some(&e.key) && target_fits(&e.target, e.node, t, 0));
+            if applies
+                && e.names.iter().any(|n| n == name)
+                && !hits.iter().any(|h| h.iface == e.iface)
+            {
+                hits.push(e);
+            }
+        }
+        match hits.as_slice() {
+            [] => Found::Nothing,
+            [e] => Found::Iface {
+                item: e.methods.get(name).copied(),
+                iface: e.iface.clone(),
+                module: e.module,
+            },
+            many => Found::Ambiguous(many.iter().map(|e| e.iface.clone()).collect()),
+        }
+    }
+
+    fn field(&self, t: &Ty, name: &str) -> Option<Ty> {
+        self.fields(t)?
+            .into_iter()
+            .find(|(l, _)| l == name)
+            .map(|(_, ft)| ft)
+    }
+
+    /// Whether every member of `t` is known: a package record, sum or
+    /// newtype, a tuple or `()` (decision MB-2).
+    pub(crate) fn closed(&self, t: &Ty) -> bool {
+        if matches!(t, Ty::Tuple(_) | Ty::Unit) {
+            return true;
+        }
+        let Ty::Named(Def::Pkg { module, name }, _) = t else {
+            return false;
+        };
+        let Some((unit, decl)) = self.type_decl(*module, name) else {
+            return false;
+        };
+        let Some(ast) = self.ast(unit) else {
+            return false;
+        };
+        [
+            SyntaxKind::RecordDef,
+            SyntaxKind::SumDef,
+            SyntaxKind::NewtypeDef,
+        ]
+        .into_iter()
+        .any(|k| ast.node_of(decl, k).is_some())
+    }
+
+    /// Whether package type `t` is `pub opaque`.
+    pub(crate) fn opaque(&self, t: &Ty) -> bool {
+        let Ty::Named(Def::Pkg { module, name }, _) = t else {
+            return false;
+        };
+        let Some((unit, decl)) = self.type_decl(*module, name) else {
+            return false;
+        };
+        self.ast(unit)
+            .is_some_and(|a| a.has_keyword(decl, Keyword::Opaque))
+    }
+
+    /// Whether interface `d` may be used from `module`: `pub`, declared in
+    /// `module`, or not a package interface.
+    pub(crate) fn iface_visible(&self, d: &Def, module: usize) -> bool {
+        match d {
+            Def::Pkg { module: m, name } => {
+                *m == module
+                    || self
+                        .table(*m)
+                        .and_then(|tb| tb.types.get(&**name))
+                        .is_some_and(|it| it.public)
+            }
+            _ => true,
+        }
+    }
+}
+
+/// Whether an impl's `target` may be the receiver `t`: the impl's own
+/// parameters and undecided parts of `t` match anything (decision MB-5).
+fn target_fits(target: &Ty, imp: u32, t: &Ty, depth: usize) -> bool {
+    if depth > MAX_DEPTH {
+        return true;
+    }
+    match (target, t) {
+        (Ty::Param(p), _) if p.owner == imp => true,
+        (_, Ty::Unknown | Ty::Var(_)) | (Ty::Unknown, _) => true,
+        (Ty::Named(d, a), Ty::Named(e, b)) => {
+            d == e
+                && a.len() == b.len()
+                && a.iter()
+                    .zip(b)
+                    .all(|(x, y)| target_fits(x, imp, y, depth + 1))
+        }
+        (Ty::Tuple(a), Ty::Tuple(b)) => {
+            a.len() == b.len()
+                && a.iter()
+                    .zip(b)
+                    .all(|(x, y)| target_fits(x, imp, y, depth + 1))
+        }
+        _ => target == t,
+    }
+}
+
+/// What a member lookup found.
+pub(crate) enum Found {
+    /// An inherent method or constant.
+    Own(Item),
+    /// A method of an interface implemented for the type; `item` is the
+    /// impl's function, absent when the impl lacks one the interface
+    /// declares.
+    Iface {
+        item: Option<Item>,
+        iface: Option<Def>,
+        module: usize,
+    },
+    /// A field, with its type.
+    Field(Ty),
+    /// A method or impl constant named on a value outside a call: there
+    /// are no method values. The inherent member, when it is one.
+    MethodValue(Option<Item>),
+    /// A field named as a method in a call: `r.f(x)` for `(r.f)(x)`.
+    FieldCall,
+    /// Methods of two or more interfaces (E0220).
+    Ambiguous(Vec<Option<Def>>),
+    Nothing,
 }
 
 /// A constructor: the type it builds (with its own parameters free), those

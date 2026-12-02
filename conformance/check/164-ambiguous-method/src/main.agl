@@ -1,0 +1,73 @@
+module app
+
+interface Rank {
+  fn cmp(self, other: Self) -> Ordering
+}
+
+type Version = { major: Int }
+
+impl Ord for Version {
+  fn cmp(self, other: Version) -> Ordering { Equal }
+}
+
+impl Rank for Version {
+  fn cmp(self, other: Version) -> Ordering { Less }
+}
+
+interface Weigh {
+  fn cmp(self, other: Self) -> Ordering
+}
+
+type Score = { points: Int }
+
+impl Ord for Score {
+  fn cmp(self, other: Score) -> Ordering { Equal }
+}
+
+impl Rank for Score {
+  fn cmp(self, other: Score) -> Ordering { Less }
+}
+
+impl Weigh for Score {
+  fn cmp(self, other: Score) -> Ordering { Greater }
+}
+
+interface Named {
+  fn named(name: String) -> Self
+}
+
+interface Titled {
+  fn named(name: String) -> Self
+}
+
+impl Named for Score {
+  fn named(name: String) -> Score {
+    Score(0)
+  }
+}
+
+impl Titled for Score {
+  fn named(name: String) -> Score {
+    Score(1)
+  }
+}
+
+fn made() -> Int {
+  let s = Score.named("x")
+  s.points
+}
+
+fn three(a: Score; b: Score) -> Ordering {
+  a.cmp(b)
+}
+
+fn compare(a: Version; b: Version) -> Ordering {
+  let first = a.cmp(b)
+  let second = b.cmp(a)
+  let chosen = Ord.cmp(a, b)
+  match first {
+    Equal => second,
+    Greater => chosen,
+    other => other,
+  }
+}

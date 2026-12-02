@@ -1,0 +1,51 @@
+module app.money
+
+pub type Money = { cents: Int }
+
+pub opaque type Token = { secret: Int }
+
+type Inner = { x: Int }
+
+pub opaque type Cents = new Int
+
+interface Hidden {
+  fn hide(self) -> Int
+
+  fn conjure() -> Self
+}
+
+impl Money {
+  let limit: Int = 3
+
+  fn secret(self) -> Int {
+    self.cents
+  }
+
+  fn assemble() -> Money {
+    Money(0)
+  }
+
+  pub fn shown(self) -> Int {
+    self.cents + Money.limit
+  }
+}
+
+impl Hidden for Money {
+  fn hide(self) -> Int { 0 }
+
+  fn conjure() -> Money {
+    Money(1)
+  }
+}
+
+pub fn token() -> Token {
+  Token(1)
+}
+
+pub fn inner() -> Inner {
+  Inner(2)
+}
+
+pub fn cents() -> Cents {
+  Cents(5)
+}

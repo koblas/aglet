@@ -1,0 +1,203 @@
+[
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`money.Money.limit` is private to module `app.money`; mark the constant `pub` there to use it here",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`limit` is a constant of type `money.Money`: write `money.Money.limit`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`money.Money.assemble` is private to module `app.money`; mark the method `pub` there to use it here",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`conjure` comes from interface `money.Hidden`, which is private to module `app.money`",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`money.Money.secret` is private to module `app.money`; mark the method `pub` there to use it here",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`hide` comes from interface `money.Hidden`, which is private to module `app.money`",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "the fields of `money.Token` are private: the type is `pub opaque`",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "the fields of `money.Cents` are private: the type is `pub opaque`",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "\n   ",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 19
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 19
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 19
+      }
+    }
+  }
+]

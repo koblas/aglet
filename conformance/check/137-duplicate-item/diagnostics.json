@@ -185,26 +185,6 @@
     }
   },
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
-    "fixes": [],
-    "message": "expected `Int`, found `fn() -> Int`",
-    "related": [],
-    "rule": "type-mismatch",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 15,
-        "line": 33
-      },
-      "file": "src/b.agl",
-      "start": {
-        "col": 5,
-        "line": 33
-      }
-    }
-  },
-  {
     "code": "E0196",
     "docs": "agl explain E0196",
     "fixes": [],

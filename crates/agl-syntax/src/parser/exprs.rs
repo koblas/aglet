@@ -189,6 +189,13 @@ fn postfix_rest(p: &mut Parser<'_>, lhs: Completed) -> Completed {
                 p.bump();
                 if p.at(TokenKind::Lower) || p.at(TokenKind::Upper) {
                     p.bump();
+                } else if p.at(TokenKind::Keyword(Keyword::Expect))
+                    || p.at(TokenKind::Keyword(Keyword::Take))
+                {
+                    // E0028 or E0040: the keyword stays the member, so the
+                    // call after it still parses.
+                    p.error("expected a field or method name");
+                    p.bump();
                 } else {
                     p.error("expected a field or method name");
                 }

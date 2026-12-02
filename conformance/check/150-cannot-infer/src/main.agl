@@ -7,7 +7,8 @@ fn empty() -> Int {
   let fine: List<Int> = []
   let ok = Ok(1)
   y = Some(2)
-  xs.len() + fine.len() + p.len() + ok.len()
+  let (_, n) = p
+  xs.len() + fine.len() + n + ok.len()
 }
 
 fn nothing<T>() -> List<T> {
