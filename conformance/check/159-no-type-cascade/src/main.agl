@@ -1,0 +1,24 @@
+module app
+
+fn unknown_name() -> Int {
+  missing + 1
+}
+
+fn dropped(n: Int) -> Int {
+  let x = 1
+  if n > 0 {
+    let x = "shadow"
+    x + 1
+  } else {
+    0
+  }
+}
+
+fn literal() -> Int {
+  let a: Int8 = 300
+  a.to_int() + 1
+}
+
+fn shape() -> Int {
+  dropped(1, 2)
+}

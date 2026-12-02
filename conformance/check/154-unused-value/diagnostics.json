@@ -1,0 +1,248 @@
+[
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "let _ = ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 6
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 6
+              }
+            }
+          }
+        ],
+        "title": "discard it with `let _ =`"
+      }
+    ],
+    "message": "the value of this `Int` expression is never used",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "let _ = ",
+            "span": {
+              "end": {
+                "col": 5,
+                "line": 12
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 12
+              }
+            }
+          }
+        ],
+        "title": "discard it with `let _ =`"
+      }
+    ],
+    "message": "the value of this `Int` expression is never used",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "let _ = ",
+            "span": {
+              "end": {
+                "col": 5,
+                "line": 14
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 14
+              }
+            }
+          }
+        ],
+        "title": "discard it with `let _ =`"
+      }
+    ],
+    "message": "the value of this `Int` expression is never used",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "let _ = ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 20
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 20
+              }
+            }
+          }
+        ],
+        "title": "discard it with `let _ =`"
+      }
+    ],
+    "message": "the value of this `Int` expression is never used",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "let _ = ",
+            "span": {
+              "end": {
+                "col": 5,
+                "line": 25
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 25
+              }
+            }
+          }
+        ],
+        "title": "discard it with `let _ =`"
+      }
+    ],
+    "message": "the value of this `Int` expression is never used",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "let _ = ",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 31
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 31
+              }
+            }
+          }
+        ],
+        "title": "discard it with `let _ =`"
+      }
+    ],
+    "message": "the value of this `Int` expression is never used",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 31
+      }
+    }
+  }
+]

@@ -1,0 +1,33 @@
+module app
+
+interface Mix {
+  fn mix(self, a: Int, b: Int) -> Int
+}
+
+type Blend = { level: Int }
+
+impl Mix for Blend {
+  fn mix(self, a: Int, b: Int) -> Int {
+    self.level + a + b
+  }
+}
+
+foreign fn c_max(a: Int, b: Int) -> Int = "max"
+
+fn span(start: Int, end: Int) -> Int {
+  end - start
+}
+
+fn three(a: String, b: Int, c: String, d: String) -> Int {
+  a.len() + b + c.len() + d.len()
+}
+
+fn pick<T>(left: T, right: T) -> T { left }
+
+fn modes(a: Int, b: mut Int) {
+  b = a
+}
+
+fn list(a: List<Int>, b: List<Int>) -> Int {
+  a.len() + b.len()
+}

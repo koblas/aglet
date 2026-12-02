@@ -99,6 +99,32 @@ struct Binding {
     param: bool,
     used: bool,
     fix: Fix,
+    /// A `var`, or a `mut` parameter: a place may start here (E0400).
+    mutable: bool,
+    /// How many closures enclose the binding.
+    depth: u32,
+    /// For a whole `let x = e` or `var x = e`: the node of `e`, whose type
+    /// decides whether E0161's fix is safe (decision N-15).
+    whole: Option<u32>,
+    /// Dropped by E0160: in its scope only to hide its name's other
+    /// meanings from the type pass.
+    dropped: bool,
+}
+
+/// What the scope walk resolved in one file, for the type pass.
+#[derive(Default)]
+pub(crate) struct Resolved {
+    /// Each lower-case `NameExpr` that names a local: the binding's id.
+    pub(crate) locals: HashMap<u32, usize>,
+    /// Each binding node (`BindPat`, `VarStmt`, `Param`, `LamParam`,
+    /// `Binder`, `IsPat`): its binding's id.
+    pub(crate) binds: HashMap<u32, usize>,
+    /// E0161 diagnostics on a whole `let`/`var` binding, by index into the
+    /// file's diagnostics, with the node of the bound value.
+    pub(crate) wholes: Vec<(usize, u32)>,
+    /// Lower-case `NameExpr`s whose name a binding dropped by E0160 would
+    /// have bound: the type pass leaves them `Unknown`.
+    pub(crate) shadowed: HashSet<u32>,
 }
 
 /// Where a pattern's names go once the pattern is read.
@@ -179,6 +205,11 @@ struct Walk<'a, 'b> {
     unknown_upper_at: HashMap<String, usize>,
     /// E0170 diagnostics whose fix is settled after the walk.
     renamed: Vec<Rename>,
+    res: Resolved,
+    /// Open closures.
+    lambdas: u32,
+    /// Names of dropped bindings still in scope, with their counts.
+    dropped: HashMap<String, u32>,
 }
 
 /// Runs the scope walk over one file.
@@ -189,9 +220,9 @@ pub(crate) fn check_file(
     cx: &Context<'_>,
     imports: &mut FileImports,
     out: &mut Vec<Diagnostic>,
-) {
+) -> Resolved {
     let Some(table) = cx.tables.get(module) else {
-        return;
+        return Resolved::default();
     };
     let mut w = Walk {
         ast,
@@ -215,6 +246,9 @@ pub(crate) fn check_file(
         unknown_upper: Vec::new(),
         unknown_upper_at: HashMap::new(),
         renamed: Vec::new(),
+        res: Resolved::default(),
+        lambdas: 0,
+        dropped: HashMap::new(),
     };
     for ev in ast.tree().preorder() {
         match ev {
@@ -234,6 +268,7 @@ pub(crate) fn check_file(
     }
     w.report_unknown_upper();
     w.settle_renames();
+    w.res
 }
 
 /// The items that declare type parameters.
@@ -308,23 +343,30 @@ impl Walk<'_, '_> {
                     .and_then(|&g| self.ast.kind(g))
                     .is_some_and(|k| matches!(k, SyntaxKind::FnDecl | SyntaxKind::LawDecl));
                 if has_body && let Some(t) = self.ast.lower(n) {
-                    self.declare_param(t);
+                    let mutable = self.ast.has_keyword(n, Keyword::Mut);
+                    self.declare_param(n, t, mutable);
                 }
             }
             SyntaxKind::LamParam | SyntaxKind::Binder => {
                 if let Some(t) = self.ast.lower(n) {
-                    self.declare_param(t);
+                    let mutable = self.ast.has_keyword(n, Keyword::Mut);
+                    self.declare_param(n, t, mutable);
                 }
             }
+            SyntaxKind::Lambda => self.lambdas += 1,
             SyntaxKind::BindPat => {
                 if let Some(t) = self.ast.lower(n) {
                     let fix = self.pattern_fix(t);
-                    self.declare_pattern(t, fix);
+                    let whole = self
+                        .parent()
+                        .filter(|&p| self.ast.kind(p) == Some(SyntaxKind::LetStmt))
+                        .and_then(|p| self.ast.nodes(p).last());
+                    self.declare_pattern(n, t, fix, whole);
                 }
             }
             SyntaxKind::IsPat => {
                 if let Some(t) = self.ast.lower(n) {
-                    self.declare_pattern(t, Fix::None);
+                    self.declare_pattern(n, t, Fix::None, None);
                 }
             }
             SyntaxKind::Clause if self.ast.has_keyword(n, Keyword::Ensures) => {
@@ -414,8 +456,23 @@ impl Walk<'_, '_> {
                         Span::new(var_start as usize, span.end as usize),
                         "let _".into(),
                     );
-                    let id = self.new_binding(t, false, fix);
+                    let id = self.new_binding(n, t, false, fix);
+                    if let Some(b) = self.bindings.get_mut(id) {
+                        b.mutable = true;
+                        b.whole = self.ast.nodes(n).last();
+                    }
                     self.activate(id);
+                }
+            }
+            SyntaxKind::Lambda => self.lambdas = self.lambdas.saturating_sub(1),
+            SyntaxKind::AssignStmt => {
+                if let Some(place) = self.ast.nodes(n).next() {
+                    self.check_place(place, true);
+                }
+            }
+            SyntaxKind::Arg if self.ast.has_keyword(n, Keyword::Mut) => {
+                if let Some(e) = self.ast.nodes(n).next() {
+                    self.check_place(e, false);
                 }
             }
             SyntaxKind::Clause if self.ast.has_keyword(n, Keyword::Ensures) => {
@@ -432,19 +489,28 @@ impl Walk<'_, '_> {
         }
     }
 
-    fn new_binding(&mut self, t: u32, param: bool, fix: Fix) -> usize {
+    fn new_binding(&mut self, node: u32, t: u32, param: bool, fix: Fix) -> usize {
         self.bindings.push(Binding {
             name: self.ast.text(t).to_string(),
             span: self.ast.token_span(t),
             param,
             used: false,
             fix,
+            mutable: false,
+            depth: self.lambdas,
+            whole: None,
+            dropped: false,
         });
-        self.bindings.len() - 1
+        let id = self.bindings.len() - 1;
+        self.res.binds.insert(node, id);
+        id
     }
 
-    fn declare_param(&mut self, t: u32) {
-        let id = self.new_binding(t, true, Fix::None);
+    fn declare_param(&mut self, node: u32, t: u32, mutable: bool) {
+        let id = self.new_binding(node, t, true, Fix::None);
+        if let Some(b) = self.bindings.get_mut(id) {
+            b.mutable = mutable;
+        }
         self.activate(id);
     }
 
@@ -466,8 +532,11 @@ impl Walk<'_, '_> {
         Owner::Now
     }
 
-    fn declare_pattern(&mut self, t: u32, fix: Fix) {
-        let id = self.new_binding(t, false, fix);
+    fn declare_pattern(&mut self, node: u32, t: u32, fix: Fix, whole: Option<u32>) {
+        let id = self.new_binding(node, t, false, fix);
+        if let Some(b) = self.bindings.get_mut(id) {
+            b.whole = whole;
+        }
         match self.owner() {
             Owner::Now => self.activate(id),
             Owner::Later(n) => self.pending.entry(n).or_default().push(id),
@@ -570,7 +639,15 @@ impl Walk<'_, '_> {
             }
             self.out.push(d);
             // Dropped: later uses resolve to the earlier binding, and the
-            // dropped one is never reported unused.
+            // dropped one is never reported unused. Its scope still holds
+            // it, so the type pass can tell its uses apart.
+            if let Some(b) = self.bindings.get_mut(id) {
+                b.dropped = true;
+            }
+            if let Some(scope) = self.scopes.last_mut() {
+                scope.push(id);
+            }
+            *self.dropped.entry(name).or_default() += 1;
             return;
         }
         if let Some(scope) = self.scopes.last_mut() {
@@ -585,6 +662,12 @@ impl Walk<'_, '_> {
             let Some(b) = self.bindings.get(id) else {
                 continue;
             };
+            if b.dropped {
+                if let Some(c) = self.dropped.get_mut(&b.name) {
+                    *c = c.saturating_sub(1);
+                }
+                continue;
+            }
             if let Some(v) = self.visible.get_mut(&b.name) {
                 v.pop();
             }
@@ -611,12 +694,15 @@ impl Walk<'_, '_> {
                     }],
                 ),
             };
+            if let Some(value) = b.whole {
+                self.res.wholes.push((self.out.len(), value));
+            }
             self.out.push(d);
         }
     }
 
     /// Resolves a value name: a binding, an item, or an import.
-    fn resolves(&mut self, name: &str) -> bool {
+    fn resolves(&mut self, n: u32, name: &str) -> bool {
         if self.ensures > 0 && matches!(name, "result" | "old") {
             return true;
         }
@@ -624,6 +710,7 @@ impl Walk<'_, '_> {
             if let Some(b) = self.bindings.get_mut(id) {
                 b.used = true;
             }
+            self.res.locals.insert(n, id);
             return true;
         }
         self.table.lower.contains_key(name) || self.imports.use_name(name)
@@ -631,7 +718,10 @@ impl Walk<'_, '_> {
 
     fn use_name(&mut self, n: u32, t: u32) {
         let name = self.ast.text(t);
-        if !self.resolves(name) {
+        if self.dropped.get(name).is_some_and(|&c| c > 0) {
+            self.res.shadowed.insert(n);
+        }
+        if !self.resolves(n, name) {
             self.unknown(t);
             return;
         }
@@ -1293,6 +1383,92 @@ impl Walk<'_, '_> {
 
     /// Whether `name` is a binding in scope: a local, a parameter or a
     /// module constant (decision N-9). Marks a local used.
+    /// E0400: a place that does not start at a `var`, a `mut` parameter or
+    /// `mut self`. An unresolved root, or a `var` captured by a closure
+    /// (E0420, flow checks), is not reported here.
+    fn check_place(&mut self, place: u32, assign: bool) {
+        let ast = self.ast;
+        let mut root = place;
+        while ast.kind(root) == Some(SyntaxKind::FieldExpr) {
+            let Some(base) = ast.nodes(root).next() else {
+                return;
+            };
+            root = base;
+        }
+        if ast.kind(root) != Some(SyntaxKind::NameExpr) {
+            return;
+        }
+        let verb = if assign {
+            "assigned"
+        } else {
+            "passed as `mut`"
+        };
+        let span = ast.span(root);
+        let (name, why, related) = if ast.has_keyword(root, Keyword::SelfValue) {
+            if self.lambdas > 0 || self.receiver_is_mut() != Some(false) {
+                return;
+            }
+            (
+                "self".to_string(),
+                "the method takes `self`, not `mut self`".to_string(),
+                None,
+            )
+        } else if let Some(t) = ast.lower(root) {
+            let name = ast.text(t).to_string();
+            if let Some(&id) = self.res.locals.get(&root) {
+                let Some(b) = self.bindings.get(id) else {
+                    return;
+                };
+                if b.mutable || b.depth < self.lambdas {
+                    return;
+                }
+                let why = if b.param {
+                    format!("`{name}` is a parameter without `mut`")
+                } else {
+                    format!("`{name}` is bound with `let` or by a pattern, not `var`")
+                };
+                (name, why, Some(b.span))
+            } else if let Some(item) = self.table.lower.get(&name) {
+                let what = item.kind.noun();
+                let related = (item.unit == self.unit).then_some(item.span);
+                let why = format!("`{name}` is a {what} of this module");
+                (name, why, related)
+            } else {
+                return;
+            }
+        } else {
+            return;
+        };
+        let mut d = Diagnostic::error(
+            "E0400",
+            span,
+            format!("`{name}` cannot be {verb}: {why}; only a `var` or a `mut` parameter can"),
+        );
+        if let Some(r) = related {
+            d.related.push(Related {
+                span: r,
+                message: format!("`{name}` is bound here"),
+            });
+        }
+        self.out.push(d);
+    }
+
+    /// Whether the innermost open function's receiver is `mut self`;
+    /// `None` when it has no receiver.
+    fn receiver_is_mut(&self) -> Option<bool> {
+        let f = self
+            .open
+            .iter()
+            .rev()
+            .find(|&&n| self.ast.kind(n) == Some(SyntaxKind::FnDecl))?;
+        let params = self.ast.node_of(*f, SyntaxKind::ParamList)?;
+        let recv = self
+            .ast
+            .nodes(params)
+            .find(|&p| self.ast.has_keyword(p, Keyword::SelfValue))?;
+        Some(self.ast.has_keyword(recv, Keyword::Mut))
+    }
+
     fn names_binding(&mut self, name: &str) -> bool {
         if let Some(&id) = self.visible.get(name).and_then(|v| v.last()) {
             if let Some(b) = self.bindings.get_mut(id) {

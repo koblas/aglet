@@ -5,5 +5,5 @@ import app.shapes
 pub type Size = new Int
 
 pub fn unit() -> shapes.Shape {
-  shapes.Square(side: 1)
+  shapes.Square(1)
 }

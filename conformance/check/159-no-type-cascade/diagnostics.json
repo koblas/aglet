@@ -1,0 +1,97 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `missing`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0160",
+    "docs": "agl explain E0160",
+    "fixes": [],
+    "message": "`x` is already bound here; there is no shadowing",
+    "related": [
+      {
+        "message": "`x` is bound here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 8
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 8
+          }
+        }
+      }
+    ],
+    "rule": "shadowing",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0201",
+    "docs": "agl explain E0201",
+    "fixes": [],
+    "message": "this literal is out of range for `Int8`, which holds -128 to 127",
+    "related": [],
+    "rule": "literal-out-of-range",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this call does not match `dropped(Int)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 23
+      }
+    }
+  }
+]

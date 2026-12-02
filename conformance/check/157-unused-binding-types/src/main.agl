@@ -1,0 +1,18 @@
+module app
+
+import std.json
+
+type Missing = | Missing
+
+fn load() -> Result<Int, Missing> {
+  Ok(1)
+}
+
+fn run(n: Int) -> Int {
+  let a = 1
+  var b = "text"
+  let c = load()
+  let d = json.encode(n)
+  let e = (1, 2)
+  n
+}

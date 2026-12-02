@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0038",
+    "docs": "agl explain E0038",
+    "fixes": [],
+    "message": "`String` has no `+`: embed the values in an `f` literal, as `f\"{a}{b}\"`, or join a list with `string.concat`",
+    "related": [],
+    "rule": "foreign-string-concat",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0042",
+    "docs": "agl explain E0042",
+    "fixes": [],
+    "message": "there is no `%` formatting: embed the values in an `f` literal, as `f\"{n}\"`",
+    "related": [],
+    "rule": "foreign-interpolation",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 8
+      }
+    }
+  }
+]

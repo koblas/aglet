@@ -1,0 +1,25 @@
+module app
+
+interface Toggle {
+  fn set(self, on: Bool)
+}
+
+fn one(flag: Bool) -> Int {
+  if flag {
+    1
+  } else {
+    0
+  }
+}
+
+fn two(a: Bool, b: Bool) -> Bool {
+  a && b
+}
+
+fn mixed(n: Int, verbose: Bool; label: String) -> Int {
+  if verbose {
+    n + label.len()
+  } else {
+    n
+  }
+}

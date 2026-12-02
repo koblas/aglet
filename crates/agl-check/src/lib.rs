@@ -1,5 +1,5 @@
-//! Package checks for AGL: modules, imports, items, visibility, deprecation
-//! and local names (spec sections 3, 5 and 7; design notes 006 and 007).
+//! Package checks for AGL: modules, imports, items, visibility, deprecation,
+//! local names and types (spec sections 3 to 7; design notes 006 to 008).
 //!
 //! The crate does no I/O. [`check_package`] takes the manifest and the
 //! source files of one package in memory and returns each file's
@@ -15,6 +15,7 @@ mod modules;
 mod scope;
 mod std_lib;
 mod syntax;
+mod types;
 
 use agl_syntax::{Diagnostic, Parsed, SourceFile, diag, fmt, load_source, parse_file};
 
@@ -152,6 +153,7 @@ fn names(manifest: &manifest::Manifest, units: &mut [Unit]) {
         tables: &item_tables,
         deps: &deps,
     };
+    let mut resolved: Vec<Option<scope::Resolved>> = units.iter().map(|_| None).collect();
     for (i, u) in units.iter().enumerate() {
         let (Some(ast), Some(module), Some(imps), Some(out)) = (
             u.ast(),
@@ -161,7 +163,21 @@ fn names(manifest: &manifest::Manifest, units: &mut [Unit]) {
         ) else {
             continue;
         };
-        scope::check_file(&ast, i, module, &cx, imps, out);
+        let res = scope::check_file(&ast, i, module, &cx, imps, out);
+        if let Some(slot) = resolved.get_mut(i) {
+            *slot = Some(res);
+        }
+    }
+    let env = types::Env {
+        pkg: &pkg,
+        tables: &item_tables,
+        units,
+        imports: &file_imports,
+    };
+    for (i, res) in resolved.iter().enumerate() {
+        if let (Some(res), Some(out)) = (res, extra.get_mut(i)) {
+            types::check_file(&env, i, res, out);
+        }
     }
     imports::finish(&pkg, units, &file_imports, &mut extra);
     for (u, d) in units.iter_mut().zip(extra) {
@@ -230,6 +246,30 @@ mod tests {
         let empty = one(MANIFEST, &[("src/main.agl", b"")]);
         assert_eq!(empty.len(), 1, "{empty:?}");
         assert!(one(MANIFEST, &[]).is_empty());
+    }
+
+    #[test]
+    fn deep_expressions_and_types_do_not_overflow() {
+        // Operator and postfix chains open no parser region, so the type
+        // pass must not recurse over them; nested types are bounded too.
+        let chain = vec!["x"; 20_000].join(" + ");
+        let mut nest = String::from("  let a = Some(x)\n");
+        for i in 0..500 {
+            let prev = if i == 0 {
+                "a".to_string()
+            } else {
+                format!("a{}", i - 1)
+            };
+            nest.push_str(&format!("  let a{i} = Some({prev})\n"));
+        }
+        let src = format!(
+            "module app\n\nfn f(x: Int) -> Int {{\n  {chain}\n}}\n\nfn g(x: Int) -> Option<Int> {{\n{nest}  let _ = a499\n  Some(x)\n}}\n"
+        );
+        let got = one(MANIFEST, &[("src/main.agl", src.as_bytes())]);
+        assert!(
+            got.iter().all(|(_, c)| *c == "E0010" || *c == "E0161"),
+            "{got:?}"
+        );
     }
 
     #[test]

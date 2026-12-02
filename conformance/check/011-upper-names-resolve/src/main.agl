@@ -42,7 +42,7 @@ fn parsed(text: String) -> Option<Int> {
   Int.parse(text)
 }
 
-fn order(a: Int, b: Int) -> Ordering {
+fn order(a: Int; b: Int) -> Ordering {
   Ord.cmp(a, b)
 }
 

@@ -42,7 +42,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     None => console.print("zoo not found")?,
   }
 
-  var stack: Stack<Int> = Stack(items: [])
+  var stack: Stack<Int> = Stack([])
   stack.push(10)
   stack.push(13)
   stack.push(23)

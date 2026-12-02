@@ -1,0 +1,33 @@
+module app
+
+import std.fs
+
+type Missing = | Missing
+
+fn load() -> Result<Int, Missing> {
+  Ok(1)
+}
+
+fn open(files: Fs) -> Result<fs.File, fs.Error | Cancelled> {
+  files.open("a.txt")
+}
+
+fn discard_result() {
+  let _ = load()
+}
+
+fn discard_file(file: fs.File) {
+  let _ = file
+}
+
+fn discard_task(t: Task<Int>) {
+  let _ = t
+}
+
+fn statement_result() {
+  load()
+}
+
+fn discard_option(file: Option<fs.File>) {
+  let _ = file
+}

@@ -231,6 +231,33 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0199", "unknown-name", false,
         "unknown name",
         "A name must resolve: a lower-case name to a local, a parameter, an item of this module, or an imported module; an upper-case name to a type, variant or interface of this module, a type parameter, or a prelude name; `m.x` to an item that module `m` declares. A name from another module is written through that module, as `quotes.Priced`, and the module is imported in the same file.\n\nExample: `string.join(xs, separator: \",\")` in a file with no `import std.string`.\n\nFix: correct the spelling, declare the name, or add the import.";
+    "E0200", "type-mismatch", false,
+        "type mismatch",
+        "A value has one static type, and it must be the type its place expects: an annotation, a parameter, a field, a function's result, a `Bool` condition. Nothing converts implicitly; a refinement and its base are interchangeable here (its range is E0700's), and `Never` fits anywhere. A call must match its function's parameters in number, label and mode.\n\nExample: `let s: String = 1`, `takes(\"one\")` where `takes(n: Int)`, `if n { … }` with `n: Int`.\n\nFix: convert by name (`x.to_float()`, `n.to_int()`), or change the annotation.";
+    "E0201", "literal-out-of-range", false,
+        "literal out of range",
+        "A number literal takes its type from context, and its value must fit that type. A `-` written directly on the literal counts; `0xFF` is 255 whatever the type.\n\nExample: `let b: Int8 = 128`, `let u: UInt8 = -1`.\n\nFix: use a wider type, or a value in range.";
+    "E0210", "cannot-infer", false,
+        "type cannot be inferred",
+        "Types are inferred only inside a body, from the value and the expected type. When neither decides, as for `[]`, `None`, or `Ok(1)` with no error type, the binding needs an annotation.\n\nExample: `let xs = []`.\n\nFix: `let xs: List<Int> = []`.";
+    "E0310", "positional-same-type", false,
+        "two positional parameters share a type",
+        "Positional parameters are told apart by type, so two of them must not have the same declared type; a call could swap them unseen. The receiver does not count.\n\nExample: `fn span(start: Int, end: Int)`.\n\nFix: label one or both after `;`: `fn span(start: Int; end: Int)`, called `span(0, end: 9)`.";
+    "E0311", "unlabeled-bool", false,
+        "unlabeled `Bool` parameter",
+        "A `Bool` argument says nothing at the call site, so a `Bool` parameter is labeled.\n\nExample: `fn render(page: Page, compact: Bool)` called `render(p, true)`.\n\nFix: `fn render(page: Page; compact: Bool)`, called `render(p, compact: true)`.";
+    "E0320", "try-mismatch", false,
+        "`?` does not fit the function",
+        "`expr?` on a `Result` returns its `Err` from the enclosing function, whose error set must include every member of the error type. On an `Option` it returns `None`. The two do not mix, and `?` needs an enclosing function, closure or test that returns one of them.\n\nExample: `let v = lookup(k)?` where `lookup` returns an `Option` and the function returns a `Result`.\n\nFix: `match` on the value, or convert it: `lookup(k).ok_or(NotFound)?`, or widen the function's error set.";
+    "E0330", "unused-value", false,
+        "value never used",
+        "An expression statement must have type `()` or `Never`. A value that is computed and dropped is almost always a mistake.\n\nExample: `count(xs)` on a line of its own.\n\nFix: use the value, or discard it on purpose with `let _ = count(xs)`. A `Result` must be handled with `?` or `match`.";
+    "E0331", "discarded-result", false,
+        "`let _ =` discards a `Result`, resource or task",
+        "`let _ = expr` discards a value on purpose, but not a `Result` (its error would vanish), a resource (it must be finished) or a task.\n\nExample: `let _ = save(io, doc)`.\n\nFix: `save(io, doc)?`, or `match` on the result.";
+    "E0400", "immutable-place", false,
+        "assignment to an immutable place",
+        "A place that is assigned, or passed as `mut`, starts at a `var`, a `mut` parameter or `mut self`, and may then name fields. `let` bindings, pattern bindings, read parameters and constants never change.\n\nExample: `let n = 0` then `n = 1`.\n\nFix: declare it `var n = 0`, or take the parameter as `mut`.";
     "E0999", "bad-manifest", true,
         "`agl.toml` cannot be read",
         "A package has an `agl.toml` with a `[package]` table whose `name` is a module name: `[a-z_][a-z0-9_]*`, not a reserved word.\n\nExample: an `agl.toml` with no `name`, or `name = \"my-service\"`.\n\nFix: `[package]` then `name = \"my_service\"`.";

@@ -1,0 +1,102 @@
+[
+  {
+    "code": "E0331",
+    "docs": "agl explain E0331",
+    "fixes": [],
+    "message": "`let _ =` discards this `Result<Int, Missing>`; handle it with `?` or `match`, or return it",
+    "related": [],
+    "rule": "discarded-result",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0331",
+    "docs": "agl explain E0331",
+    "fixes": [],
+    "message": "`let _ =` discards this `fs.File`; handle it with `?` or `match`, or return it",
+    "related": [],
+    "rule": "discarded-result",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0331",
+    "docs": "agl explain E0331",
+    "fixes": [],
+    "message": "`let _ =` discards this `Task<Int>`; handle it with `?` or `match`, or return it",
+    "related": [],
+    "rule": "discarded-result",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [],
+    "message": "this `Result<Int, Missing>` is never used; handle it with `?` or `match`, or return it",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0331",
+    "docs": "agl explain E0331",
+    "fixes": [],
+    "message": "`let _ =` discards this `Option<fs.File>`; handle it with `?` or `match`, or return it",
+    "related": [],
+    "rule": "discarded-result",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 32
+      }
+    }
+  }
+]

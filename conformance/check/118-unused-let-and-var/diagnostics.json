@@ -4,7 +4,7 @@
     "docs": "agl explain E0161",
     "fixes": [
       {
-        "applicability": "review",
+        "applicability": "safe",
         "edits": [
           {
             "replace": "_",
@@ -45,7 +45,7 @@
     "docs": "agl explain E0161",
     "fixes": [
       {
-        "applicability": "review",
+        "applicability": "safe",
         "edits": [
           {
             "replace": "let _",
@@ -86,7 +86,7 @@
     "docs": "agl explain E0161",
     "fixes": [
       {
-        "applicability": "review",
+        "applicability": "safe",
         "edits": [
           {
             "replace": "_",

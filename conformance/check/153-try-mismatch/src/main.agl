@@ -1,0 +1,68 @@
+module app
+
+import std.json
+
+type Missing = | Missing
+
+type Invalid = | Invalid
+
+fn lookup(n: Int) -> Option<Int> {
+  if n > 0 {
+    Some(n)
+  } else {
+    None
+  }
+}
+
+fn load(n: Int) -> Result<Int, Missing | Invalid> {
+  if n > 0 {
+    Ok(n)
+  } else {
+    Err(Missing)
+  }
+}
+
+fn option_in_result(n: Int) -> Result<Int, Missing> {
+  let v = lookup(n)?
+  Ok(v)
+}
+
+fn result_in_option(n: Int) -> Option<Int> {
+  let v = load(n)?
+  Some(v)
+}
+
+fn not_either(n: Int) -> Option<Int> {
+  let v = n?
+  Some(v)
+}
+
+fn narrower(n: Int) -> Result<Int, Missing> {
+  let v = load(n)?
+  Ok(v)
+}
+
+fn in_unit(n: Int) {
+  let v = lookup(n)?
+  let _ = v
+}
+
+fn in_closure(n: Int) -> Int {
+  let f = fn(x: Int) -> Option<Int> { Some(load(x)?) }
+  match f(n) {
+    Some(v) => v,
+    None => 0,
+  }
+}
+
+fn unknown_operand(text: String) -> Int {
+  json.parse(text)?
+}
+
+fn mixed(o: Option<Int>, r: Result<Int, Missing>) -> Int {
+  let g = fn(a: Option<Int>, b: Result<Int, Missing>) { Some(a? + b?) }
+  match g(o, r) {
+    Some(v) => v,
+    None => 0,
+  }
+}

@@ -3,7 +3,7 @@ module app
 type Box<T> = { item: T }
 
 fn wrap<T>(item: T) -> Box<T> {
-  Box(item: item)
+  Box(item)
 }
 
 fn loose(item: T) -> Int { 0 }

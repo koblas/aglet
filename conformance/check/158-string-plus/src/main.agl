@@ -1,0 +1,9 @@
+module app
+
+fn greet(name: String; greeting: String) -> String {
+  greeting + name
+}
+
+fn format(pattern: String; n: Int) -> String {
+  pattern % n
+}
