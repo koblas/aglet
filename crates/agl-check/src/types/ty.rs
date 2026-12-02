@@ -358,7 +358,7 @@ impl Table {
             Ty::Tuple(ts) => Ty::Tuple(ts.iter().map(r).collect()),
             Ty::Fn(ps, ret) => Ty::Fn(
                 ps.iter().map(|(m, p)| (*m, r(p))).collect(),
-                Box::new(r(&ret)),
+                Box::new(r(ret)),
             ),
             Ty::Union(ms) => Ty::union(ms.iter().map(r).collect()),
             other => other.clone(),
