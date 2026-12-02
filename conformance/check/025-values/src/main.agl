@@ -1,0 +1,65 @@
+module app
+
+import app.m
+
+type Pct = Int in 0..=100
+
+type Box = { w: Int }
+
+type Id = new Int
+
+type Done = | Done
+
+type Color = | Red | Green
+
+type Few<T> = List<T> len 1..=3
+
+type Code = Int in 0..=9
+
+impl Code {
+  fn of(x: Int) -> Int { x }
+}
+
+fn own_of() -> Int {
+  Code.of(3)
+}
+
+fn checked(x: Int) -> Option<Pct> {
+  Pct.of(x)
+}
+
+fn literal() -> Pct {
+  let p: Pct = 3
+  p
+}
+
+fn builders() -> (fn(Int) -> Box, fn(Int) -> Id) {
+  (Box, Id)
+}
+
+fn finished() -> (Done, Cancelled) {
+  (Done, Cancelled)
+}
+
+fn paths() -> Int {
+  let check = Pct.of
+  let other: Option<m.Pct> = m.Pct.of(4)
+  let t = m.T.wide()
+  match (check(2), other) {
+    (Some(_), Some(_)) => t.w,
+    _ => 0,
+  }
+}
+
+fn named(c: Color) -> Int {
+  match c {
+    Red => 1,
+    Green => 2,
+  }
+}
+
+fn generic() -> Int {
+  let _ = Few.of([1])
+  let _ = m.opq()
+  1
+}

@@ -1,0 +1,82 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found `Option<Pct>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`m.Opq.of` is the checked constructor of a `pub opaque` refinement, which module `app.m` does not export",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found `Option<m.Open>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 22
+      }
+    }
+  }
+]

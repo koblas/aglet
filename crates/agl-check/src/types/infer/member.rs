@@ -4,8 +4,8 @@
 //! method idioms E0028 and E0040.
 
 use super::Walk;
-use crate::items::{Item, ItemKind};
-use crate::types::env::Found;
+use crate::items::{Item, ItemKind, Shape};
+use crate::types::env::{Found, Param, Sig};
 use crate::types::ty::Mode;
 use crate::types::ty::{Def, Ty};
 use agl_syntax::diag::{Applicability, Edit, Related};
@@ -277,6 +277,18 @@ impl Walk<'_, '_> {
             },
             Vec::new(),
         );
+        // A user's own `of` in an inherent `impl` wins over the built-in.
+        let own_of = self
+            .env
+            .table(m)
+            .and_then(|tb| tb.methods.get(ty))
+            .is_some_and(|ms| ms.contains_key("of"));
+        if member == "of"
+            && !own_of
+            && let Some(of) = self.refinement_of(n, m, ty, &t)
+        {
+            return of;
+        }
         let it = match self.env.member(&t, member, true) {
             Found::Own(it) => {
                 self.private_member(&t, member, &it, span);
@@ -392,6 +404,43 @@ impl Walk<'_, '_> {
             Ty::Named(d, _) => self.env.def_name(self.unit, d),
             other => self.name_of(other),
         }
+    }
+
+    /// `R.of` for package refinement `R`: `fn(value: B) -> Option<R>`,
+    /// with `B` its base (DOC-SPEC 12, design 013). `None` when `t` is no
+    /// refinement, or a generic one, whose `.of` stays open.
+    fn refinement_of(&mut self, n: u32, m: usize, ty: &str, t: &Ty) -> Option<Ty> {
+        // A `pub opaque` refinement's `.of` from another module has the
+        // walk's E0197 (decision VA-8).
+        let hidden = m != self.module
+            && self.env.table(m).is_some_and(|tb| {
+                matches!(
+                    tb.shapes.get(ty),
+                    Some(Shape::Refinement { opaque: true, .. })
+                )
+            });
+        if hidden {
+            return Some(Ty::Unknown);
+        }
+        let (unit, decl) = self.env.type_decl(m, ty)?;
+        let ast = self.env.ast(unit)?;
+        if ast.node_of(decl, SyntaxKind::TypeParams).is_some() {
+            return None;
+        }
+        let base = self.env.refinement_base(t)?;
+        let sig = Sig {
+            params: vec![Param {
+                node: 0,
+                name: "value".to_string(),
+                labeled: false,
+                mode: Mode::Read,
+                ty: base,
+            }],
+            result: Ty::prelude("Option", vec![t.clone()]),
+            tparams: Vec::new(),
+            receiver: None,
+        };
+        Some(self.sig_value(n, format!("{ty}.of"), &sig, None))
     }
 
     /// `T.Upper` for package type `ty` of module `m`: variants are

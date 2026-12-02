@@ -1,0 +1,23 @@
+module app
+
+import app.m
+
+type Pct = Int in 0..=100
+
+fn wrong() -> String {
+  let n: String = Pct.of(3)
+  n
+}
+
+fn base() -> Option<Pct> {
+  Pct.of("x")
+}
+
+fn sealed() -> Option<m.Open> {
+  let _ = m.Opq.of(3)
+  m.Open.of(3)
+}
+
+fn open_wrong() -> String {
+  m.Open.of(3)
+}

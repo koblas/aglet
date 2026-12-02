@@ -9,7 +9,7 @@
 
 use crate::deprecate::{Deprecations, FnKey, Home, Replacement};
 use crate::imports::{FileImports, Target, delete_line};
-use crate::items::{Item, ItemKind, ItemTable};
+use crate::items::{Item, ItemKind, ItemTable, Shape};
 use crate::modules::Package;
 use crate::std_lib;
 use crate::syntax::Ast;
@@ -129,6 +129,56 @@ pub(crate) struct Resolved {
     /// change, with why: the type pass reports E0400 when the method takes
     /// `mut self` (design 011).
     pub(crate) frozen: HashMap<u32, Frozen>,
+    /// E0199 on a refinement called as a constructor, by index into the
+    /// file's diagnostics, with the `CallExpr`: its `R.of` fix stays only
+    /// where the call's expected type takes an `Option` (design 013).
+    pub(crate) of_fixes: Vec<(usize, u32)>,
+}
+
+/// What a type used as a value is, for E0199's message (design 013).
+enum AsValue {
+    /// `hidden` names the module when `.of` is not exported (VA-8).
+    Refinement {
+        int: bool,
+        generic: bool,
+        hidden: Option<String>,
+    },
+    /// `hidden` names the module when the variants are not exported.
+    Sum {
+        first: String,
+        fields: bool,
+        hidden: Option<String>,
+    },
+    Interface,
+    /// A numeric prelude type, as in `Int(x)`.
+    Numeric,
+    Param,
+    Other,
+}
+
+/// What prelude type `name` is.
+fn prelude_kind(name: &str) -> AsValue {
+    if std_lib::PRELUDE_REFINEMENTS.contains(&name) {
+        return AsValue::Refinement {
+            int: true,
+            generic: false,
+            hidden: None,
+        };
+    }
+    if let Some(&(_, first, fields)) = std_lib::PRELUDE_SUMS.iter().find(|s| s.0 == name) {
+        return AsValue::Sum {
+            first: first.to_string(),
+            fields,
+            hidden: None,
+        };
+    }
+    if std_lib::PRELUDE_INTERFACES.contains(&name) {
+        return AsValue::Interface;
+    }
+    if crate::types::Prim::from_name(name).is_some_and(|p| p.is_int() || p.is_float()) {
+        return AsValue::Numeric;
+    }
+    AsValue::Other
 }
 
 /// Why a place cannot change (E0400).
@@ -400,11 +450,17 @@ impl Walk<'_, '_> {
             SyntaxKind::NameExpr => {
                 if let Some(t) = self.ast.lower(n) {
                     self.use_name(n, t);
-                } else if let Some(t) = self.ast.upper(n)
-                    && !self.ctor_known(self.ast.text(t))
-                    && !self.type_known(self.ast.text(t))
-                {
-                    self.unknown_upper(t, Want::CtorOrType);
+                } else if let Some(t) = self.ast.upper(n) {
+                    let name = self.ast.text(t);
+                    // A name that is a constructor is a value; one that is
+                    // only a type is not (decision VA-1).
+                    let ctor = self.ctor_known(name);
+                    if !ctor && !self.type_known(name) {
+                        self.unknown_upper(t, Want::CtorOrType);
+                    } else if !ctor && !self.is_field_base(n) {
+                        let what = self.local_kind(name);
+                        self.type_as_value(n, name.to_string(), what);
+                    }
                 }
             }
             SyntaxKind::PathType | SyntaxKind::CtorPat => {
@@ -833,6 +889,12 @@ impl Walk<'_, '_> {
                         _ => return,
                     };
                     self.member(q, member, want);
+                    if want == Want::CtorOrType
+                        && let Some(what) = self.member_kind(target, &name)
+                    {
+                        let shown = format!("{}.{name}", ast.text(q));
+                        self.type_as_value(n, shown, what);
+                    }
                     if let (Target::Module(m), Want::Value) = (target, want) {
                         self.deprecated_use(&(m, None, name), n, span);
                     }
@@ -861,11 +923,217 @@ impl Walk<'_, '_> {
                     return;
                 }
                 if let Some(Target::Module(m)) = self.import_target(ast.text(q)) {
+                    if name == "of" {
+                        self.opaque_of(n, m, ast.text(q), ast.text(ty));
+                    }
                     let key = (m, Some(ast.text(ty).to_string()), name);
                     self.deprecated_use(&key, n, span);
                 }
             }
             _ => {}
+        }
+    }
+
+    /// What the local or prelude type `name` is, for a use as a value.
+    fn local_kind(&self, name: &str) -> AsValue {
+        let param = self
+            .tparams
+            .iter()
+            .any(|(_, ps)| ps.iter().any(|p| p == name));
+        if param {
+            return AsValue::Param;
+        }
+        if let Some(it) = self.table.types.get(name) {
+            return self.table_kind(self.module, it, name, None);
+        }
+        prelude_kind(name)
+    }
+
+    /// What `q.name` is when it is a visible type with no constructor of
+    /// its name; `None` otherwise, as for a member already reported.
+    fn member_kind(&self, target: Target, name: &str) -> Option<AsValue> {
+        match target {
+            Target::Module(m) => {
+                let table = self.tables.get(m)?;
+                if table.ctors.contains_key(name) {
+                    return None;
+                }
+                let it = table.types.get(name).filter(|it| it.public)?;
+                Some(self.table_kind(m, it, name, Some(m)))
+            }
+            Target::Std(sm) if sm.closed => {
+                let opaque = sm.types.iter().find(|(n, _)| *n == name)?.1;
+                let ctor = sm.ctors.iter().any(|(n, _)| *n == name);
+                (!opaque && !ctor).then_some(AsValue::Other)
+            }
+            _ => None,
+        }
+    }
+
+    fn module_path_of(&self, m: usize) -> String {
+        self.pkg
+            .modules
+            .get(m)
+            .map(|md| md.path.clone())
+            .unwrap_or_default()
+    }
+
+    /// What type `it` of module `m`'s table is. `via` is set when the use
+    /// reaches it through an import.
+    fn table_kind(&self, m: usize, it: &Item, name: &str, via: Option<usize>) -> AsValue {
+        let Some(table) = self.tables.get(m) else {
+            return AsValue::Other;
+        };
+        match it.kind {
+            ItemKind::Interface => AsValue::Interface,
+            _ => match table.shapes.get(name) {
+                Some(Shape::Refinement {
+                    opaque,
+                    int,
+                    generic,
+                }) => AsValue::Refinement {
+                    int: *int,
+                    generic: *generic,
+                    hidden: (*opaque && via.is_some()).then(|| self.module_path_of(m)),
+                },
+                Some(Shape::Sum { first, fields }) => {
+                    let hidden = via.is_some() && table.ctors.get(first).is_some_and(|c| !c.public);
+                    let hidden = hidden.then(|| self.module_path_of(m));
+                    AsValue::Sum {
+                        first: first.clone(),
+                        fields: *fields,
+                        hidden,
+                    }
+                }
+                None => AsValue::Other,
+            },
+        }
+    }
+
+    /// E0199: type `shown` used as a value at `node`, a `NameExpr` or the
+    /// `FieldExpr` `m.T` (decision VA-1).
+    fn type_as_value(&mut self, node: u32, shown: String, what: AsValue) {
+        if !self.unknown_reported.insert(format!("value:{shown}")) {
+            return;
+        }
+        let span = self.ast.span(node);
+        let message = match &what {
+            AsValue::Refinement {
+                hidden: Some(path), ..
+            } => format!(
+                "`{shown}` is a refinement, not a constructor, and its checked constructor \
+                 `{shown}.of` is private to module `{path}`"
+            ),
+            AsValue::Refinement { int, generic, .. } => {
+                let result = if *generic {
+                    "an `Option`".to_string()
+                } else {
+                    format!("`Option<{shown}>`")
+                };
+                let example = if *int {
+                    format!(", as `let p: {shown} = 3`")
+                } else {
+                    String::new()
+                };
+                format!(
+                    "`{shown}` is a refinement, not a constructor: `{shown}.of(x)` checks a value \
+                     and returns {result}, and a literal of its base type takes the type from \
+                     context{example}"
+                )
+            }
+            AsValue::Sum {
+                hidden: Some(path), ..
+            } => format!(
+                "`{shown}` is a sum type, not a value, and its variants are private to module \
+                 `{path}`"
+            ),
+            AsValue::Sum { first, fields, .. } => {
+                let prefix = shown.rsplit_once('.').map_or("", |(q, _)| q);
+                let dot = if prefix.is_empty() { "" } else { "." };
+                let args = if *fields { "(…)" } else { "" };
+                format!(
+                    "`{shown}` is a sum type, not a value: name a variant, as \
+                     `{prefix}{dot}{first}{args}`"
+                )
+            }
+            AsValue::Interface => format!(
+                "`{shown}` is an interface, not a value: its methods are called on a value of a \
+                 type that implements it"
+            ),
+            AsValue::Numeric => format!(
+                "`{shown}` is a type, not a value: there are no casts; convert with a named \
+                 method, as `x.to_int()` or `f.round()`"
+            ),
+            AsValue::Param => format!("`{shown}` is a type parameter, not a value"),
+            AsValue::Other => format!("`{shown}` is a type, not a value"),
+        };
+        let mut d = Diagnostic::error("E0199", span, message);
+        let call = self.parent().filter(|&p| {
+            self.ast.kind(p) == Some(SyntaxKind::CallExpr) && self.ast.nodes(p).next() == Some(node)
+        });
+        let call = call.filter(|&c| self.one_positional(c));
+        // A prelude refinement's `.of` is not modelled (STD-1), so the
+        // checker cannot vouch for the rename.
+        let modelled = !std_lib::PRELUDE_REFINEMENTS.contains(&shown.as_str());
+        if let (AsValue::Refinement { hidden: None, .. }, Some(c), true) = (&what, call, modelled) {
+            let end = self.ast.span(node).end as usize;
+            d = d.with_fix(
+                format!("check the value with `{shown}.of`, which returns an `Option`"),
+                Applicability::Review,
+                vec![insert(end, ".of")],
+            );
+            self.res.of_fixes.push((self.out.len(), c));
+        }
+        self.out.push(d);
+    }
+
+    /// E0197 for `q.R.of` from another module when `R` is a `pub opaque`
+    /// refinement: `.of` is its checked constructor (decision VA-8).
+    fn opaque_of(&mut self, n: u32, m: usize, q: &str, ty: &str) {
+        let Some(table) = self.tables.get(m) else {
+            return;
+        };
+        let hidden = m != self.module
+            && table.types.get(ty).is_some_and(|it| it.public)
+            && matches!(
+                table.shapes.get(ty),
+                Some(Shape::Refinement { opaque: true, .. })
+            );
+        if !hidden || !self.unknown_reported.insert(format!("{q}.{ty}.of")) {
+            return;
+        }
+        let path = self
+            .pkg
+            .modules
+            .get(m)
+            .map(|md| md.path.as_str())
+            .unwrap_or_default();
+        self.out.push(Diagnostic::error(
+            "E0197",
+            self.ast.span(n),
+            format!(
+                "`{q}.{ty}.of` is the checked constructor of a `pub opaque` refinement, which \
+                 module `{path}` does not export"
+            ),
+        ));
+    }
+
+    /// Whether call `c` has exactly one argument, with no label.
+    fn one_positional(&self, c: u32) -> bool {
+        let Some(list) = self
+            .ast
+            .nodes(c)
+            .find(|&k| self.ast.kind(k) == Some(SyntaxKind::ArgList))
+        else {
+            return false;
+        };
+        let mut args = self
+            .ast
+            .nodes(list)
+            .filter(|&a| self.ast.kind(a) == Some(SyntaxKind::Arg));
+        match (args.next(), args.next()) {
+            (Some(a), None) => self.ast.lower(a).is_none(),
+            _ => false,
         }
     }
 

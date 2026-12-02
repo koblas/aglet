@@ -158,5 +158,25 @@
         "line": 41
       }
     }
+  },
+  {
+    "code": "E0171",
+    "docs": "agl explain E0171",
+    "fixes": [],
+    "message": "the replacement `Counter.shrink` must have the same signature: `other` has type `Int` where the deprecated function has `Self`",
+    "related": [],
+    "rule": "invalid-replacement",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 49
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 49
+      }
+    }
   }
 ]

@@ -21,7 +21,7 @@ use agl_syntax::diag::Edit;
 use agl_syntax::{
     Applicability, Diagnostic, Keyword, Punct, Span, SyntaxKind, TokenKind, WalkEvent,
 };
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 mod member;
 mod pattern;
@@ -127,6 +127,10 @@ pub(crate) struct Walk<'e, 'a> {
     std_bindings: std::collections::HashSet<usize>,
     /// Spans of bare sub-pattern names that are not fields (PAT-1).
     pub(crate) stray_names: Vec<Span>,
+    /// See [`Typed::of_drops`].
+    of_drops: HashSet<u32>,
+    /// The `CallExpr`s of `Resolved::of_fixes`.
+    of_calls: HashSet<u32>,
 }
 
 /// Types one file. Returns the settled type of each `let`/`var` value, and
@@ -136,9 +140,9 @@ pub(crate) fn check_file(
     unit: usize,
     res: &Resolved,
     out: &mut Vec<Diagnostic>,
-) -> (HashMap<u32, Ty>, Vec<Span>) {
+) -> Typed {
     let (Some(ast), Some(module)) = (env.ast(unit), env.module_of(unit)) else {
-        return (HashMap::new(), Vec::new());
+        return Typed::default();
     };
     let mut w = Walk {
         env,
@@ -167,6 +171,8 @@ pub(crate) fn check_file(
         std_unknown: std::collections::HashSet::new(),
         std_bindings: std::collections::HashSet::new(),
         stray_names: Vec::new(),
+        of_drops: HashSet::new(),
+        of_calls: res.of_fixes.iter().map(|&(_, c)| c).collect(),
     };
     for ev in ast.tree().preorder() {
         match ev {
@@ -175,7 +181,23 @@ pub(crate) fn check_file(
             WalkEvent::Token(_) => {}
         }
     }
-    (w.values, w.stray_names)
+    Typed {
+        values: w.values,
+        stray: w.stray_names,
+        of_drops: w.of_drops,
+    }
+}
+
+/// What the type pass hands back for `types::check_file` to settle.
+#[derive(Default)]
+pub(crate) struct Typed {
+    /// The type of each value node of a whole `let`/`var` binding.
+    pub(crate) values: HashMap<u32, Ty>,
+    /// PAT-1: names whose E0161 an E0200 replaces.
+    pub(crate) stray: Vec<Span>,
+    /// `CallExpr`s of `Pct(3)` whose expected type takes no `Option`, so
+    /// the `.of` fix would only trade E0199 for E0200 (design 013).
+    pub(crate) of_drops: HashSet<u32>,
 }
 
 fn is_expr(k: SyntaxKind) -> bool {
@@ -248,6 +270,29 @@ impl Walk<'_, '_> {
         self.error("E0200", span, format!("expected `{e}`, found {found}"));
     }
 
+    /// Whether call `n`, `Pct(3)`, may become `Pct.of(3)` where `t` is
+    /// expected: `t` is undecided, or an `Option` of `Pct` or of something
+    /// undecided (design 013).
+    fn takes_of(&self, n: u32, t: &Ty) -> bool {
+        let name = self
+            .ast
+            .nodes(n)
+            .next()
+            .and_then(|callee| self.ast.tokens(callee).last())
+            .map(|tok| self.ast.text(tok));
+        match self.tab.shallow(t) {
+            Ty::Unknown | Ty::Var(_) => true,
+            Ty::Named(Def::Prelude("Option"), args) => {
+                match args.first().map(|a| self.tab.shallow(a)) {
+                    None | Some(Ty::Unknown | Ty::Var(_)) => true,
+                    Some(Ty::Named(Def::Pkg { name: r, .. }, _)) => name == Some(r.as_ref()),
+                    Some(_) => false,
+                }
+            }
+            _ => false,
+        }
+    }
+
     fn punct(&self, n: u32) -> Option<Punct> {
         self.ast
             .tokens(n)
@@ -279,6 +324,12 @@ impl Walk<'_, '_> {
                 return;
             }
         };
+        if let Expect::Ty(t) = &expect
+            && self.of_calls.contains(&n)
+            && !self.takes_of(n, t)
+        {
+            self.of_drops.insert(n);
+        }
         self.open_scope(n, kind);
         let mut frame = Frame {
             node: n,
