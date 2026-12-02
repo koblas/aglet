@@ -121,3 +121,10 @@ fn two_problems(q: Quote) -> Int {
     _ => 0,
   }
 }
+
+fn not_a_field_unused(q: Quote) -> Int {
+  match q {
+    Priced(t, expires) => expires,
+    _ => 0,
+  }
+}

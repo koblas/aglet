@@ -381,5 +381,25 @@
         "line": 120
       }
     }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`Priced` has no field `t`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 127
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 127
+      }
+    }
   }
 ]

@@ -189,6 +189,8 @@ impl Walk<'_, '_> {
         let mut last: Option<usize> = None;
         let mut rest: Option<(u32, Option<u32>)> = None;
         let mut prev: Option<u32> = None;
+        // Bare names that are not fields: their E0200 is the root cause.
+        let mut stray: Vec<Span> = Vec::new();
         for &s in subs {
             let (label, target) = match self.ast.kind(s) {
                 Some(SyntaxKind::RestPat) => {
@@ -226,11 +228,18 @@ impl Walk<'_, '_> {
             let label = label.unwrap_or_default();
             let span = self.ast.span(s);
             match index {
-                None => note(Diagnostic::error(
-                    "E0200",
-                    span,
-                    format!("`{name}` has no field `{label}`"),
-                )),
+                None => {
+                    // Only the reported problem's name: the others keep
+                    // their E0161 until this E0200 is fixed.
+                    if stray.is_empty() && self.ast.kind(s) == Some(SyntaxKind::BindPat) {
+                        stray.push(span);
+                    }
+                    note(Diagnostic::error(
+                        "E0200",
+                        span,
+                        format!("`{name}` has no field `{label}`"),
+                    ));
+                }
                 Some(i) if seen.get(i).copied().unwrap_or(false) => note(Diagnostic::error(
                     "E0200",
                     span,
@@ -295,6 +304,9 @@ impl Walk<'_, '_> {
         }
         if let Some(d) = problem {
             self.out.push(d);
+            // PAT-1: the scope walk's E0161 on such a name, and its fix
+            // `t: _`, would leave the E0200 standing.
+            self.stray_names.extend(stray);
         }
     }
 

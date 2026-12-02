@@ -1,0 +1,106 @@
+module app
+
+import app.other
+
+type Counter = { count: Int }
+
+type Holder = { counter: Counter }
+
+let start: Counter = Counter(0)
+
+impl Counter {
+  let zero: Counter = Counter(0)
+
+  fn bump(mut self) {
+    self.count = self.count + 1
+  }
+
+  fn finish(take self) -> Int {
+    self.bump()
+    self.count
+  }
+
+  fn peek(self) -> Int {
+    self.bump()
+    self.count
+  }
+}
+
+fn make() -> Counter {
+  Counter(0)
+}
+
+fn frozen(c: Counter, h: Holder) -> Int {
+  let l = Counter(1)
+  l.bump()
+  c.bump()
+  h.counter.bump()
+  start.bump()
+  make().bump()
+  nowhere.bump()
+  l.count + c.count
+}
+
+fn captured() -> Int {
+  var v = Counter(0)
+  let f = fn(x: Int) -> Int {
+    v.bump()
+    x
+  }
+  f(1) + v.count
+}
+
+fn reached(cs: List<Counter>, o: Option<Counter>) -> Int {
+  for c in cs {
+    c.bump()
+  }
+  match o {
+    Some(c) => c.bump(),
+    None => {},
+  }
+  Counter.zero.bump()
+  other.base.bump()
+  other.limit = 4
+  0
+}
+
+fn grow(c: mut Counter) -> Int {
+  c.count
+}
+
+fn args() -> Int {
+  let k = Counter(0)
+  grow(mut make()) + grow(mut k)
+}
+
+fn captured_let() -> Int {
+  let k = Counter(0)
+  let f = fn(x: Int) -> Int {
+    k.bump()
+    x
+  }
+  f(1)
+}
+
+type Light = | Red | Green
+
+impl Light {
+  fn toggle(mut self) {
+    self = Green
+  }
+}
+
+impl Holder {
+  fn later(self) -> Int {
+    let f = fn(x: Int) -> Int {
+      self.counter.bump()
+      x
+    }
+    f(1)
+  }
+}
+
+fn lit() -> Int {
+  Red.toggle()
+  0
+}

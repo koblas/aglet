@@ -125,17 +125,20 @@ pub(crate) struct Walk<'e, 'a> {
     std_unknown: std::collections::HashSet<u32>,
     /// `let` bindings whose `Unknown` value came from the prelude or std.
     std_bindings: std::collections::HashSet<usize>,
+    /// Spans of bare sub-pattern names that are not fields (PAT-1).
+    pub(crate) stray_names: Vec<Span>,
 }
 
-/// Types one file. Returns the settled type of each `let`/`var` value.
+/// Types one file. Returns the settled type of each `let`/`var` value, and
+/// the spans of bare sub-pattern names that are not fields (PAT-1).
 pub(crate) fn check_file(
     env: &Env<'_>,
     unit: usize,
     res: &Resolved,
     out: &mut Vec<Diagnostic>,
-) -> HashMap<u32, Ty> {
+) -> (HashMap<u32, Ty>, Vec<Span>) {
     let (Some(ast), Some(module)) = (env.ast(unit), env.module_of(unit)) else {
-        return HashMap::new();
+        return (HashMap::new(), Vec::new());
     };
     let mut w = Walk {
         env,
@@ -163,6 +166,7 @@ pub(crate) fn check_file(
         member_seen: std::collections::HashSet::new(),
         std_unknown: std::collections::HashSet::new(),
         std_bindings: std::collections::HashSet::new(),
+        stray_names: Vec::new(),
     };
     for ev in ast.tree().preorder() {
         match ev {
@@ -171,7 +175,7 @@ pub(crate) fn check_file(
             WalkEvent::Token(_) => {}
         }
     }
-    w.values
+    (w.values, w.stray_names)
 }
 
 fn is_expr(k: SyntaxKind) -> bool {
