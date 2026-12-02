@@ -125,6 +125,8 @@ pub(crate) struct Resolved {
     /// Lower-case `NameExpr`s whose name a binding dropped by E0160 would
     /// have bound: the type pass leaves them `Unknown`.
     pub(crate) shadowed: HashSet<u32>,
+    /// `Arg`s whose `mut` marker got E0400.
+    pub(crate) bad_mut_args: HashSet<u32>,
 }
 
 /// Where a pattern's names go once the pattern is read.
@@ -472,7 +474,11 @@ impl Walk<'_, '_> {
             }
             SyntaxKind::Arg if self.ast.has_keyword(n, Keyword::Mut) => {
                 if let Some(e) = self.ast.nodes(n).next() {
+                    let before = self.out.len();
                     self.check_place(e, false);
+                    if self.out.len() > before {
+                        self.res.bad_mut_args.insert(n);
+                    }
                 }
             }
             SyntaxKind::Clause if self.ast.has_keyword(n, Keyword::Ensures) => {
@@ -1381,8 +1387,6 @@ impl Walk<'_, '_> {
         self.out.push(d);
     }
 
-    /// Whether `name` is a binding in scope: a local, a parameter or a
-    /// module constant (decision N-9). Marks a local used.
     /// E0400: a place that does not start at a `var`, a `mut` parameter or
     /// `mut self`. An unresolved root, or a `var` captured by a closure
     /// (E0420, flow checks), is not reported here.
@@ -1469,6 +1473,8 @@ impl Walk<'_, '_> {
         Some(self.ast.has_keyword(recv, Keyword::Mut))
     }
 
+    /// Whether `name` is a binding in scope: a local, a parameter or a
+    /// module constant (decision N-9). Marks a local used.
     fn names_binding(&mut self, name: &str) -> bool {
         if let Some(&id) = self.visible.get(name).and_then(|v| v.last()) {
             if let Some(b) = self.bindings.get_mut(id) {

@@ -4,7 +4,7 @@
 E0310, E0311; call modes), 7 (bindings, assignment, control flow, discarding, `?`), 14 (codes
 E0200–E0210, E0310–E0331, E0400). **Pitfalls:** IMP-9 (E0310 before instantiation), IMP-10
 (unions as sets), IMP-11 (closure results). **Picks up:** N-15 (E0161 fix), CHK-1 (E0201).
-**Status:** reviewed
+**Status:** built
 
 ## Split
 
@@ -97,7 +97,7 @@ generic function or constructor is instantiated with fresh variables; bounds are
 
 **Discard predicate.** `risky(ty) -> Yes | No | Unknown`: `Yes` for `Result`, `Task`, a
 `resource type`, a `foreign resource type` and std `fs.File`, `net.Conn`, `net.Listener`;
-`Option<T>` is `risky(T)` (DOC-SPEC 10: a resource may sit in an `Option`); `Unknown` for
+`Option<T>` is `risky(T)` (DOC-SPEC 10: a resource may sit in an `Option`); a tuple, and a record or newtype, take the worst answer over their parts; `Unknown` for
 `Unknown`, unbound variables, type parameters and unmodelled std types; `No` otherwise. E0331, E0330's fix and E0161's fix
 all use it (T-8).
 
@@ -105,7 +105,7 @@ all use it (T-8).
 
 | Code | 008a checks |
 | --- | --- |
-| E0200 | A value against its expected type: annotations, arguments, constructor fields, results, `return`, constants, assigned values. `if`/`while`/`assert`/`expect` conditions, `requires`/`ensures` clauses and law bodies are `Bool`. The bounds of `for i in a..b` are `Int` (T-18). `while let`'s value is an `Option` (its pattern is `Some(p)`). Branches and arms of a value `if`/`match` share a type (later ones are checked against the first). An `if` with no `else` used as a non-unit value. Operands of `==`, `!=` share a type; `< <= > >=` not on `Bool` or `()`; `+ - * / %` only on numbers, unary `-` on numbers and `time.Duration`, `&& \|\| !` only on `Bool` (user types and type parameters are slice 009's, T-15). `for` over something that is not a `List`, `Set`, `Seq` or `Map`. A call whose arguments do not match the parameters in number, label or mode, or a call of a value that is not a function (T-6). A pattern whose shape does not fit the scrutinee's type (a variant of another type, a tuple of another arity) |
+| E0200 | A value against its expected type: annotations, arguments, constructor fields, results, `return`, constants, assigned values. `if`/`while`/`assert`/`expect` conditions, `requires`/`ensures` clauses and law bodies are `Bool`. The bounds of `for i in a..b` are `Int` (T-18). `while let`'s value is an `Option` (its pattern is `Some(p)`). Branches and arms of a value `if`/`match` share a type (later ones are checked against the first). An `if` with no `else` used as a non-unit value. Operands of `==`, `!=` share a type; `< <= > >=` only on numbers, `String`, `Bytes`, package types and type parameters (T-23); `+ - *` on numbers, package types and type parameters (T-15), `/ %` only on numbers, unary `-` on numbers and `time.Duration`, `&& \|\| !` only on `Bool` (user types and type parameters are slice 009's, T-15). `for` over something that is not a `List`, `Set`, `Seq` or `Map`. A call whose arguments do not match the parameters in number, label or mode, or a call of a value that is not a function (T-6). A pattern whose shape does not fit the scrutinee's type (a variant of another type, a tuple of another arity) |
 | E0201 | An integer literal outside its type's range, with a `-` written directly on it folded in (`-128` is an `Int8`). Hex and binary are not reinterpreted (`0xFF` is not an `Int8`). A `Float32` literal that rounds to infinity. Also in literal and range patterns |
 | E0210 | An unannotated `let`/`var` whose value's type still holds an undecided variable: from `[]`, `None`, or a type parameter of a constructor or generic function that neither the arguments nor the expected type decide (`let r = Ok(1)`, `let xs = empty()`) (T-9) |
 | E0310 | Two positional parameters of one declared type, compared after resolution and before instantiation (IMP-9); the receiver and `Bool` parameters are exempt; `fn`, interface `fn` signatures and `foreign fn`; not laws, closures, or the functions of an `impl I for T`, whose signature the interface fixes (T-11) |
@@ -115,7 +115,7 @@ all use it (T-8).
 | E0331 | `let _ = e` where `risky(e)` is `Yes` |
 | E0400 | An assignment whose place starts at a binding that is not a `var` or a `mut` parameter, or at `self` without `mut self`; a `mut` argument with such a root. In the scope walk. Unresolved roots and captured `var`s (E0420, flow checks) are not reported (T-12) |
 | E0161 | The fix on a whole `let`/`var` is safe when `risky` of the value is `No`, review otherwise (N-15) |
-| E0038, E0042 | `+` (E0038) or `%` (E0042) with an operand of type `String`; the literal cases stay the parser's, and a parse error stops the type pass, so they never meet (T-13) |
+| E0038, E0042 | `+` (E0038) or `%` (E0042) with an operand of type `String` on either side, once per chain, at the operator, worded as the parser's; the literal cases stay the parser's, and a parse error stops the type pass, so they never meet (T-13) |
 
 ## Errors and recovery
 
@@ -140,7 +140,7 @@ gets E0200 alone (its branch is not also E0330); an operator E0200 types its res
 | T-5b | **Spec conflict, needs the user.** `let p: Percent = 101`: DOC-SPEC 1 says a literal outside its type's range is E0201; DOC-SPEC 12 says an expression is accepted at a refined type when its interval fits, else E0700 | E0201 checks the literal against the refinement's base (`Int`) only; the refinement's own range is left to E0700 (DOC-SPEC 12's slice). Pinned in `check/017` |
 | T-6 | The code for a call that does not match its signature | E0200: the call's shape does not match the function type |
 | T-7 | E0200 or E0330 for a non-unit final expression where `()` is wanted | E0330 in a discarding context; E0200 where a declared `()` is expected (`let u: () = …`) |
-| T-8 | Which values `_` must not discard | `Result`, `Task`, resource types. A tuple or record holding one is left to the linearity check (IMP-12) |
+| T-8 | Which values `_` must not discard | `Result`, `Task`, resource types, and an `Option`, tuple, record or newtype holding one (review r1: a tuple holding a `Result` would otherwise be dropped silently) |
 | T-9 | E0210's reach | At an unannotated `let`/`var` only, for any variable the value leaves undecided (DOC-SPEC 6: "written out … when neither decides"). Elsewhere an undecided variable becomes `Unknown` |
 | T-10 | `?` in a closure and in a test | Checked against the closure's result when known, else inferred as above (IMP-11). A test accepts any `Option` or `Result` |
 | T-11 | E0310's "same declared type" | Modes are ignored; a refinement and its base differ; `T` and `T` are the same; `Bool` gets E0311 only. Reported at each later parameter, with the first as related. Not on the functions of `impl I for T`: the interface's signature is the root cause |
@@ -152,7 +152,8 @@ gets E0200 alone (its branch is not also E0330); an operator E0200 types its res
 | T-18 | "Counts over `Int`" | Both bounds of `for i in a..b` are `Int`; another integer type is E0200 |
 | T-19 | Std signatures | Not modelled in 008a, so `files.write(…)` as a statement is not E0330 yet. A later slice models DOC-SPEC 13's listings (open item STD-1) |
 | T-20 | `==` on functions and `Seq` | Accepted in 008a; it is E0250 (`Data`), slice 009 |
-| T-21 | A one-field constructor called with its label, `Stack(items: [])` | E0200 (call shape): DOC-SPEC 4 says one field is positional. Examples `019` and `020` and cases `002`, `013`, `132`, `137` wrote the label and are re-authored |
+| T-21 | **Spec conflict, needs the user.** A one-field constructor called with its label, `Stack(items: [])`. DOC-SPEC 4: "A constructor with one field takes it positionally"; DOC-SPEC 7's guard example writes `Ok(OutOfStock(sku: sku))`, and DOC-SPEC 13 says `string.debug` writes `Type(field: value)` | The rule text wins (W-2): the labeled call is E0200 (call shape). Examples `019` and `020` and cases `002`, `012`, `013`, `014`, `132`, `137` wrote the label and are re-authored. The labeled one-field *pattern* is P-9's, slice 008b |
+| T-23 | `<` on built-in types DOC-SPEC 6 does not list | E0200 for tuples, `Option`, `List`, `Map`, `Set`, `Ordering`, `Bool`, `()` and functions: no `Ord` implementation exists for them. Package types and type parameters wait for slice 009 |
 | T-22 | A wrong `mut` marker on a place that cannot be `mut` | E0400 only; the call-shape E0200 for the marker is dropped (one root cause) |
 | T-17 | **Spec gap, needs the user.** E0910: `std.sql` has no listing, so nothing says which argument of which function is "the SQL statement" | Open item for the user; 008b implements the ruling |
 
@@ -181,6 +182,16 @@ gets E0200 alone (its branch is not also E0330); an operator E0200 types its res
 risky. Cases `009`, `011`, `112` and `154`'s first draft had repeated positional `Int`s or a
 positional `Bool`; `002` called a newtype's `.value` as a method. All re-authored (T-21).
 
+## Deferred
+
+| # | Finding | Why deferred |
+| --- | --- | --- |
+| 1 | Each binding stores a settled type up to 128 deep; 20k chained `Some(…)` lets take seconds and hundreds of MB in debug (rust r1 MINOR) | Adversarial input; share types with `Rc` when profiling says so |
+| 2 | `-(128)` as `Int8` is E0201, but `agl fmt` removes the parentheses and `-128` is accepted (spec r1 MINOR) | Folding through `ParenExpr` is one line once the formatter's rule is settled; no user code writes it |
+| 3 | A closure that wrongly returns `Int`, then matched with `Ok`/`Err` arms, gives one E0200 per arm; `f < g` on two different function types gives two (spec r1 MINOR) | Each arm is its own pattern; collapsing needs the pattern pass of 008b |
+| 4 | A `mut self` method called on a `let` binding is not E0400 yet | Needs method resolution in the scope walk, slice 008b |
+| 5 | E0171's signature comparison still uses slice 007's stand-in (N-27) | Slice 008b swaps in `Ty` identity with the member work |
+
 ## Review
 
 - spec-reviewer (design, 8f773e5): fix-then-ship — 0 BLOCKER, 11 MAJOR folded into this
@@ -190,3 +201,16 @@ positional `Bool`; `002` called a newtype's `.value` as a method. All re-authore
   contracts/laws/ranges, T-5b raised to the user, cascades (`if` without `else`, interface
   `impl`s, the parser's E0038). MINORs taken: E0320 in a non-`Option`/`Result` function whatever
   the operand, float overflow, E0042, more pins; std signatures recorded as STD-1.
+- rust-reviewer (review, 8c1ff58): fix-then-ship — 3 MAJOR fixed: literal variables keep their
+  literals beside the table and merge smaller-into-larger with an undo log (a 20,000-literal list
+  types in linear-log time, unit tests in `ty.rs` and `lib.rs`); the E0400 marker lookup is a set
+  in `Resolved`; one `attempt` helper does every trial unification. MINORs fixed: rollback undoes
+  merges, sentinels and placeholder bindings gone, `names_binding`'s doc restored, one
+  `literal_default`, `enter`/`leave` kept in step for a node with no kind, table doc. Deferred #1.
+- spec-reviewer (review, 8c1ff58): fix-then-ship — 8 MAJOR fixed: `impl` and `interface` bodies
+  were never typed (law bodies, methods); string literal patterns; a closure's error set widened
+  by `?` sites when its body fixes part of it; `<` on built-ins (T-23); E0038 once per chain at
+  the operator, either side, in the parser's words; `risky` sees inside tuples and records
+  (T-8); condition pins for `while`, `assert`, `expect`, `ensures`, laws; T-21 raised to the user.
+  MINORs fixed: `todo?` and `Never` error members; note wording; E0311 pins for `foreign fn` and
+  the `impl I for T` exemption. Deferred #2, #3; the labeled one-field pattern is P-9's (008b).

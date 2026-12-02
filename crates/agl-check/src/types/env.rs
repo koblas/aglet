@@ -503,12 +503,29 @@ impl<'a> Env<'a> {
     /// Whether binding `t` to `_` would discard what must not be
     /// discarded: a `Result`, a task, or a resource (decision T-8).
     pub(crate) fn risky(&self, t: &Ty) -> Tri {
+        self.risky_at(t, 0)
+    }
+
+    fn risky_at(&self, t: &Ty, depth: usize) -> Tri {
+        if depth > 8 {
+            return Tri::Unknown;
+        }
+        // The worst answer over the parts: a tuple or record that holds a
+        // `Result` would discard it too.
+        let worst = |ts: &mut dyn Iterator<Item = Tri>| {
+            ts.fold(Tri::No, |acc, x| match (acc, x) {
+                (Tri::Yes, _) | (_, Tri::Yes) => Tri::Yes,
+                (Tri::Unknown, _) | (_, Tri::Unknown) => Tri::Unknown,
+                _ => Tri::No,
+            })
+        };
         match t {
+            Ty::Tuple(ts) => worst(&mut ts.iter().map(|x| self.risky_at(x, depth + 1))),
             Ty::Unknown | Ty::Var(_) | Ty::Param(_) => Tri::Unknown,
             Ty::Named(Def::Prelude("Result" | "Task"), _) => Tri::Yes,
             // A resource may sit in an `Option` (spec section 10).
             Ty::Named(Def::Prelude("Option"), args) => match args.first() {
-                Some(t) => self.risky(t),
+                Some(t) => self.risky_at(t, depth + 1),
                 None => Tri::Unknown,
             },
             Ty::Named(Def::Std(m, n), _) if STD_RESOURCES.contains(&(m, n)) => Tri::Yes,
@@ -521,9 +538,11 @@ impl<'a> Env<'a> {
                     return Tri::Unknown;
                 };
                 if ast.has_keyword(it.node, Keyword::Resource) {
-                    Tri::Yes
-                } else {
-                    Tri::No
+                    return Tri::Yes;
+                }
+                match self.fields(t) {
+                    Some(fs) => worst(&mut fs.iter().map(|(_, x)| self.risky_at(x, depth + 1))),
+                    None => Tri::No,
                 }
             }
             _ => Tri::No,

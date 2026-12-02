@@ -184,3 +184,22 @@ fn inferred_closure(o: Option<Int>, r: Result<Int, Missing>) -> Int {
 fn negate(d: time.Duration) -> time.Duration {
   -d
 }
+
+fn widen(n: Int) -> Int {
+  let f = fn(k: Int) {
+    let v = results("x")?
+    if k > 0 {
+      Err(Invalid)
+    } else {
+      Ok(v.to_int())
+    }
+  }
+  match f(n) {
+    Ok(v) => v,
+    Err(_) => 0,
+  }
+}
+
+fn never_try() -> Int {
+  todo?
+}

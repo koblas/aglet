@@ -98,5 +98,25 @@
         "line": 14
       }
     }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this call does not match `Money(Int)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 9
+      },
+      "file": "src/money/money.agl",
+      "start": {
+        "col": 10,
+        "line": 9
+      }
+    }
   }
 ]

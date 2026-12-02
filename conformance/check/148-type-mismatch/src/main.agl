@@ -145,3 +145,39 @@ fn modes(n: Int) -> Int {
   bump(m)
   takes(mut m, label: "x")
 }
+
+interface Size {
+  fn size(self) -> Int
+
+  law positive(a: Self) { 1 }
+}
+
+fn conditions(n: Int) -> Int
+  ensures n
+{
+  while n {
+    assert n, "never"
+  }
+  n
+}
+
+test conditions {
+  expect conditions(1)
+}
+
+fn string_pattern(n: Int) -> Int {
+  match n {
+    "x" => 1,
+    _ => 0,
+  }
+}
+
+fn ordered(x: (Int, String); y: (Int, String), o: Option<Int>) -> Bool {
+  x < y || o < o
+}
+
+impl UserId {
+  pub fn doubled(self) -> String {
+    self.value * 2
+  }
+}

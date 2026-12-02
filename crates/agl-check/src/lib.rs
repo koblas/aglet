@@ -273,6 +273,28 @@ mod tests {
     }
 
     #[test]
+    fn long_chains_and_lists_type_without_cascades() {
+        // An `else if` chain, a field chain and a 20,000-element list of
+        // literals: each must type in one pass, the list's literals joined
+        // in O(n log n), with one E0201 for the one literal out of range.
+        let mut chain = String::from("  if n == 0 {\n    0\n  }");
+        for i in 1..2_000 {
+            chain.push_str(&format!(" else if n == {i} {{\n    {i}\n  }}"));
+        }
+        chain.push_str(" else {\n    1\n  }");
+        let fields = vec!["next"; 5_000].join(".");
+        let mut items = vec!["1"; 20_000];
+        items.push("300");
+        let src = format!(
+            "module app\n\ntype Node = {{ next: Node, value: Int }}\n\nfn f(n: Int) -> Int {{\n{chain}\n}}\n\nfn g(n: Node) -> Int {{\n  n.{fields}.value\n}}\n\nfn h() -> List<Int8> {{\n  [{}]\n}}\n",
+            items.join(", ")
+        );
+        let got = one(MANIFEST, &[("src/main.agl", src.as_bytes())]);
+        let types: Vec<_> = got.iter().filter(|(_, c)| *c != "E0010").collect();
+        assert_eq!(types, vec![&pair("src/main.agl", "E0201")], "{got:?}");
+    }
+
+    #[test]
     fn a_dependency_named_after_the_package_is_ignored() {
         let m = b"[package]\nname = \"app\"\n[dependencies]\napp = { path = \"x\" }\n";
         let got = one(

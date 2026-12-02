@@ -11,7 +11,9 @@
 //! with a work list when their statement is reached.
 
 use super::env::{Ctor, Env, Param, Scope, Sig, prelude_ctor, result_type};
-use super::ty::{Def, Lit, MAX_DEPTH, Mode, Origin, ParamId, Prim, Table, Tri, Ty, subst};
+use super::ty::{
+    Def, Lit, LitValue, MAX_DEPTH, Mode, Origin, ParamId, Prim, Table, Tri, Ty, subst,
+};
 use crate::imports::Target;
 use crate::scope::Resolved;
 use crate::syntax::Ast;
@@ -218,10 +220,10 @@ impl Walk<'_, '_> {
     fn mismatch(&mut self, span: Span, expected: &Ty, found: &Ty) {
         let (e, f) = (self.name_of(expected), self.name_of(found));
         let found = match self.tab.shallow(found) {
-            Ty::Var(v) if matches!(self.tab.origin(v), Some(Origin::IntLit(_))) => {
+            Ty::Var(v) if self.tab.origin(v) == Some(Origin::IntLit) => {
                 "an integer literal".to_string()
             }
-            Ty::Var(v) if matches!(self.tab.origin(v), Some(Origin::FloatLit(_))) => {
+            Ty::Var(v) if self.tab.origin(v) == Some(Origin::FloatLit) => {
                 "a float literal".to_string()
             }
             _ => format!("`{f}`"),
@@ -248,7 +250,11 @@ impl Walk<'_, '_> {
         if self.skip.is_some() {
             return;
         }
-        let Some(kind) = self.ast.kind(n) else { return };
+        let Some(kind) = self.ast.kind(n) else {
+            // Kept in step with `leave`, which ends the skip here.
+            self.skip = Some(n);
+            return;
+        };
         let expect = match self.child_expect(n, kind) {
             Some(e) => e,
             None => {
@@ -373,6 +379,9 @@ impl Walk<'_, '_> {
         }
         Some(match pk {
             SyntaxKind::File | SyntaxKind::ImplDecl | SyntaxKind::InterfaceDecl => match kind {
+                SyntaxKind::ImplDecl | SyntaxKind::InterfaceDecl if pk == SyntaxKind::File => {
+                    Expect::None
+                }
                 SyntaxKind::FnDecl
                 | SyntaxKind::ConstDecl
                 | SyntaxKind::TestDecl
@@ -435,7 +444,7 @@ impl Walk<'_, '_> {
             },
             SyntaxKind::ForStmt => {
                 if kind == SyntaxKind::Block {
-                    let elem = self.loop_element(pnode);
+                    let elem = self.loop_element();
                     if let Some(p) = self.frames.last().and_then(|f| f.pattern) {
                         self.bind_pattern(p, elem);
                     }
@@ -767,6 +776,10 @@ impl Walk<'_, '_> {
                         }
                         _ => Expect::None,
                     }
+                } else if matches!(op, Punct::Plus | Punct::Percent) {
+                    // Checked against the left in `bin_type`, so a `String`
+                    // on either side is E0038 or E0042, not E0200.
+                    Expect::None
                 } else {
                     let left = left
                         .map(|t| self.env.root(&self.tab.shallow(&t)))
@@ -796,7 +809,7 @@ impl Walk<'_, '_> {
     fn is_numeric(&self, t: &Ty) -> bool {
         match self.tab.shallow(t) {
             Ty::Prim(p) => p.is_int() || p.is_float(),
-            Ty::Var(v) => self.tab.origin(v).is_some_and(Origin::is_literal),
+            Ty::Var(v) => self.tab.is_literal(v),
             _ => false,
         }
     }
@@ -850,10 +863,10 @@ impl Walk<'_, '_> {
             SyntaxKind::CallExpr => self.call_type(&f),
             SyntaxKind::TryExpr => self.try_type(n, kid(0)),
             SyntaxKind::PrefixExpr => self.prefix_type(n, f.op, kid(0)),
-            SyntaxKind::BinExpr => self.bin_type(n, f.op, kid(0), kid(1)),
+            SyntaxKind::BinExpr => self.bin_type(n, f.op, &f.kids),
             SyntaxKind::Lambda => {
-                let result = f.ann.clone().unwrap_or(Ty::Unknown);
-                self.finish_closure(n);
+                let declared = f.ann.clone().unwrap_or(Ty::Unknown);
+                let result = self.finish_closure(n).unwrap_or(declared);
                 let params = f.params.iter().map(|t| (Mode::Read, t.clone())).collect();
                 Ty::Fn(params, Box::new(result))
             }
@@ -980,11 +993,7 @@ impl Walk<'_, '_> {
         }
         let mut t = self.tab.resolve(t);
         if let Ty::Var(v) = t {
-            t = match self.tab.origin(v) {
-                Some(Origin::IntLit(_)) => Ty::Prim(Prim::Int),
-                Some(Origin::FloatLit(_)) => Ty::Prim(Prim::Float),
-                _ => Ty::Unknown,
-            };
+            t = self.tab.literal_default(v).unwrap_or(Ty::Unknown);
         }
         match t {
             Ty::Unit | Ty::Unknown | Ty::Var(_) | Ty::Never => t,
@@ -1031,14 +1040,13 @@ impl Walk<'_, '_> {
             TokenKind::Keyword(Keyword::True | Keyword::False) => Ty::Prim(Prim::Bool),
             TokenKind::Int => {
                 let text = token.value.as_deref().unwrap_or_else(|| self.ast.text(tok));
-                let lit = Lit {
-                    value: parse_int(text),
+                let v = self.tab.literal(Lit {
+                    value: LitValue::Int(parse_int(text)),
                     negative,
                     span: self.ast.span(n),
-                };
-                let v = self.tab.fresh(Origin::IntLit(vec![lit]));
-                self.lits.push(var_id(&v));
-                v
+                });
+                self.lits.push(v);
+                Ty::Var(v)
             }
             TokenKind::Float => {
                 let text = token.value.as_deref().unwrap_or_else(|| self.ast.text(tok));
@@ -1046,11 +1054,13 @@ impl Walk<'_, '_> {
                     .replace('_', "")
                     .parse::<f64>()
                     .unwrap_or(f64::INFINITY);
-                let v = self
-                    .tab
-                    .fresh(Origin::FloatLit(vec![(value, self.ast.span(n))]));
-                self.lits.push(var_id(&v));
-                v
+                let v = self.tab.literal(Lit {
+                    value: LitValue::Float(value),
+                    negative,
+                    span: self.ast.span(n),
+                });
+                self.lits.push(v);
+                Ty::Var(v)
             }
             _ => Ty::Unknown,
         }
@@ -1132,10 +1142,7 @@ impl Walk<'_, '_> {
         let result = subst(&sig.result, &map, 0);
         if let (Some(recv), Some((_, rt))) = (receiver, &sig.receiver) {
             let rt = subst(rt, &map, 0);
-            let mark = self.tab.mark();
-            if !self.unify(recv, &rt, 0) {
-                self.tab.rollback(mark);
-            }
+            self.try_unify(recv, &rt);
         }
         let own: Vec<Ty> = vars
             .iter()
@@ -1378,12 +1385,7 @@ impl Walk<'_, '_> {
         };
         // The expected type first: `Ok(1)` against `Result<Int32, E>`.
         if let Some(Expect::Ty(e)) = &call_expect {
-            let mark = self.tab.mark();
-            let errs = self.lit_errs.len();
-            if !self.unify(&callee.result, e, 0) {
-                self.tab.rollback(mark);
-                self.lit_errs.truncate(errs);
-            }
+            self.try_unify(&callee.result, e);
         }
         let args: Vec<u32> = self.ast.nodes(list).collect();
         let mut expects = HashMap::new();
@@ -1401,10 +1403,7 @@ impl Walk<'_, '_> {
                 let span = self.ast.span(a);
                 // A `mut` marker on a place that cannot be `mut` is E0400
                 // already: one diagnostic for one marker.
-                let e0400 = self.out.iter().any(|d| {
-                    d.code == "E0400" && d.span.start >= span.start && d.span.end <= span.end
-                });
-                if mode != p.mode && !e0400 {
+                if mode != p.mode && !self.res.bad_mut_args.contains(&a) {
                     let message = match p.mode {
                         Mode::Read => format!(
                             "this argument is marked `{}`, but the parameter takes it by read",
@@ -1433,7 +1432,6 @@ impl Walk<'_, '_> {
             f.callee = Some(callee);
         }
         self.pending_args = Some((list, expects));
-        let _ = list;
     }
 
     fn shape_fits(&self, callee: &Callee, args: &[u32]) -> bool {
@@ -1474,10 +1472,7 @@ impl Walk<'_, '_> {
             return;
         };
         for (v, t) in targs.iter().zip(&tys) {
-            let mark = self.tab.mark();
-            if !self.unify(t, v, 0) {
-                self.tab.rollback(mark);
-            }
+            self.try_unify(t, v);
         }
     }
 
@@ -1514,44 +1509,50 @@ impl Walk<'_, '_> {
         }
     }
 
-    fn bin_type(&mut self, n: u32, op: Option<Punct>, l: Ty, r: Ty) -> Ty {
+    fn bin_type(&mut self, n: u32, op: Option<Punct>, kids: &[(u32, Ty)]) -> Ty {
         let Some(op) = op else { return Ty::Unknown };
+        let (Some((ln, l)), Some((rn, r))) = (kids.first().cloned(), kids.get(1).cloned()) else {
+            return Ty::Unknown;
+        };
+        let span = self.ast.span(n);
+        let sym = op.as_str();
+        if matches!(op, Punct::Plus | Punct::Percent) {
+            let string = |w: &Self, t: &Ty| matches!(w.tab.walk(t), Ty::Prim(Prim::String));
+            if string(self, &l) || string(self, &r) {
+                return self.string_operator(n, op, ln, &l);
+            }
+            if !self.fits(&r, &l) && !matches!(self.tab.walk(&l), Ty::Unknown) {
+                let l = self.env.root(&self.tab.resolve(&l));
+                if !self.fits(&r, &l) {
+                    self.mismatch(self.ast.span(rn), &l, &r);
+                }
+            }
+        }
         let l = self.env.root(&self.tab.resolve(&l));
         let r = self.env.root(&self.tab.resolve(&r));
         let t = match self.tab.shallow(&l) {
             Ty::Unknown => self.tab.shallow(&r),
             x => x,
         };
-        let span = self.ast.span(n);
-        let sym = op.as_str();
         match op {
             Punct::AndAnd | Punct::OrOr | Punct::EqEq | Punct::NotEq => Ty::Prim(Prim::Bool),
             Punct::Lt | Punct::Le | Punct::Gt | Punct::Ge => {
-                if matches!(t, Ty::Prim(Prim::Bool) | Ty::Unit | Ty::Fn(..)) {
+                // Built in for numbers, `String` and `Bytes`; through `Ord`
+                // for package types and type parameters (slice 009). No
+                // other built-in type is ordered (decision T-23).
+                let ordered = match &t {
+                    Ty::Prim(p) => *p != Prim::Bool,
+                    Ty::Unknown | Ty::Var(_) | Ty::Param(_) | Ty::Never => true,
+                    Ty::Named(Def::Pkg { .. }, _) | Ty::Named(Def::Std(..), _) => true,
+                    _ => false,
+                };
+                if !ordered {
                     let tn = self.name_of(&t);
                     self.error("E0200", span, format!("`{sym}` is not defined for `{tn}`"));
                 }
                 Ty::Prim(Prim::Bool)
             }
             _ => {
-                let string = matches!(self.tab.shallow(&l), Ty::Prim(Prim::String))
-                    || matches!(self.tab.shallow(&r), Ty::Prim(Prim::String));
-                if string && op == Punct::Plus {
-                    self.error(
-                        "E0038",
-                        span,
-                        "`String` has no `+`: embed the values in an `f` literal, as `f\"{a}{b}\"`, or join a list with `string.concat`".into(),
-                    );
-                    return Ty::Prim(Prim::String);
-                }
-                if string && op == Punct::Percent {
-                    self.error(
-                        "E0042",
-                        span,
-                        "there is no `%` formatting: embed the values in an `f` literal, as `f\"{n}\"`".into(),
-                    );
-                    return Ty::Prim(Prim::String);
-                }
                 let user = matches!(t, Ty::Named(Def::Pkg { .. }, _) | Ty::Param(_))
                     && matches!(op, Punct::Plus | Punct::Minus | Punct::Star);
                 match t {
@@ -1565,6 +1566,35 @@ impl Walk<'_, '_> {
                 }
             }
         }
+    }
+
+    /// E0038 or E0042 on a typed `String` operand, worded as the parser
+    /// words the literal case; once per chain, at the operator.
+    fn string_operator(&mut self, n: u32, op: Punct, left: u32, lt: &Ty) -> Ty {
+        let reported = self.ast.kind(left) == Some(SyntaxKind::BinExpr)
+            && self.punct(left) == Some(op)
+            && matches!(self.tab.walk(lt), Ty::Prim(Prim::String));
+        if !reported {
+            let at = self
+                .ast
+                .tokens(n)
+                .find(|&t| self.ast.token(t).map(|k| k.kind) == Some(TokenKind::Punct(op)))
+                .map(|t| self.ast.token_span(t))
+                .unwrap_or_else(|| self.ast.span(n));
+            let (code, message) = if op == Punct::Plus {
+                (
+                    "E0038",
+                    "`String` has no `+`: embed values with an `f` literal, as in `f\"{a}{b}\"`",
+                )
+            } else {
+                (
+                    "E0042",
+                    "there is no `%` formatting: embed values with an `f` literal, as in `f\"total: {n}\"`",
+                )
+            };
+            self.error(code, at, message.into());
+        }
+        Ty::Prim(Prim::String)
     }
 
     // ---- `?` ----
@@ -1582,6 +1612,7 @@ impl Walk<'_, '_> {
                 Some(a.get(1).cloned().unwrap_or(Ty::Unknown)),
             ),
             Ty::Unknown | Ty::Var(_) => ("", Ty::Unknown, None),
+            Ty::Never => return Ty::Never,
             other => {
                 let tn = self.name_of(&other);
                 self.error(
@@ -1679,15 +1710,12 @@ impl Walk<'_, '_> {
         let e = self.tab.resolve(e);
         let set = self.tab.resolve(set);
         if matches!(self.tab.shallow(&set), Ty::Var(_)) {
-            let mark = self.tab.mark();
-            if !self.unify(&e, &set, 0) {
-                self.tab.rollback(mark);
-            }
+            self.try_unify(&e, &set);
             return Vec::new();
         }
         let mut out = Vec::new();
         for m in e.members() {
-            if matches!(m, Ty::Unknown | Ty::Var(_)) {
+            if matches!(m, Ty::Unknown | Ty::Var(_) | Ty::Never) {
                 continue;
             }
             let ok = set
@@ -1701,8 +1729,10 @@ impl Walk<'_, '_> {
         out
     }
 
-    /// Settles an inferred closure result from its `?` sites (IMP-11).
-    fn finish_closure(&mut self, n: u32) {
+    /// Settles an inferred closure result from its `?` sites (IMP-11):
+    /// all `Option`, or all `Result` with the error set widened by every
+    /// site's errors. Returns the closure's result type.
+    fn finish_closure(&mut self, n: u32) -> Option<Ty> {
         let Some((
             owner,
             FnCx::Closure {
@@ -1712,56 +1742,71 @@ impl Walk<'_, '_> {
             },
         )) = self.fns.last().map(|(o, c)| (*o, c))
         else {
-            return;
+            return None;
         };
         if owner != n || !*inferred || sites.is_empty() {
-            return;
+            return None;
         }
         let result = result.clone();
         let sites = sites.clone();
-        let opt = |t: &Ty| matches!(t, Ty::Named(Def::Prelude("Option"), _));
-        let first_opt = sites
-            .first()
-            .is_some_and(|(_, t)| opt(&self.tab.shallow(t)));
-        if let Some((span, _)) = sites
-            .iter()
-            .find(|(_, t)| opt(&self.tab.shallow(t)) != first_opt)
-        {
+        let opt = |w: &Self, t: &Ty| matches!(w.tab.walk(t), Ty::Named(Def::Prelude("Option"), _));
+        let first_opt = sites.first().is_some_and(|(_, t)| opt(self, t));
+        if let Some((span, _)) = sites.iter().find(|(_, t)| opt(self, t) != first_opt) {
             self.error(
                 "E0320",
                 *span,
                 "this closure uses `?` on both an `Option` and a `Result`; they do not mix".into(),
             );
-            return;
+            return None;
         }
-        let target = if first_opt {
-            Ty::prelude("Option", vec![self.tab.fresh(Origin::Param)])
-        } else {
-            let errs: Vec<Ty> = sites
-                .iter()
-                .map(|(_, t)| match self.tab.shallow(t) {
-                    Ty::Named(_, a) => a.get(1).cloned().unwrap_or(Ty::Unknown),
-                    _ => Ty::Unknown,
-                })
-                .map(|e| self.tab.resolve(&e))
-                .collect();
-            Ty::prelude(
-                "Result",
-                vec![self.tab.fresh(Origin::Param), Ty::union(errs)],
-            )
-        };
-        let mark = self.tab.mark();
-        if !self.unify(&result, &target, 0) {
-            self.tab.rollback(mark);
-            if let Some((span, _)) = sites.first() {
-                let rn = self.name_of(&result);
-                self.error(
-                    "E0320",
-                    *span,
-                    format!("`?` needs the closure to return an `Option` or a `Result`; it returns `{rn}`"),
-                );
+        let first_span = sites.first().map(|(s, _)| *s).unwrap_or_default();
+        let r = self.tab.resolve(&result);
+        if first_opt {
+            let target = Ty::prelude("Option", vec![self.tab.fresh(Origin::Param)]);
+            if !self.try_unify(&r, &target) {
+                self.closure_not_either(first_span, &r);
+            }
+            return Some(self.tab.resolve(&result));
+        }
+        let mut errs: Vec<Ty> = Vec::new();
+        for (_, t) in &sites {
+            if let Ty::Named(_, a) = self.tab.walk(t) {
+                errs.push(self.tab.resolve(&a.get(1).cloned().unwrap_or(Ty::Unknown)));
             }
         }
+        match self.tab.shallow(&r) {
+            Ty::Var(_) => {
+                let target = Ty::prelude(
+                    "Result",
+                    vec![self.tab.fresh(Origin::Param), Ty::union(errs)],
+                );
+                self.try_unify(&r, &target);
+                Some(self.tab.resolve(&result))
+            }
+            Ty::Named(Def::Prelude("Result"), a) => {
+                let ok = a.first().cloned().unwrap_or(Ty::Unknown);
+                let body = self.tab.resolve(&a.get(1).cloned().unwrap_or(Ty::Unknown));
+                if let Ty::Var(v) = self.tab.walk(&body).clone() {
+                    self.tab.bind(v, Ty::union(errs));
+                    return Some(self.tab.resolve(&result));
+                }
+                errs.push(body);
+                Some(Ty::prelude("Result", vec![ok, Ty::union(errs)]))
+            }
+            _ => {
+                self.closure_not_either(first_span, &r);
+                None
+            }
+        }
+    }
+
+    fn closure_not_either(&mut self, span: Span, r: &Ty) {
+        let rn = self.name_of(r);
+        self.error(
+            "E0320",
+            span,
+            format!("`?` needs the closure to return an `Option` or a `Result`; it returns `{rn}`"),
+        );
     }
 
     // ---- bindings ----
@@ -1836,7 +1881,7 @@ impl Walk<'_, '_> {
         }
     }
 
-    fn loop_element(&mut self, for_node: u32) -> Ty {
+    fn loop_element(&mut self) -> Ty {
         let Some(f) = self.frames.last() else {
             return Ty::Unknown;
         };
@@ -1846,7 +1891,6 @@ impl Walk<'_, '_> {
         let Some((iter, t)) = f.kids.first().cloned() else {
             return Ty::Unknown;
         };
-        let _ = for_node;
         let t = self.tab.resolve(&t);
         match self.tab.shallow(&t) {
             Ty::Named(Def::Prelude("List" | "Set" | "Seq"), a) => {
@@ -2036,17 +2080,17 @@ impl Walk<'_, '_> {
             .ast
             .tokens(p)
             .any(|t| self.ast.token(t).map(|k| k.kind) == Some(TokenKind::Punct(Punct::Minus)));
-        let Some(tok) = self.ast.tokens(p).last() else {
-            return;
-        };
-        let Some(token) = self.ast.token(tok) else {
-            return;
-        };
-        let found = match token.kind {
+        let token = self
+            .ast
+            .tokens(p)
+            .last()
+            .and_then(|t| self.ast.token(t).map(|k| (t, k)));
+        let found = match token.map(|(_, k)| k.kind).unwrap_or(TokenKind::Eof) {
             TokenKind::Int => {
+                let Some((tok, token)) = token else { return };
                 let text = token.value.as_deref().unwrap_or_else(|| self.ast.text(tok));
                 let lit = Lit {
-                    value: parse_int(text),
+                    value: LitValue::Int(parse_int(text)),
                     negative,
                     span: self.ast.span(p),
                 };
@@ -2054,7 +2098,7 @@ impl Walk<'_, '_> {
                 return;
             }
             TokenKind::Keyword(Keyword::True | Keyword::False) => Ty::Prim(Prim::Bool),
-            TokenKind::StrEnd => Ty::Prim(Prim::String),
+            _ if self.ast.node_of(p, SyntaxKind::StringLit).is_some() => Ty::Prim(Prim::String),
             _ => return,
         };
         if !self.fits(&found, ty) {
@@ -2072,7 +2116,7 @@ impl Walk<'_, '_> {
                 Some((TokenKind::Int, value)) => {
                     let text = value.unwrap_or_else(|| self.ast.text(t).to_string());
                     lits.push(Lit {
-                        value: parse_int(&text),
+                        value: LitValue::Int(parse_int(&text)),
                         negative,
                         span: self.ast.token_span(t),
                     });
@@ -2100,9 +2144,21 @@ impl Walk<'_, '_> {
 
     /// Whether `actual` fits `expected`, binding variables if it does.
     fn fits(&mut self, actual: &Ty, expected: &Ty) -> bool {
+        self.attempt(|w| w.unify_top(actual, expected))
+    }
+
+    /// Whether `a` and `b` are the same type, binding variables if they
+    /// are (no top-level relaxation).
+    fn try_unify(&mut self, a: &Ty, b: &Ty) -> bool {
+        self.attempt(|w| w.unify(a, b, 0))
+    }
+
+    /// Runs one unification: on success its range errors are reported,
+    /// on failure every binding, merge and queued error it made is undone.
+    fn attempt(&mut self, f: impl FnOnce(&mut Self) -> bool) -> bool {
         let mark = self.tab.mark();
         let errs = self.lit_errs.len();
-        if self.unify_top(actual, expected) {
+        if f(self) {
             let found: Vec<Diagnostic> = self.lit_errs.drain(errs..).collect();
             self.out.extend(found);
             true
@@ -2141,10 +2197,12 @@ impl Walk<'_, '_> {
         let a = self.tab.shallow(a);
         let e = self.tab.shallow(e);
         match (&a, &e) {
-            (Ty::Unknown, _) | (_, Ty::Unknown) => true,
             (Ty::Var(x), Ty::Var(y)) if x == y => true,
+            // A variable meeting `Unknown` becomes `Unknown`, so it is not
+            // later reported as undecided (E0210).
             (Ty::Var(x), _) => self.bind_var(*x, &e),
             (_, Ty::Var(y)) => self.bind_var(*y, &a),
+            (Ty::Unknown, _) | (_, Ty::Unknown) => true,
             (Ty::Never, Ty::Never) | (Ty::Unit, Ty::Unit) => true,
             (Ty::Prim(p), Ty::Prim(q)) => p == q,
             (Ty::Param(p), Ty::Param(q)) => p == q,
@@ -2192,94 +2250,54 @@ impl Walk<'_, '_> {
     }
 
     fn bind_var(&mut self, v: u32, t: &Ty) -> bool {
-        let origin = self.tab.origin(v).cloned();
-        match origin {
-            Some(Origin::IntLit(lits)) => match self.tab.shallow(t) {
-                Ty::Var(w) => match self.tab.origin(w).cloned() {
-                    Some(Origin::FloatLit(_)) => false,
-                    Some(Origin::IntLit(more)) => {
-                        if let Some(Origin::IntLit(l)) = self.tab.origin_mut(w) {
-                            l.extend(lits);
-                        }
-                        let _ = more;
-                        self.tab.bind(v, Ty::Var(w));
-                        true
-                    }
-                    _ => {
-                        self.tab.bind(w, Ty::Var(v));
-                        true
-                    }
-                },
-                Ty::Unknown => {
-                    self.tab.bind(v, Ty::Unknown);
+        let Some(origin) = self.tab.origin(v) else {
+            return false;
+        };
+        let target = self.tab.shallow(t);
+        if !origin.is_literal() {
+            if let Ty::Var(w) = target
+                && self.tab.is_literal(w)
+            {
+                self.tab.bind(v, Ty::Var(w));
+                return true;
+            }
+            if occurs(&self.tab, v, &target, 0) {
+                return false;
+            }
+            self.tab.bind(v, target);
+            return true;
+        }
+        match target {
+            Ty::Var(w) => match self.tab.origin(w) {
+                Some(o) if o == origin => {
+                    self.tab.merge_literals(v, w);
                     true
                 }
-                other => {
-                    let root = self.env.root(&other);
-                    let Ty::Prim(p) = root else { return false };
-                    if !p.is_int() {
-                        return false;
-                    }
-                    let errs = Self::range_errors(p, &lits);
-                    self.lit_errs.extend(errs);
-                    self.tab.bind(v, other);
+                Some(o) if o.is_literal() => false,
+                _ => {
+                    self.tab.bind(w, Ty::Var(v));
                     true
                 }
             },
-            Some(Origin::FloatLit(vals)) => match self.tab.shallow(t) {
-                Ty::Var(w) => match self.tab.origin(w).cloned() {
-                    Some(Origin::IntLit(_)) => false,
-                    Some(Origin::FloatLit(_)) => {
-                        if let Some(Origin::FloatLit(l)) = self.tab.origin_mut(w) {
-                            l.extend(vals);
-                        }
-                        self.tab.bind(v, Ty::Var(w));
-                        true
-                    }
-                    _ => {
-                        self.tab.bind(w, Ty::Var(v));
-                        true
-                    }
-                },
-                Ty::Unknown => {
-                    self.tab.bind(v, Ty::Unknown);
-                    true
-                }
-                other => {
-                    let root = self.env.root(&other);
-                    let Ty::Prim(p) = root else { return false };
-                    if !p.is_float() {
-                        return false;
-                    }
-                    for (value, span) in vals {
-                        let over = if p == Prim::Float32 {
-                            value.is_infinite() || value.abs() > f64::from(f32::MAX)
-                        } else {
-                            value.is_infinite()
-                        };
-                        if over {
-                            self.lit_errs.push(Diagnostic::error(
-                                "E0201",
-                                span,
-                                format!("this literal is out of range for `{}`", p.name()),
-                            ));
-                        }
-                    }
-                    self.tab.bind(v, other);
-                    true
-                }
-            },
-            _ => {
-                if let Ty::Var(w) = self.tab.shallow(t)
-                    && self.tab.origin(w).is_some_and(Origin::is_literal)
-                {
-                    self.tab.bind(v, Ty::Var(w));
-                    return true;
-                }
-                if occurs(&self.tab, v, t, 0) {
+            Ty::Unknown => {
+                self.tab.bind(v, Ty::Unknown);
+                true
+            }
+            other => {
+                let Ty::Prim(p) = self.env.root(&other) else {
+                    return false;
+                };
+                let fits = if origin == Origin::IntLit {
+                    p.is_int()
+                } else {
+                    p.is_float()
+                };
+                if !fits {
                     return false;
                 }
-                self.tab.bind(v, t.clone());
+                let errs = Self::range_errors(p, self.tab.lits(v));
+                self.lit_errs.extend(errs);
+                self.tab.bind(v, other);
                 true
             }
         }
@@ -2288,6 +2306,23 @@ impl Walk<'_, '_> {
     /// E0201 for each literal outside `p`'s range.
     fn range_errors(p: Prim, lits: &[Lit]) -> Vec<Diagnostic> {
         let mut out = Vec::new();
+        if p.is_float() {
+            for l in lits {
+                let LitValue::Float(value) = l.value else {
+                    continue;
+                };
+                let over = value.is_infinite()
+                    || (p == Prim::Float32 && value.abs() > f64::from(f32::MAX));
+                if over {
+                    out.push(Diagnostic::error(
+                        "E0201",
+                        l.span,
+                        format!("this literal is out of range for `{}`", p.name()),
+                    ));
+                }
+            }
+            return out;
+        }
         let Some((lo, hi)) = p.int_range() else {
             return out;
         };
@@ -2312,12 +2347,9 @@ impl Walk<'_, '_> {
     fn default_lits(&mut self) {
         let lits = std::mem::take(&mut self.lits);
         for v in lits {
-            if let Ty::Var(w) = self.tab.shallow(&Ty::Var(v)) {
-                let def = match self.tab.origin(w) {
-                    Some(Origin::IntLit(_)) => Ty::Prim(Prim::Int),
-                    Some(Origin::FloatLit(_)) => Ty::Prim(Prim::Float),
-                    _ => continue,
-                };
+            if let Ty::Var(w) = self.tab.shallow(&Ty::Var(v))
+                && let Some(def) = self.tab.literal_default(w)
+            {
                 self.fits(&Ty::Var(w), &def);
             }
         }
@@ -2337,13 +2369,6 @@ fn occurs(tab: &Table, v: u32, t: &Ty, depth: usize) -> bool {
             ps.iter().any(|(_, x)| occurs(tab, v, x, depth + 1)) || occurs(tab, v, r, depth + 1)
         }
         _ => false,
-    }
-}
-
-fn var_id(t: &Ty) -> u32 {
-    match t {
-        Ty::Var(v) => *v,
-        _ => u32::MAX,
     }
 }
 

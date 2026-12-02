@@ -16,3 +16,7 @@ fn run(n: Int) -> Int {
   let e = (1, 2)
   n
 }
+
+fn tuple() {
+  let t = (load(), 1)
+}

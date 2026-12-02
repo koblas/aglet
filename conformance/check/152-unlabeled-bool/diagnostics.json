@@ -98,5 +98,25 @@
         "line": 19
       }
     }
+  },
+  {
+    "code": "E0311",
+    "docs": "agl explain E0311",
+    "fixes": [],
+    "message": "`on` is a positional `Bool` parameter; a `Bool` is labeled: move it after `;`",
+    "related": [],
+    "rule": "unlabeled-bool",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 27
+      }
+    }
   }
 ]

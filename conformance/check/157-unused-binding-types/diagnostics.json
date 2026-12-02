@@ -203,5 +203,46 @@
         "line": 16
       }
     }
+  },
+  {
+    "code": "E0161",
+    "docs": "agl explain E0161",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "_",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 21
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 7,
+                "line": 21
+              }
+            }
+          }
+        ],
+        "title": "replace with `_`"
+      }
+    ],
+    "message": "`t` is never used",
+    "related": [],
+    "rule": "unused-binding",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 21
+      }
+    }
   }
 ]

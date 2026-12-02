@@ -252,64 +252,119 @@ pub(crate) fn write_ty(
 }
 
 /// What an inference variable stands for until it is bound.
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Origin {
     /// `[]`: reported by E0210 when left unbound at a `let`.
     EmptyList,
     /// `None`: reported by E0210 when left unbound at a `let`.
     NoneValue,
-    /// Integer literals that must share one type: each one's magnitude
-    /// (`None` above u64), whether a `-` is written on it, and its span.
-    IntLit(Vec<Lit>),
-    /// Float literals that must share one type: each one's value and span.
-    FloatLit(Vec<(f64, agl_syntax::Span)>),
+    /// Integer literals that must share one type ([`Table::lits`]).
+    IntLit,
+    /// Float literals that must share one type ([`Table::lits`]).
+    FloatLit,
     /// A type parameter of a constructor or a generic function.
     Param,
 }
 
-/// One integer literal.
-#[derive(Clone, Debug)]
+impl Origin {
+    pub(crate) fn is_literal(self) -> bool {
+        matches!(self, Origin::IntLit | Origin::FloatLit)
+    }
+}
+
+/// A literal's value.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum LitValue {
+    /// An integer's magnitude, `None` above u64.
+    Int(Option<u64>),
+    Float(f64),
+}
+
+/// One number literal governed by a literal variable.
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct Lit {
-    pub(crate) value: Option<u64>,
+    pub(crate) value: LitValue,
+    /// A `-` is written directly on it.
     pub(crate) negative: bool,
     pub(crate) span: agl_syntax::Span,
 }
 
 impl Lit {
-    /// The literal's value with its sign, if it fits an `i128`.
+    /// An integer literal's value with its sign.
     pub(crate) fn signed(&self) -> Option<i128> {
-        let v = i128::from(self.value?);
+        let LitValue::Int(Some(v)) = self.value else {
+            return None;
+        };
+        let v = i128::from(v);
         Some(if self.negative { -v } else { v })
     }
 }
 
-impl Origin {
-    pub(crate) fn is_literal(&self) -> bool {
-        matches!(self, Origin::IntLit(_) | Origin::FloatLit(_))
-    }
+/// One undoable change to the table.
+enum Undo {
+    Bind(u32),
+    /// The last `count` literals of `into` came from `from`.
+    Merge {
+        from: u32,
+        into: u32,
+        count: usize,
+    },
 }
 
-/// One body's inference variables, as a union-find table.
+/// The inference variables of one file, as a union-find table. Each
+/// variable's literals live beside it, so binding a literal variable
+/// checks every literal it governs.
 #[derive(Default)]
 pub(crate) struct Table {
     vars: Vec<(Option<Ty>, Origin)>,
-    /// Bindings made since the last [`Table::mark`], for rollback.
-    log: Vec<u32>,
+    lits: Vec<Vec<Lit>>,
+    /// Changes since the last [`Table::mark`], for rollback.
+    log: Vec<Undo>,
 }
 
 impl Table {
     pub(crate) fn fresh(&mut self, origin: Origin) -> Ty {
         let v = u32::try_from(self.vars.len()).unwrap_or(u32::MAX);
         self.vars.push((None, origin));
+        self.lits.push(Vec::new());
         Ty::Var(v)
     }
 
-    pub(crate) fn origin(&self, v: u32) -> Option<&Origin> {
-        self.vars.get(v as usize).map(|(_, o)| o)
+    /// A literal variable governing one literal.
+    pub(crate) fn literal(&mut self, lit: Lit) -> u32 {
+        let origin = match lit.value {
+            LitValue::Int(_) => Origin::IntLit,
+            LitValue::Float(_) => Origin::FloatLit,
+        };
+        let v = u32::try_from(self.vars.len()).unwrap_or(u32::MAX);
+        self.vars.push((None, origin));
+        self.lits.push(vec![lit]);
+        v
     }
 
-    pub(crate) fn origin_mut(&mut self, v: u32) -> Option<&mut Origin> {
-        self.vars.get_mut(v as usize).map(|(_, o)| o)
+    pub(crate) fn origin(&self, v: u32) -> Option<Origin> {
+        self.vars.get(v as usize).map(|(_, o)| *o)
+    }
+
+    pub(crate) fn is_literal(&self, v: u32) -> bool {
+        self.origin(v).is_some_and(Origin::is_literal)
+    }
+
+    /// The literals a literal variable governs.
+    pub(crate) fn lits(&self, v: u32) -> &[Lit] {
+        self.lits
+            .get(v as usize)
+            .map(Vec::as_slice)
+            .unwrap_or_default()
+    }
+
+    /// The type an undecided literal variable defaults to (decision T-4).
+    pub(crate) fn literal_default(&self, v: u32) -> Option<Ty> {
+        match self.origin(v)? {
+            Origin::IntLit => Some(Ty::Prim(Prim::Int)),
+            Origin::FloatLit => Some(Ty::Prim(Prim::Float)),
+            _ => None,
+        }
     }
 
     pub(crate) fn binding(&self, v: u32) -> Option<Ty> {
@@ -319,8 +374,27 @@ impl Table {
     pub(crate) fn bind(&mut self, v: u32, t: Ty) {
         if let Some(slot) = self.vars.get_mut(v as usize) {
             slot.0 = Some(t);
-            self.log.push(v);
+            self.log.push(Undo::Bind(v));
         }
+    }
+
+    /// Joins two unbound literal variables of one kind: the smaller one's
+    /// literals move to the larger, and the smaller is bound to it, so
+    /// joining n literals one by one costs O(n log n).
+    pub(crate) fn merge_literals(&mut self, a: u32, b: u32) {
+        let (la, lb) = (self.lits(a).len(), self.lits(b).len());
+        let (from, into) = if la <= lb { (a, b) } else { (b, a) };
+        let moved = self
+            .lits
+            .get_mut(from as usize)
+            .map(std::mem::take)
+            .unwrap_or_default();
+        let count = moved.len();
+        if let Some(l) = self.lits.get_mut(into as usize) {
+            l.extend(moved);
+        }
+        self.log.push(Undo::Merge { from, into, count });
+        self.bind(from, Ty::Var(into));
     }
 
     /// Follows bound variables at the top of `t`, without copying.
@@ -404,27 +478,32 @@ impl Table {
         self.log.len()
     }
 
-    /// Unbinds everything bound since `mark`.
+    /// Undoes every binding and literal merge made since `mark`.
     pub(crate) fn rollback(&mut self, mark: usize) {
         while self.log.len() > mark {
-            if let Some(v) = self.log.pop()
-                && let Some(slot) = self.vars.get_mut(v as usize)
-            {
-                slot.0 = None;
+            match self.log.pop() {
+                Some(Undo::Bind(v)) => {
+                    if let Some(slot) = self.vars.get_mut(v as usize) {
+                        slot.0 = None;
+                    }
+                }
+                Some(Undo::Merge { from, into, count }) => {
+                    let back = match self.lits.get_mut(into as usize) {
+                        Some(l) => l.split_off(l.len().saturating_sub(count)),
+                        None => Vec::new(),
+                    };
+                    if let Some(l) = self.lits.get_mut(from as usize) {
+                        *l = back;
+                    }
+                }
+                None => {}
             }
         }
     }
 
     pub(crate) fn display(&self, t: &Ty, name: &dyn Fn(&Def) -> String) -> String {
         let mut s = String::new();
-        let var = |v: u32| match self.binding(v) {
-            Some(b) => Some(b),
-            None => match self.origin(v) {
-                Some(Origin::IntLit(_)) => Some(Ty::Prim(Prim::Int)),
-                Some(Origin::FloatLit(_)) => Some(Ty::Prim(Prim::Float)),
-                _ => None,
-            },
-        };
+        let var = |v: u32| self.binding(v).or_else(|| self.literal_default(v));
         write_ty(&mut s, t, &var, name, 0);
         s
     }
@@ -479,4 +558,78 @@ pub(crate) fn join_names(names: &[String]) -> String {
         let _ = write!(s, "`{n}`");
     }
     s
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use agl_syntax::Span;
+
+    fn int(v: u64) -> Lit {
+        Lit {
+            value: LitValue::Int(Some(v)),
+            negative: false,
+            span: Span::new(0, 1),
+        }
+    }
+
+    #[test]
+    fn rollback_undoes_bindings_and_literal_merges() {
+        let mut t = Table::default();
+        let a = t.literal(int(1));
+        let b = t.literal(int(2));
+        let c = t.literal(int(3));
+        t.merge_literals(a, b);
+        let mark = t.mark();
+        t.merge_literals(c, b);
+        let v = t.fresh(Origin::Param);
+        if let Ty::Var(v) = v {
+            t.bind(v, Ty::Prim(Prim::Int));
+        }
+        assert_eq!(t.lits(b).len(), 3);
+        t.rollback(mark);
+        assert_eq!(t.lits(b).len(), 2);
+        assert_eq!(t.lits(c).len(), 1);
+        assert!(t.binding(c).is_none());
+        assert_eq!(*t.walk(&Ty::Var(a)), Ty::Var(b));
+    }
+
+    #[test]
+    fn merging_moves_the_smaller_list() {
+        let mut t = Table::default();
+        let big = t.literal(int(1));
+        for i in 0..4 {
+            let x = t.literal(int(i));
+            t.merge_literals(x, big);
+        }
+        let small = t.literal(int(9));
+        t.merge_literals(big, small);
+        // `small` had fewer literals, so it moved into `big`.
+        assert_eq!(t.lits(big).len(), 6);
+        assert!(t.lits(small).is_empty());
+    }
+
+    #[test]
+    fn deep_types_stop_at_the_bound() {
+        let mut deep = Ty::Prim(Prim::Int);
+        for _ in 0..(MAX_DEPTH * 2) {
+            deep = Ty::prelude("Option", vec![deep]);
+        }
+        let t = Table::default();
+        let mut free = Vec::new();
+        t.free_vars(&deep, &mut free);
+        assert!(free.is_empty());
+        assert!(plain(&deep).contains('…'));
+        let same = subst(&deep, &|_| None, 0);
+        assert_ne!(same, deep, "subst gives up past the bound");
+    }
+
+    #[test]
+    fn a_union_is_flat_sorted_and_unique() {
+        let a = Ty::prelude("B", Vec::new());
+        let b = Ty::prelude("A", Vec::new());
+        let u = Ty::union(vec![a.clone(), Ty::union(vec![b.clone(), a.clone()])]);
+        assert_eq!(u, Ty::Union(vec![b, a.clone()]));
+        assert_eq!(Ty::union(vec![a.clone(), a.clone()]), a);
+    }
 }

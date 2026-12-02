@@ -23,3 +23,13 @@ fn mixed(n: Int, verbose: Bool; label: String) -> Int {
     n
   }
 }
+
+foreign fn c_flag(on: Bool) -> Int = "flag"
+
+type Lamp = { lit: Bool }
+
+impl Toggle for Lamp {
+  fn set(self, on: Bool) {
+    let _ = on
+  }
+}
