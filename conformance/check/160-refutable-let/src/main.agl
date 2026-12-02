@@ -1,0 +1,83 @@
+module app
+
+import std.json
+
+type Missing = { key: String }
+
+fn some(o: Option<Int>) -> Int {
+  let Some(x) = o
+  x + 1
+}
+
+fn ok(r: Result<Int, Missing>) -> Int {
+  let Ok(x) = r
+  x
+}
+
+fn annotated() -> Int8 {
+  let Some(x): Option<Int8> = Some(3)
+  x
+}
+
+fn ordering(c: Ordering) -> Int {
+  let Less = c
+  1
+}
+
+fn literal(n: Int) -> Int {
+  let 1 = n
+  n
+}
+
+fn range(n: Int) -> Int {
+  let 1..=9 = n
+  n
+}
+
+fn text(s: String) -> Int {
+  let "a" = s
+  s.len()
+}
+
+fn member(x: Missing) -> Int {
+  let e is Missing = x
+  e.key.len()
+}
+
+fn tuple(t: (Option<Int>, Int)) -> Int {
+  let (Some(a), b) = t
+  a + b
+}
+
+fn nested(o: Option<Option<Int>>) -> Int {
+  let Some(Some(a)) = o
+  a
+}
+
+fn unknown(v: json.Value) -> Int {
+  let Some(x) = v.get("k")
+  x
+}
+
+fn shape(n: Int) -> Int {
+  let Some(x) = n
+  x
+}
+
+fn indented(o: Option<Int>; flag: Bool) -> Int {
+  if flag {
+    let Some(x) = o
+    return x
+  }
+  0
+}
+
+fn unresolved(q: Int) -> Int {
+  let Nope(x) = q
+  x
+}
+
+fn literal_out_of_range(n: Int8) -> Int8 {
+  let 300 = n
+  n
+}

@@ -1,0 +1,82 @@
+[
+  {
+    "code": "E0111",
+    "docs": "agl explain E0111",
+    "fixes": [],
+    "message": "the pattern inside `Some(…)` must match every value, but `Ok(x)` can fail; use `match`",
+    "related": [],
+    "rule": "guard-pattern",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0111",
+    "docs": "agl explain E0111",
+    "fixes": [],
+    "message": "the pattern inside `Ok(…)` must match every value, but `1` can fail; use `match`",
+    "related": [],
+    "rule": "guard-pattern",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0111",
+    "docs": "agl explain E0111",
+    "fixes": [],
+    "message": "the pattern inside `Some(…)` must match every value, but `Some(a)` can fail; use `match`",
+    "related": [],
+    "rule": "guard-pattern",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`Some` has one field: write one pattern, `Some(p)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 27
+      }
+    }
+  }
+]

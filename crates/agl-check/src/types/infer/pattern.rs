@@ -1,0 +1,478 @@
+//! Constructor sub-patterns and refutability (spec sections 2 and 7): the
+//! E0200s of a sub-pattern list, E0109 and E0111. Design note 009.
+//!
+//! A constructor with one field takes one positional sub-pattern; with two
+//! or more, its sub-patterns are field patterns, `field` or `field: p`, in
+//! declaration order (decision PM-7). Whether a pattern can fail is decided
+//! from the pattern and its constructor's declaration, not from the value's
+//! type, so a refutable `let` over an `Unknown` value is still E0109.
+
+use super::super::env::{Ctor, prelude_ctor};
+use super::Walk;
+use crate::imports::Target;
+use crate::std_lib::PRELUDE_CTORS;
+use crate::syntax::Ast;
+use crate::types::ty::{Def, Ty};
+use agl_syntax::diag::Edit;
+use agl_syntax::{Applicability, Diagnostic, Span, SyntaxKind};
+use std::collections::VecDeque;
+
+/// Whether a pattern can fail to match.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Refut {
+    /// It matches every value.
+    No,
+    /// It names a constructor that does not resolve, and nothing in it is
+    /// known to fail.
+    Unknown,
+    /// This node, the outermost that can fail.
+    Yes(u32),
+}
+
+impl Walk<'_, '_> {
+    /// The constructor a `CtorPat` names, when it resolves and is visible
+    /// here. A private or unknown one is E0197 or E0199 already.
+    pub(super) fn pattern_ctor(&self, p: u32) -> Option<(String, Ctor)> {
+        let t = self.ast.upper(p)?;
+        let name = self.ast.text(t).to_string();
+        let ctor = match self.ast.qualifier(p) {
+            Some(q) => match self.env.import(self.unit, self.ast.text(q)) {
+                Some(Target::Module(m)) => self
+                    .env
+                    .table(m)
+                    .and_then(|tb| tb.ctors.get(&name))
+                    .filter(|c| m == self.module || c.public)
+                    .and_then(|_| self.env.pkg_ctor(m, &name)),
+                _ => None,
+            },
+            None => self
+                .env
+                .table(self.module)
+                .filter(|tb| tb.ctors.contains_key(&name))
+                .and_then(|_| self.env.pkg_ctor(self.module, &name))
+                .or_else(|| prelude_ctor(&name)),
+        }?;
+        Some((name, ctor))
+    }
+
+    /// How many constructors the type `owner` has: one for a record, a
+    /// newtype and a one-variant sum.
+    fn ctor_count(&self, owner: &Ty) -> Option<usize> {
+        match owner {
+            Ty::Named(Def::Prelude(n), _) => {
+                let count = PRELUDE_CTORS
+                    .iter()
+                    .filter_map(|(c, _)| prelude_ctor(c))
+                    .filter(|c| matches!(&c.owner, Ty::Named(Def::Prelude(m), _) if m == n))
+                    .count();
+                (count > 0).then_some(count)
+            }
+            Ty::Named(Def::Pkg { module, name }, _) => {
+                let (unit, decl) = self.env.type_decl(*module, name)?;
+                let ast = self.env.ast(unit)?;
+                match ast.node_of(decl, SyntaxKind::SumDef) {
+                    Some(sum) => Some(
+                        ast.nodes(sum)
+                            .filter(|&v| ast.kind(v) == Some(SyntaxKind::Variant))
+                            .count(),
+                    ),
+                    None => Some(1),
+                }
+            }
+            _ => None,
+        }
+    }
+
+    /// Reads the sub-patterns of constructor pattern `p` against `c`'s
+    /// fields (spec section 2, "Constructor patterns"), reporting the first
+    /// problem as one E0200. Returns each sub-pattern to type, with the
+    /// type of the field it names, or `Unknown`.
+    pub(super) fn sub_patterns(
+        &mut self,
+        p: u32,
+        name: &str,
+        fields: &[(String, Ty)],
+    ) -> Vec<(u32, Ty)> {
+        let list = self.ast.node_of(p, SyntaxKind::SubPatList);
+        let subs: Vec<u32> = list
+            .map(|l| self.ast.nodes(l).collect())
+            .unwrap_or_default();
+        let mut out = Vec::new();
+        let plural = |n: usize| if n == 1 { "field" } else { "fields" };
+        match (fields.len(), list) {
+            (0, None) => {}
+            (0, Some(l)) => {
+                out.extend(subs.iter().filter_map(|&s| untyped(&self.ast, s)));
+                self.error(
+                    "E0200",
+                    self.ast.span(l),
+                    format!("`{name}` has no fields: write `{name}` alone"),
+                );
+            }
+            (n, None) => self.error(
+                "E0200",
+                self.ast.span(p),
+                format!(
+                    "`{name}` has {n} {}: write `{name}(…)` with a pattern for each",
+                    plural(n)
+                ),
+            ),
+            (1, Some(l)) => self.one_field(l, name, &subs, fields, &mut out),
+            (_, Some(l)) => self.field_patterns(l, name, &subs, fields, &mut out),
+        }
+        out
+    }
+
+    fn one_field(
+        &mut self,
+        list: u32,
+        name: &str,
+        subs: &[u32],
+        fields: &[(String, Ty)],
+        out: &mut Vec<(u32, Ty)>,
+    ) {
+        let field_ty = fields
+            .first()
+            .map(|(_, t)| t.clone())
+            .unwrap_or(Ty::Unknown);
+        match subs {
+            [s] if self.ast.kind(*s) == Some(SyntaxKind::FieldPat) => {
+                let Some(inner) = self.ast.nodes(*s).next() else {
+                    return;
+                };
+                out.push((inner, field_ty));
+                let (outer, at) = (self.ast.span(*s), self.ast.span(inner));
+                let mut d = Diagnostic::error(
+                    "E0200",
+                    outer,
+                    format!(
+                        "`{name}` has one field, so it takes its sub-pattern positionally, without a label"
+                    ),
+                );
+                if let Some(edits) =
+                    self.deletion(Span::new(outer.start as usize, at.start as usize))
+                {
+                    d = d.with_fix("remove the label", Applicability::Safe, edits);
+                }
+                self.out.push(d);
+            }
+            [s] => out.push((*s, field_ty)),
+            _ => {
+                out.extend(subs.iter().filter_map(|&s| untyped(&self.ast, s)));
+                self.error(
+                    "E0200",
+                    self.ast.span(list),
+                    format!("`{name}` has one field: write one pattern, `{name}(p)`"),
+                );
+            }
+        }
+    }
+
+    /// Field patterns: each names a field of the constructor, once, in
+    /// declaration order; every field is named unless `..` ends the list,
+    /// and a `..` must skip something (decisions PM-7, PM-8).
+    fn field_patterns(
+        &mut self,
+        list: u32,
+        name: &str,
+        subs: &[u32],
+        fields: &[(String, Ty)],
+        out: &mut Vec<(u32, Ty)>,
+    ) {
+        let mut problem: Option<Diagnostic> = None;
+        let mut note = |d: Diagnostic| {
+            if problem.is_none() {
+                problem = Some(d);
+            }
+        };
+        let mut seen = vec![false; fields.len()];
+        let mut last: Option<usize> = None;
+        let mut rest: Option<(u32, Option<u32>)> = None;
+        let mut prev: Option<u32> = None;
+        for &s in subs {
+            let (label, target) = match self.ast.kind(s) {
+                Some(SyntaxKind::RestPat) => {
+                    rest = Some((s, prev));
+                    continue;
+                }
+                Some(SyntaxKind::FieldPat) => (
+                    self.ast.lower(s).map(|t| self.ast.text(t)),
+                    self.ast.nodes(s).next(),
+                ),
+                Some(SyntaxKind::BindPat) => (self.ast.lower(s).map(|t| self.ast.text(t)), Some(s)),
+                _ => {
+                    out.push((s, Ty::Unknown));
+                    note(Diagnostic::error(
+                        "E0200",
+                        self.ast.span(s),
+                        format!(
+                            "`{name}` has {} fields, so each sub-pattern is `field` or `field: pattern`",
+                            fields.len()
+                        ),
+                    ));
+                    prev = Some(s);
+                    continue;
+                }
+            };
+            prev = Some(s);
+            let index = label.and_then(|l| fields.iter().position(|(f, _)| f == l));
+            let ty = index
+                .and_then(|i| fields.get(i))
+                .map(|(_, t)| t.clone())
+                .unwrap_or(Ty::Unknown);
+            if let Some(t) = target {
+                out.push((t, ty));
+            }
+            let label = label.unwrap_or_default();
+            let span = self.ast.span(s);
+            match index {
+                None => note(Diagnostic::error(
+                    "E0200",
+                    span,
+                    format!("`{name}` has no field `{label}`"),
+                )),
+                Some(i) if seen.get(i).copied().unwrap_or(false) => note(Diagnostic::error(
+                    "E0200",
+                    span,
+                    format!("the field `{label}` is named twice in this pattern"),
+                )),
+                Some(i) => {
+                    if last.is_some_and(|l| l > i) {
+                        let order: Vec<String> =
+                            fields.iter().map(|(f, _)| format!("`{f}`")).collect();
+                        note(Diagnostic::error(
+                            "E0200",
+                            span,
+                            format!(
+                                "write the fields of `{name}` in declaration order: {}",
+                                order.join(", ")
+                            ),
+                        ));
+                    }
+                    if let Some(x) = seen.get_mut(i) {
+                        *x = true;
+                    }
+                    last = Some(last.map_or(i, |l| l.max(i)));
+                }
+            }
+        }
+        let missing: Vec<String> = fields
+            .iter()
+            .zip(&seen)
+            .filter(|(_, s)| !**s)
+            .map(|((f, _), _)| format!("`{f}`"))
+            .collect();
+        match rest {
+            None if !missing.is_empty() => note(Diagnostic::error(
+                "E0200",
+                self.ast.span(list),
+                format!(
+                    "this pattern does not name {}; name each field, or end the list with `..`",
+                    missing.join(", ")
+                ),
+            )),
+            Some((r, Some(before))) if missing.is_empty() => {
+                // A trailing comma after the `..` goes with it.
+                let mut end = self.ast.span(r).end as usize;
+                if let Some(rest) = self.ast.src.get(end..)
+                    && let Some(after) = rest.strip_prefix(',')
+                    && after.trim_start().starts_with(')')
+                {
+                    end += 1;
+                }
+                let span = Span::new(self.ast.span(before).end as usize, end);
+                let mut d = Diagnostic::error(
+                    "E0200",
+                    self.ast.span(r),
+                    format!("this pattern names every field of `{name}`, so `..` skips nothing"),
+                );
+                if let Some(edits) = self.deletion(span) {
+                    d = d.with_fix("remove the `..`", Applicability::Safe, edits);
+                }
+                note(d);
+            }
+            _ => {}
+        }
+        if let Some(d) = problem {
+            self.out.push(d);
+        }
+    }
+
+    /// Whether pattern `p` can fail to match. Walks the pattern breadth
+    /// first, so the node returned is the outermost that can fail.
+    pub(super) fn refutable(&self, p: u32) -> Refut {
+        let mut work = VecDeque::from([p]);
+        let mut unknown = false;
+        while let Some(q) = work.pop_front() {
+            match self.ast.kind(q) {
+                Some(SyntaxKind::WildcardPat | SyntaxKind::BindPat | SyntaxKind::UnitPat) => {}
+                Some(SyntaxKind::TuplePat) => work.extend(self.ast.nodes(q)),
+                Some(SyntaxKind::LiteralPat | SyntaxKind::RangePat | SyntaxKind::IsPat) => {
+                    return Refut::Yes(q);
+                }
+                Some(SyntaxKind::CtorPat) => {
+                    let count = self
+                        .pattern_ctor(q)
+                        .and_then(|(_, c)| self.ctor_count(&c.owner));
+                    match count {
+                        Some(1) => {
+                            let list = self.ast.node_of(q, SyntaxKind::SubPatList);
+                            for s in list.into_iter().flat_map(|l| self.ast.nodes(l)) {
+                                match self.ast.kind(s) {
+                                    Some(SyntaxKind::FieldPat) => {
+                                        work.extend(self.ast.nodes(s).next());
+                                    }
+                                    Some(SyntaxKind::RestPat) => {}
+                                    _ => work.push_back(s),
+                                }
+                            }
+                        }
+                        Some(_) => return Refut::Yes(q),
+                        None => unknown = true,
+                    }
+                }
+                _ => unknown = true,
+            }
+        }
+        if unknown { Refut::Unknown } else { Refut::No }
+    }
+
+    /// The one positional sub-pattern of `Some(p)` or `Ok(p)`.
+    fn only_sub(&self, p: u32) -> Option<u32> {
+        let list = self.ast.node_of(p, SyntaxKind::SubPatList)?;
+        let mut subs = self.ast.nodes(list);
+        let s = subs.next()?;
+        let positional = !matches!(
+            self.ast.kind(s),
+            Some(SyntaxKind::FieldPat | SyntaxKind::RestPat)
+        );
+        (positional && subs.next().is_none()).then_some(s)
+    }
+
+    /// The source text of `n` on one line, for a message.
+    fn source(&self, n: u32) -> String {
+        let text = self
+            .ast
+            .src
+            .get(self.ast.span(n).range())
+            .unwrap_or_default();
+        text.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    /// One edit deleting `span`, unless it holds a comment: a safe fix
+    /// must not lose the author's text.
+    fn deletion(&self, span: Span) -> Option<Vec<Edit>> {
+        let text = self.ast.src.get(span.range())?;
+        (!text.contains("//")).then(|| {
+            vec![Edit {
+                span,
+                replace: String::new(),
+            }]
+        })
+    }
+
+    /// E0109 on `let pat = value` when `pat` can fail. `annotated` is
+    /// whether the `let` writes `: Type`. The `guard let` fix is offered
+    /// only for an unannotated `let Some(p)` with `p` irrefutable (PM-2).
+    pub(super) fn refutable_let(
+        &mut self,
+        stmt: u32,
+        pat: u32,
+        value: Option<u32>,
+        annotated: bool,
+    ) {
+        let Refut::Yes(at) = self.refutable(pat) else {
+            return;
+        };
+        let what = self.source(at);
+        let head = (self.ast.kind(pat) == Some(SyntaxKind::CtorPat)
+            && self.ast.qualifier(pat).is_none())
+        .then(|| self.ast.upper(pat).map(|t| self.ast.text(t)))
+        .flatten();
+        // `guard let` takes only `Some(p)` and `Ok(p)` (E0111).
+        let how = if matches!(head, Some("Some" | "Ok")) {
+            "take the value apart with `match`, or with `guard let … else`"
+        } else {
+            "take the value apart with `match`"
+        };
+        let mut d = Diagnostic::error(
+            "E0109",
+            self.ast.span(pat),
+            format!(
+                "this `let` pattern can fail to match (`{what}` does not cover every value); {how}"
+            ),
+        );
+        let some = head == Some("Some");
+        let inner_ok = self
+            .only_sub(pat)
+            .is_some_and(|s| self.refutable(s) == Refut::No);
+        if some
+            && inner_ok
+            && !annotated
+            && let Some(v) = value
+        {
+            let start = self.ast.span(stmt).start as usize;
+            let end = self.ast.span(v).end as usize;
+            let line = self
+                .ast
+                .src
+                .get(..start)
+                .and_then(|s| s.rfind('\n'))
+                .map_or(0, |i| i + 1);
+            let indent = self
+                .ast
+                .src
+                .get(line..start)
+                .unwrap_or_default()
+                .chars()
+                .take_while(|c| *c == ' ')
+                .count();
+            let pad = " ".repeat(indent);
+            d = d.with_fix(
+                "rewrite as `guard let … else { todo }`",
+                Applicability::Review,
+                vec![
+                    Edit {
+                        span: Span::new(start, start),
+                        replace: "guard ".to_string(),
+                    },
+                    Edit {
+                        span: Span::new(end, end),
+                        replace: format!(" else {{\n{pad}  todo\n{pad}}}"),
+                    },
+                ],
+            );
+        }
+        self.out.push(d);
+    }
+
+    /// E0111 when the pattern inside a guard's `Some(…)` or `Ok(…)` can fail.
+    pub(super) fn refutable_guard(&mut self, head: u32) {
+        let Some(inner) = self.only_sub(head) else {
+            return;
+        };
+        if let Refut::Yes(at) = self.refutable(inner) {
+            let what = self.source(at);
+            let Some(wrapper) = self.ast.upper(head).map(|t| self.ast.text(t)) else {
+                return;
+            };
+            self.error(
+                "E0111",
+                self.ast.span(inner),
+                format!(
+                    "the pattern inside `{wrapper}(…)` must match every value, but `{what}` can fail; use `match`"
+                ),
+            );
+        }
+    }
+}
+
+/// Sub-pattern `s` typed `Unknown`: a field pattern's inner pattern, or
+/// `s` itself; nothing for `..`.
+pub(super) fn untyped(ast: &Ast<'_>, s: u32) -> Option<(u32, Ty)> {
+    match ast.kind(s) {
+        Some(SyntaxKind::FieldPat) => ast.nodes(s).next().map(|i| (i, Ty::Unknown)),
+        Some(SyntaxKind::RestPat) => None,
+        _ => Some((s, Ty::Unknown)),
+    }
+}

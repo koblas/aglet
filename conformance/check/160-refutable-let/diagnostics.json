@@ -1,0 +1,407 @@
+[
+  {
+    "code": "E0109",
+    "docs": "agl explain E0109",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "guard ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 8
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 8
+              }
+            }
+          },
+          {
+            "replace": " else {\n    todo\n  }",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 8
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 8
+              }
+            }
+          }
+        ],
+        "title": "rewrite as `guard let … else { todo }`"
+      }
+    ],
+    "message": "this `let` pattern can fail to match (`Some(x)` does not cover every value); take the value apart with `match`, or with `guard let … else`",
+    "related": [],
+    "rule": "refutable-let",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0109",
+    "docs": "agl explain E0109",
+    "fixes": [],
+    "message": "this `let` pattern can fail to match (`Ok(x)` does not cover every value); take the value apart with `match`, or with `guard let … else`",
+    "related": [],
+    "rule": "refutable-let",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0109",
+    "docs": "agl explain E0109",
+    "fixes": [],
+    "message": "this `let` pattern can fail to match (`Some(x)` does not cover every value); take the value apart with `match`, or with `guard let … else`",
+    "related": [],
+    "rule": "refutable-let",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0109",
+    "docs": "agl explain E0109",
+    "fixes": [],
+    "message": "this `let` pattern can fail to match (`Less` does not cover every value); take the value apart with `match`",
+    "related": [],
+    "rule": "refutable-let",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "E0109",
+    "docs": "agl explain E0109",
+    "fixes": [],
+    "message": "this `let` pattern can fail to match (`1` does not cover every value); take the value apart with `match`",
+    "related": [],
+    "rule": "refutable-let",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0109",
+    "docs": "agl explain E0109",
+    "fixes": [],
+    "message": "this `let` pattern can fail to match (`1..=9` does not cover every value); take the value apart with `match`",
+    "related": [],
+    "rule": "refutable-let",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "E0109",
+    "docs": "agl explain E0109",
+    "fixes": [],
+    "message": "this `let` pattern can fail to match (`\"a\"` does not cover every value); take the value apart with `match`",
+    "related": [],
+    "rule": "refutable-let",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "E0109",
+    "docs": "agl explain E0109",
+    "fixes": [],
+    "message": "this `let` pattern can fail to match (`e is Missing` does not cover every value); take the value apart with `match`",
+    "related": [],
+    "rule": "refutable-let",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "E0109",
+    "docs": "agl explain E0109",
+    "fixes": [],
+    "message": "this `let` pattern can fail to match (`Some(a)` does not cover every value); take the value apart with `match`",
+    "related": [],
+    "rule": "refutable-let",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 48
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 48
+      }
+    }
+  },
+  {
+    "code": "E0109",
+    "docs": "agl explain E0109",
+    "fixes": [],
+    "message": "this `let` pattern can fail to match (`Some(Some(a))` does not cover every value); take the value apart with `match`, or with `guard let … else`",
+    "related": [],
+    "rule": "refutable-let",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 53
+      }
+    }
+  },
+  {
+    "code": "E0109",
+    "docs": "agl explain E0109",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "guard ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 58
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 58
+              }
+            }
+          },
+          {
+            "replace": " else {\n    todo\n  }",
+            "span": {
+              "end": {
+                "col": 27,
+                "line": 58
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 27,
+                "line": 58
+              }
+            }
+          }
+        ],
+        "title": "rewrite as `guard let … else { todo }`"
+      }
+    ],
+    "message": "this `let` pattern can fail to match (`Some(x)` does not cover every value); take the value apart with `match`, or with `guard let … else`",
+    "related": [],
+    "rule": "refutable-let",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 58
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 58
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "the pattern `Some` matches `Option<_>`, but the value has type `Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 63
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 63
+      }
+    }
+  },
+  {
+    "code": "E0109",
+    "docs": "agl explain E0109",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "guard ",
+            "span": {
+              "end": {
+                "col": 5,
+                "line": 69
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 69
+              }
+            }
+          },
+          {
+            "replace": " else {\n      todo\n    }",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 69
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 20,
+                "line": 69
+              }
+            }
+          }
+        ],
+        "title": "rewrite as `guard let … else { todo }`"
+      }
+    ],
+    "message": "this `let` pattern can fail to match (`Some(x)` does not cover every value); take the value apart with `match`, or with `guard let … else`",
+    "related": [],
+    "rule": "refutable-let",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 69
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 69
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `Nope`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 76
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 76
+      }
+    }
+  },
+  {
+    "code": "E0201",
+    "docs": "agl explain E0201",
+    "fixes": [],
+    "message": "this literal is out of range for `Int8`, which holds -128 to 127",
+    "related": [],
+    "rule": "literal-out-of-range",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 81
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 81
+      }
+    }
+  }
+]

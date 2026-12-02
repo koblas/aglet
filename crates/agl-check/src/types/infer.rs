@@ -23,6 +23,8 @@ use agl_syntax::{
 };
 use std::collections::HashMap;
 
+mod pattern;
+
 /// What a node's parent expects of it.
 #[derive(Clone, Debug)]
 enum Expect {
@@ -472,7 +474,13 @@ impl Walk<'_, '_> {
                 SyntaxKind::GuardElse => {
                     let v = p_kid0.unwrap_or(Ty::Unknown);
                     if let Some(p) = p_pattern {
+                        // Any diagnostic from binding the pattern (shape,
+                        // arity) is its root cause: no E0111 after it.
+                        let before = self.out.len();
                         self.bind_pattern(p, v.clone());
+                        if self.out.len() == before {
+                            self.refutable_guard(p);
+                        }
                     }
                     let err = match self.tab.shallow(&self.tab.resolve(&v)) {
                         Ty::Named(Def::Prelude("Result"), args) => {
@@ -1875,7 +1883,13 @@ impl Walk<'_, '_> {
             }
             _ => {
                 if let Some(p) = f.pattern {
+                    let before = self.out.len();
                     self.bind_pattern(p, settled);
+                    // Any diagnostic from binding the pattern (shape,
+                    // arity) is its root cause: no E0109 after it.
+                    if f.kind == Some(SyntaxKind::LetStmt) && self.out.len() == before {
+                        self.refutable_let(f.node, p, value_node, f.ann.is_some());
+                    }
                 }
             }
         }
@@ -1979,46 +1993,15 @@ impl Walk<'_, '_> {
     }
 
     fn ctor_pattern(&mut self, p: u32, ty: Ty, work: &mut Vec<(u32, Ty)>) {
-        let subs: Vec<u32> = self
-            .ast
-            .node_of(p, SyntaxKind::SubPatList)
-            .map(|l| self.ast.nodes(l).collect())
-            .unwrap_or_default();
         let unknown = |work: &mut Vec<(u32, Ty)>, ast: &Ast<'_>| {
-            for s in &subs {
-                let target = if ast.kind(*s) == Some(SyntaxKind::FieldPat) {
-                    ast.nodes(*s).next()
-                } else {
-                    Some(*s)
-                };
-                if let Some(t) = target {
-                    work.push((t, Ty::Unknown));
-                }
-            }
+            let subs = ast.node_of(p, SyntaxKind::SubPatList);
+            work.extend(
+                subs.into_iter()
+                    .flat_map(|l| ast.nodes(l))
+                    .filter_map(|s| pattern::untyped(ast, s)),
+            );
         };
-        let Some(t) = self.ast.upper(p) else {
-            unknown(work, &self.ast);
-            return;
-        };
-        let name = self.ast.text(t).to_string();
-        let ctor = match self.ast.qualifier(p) {
-            Some(q) => match self.env.import(self.unit, self.ast.text(q)) {
-                Some(Target::Module(m)) => self
-                    .env
-                    .table(m)
-                    .and_then(|tb| tb.ctors.get(&name))
-                    .filter(|c| m == self.module || c.public)
-                    .and_then(|_| self.env.pkg_ctor(m, &name)),
-                _ => None,
-            },
-            None => self
-                .env
-                .table(self.module)
-                .filter(|tb| tb.ctors.contains_key(&name))
-                .and_then(|_| self.env.pkg_ctor(self.module, &name))
-                .or_else(|| prelude_ctor(&name)),
-        };
-        let Some(c) = ctor else {
+        let Some((name, c)) = self.pattern_ctor(p) else {
             unknown(work, &self.ast);
             return;
         };
@@ -2044,35 +2027,8 @@ impl Walk<'_, '_> {
             .iter()
             .map(|(l, t)| (l.clone(), self.tab.resolve(&subst(t, &map, 0))))
             .collect();
-        let mut index = 0;
-        for s in subs {
-            match self.ast.kind(s) {
-                Some(SyntaxKind::RestPat) => {}
-                Some(SyntaxKind::FieldPat) => {
-                    let label = self
-                        .ast
-                        .lower(s)
-                        .map(|t| self.ast.text(t))
-                        .unwrap_or_default();
-                    let ft = fields
-                        .iter()
-                        .find(|(l, _)| l == label)
-                        .map(|(_, t)| t.clone())
-                        .unwrap_or(Ty::Unknown);
-                    if let Some(inner) = self.ast.nodes(s).next() {
-                        work.push((inner, ft));
-                    }
-                }
-                _ => {
-                    let ft = fields
-                        .get(index)
-                        .map(|(_, t)| t.clone())
-                        .unwrap_or(Ty::Unknown);
-                    work.push((s, ft));
-                    index += 1;
-                }
-            }
-        }
+        let subs = self.sub_patterns(p, &name, &fields);
+        work.extend(subs);
     }
 
     fn literal_pattern(&mut self, p: u32, ty: &Ty) {
