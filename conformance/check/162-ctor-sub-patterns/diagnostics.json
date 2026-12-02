@@ -1,0 +1,325 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 12
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 12
+              }
+            }
+          }
+        ],
+        "title": "remove the label"
+      }
+    ],
+    "message": "`Some` has one field, so it takes its sub-pattern positionally, without a label",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 19
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 19
+              }
+            }
+          }
+        ],
+        "title": "remove the label"
+      }
+    ],
+    "message": "`OutOfStock` has one field, so it takes its sub-pattern positionally, without a label",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`Some` has one field: write one pattern, `Some(p)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`Some` has one field: write one pattern, `Some(p)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`Some` has 1 field: write `Some(…)` with a pattern for each",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`None` has no fields: write `None` alone",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 48
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 48
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`Priced` has no field `t`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 54
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 54
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`Priced` has 2 fields, so each sub-pattern is `field` or `field: pattern`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 61
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 61
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this pattern does not name `expires`; name each field, or end the list with `..`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 68
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 68
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "write the fields of `Priced` in declaration order: `total`, `expires`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 75
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 75
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "the field `total` is named twice in this pattern",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 82
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 82
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 30,
+                "line": 89
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 26,
+                "line": 89
+              }
+            }
+          }
+        ],
+        "title": "remove the `..`"
+      }
+    ],
+    "message": "this pattern names every field of `Priced`, so `..` skips nothing",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 89
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 89
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this pattern does not name `currency`; name each field, or end the list with `..`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 95
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 95
+      }
+    }
+  }
+]

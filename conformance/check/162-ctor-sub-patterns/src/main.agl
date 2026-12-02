@@ -79,7 +79,7 @@ fn order(q: Quote) -> Int {
 
 fn twice(q: Quote) -> Int {
   match q {
-    Priced(total, total: t, ..) => t.cents,
+    Priced(total, total: t, ..) => t.cents + total.cents,
     _ => 0,
   }
 }

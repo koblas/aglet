@@ -1,8 +1,6 @@
 module app
 
-type Currency =
-  | Usd
-  | Eur
+type Currency = | Usd | Eur
 
 type Money = { cents: Int, currency: Currency }
 
@@ -12,8 +10,7 @@ type Quote =
   | Priced(total: Money, expires: Int)
   | OutOfStock(sku: String)
 
-type Done =
-  | Done
+type Done = | Done
 
 type Missing = { key: String }
 
