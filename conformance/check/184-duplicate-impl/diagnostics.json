@@ -173,5 +173,25 @@
         "line": 73
       }
     }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`T` does not appear in the type this `impl` is for, so it would implement `Wrap` once for every `T`: a type implements an interface at most once",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 86
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 86
+      }
+    }
   }
 ]

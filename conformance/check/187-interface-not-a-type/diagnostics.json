@@ -1,0 +1,102 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`Money` is a type, not an interface: `impl I for T` names an interface first; for methods of the type's own, write `impl Money { … }`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`Int` is a type, not an interface: `impl I for T` names an interface first; for methods of the type's own, write `impl Int { … }`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`Named` is an interface, not a type: no value has an interface's type; take a type parameter bounded by it, as `T: Named`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`Show` is an interface, not a type: no value has an interface's type; take a type parameter bounded by it, as `T: Show`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`Ord` is an interface, not a type: no value has an interface's type; take a type parameter bounded by it, as `T: Ord`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 25
+      }
+    }
+  }
+]

@@ -12,9 +12,11 @@
 use super::env::{Env, IfaceMember, ImplEntry, Sig, impls_overlap};
 use super::ty::{Def, Mode, ParamId, Ty, subst, write_ty};
 use agl_syntax::diag::Related;
-use agl_syntax::{Diagnostic, Span, SyntaxKind};
+use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind};
+use std::collections::HashSet;
 
 pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
+    inherent(env, unit, out);
     let misplaced: Vec<bool> = env.impls.iter().map(|e| is_misplaced(e)).collect();
     for (i, e) in env.impls.iter().enumerate() {
         if e.unit != unit {
@@ -22,9 +24,15 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
         }
         let Some(iface) = &e.iface else { continue };
         let c = Check { env, unit, e, iface };
+        // `Data` is the compiler's: placement and members are moot.
+        if *iface == Def::Prelude("Data") {
+            c.data(out);
+            continue;
+        }
         if misplaced[i] {
             c.misplaced(out);
         } else {
+            c.unconstrained(out);
             let first = env
                 .impls
                 .iter()
@@ -36,6 +44,68 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
             }
         }
         c.conformance(out);
+    }
+}
+
+/// The functions of every `impl I for T` whose signature differs from
+/// `I`'s, for [`Env::mismatched`].
+pub(crate) fn mismatched(env: &Env<'_>) -> HashSet<(usize, u32)> {
+    let mut out = HashSet::new();
+    for e in &env.impls {
+        let Some(iface) = &e.iface else { continue };
+        let c = Check {
+            env,
+            unit: e.unit,
+            e,
+            iface,
+        };
+        if !c.arity_ok() {
+            continue;
+        }
+        for it in e.methods.values() {
+            if let IfaceMember::Fn(sig) = env.iface_member(iface, c.name_of(it.node).as_str())
+                && c.differs(it.node, &sig).is_some()
+            {
+                out.insert((e.unit, it.node));
+            }
+        }
+    }
+    out
+}
+
+/// E0231 for an inherent `impl T` outside the module that defines `T`
+/// (spec section 5).
+fn inherent(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
+    let Some(ast) = env.ast(unit) else { return };
+    let Some(root) = ast.tree().root() else { return };
+    let module = env.module_of(unit);
+    for imp in ast.nodes(root) {
+        if ast.kind(imp) != Some(SyntaxKind::ImplDecl) || ast.has_keyword(imp, Keyword::For) {
+            continue;
+        }
+        let sc = env.impl_scope(unit, imp);
+        let at = match &sc.self_ty {
+            None | Some(Ty::Unknown) => continue,
+            Some(Ty::Named(Def::Pkg { module: m, .. }, _)) if Some(*m) == module => continue,
+            Some(Ty::Named(d, _)) => env.def_name(unit, d),
+            Some(t) => {
+                let mut s = String::new();
+                write_ty(&mut s, t, &|_| None, &|d| env.def_name(unit, d), 0);
+                s
+            }
+        };
+        let span = ast
+            .nodes(imp)
+            .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+            .last()
+            .map_or_else(|| ast.span(imp), |c| ast.span(c));
+        out.push(Diagnostic::error(
+            "E0231",
+            span,
+            format!(
+                "an inherent `impl {at}` must be in the module that defines `{at}`, and this module does not: declare a type of your own, or an interface"
+            ),
+        ));
     }
 }
 
@@ -155,14 +225,7 @@ impl Check<'_, '_> {
             return;
         };
         let iname = self.iname();
-        if *self.iface == Def::Prelude("Data") {
-            out.push(Diagnostic::error(
-                "E0230",
-                self.header(),
-                "`Data` is implemented by the compiler for every type whose values hold no function, handle or resource; it cannot be implemented by hand: remove this `impl`".to_string(),
-            ));
-            return;
-        }
+        let arity_ok = self.arity_ok();
         let Some(declared) = self.declared() else {
             return;
         };
@@ -198,6 +261,12 @@ impl Check<'_, '_> {
             }
             match self.env.iface_member(self.iface, name) {
                 IfaceMember::Fn(sig) if kind == Some(SyntaxKind::FnDecl) => {
+                    self.requires(f, name, out);
+                    // A wrong argument count is reported where the header's
+                    // type arguments are checked (design 018).
+                    if !arity_ok {
+                        continue;
+                    }
                     if let Some(why) = self.differs(f, &sig) {
                         let mut d = Diagnostic::error(
                             "E0230",
@@ -223,6 +292,84 @@ impl Check<'_, '_> {
                     ),
                 )),
             }
+        }
+    }
+
+    fn data(&self, out: &mut Vec<Diagnostic>) {
+        out.push(Diagnostic::error(
+            "E0230",
+            self.header(),
+            "`Data` is implemented by the compiler for every type whose values hold no function, handle or resource; it cannot be implemented by hand: remove this `impl`".to_string(),
+        ));
+    }
+
+    /// The name of `FnDecl` `f`.
+    fn name_of(&self, f: u32) -> String {
+        self.env
+            .ast(self.unit)
+            .and_then(|ast| ast.lower(f).map(|t| ast.text(t).to_string()))
+            .unwrap_or_default()
+    }
+
+    /// Whether the header gives the interface as many type arguments as
+    /// it declares parameters.
+    fn arity_ok(&self) -> bool {
+        let declared = match self.iface {
+            Def::Pkg { module, name } => self
+                .env
+                .table(*module)
+                .and_then(|tb| tb.types.get(&**name))
+                .and_then(|it| self.env.ast(it.unit).map(|a| Env::tparam_names(&a, it.node).len())),
+            _ => Some(0),
+        };
+        declared.is_none_or(|n| n == self.e.iface_args.len())
+    }
+
+    /// E0230 on a `requires` clause of an impl function: the interface's
+    /// signature takes no clause, so a caller through it could not see the
+    /// precondition (decision IM-10).
+    fn requires(&self, f: u32, name: &str, out: &mut Vec<Diagnostic>) {
+        let Some(ast) = self.env.ast(self.unit) else {
+            return;
+        };
+        for c in ast.nodes(f) {
+            if ast.kind(c) == Some(SyntaxKind::Clause) && ast.has_keyword(c, Keyword::Requires) {
+                let iname = self.iname();
+                out.push(Diagnostic::error(
+                    "E0230",
+                    ast.span(c),
+                    format!(
+                        "`{name}` adds a `requires` clause that `{iname}.{name}` does not have, and a caller through `{iname}` cannot see it: check the condition in the body"
+                    ),
+                ));
+            }
+        }
+    }
+
+    /// E0231 on a type parameter of the `impl` that its target does not
+    /// use: the `impl` would implement the interface once per argument
+    /// (decision IM-12).
+    fn unconstrained(&self, out: &mut Vec<Diagnostic>) {
+        let Some(ast) = self.env.ast(self.unit) else {
+            return;
+        };
+        let Some(tp) = ast.node_of(self.e.node, SyntaxKind::TypeParams) else {
+            return;
+        };
+        for (index, p) in ast.nodes(tp).enumerate() {
+            let Some(t) = ast.upper(p) else { continue };
+            if mentions(&self.e.target, self.e.node, index, 0) {
+                continue;
+            }
+            let name = ast.text(t);
+            out.push(Diagnostic::error(
+                "E0231",
+                ast.token_span(t),
+                format!(
+                    "`{name}` does not appear in the type this `impl` is for, so it would implement `{}` once for every `{name}`: a type implements an interface at most once",
+                    self.iname()
+                ),
+            ));
         }
     }
 
@@ -345,6 +492,24 @@ impl Check<'_, '_> {
 
 fn marker(m: Mode) -> &'static str {
     m.marker()
+}
+
+/// Whether `t` mentions parameter `index` of `impl` node `owner`.
+fn mentions(t: &Ty, owner: u32, index: usize, depth: usize) -> bool {
+    if depth > super::ty::MAX_DEPTH {
+        return true;
+    }
+    match t {
+        Ty::Param(p) => p.owner == owner && p.index == index,
+        Ty::Named(_, a) | Ty::Tuple(a) | Ty::Union(a) => {
+            a.iter().any(|x| mentions(x, owner, index, depth + 1))
+        }
+        Ty::Fn(ps, r) => {
+            ps.iter().any(|(_, x)| mentions(x, owner, index, depth + 1))
+                || mentions(r, owner, index, depth + 1)
+        }
+        _ => false,
+    }
 }
 
 /// Whether `t` holds an `Unknown`: a part that did not resolve, which has

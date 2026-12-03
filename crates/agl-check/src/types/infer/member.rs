@@ -198,6 +198,10 @@ impl Walk<'_, '_> {
     /// The type of a method `it` reached through a value: its instance
     /// when it takes `self`, E0199 for an associated function.
     fn receiver_call(&mut self, n: u32, bt: &Ty, member: &str, it: &Item, span: Span) -> Ty {
+        // An impl function that does not match its interface has its E0230.
+        if self.env.mismatched.contains(&(it.unit, it.node)) {
+            return Ty::Unknown;
+        }
         let sig = self.env.item_sig(it);
         if it.kind == ItemKind::Fn && sig.receiver.is_some() {
             if matches!(sig.receiver, Some((Mode::Mut, _))) {
@@ -368,6 +372,9 @@ impl Walk<'_, '_> {
         };
         if it.kind == ItemKind::Const {
             return self.env.const_type(&it);
+        }
+        if self.env.mismatched.contains(&(it.unit, it.node)) {
+            return Ty::Unknown;
         }
         let sig = self.env.item_sig(&it);
         if sig.receiver.is_none() {
@@ -1004,7 +1011,7 @@ impl Walk<'_, '_> {
             .impl_for(r, iface)
             .and_then(|e| e.methods.get(member).copied());
         // An impl that lacks the method is E0230's (slice 009).
-        let Some(it) = item else {
+        let Some(it) = item.filter(|it| !self.env.mismatched.contains(&(it.unit, it.node))) else {
             return Ty::Unknown;
         };
         let sig = self.env.item_sig(&it);

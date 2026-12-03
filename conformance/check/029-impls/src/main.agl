@@ -135,3 +135,34 @@ fn uses(b: Box, c: Counter, s: shapes.Square, t: Tree) -> Int {
   let shown = f"{b.show()} {s.show()} {1.describe()}"
   first([t.size], 0) + n + r + shown.len() + c.n + s.side + b.area()
 }
+
+// One interface for two instantiations of one type: they do not overlap
+// (decision IM-9).
+type Slot<T> = { item: T }
+
+impl Show for Slot<Int> {
+  fn show(self) -> String { "int slot" }
+}
+
+impl Show for Slot<String> {
+  fn show(self) -> String {
+    self.item
+  }
+}
+
+// `ensures` and `noalloc` add guarantees a caller does not rely on
+// (decision IM-10).
+interface Measure {
+  fn measure(self) -> Int
+}
+
+impl Measure for Tree {
+  fn measure(self) -> Int
+    ensures result >= 0
+    noalloc
+  { 0 }
+}
+
+fn slots(a: Slot<Int>, b: Slot<String>, t: Tree) -> Int {
+  a.show().len() + b.show().len() + t.measure()
+}

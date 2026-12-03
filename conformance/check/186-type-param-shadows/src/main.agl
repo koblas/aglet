@@ -21,3 +21,8 @@ impl<T> Holder<T> {
 fn uses(m: Money, b: Box<String>, h: Holder<Int>) -> Int {
   wrap(m).cents + order(1) + b.item.len() + h.swap(2)
 }
+
+// A sibling of the same name.
+fn pair<T, T>(x: T) -> T { x }
+
+type Two<U, U> = { item: U }

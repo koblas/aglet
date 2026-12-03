@@ -26,6 +26,10 @@ pub(crate) struct Env<'a> {
     pub(crate) deps: &'a crate::deprecate::Deprecations,
     /// Every `impl I for T` of the package, built by [`Env::index_impls`].
     pub(crate) impls: Vec<ImplEntry<'a>>,
+    /// The functions of `impl I for T` whose signatures differ from `I`'s
+    /// (E0230), by unit and `FnDecl`: calls to them are not typed, so the
+    /// E0230 is their one diagnostic.
+    pub(crate) mismatched: std::collections::HashSet<(usize, u32)>,
 }
 
 /// What an `impl I for T` applies to.
@@ -41,6 +45,9 @@ pub(crate) enum ImplKey {
     Unit,
     /// A parameter of the `impl` itself: every type.
     Blanket,
+    /// A function type or a union: checked for conformance and placement,
+    /// never found by member lookup.
+    Other,
 }
 
 /// One `impl I for T`, ready for member lookup.
@@ -138,6 +145,7 @@ impl<'a> Env<'a> {
             }
         }
         self.impls = out;
+        self.mismatched = super::impls::mismatched(self);
     }
 
     fn impl_entry(&self, module: usize, imp: &'a crate::items::ImplFor) -> Option<ImplEntry<'a>> {
@@ -150,13 +158,15 @@ impl<'a> Env<'a> {
             Ty::Tuple(ts) => ImplKey::Tuple(ts.len()),
             Ty::Unit => ImplKey::Unit,
             Ty::Param(p) if p.owner == imp.node => ImplKey::Blanket,
+            Ty::Fn(..) | Ty::Union(_) => ImplKey::Other,
             _ => return None,
         };
         let iface_node = ast
             .nodes(imp.node)
             .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))?;
-        let (iface, iface_args) = match self.lower(&sc, iface_node) {
-            Ty::Named(d, args) => (Some(d), args),
+        // A name that is not an interface has its E0199 (decision IM-8).
+        let (iface, iface_args) = match self.lower_iface(&sc, iface_node) {
+            Ty::Named(d, args) if self.is_iface(&d) => (Some(d), args),
             _ => (None, Vec::new()),
         };
         let mut names = match &iface {
@@ -184,6 +194,18 @@ impl<'a> Env<'a> {
             methods: &imp.methods,
             names,
         })
+    }
+
+    /// Whether `d` names an interface.
+    pub(crate) fn is_iface(&self, d: &Def) -> bool {
+        match d {
+            Def::Prelude(n) => PRELUDE_IFACE_METHODS.iter().any(|(i, _)| i == n),
+            Def::Pkg { module, name } => self
+                .table(*module)
+                .and_then(|tb| tb.types.get(&**name))
+                .is_some_and(|it| it.kind == crate::items::ItemKind::Interface),
+            Def::Std(..) => false,
+        }
     }
 
     /// The method names a package interface declares.
@@ -285,9 +307,31 @@ impl<'a> Env<'a> {
 
     // ---- type syntax ----
 
-    /// Lowers the type node `n` of `sc.unit`.
+    /// Lowers the type node `n` of `sc.unit`. An interface named as a type
+    /// is `Unknown`: it has its E0199 (decision IM-8).
     pub(crate) fn lower(&self, sc: &Scope, n: u32) -> Ty {
         self.lower_at(sc, n, 0)
+    }
+
+    /// Lowers the interface slot `n` of an `impl` header, where an
+    /// interface is what belongs.
+    pub(crate) fn lower_iface(&self, sc: &Scope, n: u32) -> Ty {
+        let Some(ast) = self.ast(sc.unit) else {
+            return Ty::Unknown;
+        };
+        if ast.kind(n) != Some(SyntaxKind::PathType) {
+            return self.lower(sc, n);
+        }
+        let args = ast
+            .node_of(n, SyntaxKind::TypeArgs)
+            .map(|a| {
+                ast.nodes(a)
+                    .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+                    .map(|c| self.lower_at(sc, c, 1))
+                    .collect()
+            })
+            .unwrap_or_default();
+        self.path_type(sc, &ast, n, args)
     }
 
     fn lower_at(&self, sc: &Scope, n: u32, depth: usize) -> Ty {
@@ -340,7 +384,10 @@ impl<'a> Env<'a> {
                     .node_of(n, SyntaxKind::TypeArgs)
                     .map(&kids)
                     .unwrap_or_default();
-                self.path_type(sc, &ast, n, args)
+                match self.path_type(sc, &ast, n, args) {
+                    Ty::Named(d, _) if self.is_iface(&d) => Ty::Unknown,
+                    t => t,
+                }
             }
             _ => Ty::Unknown,
         }

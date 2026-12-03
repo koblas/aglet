@@ -75,3 +75,14 @@ impl Build for Pair {
     Pair(left: 1, right: 1)
   }
 }
+
+// A parameter the target does not use (decision IM-12).
+interface Wrap<T> {
+  fn wrap(self) -> T
+}
+
+type Coin = { size: Int }
+
+impl<T> Wrap<T> for Coin {
+  fn wrap(self) -> T { todo }
+}

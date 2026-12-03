@@ -112,3 +112,60 @@ impl Step for Cup {
 
 // Nobody implements `Data` by hand.
 impl Data for Cup {}
+
+// A `requires` clause a caller through the interface cannot see.
+type Gauge = { level: Int }
+
+interface Read {
+  fn read(self) -> Int
+}
+
+impl Read for Gauge {
+  fn read(self) -> Int
+    requires self.level > 0
+  {
+    self.level
+  }
+}
+
+// An operator method cannot take a capability: its signature is the
+// interface's.
+impl Add for Gauge {
+  fn add(self, other: Gauge, io: Io) -> Gauge { self }
+}
+
+// A narrower error set is still a different result (decision IM-11).
+type Low = | Low
+
+type High = | High
+
+interface Check {
+  fn check(self) -> Result<Int, Low | High>
+}
+
+impl Check for Gauge {
+  fn check(self) -> Result<Int, Low> {
+    Ok(self.level)
+  }
+}
+
+// A function type as the target, and a call to a mismatched member: the
+// E0230 is its one diagnostic.
+interface Run {
+  fn run(self) -> Int
+}
+
+impl Run for fn(Int) -> Int {}
+
+interface Size {
+  fn size(self) -> Int
+}
+
+impl Size for Low {
+  fn size(self) -> String { "low" }
+}
+
+fn sized(l: Low) -> Int {
+  let n: Int = l.size()
+  n
+}

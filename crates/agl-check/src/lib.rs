@@ -175,6 +175,7 @@ fn names(manifest: &manifest::Manifest, units: &mut [Unit]) {
         imports: &file_imports,
         deps: &deps,
         impls: Vec::new(),
+        mismatched: Default::default(),
     };
     env.index_impls();
     for (i, res) in resolved.iter().enumerate() {

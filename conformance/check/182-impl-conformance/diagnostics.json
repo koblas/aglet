@@ -494,5 +494,135 @@
         "line": 114
       }
     }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`read` adds a `requires` clause that `Read.read` does not have, and a caller through `Read` cannot see it: check the condition in the body",
+    "related": [],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 125
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 125
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`add` does not match `Add.add`: it takes 2 parameters besides the receiver, and 1 are declared",
+    "related": [],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 134
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 134
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`check` does not match `Check.check`: it returns `Result<Int, Low>`, and `Result<Int, High | Low>` is declared",
+    "related": [
+      {
+        "message": "`check` is declared here",
+        "span": {
+          "end": {
+            "col": 44,
+            "line": 143
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 143
+          }
+        }
+      }
+    ],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 147
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 147
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`impl Run for fn(Int) -> Int` lacks `run` that `Run` declares",
+    "related": [],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 158
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 158
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`size` does not match `Size.size`: it returns `String`, and `Int` is declared",
+    "related": [
+      {
+        "message": "`size` is declared here",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 161
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 161
+          }
+        }
+      }
+    ],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 165
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 165
+      }
+    }
   }
 ]

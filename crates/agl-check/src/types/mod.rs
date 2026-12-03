@@ -11,6 +11,7 @@ mod env;
 mod exposed;
 mod impls;
 mod infer;
+mod kinds;
 mod receivers;
 mod sig;
 mod ty;
@@ -29,6 +30,7 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, res: &Resolved, out: &mut V
     clash::check_file(env, unit, out);
     impls::check_file(env, unit, out);
     exposed::check_file(env, unit, out);
+    kinds::check_file(env, unit, out);
     receivers::check_file(env, unit, out);
     let typed = infer::check_file(env, unit, res, out);
     for &(index, value) in &res.wholes {

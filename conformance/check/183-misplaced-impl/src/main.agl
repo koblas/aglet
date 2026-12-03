@@ -23,3 +23,21 @@ impl money.Priced for String {}
 fn use_it(m: money.Money) -> Int {
   m.cents
 }
+
+// An inherent `impl` outside the type's module.
+impl Int {
+  fn twice(self) -> Int {
+    self * 2
+  }
+}
+
+impl List<Int> {
+  fn total(self) -> Int { 0 }
+}
+
+impl money.Money {
+  fn zero(self) -> Int { 0 }
+}
+
+// `Data` is the compiler's: E0230 alone, no E0231.
+impl Data for String {}

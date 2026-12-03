@@ -93,5 +93,45 @@
         "line": 18
       }
     }
+  },
+  {
+    "code": "E0160",
+    "docs": "agl explain E0160",
+    "fixes": [],
+    "message": "`T` is already a type parameter here; there is no shadowing: rename the type parameter",
+    "related": [],
+    "rule": "shadowing",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "E0160",
+    "docs": "agl explain E0160",
+    "fixes": [],
+    "message": "`U` is already a type parameter here; there is no shadowing: rename the type parameter",
+    "related": [],
+    "rule": "shadowing",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 28
+      }
+    }
   }
 ]
