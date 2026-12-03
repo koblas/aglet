@@ -90,7 +90,7 @@ once per call site, as `check_place` does for assignments.
 | MC-4 | `(v).bump()`, `grow(mut (k))` | Parentheses are transparent, so `(v)` is `v`. This keeps `agl fmt`'s removal of them meaning-preserving |
 | MC-5 | A captured `let` in a closure (`fn() { k.bump() }`) | E0400, as uncaptured. T-12 hands only a captured `var` (and `mut` parameter) to E0420 |
 | MC-6 | A path through a type or an imported module as a place (`Counter.zero.bump()`, `other.limit = 4`) | E0400: such a path names a constant |
-| MC-8 | **For the user.** `take self` on a type that is not a resource or task: DOC-SPEC 5 says Take is "only for resource types and tasks" but gives no code | Not reported; `check/168` uses one only to pin the `take self` wording of E0400 |
+| MC-8 | **Spec gap; ruled by the user (2026-12-03).** `take self` on a type that is not a resource or task: DOC-SPEC 5 says Take is "only for resource types and tasks" but gives no code | **Ruled:** `take self` on a type that is neither a resource nor a task is new code E0502, with a safe fix to `self`. Before the ruling: Not reported; `check/168` uses one only to pin the `take self` wording of E0400 |
 | MC-7 | PAT-1: E0161 on a bare sub-pattern name that is not a field | Dropped, not just left without its fix. The E0200 is the root cause, and renaming the binding to the field fixes both |
 
 ## Conformance plan
