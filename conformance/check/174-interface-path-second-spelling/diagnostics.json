@@ -1,0 +1,1046 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`Dup.copied` here is `money.Coin.copied`: write it through the type",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 6
+      },
+      "file": "src/extra.agl",
+      "start": {
+        "col": 15,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`cmp` is a method of `Box`: call it on its receiver, `x.cmp(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 13
+      },
+      "file": "src/extra.agl",
+      "start": {
+        "col": 8,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Box.zero",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 14
+              },
+              "file": "src/extra.agl",
+              "start": {
+                "col": 5,
+                "line": 14
+              }
+            }
+          }
+        ],
+        "title": "write `Box.zero`"
+      }
+    ],
+    "message": "`Rank.zero` here is `Box.zero`: write it through the type",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 14
+      },
+      "file": "src/extra.agl",
+      "start": {
+        "col": 10,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`tick` is a method of `Box`: call it on its receiver, `x.tick(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 72
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 72
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`walk` is a method of `Box`: call it on its receiver, `x.walk(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 75
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 75
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`walk` is a method of `(Int, Int)`: call it on its receiver, `x.walk(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 78
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 78
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this call does not match `Walk.walk(_)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 78
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 78
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "(1, 2).walk",
+            "span": {
+              "end": {
+                "col": 23,
+                "line": 85
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 85
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 30,
+                "line": 85
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 24,
+                "line": 85
+              }
+            }
+          }
+        ],
+        "title": "call `walk` on its receiver"
+      }
+    ],
+    "message": "`walk` is a method of `(Int, Int)`: call it on its receiver, `x.walk(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 85
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 85
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "id(Walk.named(2)).walk",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 86
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 86
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 43,
+                "line": 86
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 26,
+                "line": 86
+              }
+            }
+          }
+        ],
+        "title": "call `walk` on its receiver"
+      }
+    ],
+    "message": "`walk` is a method of `Box`: call it on its receiver, `x.walk(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 86
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 86
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Box.named",
+            "span": {
+              "end": {
+                "col": 39,
+                "line": 86
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 29,
+                "line": 86
+              }
+            }
+          }
+        ],
+        "title": "write `Box.named`"
+      }
+    ],
+    "message": "`Walk.named` here is `Box.named`: write it through the type",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 86
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 86
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "x.walk",
+            "span": {
+              "end": {
+                "col": 33,
+                "line": 87
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 24,
+                "line": 87
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 35,
+                "line": 87
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 34,
+                "line": 87
+              }
+            }
+          }
+        ],
+        "title": "call `walk` on its receiver"
+      }
+    ],
+    "message": "`walk` is a method of `Box`: call it on its receiver, `x.walk(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 87
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 87
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`cmp` is a method of `Box`: call it on its receiver, `x.cmp(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 88
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 88
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Box.zero",
+            "span": {
+              "end": {
+                "col": 29,
+                "line": 88
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 20,
+                "line": 88
+              }
+            }
+          }
+        ],
+        "title": "write `Box.zero`"
+      }
+    ],
+    "message": "`Rank.zero` here is `Box.zero`: write it through the type",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 88
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 88
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "b.walk",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 135
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 135
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 26,
+                "line": 135
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 25,
+                "line": 135
+              }
+            }
+          }
+        ],
+        "title": "call `walk` on its receiver"
+      }
+    ],
+    "message": "`walk` is a method of `Box`: call it on its receiver, `x.walk(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 135
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 135
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "b.walk",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 136
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 136
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 27,
+                "line": 136
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 26,
+                "line": 136
+              }
+            }
+          }
+        ],
+        "title": "call `walk` on its receiver"
+      }
+    ],
+    "message": "`walk` is a method of `Box`: call it on its receiver, `x.walk(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 136
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 136
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "if flag { b } else { b }.walk",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 137
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 137
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 50,
+                "line": 137
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 26,
+                "line": 137
+              }
+            }
+          }
+        ],
+        "title": "call `walk` on its receiver"
+      }
+    ],
+    "message": "`walk` is a method of `Box`: call it on its receiver, `x.walk(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 137
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 137
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "(b + b).walk",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 138
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 138
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 138
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 26,
+                "line": 138
+              }
+            }
+          }
+        ],
+        "title": "call `walk` on its receiver"
+      }
+    ],
+    "message": "`walk` is a method of `Box`: call it on its receiver, `x.walk(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 138
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 138
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Box.named",
+            "span": {
+              "end": {
+                "col": 29,
+                "line": 139
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 139
+              }
+            }
+          }
+        ],
+        "title": "write `Box.named`"
+      }
+    ],
+    "message": "`Walk.named` here is `Box.named`: write it through the type",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 139
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 139
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "c.tick",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 141
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 141
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 141
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 141
+              }
+            }
+          }
+        ],
+        "title": "call `tick` on its receiver"
+      }
+    ],
+    "message": "`tick` is a method of `Box`: call it on its receiver, `x.tick(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 141
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 141
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "v.cmp",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 152
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 152
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 152
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 152
+              }
+            }
+          }
+        ],
+        "title": "call `cmp` on its receiver"
+      }
+    ],
+    "message": "`cmp` is a method of `Version`: call it on its receiver, `x.cmp(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 152
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 152
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "b.walk",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 156
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 156
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 26,
+                "line": 156
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 25,
+                "line": 156
+              }
+            }
+          }
+        ],
+        "title": "call `walk` on its receiver"
+      }
+    ],
+    "message": "`walk` is a method of `Box`: call it on its receiver, `x.walk(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 156
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 156
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "m.percent",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 157
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 157
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 29,
+                "line": 157
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 26,
+                "line": 157
+              }
+            }
+          }
+        ],
+        "title": "call `percent` on its receiver"
+      }
+    ],
+    "message": "`percent` is a method of `Money`: call it on its receiver, `x.percent(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 157
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 157
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "coin.half",
+            "span": {
+              "end": {
+                "col": 29,
+                "line": 158
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 158
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 34,
+                "line": 158
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 30,
+                "line": 158
+              }
+            }
+          }
+        ],
+        "title": "call `half` on its receiver"
+      }
+    ],
+    "message": "`half` is a method of `money.Coin`: call it on its receiver, `x.half(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 158
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 158
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`percent` is a method of `Money`: call it on its receiver, `x.percent(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 159
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 159
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`half` is a method of `money.Coin`: call it on its receiver, `x.half(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 160
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 160
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`scaled` is a method of `Money`: call it on its receiver, `x.scaled(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 161
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 161
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`Ord.cmp` cannot be called on `Money` here: `Money`'s own `cmp` takes its place (MB-7)",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 167
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 167
+      }
+    }
+  }
+]

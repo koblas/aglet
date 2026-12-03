@@ -1,0 +1,34 @@
+module app
+
+import app.hidden
+
+interface Rank {
+  fn cmp(self, other: Self) -> Ordering
+}
+
+interface Walk {
+  fn walk(self) -> Int
+}
+
+type Crate = { depth: Int }
+
+type Box = { size: Int }
+
+impl Walk for Box {
+  fn walk(self) -> Int {
+    self.size
+  }
+}
+
+type Pct = Int in 0..=100
+
+fn unmet(c: Crate, p: Pct, t: hidden.Thing; d: Crate) -> Int {
+  let r = Rank.cmp(c, d)
+  let w = Walk.walk("s")
+  let s = Show.show(c)
+  let q = Walk.walk(p)
+  let g = hidden.Hidden.go(t)
+  match r {
+    _ => w + s.len() + q + g,
+  }
+}

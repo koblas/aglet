@@ -48,8 +48,9 @@ pub(crate) struct ImplEntry<'a> {
     pub(crate) key: ImplKey,
     /// The lowered target, with the `impl`'s own parameters free.
     pub(crate) target: Ty,
-    /// The `ImplDecl`, which owns those parameters.
+    /// The `ImplDecl`, which owns those parameters, and its unit.
     pub(crate) node: u32,
+    pub(crate) unit: usize,
     /// The interface: its definition, when it lowers to one.
     pub(crate) iface: Option<Def>,
     /// The module the `impl` is in.
@@ -62,7 +63,7 @@ pub(crate) struct ImplEntry<'a> {
 }
 
 /// The methods of the prelude interfaces (spec sections 6 and 13).
-const PRELUDE_IFACE_METHODS: &[(&str, &[&str])] = &[
+pub(crate) const PRELUDE_IFACE_METHODS: &[(&str, &[&str])] = &[
     ("Ord", &["cmp"]),
     ("Show", &["show"]),
     ("Add", &["add"]),
@@ -157,6 +158,7 @@ impl<'a> Env<'a> {
             key,
             target,
             node: imp.node,
+            unit: imp.unit,
             iface,
             module,
             methods: &imp.methods,
@@ -178,6 +180,52 @@ impl<'a> Env<'a> {
                 .map(|t| ast.text(t).to_string())
                 .collect(),
         )
+    }
+
+    /// What interface `iface` declares as `member` (design 015): a
+    /// function's signature with the interface's parameters and `Self`
+    /// free, `Self` last of its `tparams`; or a law.
+    pub(crate) fn iface_member(&self, iface: &Def, member: &str) -> IfaceMember {
+        match iface {
+            Def::Prelude(name) => {
+                prelude_iface_sig(name, member).map_or(IfaceMember::Nothing, IfaceMember::Fn)
+            }
+            Def::Pkg { module, name } => self.pkg_iface_member(*module, name, member),
+            Def::Std(..) => IfaceMember::Nothing,
+        }
+    }
+
+    fn pkg_iface_member(&self, module: usize, name: &str, member: &str) -> IfaceMember {
+        let Some(it) = self.table(module).and_then(|tb| tb.types.get(name)) else {
+            return IfaceMember::Nothing;
+        };
+        let Some(ast) = self.ast(it.unit) else {
+            return IfaceMember::Nothing;
+        };
+        let named = |f: u32| ast.lower(f).is_some_and(|t| ast.text(t) == member);
+        let mut decls = ast.nodes(it.node);
+        let Some(f) = decls.find(|&f| {
+            matches!(ast.kind(f), Some(SyntaxKind::FnSig | SyntaxKind::LawDecl)) && named(f)
+        }) else {
+            return IfaceMember::Nothing;
+        };
+        if ast.kind(f) == Some(SyntaxKind::LawDecl) {
+            return IfaceMember::Law;
+        }
+        let self_id = ParamId {
+            unit: it.unit,
+            owner: it.node,
+            index: usize::MAX,
+            name: Rc::from("Self"),
+        };
+        let sc = Scope {
+            unit: it.unit,
+            tparams: vec![(it.node, Self::tparam_names(&ast, it.node))],
+            self_ty: Some(Ty::Param(self_id.clone())),
+        };
+        let mut sig = self.sig(it.unit, f, Some(&sc));
+        sig.tparams.push(self_id);
+        IfaceMember::Fn(sig)
     }
 
     pub(crate) fn ast(&self, unit: usize) -> Option<Ast<'a>> {
@@ -744,6 +792,30 @@ impl<'a> Env<'a> {
         }
     }
 
+    /// The `impl iface for t` that applies to `t`, or to its base when `t`
+    /// is a refinement; a blanket impl applies to every type (decision
+    /// IP-5).
+    pub(crate) fn impl_for(&self, t: &Ty, iface: &Def) -> Option<&ImplEntry<'a>> {
+        let here = |t: &Ty| {
+            let key = match t {
+                Ty::Named(d, _) => Some(ImplKey::Named(d.clone())),
+                Ty::Prim(p) => Some(ImplKey::Prim(*p)),
+                Ty::Tuple(ts) => Some(ImplKey::Tuple(ts.len())),
+                Ty::Unit => Some(ImplKey::Unit),
+                _ => None,
+            };
+            self.impls.iter().find(|e| {
+                e.iface.as_ref() == Some(iface)
+                    && (e.key == ImplKey::Blanket
+                        || (key.as_ref() == Some(&e.key) && target_fits(&e.target, e.node, t, 0)))
+            })
+        };
+        here(t).or_else(|| match self.refinement_base(t) {
+            Some(b) if b != *t => here(&b),
+            _ => None,
+        })
+    }
+
     fn field(&self, t: &Ty, name: &str) -> Option<Ty> {
         self.fields(t)?
             .into_iter()
@@ -803,6 +875,16 @@ impl<'a> Env<'a> {
     }
 }
 
+/// Whether two impls may apply to one type: either is blanket, or their
+/// targets fit each other with each one's parameters free.
+pub(crate) fn impls_overlap(a: &ImplEntry<'_>, b: &ImplEntry<'_>) -> bool {
+    a.key == ImplKey::Blanket
+        || b.key == ImplKey::Blanket
+        || (a.key == b.key
+            && (target_fits(&a.target, a.node, &b.target, 0)
+                || target_fits(&b.target, b.node, &a.target, 0)))
+}
+
 /// Whether an impl's `target` may be the receiver `t`: the impl's own
 /// parameters and undecided parts of `t` match anything (decision MB-5).
 fn target_fits(target: &Ty, imp: u32, t: &Ty, depth: usize) -> bool {
@@ -851,6 +933,40 @@ pub(crate) enum Found {
     /// Methods of two or more interfaces (E0220).
     Ambiguous(Vec<Option<Def>>),
     Nothing,
+}
+
+/// What an interface declares under a name.
+pub(crate) enum IfaceMember {
+    /// A method or associated function.
+    Fn(Sig),
+    Law,
+    Nothing,
+}
+
+/// The signature of prelude interface `iface`'s `member` (spec section 6),
+/// `Self` free and last of its `tparams`.
+fn prelude_iface_sig(iface: &str, member: &str) -> Option<Sig> {
+    let self_id = prelude_param(0, "Self");
+    let s = || Ty::Param(self_id.clone());
+    let other = |ty: Ty| Param {
+        node: 0,
+        name: "other".to_string(),
+        labeled: false,
+        mode: Mode::Read,
+        ty,
+    };
+    let (params, result) = match (iface, member) {
+        ("Ord", "cmp") => (vec![other(s())], Ty::prelude("Ordering", Vec::new())),
+        ("Show", "show") => (Vec::new(), Ty::Prim(Prim::String)),
+        ("Add", "add") | ("Sub", "sub") | ("Mul", "mul") => (vec![other(s())], s()),
+        _ => return None,
+    };
+    Some(Sig {
+        params,
+        result,
+        tparams: vec![self_id.clone()],
+        receiver: Some((Mode::Read, s())),
+    })
 }
 
 /// A constructor: the type it builds (with its own parameters free), those

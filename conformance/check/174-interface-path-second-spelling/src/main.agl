@@ -1,0 +1,168 @@
+module app
+
+import app.money
+
+interface Walk {
+  fn walk(self) -> Int
+
+  fn named(n: Int) -> Self
+}
+
+type Box = { size: Int }
+
+impl Walk for Box {
+  fn walk(self) -> Int {
+    self.size
+  }
+
+  fn named(n: Int) -> Box {
+    Box(n)
+  }
+}
+
+impl Walk for (Int, Int) {
+  fn walk(self) -> Int { 0 }
+
+  fn named(n: Int) -> (Int, Int) {
+    (n, n)
+  }
+}
+
+type Wrap<T> = { item: T }
+
+impl Walk for Wrap<String> {
+  fn walk(self) -> Int { 0 }
+
+  fn named(n: Int) -> Wrap<String> {
+    Wrap("")
+  }
+}
+
+interface Rank {
+  fn cmp(self, other: Self) -> Ordering
+
+  fn zero() -> Self
+}
+
+impl Rank for Box {
+  fn cmp(self, other: Box) -> Ordering { Equal }
+
+  fn zero() -> Box {
+    Box(0)
+  }
+}
+
+interface Dup {
+  fn copied(x: Self) -> Self
+}
+
+impl Dup for money.Coin {
+  fn copied(x: money.Coin) -> money.Coin { x }
+}
+
+fn make_coin() -> money.Coin {
+  money.Coin(1)
+}
+
+fn id(b: Box) -> Box { b }
+
+// Withheld fixes: the rewritten call would not check, would lose a
+// comment, or would not reach the same function.
+fn withheld(b: Box) -> Int {
+  Tick.tick(b)
+  // `Wrap.named` cannot reach the impl for `Wrap<String>`: accepted.
+  let wrapped: Wrap<String> = Walk.named(1)
+  let commented = Walk.walk(
+    b, // the receiver
+  )
+  let labeled = Walk.walk(x: (1, 2))
+  wrapped.item.len() + commented + labeled
+}
+
+// Fixes that check: a tuple, a nested path, a closure, and a `Self` that
+// a later argument decides.
+fn more(b: Box) -> Int {
+  let pair = Walk.walk((1, 2))
+  let nested = Walk.walk(id(Walk.named(2)))
+  let f = fn(x: Box) { Walk.walk(x) }
+  let o = Rank.cmp(Rank.zero(), b)
+  match o {
+    _ => pair + nested + f(b),
+  }
+}
+
+impl Walk for Int {
+  fn walk(self) -> Int { self }
+
+  fn named(n: Int) -> Int { n }
+}
+
+impl Add for Box {
+  fn add(self, other: Box) -> Box {
+    Box(self.size + other.size)
+  }
+}
+
+interface Tick {
+  fn tick(mut self)
+}
+
+impl Tick for Box {
+  fn tick(mut self) {
+    self.size = self.size + 1
+  }
+}
+
+type Money = { cents: Int }
+
+impl Money {
+  fn percent(self, pct: Int) -> Money {
+    Money(self.cents * pct / 100)
+  }
+
+  fn cmp(self, other: Money) -> Ordering { Equal }
+
+  fn scaled(self, by: Int) -> Money {
+    Money(self.cents * by)
+  }
+}
+
+impl Ord for Money {
+  fn cmp(self, other: Money) -> Ordering { Less }
+}
+
+fn through_interface(b: Box; flag: Bool) -> Int {
+  let first = Walk.walk(b)
+  let second = Walk.walk(b)
+  let chosen = Walk.walk(if flag { b } else { b })
+  let summed = Walk.walk(b + b)
+  let made: Box = Walk.named(2)
+  var c = b
+  Tick.tick(mut c)
+  first + second + chosen + summed + made.size + c.size
+}
+
+type Version = { major: Int }
+
+impl Ord for Version {
+  fn cmp(self, other: Version) -> Ordering { Equal }
+}
+
+fn prelude_interface(v: Version; w: Version) -> Ordering {
+  Ord.cmp(v, w)
+}
+
+fn through_type(b: Box, m: Money, coin: money.Coin) -> Int {
+  let walked = Box.walk(b)
+  let pm = Money.percent(m, 25)
+  let half = money.Coin.half(coin)
+  let wrong = Money.percent(5, 25)
+  let labeled = money.Coin.half(other: coin)
+  let mistyped = Money.scaled(m, "x")
+  walked + pm.cents + half.cents + wrong.cents + labeled.cents + mistyped.cents
+}
+
+// An inherent `cmp` shadows `Ord`'s: `m.cmp(n)` calls another function.
+fn shadowed(m: Money; n: Money) -> Ordering {
+  Ord.cmp(m, n)
+}

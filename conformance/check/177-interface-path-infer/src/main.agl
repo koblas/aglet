@@ -1,0 +1,81 @@
+module app
+
+interface Named {
+  fn named(name: String) -> Self
+}
+
+type Score = { points: Int }
+
+impl Named for Score {
+  fn named(name: String) -> Score {
+    Score(0)
+  }
+}
+
+fn undecided() -> Int {
+  let x = Named.named("x")
+  x.points + Walk.walk(make())
+}
+
+interface Walk {
+  fn walk(self) -> Int
+}
+
+fn make<T>() -> T { todo }
+
+interface Conv<T> {
+  fn conv(self) -> T
+}
+
+interface Turn {
+  fn conv(self) -> Int
+}
+
+type Box = { size: Int }
+
+impl Conv<Int> for Box {
+  fn conv(self) -> Int {
+    self.size
+  }
+}
+
+impl Turn for Box {
+  fn conv(self) -> Int { 0 }
+}
+
+fn fixed_by_impl(b: Box) -> String {
+  let s: String = Conv.conv(b)
+  s
+}
+
+interface Bump {
+  fn bump(mut self)
+}
+
+interface Grow {
+  fn bump(mut self)
+}
+
+type Counter = { n: Int }
+
+impl Bump for Counter {
+  fn bump(mut self) {
+    self.n = self.n + 1
+  }
+}
+
+impl Grow for Counter {
+  fn bump(mut self) {
+    self.n = self.n + 2
+  }
+}
+
+fn receivers() -> Int {
+  var c = Counter(0)
+  Bump.bump(mut c)
+  let fixed = Counter(0)
+  Grow.bump(fixed)
+  let marked = Counter(0)
+  Bump.bump(mut marked)
+  c.n + fixed.n + marked.n
+}

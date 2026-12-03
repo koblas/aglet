@@ -1,0 +1,9 @@
+module app.money
+
+pub type Coin = { cents: Int }
+
+impl Coin {
+  pub fn half(self) -> Coin {
+    Coin(self.cents / 2)
+  }
+}

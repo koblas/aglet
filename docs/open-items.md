@@ -17,7 +17,8 @@ not just choices where it was silent.
 
 | ID | Summary | Record |
 | --- | --- | --- |
-| MB-9 | E0220 between two interfaces' associated functions has no working way to choose (`Animal.named("D")` cannot infer `Self`) | [decisions.md](decisions.md), [010-members.md](design/010-members.md) |
+| IP-3 | `Ord.cmp(a, b)` where `a`'s type has an inherent `cmp` (MB-7): read as E0199 with no fix, so the interface's method has no spelling outside generic code | [decisions.md](decisions.md), [015-interface-paths.md](design/015-interface-paths.md) |
+| IP-6 | `I.f(…)` for an associated function whose `Self` is decided: read as E0199 with a fix to `R.f(…)` (MB-8 by analogy); accepted where `R.f` cannot reach the impl. To confirm | [decisions.md](decisions.md), [015-interface-paths.md](design/015-interface-paths.md) |
 | VA-8 | `pub opaque` on a refinement hides nothing DOC-SPEC 4 names; read as hiding `R.of` (E0197 from another module) | [decisions.md](decisions.md), [013-values.md](design/013-values.md) |
 
 ## Deferred work (owner: slice)
@@ -36,16 +37,16 @@ not just choices where it was silent.
 | TY-1 | Slice 008a's deferred findings: stored binding types not shared, `-(128)` folding, per-arm cascades after a wrong closure result, E0171 on `Ty` identity (#5, closed in slice 008d, VA-7) (#4, `mut self` calls, done in slice 008e) | When profiling or the formatter rule says (#1–#3) | [008-types.md](design/008-types.md) |
 | TY-2 | The type pass does not type interpolation expressions or the parameters of an unannotated closure whose expected type is unknown, so member diagnostics (E0199, E0170, E0400, idioms) are missed there: `f"{b.old()}"`, `xs.map(fn(x) { x.old() })` | With STD-1 (closure parameters of std calls) and a slice that types placeholders | [012-deprecated-methods.md](design/012-deprecated-methods.md) |
 | STD-1 | Std and prelude signatures (DOC-SPEC 13) are not modelled: their calls are `Unknown`, so `files.write(…)` as a statement is not E0330 and `json.parse(t)?` is not checked against the operand, and a `mut self` std method such as `xs.push(1)` on a read parameter is not E0400, and a std call returning a string (`name.trim()`, `sql.raw(…)`) passes where a `sql.Statement` is expected, with no E0910 (design 014) | A slice of its own, before G1 | [008-types.md](design/008-types.md) (T-2, T-19) |
+| FIX-1 | Design 015's receiver fix has two edits: `agl fix`, when built, must apply fixes whole with `diag::apply_fixes`, not `apply_edits` over all edits | When `agl fix` is built | [015-interface-paths.md](design/015-interface-paths.md) |
 | TY-3 | `let u: Int = a + b` with `a, b: String` gives an E0200 at `a` (the left operand's numeric expectation) beside the E0038; one root cause | Next type-pass slice | [014-sql-statements.md](design/014-sql-statements.md) |
 
 ## Checker slices still to build (DOC-SPEC 15 step 2 onward)
 
 Slices 006 (modules, imports and local names), 007 (items and visibility), 008a (types of
-expressions), 008b (patterns), 008c (members), 008e (`mut self` receivers), 008f (deprecated method calls), 008d (types used as values) and 008g (SQL statements) are built. The rest, in order:
+expressions), 008b (patterns), 008c (members), 008e (`mut self` receivers), 008f (deprecated method calls), 008d (types used as values), 008g (SQL statements) and 008h (interface-path calls) are built. The rest, in order:
 
 | Slice | Covers | Picks up |
 | --- | --- | --- |
-| 008h Interface-path calls (DOC-SPEC 5, 6) | `I.m(a)` typed, E0199 for an unknown member, E0240, E0210; design 013's review r1 findings 1–7 are its input. MB-8: E0199's machine fix rewrites `T.m(x, …)` to `x.m(…)`, and `I.m(a, b)` passes only where E0220 forces it. MB-9 is not ruled (E0220 between associated functions) | MB-8 |
 | 008i Ruled follow-ups (DOC-SPEC 5, 7) | PM-2: E0109's fix `let p = expr?` for `let Ok(p) = expr` in a `Result` function. PM-6: E0109 on a refutable `for` header or lambda tuple parameter. MB-3: new E0232, `pub` on an `impl I for T` member, fix removes `pub`. MC-8: new E0502, `take self` on a type that is not a resource or task, fix to `self`. PM-9: `agl fmt` rewrites `total: total` to `total` | PM-2, PM-6, PM-9, MB-3, MC-8 |
 | 009 Generics and interfaces | E0400 on a `mut self` call through a bound (`x.bump()` with `T: Bump`), E0230, E0231, E0240, E0250, E0350, E0351 | VIS-1 (type parameters), MB-4, MB-5, MB-10 (ruled: a bare union stays only `Result`'s error argument) |
 | Flow checks (step 4) | E0107, E0108, E0110, E0112, E0410–E0441 (E0410 with a receiver, `v.merge(v)`; E0420 for a captured `var` receiver), E0500, E0501 | CHK-2 (part) |

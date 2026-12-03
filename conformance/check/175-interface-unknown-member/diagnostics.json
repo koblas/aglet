@@ -1,0 +1,102 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "interface `Walk` has no method `nope`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "interface `Ord` has no method `nope`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`steady` is a law of `Walk`: the test runner checks it, and nothing calls it",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`walk` is a method of interface `Walk`, and a method is not a value: call it on a value, or wrap the call in `fn(…) { … }`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`Walk.named` needs the type that implements `Walk`: write `T.named`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 30
+      }
+    }
+  }
+]

@@ -1,0 +1,22 @@
+module app
+
+// This file does not import `app.money`, so `money.Coin.copied` cannot be
+// written here: no fix.
+fn copies() -> Int {
+  let c = Dup.copied(make_coin())
+  c.cents
+}
+
+// A block in a later argument does not settle `Rank.zero()` early. In its own
+// file: a fix-bearing E0199 outside it would change which one is shown.
+fn blocked(b: Box; c: Bool) -> Ordering {
+  Rank.cmp(
+    Rank.zero(),
+    if c {
+      let q = b
+      q
+    } else {
+      b
+    },
+  )
+}

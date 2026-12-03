@@ -54,7 +54,8 @@ impl Titled for Score {
 
 fn made() -> Int {
   let s = Score.named("x")
-  s.points
+  let t: Score = Named.named("y")
+  s.points + t.points
 }
 
 fn three(a: Score; b: Score) -> Ordering {
@@ -65,6 +66,10 @@ fn compare(a: Version; b: Version) -> Ordering {
   let first = a.cmp(b)
   let second = b.cmp(a)
   let chosen = Ord.cmp(a, b)
+  let through_type = Version.cmp(a, b)
+  match through_type {
+    _ => (),
+  }
   match first {
     Equal => second,
     Greater => chosen,

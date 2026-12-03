@@ -6,6 +6,7 @@
 //! model yet (std signatures, dependencies), is `Unknown` here and is
 //! never the subject of a diagnostic.
 
+mod clash;
 mod env;
 mod infer;
 mod sig;
@@ -22,6 +23,7 @@ use agl_syntax::{Applicability, Diagnostic};
 /// (decision N-15).
 pub(crate) fn check_file(env: &Env<'_>, unit: usize, res: &Resolved, out: &mut Vec<Diagnostic>) {
     sig::check_file(env, unit, out);
+    clash::check_file(env, unit, out);
     let typed = infer::check_file(env, unit, res, out);
     for &(index, value) in &res.wholes {
         let safe = typed
