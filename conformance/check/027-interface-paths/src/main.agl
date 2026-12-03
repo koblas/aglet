@@ -110,19 +110,6 @@ fn open_receivers(p: Pct) -> Int {
   Walk.walk(p) + Walk.walk(5) + Show.show((1, 2)).len() + shown.len()
 }
 
-// An interface argument nothing decides stays open.
-fn undecided_argument<U>(x: U) -> Int {
-  let y = Conv.conv(x)
-  match y {
-    _ => 0,
-  }
-}
-
-// A type parameter is slice 009's.
-fn generic<T: Rank>(x: T; y: T) -> Ordering {
-  Rank.cmp(x, y)
-}
-
 // A blanket impl counts as an implementation.
 interface Describe {
   fn describe(self) -> String
@@ -168,18 +155,16 @@ impl Titled for Version {
   }
 }
 
-pub fn chosen(v: Version, b: Box, p: Pct) -> Int {
+fn chosen(v: Version, b: Box, p: Pct) -> Int {
   let s = Score.named("x")
   let w = Version.named("y")
   let o = forced(v, b: v)
   let t = ranks.Tier(1)
   let i = imported(t, u: t)
-  let g = generic(v, y: v)
-  match (o, i, g) {
+  match (o, i) {
     _ => s.points +
       w.major +
       open_receivers(p) +
-      undecided_argument(b) +
       converted(b) +
       bumped() +
       prelude_paths().len() +

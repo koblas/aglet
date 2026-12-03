@@ -1,0 +1,59 @@
+module app
+
+type Inner = | Slow
+
+type Other = | Far
+
+type Outer =
+  | Up(cause: Inner)
+  | Many(all: List<Other>)
+
+fn search(o: Outer) -> Int {
+  // Nowhere inside.
+  let a = o.find_cause<Cancelled>()
+  // Only inside a collection, which is not entered.
+  let b = o.find_cause<Other>()
+  // No type argument.
+  let c = o.find_cause()
+  match (a, b, c) {
+    _ => 0,
+  }
+}
+
+// Inside a tuple field, which is not entered; a generic record whose
+// argument is something else; a value that is not plain data.
+type Pairs = { both: (Inner, Int) }
+
+type Wrap<T> = { item: T }
+
+type Hooked = { run: fn() -> Int, cause: Inner }
+
+fn more(p: Pairs, w: Wrap<Int>, h: Hooked) -> Int {
+  let a = p.find_cause<Inner>()
+  let b = w.find_cause<Inner>()
+  let c = h.find_cause<Inner>()
+  match (a, b, c) {
+    _ => 0,
+  }
+}
+
+// An unresolved bound reports once, at the bound.
+fn lost<T: Nope>(x: T, l: List<T>) -> Int {
+  let a = x.find_cause<Inner>()
+  let b = l.find_cause<Inner>()
+  match (a, b) {
+    _ => 0,
+  }
+}
+
+// The type looked for is plain data; a bare union is reported where it
+// is written, once.
+type Holder = { run: fn() -> Int }
+
+fn wanted<T: Data>(x: T, o: Outer) -> Int {
+  let a = x.find_cause<Holder>()
+  let b = o.find_cause<Inner | Other>()
+  match (a, b) {
+    _ => 0,
+  }
+}

@@ -1,0 +1,242 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "a union `A | B` is a type only as `Result`'s error argument: declare a sum type, or return a `Result`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "a union `A | B` is a type only as `Result`'s error argument: declare a sum type, or return a `Result`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "a union `A | B` is a type only as `Result`'s error argument: declare a sum type, or return a `Result`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "a union `A | B` is a type only as `Result`'s error argument: declare a sum type, or return a `Result`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "a union `A | B` is a type only as `Result`'s error argument: declare a sum type, or return a `Result`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "a union `A | B` is a type only as `Result`'s error argument: declare a sum type, or return a `Result`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "a union `A | B` is a type only as `Result`'s error argument: declare a sum type, or return a `Result`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "E0196",
+    "docs": "agl explain E0196",
+    "fixes": [],
+    "message": "`Low` is already a member of this union: write it once",
+    "related": [],
+    "rule": "duplicate-item",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`Int` cannot be a union member: each member is a type declared with `type`; wrap it in a variant of a sum type",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`List<Int>` cannot be a union member: each member is a type declared with `type`; wrap it in a variant of a sum type",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`T` cannot be a union member: each member is a type declared with `type`; wrap it in a variant of a sum type",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 35,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`Pct`, a refinement of `Int`, cannot be a union member: each member is a type declared with `type`; wrap it in a variant of a sum type",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 46
+      }
+    }
+  }
+]

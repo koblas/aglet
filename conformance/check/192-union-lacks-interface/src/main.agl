@@ -1,0 +1,204 @@
+module app
+
+interface Retryable {
+  fn retry_after(self) -> Option<Int>
+}
+
+type Quote = { price: Int }
+
+type StockError = | Gone
+
+type PriceError = | Stale
+
+impl Retryable for StockError {
+  fn retry_after(self) -> Option<Int> { None }
+}
+
+impl PriceError {
+  fn retry_after(self) -> Option<Int> { None }
+}
+
+// `PriceError`'s inherent method does not count (decision UN-4).
+fn delay(outcome: Result<Quote, StockError | PriceError>) -> Option<Int> {
+  match outcome {
+    Ok(_) => None,
+    Err(failure) => failure.retry_after(),
+  }
+}
+
+fn later<T: Retryable>(x: T) -> Option<Int> {
+  x.retry_after()
+}
+
+fn passed(outcome: Result<Quote, StockError | PriceError>) -> Option<Int> {
+  match outcome {
+    Ok(_) => None,
+    Err(failure) => later(failure),
+  }
+}
+
+// A method no member gives.
+fn missing(outcome: Result<Quote, StockError | PriceError>) -> Int {
+  match outcome {
+    Ok(_) => 0,
+    Err(failure) => failure.code(),
+  }
+}
+
+// `Self` beyond the receiver cannot run per member (decision UN-7).
+interface Merge {
+  fn merge(self, other: Self) -> Self
+}
+
+impl Merge for StockError {
+  fn merge(self, other: StockError) -> StockError { self }
+}
+
+impl Merge for PriceError {
+  fn merge(self, other: PriceError) -> PriceError { self }
+}
+
+fn merged(outcome: Result<Quote, StockError | PriceError>) -> Int {
+  match outcome {
+    Ok(_) => 0,
+    Err(failure) => {
+      let _ = failure.merge(failure)
+      0
+    },
+  }
+}
+
+// A union where `T: Ord`: `cmp` takes `other: Self` (decision UN-7).
+impl Ord for StockError {
+  fn cmp(self, other: StockError) -> Ordering { Equal }
+}
+
+impl Ord for PriceError {
+  fn cmp(self, other: PriceError) -> Ordering { Equal }
+}
+
+fn biggest<T: Ord>(a: T) -> T { a }
+
+fn ordered(outcome: Result<Quote, StockError | PriceError>) -> Int {
+  match outcome {
+    Ok(_) => 0,
+    Err(failure) => {
+      let _ = biggest(failure)
+      0
+    },
+  }
+}
+
+// Members giving the method through two interfaces: one E0351.
+interface Code {
+  fn code_of(self) -> Int
+}
+
+interface Number {
+  fn code_of(self) -> Int
+}
+
+impl Code for StockError {
+  fn code_of(self) -> Int { 1 }
+}
+
+impl Number for PriceError {
+  fn code_of(self) -> Int { 2 }
+}
+
+fn coded(outcome: Result<Quote, StockError | PriceError>) -> Int {
+  match outcome {
+    Ok(_) => 0,
+    Err(failure) => failure.code_of(),
+  }
+}
+
+// Two interfaces declaring `code_both`, one implemented by every member:
+// that one is the method. The other's path needs every member too.
+interface First {
+  fn code_both(self) -> Int
+}
+
+interface Second {
+  fn code_both(self) -> Int
+}
+
+impl First for StockError {
+  fn code_both(self) -> Int { 1 }
+}
+
+impl Second for StockError {
+  fn code_both(self) -> Int { 2 }
+}
+
+impl First for PriceError {
+  fn code_both(self) -> Int { 3 }
+}
+
+fn both(outcome: Result<Quote, StockError | PriceError>) -> Int {
+  match outcome {
+    Ok(_) => 0,
+    Err(e) => e.code_both() + Second.code_both(e),
+  }
+}
+
+// `{…}` on a union names the member without `Show`.
+fn shown(outcome: Result<Quote, StockError | PriceError>) -> String {
+  match outcome {
+    Ok(_) => "",
+    Err(e) => f"{e}",
+  }
+}
+
+// Two interfaces every member implements: E0220 (decision UN-16).
+interface Left {
+  fn side(self) -> Int
+}
+
+interface Right {
+  fn side(self) -> Int
+}
+
+impl Left for StockError {
+  fn side(self) -> Int { 1 }
+}
+
+impl Right for StockError {
+  fn side(self) -> Int { 2 }
+}
+
+impl Left for PriceError {
+  fn side(self) -> Int { 3 }
+}
+
+impl Right for PriceError {
+  fn side(self) -> Int { 4 }
+}
+
+fn sided(outcome: Result<Quote, StockError | PriceError>) -> Int {
+  match outcome {
+    Ok(_) => 0,
+    Err(e) => e.side(),
+  }
+}
+
+// One interface gives `side_one` to every member: `Solo.side_one(e)` is
+// a second spelling of `e.side_one()` (MB-8).
+interface Solo {
+  fn side_one(self) -> Int
+}
+
+impl Solo for StockError {
+  fn side_one(self) -> Int { 1 }
+}
+
+impl Solo for PriceError {
+  fn side_one(self) -> Int { 2 }
+}
+
+fn solo(outcome: Result<Quote, StockError | PriceError>) -> Int {
+  match outcome {
+    Ok(_) => 0,
+    Err(e) => Solo.side_one(e),
+  }
+}

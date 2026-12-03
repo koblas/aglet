@@ -1,0 +1,41 @@
+module app
+
+type Money = { cents: Int }
+
+type Coin = { size: Int }
+
+interface Named {
+  fn name(self) -> String
+}
+
+// A type where the header names an interface.
+impl Money for Coin {
+  fn name(self) -> String { "coin" }
+}
+
+impl Int for Coin {}
+
+// An interface where a type is written.
+fn takes(x: Named) -> Int { 0 }
+
+fn listed(xs: List<Show>) -> Int {
+  xs.len()
+}
+
+fn kept(o: Option<Ord>) -> Int { 0 }
+
+fn uses(c: Coin) -> Int {
+  takes(c) + listed([])
+}
+
+// An interface among the header interface's arguments.
+interface Conv<T> {
+  fn conv(self) -> T
+}
+
+impl Conv<Show> for Coin {
+  fn conv(self) -> Int { 0 }
+}
+
+// An interface given type arguments is still an interface.
+fn argued(x: Show<Int>) -> Int { 0 }

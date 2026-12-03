@@ -26,6 +26,10 @@ pub(crate) struct Env<'a> {
     pub(crate) deps: &'a crate::deprecate::Deprecations,
     /// Every `impl I for T` of the package, built by [`Env::index_impls`].
     pub(crate) impls: Vec<ImplEntry<'a>>,
+    /// The functions of `impl I for T` whose signatures differ from `I`'s
+    /// (E0230), by unit and `FnDecl`: calls to them are not typed, so the
+    /// E0230 is their one diagnostic.
+    pub(crate) mismatched: std::collections::HashSet<(usize, u32)>,
 }
 
 /// What an `impl I for T` applies to.
@@ -41,6 +45,9 @@ pub(crate) enum ImplKey {
     Unit,
     /// A parameter of the `impl` itself: every type.
     Blanket,
+    /// A function type or a union: checked for conformance and placement,
+    /// never found by member lookup.
+    Other,
 }
 
 /// One `impl I for T`, ready for member lookup.
@@ -53,6 +60,8 @@ pub(crate) struct ImplEntry<'a> {
     pub(crate) unit: usize,
     /// The interface: its definition, when it lowers to one.
     pub(crate) iface: Option<Def>,
+    /// The interface's type arguments, with the `impl`'s parameters free.
+    pub(crate) iface_args: Vec<Ty>,
     /// The module the `impl` is in.
     pub(crate) module: usize,
     /// The `impl`'s own functions by name.
@@ -110,7 +119,20 @@ enum Leaf {
     Discard,
     /// A resource or a task.
     Resource,
+    /// What `Data` excludes: a function, a handle or capability, a
+    /// resource or task, a `Seq`, a type parameter without `Data`
+    /// (DOC-SPEC 6, IMP-23).
+    NotData,
 }
+
+/// The prelude types that are capabilities or handles, never `Data`
+/// (decision GN-6).
+const NOT_DATA_PRELUDE: &[&str] = &[
+    "Seq", "Task", "Io", "Clock", "Net", "Fs", "Rand", "Env", "Proc", "Console", "Log", "Group",
+];
+
+/// The std handle types, never `Data` (DOC-SPEC 8, Handles).
+const STD_HANDLES: &[&str] = &["Sender", "Receiver", "Locked", "Reply"];
 
 /// The state of one [`Env::holds`] walk: the package types on the path,
 /// and the answers already found, so a type graph is walked once.
@@ -122,6 +144,19 @@ struct Walked {
 
 /// The std types that are resources (spec section 13).
 const STD_RESOURCES: &[(&str, &str)] = &[("fs", "File"), ("net", "Conn"), ("net", "Listener")];
+
+/// The prelude's generic types and how many type arguments each takes;
+/// every other prelude type takes none.
+const PRELUDE_ARITY: &[(&str, usize)] = &[
+    ("List", 1),
+    ("Map", 2),
+    ("Set", 1),
+    ("Option", 1),
+    ("Result", 2),
+    ("Task", 1),
+    ("Seq", 1),
+    ("Timed", 1),
+];
 
 impl<'a> Env<'a> {
     /// Fills [`Env::impls`] from the item tables.
@@ -148,14 +183,16 @@ impl<'a> Env<'a> {
             Ty::Tuple(ts) => ImplKey::Tuple(ts.len()),
             Ty::Unit => ImplKey::Unit,
             Ty::Param(p) if p.owner == imp.node => ImplKey::Blanket,
+            Ty::Fn(..) | Ty::Union(_) => ImplKey::Other,
             _ => return None,
         };
         let iface_node = ast
             .nodes(imp.node)
             .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))?;
-        let iface = match self.lower(&sc, iface_node) {
-            Ty::Named(d, _) => Some(d),
-            _ => None,
+        // A name that is not an interface has its E0199 (decision IM-8).
+        let (iface, iface_args) = match self.lower_iface(&sc, iface_node) {
+            Ty::Named(d, args) if self.is_iface(&d) => (Some(d), args),
+            _ => (None, Vec::new()),
         };
         let mut names = match &iface {
             Some(Def::Prelude(n)) => PRELUDE_IFACE_METHODS
@@ -177,10 +214,84 @@ impl<'a> Env<'a> {
             node: imp.node,
             unit: imp.unit,
             iface,
+            iface_args,
             module,
             methods: &imp.methods,
             names,
         })
+    }
+
+    /// The interfaces type parameter `p` is bounded by: its declared
+    /// bounds, or for an interface's `Self` that interface. Bounds that do
+    /// not resolve to an interface drop out (they have their E0199).
+    pub(crate) fn bounds(&self, p: &ParamId) -> Vec<Def> {
+        let Some(ast) = self.ast(p.unit) else {
+            return Vec::new();
+        };
+        let module = self.module_of(p.unit);
+        if p.index == usize::MAX {
+            let own = ast.upper(p.owner).zip(module).map(|(t, m)| Def::Pkg {
+                module: m,
+                name: Rc::from(ast.text(t)),
+            });
+            return own.into_iter().collect();
+        }
+        let Some(tp) = ast.node_of(p.owner, SyntaxKind::TypeParams) else {
+            return Vec::new();
+        };
+        let Some(param) = ast.nodes(tp).nth(p.index) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for (q, t) in ast.bounds(param) {
+            if let Some(d) = self.bound_def(p.unit, q, t).filter(|d| self.is_iface(d))
+                && !out.contains(&d)
+            {
+                out.push(d);
+            }
+        }
+        out
+    }
+
+    /// What a bound written `q.t` or `t` in `unit` names: an imported
+    /// module's item, this module's type or interface, or a prelude
+    /// interface. Whether it is an interface is the caller's question.
+    pub(crate) fn bound_def(&self, unit: usize, q: Option<u32>, t: u32) -> Option<Def> {
+        let ast = self.ast(unit)?;
+        let name = ast.text(t);
+        match q {
+            Some(q) => match self.import(unit, ast.text(q)) {
+                Some(Target::Module(m)) => Some(Def::Pkg {
+                    module: m,
+                    name: Rc::from(name),
+                }),
+                _ => None,
+            },
+            None => match self.module_of(unit) {
+                Some(m) if self.table(m).is_some_and(|tb| tb.types.contains_key(name)) => {
+                    Some(Def::Pkg {
+                        module: m,
+                        name: Rc::from(name),
+                    })
+                }
+                _ => PRELUDE_IFACE_METHODS
+                    .iter()
+                    .find(|(i, _)| *i == name)
+                    .map(|(i, _)| Def::Prelude(i)),
+            },
+        }
+    }
+
+    /// Whether `d` names an interface.
+    pub(crate) fn is_iface(&self, d: &Def) -> bool {
+        match d {
+            Def::Prelude(n) => PRELUDE_IFACE_METHODS.iter().any(|(i, _)| i == n),
+            Def::Pkg { module, name } => self
+                .table(*module)
+                .and_then(|tb| tb.types.get(&**name))
+                .is_some_and(|it| it.kind == crate::items::ItemKind::Interface),
+            Def::Std(..) => false,
+        }
     }
 
     /// The method names a package interface declares.
@@ -264,6 +375,13 @@ impl<'a> Env<'a> {
         imps.list.get(i).map(|imp| imp.target)
     }
 
+    /// How a message in `unit` writes a type with no variables.
+    pub(crate) fn show_ty(&self, unit: usize, t: &Ty) -> String {
+        let mut s = String::new();
+        super::ty::write_ty(&mut s, t, &|_| None, &|d| self.def_name(unit, d), 0);
+        s
+    }
+
     /// The display of a definition as `unit` would write it.
     pub(crate) fn def_name(&self, unit: usize, d: &Def) -> String {
         match d {
@@ -282,9 +400,65 @@ impl<'a> Env<'a> {
 
     // ---- type syntax ----
 
-    /// Lowers the type node `n` of `sc.unit`.
+    /// Lowers the type node `n` of `sc.unit`. An interface named as a type
+    /// is `Unknown`: it has its E0199 (decision IM-8).
     pub(crate) fn lower(&self, sc: &Scope, n: u32) -> Ty {
         self.lower_at(sc, n, 0)
+    }
+
+    /// Lowers the interface slot `n` of an `impl` header, where an
+    /// interface is what belongs.
+    pub(crate) fn lower_iface(&self, sc: &Scope, n: u32) -> Ty {
+        let Some(ast) = self.ast(sc.unit) else {
+            return Ty::Unknown;
+        };
+        if ast.kind(n) != Some(SyntaxKind::PathType) {
+            return self.lower(sc, n);
+        }
+        if self.arity(sc, n).is_some() {
+            return Ty::Unknown;
+        }
+        let args = ast
+            .node_of(n, SyntaxKind::TypeArgs)
+            .map(|a| {
+                ast.nodes(a)
+                    .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+                    .map(|c| self.lower_at(sc, c, 1))
+                    .collect()
+            })
+            .unwrap_or_default();
+        self.path_type(sc, &ast, n, args)
+    }
+
+    /// When `PathType` `n` gives a number of type arguments other than
+    /// what its type takes: the name, the number taken and the number
+    /// given (decision GN-7). A type parameter and a built-in type take
+    /// none: there are no higher-kinded types (spec section 6).
+    pub(crate) fn arity(&self, sc: &Scope, n: u32) -> Option<(String, usize, usize)> {
+        let ast = self.ast(sc.unit)?;
+        if ast.kind(n) != Some(SyntaxKind::PathType) || ast.has_keyword(n, Keyword::SelfType) {
+            return None;
+        }
+        let given = ast.node_of(n, SyntaxKind::TypeArgs).map_or(0, |a| {
+            ast.nodes(a)
+                .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+                .count()
+        });
+        let taken = match self.path_type(sc, &ast, n, Vec::new()) {
+            Ty::Param(_) | Ty::Prim(_) => 0,
+            Ty::Named(Def::Pkg { module, name }, _) => {
+                let it = self.table(module)?.types.get(&*name)?;
+                let decl = self.ast(it.unit)?;
+                Env::tparam_names(&decl, it.node).len()
+            }
+            Ty::Named(Def::Prelude(x), _) => match PRELUDE_ARITY.iter().find(|(p, _)| *p == x) {
+                Some((_, k)) => *k,
+                None => 0,
+            },
+            _ => return None,
+        };
+        let name = ast.upper(n).map(|t| ast.text(t).to_string())?;
+        (taken != given).then_some((name, taken, given))
     }
 
     fn lower_at(&self, sc: &Scope, n: u32, depth: usize) -> Ty {
@@ -304,7 +478,17 @@ impl<'a> Env<'a> {
             Some(SyntaxKind::UnitType) => Ty::Unit,
             Some(SyntaxKind::ParenType) => kids(n).into_iter().next().unwrap_or(Ty::Unknown),
             Some(SyntaxKind::TupleType) => Ty::Tuple(kids(n)),
-            Some(SyntaxKind::UnionType) => Ty::union(kids(n)),
+            Some(SyntaxKind::UnionType) => {
+                // A member not declared with `type` is reported where it is
+                // written; the union is `Unknown` so nothing cascades.
+                let ms = kids(n);
+                let bad = |m: &Ty| !matches!(m, Ty::Unknown) && !nominal(&self.root(m));
+                if ms.iter().any(bad) {
+                    Ty::Unknown
+                } else {
+                    Ty::union(ms)
+                }
+            }
             Some(SyntaxKind::FnType) => {
                 // Each parameter type may be preceded by a mode keyword.
                 let mut params = Vec::new();
@@ -332,12 +516,17 @@ impl<'a> Env<'a> {
                 }
                 Ty::Fn(params, Box::new(result))
             }
+            // A wrong number of arguments has its E0200 (decision GN-7).
+            Some(SyntaxKind::PathType) if self.arity(sc, n).is_some() => Ty::Unknown,
             Some(SyntaxKind::PathType) => {
                 let args = ast
                     .node_of(n, SyntaxKind::TypeArgs)
                     .map(&kids)
                     .unwrap_or_default();
-                self.path_type(sc, &ast, n, args)
+                match self.path_type(sc, &ast, n, args) {
+                    Ty::Named(d, _) if self.is_iface(&d) => Ty::Unknown,
+                    t => t,
+                }
             }
             _ => Ty::Unknown,
         }
@@ -726,6 +915,32 @@ impl<'a> Env<'a> {
             }
             acc
         };
+        if leaf == Leaf::NotData {
+            match t {
+                Ty::Fn(..) => return Tri::Yes,
+                Ty::Never => return Tri::No,
+                Ty::Union(ms) => return any(ms, w),
+                Ty::Param(p) => {
+                    let data = self.bounds(p).contains(&Def::Prelude("Data"));
+                    return if data { Tri::No } else { Tri::Yes };
+                }
+                Ty::Named(Def::Prelude(n), args) => {
+                    return if NOT_DATA_PRELUDE.contains(n) {
+                        Tri::Yes
+                    } else {
+                        any(args, w)
+                    };
+                }
+                Ty::Named(Def::Std(m, n), args) => {
+                    return if STD_RESOURCES.contains(&(m, n)) || STD_HANDLES.contains(n) {
+                        Tri::Yes
+                    } else {
+                        any(args, w)
+                    };
+                }
+                _ => {}
+            }
+        }
         match t {
             Ty::Prim(_) | Ty::Unit => Tri::No,
             Ty::Tuple(ts) => any(ts, w),
@@ -739,14 +954,14 @@ impl<'a> Env<'a> {
             },
             Ty::Named(Def::Prelude(_), args) => match leaf {
                 Leaf::Discard => Tri::No,
-                Leaf::Resource => any(args, w),
+                Leaf::Resource | Leaf::NotData => any(args, w),
             },
             Ty::Named(Def::Std(m, n), _) if STD_RESOURCES.contains(&(m, n)) => Tri::Yes,
             // The std resources are a closed list (spec section 13), so
             // another std type holds one only through its arguments.
             Ty::Named(Def::Std(..), args) => match leaf {
                 Leaf::Discard => Tri::Unknown,
-                Leaf::Resource => any(args, w),
+                Leaf::Resource | Leaf::NotData => any(args, w),
             },
             Ty::Named(Def::Pkg { module, name }, _) => {
                 let Some(it) = self.table(*module).and_then(|tb| tb.types.get(&**name)) else {
@@ -755,7 +970,9 @@ impl<'a> Env<'a> {
                 let Some(ast) = self.ast(it.unit) else {
                     return Tri::Unknown;
                 };
-                if ast.has_keyword(it.node, Keyword::Resource) {
+                if ast.has_keyword(it.node, Keyword::Resource)
+                    || it.kind == crate::items::ItemKind::ForeignType
+                {
                     return Tri::Yes;
                 }
                 // The same type, arguments included, adds nothing new on
@@ -776,6 +993,10 @@ impl<'a> Env<'a> {
                         let tys: Vec<Ty> = fs.into_iter().map(|(_, x)| x).collect();
                         any(&tys, w)
                     }
+                    None if leaf == Leaf::NotData => match self.payloads(t) {
+                        Some(tys) => any(&tys, w),
+                        None => Tri::Unknown,
+                    },
                     // A sum whose variants carry fields is not walked: a
                     // resource could sit in one (decision MC-11).
                     None if leaf == Leaf::Resource && !self.bare_sum(t) => Tri::Unknown,
@@ -787,9 +1008,45 @@ impl<'a> Env<'a> {
             }
             _ => match leaf {
                 Leaf::Discard => Tri::No,
-                Leaf::Resource => Tri::Unknown,
+                Leaf::Resource | Leaf::NotData => Tri::Unknown,
             },
         }
+    }
+
+    /// Whether `t` implements `Data` (DOC-SPEC 6, IMP-23): its values can
+    /// hold no function, handle, resource or second-class value.
+    pub(crate) fn is_data(&self, t: &Ty) -> Tri {
+        match self.holds(t, Leaf::NotData, &mut Walked::default(), 0) {
+            Tri::Yes => Tri::No,
+            Tri::No => Tri::Yes,
+            Tri::Unknown => Tri::Unknown,
+        }
+    }
+
+    /// The payload types of every variant of package sum `t`, its type
+    /// arguments substituted; `None` when `t` is not a package sum.
+    pub(crate) fn payloads(&self, t: &Ty) -> Option<Vec<Ty>> {
+        let Ty::Named(Def::Pkg { module, name }, args) = t else {
+            return None;
+        };
+        let (unit, decl) = self.type_decl(*module, name)?;
+        let ast = self.ast(unit)?;
+        let sum = ast.node_of(decl, SyntaxKind::SumDef)?;
+        let mut out = Vec::new();
+        for v in ast.nodes(sum) {
+            let Some(vn) = ast.upper(v) else { continue };
+            let Some(c) = self.pkg_ctor(*module, ast.text(vn)) else {
+                continue;
+            };
+            let map = |p: &ParamId| {
+                c.tparams
+                    .iter()
+                    .position(|q| q == p)
+                    .and_then(|i| args.get(i).cloned())
+            };
+            out.extend(c.fields.iter().map(|(_, ft)| super::ty::subst(ft, &map, 0)));
+        }
+        Some(out)
     }
 
     /// Whether a value of `t` is, or holds, a resource or a task (spec
@@ -844,6 +1101,9 @@ impl<'a> Env<'a> {
         if let Some(it) = self.method(t, name) {
             return Found::Own(it);
         }
+        if let Ty::Param(p) = t {
+            return self.param_method(p, t, name);
+        }
         let key = match t {
             Ty::Named(d, _) => Some(ImplKey::Named(d.clone())),
             Ty::Prim(p) => Some(ImplKey::Prim(*p)),
@@ -873,6 +1133,89 @@ impl<'a> Env<'a> {
             },
             many => Found::Ambiguous(many.iter().map(|e| e.iface.clone()).collect()),
         }
+    }
+
+    /// Method `name` of type parameter `p` (design 018): from a bound that
+    /// declares it, or from a blanket impl that applies; one per interface.
+    fn param_method(&self, p: &ParamId, t: &Ty, name: &str) -> Found {
+        let mut hits: Vec<Found> = Vec::new();
+        let mut seen: Vec<Option<Def>> = Vec::new();
+        for d in self.bounds(p) {
+            if matches!(self.iface_member(&d, name), IfaceMember::Fn(_)) {
+                seen.push(Some(d.clone()));
+                hits.push(Found::Bound(d));
+            }
+        }
+        for e in &self.impls {
+            if e.key == ImplKey::Blanket
+                && e.names.iter().any(|n| n == name)
+                && !seen.contains(&e.iface)
+                && self.impl_applies(e, t) != Tri::No
+            {
+                seen.push(e.iface.clone());
+                hits.push(Found::Iface {
+                    item: e.methods.get(name).copied(),
+                    iface: e.iface.clone(),
+                    module: e.module,
+                });
+            }
+        }
+        match hits.len() {
+            0 => Found::Nothing,
+            1 => hits.pop().unwrap_or(Found::Nothing),
+            _ => Found::Ambiguous(seen),
+        }
+    }
+
+    /// Whether every bound of type parameter `p` resolved to an interface,
+    /// so its member set is known (decision GN-4).
+    /// Whether a type parameter inside `t` has a bound that did not
+    /// resolve: its E0199 is the root, so checks on `t` stay silent.
+    pub(crate) fn lost_param(&self, t: &Ty) -> bool {
+        fn walk(env: &Env<'_>, t: &Ty, depth: usize) -> bool {
+            if depth > MAX_DEPTH {
+                return false;
+            }
+            match t {
+                Ty::Param(p) => !env.bounds_known(p),
+                Ty::Named(_, a) | Ty::Tuple(a) | Ty::Union(a) => {
+                    a.iter().any(|x| walk(env, x, depth + 1))
+                }
+                Ty::Fn(ps, r) => {
+                    ps.iter().any(|(_, x)| walk(env, x, depth + 1)) || walk(env, r, depth + 1)
+                }
+                _ => false,
+            }
+        }
+        walk(self, t, 0)
+    }
+
+    /// What `PathType` `n` names, its arguments aside: an interface
+    /// included.
+    pub(crate) fn path_head(&self, sc: &Scope, n: u32) -> Ty {
+        match self.ast(sc.unit) {
+            Some(ast) => self.path_type(sc, &ast, n, Vec::new()),
+            None => Ty::Unknown,
+        }
+    }
+
+    pub(crate) fn bounds_known(&self, p: &ParamId) -> bool {
+        if p.index == usize::MAX {
+            return true;
+        }
+        let Some(ast) = self.ast(p.unit) else {
+            return false;
+        };
+        let Some(param) = ast
+            .node_of(p.owner, SyntaxKind::TypeParams)
+            .and_then(|tp| ast.nodes(tp).nth(p.index))
+        else {
+            return false;
+        };
+        ast.bounds(param).into_iter().all(|(q, t)| {
+            self.bound_def(p.unit, q, t)
+                .is_some_and(|d| self.is_iface(&d))
+        })
     }
 
     /// The `impl iface for t` that applies to `t`, or to its base when `t`
@@ -971,24 +1314,41 @@ pub(crate) fn impls_overlap(a: &ImplEntry<'_>, b: &ImplEntry<'_>) -> bool {
 /// Whether an impl's `target` may be the receiver `t`: the impl's own
 /// parameters and undecided parts of `t` match anything (decision MB-5).
 fn target_fits(target: &Ty, imp: u32, t: &Ty, depth: usize) -> bool {
+    fit(target, imp, t, depth, &mut Vec::new())
+}
+
+/// [`target_fits`], recording what each of the impl's parameters stands
+/// for in `binds`, by index; the first binding of a parameter wins.
+pub(crate) fn fit(
+    target: &Ty,
+    imp: u32,
+    t: &Ty,
+    depth: usize,
+    binds: &mut Vec<(usize, Ty)>,
+) -> bool {
     if depth > MAX_DEPTH {
         return true;
     }
     match (target, t) {
-        (Ty::Param(p), _) if p.owner == imp => true,
+        (Ty::Param(p), _) if p.owner == imp => {
+            if !binds.iter().any(|(i, _)| *i == p.index) {
+                binds.push((p.index, t.clone()));
+            }
+            true
+        }
         (_, Ty::Unknown | Ty::Var(_)) | (Ty::Unknown, _) => true,
         (Ty::Named(d, a), Ty::Named(e, b)) => {
             d == e
                 && a.len() == b.len()
                 && a.iter()
                     .zip(b)
-                    .all(|(x, y)| target_fits(x, imp, y, depth + 1))
+                    .all(|(x, y)| fit(x, imp, y, depth + 1, binds))
         }
         (Ty::Tuple(a), Ty::Tuple(b)) => {
             a.len() == b.len()
                 && a.iter()
                     .zip(b)
-                    .all(|(x, y)| target_fits(x, imp, y, depth + 1))
+                    .all(|(x, y)| fit(x, imp, y, depth + 1, binds))
         }
         _ => target == t,
     }
@@ -1015,6 +1375,8 @@ pub(crate) enum Found {
     FieldCall,
     /// Methods of two or more interfaces (E0220).
     Ambiguous(Vec<Option<Def>>),
+    /// A method a type parameter's bound declares (design 018).
+    Bound(Def),
     Nothing,
 }
 
@@ -1145,4 +1507,15 @@ pub(crate) fn result_type(ast: &Ast<'_>, f: u32) -> Option<u32> {
         }
     }
     None
+}
+
+/// Whether `t` is a type declared with `type`, so it may be a union
+/// member (DOC-SPEC 4, decision UN-10): a package or std type, or a
+/// prelude sum. Refinements are judged by their base.
+pub(crate) fn nominal(t: &Ty) -> bool {
+    match t {
+        Ty::Named(Def::Pkg { .. } | Def::Std(..), _) => true,
+        Ty::Named(Def::Prelude(n), _) => ["Cancelled", "Trap", "Ordering", "TrapKind"].contains(n),
+        _ => false,
+    }
 }

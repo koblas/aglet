@@ -1,0 +1,58 @@
+module app
+
+pub type Money = { cents: Int }
+
+pub opaque type Token = { secret: Secret }
+
+type Secret = { code: Int }
+
+interface Hidden {
+  fn hide(self) -> Int
+}
+
+pub interface Shown {
+  fn shown(self) -> Money
+}
+
+// `pub` items over `pub` and `pub opaque` types.
+pub fn total(a: Money, t: Token) -> Money {
+  Money(a.cents + t.secret.code)
+}
+
+pub let zero: Money = Money(0)
+
+// A private item may use a private type.
+fn reveal(s: Secret) -> Int {
+  s.code
+}
+
+fn hidden<T: Hidden>(x: T) -> Int {
+  x.hide()
+}
+
+// The members of `impl I for T` take the interface's signature.
+impl Show for Secret {
+  fn show(self) -> String { "secret" }
+}
+
+impl Hidden for Money {
+  fn hide(self) -> Int {
+    self.cents
+  }
+}
+
+// A `pub` method of a private type is not reachable outside.
+impl Secret {
+  pub fn twice(self) -> Secret {
+    Secret(self.code * 2)
+  }
+}
+
+impl Shown for Money {
+  fn shown(self) -> Money { self }
+}
+
+pub fn run(m: Money) -> Int {
+  let s = Secret(1)
+  reveal(s.twice()) + hidden(m) + m.shown().cents + s.show().len()
+}

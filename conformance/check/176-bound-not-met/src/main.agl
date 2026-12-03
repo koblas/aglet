@@ -32,3 +32,80 @@ fn unmet(c: Crate, p: Pct, t: hidden.Thing; d: Crate) -> Int {
     _ => w + s.len() + q + g,
   }
 }
+
+// An inferred type argument, a constructor, and written arguments.
+fn ranked<T: Rank>(x: T) -> T { x }
+
+type Ranked<T: Rank> = { item: T }
+
+fn inferred(c: Crate) -> Int {
+  let r = ranked(c)
+  let k = Ranked(c)
+  r.depth + k.item.depth
+}
+
+fn written(k: Ranked<Crate>) -> Int {
+  let j: Option<Ranked<Box>> = None
+  match j {
+    _ => 0,
+  }
+}
+
+// A conditional impl whose bound fails at the call.
+type Pair<T> = { left: T, right: T }
+
+impl<T: Show> Show for Pair<T> {
+  fn show(self) -> String { "pair" }
+}
+
+fn pair_text(p: Pair<Crate>) -> String {
+  p.show()
+}
+
+// `Data` unmet is E0250 (decision GN-3).
+type Holder = { run: fn(Int) -> Int }
+
+fn same<T: Data>(a: T; b: T) -> Bool {
+  a == b
+}
+
+fn held(a: Holder; b: Holder) -> Bool {
+  same(a, b: b)
+}
+
+// An enclosing parameter passed on without the bound, and a conditional
+// impl reached through a parameter.
+fn passed<T>(x: T) -> T {
+  ranked(x)
+}
+
+fn through<T>(p: Pair<T>) -> String {
+  p.show()
+}
+
+// A bounded type named in an impl header and in a field.
+type Ordered<U: Ord> = { item: U }
+
+impl<T> Show for Ordered<T> {
+  fn show(self) -> String { "ordered" }
+}
+
+type Wraps<T> = { inner: Ordered<T> }
+
+test "a bound in a test body" {
+  let c = Crate(1)
+  let r = ranked(c)
+  assert r.depth == 1, "depth"
+}
+
+// A written `Data` argument is E0250 (decision GN-3).
+type Kept<T: Data> = { item: T }
+
+fn kept(k: Kept<Holder>) -> Int { 0 }
+
+// An annotation and a constructor in one statement: two sites, each
+// reported (decision GN-16).
+fn both_sites(c: Crate) -> Int {
+  let k: Ranked<Crate> = Ranked(c)
+  k.item.depth
+}

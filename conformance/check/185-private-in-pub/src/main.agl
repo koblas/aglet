@@ -1,0 +1,47 @@
+module app
+
+type Secret = { code: Int }
+
+interface Hidden {
+  fn hide(self) -> Int
+}
+
+// Parameters, result and bound of a `pub fn`; once per name.
+pub fn leak(a: Secret; b: Secret) -> Option<Secret> {
+  Some(Secret(a.code + b.code))
+}
+
+pub fn bounded<T: Hidden>(x: T) -> Int {
+  x.hide()
+}
+
+pub foreign fn native(s: Secret) -> Int = "native"
+
+pub let origin: Secret = Secret(0)
+
+// Fields of a `pub` record, payloads of a `pub` sum, a `pub` newtype.
+pub type Wallet = { inner: Secret, count: Int }
+
+pub type Event =
+  | Opened(secret: Secret)
+  | Closed
+
+pub type Code = new Secret
+
+// A `pub` interface's signatures.
+pub interface Keeper {
+  fn keep(self) -> Secret
+}
+
+// A `pub` method of a `pub` type.
+pub type Vault = { size: Int }
+
+impl Vault {
+  pub fn open(self) -> Secret {
+    Secret(self.size)
+  }
+}
+
+impl Vault {
+  pub let empty: Secret = Secret(0)
+}

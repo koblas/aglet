@@ -2,10 +2,13 @@ pub type Error =
   | UnknownSku(sku: Sku)
   | Upstream(cause: inventory.Error)
 
-fn retry_delay(failure: quotes.Error | Cancelled) -> Option<time.Duration> {
-  match failure.find_cause<inventory.Error>() {
-    Some(inventory.RateLimited(wait)) => Some(wait),
-    Some(_) => None,
-    None => None,
+fn retry_delay(outcome: Result<quotes.Quote, quotes.Error | Cancelled>) -> Option<time.Duration> {
+  match outcome {
+    Ok(_) => None,
+    Err(failure) => match failure.find_cause<inventory.Error>() {
+      Some(inventory.RateLimited(wait)) => Some(wait),
+      Some(_) => None,
+      None => None,
+    },
   }
 }

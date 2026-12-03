@@ -199,5 +199,40 @@
         "line": 19
       }
     }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "type `Inner` is private to this module, but function `inner` is `pub` and shows it to modules that cannot name it: mark `Inner` `pub`, or make function `inner` private",
+    "related": [
+      {
+        "message": "`Inner` is declared here",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 7
+          },
+          "file": "src/money/money.agl",
+          "start": {
+            "col": 6,
+            "line": 7
+          }
+        }
+      }
+    ],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 45
+      },
+      "file": "src/money/money.agl",
+      "start": {
+        "col": 19,
+        "line": 45
+      }
+    }
   }
 ]

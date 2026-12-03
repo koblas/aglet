@@ -1,0 +1,237 @@
+[
+  {
+    "code": "E0351",
+    "docs": "agl explain E0351",
+    "fixes": [],
+    "message": "`PriceError` does not implement `Retryable`, so `retry_after` cannot be called on a union holding it: write `impl Retryable for PriceError`, or `match` on the union",
+    "related": [],
+    "rule": "union-lacks-interface",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`PriceError | StockError` does not implement `Retryable`, which `later`'s parameter `T` needs: pass a type that implements `Retryable`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`PriceError | StockError` has no method `code`: a union has only the interface methods all its members implement",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "E0351",
+    "docs": "agl explain E0351",
+    "fixes": [],
+    "message": "`Merge.merge` takes `Self` beyond its receiver, so it cannot be called on a union: `match` on the union and call it on each member",
+    "related": [],
+    "rule": "union-lacks-interface",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`PriceError | StockError` does not implement `Ord`, which `biggest`'s parameter `T` needs: pass a type that implements `Ord`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 86
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 86
+      }
+    }
+  },
+  {
+    "code": "E0351",
+    "docs": "agl explain E0351",
+    "fixes": [],
+    "message": "`StockError` does not implement `Number`, so `code_of` cannot be called on a union holding it: write `impl Number for StockError`, or `match` on the union",
+    "related": [],
+    "rule": "union-lacks-interface",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 112
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 112
+      }
+    }
+  },
+  {
+    "code": "E0351",
+    "docs": "agl explain E0351",
+    "fixes": [],
+    "message": "`PriceError` does not implement `Second`, so `code_both` cannot be called on a union holding it: write `impl Second for PriceError`, or `match` on the union",
+    "related": [],
+    "rule": "union-lacks-interface",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 49,
+        "line": 141
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 48,
+        "line": 141
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`PriceError` does not implement `Show`, so `{…}` cannot embed a `PriceError | StockError` holding it: write `impl Show for PriceError`, or `match` on the union",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 149
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 149
+      }
+    }
+  },
+  {
+    "code": "E0220",
+    "docs": "agl explain E0220",
+    "fixes": [],
+    "message": "`side` is a method of both `Left` and `Right`: call it as `Left.side(…)` to choose",
+    "related": [],
+    "rule": "ambiguous-method",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 181
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 181
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "e.side_one",
+            "span": {
+              "end": {
+                "col": 28,
+                "line": 202
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 202
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 30,
+                "line": 202
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 29,
+                "line": 202
+              }
+            }
+          }
+        ],
+        "title": "call `side_one` on its receiver"
+      }
+    ],
+    "message": "`side_one` is a method of `PriceError | StockError`: call it on its receiver, `x.side_one(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 202
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 202
+      }
+    }
+  }
+]

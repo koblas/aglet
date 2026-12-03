@@ -1,0 +1,443 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type parameter `T` has no field or method `show`: it has only what its bounds declare, and it has no bounds",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type parameter `T` has no field or method `size`: it has only what its bounds declare, and its bounds are `Grow`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type parameter `T` has no field or method `big`: it has only what its bounds declare, and its bounds are `Grow`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "E0220",
+    "docs": "agl explain E0220",
+    "fixes": [],
+    "message": "`grow` is a method of both `Grow` and `Rise`: call it as `Grow.grow(…)` to choose",
+    "related": [],
+    "rule": "ambiguous-method",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `Nope`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`Point` is a type, not an interface: a bound names an interface the type parameter must implement",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `U`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 53
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`T` does not implement `Show`, so `{…}` cannot embed it: add the bound `T: Show`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 57
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 57
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Point` does not implement `Show`, so `{…}` cannot embed it: write `impl Show for Point`, or embed a field that has it",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 45,
+        "line": 59
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 44,
+        "line": 59
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`Int` is a type, not an interface: a bound names an interface the type parameter must implement",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 66
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 66
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`U` is a type parameter, not an interface: a bound names an interface the type parameter must implement",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 68
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 68
+      }
+    }
+  },
+  {
+    "code": "E0196",
+    "docs": "agl explain E0196",
+    "fixes": [],
+    "message": "`Grow` is already a bound of this type parameter: write it once",
+    "related": [],
+    "rule": "duplicate-item",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 70
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 70
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Bytes` does not implement `Show`, so `{…}` cannot embed it: embed a value that has it",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 65,
+        "line": 81
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 64,
+        "line": 81
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Ordering` does not implement `Show`, so `{…}` cannot embed it: embed a value that has it",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 68,
+        "line": 81
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 67,
+        "line": 81
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Pair<Point>` does not implement `Show`, so `{…}` cannot embed it: its `impl Show` holds only where `Point: Show`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 71,
+        "line": 81
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 70,
+        "line": 81
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`level` is a method of `T`: call it on its receiver, `x.level(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 91
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 91
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type parameter `T` has no associated function `nope`: it has only what its bounds declare",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 95
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 95
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type parameter `T` has no associated function `fresh`: it has only what its bounds declare",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 99
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 99
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "T.fresh",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 103
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 103
+              }
+            }
+          }
+        ],
+        "title": "write `T.fresh`"
+      }
+    ],
+    "message": "`Bump.fresh` here is `T.fresh`: write it through the type parameter",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 103
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 103
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`T` does not implement `Bump`, so `Bump.fresh` cannot take it: add the bound `T: Bump`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 108
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 108
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type parameter `T` has no variant or constant `Level`: it has only what its bounds declare",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 118
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 118
+      }
+    }
+  }
+]

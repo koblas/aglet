@@ -25,6 +25,7 @@ use agl_syntax::{
 use std::collections::{HashMap, HashSet};
 
 mod member;
+pub(in crate::types) use member::{listed, self_only_receiver};
 mod pattern;
 
 /// What a node's parent expects of it.
@@ -136,11 +137,20 @@ pub(crate) struct Walk<'e, 'a> {
     statements: HashSet<u32>,
     /// `BinExpr`s that got E0038 or E0042.
     str_ops: HashSet<u32>,
+    /// `BinExpr`s that got an operator error, or hold one: the rest of
+    /// the chain says nothing more.
+    op_errs: HashSet<u32>,
     /// Interface and type paths called as functions, by `CallExpr`,
     /// resolved once their arguments are typed (design 015).
     path_calls: HashMap<u32, member::PathCall>,
     /// Path calls whose `Self` waits for the end of their statement.
     deferred_paths: Vec<(usize, u32, member::PathCall)>,
+    /// Type arguments inferred at a call or constructor, judged against
+    /// their parameter's bounds once the file is typed: the variable, the
+    /// parameter, the callee's span and name (design 018).
+    bound_uses: Vec<(Ty, ParamId, Span, String)>,
+    /// See [`Typed::self_eq`].
+    self_eq: HashSet<Def>,
 }
 
 /// Types one file. Returns the settled type of each `let`/`var` value, and
@@ -185,8 +195,11 @@ pub(crate) fn check_file(
         of_calls: res.of_fixes.iter().map(|&(_, c)| c).collect(),
         statements: HashSet::new(),
         str_ops: HashSet::new(),
+        op_errs: HashSet::new(),
         path_calls: HashMap::new(),
         deferred_paths: Vec::new(),
+        bound_uses: Vec::new(),
+        self_eq: HashSet::new(),
     };
     for ev in ast.tree().preorder() {
         match ev {
@@ -195,11 +208,13 @@ pub(crate) fn check_file(
             WalkEvent::Token(_) => {}
         }
     }
+    w.check_bound_uses();
     Typed {
         values: w.values,
         stray: w.stray_names,
         of_drops: w.of_drops,
         statements: w.statements,
+        self_eq: w.self_eq,
     }
 }
 
@@ -215,6 +230,9 @@ pub(crate) struct Typed {
     pub(crate) of_drops: HashSet<u32>,
     /// Plain literals typed `sql.Statement` (design 014).
     pub(crate) statements: HashSet<u32>,
+    /// Interfaces whose laws compare `Self` with `==` or `!=`: every
+    /// implementing type must be `Data` (DOC-SPEC 6, decision GN-10).
+    pub(crate) self_eq: HashSet<Def>,
 }
 
 fn is_expr(k: SyntaxKind) -> bool {
@@ -399,6 +417,19 @@ impl Walk<'_, '_> {
             let sc = self.env.impl_scope(self.unit, n);
             let old = std::mem::replace(&mut self.scope, sc);
             self.saved_scopes.push((n, old));
+        } else if kind == SyntaxKind::InterfaceDecl {
+            // An interface's laws see `Self` as the interface's own
+            // parameter, bounded by it (decision GN-10).
+            let mut sc = self.scope.clone();
+            sc.tparams.push((n, Env::tparam_names(&self.ast, n)));
+            sc.self_ty = Some(Ty::Param(ParamId {
+                unit: self.unit,
+                owner: n,
+                index: usize::MAX,
+                name: std::rc::Rc::from("Self"),
+            }));
+            let old = std::mem::replace(&mut self.scope, sc);
+            self.saved_scopes.push((n, old));
         } else if has_type_params(kind) {
             let names = Env::tparam_names(&self.ast, n);
             self.scope.tparams.push((n, names));
@@ -406,7 +437,7 @@ impl Walk<'_, '_> {
     }
 
     fn close_scope(&mut self, n: u32, kind: SyntaxKind) {
-        if kind == SyntaxKind::ImplDecl {
+        if matches!(kind, SyntaxKind::ImplDecl | SyntaxKind::InterfaceDecl) {
             if let Some((o, old)) = self.saved_scopes.pop()
                 && o == n
             {
@@ -934,6 +965,12 @@ impl Walk<'_, '_> {
         let ty = match kind {
             SyntaxKind::Literal => self.literal(n),
             SyntaxKind::StringLit => self.string_lit(n, &expect),
+            SyntaxKind::Interp => {
+                if let Some((e, t)) = f.kids.first() {
+                    self.interp_show(*e, t);
+                }
+                Ty::Unknown
+            }
             SyntaxKind::NameExpr => self.name_expr(n),
             SyntaxKind::FieldExpr => self.field_expr(n, &f.kids),
             SyntaxKind::TodoExpr => Ty::Never,
@@ -1246,6 +1283,11 @@ impl Walk<'_, '_> {
             .iter()
             .map(|p| (p.clone(), self.tab.fresh(Origin::Param)))
             .collect();
+        let span = self.ast.span(n);
+        self.bound_uses.extend(
+            vars.iter()
+                .map(|(p, v)| (v.clone(), p.clone(), span, name.clone())),
+        );
         let map = |p: &ParamId| vars.iter().find(|(q, _)| q == p).map(|(_, v)| v.clone());
         let params: Vec<Param> = sig
             .params
@@ -1296,6 +1338,11 @@ impl Walk<'_, '_> {
                 (p.clone(), self.tab.fresh(origin))
             })
             .collect();
+        let span = self.ast.span(n);
+        self.bound_uses.extend(
+            vars.iter()
+                .map(|(p, v)| (v.clone(), p.clone(), span, name.to_string())),
+        );
         let map = |p: &ParamId| vars.iter().find(|(q, _)| q == p).map(|(_, v)| v.clone());
         let owner = subst(&c.owner, &map, 0);
         if c.fields.is_empty() {
@@ -1346,6 +1393,22 @@ impl Walk<'_, '_> {
             return None;
         }
         self.env.import(self.unit, name)
+    }
+
+    /// The type parameter in scope that `NameExpr` `base` names.
+    fn param_path(&self, base: u32) -> Option<ParamId> {
+        if self.ast.kind(base)? != SyntaxKind::NameExpr {
+            return None;
+        }
+        let name = self.ast.text(self.ast.upper(base)?);
+        self.scope.tparams.iter().rev().find_map(|(owner, names)| {
+            names.iter().position(|p| p == name).map(|index| ParamId {
+                unit: self.unit,
+                owner: *owner,
+                index,
+                name: name.into(),
+            })
+        })
     }
 
     /// The package type a type path `T` or `m.T` names.
@@ -1435,6 +1498,22 @@ impl Walk<'_, '_> {
                 return self.type_upper_member(m, &ty, &member, span);
             }
             return self.type_member(n, m, &ty, &member, span);
+        }
+        if let Some(p) = self.param_path(base) {
+            if upper {
+                if self.env.bounds_known(&p) {
+                    self.error(
+                        "E0199",
+                        span,
+                        format!(
+                            "type parameter `{}` has no variant or constant `{member}`: it has only what its bounds declare",
+                            p.name
+                        ),
+                    );
+                }
+                return Ty::Unknown;
+            }
+            return self.param_member(n, &p, &member, span);
         }
         let bt = self.tab.resolve(&bt);
         let std_origin = matches!(bt, Ty::Unknown) && self.std_origin_of(base);
@@ -1651,6 +1730,37 @@ impl Walk<'_, '_> {
 
     fn bin_type(&mut self, n: u32, op: Option<Punct>, kids: &[(u32, Ty)]) -> Ty {
         let Some(op) = op else { return Ty::Unknown };
+        let (Some((ln, _)), Some((rn, _))) = (kids.first(), kids.get(1)) else {
+            return Ty::Unknown;
+        };
+        let bool_op = matches!(
+            op,
+            Punct::AndAnd
+                | Punct::OrOr
+                | Punct::EqEq
+                | Punct::NotEq
+                | Punct::Lt
+                | Punct::Le
+                | Punct::Gt
+                | Punct::Ge
+        );
+        if self.op_errs.contains(ln) || self.op_errs.contains(rn) {
+            self.op_errs.insert(n);
+            return if bool_op {
+                Ty::Prim(Prim::Bool)
+            } else {
+                Ty::Unknown
+            };
+        }
+        let before = self.out.len();
+        let t = self.bin_type_of(n, op, kids);
+        if self.out.len() > before && !bool_op {
+            self.op_errs.insert(n);
+        }
+        t
+    }
+
+    fn bin_type_of(&mut self, n: u32, op: Punct, kids: &[(u32, Ty)]) -> Ty {
         let (Some((ln, l)), Some((rn, r))) = (kids.first().cloned(), kids.get(1).cloned()) else {
             return Ty::Unknown;
         };
@@ -1680,15 +1790,24 @@ impl Walk<'_, '_> {
             x => x,
         };
         match op {
-            Punct::AndAnd | Punct::OrOr | Punct::EqEq | Punct::NotEq => Ty::Prim(Prim::Bool),
+            Punct::AndAnd | Punct::OrOr => Ty::Prim(Prim::Bool),
+            Punct::EqEq | Punct::NotEq => {
+                self.data_operator(span, sym, &t);
+                Ty::Prim(Prim::Bool)
+            }
             Punct::Lt | Punct::Le | Punct::Gt | Punct::Ge => {
                 // Built in for numbers, `String` and `Bytes`; through `Ord`
-                // for package types and type parameters (slice 009). No
-                // other built-in type is ordered (decision T-23).
+                // for package types and type parameters. No other built-in
+                // type is ordered (decision T-23).
                 let ordered = match &t {
                     Ty::Prim(p) => *p != Prim::Bool,
-                    Ty::Unknown | Ty::Var(_) | Ty::Param(_) | Ty::Never => true,
-                    Ty::Named(Def::Pkg { .. }, _) | Ty::Named(Def::Std(..), _) => true,
+                    Ty::Unknown | Ty::Var(_) | Ty::Never => true,
+                    Ty::Named(Def::Std(..), _) => true,
+                    // `through_iface` reports its own E0200.
+                    Ty::Named(Def::Pkg { .. }, _) | Ty::Param(_) => {
+                        self.through_iface(span, sym, &t, "Ord");
+                        true
+                    }
                     _ => false,
                 };
                 if !ordered {
@@ -1698,19 +1817,95 @@ impl Walk<'_, '_> {
                 Ty::Prim(Prim::Bool)
             }
             _ => {
-                let user = matches!(t, Ty::Named(Def::Pkg { .. }, _) | Ty::Param(_))
-                    && matches!(op, Punct::Plus | Punct::Minus | Punct::Star);
-                match t {
-                    Ty::Unknown | Ty::Var(_) => t,
-                    _ if self.is_numeric(&t) || user => t,
-                    other => {
-                        let tn = self.name_of(&other);
+                let iface = match op {
+                    Punct::Plus => Some("Add"),
+                    Punct::Minus => Some("Sub"),
+                    Punct::Star => Some("Mul"),
+                    _ => None,
+                };
+                let user = matches!(t, Ty::Named(Def::Pkg { .. }, _) | Ty::Param(_));
+                match (&t, iface) {
+                    (Ty::Unknown | Ty::Var(_), _) => t,
+                    _ if self.is_numeric(&t) => t,
+                    (_, Some(i)) if user => {
+                        if self.through_iface(span, sym, &t, i) {
+                            t
+                        } else {
+                            Ty::Unknown
+                        }
+                    }
+                    _ => {
+                        let tn = self.name_of(&t);
                         self.error("E0200", span, format!("`{sym}` is not defined for `{tn}`"));
                         Ty::Unknown
                     }
                 }
             }
         }
+    }
+
+    /// Whether operator `sym` is defined for package type or type
+    /// parameter `t` through interface `iface` (decisions T-23, GN-2).
+    /// Reports E0200 when it is not; `true` when the error is someone
+    /// else's (an unresolved bound) or undecided.
+    fn through_iface(&mut self, span: Span, sym: &str, t: &Ty, iface: &'static str) -> bool {
+        if self.env.lost_param(t) {
+            return true;
+        }
+        if self.env.implements(t, &Def::Prelude(iface)) != Tri::No {
+            return true;
+        }
+        let tn = self.name_of(t);
+        let fix = match t {
+            // An interface's `Self` takes no bound: a law sees only the
+            // interface's own methods.
+            _ if iface_self(t).is_some() => {
+                "a law sees only its interface's methods on `Self`".to_string()
+            }
+            Ty::Param(_) => format!("add the bound `{tn}: {iface}`"),
+            _ => format!("it needs `impl {iface} for {tn}`"),
+        };
+        self.error(
+            "E0200",
+            span,
+            format!("`{sym}` is not defined for `{tn}`: {fix}"),
+        );
+        false
+    }
+
+    /// E0250 when `==` or `!=` compares values of a type that is not
+    /// `Data` (spec section 4). An interface's `Self` is not reported here:
+    /// its implementing types must be `Data` instead (decision GN-10).
+    fn data_operator(&mut self, span: Span, sym: &str, t: &Ty) {
+        // `Self` in a law, bare or inside: its implementing types must be
+        // `Data` instead (decision GN-10).
+        if let Some(p) = iface_self(t) {
+            self.self_eq.extend(self.env.bounds(&p));
+            return;
+        }
+        if self.env.lost_param(t) {
+            return;
+        }
+        if self.env.is_data(t) != Tri::No {
+            return;
+        }
+        let tn = self.name_of(t);
+        let inner = first_param(t, 0)
+            .filter(|p| self.env.is_data(&Ty::Param(p.clone())) == Tri::No)
+            .map(|p| p.name.to_string());
+        let why = match (t, inner) {
+            (Ty::Param(_), _) => format!("add the bound `{tn}: Data`"),
+            (_, Some(p)) => format!("`{p}` inside it is not: add the bound `{p}: Data`"),
+            _ => {
+                "it is or holds a function, a `Seq`, a resource or a handle, which have no equality"
+                    .to_string()
+            }
+        };
+        self.error(
+            "E0250",
+            span,
+            format!("`{sym}` needs a `Data` type, and `{tn}` is not `Data`: {why}"),
+        );
     }
 
     /// E0038 or E0042 on a typed `String` operand, worded as the parser
@@ -1754,6 +1949,85 @@ impl Walk<'_, '_> {
             return statement();
         }
         Ty::Prim(Prim::String)
+    }
+
+    /// E0240 (E0250 for `Data`, decision GN-3) for each inferred type
+    /// argument that fails its parameter's bounds; once per (callee,
+    /// parameter). An argument still undecided says nothing (GN-12).
+    fn check_bound_uses(&mut self) {
+        let uses = std::mem::take(&mut self.bound_uses);
+        let mut seen: HashSet<(Span, ParamId)> = HashSet::new();
+        for (v, p, span, callee) in uses {
+            let t = self.tab.resolve(&v);
+            let mut free = Vec::new();
+            self.tab.free_vars(&t, &mut free);
+            if !free.is_empty() || seen.contains(&(span, p.clone())) {
+                continue;
+            }
+            if self.env.lost_param(&t) {
+                continue;
+            }
+            let who = match self.env.ast(p.unit).and_then(|a| a.kind(p.owner)) {
+                Some(SyntaxKind::ImplDecl) => {
+                    format!("the `impl` behind `{callee}` needs of its `{}`", p.name)
+                }
+                _ => format!("`{callee}`'s parameter `{}` needs", p.name),
+            };
+            for b in self.env.bounds(&p) {
+                if self.env.implements(&t, &b) == Tri::No {
+                    seen.insert((span, p.clone()));
+                    let d = super::kinds::unmet(self.env, self.unit, span, &t, &b, &who);
+                    self.out.push(d);
+                    break;
+                }
+            }
+        }
+    }
+
+    /// E0240 when `{e}` in an `f` literal has a type that does not
+    /// implement `Show` (spec section 1; decision GN-8).
+    fn interp_show(&mut self, e: u32, t: &Ty) {
+        let t = self.tab.resolve(t);
+        if self.env.lost_param(&t) {
+            return;
+        }
+        if self.env.implements(&t, &Def::Prelude("Show")) != Tri::No {
+            return;
+        }
+        let tn = self.name_of(&t);
+        let show = Def::Prelude("Show");
+        // A union names its first member without `Show` (decision UN-11).
+        if let Ty::Union(ms) = &t
+            && let Some(m) = ms.iter().find(|m| self.env.implements(m, &show) == Tri::No)
+        {
+            let mn = self.name_of(m);
+            self.error(
+                "E0240",
+                self.ast.span(e),
+                format!("`{mn}` does not implement `Show`, so `{{…}}` cannot embed a `{tn}` holding it: write `impl Show for {mn}`, or `match` on the union"),
+            );
+            return;
+        }
+        let fix = match &t {
+            _ if iface_self(&t).is_some() => {
+                "a law sees only its interface's methods on `Self`".to_string()
+            }
+            Ty::Param(_) => format!("add the bound `{tn}: Show`"),
+            _ if let Some((arg, b)) = self.env.blocked_by(&t, &show) => {
+                let an = self.name_of(&arg);
+                let bn = self.env.def_name(self.unit, &b);
+                format!("its `impl Show` holds only where `{an}: {bn}`")
+            }
+            Ty::Named(Def::Pkg { .. }, _) => {
+                format!("write `impl Show for {tn}`, or embed a field that has it")
+            }
+            _ => "embed a value that has it".to_string(),
+        };
+        self.error(
+            "E0240",
+            self.ast.span(e),
+            format!("`{tn}` does not implement `Show`, so `{{…}}` cannot embed it: {fix}"),
+        );
     }
 
     /// Whether the expression being typed is an operator operand, looking
@@ -2652,4 +2926,14 @@ fn parent_arg_expect(frames: &[Frame], arg: u32) -> Option<Ty> {
         .rev()
         .find(|f| f.kind == Some(SyntaxKind::ArgList))
         .and_then(|f| f.args.get(&arg).cloned())
+}
+
+/// The first type parameter inside `t`.
+fn first_param(t: &Ty, depth: usize) -> Option<ParamId> {
+    super::ty::find_param(t, depth, &|_| true)
+}
+
+/// An interface's `Self` inside `t`: only a law sees one.
+fn iface_self(t: &Ty) -> Option<ParamId> {
+    super::ty::find_param(t, 0, &|p| p.index == usize::MAX)
 }

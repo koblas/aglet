@@ -1,0 +1,179 @@
+module app
+
+// Two members missing: one diagnostic at the impl.
+interface Area {
+  fn area(self) -> Int
+
+  fn perimeter(self) -> Int
+
+  fn scale(self, by: Int) -> Self
+}
+
+impl Area for (Int, Int) {
+  fn area(self) -> Int { 1 }
+}
+
+type Plate = { w: Int, h: Int }
+
+interface Shape {
+  fn width(self) -> Int
+
+  fn grow(mut self, by: Int)
+
+  fn split(self, at: Int; even: Bool) -> (Self, Self)
+
+  fn named(self; label: String) -> String
+
+  fn make(w: Int) -> Self
+
+  fn total(self) -> Int
+
+  law wide(a: Self) {
+    a.width() >= 0
+  }
+}
+
+impl Shape for Plate {
+  // The receiver's mode differs.
+  fn width(mut self) -> Int {
+    self.w
+  }
+
+  // The parameter's type differs.
+  fn grow(mut self, by: String) {
+    self.w = self.w + by.len()
+  }
+
+  // The side of `;` differs.
+  fn split(self, at: Int, even: Bool) -> (Plate, Plate) {
+    (self, self)
+  }
+
+  // A labeled parameter's name differs.
+  fn named(self; tag: String) -> String { tag }
+
+  // A receiver where `Shape` has none.
+  fn make(self, w: Int) -> Plate { self }
+
+  // The result differs.
+  fn total(self) -> String { "" }
+
+  // Not a member of `Shape`.
+  fn extra(self) -> Int { 0 }
+
+  // A law's name is not a function to implement.
+  fn wide(self) -> Bool { true }
+}
+
+interface Pick {
+  fn pick(self, other: Self) -> Self
+
+  fn count(self, n: Int) -> Int
+}
+
+impl Pick for Plate {
+  // An own type parameter: `Pick` declares none.
+  fn pick<T>(self, other: Plate) -> Plate { other }
+
+  // The parameter count differs.
+  fn count(self) -> Int { 0 }
+}
+
+// `self` where the interface takes (decision MC-10).
+resource type Handle = { fd: Int }
+
+interface Close {
+  fn close(take self) -> Int
+}
+
+impl Close for Plate {
+  fn close(self) -> Int { 0 }
+}
+
+// `take self` on a non-resource stays E0502 alone.
+type Cup = { size: Int }
+
+impl Close for Cup {
+  fn close(take self) -> Int { 0 }
+}
+
+// An extra member with `pub`: E0232 and E0230 (decision MB-16).
+interface Step {
+  fn step(self) -> Int
+}
+
+impl Step for Cup {
+  fn step(self) -> Int { 0 }
+
+  pub fn more(self) -> Int { 1 }
+
+  let zero: Int = 0
+}
+
+// Nobody implements `Data` by hand.
+impl Data for Cup {}
+
+// A `requires` clause a caller through the interface cannot see.
+type Gauge = { level: Int }
+
+interface Read {
+  fn read(self) -> Int
+}
+
+impl Read for Gauge {
+  fn read(self) -> Int
+    requires self.level > 0
+  {
+    self.level
+  }
+}
+
+// An operator method cannot take a capability: its signature is the
+// interface's.
+impl Add for Gauge {
+  fn add(self, other: Gauge, io: Io) -> Gauge { self }
+}
+
+// A narrower error set is still a different result (decision IM-11).
+type Low = | Low
+
+type High = | High
+
+interface Check {
+  fn check(self) -> Result<Int, Low | High>
+}
+
+impl Check for Gauge {
+  fn check(self) -> Result<Int, Low> {
+    Ok(self.level)
+  }
+}
+
+// A function type as the target, and a call to a mismatched member: the
+// E0230 is its one diagnostic.
+interface Run {
+  fn run(self) -> Int
+}
+
+impl Run for fn(Int) -> Int {}
+
+interface Size {
+  fn size(self) -> Int
+}
+
+impl Size for Low {
+  fn size(self) -> String { "low" }
+}
+
+fn sized(l: Low) -> Int {
+  let n: Int = l.size()
+  n
+}
+
+// A union as the target: a bare union, its E0200 alone (decision UN-1).
+impl Size for Low | High {}
+
+// A `let` where the interface has a function: one E0230, at the `let`.
+impl Size for Gauge {
+  let size: Int = 0
+}

@@ -1,0 +1,11 @@
+module app.shapes
+
+pub interface Sized {
+  fn area(self) -> Int
+}
+
+pub type Square = { side: Int }
+
+impl Show for Square {
+  fn show(self) -> String { "square" }
+}

@@ -1,0 +1,11 @@
+module app
+
+// Laws in one file, the impls in another: checked once every file is
+// typed.
+interface Same {
+  fn same(self) -> Self
+
+  law kept(a: Self) {
+    a.same() == a
+  }
+}

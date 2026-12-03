@@ -1,0 +1,668 @@
+[
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`impl Area for (Int, Int)` lacks both `perimeter` and `scale` that `Area` declares",
+    "related": [],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`width` does not match `Shape.width`: its receiver is `mut self`, and `self` is declared",
+    "related": [
+      {
+        "message": "`width` is declared here",
+        "span": {
+          "end": {
+            "col": 24,
+            "line": 19
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 19
+          }
+        }
+      }
+    ],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`grow` does not match `Shape.grow`: `by` is `String`, and `Int` is declared",
+    "related": [
+      {
+        "message": "`grow` is declared here",
+        "span": {
+          "end": {
+            "col": 29,
+            "line": 21
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 21
+          }
+        }
+      }
+    ],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`split` does not match `Shape.split`: `even` is positional here, and `even` is declared labeled",
+    "related": [
+      {
+        "message": "`split` is declared here",
+        "span": {
+          "end": {
+            "col": 54,
+            "line": 23
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 23
+          }
+        }
+      }
+    ],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 48
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 48
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`named` does not match `Shape.named`: the label `tag` is declared `label`, and a label is part of the call",
+    "related": [
+      {
+        "message": "`named` is declared here",
+        "span": {
+          "end": {
+            "col": 42,
+            "line": 25
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 25
+          }
+        }
+      }
+    ],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 53
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`make` does not match `Shape.make`: it takes a receiver, and the interface's takes none",
+    "related": [
+      {
+        "message": "`make` is declared here",
+        "span": {
+          "end": {
+            "col": 26,
+            "line": 27
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 27
+          }
+        }
+      }
+    ],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 56
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`total` does not match `Shape.total`: it returns `String`, and `Int` is declared",
+    "related": [
+      {
+        "message": "`total` is declared here",
+        "span": {
+          "end": {
+            "col": 24,
+            "line": 29
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 29
+          }
+        }
+      }
+    ],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 59
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 59
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`Shape` declares no function `extra`; an `impl Shape for …` holds only those it declares: move `extra` to an inherent `impl`",
+    "related": [],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 62
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 62
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`wide` is a law of `Shape`, which the test runner checks; an `impl` gives only the functions `Shape` declares: remove `wide`",
+    "related": [],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`pick` does not match `Pick.pick`: it declares type parameters, and an interface's functions take none",
+    "related": [
+      {
+        "message": "`pick` is declared here",
+        "span": {
+          "end": {
+            "col": 37,
+            "line": 69
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 69
+          }
+        }
+      }
+    ],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 76
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 76
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`count` does not match `Pick.count`: it takes 0 parameters besides the receiver, and 1 are declared",
+    "related": [
+      {
+        "message": "`count` is declared here",
+        "span": {
+          "end": {
+            "col": 32,
+            "line": 71
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 71
+          }
+        }
+      }
+    ],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 79
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 79
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`close` does not match `Close.close`: its receiver is `self`, and `take self` is declared",
+    "related": [
+      {
+        "message": "`close` is declared here",
+        "span": {
+          "end": {
+            "col": 29,
+            "line": 86
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 86
+          }
+        }
+      }
+    ],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 90
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 90
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [],
+    "message": "`Cup` is not a resource type or a task, so it cannot implement `Close`, whose `close` takes `take self`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 97
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 97
+      }
+    }
+  },
+  {
+    "code": "E0232",
+    "docs": "agl explain E0232",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 7,
+                "line": 108
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 108
+              }
+            }
+          }
+        ],
+        "title": "remove `pub`"
+      }
+    ],
+    "message": "`more` takes no `pub`: the interface decides the visibility of its members in an `impl`",
+    "related": [],
+    "rule": "pub-in-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 108
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 108
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`Step` declares no function `more`; an `impl Step for …` holds only those it declares: move `more` to an inherent `impl`",
+    "related": [],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 108
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 108
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`Step` declares no function `zero`; an `impl Step for …` holds only those it declares: move `zero` to an inherent `impl`",
+    "related": [],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 110
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 110
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`Data` is implemented by the compiler for every type whose values hold no function, handle or resource; it cannot be implemented by hand: remove this `impl`",
+    "related": [],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 114
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 114
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`read` adds a `requires` clause that `Read.read` does not have, and a caller through `Read` cannot see it: check the condition in the body",
+    "related": [],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 125
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 125
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`add` does not match `Add.add`: it takes 2 parameters besides the receiver, and 1 are declared",
+    "related": [],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 134
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 134
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`check` does not match `Check.check`: it returns `Result<Int, Low>`, and `Result<Int, High | Low>` is declared",
+    "related": [
+      {
+        "message": "`check` is declared here",
+        "span": {
+          "end": {
+            "col": 44,
+            "line": 143
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 143
+          }
+        }
+      }
+    ],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 147
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 147
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`impl Run for fn(Int) -> Int` lacks `run` that `Run` declares",
+    "related": [],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 158
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 158
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`size` does not match `Size.size`: it returns `String`, and `Int` is declared",
+    "related": [
+      {
+        "message": "`size` is declared here",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 161
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 161
+          }
+        }
+      }
+    ],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 165
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 165
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "a union `A | B` is a type only as `Result`'s error argument: declare a sum type, or return a `Result`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 174
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 174
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`Size.size` is a function, and this `let` is a constant: write `fn size` with `Size`'s signature",
+    "related": [],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 178
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 178
+      }
+    }
+  }
+]

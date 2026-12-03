@@ -7,7 +7,7 @@ use super::{Callee, Walk, arg_label, arg_mode};
 use crate::imports::Target;
 use crate::items::{Item, ItemKind};
 use crate::types::env::{Found, IfaceMember, PRELUDE_IFACE_METHODS, Param, Sig};
-use crate::types::ty::{Def, Mode, Origin, ParamId, Ty, subst};
+use crate::types::ty::{Def, Mode, Origin, ParamId, Tri, Ty, subst};
 use agl_syntax::diag::{Applicability, Edit, Related};
 use agl_syntax::{Diagnostic, Span, SyntaxKind, TokenKind};
 use std::rc::Rc;
@@ -84,6 +84,16 @@ impl Walk<'_, '_> {
         ) {
             return Ty::Unknown;
         }
+        if member == "find_cause" && self.is_callee(n) {
+            return self.find_cause(bt, span);
+        }
+        // A union has the interface methods its members share; `find_cause`
+        // is built in (spec section 9).
+        if let Ty::Union(ms) = bt
+            && member != "find_cause"
+        {
+            return self.union_call(n, ms, bt, member, span);
+        }
         let call = self.is_callee(n);
         match self.env.member(bt, member, call) {
             Found::Own(it) => {
@@ -146,11 +156,291 @@ impl Walk<'_, '_> {
                 self.ambiguous(member, &ifaces, span);
                 Ty::Unknown
             }
+            Found::Bound(d) => self.bound_call(n, bt, member, &d, span),
             Found::Nothing => {
                 self.no_member(n, bt, member, span, std_origin);
                 Ty::Unknown
             }
         }
+    }
+
+    /// The signature of `member` of interface `d` with `Self` read as `bt`.
+    /// The interface's own parameters stay rigid: a type meeting `T: Conv`
+    /// may implement any `Conv<U>` (decision GN-1). `iface_member` puts
+    /// `Self` last among a signature's type parameters.
+    fn bound_sig(&self, bt: &Ty, member: &str, d: &Def) -> Option<Sig> {
+        let IfaceMember::Fn(sig) = self.env.iface_member(d, member) else {
+            return None;
+        };
+        let self_id = sig.tparams.last()?;
+        let map = |p: &ParamId| (p == self_id).then(|| bt.clone());
+        Some(Sig {
+            params: sig
+                .params
+                .iter()
+                .map(|p| Param {
+                    ty: subst(&p.ty, &map, 0),
+                    ..p.clone()
+                })
+                .collect(),
+            result: subst(&sig.result, &map, 0),
+            tparams: Vec::new(),
+            receiver: sig.receiver.as_ref().map(|(m, t)| (*m, subst(t, &map, 0))),
+        })
+    }
+
+    /// `e.find_cause<T>()` (spec section 9, design 019): typed
+    /// `fn() -> Option<T>`. E0200 without exactly one type argument (UN-6),
+    /// E0250 when `e` is not plain data (UN-8), E0350 when no `T` can
+    /// occur inside `e`'s type.
+    fn find_cause(&mut self, bt: &Ty, span: Span) -> Ty {
+        let Some(call) = self.frames.last().map(|f| f.node) else {
+            return Ty::Unknown;
+        };
+        let args: Vec<u32> = self
+            .ast
+            .node_of(call, SyntaxKind::TypeArgs)
+            .map(|a| {
+                self.ast
+                    .nodes(a)
+                    .filter(|&c| self.ast.kind(c).is_some_and(SyntaxKind::is_type))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let [arg] = args[..] else {
+            self.error(
+                "E0200",
+                span,
+                format!(
+                    "`find_cause` takes 1 type argument, the type to look for, and this gives {}: write `find_cause<T>()`",
+                    args.len()
+                ),
+            );
+            return Ty::Unknown;
+        };
+        let want = self.env.lower(&self.scope, arg);
+        let result = Ty::Fn(
+            Vec::new(),
+            Box::new(Ty::prelude("Option", vec![want.clone()])),
+        );
+        let e = self.tab.resolve(bt);
+        if self.env.lost_param(&e) {
+            return result;
+        }
+        if self.env.is_data(&e) == Tri::No {
+            let en = self.name_of(&e);
+            let inner = super::first_param(&e, 0)
+                .filter(|p| self.env.is_data(&Ty::Param(p.clone())) == Tri::No)
+                .map(|p| p.name.to_string());
+            let why = match (&e, inner) {
+                (Ty::Param(_), _) => format!("add the bound `{en}: Data`"),
+                (_, Some(p)) => format!("`{p}` inside it is not: add the bound `{p}: Data`"),
+                _ => "it holds a function, a `Seq`, a resource or a handle".to_string(),
+            };
+            self.error(
+                "E0250",
+                span,
+                format!("`find_cause` searches plain data, and `{en}` is not `Data`: {why}"),
+            );
+            return result;
+        }
+        // A union argument is E0200 where it is written (decision UN-2).
+        if matches!(want, Ty::Unknown | Ty::Union(_)) || self.env.lost_param(&want) {
+            return result;
+        }
+        // The type looked for is plain data too (DOC-SPEC 9).
+        if self.env.is_data(&want) == Tri::No {
+            let wn = self.name_of(&want);
+            self.error(
+                "E0250",
+                self.ast.span(arg),
+                format!("`find_cause` looks for plain data, and `{wn}` is not `Data`: look for a type without functions, `Seq`s, resources or handles"),
+            );
+            return result;
+        }
+        if self.env.cause_occurs(&e, &want) == Tri::No {
+            let (en, wn) = (self.name_of(&e), self.name_of(&want));
+            self.error(
+                "E0350",
+                self.ast.span(arg),
+                format!("no `{wn}` can occur inside `{en}`, so `find_cause<{wn}>()` would always be `None`: look for a type the value carries, or carry it in a field"),
+            );
+        }
+        result
+    }
+
+    /// `u.member(…)` on a union `u` of members `ms` (spec section 9, design
+    /// 019): the interface method every member implements, called through
+    /// a `match` the compiler writes. A member's inherent method does not
+    /// count (decision UN-4).
+    fn union_call(&mut self, n: u32, ms: &[Ty], bt: &Ty, member: &str, span: Span) -> Ty {
+        if self.env.lost_param(bt) {
+            return Ty::Unknown;
+        }
+        let (cands, common) = self.union_ifaces(ms, member);
+        if common.len() > 1 {
+            let named: Vec<Option<Def>> = common.into_iter().map(Some).collect();
+            self.ambiguous(member, &named, span);
+            return Ty::Unknown;
+        }
+        let first = common.into_iter().next().or_else(|| cands.first().cloned());
+        let Some(iface) = first else {
+            let closed = ms
+                .iter()
+                .all(|m| matches!(m, Ty::Named(Def::Pkg { .. }, _)) && self.env.closed(m));
+            if closed {
+                let tn = self.name_of(bt);
+                self.member_error(
+                    bt,
+                    member,
+                    "E0199",
+                    span,
+                    format!(
+                        "`{tn}` has no method `{member}`: a union has only the interface methods all its members implement"
+                    ),
+                );
+            }
+            return Ty::Unknown;
+        };
+        if let Some(why) = self.union_lacks(ms, &iface, member) {
+            self.error("E0351", span, why);
+            return Ty::Unknown;
+        }
+        self.bound_call(n, bt, member, &iface, span)
+    }
+
+    /// The interfaces declaring `member` that some member of the union
+    /// implements, in order, and those every member implements. An
+    /// inherent method does not hide an interface's here: a union's
+    /// methods are interface methods only (decision UN-4).
+    fn union_ifaces(&self, ms: &[Ty], member: &str) -> (Vec<Def>, Vec<Def>) {
+        let mut cands: Vec<Def> = Vec::new();
+        let mut add = |d: Def| {
+            if !cands.contains(&d) {
+                cands.push(d);
+            }
+        };
+        for m in ms {
+            match self.env.member(m, member, true) {
+                Found::Iface { iface: Some(d), .. } | Found::Bound(d) => add(d),
+                Found::Ambiguous(ifs) => ifs.into_iter().flatten().for_each(&mut add),
+                _ => {}
+            }
+        }
+        for e in &self.env.impls {
+            if let Some(d) = &e.iface
+                && matches!(self.env.iface_member(d, member), IfaceMember::Fn(_))
+                && ms.iter().any(|m| self.env.impl_applies(e, m) != Tri::No)
+            {
+                add(d.clone());
+            }
+        }
+        let common = cands
+            .iter()
+            .filter(|d| ms.iter().all(|m| self.env.implements(m, d) != Tri::No))
+            .cloned()
+            .collect();
+        (cands, common)
+    }
+
+    /// Why a union of members `ms` cannot reach `iface`'s `member`: the
+    /// function takes `Self` beyond its receiver (decision UN-7), or a
+    /// member does not implement `iface` (decision UN-11).
+    fn union_lacks(&self, ms: &[Ty], iface: &Def, member: &str) -> Option<String> {
+        let iname = self.env.def_name(self.unit, iface);
+        if let IfaceMember::Fn(raw) = self.env.iface_member(iface, member)
+            && !self_only_receiver(&raw)
+        {
+            return Some(format!(
+                "`{iname}.{member}` takes `Self` beyond its receiver, so it cannot be called on a union: `match` on the union and call it on each member"
+            ));
+        }
+        let lacking = ms
+            .iter()
+            .find(|m| self.env.implements(m, iface) == Tri::No)?;
+        let mn = self.name_of(lacking);
+        let fix = if matches!(lacking, Ty::Param(_)) {
+            format!("add the bound `{mn}: {iname}`")
+        } else {
+            format!("write `impl {iname} for {mn}`")
+        };
+        Some(format!(
+            "`{mn}` does not implement `{iname}`, so `{member}` cannot be called on a union holding it: {fix}, or `match` on the union"
+        ))
+    }
+
+    /// The type of `x.member(…)` for `x` of a type parameter whose bound
+    /// `d` declares `member` (design 018).
+    fn bound_call(&mut self, n: u32, bt: &Ty, member: &str, d: &Def, span: Span) -> Ty {
+        let Some(sig) = self.bound_sig(bt, member, d) else {
+            return Ty::Unknown;
+        };
+        if sig.receiver.is_none() {
+            let tn = self.name_of(bt);
+            self.member_error(
+                bt,
+                member,
+                "E0199",
+                span,
+                format!(
+                    "`{member}` is an associated function of the bound `{}`, not a method: write `{tn}.{member}(…)`",
+                    self.env.def_name(self.unit, d)
+                ),
+            );
+            return Ty::Unknown;
+        }
+        if matches!(sig.receiver, Some((Mode::Mut, _))) {
+            self.mut_receiver(n, member);
+        }
+        self.sig_value(n, member.to_string(), &sig, Some(bt))
+    }
+
+    /// `T.member` for type parameter `p` (design 018): an associated
+    /// function of a bound, typed with `Self := T`. A method reached this
+    /// way is a second spelling of `x.member(…)` (MB-8), and a name no
+    /// bound declares is E0199: a type parameter's members are closed.
+    pub(super) fn param_member(&mut self, n: u32, p: &ParamId, member: &str, span: Span) -> Ty {
+        if !self.env.bounds_known(p) {
+            return Ty::Unknown;
+        }
+        let t = Ty::Param(p.clone());
+        let tn = p.name.to_string();
+        let d = match self.env.member(&t, member, true) {
+            Found::Bound(d) => d,
+            Found::Iface { iface: Some(d), .. } => d,
+            Found::Ambiguous(ifs) => {
+                self.ambiguous(member, &ifs, span);
+                return Ty::Unknown;
+            }
+            _ => {
+                self.member_error(
+                    &t,
+                    member,
+                    "E0199",
+                    span,
+                    format!(
+                        "type parameter `{tn}` has no associated function `{member}`: it has only what its bounds declare"
+                    ),
+                );
+                return Ty::Unknown;
+            }
+        };
+        let Some(sig) = self.bound_sig(&t, member, &d) else {
+            return Ty::Unknown;
+        };
+        if sig.receiver.is_some() {
+            self.member_error(
+                &t,
+                member,
+                "E0199",
+                span,
+                format!(
+                    "`{member}` is a method of `{tn}`: call it on its receiver, `x.{member}(…)`"
+                ),
+            );
+            return Ty::Unknown;
+        }
+        self.sig_value(n, format!("{tn}.{member}"), &sig, None)
     }
 
     /// Nothing called `member` on `bt`: an idiom code, E0199 on a closed
@@ -179,6 +469,27 @@ impl Walk<'_, '_> {
         {
             // Each site is its own mistake, as in the parser.
             self.error(code, span, (*msg).to_string());
+        } else if let Ty::Param(p) = bt {
+            // A type parameter has only what its bounds declare (GN-4).
+            if !self.env.bounds_known(p) {
+                return;
+            }
+            let names: Vec<String> = self
+                .env
+                .bounds(p)
+                .iter()
+                .map(|d| format!("`{}`", self.env.def_name(self.unit, d)))
+                .collect();
+            let has = if names.is_empty() {
+                "it has no bounds".to_string()
+            } else {
+                format!("its bounds are {}", names.join(", "))
+            };
+            let msg = format!(
+                "type parameter `{}` has no field or method `{member}`: it has only what its bounds declare, and {has}",
+                p.name
+            );
+            self.member_error(bt, member, "E0199", span, msg);
         } else if self.env.closed(bt) {
             // With its arguments: whether an impl applies depends on them.
             let tn = self.name_of(bt);
@@ -198,6 +509,10 @@ impl Walk<'_, '_> {
     /// The type of a method `it` reached through a value: its instance
     /// when it takes `self`, E0199 for an associated function.
     fn receiver_call(&mut self, n: u32, bt: &Ty, member: &str, it: &Item, span: Span) -> Ty {
+        // An impl function that does not match its interface has its E0230.
+        if self.env.mismatched.contains(&(it.unit, it.node)) {
+            return Ty::Unknown;
+        }
         let sig = self.env.item_sig(it);
         if it.kind == ItemKind::Fn && sig.receiver.is_some() {
             if matches!(sig.receiver, Some((Mode::Mut, _))) {
@@ -368,6 +683,9 @@ impl Walk<'_, '_> {
         };
         if it.kind == ItemKind::Const {
             return self.env.const_type(&it);
+        }
+        if self.env.mismatched.contains(&(it.unit, it.node)) {
+            return Ty::Unknown;
         }
         let sig = self.env.item_sig(&it);
         if sig.receiver.is_none() {
@@ -577,7 +895,7 @@ impl Walk<'_, '_> {
 }
 
 /// `a`, `both a and b`, or `a, b and c`.
-fn listed(names: &[String]) -> String {
+pub(in crate::types) fn listed(names: &[String]) -> String {
     match names {
         [a, b] => format!("both {a} and {b}"),
         [init @ .., last] if !init.is_empty() => format!("{} and {last}", init.join(", ")),
@@ -872,8 +1190,68 @@ impl Walk<'_, '_> {
             let t = w.tab.resolve(result);
             if has_var(&t, 0) { Ty::Unknown } else { t }
         };
+        // A type parameter's members are closed: its bounds and the
+        // blanket impls that apply (decisions MB-2, GN-4).
+        if let Ty::Param(p) = self.tab.shallow(&r) {
+            if !self.env.bounds_known(&p) {
+                return open(self);
+            }
+            if self.env.implements(&r, iface) == Tri::No {
+                let rn = self.name_of(&r);
+                let at = match (receiver, &first) {
+                    (Some(_), Some((a, _))) => self.ast.span(*a),
+                    _ => self.ast.span(pc.callee),
+                };
+                self.error(
+                    "E0240",
+                    at,
+                    format!(
+                        "`{rn}` does not implement `{iname}`, so `{iname}.{member}` cannot take it: add the bound `{rn}: {iname}`"
+                    ),
+                );
+                return Ty::Unknown;
+            }
+            let reached = match self.env.member(&r, member, true) {
+                Found::Bound(d) => d == *iface,
+                Found::Iface { iface: Some(d), .. } => d == *iface,
+                _ => false,
+            };
+            if !reached {
+                return open(self);
+            }
+            // `I.f()` whose `Self` is `T` is `T.f()` (decision IP-6).
+            if receiver.is_none() {
+                let tn = p.name.to_string();
+                let fix = Some((
+                    format!("write `{tn}.{member}`"),
+                    vec![Edit {
+                        span: self.ast.span(pc.callee),
+                        replace: format!("{tn}.{member}"),
+                    }],
+                ));
+                let msg = format!(
+                    "`{iname}.{member}` here is `{tn}.{member}`: write it through the type parameter"
+                );
+                self.path_error(&r, member, pc.span, msg, fix);
+                return Ty::Unknown;
+            }
+            let mutable = receiver != &Some(Mode::Mut) || self.receiver_can_change(&pc.args);
+            let fix = (pc.shape_ok && mutable)
+                .then(|| self.positional_first(&pc.args))
+                .flatten()
+                .and_then(|(a, _)| {
+                    self.receiver_fix(call, pc.callee, a, member, &pc.args)
+                        .map(|e| (format!("call `{member}` on its receiver"), e))
+                });
+            let rn = self.name_of(&r);
+            let msg = format!(
+                "`{member}` is a method of `{rn}` through its bound `{iname}`: call it on its receiver, `x.{member}(…)`"
+            );
+            self.path_error(&r, member, pc.span, msg, fix);
+            return Ty::Unknown;
+        }
         match self.tab.shallow(&r) {
-            Ty::Unknown | Ty::Param(_) | Ty::Never => return open(self),
+            Ty::Unknown | Ty::Never => return open(self),
             Ty::Var(_) => {
                 // A later argument of an enclosing call may still decide an
                 // associated function's `Self`.
@@ -907,6 +1285,41 @@ impl Walk<'_, '_> {
                 return Ty::Unknown;
             }
             _ => {}
+        }
+        // A union takes the interface path when every member implements
+        // the interface (DOC-SPEC 9): the way out of an E0220 on it.
+        if let Ty::Union(ms) = self.tab.shallow(&r) {
+            if self.env.lost_param(&r) {
+                return open(self);
+            }
+            if let Some(why) = self.union_lacks(&ms, iface, member) {
+                let at = match (receiver, &first) {
+                    (Some(_), Some((a, _))) => self.ast.span(*a),
+                    _ => self.ast.span(pc.callee),
+                };
+                self.error("E0351", at, why);
+                return Ty::Unknown;
+            }
+            // `I.m(e)` is a second spelling where `e.m()` reaches the same
+            // interface; only two common interfaces force it (MB-8).
+            if receiver.is_some() && self.union_ifaces(&ms, member).1 == [iface.clone()] {
+                let mutable = receiver != &Some(Mode::Mut) || self.receiver_can_change(&pc.args);
+                let fix = if pc.shape_ok && mutable {
+                    self.positional_first(&pc.args).and_then(|(a, _)| {
+                        self.receiver_fix(call, pc.callee, a, member, &pc.args)
+                            .map(|e| (format!("call `{member}` on its receiver"), e))
+                    })
+                } else {
+                    None
+                };
+                let rn = self.name_of(&r);
+                let msg = format!(
+                    "`{member}` is a method of `{rn}`: call it on its receiver, `x.{member}(…)`"
+                );
+                self.path_error(&r, member, pc.span, msg, fix);
+                return Ty::Unknown;
+            }
+            return open(self);
         }
         let base = self.env.refinement_base(&r).unwrap_or_else(|| r.clone());
         let pkg = |t: &Ty, w: &Self| matches!(t, Ty::Named(Def::Pkg { .. }, _)) && w.env.closed(t);
@@ -1004,7 +1417,7 @@ impl Walk<'_, '_> {
             .impl_for(r, iface)
             .and_then(|e| e.methods.get(member).copied());
         // An impl that lacks the method is E0230's (slice 009).
-        let Some(it) = item else {
+        let Some(it) = item.filter(|it| !self.env.mismatched.contains(&(it.unit, it.node))) else {
             return Ty::Unknown;
         };
         let sig = self.env.item_sig(&it);
@@ -1215,6 +1628,34 @@ fn has_var(t: &Ty, depth: usize) -> bool {
         Ty::Var(_) => true,
         Ty::Named(_, a) | Ty::Tuple(a) | Ty::Union(a) => a.iter().any(|x| has_var(x, depth + 1)),
         Ty::Fn(ps, r) => ps.iter().any(|(_, x)| has_var(x, depth + 1)) || has_var(r, depth + 1),
+        _ => false,
+    }
+}
+
+/// Whether `Self`, the last type parameter of interface signature `sig`,
+/// appears only as its receiver: what a union can be called with, and
+/// what a union meeting the bound needs (decision UN-7).
+pub(in crate::types) fn self_only_receiver(sig: &Sig) -> bool {
+    let Some(id) = sig.tparams.last() else {
+        return false;
+    };
+    sig.receiver.is_some()
+        && !sig.params.iter().any(|p| mentions_id(&p.ty, id, 0))
+        && !mentions_id(&sig.result, id, 0)
+}
+
+fn mentions_id(t: &Ty, id: &ParamId, depth: usize) -> bool {
+    if depth > super::super::ty::MAX_DEPTH {
+        return false;
+    }
+    match t {
+        Ty::Param(p) => p == id,
+        Ty::Named(_, args) | Ty::Tuple(args) | Ty::Union(args) => {
+            args.iter().any(|a| mentions_id(a, id, depth + 1))
+        }
+        Ty::Fn(ps, r) => {
+            ps.iter().any(|(_, a)| mentions_id(a, id, depth + 1)) || mentions_id(r, id, depth + 1)
+        }
         _ => false,
     }
 }

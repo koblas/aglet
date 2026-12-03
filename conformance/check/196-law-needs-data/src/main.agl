@@ -1,0 +1,166 @@
+module app
+
+// A law comparing `Self` with `==`: every implementing type must be
+// `Data` (DOC-SPEC 6, decision GN-10).
+interface Twice {
+  fn twice(self) -> Self
+
+  law stable(a: Self) {
+    a.twice() == a.twice()
+  }
+}
+
+type Plain = { n: Int }
+
+impl Twice for Plain {
+  fn twice(self) -> Plain {
+    Plain(self.n * 2)
+  }
+}
+
+type Hook = { run: fn() -> Int }
+
+impl Twice for Hook {
+  fn twice(self) -> Hook { self }
+}
+
+// A law that does not compare `Self` asks nothing.
+interface Count {
+  fn count(self) -> Int
+
+  law positive(a: Self) {
+    a.count() >= 0
+  }
+}
+
+impl Count for Hook {
+  fn count(self) -> Int { 0 }
+}
+
+impl Same for Hook {
+  fn same(self) -> Hook { self }
+}
+
+// `Self` inside a compared type counts: `Option<Self>` (decision GN-10).
+interface Maybe {
+  fn maybe(self) -> Option<Self>
+
+  law idem(a: Self) {
+    a.maybe() == a.maybe()
+  }
+}
+
+impl Maybe for Hook {
+  fn maybe(self) -> Option<Hook> { None }
+}
+
+impl Maybe for Plain {
+  fn maybe(self) -> Option<Plain> { None }
+}
+
+// A generic target: its parameter is the cause, or its bound makes it
+// `Data`.
+type Bag<T> = { items: List<T> }
+
+impl<T> Same for Bag<T> {
+  fn same(self) -> Bag<T> { self }
+}
+
+type Box<T> = { item: T }
+
+impl<T: Data> Same for Box<T> {
+  fn same(self) -> Box<T> { self }
+}
+
+// `<`, `+` and `{…}` on `Self` in a law need `Ord`, `Add` and `Show`, which
+// `Self` lacks: a law sees only its interface's methods.
+interface Ranked {
+  fn rank(self) -> Self
+
+  law ordered(a: Self) {
+    let shown = f"{a}"
+    shown.len() >= 0 && a.rank() < a && a + a != a
+  }
+}
+
+impl Ranked for Hook {
+  fn rank(self) -> Hook { self }
+}
+
+// `!=` counts as `==` does.
+interface Apart {
+  fn apart(self) -> Self
+
+  law moved(a: Self) {
+    a.apart() != a
+  }
+}
+
+impl Apart for Hook {
+  fn apart(self) -> Hook { self }
+}
+
+// The operator table's prose laws are not `law` blocks: `Add`, `Sub` and
+// `Mul` ask nothing of a non-`Data` type, and `T: Add` does not make `T`
+// `Data` (decision GN-18).
+impl Add for Hook {
+  fn add(self, other: Hook) -> Hook { self }
+}
+
+impl Sub for Hook {
+  fn sub(self, other: Hook) -> Hook { self }
+}
+
+impl Mul for Hook {
+  fn mul(self, other: Hook) -> Hook { self }
+}
+
+type Pair<T> = { a: T, b: T }
+
+impl<T> Add for Pair<T> {
+  fn add(self, other: Pair<T>) -> Pair<T> { self }
+}
+
+fn same<T: Add>(a: T; b: T) -> Bool {
+  a == b
+}
+
+// A written law on a generic target: its parameter is the cause; an
+// unresolved bound reports once, at the bound.
+type Duo<T> = { a: T, b: T }
+
+impl<T: Nope> Twice for Duo<T> {
+  fn twice(self) -> Duo<T> { self }
+}
+
+type Trio<T> = { a: T }
+
+impl<T: Add> Twice for Trio<T> {
+  fn twice(self) -> Trio<T> { self }
+}
+
+// A blanket impl in the interface's own package covers every type: its
+// parameter needs `Data` (decision GN-10).
+interface Direct {
+  fn again(self) -> Self
+
+  law idem(a: Self) {
+    a.again() == a
+  }
+}
+
+impl<T> Direct for T {
+  fn again(self) -> T { self }
+}
+
+interface Kept {
+  fn kept(self) -> Self
+
+  law idem(a: Self) {
+    a.kept() == a
+  }
+}
+
+impl<T: Data> Kept for T {
+  fn kept(self) -> T { self }
+}

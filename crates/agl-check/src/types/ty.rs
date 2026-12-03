@@ -560,6 +560,24 @@ pub(crate) fn join_names(names: &[String]) -> String {
     s
 }
 
+/// The first type parameter inside `t` that `want` accepts.
+pub(crate) fn find_param(t: &Ty, depth: usize, want: &dyn Fn(&ParamId) -> bool) -> Option<ParamId> {
+    if depth > MAX_DEPTH {
+        return None;
+    }
+    match t {
+        Ty::Param(p) => want(p).then(|| p.clone()),
+        Ty::Named(_, args) | Ty::Tuple(args) | Ty::Union(args) => {
+            args.iter().find_map(|a| find_param(a, depth + 1, want))
+        }
+        Ty::Fn(ps, r) => ps
+            .iter()
+            .find_map(|(_, a)| find_param(a, depth + 1, want))
+            .or_else(|| find_param(r, depth + 1, want)),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -86,11 +86,11 @@ fn billed() -> Int
   invoices.count()
 }
 
-fn apply(pair: (Int, String), step: fn(Int) -> Int; seen: Missing | Late) -> Int {
+fn apply(pair: (Int, String), step: fn(Int) -> Int; seen: Result<(), Missing | Late>) -> Int {
   step(1)
 }
 
-fn run(pair: (Int, String), step: fn(Int) -> Int; seen: Late | Missing) -> Int
+fn run(pair: (Int, String), step: fn(Int) -> Int; seen: Result<(), Late | Missing>) -> Int
   deprecated use apply
 {
   apply(pair, step, seen: seen)

@@ -1,0 +1,35 @@
+module app
+
+type Money = { cents: Int }
+
+// A module type.
+fn wrap<Money>(x: Money) -> Money { x }
+
+// A prelude type.
+type Box<Int> = { item: Int }
+
+// A prelude interface.
+fn order<Ord>(x: Ord) -> Ord { x }
+
+// An enclosing type parameter.
+type Holder<T> = { item: T }
+
+impl<T> Holder<T> {
+  fn swap<T>(self, other: T) -> T { other }
+}
+
+fn uses(m: Money, b: Box<String>, h: Holder<Int>) -> Int {
+  wrap(m).cents + order(1) + b.item.len() + h.swap(2)
+}
+
+// A sibling of the same name.
+fn pair<T, T>(x: T) -> T { x }
+
+type Two<U, U> = { item: U }
+
+// An interface of this module.
+interface Named {
+  fn name(self) -> String
+}
+
+fn label<Named>(x: Named) -> Named { x }

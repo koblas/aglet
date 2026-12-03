@@ -1,0 +1,242 @@
+[
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Twice`'s laws compare `Self` values, so a type implementing it must be `Data`, and `Hook` is not: it holds a function, a `Seq`, a resource or a handle",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Same`'s laws compare `Self` values, so a type implementing it must be `Data`, and `Hook` is not: it holds a function, a `Seq`, a resource or a handle",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Maybe`'s laws compare `Self` values, so a type implementing it must be `Data`, and `Hook` is not: it holds a function, a `Seq`, a resource or a handle",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 53
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Same`'s laws compare `Self` values, so a type implementing it must be `Data`, and `Bag<T>` is not: `T` inside it is not: add the bound `T: Data`",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Self` does not implement `Show`, so `{…}` cannot embed it: a law sees only its interface's methods on `Self`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 81
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 81
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`<` is not defined for `Self`: a law sees only its interface's methods on `Self`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 82
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 82
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`+` is not defined for `Self`: a law sees only its interface's methods on `Self`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 46,
+        "line": 82
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 41,
+        "line": 82
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Apart`'s laws compare `Self` values, so a type implementing it must be `Data`, and `Hook` is not: it holds a function, a `Seq`, a resource or a handle",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 99
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 99
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`==` needs a `Data` type, and `T` is not `Data`: add the bound `T: Data`",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 125
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 125
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `Nope`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 132
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 132
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Twice`'s laws compare `Self` values, so a type implementing it must be `Data`, and `Trio<T>` is not: `T` inside it is not: add the bound `T: Data`",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 138
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 138
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Direct`'s laws compare `Self` values, so a type implementing it must be `Data`, and `T` is not: add the bound `T: Data`",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 152
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 152
+      }
+    }
+  }
+]

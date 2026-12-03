@@ -252,12 +252,21 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0210", "cannot-infer", false,
         "type cannot be inferred",
         "Types are inferred only inside a body, from the value and the expected type. When neither decides, as for `[]`, `None`, or `Ok(1)` with no error type, the binding needs an annotation.\n\nExample: `let xs = []`.\n\nFix: `let xs: List<Int> = []`.";
+    "E0230", "incomplete-impl", false,
+        "`impl` does not match its interface",
+        "An `impl Interface for Type` gives exactly the functions the interface declares, each with the interface's signature: the same receiver and mode, the same parameters in number, side of `;`, mode and type (a label keeps its name; positional names are free), and the same result, with `Self` read as the type. It declares no other member and no type parameters of its own. `Data` cannot be implemented by hand: the compiler implements it.\n\nExample: `impl Ord for Version {}`, or `fn cmp(self, other: Int) -> Ordering` where `Ord` declares `other: Self`.\n\nFix: add the missing functions, give each the interface's signature, and move other members to an inherent `impl`.";
+    "E0231", "misplaced-impl", false,
+        "`impl` outside the interface's or the type's module, or a second `impl`",
+        "An `impl Interface for Type` lives in the module that defines the interface or the one that defines the type (the type's head: `List<Money>` is `List`'s). A type implements an interface at most once, whatever the interface's arguments, so a second `impl` that covers the same type, a blanket one included, is an error.\n\nExample: `impl Show for Int` in a package module; `impl Conv<Int> for Box` beside `impl Conv<String> for Box`.\n\nFix: move the `impl` to the interface's or the type's module, or define a type of your own; remove the second `impl`.";
     "E0232", "pub-in-impl", false,
         "`pub` on a member of an `impl Interface for Type`",
         "The interface decides the visibility of the members of `impl Interface for Type`: they are visible wherever the interface and the type both are. A `pub` there would be a second spelling of that.\n\nExample: `impl Show for Money { pub fn show(self) -> String { … } }`.\n\nFix: remove `pub`. To make the method visible, make the interface `pub`.";
     "E0240", "bound-not-met", false,
         "type does not implement the interface",
         "A type argument must implement every interface its bound names. Through an interface path, `I.m(a)`, the type of `Self` (the receiver's, or the one the arguments and the expected type decide) must implement `I`.\n\nExample: `Walk.walk(\"s\")` where nothing implements `Walk` for `String`.\n\nFix: write `impl Walk for String` in the interface's module, or pass a value of a type that implements it.";
+    "E0250", "not-data", false,
+        "type is not `Data`",
+        "`==` and `!=`, and anything that needs `Data` (a `T: Data` bound, `json.encode`), take a type that implements `Data`. The compiler implements it for a type whose fields and payloads all do: not for a function type, a `Seq`, a resource, a task, a capability or a handle. A type parameter is `Data` only under the bound `T: Data`.\n\nExample: `a == b` where `a: Holder` and `Holder = { run: fn(Int) -> Int }`.\n\nFix: compare the fields that are `Data`, or add the bound `T: Data`.";
     "E0310", "positional-same-type", false,
         "two positional parameters share a type",
         "Positional parameters are told apart by type, so two of them must not have the same declared type; a call could swap them unseen. The receiver does not count.\n\nExample: `fn span(start: Int, end: Int)`.\n\nFix: label one or both after `;`: `fn span(start: Int; end: Int)`, called `span(0, end: 9)`.";
@@ -273,6 +282,12 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0331", "discarded-result", false,
         "`let _ =` discards a `Result`, resource or task",
         "`let _ = expr` discards a value on purpose, but not a `Result` (its error would vanish), a resource (it must be finished) or a task.\n\nExample: `let _ = save(io, doc)`.\n\nFix: `save(io, doc)?`, or `match` on the result.";
+    "E0350", "cause-cannot-occur", false,
+        "`find_cause` looks for a type that cannot occur",
+        "`e.find_cause<T>()` returns the first value of type `T` inside `e`: `e` itself, then the fields of the variant or record it holds, depth first, through `Option` fields but not into collections. When no value of type `T` can occur inside `e`'s declared type, the search could never succeed.\n\nExample: `failure.find_cause<inventory.Error>()` where no variant of `failure`'s type holds an `inventory.Error`.\n\nFix: search for a type the error can carry, or carry the cause in a field of the error type.";
+    "E0351", "union-lacks-interface", false,
+        "a member of the union does not implement the interface",
+        "A method of an interface may be called on a union value only when every member of the union implements that interface: the call is a `match` the compiler writes. A member's inherent method of the same name does not count.\n\nExample: `failure.retry_after()` where `failure: StockError | PriceError` and only `StockError` implements `Retryable`.\n\nFix: write `impl Retryable for PriceError`, or `match` on the union and handle that member yourself.";
     "E0400", "immutable-place", false,
         "assignment to an immutable place",
         "A place that is assigned, or passed as `mut`, starts at a `var`, a `mut` parameter or `mut self`, and may then name fields. `let` bindings, pattern bindings, read parameters and constants never change.\n\nExample: `let n = 0` then `n = 1`.\n\nFix: declare it `var n = 0`, or take the parameter as `mut`.";

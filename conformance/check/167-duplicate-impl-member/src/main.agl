@@ -16,6 +16,6 @@ impl Version {
   }
 }
 
-pub fn use_it(v: Version) -> Int {
+fn use_it(v: Version) -> Int {
   v.major + Version.size
 }

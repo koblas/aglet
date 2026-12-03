@@ -1,0 +1,202 @@
+[
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`impl Show for Int` must be in the module that defines `Show` or the one that defines `Int`, and this module defines neither",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`impl Ord for T` covers every type, so it must be in the module that defines `Ord`, and this module does not",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`impl money.Priced for money.Money` must be in the module that defines `money.Priced` or the one that defines `money.Money`, and this module defines neither",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`impl money.Priced for String` lacks `price` that `money.Priced` declares",
+    "related": [],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`impl money.Priced for String` must be in the module that defines `money.Priced` or the one that defines `String`, and this module defines neither",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "an inherent `impl Int` must be in the module that defines `Int`, and this module does not: declare a type of your own, or an interface",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "an inherent `impl List` must be in the module that defines `List`, and this module does not: declare a type of your own, or an interface",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "an inherent `impl money.Money` must be in the module that defines `money.Money`, and this module does not: declare a type of your own, or an interface",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`Data` is implemented by the compiler for every type whose values hold no function, handle or resource; it cannot be implemented by hand: remove this `impl`",
+    "related": [],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`impl Show for List<Money>` must be in the module that defines `Show` or the one that defines `List`, and this module defines neither",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 10
+      },
+      "file": "src/money/money.agl",
+      "start": {
+        "col": 6,
+        "line": 10
+      }
+    }
+  }
+]

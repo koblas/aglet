@@ -1,0 +1,65 @@
+module app
+
+type Money = { cents: Int }
+
+// `<` without `Ord`, `+` without `Add`.
+fn less(a: Money; b: Money) -> Bool {
+  a < b
+}
+
+fn sum(a: Money; b: Money) -> Money {
+  a + b
+}
+
+// A type parameter without the bound.
+fn order<T>(a: T; b: T) -> Bool {
+  a < b
+}
+
+// `==` on what is not `Data`.
+type Holder = { run: fn(Int) -> Int }
+
+fn same(a: Holder; b: Holder) -> Bool {
+  a == b
+}
+
+fn seq_same(a: Seq<Int>; b: Seq<Int>) -> Bool {
+  a != b
+}
+
+fn param_same<T>(a: T; b: T) -> Bool {
+  a == b
+}
+
+// `-` and `*` without `Sub` and `Mul`; `+` on an unbounded `T`.
+fn diff(a: Money; b: Money) -> Money {
+  a - b
+}
+
+fn prod(a: Money; b: Money) -> Money {
+  a * b
+}
+
+fn plus<T>(a: T; b: T) -> T {
+  a + b
+}
+
+// One error for a chain.
+fn chain(a: Money; b: Money, c: Int) -> Money {
+  a + b + a
+}
+
+// A type parameter inside the compared type; a handle (decision GN-6).
+type Box<T> = { item: T }
+
+fn boxes<T>(a: Box<T>; b: Box<T>) -> Bool {
+  a == b
+}
+
+fn options<T>(a: Option<T>; b: Option<T>) -> Bool {
+  a == b
+}
+
+fn handles(io: Io; other: Io) -> Bool {
+  io == other
+}

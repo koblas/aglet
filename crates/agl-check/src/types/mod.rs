@@ -6,25 +6,43 @@
 //! model yet (std signatures, dependencies), is `Unknown` here and is
 //! never the subject of a diagnostic.
 
+mod bounds;
 mod clash;
 mod env;
+mod exposed;
+mod impls;
 mod infer;
+mod kinds;
 mod receivers;
 mod sig;
 mod ty;
 
 pub(crate) use env::Env;
+pub(crate) use impls::{law_data, mismatched};
+pub(crate) use ty::Def;
 pub(crate) use ty::{Prim, Tri};
+
+/// The prelude interfaces' names (spec sections 6 and 13).
+pub(crate) const PRELUDE_IFACES: &[&str] = &["Data", "Show", "Ord", "Add", "Sub", "Mul"];
 
 use crate::scope::Resolved;
 use agl_syntax::{Applicability, Diagnostic};
 
 /// Types one file, reporting into `out`, then settles the E0161 fixes on
 /// whole `let`/`var` bindings the scope walk left for the types to decide
-/// (decision N-15).
-pub(crate) fn check_file(env: &Env<'_>, unit: usize, res: &Resolved, out: &mut Vec<Diagnostic>) {
+/// (decision N-15). Returns the interfaces whose laws compare `Self` with
+/// `==`, for [`impls::law_data`].
+pub(crate) fn check_file(
+    env: &Env<'_>,
+    unit: usize,
+    res: &Resolved,
+    out: &mut Vec<Diagnostic>,
+) -> std::collections::HashSet<Def> {
     sig::check_file(env, unit, out);
     clash::check_file(env, unit, out);
+    impls::check_file(env, unit, out);
+    exposed::check_file(env, unit, out);
+    kinds::check_file(env, unit, out);
     receivers::check_file(env, unit, out);
     let typed = infer::check_file(env, unit, res, out);
     for &(index, value) in &res.wholes {
@@ -63,4 +81,5 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, res: &Resolved, out: &mut V
     if !typed.stray.is_empty() {
         out.retain(|d| !(d.code == "E0161" && typed.stray.contains(&d.span)));
     }
+    typed.self_eq
 }

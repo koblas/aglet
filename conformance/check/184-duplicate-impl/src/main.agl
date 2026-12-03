@@ -1,0 +1,111 @@
+module app
+
+type Pair = { left: Int, right: Int }
+
+impl Show for Pair {
+  fn show(self) -> String { "pair" }
+}
+
+// The same interface twice for one type.
+impl Show for Pair {
+  fn show(self) -> String { "again" }
+}
+
+interface Tag {
+  fn tag(self) -> Int
+}
+
+impl<T> Tag for T {
+  fn tag(self) -> Int { 0 }
+}
+
+// A blanket impl already covers `Pair`.
+impl Tag for Pair {
+  fn tag(self) -> Int { 1 }
+}
+
+type Holder<T> = { item: T }
+
+interface Step {
+  fn step(self) -> Int
+}
+
+impl<T> Step for Holder<T> {
+  fn step(self) -> Int { 0 }
+}
+
+impl Step for Holder<Int> {
+  fn step(self) -> Int {
+    self.item
+  }
+}
+
+// Different instantiations of one generic interface.
+interface Conv<T> {
+  fn conv(self) -> T
+}
+
+impl Conv<Int> for Pair {
+  fn conv(self) -> Int {
+    self.left
+  }
+}
+
+impl Conv<String> for Pair {
+  fn conv(self) -> String { "" }
+}
+
+// Associated functions of two interfaces still clash (E0220).
+interface Make {
+  fn make() -> Self
+}
+
+interface Build {
+  fn make() -> Self
+}
+
+impl Make for Pair {
+  fn make() -> Pair {
+    Pair(left: 0, right: 0)
+  }
+}
+
+impl Build for Pair {
+  fn make() -> Pair {
+    Pair(left: 1, right: 1)
+  }
+}
+
+// A parameter the target does not use (decision IM-12).
+interface Wrap<T> {
+  fn wrap(self) -> T
+}
+
+type Coin = { size: Int }
+
+impl<T> Wrap<T> for Coin {
+  fn wrap(self) -> T { todo }
+}
+
+// An inherent impl's unused parameter: nothing decides it.
+impl<T> Coin {
+  fn coined(self) -> Int { 0 }
+}
+
+// The blanket impl comes second: the later one is reported.
+interface Mark {
+  fn mark(self) -> Int
+}
+
+impl Mark for Coin {
+  fn mark(self) -> Int { 1 }
+}
+
+impl<T> Mark for T {
+  fn mark(self) -> Int { 0 }
+}
+
+// A target that does not resolve is not a duplicate.
+impl Mark for Nope {
+  fn mark(self) -> Int { 2 }
+}

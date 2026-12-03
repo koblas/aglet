@@ -29,8 +29,11 @@ not just choices where it was silent.
 | EXO-3 | Two string literals in `049-rbe-hashmap.agl` exceed 100 columns | Could become `"""` blocks | [examples README](../conformance/examples/README.md) |
 | CHK-2 | Guard and deprecation rules. Done: E0161 on an unused error name (slice 006); E0170 on functions and associated paths, E0171, the `deprecated use` path (slice 007). Left: E0170 on method-call syntax (done, slice 008f); E0170 on interface calls and E0171 on type identity (closed, slice 008d: VA-6, VA-7); E0111 for a refutable inner pattern and the `guard let` fix on E0109 are done (slice 008b); E0112, else falls through (flow checks); the `deprecated` line in `api.agli` (`agl api`) | Flow, api | [005-guard-deprecated-unit.md](design/005-guard-deprecated-unit.md), [007-items-and-visibility.md](design/007-items-and-visibility.md) |
 | FMT-1 | A comment kept from a dropped `-> ()` can land at column 0 between the header and the body (`fmt/144`); layout only, idempotent, nothing lost | Next formatter slice | [005-guard-deprecated-unit.md](design/005-guard-deprecated-unit.md) |
-| VIS-1 | Visibility left after slices 007 and 008c (008c did `pub` on `impl` members, fields through `pub opaque`, `Type.member`): a private type in a `pub` signature (MB-4), a type parameter named like a type. Done in 008d: `m.State` and `Positive(3)` (VA-1, VA-2) | Slice 009 | [007-items-and-visibility.md](design/007-items-and-visibility.md) |
-
+| GN-1 | Bounds with type arguments (`T: Into<String>`, ruled at rev 252): parser, formatter, and the checker matching a bound's arguments against the impl's | Next slice, before flow checks | [018-bounds.md](design/018-bounds.md) |
+| GN-11 | Type arguments written at a call (`f<Int>(…)`) are not checked for count or bounds | Next type-pass slice | [018-bounds.md](design/018-bounds.md) |
+| GN-17 | Std types' type-argument counts and `Map`/`Set` keys' `Ord` are not checked (GN-12, STD-1) | With STD-1 | [018-bounds.md](design/018-bounds.md) |
+| UN-9 | `main`'s shape (`io: Io`, `args`, the `Result` result) is not checked, only its error's `Show`; `check/195` pins only the union form | Flow or `agl run` slice | [019-union-methods.md](design/019-union-methods.md) |
+| GEN-1 | Slice 009's deferred MINORs: `bounds()` is not memoised; `kinds.rs` and `infer.rs` both walk written types; `union_ifaces` scans every impl per union call (index impls by interface) | When profiling says | [018-bounds.md](design/018-bounds.md) |
 | TY-1 | Slice 008a's deferred findings: stored binding types not shared, `-(128)` folding, per-arm cascades after a wrong closure result, E0171 on `Ty` identity (#5, closed in slice 008d, VA-7) (#4, `mut self` calls, done in slice 008e) | When profiling or the formatter rule says (#1–#3) | [008-types.md](design/008-types.md) |
 | TY-2 | The type pass does not type interpolation expressions or the parameters of an unannotated closure whose expected type is unknown, so member diagnostics (E0199, E0170, E0400, idioms) are missed there: `f"{b.old()}"`, `xs.map(fn(x) { x.old() })` | With STD-1 (closure parameters of std calls) and a slice that types placeholders | [012-deprecated-methods.md](design/012-deprecated-methods.md) |
 | STD-1 | Std and prelude signatures (DOC-SPEC 13) are not modelled: their calls are `Unknown`, so `files.write(…)` as a statement is not E0330 and `json.parse(t)?` is not checked against the operand, and a `mut self` std method such as `xs.push(1)` on a read parameter is not E0400, and a std call returning a string (`name.trim()`, `sql.raw(…)`) passes where a `sql.Statement` is expected, with no E0910 (design 014) | A slice of its own, before G1 | [008-types.md](design/008-types.md) (T-2, T-19) |
@@ -41,10 +44,9 @@ not just choices where it was silent.
 ## Checker slices still to build (DOC-SPEC 15 step 2 onward)
 
 Slices 006 (modules, imports and local names), 007 (items and visibility), 008a (types of
-expressions), 008b (patterns), 008c (members), 008e (`mut self` receivers), 008f (deprecated method calls), 008d (types used as values), 008g (SQL statements), 008h (interface-path calls) and 008i (ruled follow-ups) are built. The rest, in order:
+expressions), 008b (patterns), 008c (members), 008e (`mut self` receivers), 008f (deprecated method calls), 008d (types used as values), 008g (SQL statements), 008h (interface-path calls), 008i (ruled follow-ups) and 009 (generics, interfaces and unions) are built. The rest, in order:
 
 | Slice | Covers | Picks up |
 | --- | --- | --- |
-| 009 Generics and interfaces | E0400 on a `mut self` call through a bound (`x.bump()` with `T: Bump`), E0230 (including MC-10's `self` against an interface's `take self`, and MB-16's extra member), E0231, E0240, E0250, E0350, E0351 | VIS-1 (type parameters), MB-4, MB-5, MB-10 (ruled: a bare union stays only `Result`'s error argument) |
 | Flow checks (step 4) | E0107, E0108, E0110, E0112, E0410–E0441 (E0410 with a receiver, `v.merge(v)`; E0420 for a captured `var` receiver), E0500, E0501 | CHK-2 (part) |
 | `agl api` (step 8) | `api.agli`, including the `deprecated` line | CHK-2 (part) |

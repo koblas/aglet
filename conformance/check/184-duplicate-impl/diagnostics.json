@@ -1,0 +1,272 @@
+[
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Show` is already implemented for `Pair`: a type implements an interface at most once, whatever the interface's arguments",
+    "related": [
+      {
+        "message": "`Show` is implemented here",
+        "span": {
+          "end": {
+            "col": 2,
+            "line": 7
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 5
+          }
+        }
+      }
+    ],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`impl Tag for Pair` overlaps the earlier `impl Tag for T`: a type implements an interface at most once, whatever the interface's arguments",
+    "related": [
+      {
+        "message": "`Tag` is implemented here",
+        "span": {
+          "end": {
+            "col": 2,
+            "line": 20
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 18
+          }
+        }
+      }
+    ],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`impl Step for Holder<Int>` overlaps the earlier `impl Step for Holder<T>`: a type implements an interface at most once, whatever the interface's arguments",
+    "related": [
+      {
+        "message": "`Step` is implemented here",
+        "span": {
+          "end": {
+            "col": 2,
+            "line": 35
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 33
+          }
+        }
+      }
+    ],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Conv` is already implemented for `Pair`: a type implements an interface at most once, whatever the interface's arguments",
+    "related": [
+      {
+        "message": "`Conv` is implemented here",
+        "span": {
+          "end": {
+            "col": 2,
+            "line": 52
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 48
+          }
+        }
+      }
+    ],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 54
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 54
+      }
+    }
+  },
+  {
+    "code": "E0220",
+    "docs": "agl explain E0220",
+    "fixes": [],
+    "message": "`make` is an associated function of both `Make` and `Build` here, and no call could choose between them: rename one",
+    "related": [
+      {
+        "message": "`Make` is implemented here",
+        "span": {
+          "end": {
+            "col": 2,
+            "line": 71
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 67
+          }
+        }
+      }
+    ],
+    "rule": "ambiguous-method",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 73
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 73
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`T` does not appear in the type this `impl` is for, so it would implement `Wrap` once for every `T`: a type implements an interface at most once",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 86
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 86
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`T` does not appear in the type this `impl` is for, so nothing decides what `T` is: declare it on the functions that need it",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 91
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 91
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`impl Mark for T` overlaps the earlier `impl Mark for Coin`: a type implements an interface at most once, whatever the interface's arguments",
+    "related": [
+      {
+        "message": "`Mark` is implemented here",
+        "span": {
+          "end": {
+            "col": 2,
+            "line": 102
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 100
+          }
+        }
+      }
+    ],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 104
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 104
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `Nope`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 109
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 109
+      }
+    }
+  }
+]
