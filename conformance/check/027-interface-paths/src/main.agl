@@ -148,7 +148,8 @@ fn described(b: Box) -> String {
   Describe.describe(b)
 }
 
-// MB-9 is open: an associated function two interfaces supply is left alone.
+// Two interfaces with an associated function of one name, implemented
+// for different types, do not clash (decision MB-9).
 interface Named {
   fn named(name: String) -> Self
 }
@@ -165,20 +166,22 @@ impl Named for Score {
   }
 }
 
-impl Titled for Score {
-  fn named(name: String) -> Score {
-    Score(1)
+impl Titled for Version {
+  fn named(name: String) -> Version {
+    Version(1)
   }
 }
 
 pub fn chosen(v: Version, b: Box, p: Pct) -> Int {
-  let s: Score = Named.named("x")
+  let s = Score.named("x")
+  let w = Version.named("y")
   let o = forced(v, b: v)
   let t = ranks.Tier(1)
   let i = imported(t, u: t)
   let g = generic(v, y: v)
   match (o, i, g) {
     _ => s.points +
+      w.major +
       open_receivers(p) +
       undecided_argument(b) +
       converted(b) +

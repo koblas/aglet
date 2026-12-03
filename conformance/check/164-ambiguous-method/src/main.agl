@@ -54,7 +54,8 @@ impl Titled for Score {
 
 fn made() -> Int {
   let s = Score.named("x")
-  s.points
+  let t: Score = Named.named("y")
+  s.points + t.points
 }
 
 fn three(a: Score; b: Score) -> Ordering {

@@ -48,8 +48,9 @@ pub(crate) struct ImplEntry<'a> {
     pub(crate) key: ImplKey,
     /// The lowered target, with the `impl`'s own parameters free.
     pub(crate) target: Ty,
-    /// The `ImplDecl`, which owns those parameters.
+    /// The `ImplDecl`, which owns those parameters, and its unit.
     pub(crate) node: u32,
+    pub(crate) unit: usize,
     /// The interface: its definition, when it lowers to one.
     pub(crate) iface: Option<Def>,
     /// The module the `impl` is in.
@@ -157,6 +158,7 @@ impl<'a> Env<'a> {
             key,
             target,
             node: imp.node,
+            unit: imp.unit,
             iface,
             module,
             methods: &imp.methods,
@@ -871,6 +873,16 @@ impl<'a> Env<'a> {
             _ => true,
         }
     }
+}
+
+/// Whether two impls may apply to one type: either is blanket, or their
+/// targets fit each other with each one's parameters free.
+pub(crate) fn impls_overlap(a: &ImplEntry<'_>, b: &ImplEntry<'_>) -> bool {
+    a.key == ImplKey::Blanket
+        || b.key == ImplKey::Blanket
+        || (a.key == b.key
+            && (target_fits(&a.target, a.node, &b.target, 0)
+                || target_fits(&b.target, b.node, &a.target, 0)))
 }
 
 /// Whether an impl's `target` may be the receiver `t`: the impl's own

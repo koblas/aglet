@@ -141,7 +141,7 @@ impl Walk<'_, '_> {
                 Ty::Unknown
             }
             Found::Ambiguous(ifaces) => {
-                self.ambiguous(member, &ifaces, span, false);
+                self.ambiguous(member, &ifaces, span);
                 Ty::Unknown
             }
             Found::Nothing => {
@@ -340,12 +340,14 @@ impl Walk<'_, '_> {
                 it
             }
             Found::Ambiguous(ifaces) => {
-                // Only an associated function has no receiver to choose by
-                // (decision MB-9).
+                // Two associated functions of one name are the second
+                // `impl`'s E0220 (spec section 6, decision MB-9).
                 let takes_self = ifaces.iter().flatten().next().is_some_and(|d| {
                     matches!(self.env.iface_member(d, member), IfaceMember::Fn(s) if s.receiver.is_some())
                 });
-                self.ambiguous(member, &ifaces, span, !takes_self);
+                if takes_self {
+                    self.ambiguous(member, &ifaces, span);
+                }
                 return Ty::Unknown;
             }
             _ => {
@@ -423,10 +425,8 @@ impl Walk<'_, '_> {
         );
     }
 
-    /// E0220: `member` comes from two or more interfaces.
-    /// `through_type`: reached as `T.member`, where an associated function
-    /// has no receiver to choose by (decision MB-9).
-    fn ambiguous(&mut self, member: &str, ifaces: &[Option<Def>], span: Span, through_type: bool) {
+    /// E0220: method `member` comes from two or more interfaces.
+    fn ambiguous(&mut self, member: &str, ifaces: &[Option<Def>], span: Span) {
         // Entries whose interface does not lower share one `None`, so at
         // most one of them is here.
         let names: Vec<String> = ifaces
@@ -441,17 +441,10 @@ impl Walk<'_, '_> {
             .map(|d| self.env.def_name(self.unit, d))
             .unwrap_or_default();
         // Each call site needs its own rewrite.
-        let msg = if through_type {
-            format!(
-                "`{member}` comes from {}, and nothing chooses between them here: rename one",
-                listed(&names)
-            )
-        } else {
-            format!(
-                "`{member}` is a method of {}: call it as `{first}.{member}(…)` to choose",
-                listed(&names)
-            )
-        };
+        let msg = format!(
+            "`{member}` is a method of {}: call it as `{first}.{member}(…)` to choose",
+            listed(&names)
+        );
         self.error("E0220", span, msg);
     }
 
@@ -857,7 +850,7 @@ impl Walk<'_, '_> {
         match self.env.member(&r, member, true) {
             Found::Ambiguous(ifs) if ifs.contains(&Some(iface.clone())) => {
                 if receiver.is_none() {
-                    // MB-9 is open.
+                    // The second `impl`'s E0220 (decision MB-9).
                     return Ty::Unknown;
                 }
                 self.forced(call, &pc, &r, iface, params, result)

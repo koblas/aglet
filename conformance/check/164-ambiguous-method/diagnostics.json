@@ -3,19 +3,34 @@
     "code": "E0220",
     "docs": "agl explain E0220",
     "fixes": [],
-    "message": "`named` comes from both `Named` and `Titled`, and nothing chooses between them here: rename one",
-    "related": [],
+    "message": "`named` is an associated function of both `Named` and `Titled` here, and no call could choose between them: rename one",
+    "related": [
+      {
+        "message": "`Named` is implemented here",
+        "span": {
+          "end": {
+            "col": 2,
+            "line": 47
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 43
+          }
+        }
+      }
+    ],
     "rule": "ambiguous-method",
     "severity": "error",
     "span": {
       "end": {
-        "col": 22,
-        "line": 56
+        "col": 12,
+        "line": 49
       },
       "file": "src/main.agl",
       "start": {
-        "col": 17,
-        "line": 56
+        "col": 6,
+        "line": 49
       }
     }
   },
@@ -30,12 +45,12 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 61
+        "line": 62
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 61
+        "line": 62
       }
     }
   },
@@ -50,12 +65,12 @@
     "span": {
       "end": {
         "col": 20,
-        "line": 65
+        "line": 66
       },
       "file": "src/main.agl",
       "start": {
         "col": 17,
-        "line": 65
+        "line": 66
       }
     }
   },
@@ -70,12 +85,12 @@
     "span": {
       "end": {
         "col": 21,
-        "line": 66
+        "line": 67
       },
       "file": "src/main.agl",
       "start": {
         "col": 18,
-        "line": 66
+        "line": 67
       }
     }
   },
@@ -90,12 +105,12 @@
     "span": {
       "end": {
         "col": 33,
-        "line": 68
+        "line": 69
       },
       "file": "src/main.agl",
       "start": {
         "col": 30,
-        "line": 68
+        "line": 69
       }
     }
   }

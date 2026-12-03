@@ -6,7 +6,7 @@ as in `Money.percent(m, 25)`, is error E0199, and its safe fix writes `m.percent
 "takes no marker at the call"), 6 (an interface is not a type; one impl per interface and type,
 "whatever the arguments"; E0231 coherence; E0240; type arguments inferred from the arguments and
 the expected type, else E0210). **Picks up:** MB-8 (ruled), design 013 review r1 findings 1–7.
-**Leaves:** MB-9 (unruled). **Status:** built
+**Also builds:** MB-9, ruled during the slice (DOC-SPEC rev 243, section 6 Coherence). **Status:** built
 
 ## Scope
 
@@ -16,8 +16,9 @@ the expected type, else E0210). **Picks up:** MB-8 (ruled), design 013 review r1
 | E0199 for a member the interface does not declare, a law, or `I.m` used as a value | Interface paths whose receiver is a type parameter (`Walk.walk(x)` with `x: T`): slice 009, silent here |
 | E0240 when `Self` is decided and does not implement `I`, where the impl index is complete | Prelude interfaces on prelude and std types (`Show.show(3)`): STD-1, silent |
 | E0210 when nothing decides `Self` | Moves through `take self` (flow checks) |
-| MB-8: E0199 with a safe fix for `I.m(a, …)` and `T.m(a, …)` that are second spellings of `a.m(…)`; `T.f(…)` for `I.f(…)` on an associated function | Any choice for MB-9 (E0220 between associated functions) |
-| E0220 through a type (`Version.cmp(a, b)`) points to the interface path for a method, "rename one" only for an associated function | |
+| MB-8: E0199 with a safe fix for `I.m(a, …)` and `T.m(a, …)` that are second spellings of `a.m(…)`; `T.f(…)` for `I.f(…)` on an associated function | |
+| E0220 through a type (`Version.cmp(a, b)`) points to the interface path for a method | |
+| MB-9 (ruled mid-slice): E0220 at the second `impl` when two interfaces implemented for one type both declare an associated function of one name; nothing at the call | |
 
 ## Design
 
@@ -63,8 +64,8 @@ On the silent rows an interface parameter that nothing decided becomes `Unknown`
 `let` E0210 follows (`let y = Conv.conv(x)` with `x: T`).
 
 An associated function (no receiver) follows the same table with `R.m(…)` in place of
-`a.m(…)` (IP-6); but where `R.m` is itself ambiguous (MB-9) the path is left as today,
-`Unknown` and silent, and recorded as open, not accepted.
+`a.m(…)` (IP-6); but where `R.m` is itself ambiguous, the second `impl` has MB-9's E0220
+and the path is `Unknown` and silent (one root cause).
 
 **E0240's index is complete** when `I` is a package interface (any impl must sit in `I`'s module
 or `R`'s, E0231) or `R` is a closed package type (a prelude interface's impl must sit in `R`'s
@@ -95,8 +96,15 @@ except where the marked place cannot change: then E0400 alone (T-22). A `mut sel
 reached through an accepted path runs `mut_receiver` on argument 0's expression (E0400 on a
 `let`, as for `a.m()`). The E0199 rows add no marker E0200: their fix drops the marker.
 
-**E0220 through a type.** `type_member`'s ambiguous case says "rename one" only for an
-associated function; a method gets "`cmp` is a method of both `Ord` and `Rank`: call it as
+**MB-9** (`types/clash.rs`, ruled at rev 243). For each `impl I for T` of the file, an earlier
+impl in package order (`Env::impls`) of another interface that may apply to the same type (equal
+keys whose targets fit, or a blanket impl) and also declares an associated function `f` with no
+`self` makes this `impl` E0220 at its interface: "`f` is an associated function of both `I1` and
+`I2` here, and no call could choose between them: rename one", with the earlier impl related
+when it is in the same file. `T.f(…)` and `I.f(…)` then report nothing at the call.
+
+**E0220 through a type.** `type_member`'s ambiguous case said "rename one" for every
+call; an associated function now has nothing at the call (MB-9), and a method gets "`cmp` is a method of both `Ord` and `Rank`: call it as
 `Ord.cmp(…)` to choose", as on a value.
 
 ## Errors and recovery
@@ -128,7 +136,8 @@ a new diagnostic, and `b.size()` would be E0170.
 
 | Case | Accepts / rejects | Pins |
 | --- | --- | --- |
-| `check/027-interface-paths` | Accepts | `Rank.cmp(a, b)` and `Ord.cmp(a, b)` forced by E0220, typed `Ordering`; `m.Rank.cmp(a, b)` through an import; a generic interface whose argument the impl fixes (`Conv.conv(b)` typed `Int` under E0220); a forced `mut self` path on a `var`; `Show.show(3)` and `Ord.cmp(1, 2)` silent (IP-4); a type parameter receiver silent; a blanket impl (IP-5); `let y = Conv.conv(x)` with `x: T` (no E0210); `Show.show(p)` and `Walk.walk(p)` on a refinement over `Int` with `impl Walk for Int`; `Walk.walk(5)`, a tuple receiver. MB-9's `let s: Score = Named.named("x")` is silent and recorded as open, not accepted |
+| `check/027-interface-paths` | Accepts | `Rank.cmp(a, b)` and `Ord.cmp(a, b)` forced by E0220, typed `Ordering`; `m.Rank.cmp(a, b)` through an import; a generic interface whose argument the impl fixes (`Conv.conv(b)` typed `Int` under E0220); a forced `mut self` path on a `var`; `Show.show(3)` and `Ord.cmp(1, 2)` silent (IP-4); a type parameter receiver silent; a blanket impl (IP-5); `let y = Conv.conv(x)` with `x: T` (no E0210); `Show.show(p)` and `Walk.walk(p)` on a refinement over `Int` with `impl Walk for Int`; `Walk.walk(5)`, a tuple receiver. two interfaces' associated functions of one name on different types (MB-9) |
+| `check/164-ambiguous-method` (MB-9) | Rejects | E0220 at `impl Titled for Score`, none at `Score.named("x")` or `let t: Score = Named.named("y")` |
 | `check/164-ambiguous-method` (edited) | Rejects | `Version.cmp(a, b)` points to `Ord.cmp(…)`; `Ord.cmp(a, b)` now typed |
 | `check/163-unknown-type-member` (rebless) | Rejects | `Sized.len(s)` gains its fix `s.len()` |
 | `check/169-deprecated-method-call` (unchanged) | Rejects | `Box.size(b)` keeps no fix (MD-4) |
