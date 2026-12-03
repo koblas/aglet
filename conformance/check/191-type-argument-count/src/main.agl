@@ -1,0 +1,32 @@
+module app
+
+type Box<T> = { item: T }
+
+type Coin = { size: Int }
+
+interface Conv<T> {
+  fn conv(self) -> T
+}
+
+// Too many, too few, and on a prelude type.
+fn many(b: Box<Int, Int>) -> Int { 0 }
+
+fn bare(b: Box) -> Int { 0 }
+
+fn listed(xs: List<Int, Int>) -> Int { 0 }
+
+// No higher-kinded types: a parameter or a built-in type takes none.
+fn kinds<T>(x: T<Int>, y: Int<Bool>) -> Int { 1 }
+
+// The header's interface.
+impl Conv for Coin {
+  fn conv(self) -> Int { 0 }
+}
+
+impl Show<Int> for Coin {
+  fn show(self) -> String { "coin" }
+}
+
+fn uses(c: Coin) -> Int {
+  many(Box(1)) + bare(Box(2))
+}

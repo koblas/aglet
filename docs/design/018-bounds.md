@@ -141,3 +141,14 @@ arity, conditional impls.
   unresolved bound widened; higher-kinded uses in GN-7; call-site type arguments recorded (GN-11,
   deferred); built-in table per section 6 (GN-9). MINORs: GN-3 marked a defect candidate; GN-13;
   `Map`/`Set` keys to STD-1's open item; `Ordered<T>` and #14's inputs added to 176.
+
+## As built
+
+- Written types are checked in `kinds.rs`, which already walks every `PathType` with the type
+  parameters in scope; no `written.rs`. `Env::arity` decides GN-7, and lowering gives `Unknown`
+  for a wrong count, so uses are silent.
+- A conditional impl's bound is judged as an inferred type argument: an impl method's signature
+  carries the impl's parameters, which `sig_value` instantiates and records like a function's.
+  `Found::Unmet` is not needed. The message names "the `impl` behind `show`".
+- An annotation and a constructor that both name a failing argument are two sites, each
+  reported; `check/176` keeps them in separate functions.

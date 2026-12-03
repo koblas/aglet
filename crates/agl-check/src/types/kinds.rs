@@ -1,11 +1,14 @@
-//! An interface is not a type (spec section 6): an interface named where
-//! a type is written, and a type named where an `impl` header names its
-//! interface, are E0199 (decision IM-8).
+//! Written types (spec section 6). An interface is not a type: an
+//! interface named where a type is written, a type named where an `impl`
+//! header names its interface, and a type named as a bound are E0199
+//! (decision IM-8). A written type gives as many type arguments as its
+//! type takes, E0200 otherwise (GN-7), and each meets its parameter's
+//! bounds, E0240 otherwise (E0250 for `Data`, GN-3).
 
 use super::env::{Env, Scope};
-use super::ty::Ty;
+use super::ty::{Def, ParamId, Tri, Ty};
 use crate::std_lib;
-use agl_syntax::{Diagnostic, Keyword, SyntaxKind};
+use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind};
 
 pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
     let Some(ast) = env.ast(unit) else { return };
@@ -48,6 +51,10 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
             .flatten();
         if let Some(s) = slot {
             not_an_interface(env, &sc, s, out);
+            written(env, &sc, s, out);
+        }
+        if kind == SyntaxKind::PathType {
+            written(env, &sc, n, out);
         }
         if kind == SyntaxKind::TypeParam {
             type_bounds(env, unit, n, out);
@@ -95,6 +102,102 @@ fn type_bounds(env: &Env<'_>, unit: usize, n: u32, out: &mut Vec<Diagnostic>) {
             ),
         ));
     }
+}
+
+/// E0200 when `PathType` `n` gives the wrong number of type arguments;
+/// else E0240 or E0250 for each argument that fails a bound of the
+/// package type's parameter.
+fn written(env: &Env<'_>, sc: &Scope, n: u32, out: &mut Vec<Diagnostic>) {
+    let Some(ast) = env.ast(sc.unit) else { return };
+    if let Some((name, taken, given)) = env.arity(sc, n) {
+        let what = match taken {
+            0 => format!("`{name}` takes no type arguments"),
+            1 => format!("`{name}` takes 1 type argument"),
+            k => format!("`{name}` takes {k} type arguments"),
+        };
+        out.push(Diagnostic::error(
+            "E0200",
+            ast.span(n),
+            format!("{what}, and this gives {given}"),
+        ));
+        return;
+    }
+    let Ty::Named(d @ Def::Pkg { .. }, args) = env.lower_iface(sc, n) else {
+        return;
+    };
+    let Def::Pkg { module, name } = &d else {
+        return;
+    };
+    let Some(it) = env.table(*module).and_then(|tb| tb.types.get(&**name)) else {
+        return;
+    };
+    let arg_nodes: Vec<u32> = ast
+        .node_of(n, SyntaxKind::TypeArgs)
+        .map(|a| {
+            ast.nodes(a)
+                .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+                .collect()
+        })
+        .unwrap_or_default();
+    let decl_names = env
+        .ast(it.unit)
+        .map(|a| Env::tparam_names(&a, it.node))
+        .unwrap_or_default();
+    for (index, ((arg, node), pname)) in args.iter().zip(&arg_nodes).zip(&decl_names).enumerate() {
+        if let Ty::Param(p) = arg
+            && !env.bounds_known(p)
+        {
+            continue;
+        }
+        let p = ParamId {
+            unit: it.unit,
+            owner: it.node,
+            index,
+            name: pname.as_str().into(),
+        };
+        for b in env.bounds(&p) {
+            if env.implements(arg, &b) != Tri::No {
+                continue;
+            }
+            out.push(unmet(
+                env,
+                sc.unit,
+                ast.span(*node),
+                arg,
+                &b,
+                &format!("`{name}`'s parameter `{pname}` needs"),
+            ));
+            break;
+        }
+    }
+}
+
+/// E0240 (E0250 for `Data`) for type `arg` failing bound `b`; `who`
+/// says what needs it: "`f`'s parameter `T` needs".
+pub(crate) fn unmet(
+    env: &Env<'_>,
+    unit: usize,
+    span: Span,
+    arg: &Ty,
+    b: &Def,
+    who: &str,
+) -> Diagnostic {
+    let tn = env.show_ty(unit, arg);
+    let bn = env.def_name(unit, b);
+    let fix = match arg {
+        Ty::Param(_) => format!("add the bound `{tn}: {bn}`"),
+        _ => format!("pass a type that implements `{bn}`"),
+    };
+    let code = if *b == Def::Prelude("Data") {
+        "E0250"
+    } else {
+        "E0240"
+    };
+    Diagnostic::error(
+        code,
+        span,
+        format!("`{tn}` does not implement `{bn}`, which {who}: {fix}"),
+    )
 }
 
 /// E0199 when `PathType` `n` names an interface.

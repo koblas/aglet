@@ -142,6 +142,10 @@ pub(crate) struct Walk<'e, 'a> {
     path_calls: HashMap<u32, member::PathCall>,
     /// Path calls whose `Self` waits for the end of their statement.
     deferred_paths: Vec<(usize, u32, member::PathCall)>,
+    /// Type arguments inferred at a call or constructor, judged against
+    /// their parameter's bounds once the file is typed: the variable, the
+    /// parameter, the callee's span and name (design 018).
+    bound_uses: Vec<(Ty, ParamId, Span, String)>,
 }
 
 /// Types one file. Returns the settled type of each `let`/`var` value, and
@@ -188,6 +192,7 @@ pub(crate) fn check_file(
         str_ops: HashSet::new(),
         path_calls: HashMap::new(),
         deferred_paths: Vec::new(),
+        bound_uses: Vec::new(),
     };
     for ev in ast.tree().preorder() {
         match ev {
@@ -196,6 +201,7 @@ pub(crate) fn check_file(
             WalkEvent::Token(_) => {}
         }
     }
+    w.check_bound_uses();
     Typed {
         values: w.values,
         stray: w.stray_names,
@@ -1253,6 +1259,11 @@ impl Walk<'_, '_> {
             .iter()
             .map(|p| (p.clone(), self.tab.fresh(Origin::Param)))
             .collect();
+        let span = self.ast.span(n);
+        self.bound_uses.extend(
+            vars.iter()
+                .map(|(p, v)| (v.clone(), p.clone(), span, name.clone())),
+        );
         let map = |p: &ParamId| vars.iter().find(|(q, _)| q == p).map(|(_, v)| v.clone());
         let params: Vec<Param> = sig
             .params
@@ -1303,6 +1314,11 @@ impl Walk<'_, '_> {
                 (p.clone(), self.tab.fresh(origin))
             })
             .collect();
+        let span = self.ast.span(n);
+        self.bound_uses.extend(
+            vars.iter()
+                .map(|(p, v)| (v.clone(), p.clone(), span, name.to_string())),
+        );
         let map = |p: &ParamId| vars.iter().find(|(q, _)| q == p).map(|(_, v)| v.clone());
         let owner = subst(&c.owner, &map, 0);
         if c.fields.is_empty() {
@@ -1835,6 +1851,41 @@ impl Walk<'_, '_> {
             return statement();
         }
         Ty::Prim(Prim::String)
+    }
+
+    /// E0240 (E0250 for `Data`, decision GN-3) for each inferred type
+    /// argument that fails its parameter's bounds; once per (callee,
+    /// parameter). An argument still undecided says nothing (GN-12).
+    fn check_bound_uses(&mut self) {
+        let uses = std::mem::take(&mut self.bound_uses);
+        let mut seen: HashSet<(Span, ParamId)> = HashSet::new();
+        for (v, p, span, callee) in uses {
+            let t = self.tab.resolve(&v);
+            let mut free = Vec::new();
+            self.tab.free_vars(&t, &mut free);
+            if !free.is_empty() || seen.contains(&(span, p.clone())) {
+                continue;
+            }
+            if let Ty::Param(q) = &t
+                && !self.env.bounds_known(q)
+            {
+                continue;
+            }
+            let who = match self.env.ast(p.unit).and_then(|a| a.kind(p.owner)) {
+                Some(SyntaxKind::ImplDecl) => {
+                    format!("the `impl` behind `{callee}` needs of its `{}`", p.name)
+                }
+                _ => format!("`{callee}`'s parameter `{}` needs", p.name),
+            };
+            for b in self.env.bounds(&p) {
+                if self.env.implements(&t, &b) == Tri::No {
+                    seen.insert((span, p.clone()));
+                    let d = super::kinds::unmet(self.env, self.unit, span, &t, &b, &who);
+                    self.out.push(d);
+                    break;
+                }
+            }
+        }
     }
 
     /// E0240 when `{e}` in an `f` literal has a type that does not

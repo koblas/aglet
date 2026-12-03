@@ -145,6 +145,19 @@ struct Walked {
 /// The std types that are resources (spec section 13).
 const STD_RESOURCES: &[(&str, &str)] = &[("fs", "File"), ("net", "Conn"), ("net", "Listener")];
 
+/// The prelude's generic types and how many type arguments each takes;
+/// every other prelude type takes none.
+const PRELUDE_ARITY: &[(&str, usize)] = &[
+    ("List", 1),
+    ("Map", 2),
+    ("Set", 1),
+    ("Option", 1),
+    ("Result", 2),
+    ("Task", 1),
+    ("Seq", 1),
+    ("Timed", 1),
+];
+
 impl<'a> Env<'a> {
     /// Fills [`Env::impls`] from the item tables.
     pub(crate) fn index_impls(&mut self) {
@@ -363,6 +376,13 @@ impl<'a> Env<'a> {
     }
 
     /// The display of a definition as `unit` would write it.
+    /// How a message in `unit` writes a type with no variables.
+    pub(crate) fn show_ty(&self, unit: usize, t: &Ty) -> String {
+        let mut s = String::new();
+        super::ty::write_ty(&mut s, t, &|_| None, &|d| self.def_name(unit, d), 0);
+        s
+    }
+
     pub(crate) fn def_name(&self, unit: usize, d: &Def) -> String {
         match d {
             Def::Prelude(n) => (*n).to_string(),
@@ -395,6 +415,9 @@ impl<'a> Env<'a> {
         if ast.kind(n) != Some(SyntaxKind::PathType) {
             return self.lower(sc, n);
         }
+        if self.arity(sc, n).is_some() {
+            return Ty::Unknown;
+        }
         let args = ast
             .node_of(n, SyntaxKind::TypeArgs)
             .map(|a| {
@@ -405,6 +428,37 @@ impl<'a> Env<'a> {
             })
             .unwrap_or_default();
         self.path_type(sc, &ast, n, args)
+    }
+
+    /// When `PathType` `n` gives a number of type arguments other than
+    /// what its type takes: the name, the number taken and the number
+    /// given (decision GN-7). A type parameter and a built-in type take
+    /// none: there are no higher-kinded types (spec section 6).
+    pub(crate) fn arity(&self, sc: &Scope, n: u32) -> Option<(String, usize, usize)> {
+        let ast = self.ast(sc.unit)?;
+        if ast.kind(n) != Some(SyntaxKind::PathType) || ast.has_keyword(n, Keyword::SelfType) {
+            return None;
+        }
+        let given = ast.node_of(n, SyntaxKind::TypeArgs).map_or(0, |a| {
+            ast.nodes(a)
+                .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+                .count()
+        });
+        let taken = match self.path_type(sc, &ast, n, Vec::new()) {
+            Ty::Param(_) | Ty::Prim(_) => 0,
+            Ty::Named(Def::Pkg { module, name }, _) => {
+                let it = self.table(module)?.types.get(&*name)?;
+                let decl = self.ast(it.unit)?;
+                Env::tparam_names(&decl, it.node).len()
+            }
+            Ty::Named(Def::Prelude(x), _) => match PRELUDE_ARITY.iter().find(|(p, _)| *p == x) {
+                Some((_, k)) => *k,
+                None => 0,
+            },
+            _ => return None,
+        };
+        let name = ast.upper(n).map(|t| ast.text(t).to_string())?;
+        (taken != given).then_some((name, taken, given))
     }
 
     fn lower_at(&self, sc: &Scope, n: u32, depth: usize) -> Ty {
@@ -452,6 +506,8 @@ impl<'a> Env<'a> {
                 }
                 Ty::Fn(params, Box::new(result))
             }
+            // A wrong number of arguments has its E0200 (decision GN-7).
+            Some(SyntaxKind::PathType) if self.arity(sc, n).is_some() => Ty::Unknown,
             Some(SyntaxKind::PathType) => {
                 let args = ast
                     .node_of(n, SyntaxKind::TypeArgs)
