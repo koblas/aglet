@@ -17,8 +17,6 @@ not just choices where it was silent.
 
 | ID | Summary | Record |
 | --- | --- | --- |
-| IP-3 | `Ord.cmp(a, b)` where `a`'s type has an inherent `cmp` (MB-7): read as E0199 with no fix, so the interface's method has no spelling outside generic code | [decisions.md](decisions.md), [015-interface-paths.md](design/015-interface-paths.md) |
-| IP-6 | `I.f(…)` for an associated function whose `Self` is decided: read as E0199 with a fix to `R.f(…)` (MB-8 by analogy); accepted where `R.f` cannot reach the impl. To confirm | [decisions.md](decisions.md), [015-interface-paths.md](design/015-interface-paths.md) |
 | VA-8 | `pub opaque` on a refinement hides nothing DOC-SPEC 4 names; read as hiding `R.of` (E0197 from another module) | [decisions.md](decisions.md), [013-values.md](design/013-values.md) |
 
 ## Deferred work (owner: slice)
