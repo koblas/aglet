@@ -6,7 +6,7 @@ member of `impl Interface for Type` takes no `pub` … (E0232); the safe fix rem
 (`let`: "The same rule holds for the pattern of a `for` loop and for a lambda's tuple parameter";
 E0109's fix "`let p = e?` as a review fix" for `let Ok(p) = e` in a function returning `Result`),
 constructor patterns and the formatter ("A field pattern `total: total` becomes `total`").
-**Picks up:** PM-2, PM-6, PM-9, MB-3, MC-8, IP-3, VA-8's literal (all ruled; VA-8 at rev 245). **Status:** draft
+**Picks up:** PM-2, PM-6, PM-9, MB-3, MC-8, IP-3, VA-8's literal (all ruled; VA-8 at rev 245). **Status:** built
 
 ## Scope
 

@@ -41,10 +41,10 @@ not just choices where it was silent.
 ## Checker slices still to build (DOC-SPEC 15 step 2 onward)
 
 Slices 006 (modules, imports and local names), 007 (items and visibility), 008a (types of
-expressions), 008b (patterns), 008c (members), 008e (`mut self` receivers), 008f (deprecated method calls), 008d (types used as values), 008g (SQL statements) and 008h (interface-path calls) are built. The rest, in order:
+expressions), 008b (patterns), 008c (members), 008e (`mut self` receivers), 008f (deprecated method calls), 008d (types used as values), 008g (SQL statements), 008h (interface-path calls) and 008i (ruled follow-ups) are built. The rest, in order:
 
 | Slice | Covers | Picks up |
 | --- | --- | --- |
-| 009 Generics and interfaces | E0400 on a `mut self` call through a bound (`x.bump()` with `T: Bump`), E0230, E0231, E0240, E0250, E0350, E0351 | VIS-1 (type parameters), MB-4, MB-5, MB-10 (ruled: a bare union stays only `Result`'s error argument) |
+| 009 Generics and interfaces | E0400 on a `mut self` call through a bound (`x.bump()` with `T: Bump`), E0230 (including MC-10's `self` against an interface's `take self`, and MB-16's extra member), E0231, E0240, E0250, E0350, E0351 | VIS-1 (type parameters), MB-4, MB-5, MB-10 (ruled: a bare union stays only `Result`'s error argument) |
 | Flow checks (step 4) | E0107, E0108, E0110, E0112, E0410–E0441 (E0410 with a receiver, `v.merge(v)`; E0420 for a captured `var` receiver), E0500, E0501 | CHK-2 (part) |
 | `agl api` (step 8) | `api.agli`, including the `deprecated` line | CHK-2 (part) |
