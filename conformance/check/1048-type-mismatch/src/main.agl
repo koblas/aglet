@@ -16,7 +16,7 @@ fn takes(n: Int; label: String) -> Int {
 
 fn annotation() -> Int {
   let s: String = 1
-  s.len()
+  return s.len()
 }
 
 fn argument() -> Int {
@@ -29,7 +29,7 @@ fn early(n: Int) -> String {
   if n > 0 {
     return n
   }
-  "x"
+  return "x"
 }
 
 fn condition(n: Int) -> Int {
@@ -42,7 +42,7 @@ fn condition(n: Int) -> Int {
 
 fn branches(n: Int) -> Int {
   let v = if n > 0 { 1 } else { "one" }
-  v.len()
+  return v.len()
 }
 
 fn arms(s: Shape) -> Float {
@@ -77,7 +77,7 @@ fn loops() -> Int {
   for i in 5 {
     t = t + i
   }
-  t
+  return t
 }
 
 fn without_else(n: Int) -> Int {
@@ -119,7 +119,7 @@ fn while_result(r: Result<Int, Color>) -> Int {
   while let Some(x) = r {
     let _ = x
   }
-  0
+  return 0
 }
 
 fn contract(n: Int) -> Int
@@ -143,7 +143,7 @@ fn bump(n: mut Int) {
 fn modes(n: Int) -> Int {
   var m = n
   bump(m)
-  takes(mut m, label: "x")
+  return takes(mut m, label: "x")
 }
 
 interface Size {
@@ -158,7 +158,7 @@ fn conditions(n: Int) -> Int
   while n {
     assert n, "never"
   }
-  n
+  return n
 }
 
 test conditions {

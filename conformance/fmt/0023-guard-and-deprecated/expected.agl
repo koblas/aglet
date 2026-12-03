@@ -9,5 +9,5 @@ pub fn lookup(io: Io, source: Pricing, sku: Sku) -> Result<Money, Error>
   guard let Ok(sku) = Sku.parse(sku_text) else problem {
     return Ok(Unavailable)
   }
-  price_of(io, source, sku)
+  return price_of(io, source, sku)
 }

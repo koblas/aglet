@@ -133,7 +133,13 @@ fn normalise(src: &str, p: &Parsed) -> Normal {
                     import_at.get_or_insert(items.len());
                 }
                 if !dropped {
-                    item = Some(Item::Enter(kind as u16));
+                    // `{ return x }` prints as `{ x }`.
+                    let as_kind = if unit.returns.contains(&n) {
+                        SyntaxKind::ExprStmt
+                    } else {
+                        kind
+                    };
+                    item = Some(Item::Enter(as_kind as u16));
                 }
             }
             WalkEvent::Leave(_) => {

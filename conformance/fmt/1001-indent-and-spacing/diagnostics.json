@@ -7,10 +7,10 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "spacing\n\nfn f(a: Int, b: Int) -> Int {\n  let x = a + b * 2\n  let y = -x\n  if x > 0 {\n    y\n  } else {\n    x\n  ",
+            "replace": "spacing\n\nfn f(a: Int, b: Int) -> Int {\n  let x = a + b * 2\n  let y = -x\n  return if x > 0 { y } else { x ",
             "span": {
               "end": {
-                "col": 18,
+                "col": 25,
                 "line": 5
               },
               "file": "input.agl",

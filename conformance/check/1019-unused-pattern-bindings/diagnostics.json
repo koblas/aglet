@@ -174,12 +174,12 @@
             "replace": "_",
             "span": {
               "end": {
-                "col": 18,
+                "col": 25,
                 "line": 22
               },
               "file": "src/main.agl",
               "start": {
-                "col": 17,
+                "col": 24,
                 "line": 22
               }
             }
@@ -194,12 +194,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 18,
+        "col": 25,
         "line": 22
       },
       "file": "src/main.agl",
       "start": {
-        "col": 17,
+        "col": 24,
         "line": 22
       }
     }

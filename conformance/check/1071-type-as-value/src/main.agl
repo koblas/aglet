@@ -35,7 +35,7 @@ fn sums() -> Int {
   let _ = Timed
   let _ = json.Value
   let _ = m.Walk
-  0
+  return 0
 }
 
 fn refinements(x: Int) -> Int {
@@ -48,7 +48,7 @@ fn refinements(x: Int) -> Int {
   let _ = m.Opq(3)
   let _ = Name("x")
   let _ = Few([1])
-  0
+  return 0
 }
 
 fn others<T>(x: T, f: Float) -> Int {
@@ -58,11 +58,11 @@ fn others<T>(x: T, f: Float) -> Int {
   let _ = Io
   let _ = Handle
   let _ = T
-  0
+  return 0
 }
 
 fn hidden() -> Int {
   let _ = m.Box
   let _ = m.Hidden
-  0
+  return 0
 }

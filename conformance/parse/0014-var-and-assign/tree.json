@@ -139,7 +139,8 @@
         ]
       ],
       "newline \n",
-      ["ExprStmt",
+      ["ReturnStmt",
+        "keyword return",
         ["NameExpr", "lower n"]
       ],
       "newline \n",

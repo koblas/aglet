@@ -39,7 +39,7 @@ fn minted<T: Make<Int>>() -> T {
 // A matching impl meets the bound at a call.
 fn call_site(c: Coin) -> String {
   let m: Coin = minted()
-  f"{text(c)}{text(m)}"
+  return f"{text(c)}{text(m)}"
 }
 
 // `T` passed on where another parameter needs the same bound.
@@ -55,7 +55,7 @@ fn convert<T: Into<U>, U>(x: T) -> U {
 
 fn annotated(c: Coin) -> String {
   let s: String = convert(c)
-  s
+  return s
 }
 
 // A parameter in its own bound's arguments.

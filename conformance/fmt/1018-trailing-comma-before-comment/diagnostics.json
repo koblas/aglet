@@ -7,7 +7,7 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": ", // last\n  )\n  match x {\n    0 => 1,",
+            "replace": ", // last\n  )\n  return match x {\n    0 => 1,",
             "span": {
               "end": {
                 "col": 14,

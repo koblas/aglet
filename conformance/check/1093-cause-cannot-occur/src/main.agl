@@ -15,7 +15,7 @@ fn search(o: Outer) -> Int {
   let b = o.find_cause<Other>()
   // No type argument.
   let c = o.find_cause()
-  match (a, b, c) {
+  return match (a, b, c) {
     _ => 0,
   }
 }
@@ -32,7 +32,7 @@ fn more(p: Pairs, w: Wrap<Int>, h: Hooked) -> Int {
   let a = p.find_cause<Inner>()
   let b = w.find_cause<Inner>()
   let c = h.find_cause<Inner>()
-  match (a, b, c) {
+  return match (a, b, c) {
     _ => 0,
   }
 }
@@ -41,7 +41,7 @@ fn more(p: Pairs, w: Wrap<Int>, h: Hooked) -> Int {
 fn lost<T: Nope>(x: T, l: List<T>) -> Int {
   let a = x.find_cause<Inner>()
   let b = l.find_cause<Inner>()
-  match (a, b) {
+  return match (a, b) {
     _ => 0,
   }
 }
@@ -53,7 +53,7 @@ type Holder = { run: fn() -> Int }
 fn wanted<T: Data>(x: T, o: Outer) -> Int {
   let a = x.find_cause<Holder>()
   let b = o.find_cause<Inner | Other>()
-  match (a, b) {
+  return match (a, b) {
     _ => 0,
   }
 }

@@ -24,22 +24,22 @@ fn load(n: Int) -> Result<Int, Missing | Invalid> {
 
 fn option_in_result(n: Int) -> Result<Int, Missing> {
   let v = lookup(n)?
-  Ok(v)
+  return Ok(v)
 }
 
 fn result_in_option(n: Int) -> Option<Int> {
   let v = load(n)?
-  Some(v)
+  return Some(v)
 }
 
 fn not_either(n: Int) -> Option<Int> {
   let v = n?
-  Some(v)
+  return Some(v)
 }
 
 fn narrower(n: Int) -> Result<Int, Missing> {
   let v = load(n)?
-  Ok(v)
+  return Ok(v)
 }
 
 fn in_unit(n: Int) {
@@ -49,7 +49,7 @@ fn in_unit(n: Int) {
 
 fn in_closure(n: Int) -> Int {
   let f = fn(x: Int) -> Option<Int> { Some(load(x)?) }
-  match f(n) {
+  return match f(n) {
     Some(v) => v,
     None => 0,
   }
@@ -61,7 +61,7 @@ fn unknown_operand(text: String) -> Int {
 
 fn mixed(o: Option<Int>, r: Result<Int, Missing>) -> Int {
   let g = fn(a: Option<Int>, b: Result<Int, Missing>) { Some(a? + b?) }
-  match g(o, r) {
+  return match g(o, r) {
     Some(v) => v,
     None => 0,
   }

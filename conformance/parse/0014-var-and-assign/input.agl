@@ -12,5 +12,5 @@ fn count(xs: List<Int>) -> Int {
   var total: Int = 0
   n = n + 1
   total = total + n
-  n
+  return n
 }

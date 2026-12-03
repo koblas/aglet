@@ -232,12 +232,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 39,
+        "col": 46,
         "line": 73
       },
       "file": "src/main.agl",
       "start": {
-        "col": 35,
+        "col": 42,
         "line": 73
       }
     }

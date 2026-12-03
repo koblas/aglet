@@ -36,5 +36,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     }
     console.print(f"{n}")?
   }
-  Ok(())
+  return Ok(())
 }

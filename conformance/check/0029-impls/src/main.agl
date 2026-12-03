@@ -133,7 +133,7 @@ fn uses(b: Box, c: Counter, s: shapes.Square, t: Tree) -> Int {
   let made: Box = Box.make(3)
   let r = b.rank(made, strict: true)
   let shown = f"{b.show()} {s.show()} {1.describe()}"
-  first([t.size], 0) + n + r + shown.len() + c.n + s.side + b.area()
+  return first([t.size], 0) + n + r + shown.len() + c.n + s.side + b.area()
 }
 
 // One interface for two instantiations of one type: they do not overlap

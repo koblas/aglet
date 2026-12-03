@@ -9,5 +9,5 @@ fn f(a: Int, b: Int) -> Int {
     a,
     b, // c
   )
-  x
+  return x
 }

@@ -115,7 +115,8 @@
         ]
       ],
       "newline \n",
-      ["ExprStmt",
+      ["ReturnStmt",
+        "keyword return",
         ["CallExpr",
           ["NameExpr", "upper Ok"],
           ["ArgList",

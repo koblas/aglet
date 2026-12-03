@@ -4,7 +4,7 @@ fn parse(s: String) -> Result<Int, String> {
   guard let Ok(n) = to_int(s) else problem {
     return Err("bad")
   }
-  Ok(n)
+  return Ok(n)
 }
 
 fn to_int(s: String) -> Result<Int, String> {

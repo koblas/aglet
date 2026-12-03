@@ -55,7 +55,7 @@ type Shape =
 fn measure<T: Geometry + Show>(console: Console, shape: T) -> Result<(), Cancelled> {
   console.print(f"{shape}")?
   console.print(f"{shape.area()}")?
-  console.print(f"{shape.perim()}")
+  return console.print(f"{shape.perim()}")
 }
 
 fn detect_circle(shape: Shape) -> Option<Circle> {
@@ -80,5 +80,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     Some(found) => console.print(f"circle with radius {found.radius}")?,
     None => console.print("not a circle")?,
   }
-  Ok(())
+  return Ok(())
 }

@@ -102,7 +102,7 @@ fn long_chains_do_not_nest() {
 
 #[test]
 fn a_long_valid_file_never_runs_out_of_fuel() {
-    let item = "/// Doc.\npub fn f<T: Ord>(a: List<T>; by: Int) -> Option<T>\n  requires by > 0\n{\n  // c\n\n  let x = a.get(by)?\n  match x {\n    Some(v) => v,\n    None => { return None },\n  }\n}\n\n";
+    let item = "/// Doc.\npub fn f<T: Ord>(a: List<T>; by: Int) -> Option<T>\n  requires by > 0\n{\n  // c\n\n  let x = a.get(by)?\n  return match x {\n    Some(v) => v,\n    None => { return None },\n  }\n}\n\n";
     let src = format!("module m\n\n{}", item.repeat(2_000));
     let p = parse_file(&src);
     assert_eq!(codes(&p), Vec::<&str>::new());

@@ -8,7 +8,7 @@ fn f(n: Int) -> List<Int> {
     _ => 3,
   }
   let short = [1, 2]
-  [
+  return [
     m,
 
     // the rest

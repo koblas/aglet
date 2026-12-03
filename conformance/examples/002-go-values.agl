@@ -15,7 +15,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   console.print(f"7.0/3.0 = {7.0 / 3.0}")?
   console.print(f"{true && false}")?
   console.print(f"{true || false}")?
-  console.print(f"{!true}")
+  return console.print(f"{!true}")
 }
 
 test "operators on values" {

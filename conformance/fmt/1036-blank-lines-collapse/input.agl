@@ -21,7 +21,7 @@ fn run(io: Io) -> Result<(), Cancelled> {
 
 
   }
-  c(a)
+  return c(a)
 
   // A note at the end.
 

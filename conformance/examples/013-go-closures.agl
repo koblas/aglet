@@ -40,5 +40,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     None => console.print("empty")?,
   }
   let add_two = adder(2)
-  console.print(f"adder: {add_two(40)}")
+  return console.print(f"adder: {add_two(40)}")
 }

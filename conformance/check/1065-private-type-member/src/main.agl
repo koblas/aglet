@@ -9,7 +9,7 @@ pub fn reach(m: money.Money) -> Int {
   let c = money.cents()
   let a = money.Money.assemble()
   let j = money.Money.conjure()
-  m.secret() +
+  return m.secret() +
     m.secret() +
     money.Money.limit +
     m.hide() +

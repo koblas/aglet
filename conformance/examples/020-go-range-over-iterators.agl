@@ -49,5 +49,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   for n in gen_fib().keep_while(fn(n) { n < 10 }) {
     console.print(f"{n}")?
   }
-  Ok(())
+  return Ok(())
 }

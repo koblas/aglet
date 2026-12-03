@@ -6,5 +6,5 @@ fn f(; c: Bool) -> Int {
     let x = 2
     return x
   }
-  x
+  return x
 }

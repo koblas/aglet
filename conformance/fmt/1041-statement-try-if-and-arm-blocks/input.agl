@@ -7,5 +7,5 @@ fn f(io: Io, a: Bool) -> Result<(), Cancelled> {
     false => io.print("no")?,
   }
   let v = if a { 1 } else { 2 }
-  ok(())
+  return ok(())
 }

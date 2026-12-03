@@ -9,12 +9,12 @@ fn first(n: Int, xs: List<Int>) -> Int {
 
 fn bump(xs: List<Int>) -> List<Int> {
   let x = 1
-  xs.map(fn(x) { x + 1 })
+  return xs.map(fn(x) { x + 1 })
 }
 
 fn pair() -> Int {
   let (a, a) = (1, 2)
-  a
+  return a
 }
 
 fn parse(s: String) -> Result<Int, String> {
@@ -22,7 +22,7 @@ fn parse(s: String) -> Result<Int, String> {
   guard let Ok(n) = to_int(s) else problem {
     return Err(problem)
   }
-  Ok(n)
+  return Ok(n)
 }
 
 fn to_int(s: String) -> Result<Int, String> {

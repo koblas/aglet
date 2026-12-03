@@ -25,7 +25,7 @@ fn imperative(upper: Int) -> Int {
     }
     n = n + 1
   }
-  acc
+  return acc
 }
 
 fn functional(upper: Int) -> Int {
@@ -45,5 +45,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   console.print("Find the sum of all the numbers with odd squares under 1000")?
   let upper = 1000
   console.print(f"imperative style: {imperative(upper)}")?
-  console.print(f"functional style: {functional(upper)}")
+  return console.print(f"functional style: {functional(upper)}")
 }

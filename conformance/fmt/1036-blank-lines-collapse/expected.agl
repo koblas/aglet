@@ -12,7 +12,7 @@ fn run(io: Io) -> Result<(), Cancelled> {
   io.print(f"{a + b}")?
 
   let c = fn(x) { x + 1 }
-  c(a)
+  return c(a)
 
   // A note at the end.
 }

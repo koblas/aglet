@@ -4,5 +4,5 @@ fn f(b: String) -> Bool {
   let n = "abc".len() + 1
   let m = "ab".len() % 2
   let s = f"{b}" == b
-  "a" == b
+  return "a" == b
 }

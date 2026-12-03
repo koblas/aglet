@@ -46,5 +46,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   console.print(f"{sean.age}")?
 
   let dog = Dog(name: "Rex", is_good: true)
-  console.print(f"\{{dog.name} {dog.is_good}\}")
+  return console.print(f"\{{dog.name} {dog.is_good}\}")
 }

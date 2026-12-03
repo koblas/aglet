@@ -6,62 +6,62 @@ type Missing = { key: String }
 
 fn some(o: Option<Int>) -> Int {
   let Some(x) = o
-  x + 1
+  return x + 1
 }
 
 fn ok(r: Result<Int, Missing>) -> Int {
   let Ok(x) = r
-  x
+  return x
 }
 
 fn annotated() -> Int8 {
   let Some(x): Option<Int8> = Some(3)
-  x
+  return x
 }
 
 fn ordering(c: Ordering) -> Int {
   let Less = c
-  1
+  return 1
 }
 
 fn literal(n: Int) -> Int {
   let 1 = n
-  n
+  return n
 }
 
 fn range(n: Int) -> Int {
   let 1..=9 = n
-  n
+  return n
 }
 
 fn text(s: String) -> Int {
   let "a" = s
-  s.len()
+  return s.len()
 }
 
 fn member(x: Missing) -> Int {
   let e is Missing = x
-  e.key.len()
+  return e.key.len()
 }
 
 fn tuple(t: (Option<Int>, Int)) -> Int {
   let (Some(a), b) = t
-  a + b
+  return a + b
 }
 
 fn nested(o: Option<Option<Int>>) -> Int {
   let Some(Some(a)) = o
-  a
+  return a
 }
 
 fn unknown(v: json.Value) -> Int {
   let Some(x) = v.get("k")
-  x
+  return x
 }
 
 fn shape(n: Int) -> Int {
   let Some(x) = n
-  x
+  return x
 }
 
 fn indented(o: Option<Int>; flag: Bool) -> Int {
@@ -69,28 +69,28 @@ fn indented(o: Option<Int>; flag: Bool) -> Int {
     let Some(x) = o
     return x
   }
-  0
+  return 0
 }
 
 fn unresolved(q: Int) -> Int {
   let Nope(x) = q
-  x
+  return x
 }
 
 fn literal_out_of_range(n: Int8) -> Int8 {
   let 300 = n
-  n
+  return n
 }
 
 // A function that returns `Result`: the review fix writes `let x = r?`.
 fn parsed(r: Result<Int, Missing>) -> Result<Int, Missing> {
   let Ok(x) = r
-  Ok(x + 1)
+  return Ok(x + 1)
 }
 
 fn parsed_call(raw: String) -> Result<Int, Missing> {
   let Ok(n) = lookup(raw)
-  Ok(n)
+  return Ok(n)
 }
 
 fn lookup(raw: String) -> Result<Int, Missing> {
@@ -100,18 +100,18 @@ fn lookup(raw: String) -> Result<Int, Missing> {
 // No `?` fix: an inner pattern that can fail, or an `Option` function.
 fn parsed_nested(r: Result<Option<Int>, Missing>) -> Result<Int, Missing> {
   let Ok(Some(x)) = r
-  Ok(x)
+  return Ok(x)
 }
 
 // An annotation keeps its `Ok` type: `let x: Int = r?` (decision PM-2).
 fn parsed_annotated(r: Result<Int, Missing>) -> Result<Int, Missing> {
   let Ok(x): Result<Int, Missing> = r
-  Ok(x)
+  return Ok(x)
 }
 
 fn optional(r: Result<Int, Missing>) -> Option<Int> {
   let Ok(x) = r
-  Some(x)
+  return Some(x)
 }
 
 type Other = { code: Int }
@@ -120,13 +120,13 @@ type Other = { code: Int }
 // `Other`, so the author decides (decision PM-11).
 fn converted(r: Result<Int, Missing>) -> Result<Int, Other> {
   let Ok(x) = r
-  Ok(x)
+  return Ok(x)
 }
 
 // `let Some(p)` keeps its `guard let` fix in a `Result` function.
 fn optional_in_result(o: Option<Int>) -> Result<Int, Missing> {
   let Some(x) = o
-  Ok(x)
+  return Ok(x)
 }
 
 // A closure's own result decides, not the enclosing function's (PM-13).
@@ -134,7 +134,7 @@ fn in_closure(rs: List<Result<Int, Missing>>) -> Result<List<Int>, Missing> {
   Ok(
     rs.map(fn(r) {
       let Ok(x) = r
-      x
+      return x
     }),
   )
 }
@@ -142,6 +142,6 @@ fn in_closure(rs: List<Result<Int, Missing>>) -> Result<List<Int>, Missing> {
 fn in_result_closure(rs: List<Result<Int, Missing>>) -> List<Result<Int, Missing>> {
   rs.map(fn(r) -> Result<Int, Missing> {
     let Ok(x) = r
-    Ok(x + 1)
+    return Ok(x + 1)
   })
 }

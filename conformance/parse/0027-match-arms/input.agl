@@ -27,5 +27,5 @@ fn f(x: Value, xs: List<Int>) -> Int {
       Done => return,
     }
   }
-  0
+  return 0
 }

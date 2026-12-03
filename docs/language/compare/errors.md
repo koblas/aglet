@@ -187,7 +187,7 @@ fn load(text: String)
   -> Result<Int, ParseError | ArgError | TooBig>
 {
   let n = Int.parse(text).ok_or(ParseError(text))?
-  f(n)
+  return f(n)
 }
 
 test load {
@@ -197,7 +197,7 @@ test load {
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let out = io.console
-  match load("42") {
+  return match load("42") {
     Ok(n) => out.print(f"{n}"),
     Err(e is ArgError) => out.print(f"{e.arg}: {e.message}"),
     Err(e is TooBig) => out.print(f"over {e.limit}"),

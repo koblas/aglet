@@ -233,7 +233,7 @@ mod tests {
     /// removes them, so no conformance case can hold them; E0010 says so.
     #[test]
     fn parenthesised_places_are_transparent() {
-        let src = b"module app\n\ntype C = { n: Int }\n\nimpl C {\n  fn bump(mut self) {\n    self.n = self.n + 1\n  }\n}\n\nfn grow(c: mut C) -> Int { c.n }\n\nfn ok() -> Int {\n  var v = C(0)\n  (v).bump()\n  grow(mut (v))\n}\n\nfn bad() -> Int {\n  let k = C(0)\n  (k).bump()\n  grow(mut (k))\n}\n";
+        let src = b"module app\n\ntype C = { n: Int }\n\nimpl C {\n  fn bump(mut self) {\n    self.n = self.n + 1\n  }\n}\n\nfn grow(c: mut C) -> Int { c.n }\n\nfn ok() -> Int {\n  var v = C(0)\n  (v).bump()\n  return grow(mut (v))\n}\n\nfn bad() -> Int {\n  let k = C(0)\n  (k).bump()\n  return grow(mut (k))\n}\n";
         let got = one(MANIFEST, &[("src/main.agl", &src[..])]);
         let e0400 = got.iter().filter(|(_, c)| *c == "E0400").count();
         assert_eq!(e0400, 2, "{got:?}");
@@ -301,7 +301,7 @@ mod tests {
             nest.push_str(&format!("  let a{i} = Some({prev})\n"));
         }
         let src = format!(
-            "module app\n\nfn f(x: Int) -> Int {{\n  {chain}\n}}\n\nfn g(x: Int) -> Option<Int> {{\n{nest}  let _ = a499\n  Some(x)\n}}\n"
+            "module app\n\nfn f(x: Int) -> Int {{\n  {chain}\n}}\n\nfn g(x: Int) -> Option<Int> {{\n{nest}  let _ = a499\n  return Some(x)\n}}\n"
         );
         let got = one(MANIFEST, &[("src/main.agl", src.as_bytes())]);
         assert!(

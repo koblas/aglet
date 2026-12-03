@@ -49,7 +49,7 @@ fn refined(n: Natural2, m: Int) -> Int {
 fn calls() -> Int {
   let add = fn(a: Int, b: Int) -> Int { a + b }
   let p = Point(x: 1, y: 2).shifted(Point(x: 0, y: 0), up: true)
-  labeled(1, b: 2, c: 3) +
+  return labeled(1, b: 2, c: 3) +
     refined(4, 5) +
     add(p.x, c_abs(-1)) +
     mixed(1, 2.0, "n", verbose: false).len()

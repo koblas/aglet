@@ -1,0 +1,67 @@
+module app
+
+// A tail that does not fit the result: two causes, E0200 and E0330
+// (RT-3).
+fn wrong(n: Int) -> Int {
+  let _ = n
+  "one"
+}
+
+// A `()` function: the tail value is discarded, not returned (RT-4).
+fn unit(n: Int) {
+  let m = n + 1
+  m * 2
+}
+
+// A written `-> ()` is a `()` result too (and not canonical).
+fn written() -> () {
+  let _ = 1
+  2
+}
+
+// A closure whose expected result is `()`.
+fn run(f: fn() -> ()) { f() }
+
+// A tail with an error of its own gets only that error: `return`
+// would leave it.
+fn unknown() -> Int {
+  let _ = 1
+  undefined_name
+}
+
+fn no_else(; c: Bool) -> Int {
+  let x = 1
+  if c {
+    return x
+  }
+}
+
+fn takes(n: Int) -> Int { n }
+
+fn bad_argument() -> Int {
+  let _ = 1
+  takes("x")
+}
+
+// A `()` tail in a function with a result: the body falls off its
+// end. E0200 alone; there is no value to return.
+fn nothing() {}
+
+fn falls_off() -> Int {
+  let _ = 1
+  nothing()
+}
+
+fn main() {
+  let _ = falls_off()
+  let _ = unknown()
+  let _ = no_else(c: true)
+  let _ = bad_argument()
+  written()
+  run(fn() {
+    let _ = 1
+    2
+  })
+  let _ = wrong(1)
+  unit(1)
+}

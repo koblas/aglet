@@ -1,0 +1,40 @@
+module app
+
+fn one() -> Int { 1 }
+
+fn add(a: Int, b: Int) -> Int {
+  a + b
+}
+
+fn commented(a: Int) -> Int {
+  // the input, unchanged
+  a
+}
+
+fn lambda() -> Int {
+  let f = fn(x: Int) { x * 2 }
+  return f(1)
+}
+
+fn stop() {}
+
+fn quiet() {
+  let f = fn() {}
+  f()
+}
+
+fn call(f: fn() -> Int) -> Int {
+  f()
+}
+
+fn argument() -> Int {
+  call(fn() { 1 })
+}
+
+fn choose(; c: Bool) -> Int {
+  if c {
+    1
+  } else {
+    2
+  }
+}

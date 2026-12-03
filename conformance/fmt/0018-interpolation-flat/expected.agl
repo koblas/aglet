@@ -3,5 +3,5 @@ module interp
 fn f(xs: List<Int>, a: Int, b: String) -> String {
   let n = f"{xs.map(double).filter(is_even).map(double).filter(is_even).map(double).filter(is_even).count()}"
   let r = f"{run(a, b, a, b, a, b, a, b, a, b, a, b, a, b, a, b, a, b, a, b, a, b, a, b, a, b, a)}"
-  f"a{(a + 1) * 2}c"
+  return f"a{(a + 1) * 2}c"
 }

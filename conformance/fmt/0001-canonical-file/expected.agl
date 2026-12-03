@@ -10,7 +10,7 @@ pub let max_lines: Int = 100
 
 pub fn total(order: Order) -> Money {
   let sum = order.lines.fold(Money.zero, add)
-  sum
+  return sum
 }
 
 test totals_are_zero {

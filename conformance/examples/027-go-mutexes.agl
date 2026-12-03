@@ -20,7 +20,7 @@ fn bump(io: Io, counters: task.Locked<Map<String, Int>>; name: String, times: Na
       state.insert(name, current + 1)
     })?
   }
-  Ok(())
+  return Ok(())
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), task.Poisoned | Cancelled> {
@@ -31,12 +31,12 @@ pub fn main(io: Io, args: List<String>) -> Result<(), task.Poisoned | Cancelled>
     let third = g.spawn(fn(t) { bump(t, counters, name: "b", times: 10000) })
     first.join()?
     second.join()?
-    third.join()
+    return third.join()
   })?
   let totals = counters.read(io)?
   let parts = totals.entries()
     .map(fn((k, v)) { f"{k}:{v}" })
   let inner = string.join(parts, separator: " ")
   io.console.print(f"map[{inner}]")?
-  Ok(())
+  return Ok(())
 }

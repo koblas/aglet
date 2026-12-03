@@ -5,5 +5,5 @@ import app.util
 
 fn f(a: Bool) -> Int {
   let v = if a { 1 } else { 2 }
-  v
+  return v
 }

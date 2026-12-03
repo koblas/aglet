@@ -4,5 +4,5 @@ fn f() -> Int {
   let s = 1 +
     2
   let total = the_first_long_operand_name + the_second_long_operand_name + the_third_long_operand_name
-  total
+  return total
 }

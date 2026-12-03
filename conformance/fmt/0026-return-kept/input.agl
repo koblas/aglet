@@ -1,0 +1,46 @@
+module app
+
+// `return` in a branch or an arm returns from the function: kept.
+fn early(n: Int) -> Int {
+  if n > 0 {
+    return 1
+  }
+  return 0
+}
+
+fn arms(n: Int) -> Int {
+  let m = match n {
+    0 => {
+      return 0
+    },
+    _ => n,
+  }
+  return m
+}
+
+// In a guard's `else`, a loop body and an `if` inside a lambda.
+fn guarded(o: Option<Int>) -> Int {
+  guard let Some(v) = o else {
+    return 0
+  }
+  for i in 0..v {
+    return i
+  }
+  let f = fn(x: Int) -> Int {
+    if x > 0 {
+      return x
+    }
+    return 0
+  }
+  return f(v)
+}
+
+// A comment keeps a lone `return` with no value.
+fn stop() {
+  // nothing to do
+  return
+}
+
+test early {
+  return
+}

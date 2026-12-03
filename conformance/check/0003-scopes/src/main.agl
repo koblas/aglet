@@ -24,7 +24,7 @@ fn sum(xs: List<Int>) -> Int {
   while let Some(v) = xs.last() {
     total = total + v
   }
-  match xs.first() {
+  return match xs.first() {
     Some(v) => total + v,
     None => total,
   }
@@ -34,12 +34,12 @@ fn parse(s: String) -> Result<Int, json.Error> {
   guard let Ok(n) = json.decode(s) else problem {
     return Err(problem)
   }
-  Ok(n)
+  return Ok(n)
 }
 
 fn parse_twice(s: String) -> Result<Int, json.Error> {
   guard let Ok(n) = json.decode(s) else problem {
     return Err(problem)
   }
-  Ok(n + n)
+  return Ok(n + n)
 }

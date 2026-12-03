@@ -7,5 +7,5 @@ fn f(n: Int, user: User) -> String {
   let d = f"neg {-n} sum {n + 1} done"
   let e = "escapes \n \t \{ \} \""
   let g = ""
-  f"{a}{b}"
+  return f"{a}{b}"
 }

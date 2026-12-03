@@ -95,7 +95,7 @@ fn spelled(s: Sized, c: money.Cents, f: money.Fault; a: Int, b: Int) -> Int {
   let order = Ord.cmp(a, b)
   let cause = f.find_cause<money.Fault>()
   let built = money.Money.build(3)
-  match (order, cause) {
+  return match (order, cause) {
     (Less, Some(_)) => field + called + c.value + method.len() + built.cents,
     _ => 0,
   }
@@ -103,7 +103,7 @@ fn spelled(s: Sized, c: money.Cents, f: money.Fault; a: Int, b: Int) -> Int {
 
 fn own_names(h: Holder<Int>, g: Holder<String>, pct: Pct, w: Wrapped) -> Int {
   let doubled: Int = pct.twice()
-  h.step() + g.step() + doubled + w.unwrap() + w.collect().len()
+  return h.step() + g.step() + doubled + w.unwrap() + w.collect().len()
 }
 
 fn shapes(t: (Int, Int)) -> Int {
@@ -117,5 +117,5 @@ fn members(m: money.Money, xs: List<Int>, p: Pair, n: Positive) -> Int {
   let shown = f"{m.fmt()} {n.describe()} {p.show()}"
   let open = xs.limit(3)
   let t = money.token()
-  read + xs.iter() + p.sum() + t.reveal() + shown.len() + open.len() + n.anything()
+  return read + xs.iter() + p.sum() + t.reveal() + shown.len() + open.len() + n.anything()
 }

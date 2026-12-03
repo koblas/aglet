@@ -4,5 +4,5 @@ fn drain(io: Io, inbox: Receiver<Order>, ledger: mut Ledger) -> Result<(), Cance
   while let Some(order) = inbox.recv(io)? {
     ledger.record(order)
   }
-  Ok(())
+  return Ok(())
 }

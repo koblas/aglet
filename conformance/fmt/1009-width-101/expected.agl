@@ -5,5 +5,5 @@ fn f(count: Int) -> String {
     "héllo wörld ñandú héllo wörld ñandú héllo wörld ñandú héllo wörld ñandú hél",
     count,
   )
-  s
+  return s
 }

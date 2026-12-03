@@ -37,7 +37,7 @@ interface Bump {
 
 fn raise<T: Bump>(x: mut T) -> Int {
   x.bump()
-  x.level()
+  return x.level()
 }
 
 // An associated function through the parameter.
@@ -118,7 +118,7 @@ impl Bump for Money {
 fn uses(a: Money, p: Point) -> Int {
   var n = a
   let m: Money = made()
-  raise(mut n) +
+  return raise(mut n) +
     largest(1, b: 2) +
     both("a", b: "b").len() +
     again(m, b: a).cents +
@@ -185,7 +185,7 @@ fn texts(p: Pair<Int>, q: Pct, t: (Int, Int)) -> String { f"{p}{q}{t}" }
 // An associated function through the parameter, annotated.
 fn fresh_one<T: Bump>() -> T {
   let b: T = T.fresh()
-  b
+  return b
 }
 
 // A written argument and a constructor that meet a declared bound.

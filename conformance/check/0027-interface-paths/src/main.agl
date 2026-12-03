@@ -20,7 +20,7 @@ impl Rank for Version {
 fn forced(a: Version; b: Version) -> Ordering {
   let o: Ordering = Ord.cmp(a, b)
   let r: Ordering = Rank.cmp(a, b)
-  match o {
+  return match o {
     Equal => r,
     other => other,
   }
@@ -53,7 +53,7 @@ impl Turn for Box {
 
 fn converted(b: Box) -> Int {
   let n = Conv.conv(b)
-  n + Turn.conv(b)
+  return n + Turn.conv(b)
 }
 
 interface Bump {
@@ -82,13 +82,13 @@ fn bumped() -> Int {
   var c = Counter(0)
   Bump.bump(c)
   Grow.bump(c)
-  c.n
+  return c.n
 }
 
 // Prelude interfaces on prelude types: their impls are not modelled.
 fn prelude_paths() -> String {
   let o = Ord.cmp(1, 2)
-  match o {
+  return match o {
     Less => Show.show(3),
     _ => Show.show("x"),
   }
@@ -107,7 +107,7 @@ type Pct = Int in 0..=100
 
 fn open_receivers(p: Pct) -> Int {
   let shown = Show.show(p)
-  Walk.walk(p) + Walk.walk(5) + Show.show((1, 2)).len() + shown.len()
+  return Walk.walk(p) + Walk.walk(5) + Show.show((1, 2)).len() + shown.len()
 }
 
 // A blanket impl counts as an implementation.
@@ -161,7 +161,7 @@ fn chosen(v: Version, b: Box, p: Pct) -> Int {
   let o = forced(v, b: v)
   let t = ranks.Tier(1)
   let i = imported(t, u: t)
-  match (o, i) {
+  return match (o, i) {
     _ => s.points +
       w.major +
       open_receivers(p) +
@@ -188,7 +188,7 @@ impl Labeled for Pack<Int> {
 
 fn packed() -> Int {
   let a: Pack<Int> = Labeled.labeled("a")
-  a.item
+  return a.item
 }
 
 // An inherent `cmp` hides `Ord`'s, so `Ord.cmp` is its one spelling,

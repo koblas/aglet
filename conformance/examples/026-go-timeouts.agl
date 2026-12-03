@@ -13,7 +13,7 @@ import std.time
 
 fn slow(io: Io, reply: String) -> Result<String, Cancelled> {
   io.clock.sleep(time.seconds(2))?
-  Ok(reply)
+  return Ok(reply)
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
@@ -28,5 +28,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     Finished(reply) => console.print(reply?)?,
     TimedOut => console.print("timeout 2")?,
   }
-  Ok(())
+  return Ok(())
 }

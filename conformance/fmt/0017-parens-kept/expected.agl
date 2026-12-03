@@ -21,7 +21,7 @@ fn f(a: Int, b: Int, c: Bool, p: Bool, q: Bool) -> Bool {
   let g8 = check((a.b) < B, C > (p, q))
   // Calling a function-valued field is not a method call.
   let h = (r.f)(a)
-  w
+  return w
 }
 
 type Small = (Byte | Word) in 0..10

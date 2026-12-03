@@ -247,7 +247,8 @@
         ]
       ],
       "newline \n",
-      ["ExprStmt",
+      ["ReturnStmt",
+        "keyword return",
         ["CallExpr",
           ["NameExpr", "upper Ok"],
           ["ArgList",
@@ -394,7 +395,8 @@
         ]
       ],
       "newline \n",
-      ["ExprStmt",
+      ["ReturnStmt",
+        "keyword return",
         ["NameExpr", "lower v"]
       ],
       "newline \n",
@@ -456,7 +458,8 @@
         ]
       ],
       "newline \n",
-      ["ExprStmt",
+      ["ReturnStmt",
+        "keyword return",
         ["NameExpr", "lower x"]
       ],
       "newline \n",

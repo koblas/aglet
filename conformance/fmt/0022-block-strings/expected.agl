@@ -8,7 +8,7 @@ fn f(sku: String, total: Int) -> String {
       say "hi" and \"\"\""""
   let body = f"""
       \{"sku": "{sku}", "total": {total}\}"""
-  body
+  return body
 }
 
 let top: String = """

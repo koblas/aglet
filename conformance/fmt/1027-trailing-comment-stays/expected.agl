@@ -16,7 +16,7 @@ fn f(a: Int) -> Int {
     a, // c6
     b,
   )
-  if a {
+  return if a {
     1
   } // c4
     else {

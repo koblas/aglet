@@ -29,13 +29,13 @@ impl Rectangle {
   fn area(self) -> Float {
     let Point(x: x1, y: y1) = self.p1
     let Point(x: x2, y: y2) = self.p2
-    ((x1 - x2) * (y1 - y2)).abs()
+    return ((x1 - x2) * (y1 - y2)).abs()
   }
 
   fn perimeter(self) -> Float {
     let Point(x: x1, y: y1) = self.p1
     let Point(x: x2, y: y2) = self.p2
-    2.0 * ((x1 - x2).abs() + (y1 - y2).abs())
+    return 2.0 * ((x1 - x2).abs() + (y1 - y2).abs())
   }
 
   fn translate(mut self; x: Float, y: Float) {
@@ -60,5 +60,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
 
   var square = Rectangle(p1: Point.origin(), p2: Point.at(1.0, y: 1.0))
   square.translate(x: 1.0, y: 1.0)
-  console.print(f"Square moved to ({square.p1.x}, {square.p1.y})")
+  return console.print(f"Square moved to ({square.p1.x}, {square.p1.y})")
 }

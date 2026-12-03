@@ -93,7 +93,7 @@ fn rest_skips_nothing(q: Quote) -> Int {
 
 fn record_let(m: Money) -> Int {
   let Money(cents) = m
-  cents
+  return cents
 }
 
 fn label_with_comment(o: Option<Int>) -> Int {
@@ -112,7 +112,7 @@ fn rest_with_comment(m: Money) -> Int {
     currency, // kept
     ..,
   ) = m
-  cents + currency.len()
+  return cents + currency.len()
 }
 
 fn two_problems(q: Quote) -> Int {

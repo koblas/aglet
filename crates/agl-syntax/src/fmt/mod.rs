@@ -160,22 +160,30 @@ pub(crate) fn has_errors(parsed: &Parsed) -> bool {
 /// function type keeps it, and so does a lambda, whose result is otherwise
 /// inferred. A comment inside keeps it too. For a field pattern that binds
 /// the field's own name, `total: total`: the label, the `:` and the
-/// `FieldPat` node, leaving the bare `total` (spec section 7).
+/// `FieldPat` node, leaving the bare `total` (spec section 7). For a
+/// function or closure body that is only `return x`: the `return` token,
+/// and the `ReturnStmt` in `returns`, which prints and compares as the
+/// `ExprStmt` `x` (spec section 7, "Function results").
 pub(crate) struct UnitResults {
     pub(crate) tokens: HashSet<u32>,
     pub(crate) nodes: HashSet<u32>,
+    pub(crate) returns: HashSet<u32>,
 }
 
 pub(crate) fn unit_results(src: &str, tree: &Tree, tokens: &[Token]) -> UnitResults {
     let mut out = UnitResults {
         tokens: HashSet::new(),
         nodes: HashSet::new(),
+        returns: HashSet::new(),
     };
     let len = u32::try_from(tree.len()).unwrap_or(u32::MAX);
     for n in 0..len {
         if tree.kind(n) == Some(SyntaxKind::FieldPat) {
             field_shorthand(src, tree, tokens, n, &mut out);
             continue;
+        }
+        if matches!(tree.kind(n), Some(SyntaxKind::FnDecl | SyntaxKind::Lambda)) {
+            lone_return(tree, tokens, n, &mut out);
         }
         if !matches!(
             tree.kind(n),
@@ -270,4 +278,58 @@ fn field_shorthand(src: &str, tree: &Tree, tokens: &[Token], n: u32, out: &mut U
         out.tokens.insert(*colon);
         out.nodes.insert(n);
     }
+}
+
+/// The body of `FnDecl` or `Lambda` `n` is `{ return x }`: drop the
+/// `return`. Only a body: in an `if` branch or a `match` arm, `return`
+/// leaves the enclosing function, and the bare value would not.
+fn lone_return(tree: &Tree, tokens: &[Token], n: u32, out: &mut UnitResults) {
+    let node_kids = |m: u32| {
+        tree.children(m).iter().filter_map(|c| match c {
+            Child::Node(k) => Some(*k),
+            Child::Token(_) => None,
+        })
+    };
+    let Some(body) = tree.children(n).iter().rev().find_map(|c| match c {
+        Child::Node(k) if tree.kind(*k) == Some(SyntaxKind::Block) => Some(*k),
+        _ => None,
+    }) else {
+        return;
+    };
+    let mut entries = node_kids(body);
+    let (Some(stmt), None) = (entries.next(), entries.next()) else {
+        return;
+    };
+    if tree.kind(stmt) != Some(SyntaxKind::ReturnStmt) {
+        return;
+    }
+    let Some(&Child::Token(kw)) = tree.children(stmt).first() else {
+        return;
+    };
+    let is_return = tokens
+        .get(kw as usize)
+        .is_some_and(|t| t.kind == TokenKind::Keyword(crate::token::Keyword::Return));
+    if !is_return {
+        return;
+    }
+    if node_kids(stmt).next().is_some() {
+        out.tokens.insert(kw);
+        out.returns.insert(stmt);
+    } else if !has_comment(tree, tokens, body) {
+        // `{ return }` is `{}`. A comment in the body keeps it: nothing
+        // would be left to hold the comment.
+        out.tokens.insert(kw);
+        out.nodes.insert(stmt);
+    }
+}
+
+/// Whether a plain comment starts inside node `n`, as the builder's
+/// `has_comment` reads it.
+fn has_comment(tree: &Tree, tokens: &[Token], n: u32) -> bool {
+    let Some(span) = tree.node(n).map(|d| d.span) else {
+        return false;
+    };
+    tokens.iter().any(|t| {
+        t.kind == TokenKind::Comment && t.span.start >= span.start && t.span.start < span.end
+    })
 }

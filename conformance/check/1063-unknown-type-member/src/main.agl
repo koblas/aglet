@@ -29,12 +29,12 @@ fn unknown(c: Crate, m: Mode) -> Int {
   let e = m.weight()
   let g = Crate.build(3)
   let h = c.nope.deeper
-  a + b + d + e + g + h + c.size()
+  return a + b + d + e + g + h + c.size()
 }
 
 fn after_unknown_receiver(x: Int) -> Int {
   let v = nowhere.thing
-  v + x
+  return v + x
 }
 
 fn spellings(s: Sized, t: (Int, Int)) -> Int {
@@ -46,17 +46,24 @@ fn spellings(s: Sized, t: (Int, Int)) -> Int {
   let first = t.first
   let unit = ().x
   let constant = s.zero
-  wrong_field.len() + wrong_method + applied + made.len + bound.len() + first + unit + constant
+  return wrong_field.len() +
+    wrong_method +
+    applied +
+    made.len +
+    bound.len() +
+    first +
+    unit +
+    constant
 }
 
 fn method_value(c: Crate) -> Int {
   let f = c.size
-  f + 1
+  return f + 1
 }
 
 fn variants(c: Crate) -> Mode {
   let bare = c.unwrap
-  match bare {
+  return match bare {
     _ => Mode.Slow,
   }
 }

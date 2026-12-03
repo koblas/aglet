@@ -24,7 +24,7 @@ type Rectangle = { top_left: Point, bottom_right: Point }
 
 fn rect_area(rect: Rectangle) -> Float {
   let Rectangle(top_left: Point(x: x1, y: y1), bottom_right: Point(x: x2, y: y2)) = rect
-  ((x2 - x1) * (y1 - y2)).abs()
+  return ((x2 - x1) * (y1 - y2)).abs()
 }
 
 test rect_area {
@@ -62,5 +62,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let pair = Pair(integer: 1, decimal: 0.1)
   console.print(f"pair contains {pair.integer} and {pair.decimal}")?
   let Pair(integer, decimal) = pair
-  console.print(f"pair contains {integer} and {decimal}")
+  return console.print(f"pair contains {integer} and {decimal}")
 }

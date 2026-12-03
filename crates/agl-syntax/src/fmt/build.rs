@@ -572,9 +572,14 @@ impl<'a> Builder<'a> {
             .iter()
             .copied()
             .find(|c| match c {
-                Child::Node(_) => true,
+                Child::Node(m) => !self.empty_return(*m),
                 Child::Token(t) => self.token_kind(*t).is_some_and(significant),
             })
+    }
+
+    /// Whether `n` is the `return` of a body `{ return }`, which is dropped.
+    fn empty_return(&self, n: u32) -> bool {
+        self.unit.nodes.contains(&n) && self.tree.kind(n) == Some(SyntaxKind::ReturnStmt)
     }
 
     fn next_is_punct(&self, p: Punct) -> bool {
@@ -597,10 +602,15 @@ impl<'a> Builder<'a> {
     fn atom_body(&self, n: u32) -> bool {
         let stmts = self.statements(n);
         let [s] = stmts.as_slice() else { return false };
-        if self.tree.kind(*s) != Some(SyntaxKind::ExprStmt) || self.has_comment(n) {
+        let expr =
+            self.tree.kind(*s) == Some(SyntaxKind::ExprStmt) || self.unit.returns.contains(s);
+        if !expr || self.has_comment(n) {
             return false;
         }
-        let parts: Vec<Child> = self.sig_children(*s).collect();
+        let parts: Vec<Child> = self
+            .sig_children(*s)
+            .filter(|c| !matches!(c, Child::Token(t) if self.unit.tokens.contains(t)))
+            .collect();
         matches!(
             parts.as_slice(),
             [Child::Node(e)] if matches!(
@@ -727,6 +737,7 @@ impl<'a> Builder<'a> {
         while let Some((i, p, _)) = self.logical_parent(below, node) {
             match p.kind {
                 SyntaxKind::ExprStmt => return true,
+                SyntaxKind::ReturnStmt if self.unit.returns.contains(&p.node) => return true,
                 SyntaxKind::TryExpr => {
                     below = i;
                     node = p.node;
@@ -886,6 +897,11 @@ impl<'a> Builder<'a> {
             && self.frames.last().is_some_and(|f| f.layout == Layout::Root)
         {
             self.imports();
+            self.skip = Some(n);
+            return;
+        }
+        if self.empty_return(n) {
+            // `{ return }` prints as `{}`.
             self.skip = Some(n);
             return;
         }

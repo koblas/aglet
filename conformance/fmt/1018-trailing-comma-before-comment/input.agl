@@ -5,7 +5,7 @@ fn f(x: Int) -> Int {
     a,
     b // last
   )
-  match x {
+  return match x {
     0 => 1,   // zero
     _ => 2,
   }

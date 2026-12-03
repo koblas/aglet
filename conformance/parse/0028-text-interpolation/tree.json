@@ -132,7 +132,8 @@
         ["StringLit", "string_start \"", "string_end \""]
       ],
       "newline \n",
-      ["ExprStmt",
+      ["ReturnStmt",
+        "keyword return",
         ["StringLit",
           "fstring_start f\"",
           ["Interp",

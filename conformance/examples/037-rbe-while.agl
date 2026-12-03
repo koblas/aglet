@@ -32,5 +32,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     console.print(fizzbuzz(n))?
     n = n + 1
   }
-  Ok(())
+  return Ok(())
 }

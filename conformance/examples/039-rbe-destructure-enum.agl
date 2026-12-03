@@ -40,5 +40,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let color = Rgb(r: 122, g: 17, b: 40)
   console.print("What color is it?")?
-  console.print(describe(color))
+  return console.print(describe(color))
 }

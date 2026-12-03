@@ -37,7 +37,7 @@ fn uses(n: Int; c: Bool) -> Int {
   )
   let same = if s == "select 1" { 1 } else { 0 }
   let braces = run("select '{not a name}'")
-  block +
+  return block +
     picked +
     matched +
     same +

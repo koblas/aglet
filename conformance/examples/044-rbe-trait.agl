@@ -69,5 +69,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   var dolly = Sheep.named("Dolly")
   dolly.talk(console)?
   dolly.shear(console)?
-  dolly.talk(console)
+  return dolly.talk(console)
 }

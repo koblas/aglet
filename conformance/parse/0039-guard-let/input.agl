@@ -11,7 +11,7 @@ fn quote(io: Io, inventory: Inventory, sku_text: String) -> Result<Quote, Error>
   guard let Ok(Point(x: px, y: py)) = locate(stock) else _ {
     return Ok(Unavailable)
   }
-  Ok(Priced(total: stock.price))
+  return Ok(Priced(total: stock.price))
 }
 
 fn g(r: Result<(), Error>, s: Result<Int, Error>) -> Int {
@@ -23,7 +23,7 @@ fn g(r: Result<(), Error>, s: Result<Int, Error>) -> Int {
     return 1
   }
   let () = run()
-  v
+  return v
 }
 
 fn h(e: Option<Int>) -> Int {
@@ -32,5 +32,5 @@ fn h(e: Option<Int>) -> Int {
   ) = e else {
     return 0
   }
-  x
+  return x
 }

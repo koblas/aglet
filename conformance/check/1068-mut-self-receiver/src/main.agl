@@ -17,12 +17,12 @@ impl Counter {
 
   fn finish(take self) -> Int {
     self.bump()
-    self.count
+    return self.count
   }
 
   fn peek(self) -> Int {
     self.bump()
-    self.count
+    return self.count
   }
 }
 
@@ -38,16 +38,16 @@ fn frozen(c: Counter, h: Holder) -> Int {
   start.bump()
   make().bump()
   nowhere.bump()
-  l.count + c.count
+  return l.count + c.count
 }
 
 fn captured() -> Int {
   var v = Counter(0)
   let f = fn(x: Int) -> Int {
     v.bump()
-    x
+    return x
   }
-  f(1) + v.count
+  return f(1) + v.count
 }
 
 fn reached(cs: List<Counter>, o: Option<Counter>) -> Int {
@@ -61,7 +61,7 @@ fn reached(cs: List<Counter>, o: Option<Counter>) -> Int {
   Counter.zero.bump()
   other.base.bump()
   other.limit = 4
-  0
+  return 0
 }
 
 fn grow(c: mut Counter) -> Int {
@@ -70,16 +70,16 @@ fn grow(c: mut Counter) -> Int {
 
 fn args() -> Int {
   let k = Counter(0)
-  grow(mut make()) + grow(mut k)
+  return grow(mut make()) + grow(mut k)
 }
 
 fn captured_let() -> Int {
   let k = Counter(0)
   let f = fn(x: Int) -> Int {
     k.bump()
-    x
+    return x
   }
-  f(1)
+  return f(1)
 }
 
 type Light = | Red | Green
@@ -94,13 +94,13 @@ impl Holder {
   fn later(self) -> Int {
     let f = fn(x: Int) -> Int {
       self.counter.bump()
-      x
+      return x
     }
-    f(1)
+    return f(1)
   }
 }
 
 fn lit() -> Int {
   Red.toggle()
-  0
+  return 0
 }

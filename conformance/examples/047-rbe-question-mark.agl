@@ -17,7 +17,7 @@ impl Show for ParseIntError {
 fn multiply(first: String; second: String) -> Result<Int, ParseIntError> {
   let first_number = Int.parse(first).ok_or(ParseIntError(first))?
   let second_number = Int.parse(second).ok_or(ParseIntError(second))?
-  Ok(first_number * second_number)
+  return Ok(first_number * second_number)
 }
 
 test multiply {
@@ -35,5 +35,5 @@ fn report(console: Console, outcome: Result<Int, ParseIntError>) -> Result<(), C
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   report(console, multiply("10", second: "2"))?
-  report(console, multiply("t", second: "2"))
+  return report(console, multiply("t", second: "2"))
 }
