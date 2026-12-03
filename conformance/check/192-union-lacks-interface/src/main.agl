@@ -181,3 +181,24 @@ fn sided(outcome: Result<Quote, StockError | PriceError>) -> Int {
     Err(e) => e.side(),
   }
 }
+
+// One interface gives `side_one` to every member: `Solo.side_one(e)` is
+// a second spelling of `e.side_one()` (MB-8).
+interface Solo {
+  fn side_one(self) -> Int
+}
+
+impl Solo for StockError {
+  fn side_one(self) -> Int { 1 }
+}
+
+impl Solo for PriceError {
+  fn side_one(self) -> Int { 2 }
+}
+
+fn solo(outcome: Result<Quote, StockError | PriceError>) -> Int {
+  match outcome {
+    Ok(_) => 0,
+    Err(e) => Solo.side_one(e),
+  }
+}

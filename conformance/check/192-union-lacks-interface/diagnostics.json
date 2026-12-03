@@ -178,5 +178,60 @@
         "line": 181
       }
     }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "e.side_one",
+            "span": {
+              "end": {
+                "col": 28,
+                "line": 202
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 202
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 30,
+                "line": 202
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 29,
+                "line": 202
+              }
+            }
+          }
+        ],
+        "title": "call `side_one` on its receiver"
+      }
+    ],
+    "message": "`side_one` is a method of `PriceError | StockError`: call it on its receiver, `x.side_one(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 202
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 202
+      }
+    }
   }
 ]

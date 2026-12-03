@@ -367,3 +367,36 @@ fn rated(r: Rated, outcome: Result<Quote, StockError | PriceError>) -> String {
     _ => "",
   }
 }
+
+// Members whose inherent `label` hides an interface's: a union has only
+// interface methods, so `e.label()` is `Labeled.label` (decision UN-4).
+interface Labeled {
+  fn label(self) -> String
+}
+
+type North = | North
+
+type South = | South
+
+impl North {
+  fn label(self) -> String { "n" }
+}
+
+impl South {
+  fn label(self) -> String { "s" }
+}
+
+impl Labeled for North {
+  fn label(self) -> String { "north" }
+}
+
+impl Labeled for South {
+  fn label(self) -> String { "south" }
+}
+
+fn labeled(r: Result<Int, North | South>) -> String {
+  match r {
+    Ok(_) => "",
+    Err(e) => e.label(),
+  }
+}

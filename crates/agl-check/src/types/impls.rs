@@ -66,7 +66,13 @@ pub(crate) fn law_data(env: &Env<'_>, self_eq: &HashSet<Def>, extra: &mut [Vec<D
         let Some(iface) = e.iface.as_ref().filter(|d| self_eq.contains(*d)) else {
             continue;
         };
-        if matches!(e.target, Ty::Union(_)) || env.is_data(&e.target) != super::Tri::No {
+        // A bare union and a blanket target have their own report (UN-1,
+        // E0231); an unresolved bound has its E0199.
+        if matches!(e.target, Ty::Union(_))
+            || matches!(e.key, super::env::ImplKey::Blanket)
+            || env.lost_param(&e.target)
+            || env.is_data(&e.target) != super::Tri::No
+        {
             continue;
         }
         let (Some(ast), Some(out)) = (env.ast(e.unit), extra.get_mut(e.unit)) else {

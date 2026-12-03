@@ -1849,8 +1849,7 @@ impl Walk<'_, '_> {
     /// Reports E0200 when it is not; `true` when the error is someone
     /// else's (an unresolved bound) or undecided.
     fn through_iface(&mut self, span: Span, sym: &str, t: &Ty, iface: &'static str) -> bool {
-        // An interface's `Self` takes no bound to fix: not reported.
-        if self.env.lost_param(t) || iface_self(t).is_some() {
+        if self.env.lost_param(t) {
             return true;
         }
         if self.env.implements(t, &Def::Prelude(iface)) != Tri::No {
@@ -1858,6 +1857,11 @@ impl Walk<'_, '_> {
         }
         let tn = self.name_of(t);
         let fix = match t {
+            // An interface's `Self` takes no bound: a law sees only the
+            // interface's own methods.
+            _ if iface_self(t).is_some() => {
+                "a law sees only its interface's methods on `Self`".to_string()
+            }
             Ty::Param(_) => format!("add the bound `{tn}: {iface}`"),
             _ => format!("it needs `impl {iface} for {tn}`"),
         };
@@ -1984,7 +1988,7 @@ impl Walk<'_, '_> {
     /// implement `Show` (spec section 1; decision GN-8).
     fn interp_show(&mut self, e: u32, t: &Ty) {
         let t = self.tab.resolve(t);
-        if self.env.lost_param(&t) || iface_self(&t).is_some() {
+        if self.env.lost_param(&t) {
             return;
         }
         if self.env.implements(&t, &Def::Prelude("Show")) != Tri::No {
@@ -2005,6 +2009,9 @@ impl Walk<'_, '_> {
             return;
         }
         let fix = match &t {
+            _ if iface_self(&t).is_some() => {
+                "a law sees only its interface's methods on `Self`".to_string()
+            }
             Ty::Param(_) => format!("add the bound `{tn}: Show`"),
             _ if let Some((arg, b)) = self.env.blocked_by(&t, &show) => {
                 let an = self.name_of(&arg);

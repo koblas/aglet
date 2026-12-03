@@ -136,3 +136,11 @@ cascades), a refinement judged by its base. `check/008` and `check/121` moved of
   in a law, and the `Self: Ord`/`Self: Show` hints, now silent). MINORs fixed: `law_data`'s hint,
   196 now has a two-file package, `Option<Self>`, generic targets and `<`/`{…}` on `Self`.
   spec-examples 013 and 014 were re-extracted from spec rev 252.
+- spec-reviewer (review, 6ce0a1f): fix-then-ship, 1 BLOCKER and 3 MAJOR fixed in the next commit:
+  `I.m(e)` on a union is E0199 with the receiver fix where `e.m()` reaches `I` (MB-8); `<`, `+`
+  and `{…}` on `Self` in a law are reported (GN-19); `Sub` dropped from GN-18; a union's
+  candidates come from its members' impls, so inherent methods do not hide them (UN-16). GN-18
+  for `Add` and `Mul` kept and put to the user (open-items). MINOR case gaps fixed in 032, 192, 196.
+- rust-reviewer (review, 6ce0a1f): fix-then-ship, 1 MAJOR fixed in the next commit (`law_data`
+  skipped a lost bound); MINORs fixed: blanket targets skipped, GN-18 cases for `Mul`, a
+  refinement, an unbounded and a lost parameter, `T: Add` without `Data`.

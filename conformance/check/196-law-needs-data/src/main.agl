@@ -72,13 +72,14 @@ impl<T: Data> Same for Box<T> {
   fn same(self) -> Box<T> { self }
 }
 
-// `<` and `{…}` on `Self` in a law ask nothing of the interface.
+// `<`, `+` and `{…}` on `Self` in a law need `Ord`, `Add` and `Show`, which
+// `Self` lacks: a law sees only its interface's methods.
 interface Ranked {
   fn rank(self) -> Self
 
   law ordered(a: Self) {
     let shown = f"{a}"
-    shown.len() >= 0 && a.rank() < a
+    shown.len() >= 0 && a.rank() < a && a + a != a
   }
 }
 
@@ -110,4 +111,39 @@ impl Add for Cents {
   fn add(self, other: Cents) -> Cents {
     Cents(self.n + other.n)
   }
+}
+
+impl Mul for Hook {
+  fn mul(self, other: Hook) -> Hook { self }
+}
+
+type Pct = Int in 0..=100
+
+// `Sub`'s law holds only with `Add`, whose own check covers it.
+impl Sub for Hook {
+  fn sub(self, other: Hook) -> Hook { self }
+}
+
+impl Sub for Pct {
+  fn sub(self, other: Pct) -> Pct { self }
+}
+
+type Pair<T> = { a: T, b: T }
+
+impl<T> Add for Pair<T> {
+  fn add(self, other: Pair<T>) -> Pair<T> { self }
+}
+
+// An unresolved bound reports once, at the bound.
+type Duo<T> = { a: T, b: T }
+
+impl<T: Nope> Add for Duo<T> {
+  fn add(self, other: Duo<T>) -> Duo<T> { self }
+}
+
+// `T: Add` does not make `T` `Data`: the bound is written (decision GN-18).
+type Trio<T> = { a: T }
+
+impl<T: Add> Mul for Trio<T> {
+  fn mul(self, other: Trio<T>) -> Trio<T> { self }
 }

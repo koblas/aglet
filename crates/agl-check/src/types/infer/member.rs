@@ -277,38 +277,13 @@ impl Walk<'_, '_> {
         if self.env.lost_param(bt) {
             return Ty::Unknown;
         }
-        // The interfaces that give `member` to some member, in order.
-        let mut cands: Vec<Def> = Vec::new();
-        for m in ms {
-            let found = match self.env.member(m, member, true) {
-                Found::Iface { iface: Some(d), .. } | Found::Bound(d) => vec![d],
-                Found::Ambiguous(ifs) => ifs.into_iter().flatten().collect(),
-                _ => Vec::new(),
-            };
-            for d in found {
-                if !cands.contains(&d) {
-                    cands.push(d);
-                }
-            }
-        }
-        // The method is that of the interface every member implements; two
-        // such interfaces are E0220, fixed by the interface path (DOC-SPEC
-        // 5, 9, decision UN-16).
-        let common: Vec<Option<Def>> = cands
-            .iter()
-            .filter(|d| ms.iter().all(|m| self.env.implements(m, d) != Tri::No))
-            .cloned()
-            .map(Some)
-            .collect();
+        let (cands, common) = self.union_ifaces(ms, member);
         if common.len() > 1 {
-            self.ambiguous(member, &common, span);
+            let named: Vec<Option<Def>> = common.into_iter().map(Some).collect();
+            self.ambiguous(member, &named, span);
             return Ty::Unknown;
         }
-        let first = common
-            .into_iter()
-            .flatten()
-            .next()
-            .or_else(|| cands.first().cloned());
+        let first = common.into_iter().next().or_else(|| cands.first().cloned());
         let Some(iface) = first else {
             let closed = ms
                 .iter()
@@ -332,6 +307,40 @@ impl Walk<'_, '_> {
             return Ty::Unknown;
         }
         self.bound_call(n, bt, member, &iface, span)
+    }
+
+    /// The interfaces declaring `member` that some member of the union
+    /// implements, in order, and those every member implements. An
+    /// inherent method does not hide an interface's here: a union's
+    /// methods are interface methods only (decision UN-4).
+    fn union_ifaces(&self, ms: &[Ty], member: &str) -> (Vec<Def>, Vec<Def>) {
+        let mut cands: Vec<Def> = Vec::new();
+        let mut add = |d: Def| {
+            if !cands.contains(&d) {
+                cands.push(d);
+            }
+        };
+        for m in ms {
+            match self.env.member(m, member, true) {
+                Found::Iface { iface: Some(d), .. } | Found::Bound(d) => add(d),
+                Found::Ambiguous(ifs) => ifs.into_iter().flatten().for_each(&mut add),
+                _ => {}
+            }
+        }
+        for e in &self.env.impls {
+            if let Some(d) = &e.iface
+                && matches!(self.env.iface_member(d, member), IfaceMember::Fn(_))
+                && ms.iter().any(|m| self.env.impl_applies(e, m) != Tri::No)
+            {
+                add(d.clone());
+            }
+        }
+        let common = cands
+            .iter()
+            .filter(|d| ms.iter().all(|m| self.env.implements(m, d) != Tri::No))
+            .cloned()
+            .collect();
+        (cands, common)
     }
 
     /// Why a union of members `ms` cannot reach `iface`'s `member`: the
@@ -1289,6 +1298,25 @@ impl Walk<'_, '_> {
                     _ => self.ast.span(pc.callee),
                 };
                 self.error("E0351", at, why);
+                return Ty::Unknown;
+            }
+            // `I.m(e)` is a second spelling where `e.m()` reaches the same
+            // interface; only two common interfaces force it (MB-8).
+            if receiver.is_some() && self.union_ifaces(&ms, member).1 == [iface.clone()] {
+                let mutable = receiver != &Some(Mode::Mut) || self.receiver_can_change(&pc.args);
+                let fix = if pc.shape_ok && mutable {
+                    self.positional_first(&pc.args).and_then(|(a, _)| {
+                        self.receiver_fix(call, pc.callee, a, member, &pc.args)
+                            .map(|e| (format!("call `{member}` on its receiver"), e))
+                    })
+                } else {
+                    None
+                };
+                let rn = self.name_of(&r);
+                let msg = format!(
+                    "`{member}` is a method of `{rn}`: call it on its receiver, `x.{member}(…)`"
+                );
+                self.path_error(&r, member, pc.span, msg, fix);
                 return Ty::Unknown;
             }
             return open(self);

@@ -80,6 +80,66 @@
     }
   },
   {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Self` does not implement `Show`, so `{…}` cannot embed it: a law sees only its interface's methods on `Self`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 81
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 81
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`<` is not defined for `Self`: a law sees only its interface's methods on `Self`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 82
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 82
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`+` is not defined for `Self`: a law sees only its interface's methods on `Self`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 46,
+        "line": 82
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 41,
+        "line": 82
+      }
+    }
+  },
+  {
     "code": "E0250",
     "docs": "agl explain E0250",
     "fixes": [],
@@ -90,12 +150,12 @@
     "span": {
       "end": {
         "col": 20,
-        "line": 98
+        "line": 99
       },
       "file": "src/main.agl",
       "start": {
         "col": 16,
-        "line": 98
+        "line": 99
       }
     }
   },
@@ -110,12 +170,92 @@
     "span": {
       "end": {
         "col": 18,
-        "line": 103
+        "line": 104
       },
       "file": "src/main.agl",
       "start": {
         "col": 14,
-        "line": 103
+        "line": 104
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Mul`'s laws compare `Self` values, so a type implementing it must be `Data`, and `Hook` is not: it holds a function, a `Seq`, a resource or a handle",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 116
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 116
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Add`'s laws compare `Self` values, so a type implementing it must be `Data`, and `Pair<T>` is not: `T` inside it is not: add the bound `T: Data`",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 133
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 133
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `Nope`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 140
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 140
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Mul`'s laws compare `Self` values, so a type implementing it must be `Data`, and `Trio<T>` is not: `T` inside it is not: add the bound `T: Data`",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 147
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 147
       }
     }
   }
