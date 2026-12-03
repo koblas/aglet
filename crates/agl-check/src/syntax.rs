@@ -3,7 +3,9 @@
 //! Every accessor is total. A node or token index that does not exist gives
 //! `None` or an empty list, never a panic.
 
-use agl_syntax::{Child, Keyword, Parsed, Punct, Span, SyntaxKind, Token, TokenKind, Tree};
+use agl_syntax::{
+    Child, Keyword, Parsed, Punct, Span, StrForm, SyntaxKind, Token, TokenKind, Tree,
+};
 
 /// One parsed file and its text.
 #[derive(Clone, Copy)]
@@ -82,6 +84,15 @@ impl<'a> Ast<'a> {
     }
 
     /// The first direct `Upper` token of `n`.
+    /// The form of string literal `n`, read from its first token.
+    pub(crate) fn str_form(&self, n: u32) -> Option<StrForm> {
+        let t = self.tokens(n).next()?;
+        match self.token(t)?.kind {
+            TokenKind::StrStart(form) => Some(form),
+            _ => None,
+        }
+    }
+
     pub(crate) fn upper(&self, n: u32) -> Option<u32> {
         self.tokens(n).find(|&t| {
             self.token(t)

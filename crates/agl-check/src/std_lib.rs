@@ -163,7 +163,15 @@ pub(crate) const MODULES: &[StdModule] = &[
         ctors: &[],
     },
     open("service"),
-    open("sql"),
+    // Open: its functions are not listed (STD-1). `Statement` is the type
+    // a SQL statement has (decision T-17, design 014).
+    StdModule {
+        name: "sql",
+        closed: false,
+        values: &[],
+        types: &[("Statement", true)],
+        ctors: &[],
+    },
     StdModule {
         name: "c",
         closed: true,
@@ -302,13 +310,9 @@ mod tests {
     }
 
     #[test]
-    fn open_modules_list_nothing() {
+    fn open_modules_list_no_values_or_constructors() {
         for m in MODULES.iter().filter(|m| !m.closed) {
-            assert!(
-                m.values.is_empty() && m.types.is_empty() && m.ctors.is_empty(),
-                "{}",
-                m.name
-            );
+            assert!(m.values.is_empty() && m.ctors.is_empty(), "{}", m.name);
         }
     }
 

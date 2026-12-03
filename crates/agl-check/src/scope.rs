@@ -133,7 +133,15 @@ pub(crate) struct Resolved {
     /// file's diagnostics, with the `CallExpr`: its `R.of` fix stays only
     /// where the call's expected type takes an `Option` (design 013).
     pub(crate) of_fixes: Vec<(usize, u32)>,
+    /// E0163 diagnostics, by index into the file's diagnostics, with the
+    /// `StringLit`: a literal typed `sql.Statement` loses the add-`f` fix,
+    /// which would give E0910 (design 014).
+    pub(crate) plain_fixes: Vec<(usize, u32)>,
 }
+
+/// The title of E0163's add-`f` fix, which `types::check_file` removes
+/// from a literal typed `sql.Statement` (design 014).
+pub(crate) const EMBED_FIX: &str = "embed the values with an `f` literal";
 
 /// What a type used as a value is, for E0199's message (design 013).
 enum AsValue {
@@ -922,6 +930,12 @@ impl Walk<'_, '_> {
                 {
                     return;
                 }
+                if let Some(Target::Std(sm)) = self.import_target(ast.text(q))
+                    && sm.name == "sql"
+                    && ast.text(ty) == "Statement"
+                {
+                    self.statement_member(n, ast.text(q), &name);
+                }
                 if let Some(Target::Module(m)) = self.import_target(ast.text(q)) {
                     if name == "of" {
                         self.opaque_of(n, m, ast.text(q), ast.text(ty));
@@ -961,7 +975,7 @@ impl Walk<'_, '_> {
                 let it = table.types.get(name).filter(|it| it.public)?;
                 Some(self.table_kind(m, it, name, Some(m)))
             }
-            Target::Std(sm) if sm.closed => {
+            Target::Std(sm) => {
                 let opaque = sm.types.iter().find(|(n, _)| *n == name)?.1;
                 let ctor = sm.ctors.iter().any(|(n, _)| *n == name);
                 (!opaque && !ctor).then_some(AsValue::Other)
@@ -1118,6 +1132,25 @@ impl Walk<'_, '_> {
         ));
     }
 
+    /// E0199 for `q.Statement.f`: a SQL statement is made only from a
+    /// plain literal, so the type has no members (T-17, decision SQ-8).
+    fn statement_member(&mut self, n: u32, q: &str, name: &str) {
+        if !self
+            .unknown_reported
+            .insert(format!("{q}.Statement.{name}"))
+        {
+            return;
+        }
+        self.out.push(Diagnostic::error(
+            "E0199",
+            self.ast.span(n),
+            format!(
+                "`{q}.Statement` has no member `{name}`: a SQL statement is made only from a \
+                 plain literal where one is expected, with no conversion"
+            ),
+        ));
+    }
+
     /// Whether call `c` has exactly one argument, with no label.
     fn one_positional(&self, c: u32) -> bool {
         let Some(list) = self
@@ -1202,7 +1235,9 @@ impl Walk<'_, '_> {
                     Some(_) => None,
                 }
             }
-            Target::Std(sm) if sm.closed => {
+            // An open module's listed types are checked too, so an
+            // opaque one is not built (decision SQ-7).
+            Target::Std(sm) => {
                 let value = sm.values.contains(&name);
                 let ty = sm.types.iter().find(|(n, _)| *n == name);
                 let ctor = sm.ctors.iter().any(|(n, _)| *n == name);
@@ -1225,7 +1260,7 @@ impl Walk<'_, '_> {
                             sm.name
                         ),
                     ))
-                } else if !found {
+                } else if !found && sm.closed {
                     Some((
                         "E0199",
                         format!("module `std.{}` has no {what} `{name}`", sm.name),
@@ -1618,9 +1653,7 @@ impl Walk<'_, '_> {
         }
         let toks: Vec<u32> = self.ast.tokens(n).collect();
         let Some(&start) = toks.first() else { return };
-        let plain = self.ast.token(start).is_some_and(|t| {
-            matches!(t.kind, TokenKind::StrStart(StrForm::Plain | StrForm::Block))
-        });
+        let plain = matches!(self.ast.str_form(n), Some(StrForm::Plain | StrForm::Block));
         if !plain {
             return;
         }
@@ -1674,12 +1707,9 @@ impl Walk<'_, '_> {
                  `{name}`; a plain literal is a constant"
             ),
         )
-        .with_fix(
-            "embed the values with an `f` literal",
-            Applicability::Review,
-            embed,
-        )
+        .with_fix(EMBED_FIX, Applicability::Review, embed)
         .with_fix("keep the braces as text", Applicability::Review, keep);
+        self.res.plain_fixes.push((self.out.len(), n));
         self.out.push(d);
     }
 

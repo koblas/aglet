@@ -236,6 +236,20 @@ mod tests {
         );
     }
 
+    /// Decision SQ-5: a parenthesised operand still asks for no SQL, so
+    /// `s == (name)` is E0200, not E0910. `agl fmt` removes the
+    /// parentheses, so no conformance case can hold them.
+    #[test]
+    fn parenthesised_operands_ask_for_no_sql() {
+        let src = b"module app\n\nimport std.sql\n\nfn f(s: sql.Statement, name: String) -> Bool {\n  s == (name)\n}\n";
+        let got = one(MANIFEST, &[("src/main.agl", &src[..])]);
+        assert!(got.iter().any(|(_, c)| *c == "E0200"), "{got:?}");
+        assert!(
+            got.iter().all(|(_, c)| matches!(*c, "E0200" | "E0010")),
+            "{got:?}"
+        );
+    }
+
     #[test]
     fn odd_manifests_give_one_e0999() {
         for m in [

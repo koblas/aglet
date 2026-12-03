@@ -43,9 +43,19 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, res: &Resolved, out: &mut V
             d.fixes.clear();
         }
     }
+    // Design 014: a literal typed `sql.Statement` keeps E0163 but not its
+    // add-`f` fix, which would give E0910 (N-19).
+    for &(index, lit) in &res.plain_fixes {
+        if typed.statements.contains(&lit)
+            && let Some(d) = out.get_mut(index)
+        {
+            d.fixes.retain(|f| f.title != crate::scope::EMBED_FIX);
+        }
+    }
     // PAT-1: a bare sub-pattern name that is no field has its E0200; the
     // scope walk's E0161 on it (fix `t: _`) would leave that standing.
-    // Removed last, since `wholes` and `of_fixes` hold indices into `out`.
+    // Removed last, since `wholes`, `of_fixes` and `plain_fixes` hold
+    // indices into `out`.
     if !typed.stray.is_empty() {
         out.retain(|d| !(d.code == "E0161" && typed.stray.contains(&d.span)));
     }

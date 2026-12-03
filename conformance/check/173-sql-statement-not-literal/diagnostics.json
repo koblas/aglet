@@ -1,0 +1,483 @@
+[
+  {
+    "code": "E0910",
+    "docs": "agl explain E0910",
+    "fixes": [],
+    "message": "a SQL statement must be a plain literal: an `f` literal would put values into the SQL text; write the values as parameters",
+    "related": [],
+    "rule": "sql-not-literal",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0910",
+    "docs": "agl explain E0910",
+    "fixes": [],
+    "message": "a SQL statement must be a plain literal written where the statement is expected, not a `String` value; write the SQL in place and pass values as parameters, or give a name bound to a literal the type, as `let q: sql.Statement = \"…\"`",
+    "related": [],
+    "rule": "sql-not-literal",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 46,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 42,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found `sql.Statement`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 40,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "E0910",
+    "docs": "agl explain E0910",
+    "fixes": [],
+    "message": "a SQL statement must be a plain literal: an `f` literal would put values into the SQL text; write the values as parameters",
+    "related": [],
+    "rule": "sql-not-literal",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 53,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0910",
+    "docs": "agl explain E0910",
+    "fixes": [],
+    "message": "a SQL statement must be a plain literal: an `f` literal would put values into the SQL text; write the values as parameters",
+    "related": [],
+    "rule": "sql-not-literal",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "E0910",
+    "docs": "agl explain E0910",
+    "fixes": [],
+    "message": "a SQL statement must be a plain literal written where the statement is expected, not a `String` value; write the SQL in place and pass values as parameters, or give a name bound to a literal the type, as `let q: sql.Statement = \"…\"`",
+    "related": [],
+    "rule": "sql-not-literal",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "E0910",
+    "docs": "agl explain E0910",
+    "fixes": [],
+    "message": "a SQL statement must be a plain literal written where the statement is expected, not a `String` value; write the SQL in place and pass values as parameters, or give a name bound to a literal the type, as `let q: sql.Statement = \"…\"`",
+    "related": [],
+    "rule": "sql-not-literal",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "E0910",
+    "docs": "agl explain E0910",
+    "fixes": [],
+    "message": "a SQL statement must be a plain literal written where the statement is expected, not a `String` value; write the SQL in place and pass values as parameters, or give a name bound to a literal the type, as `let q: sql.Statement = \"…\"`",
+    "related": [],
+    "rule": "sql-not-literal",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "E0910",
+    "docs": "agl explain E0910",
+    "fixes": [],
+    "message": "a SQL statement must be a plain literal written where the statement is expected, not a `String` value; write the SQL in place and pass values as parameters, or give a name bound to a literal the type, as `let q: sql.Statement = \"…\"`",
+    "related": [],
+    "rule": "sql-not-literal",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "E0910",
+    "docs": "agl explain E0910",
+    "fixes": [],
+    "message": "a SQL statement must be a plain literal: an `f` literal would put values into the SQL text; write the values as parameters",
+    "related": [],
+    "rule": "sql-not-literal",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "E0910",
+    "docs": "agl explain E0910",
+    "fixes": [],
+    "message": "a SQL statement must be a plain literal written where the statement is expected, not a `String` value; write the SQL in place and pass values as parameters, or give a name bound to a literal the type, as `let q: sql.Statement = \"…\"`",
+    "related": [],
+    "rule": "sql-not-literal",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "E0910",
+    "docs": "agl explain E0910",
+    "fixes": [],
+    "message": "a SQL statement must be a plain literal written where the statement is expected, not a `String` value; write the SQL in place and pass values as parameters, or give a name bound to a literal the type, as `let q: sql.Statement = \"…\"`",
+    "related": [],
+    "rule": "sql-not-literal",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 46,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 42,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`sql.Statement` cannot be built here: module `std.sql` exports the type `Statement` but no constructor for it",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 39
+      }
+    }
+  },
+  {
+    "code": "E0038",
+    "docs": "agl explain E0038",
+    "fixes": [],
+    "message": "`String` has no `+`: embed values with an `f` literal, as in `f\"{a}{b}\"`",
+    "related": [],
+    "rule": "foreign-string-concat",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "E0042",
+    "docs": "agl explain E0042",
+    "fixes": [],
+    "message": "there is no `%` formatting: embed values with an `f` literal, as in `f\"total: {n}\"`",
+    "related": [],
+    "rule": "foreign-interpolation",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `sql.Statement`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "E0038",
+    "docs": "agl explain E0038",
+    "fixes": [],
+    "message": "`String` has no `+`: embed values with an `f` literal, as in `f\"{a}{b}\"`",
+    "related": [],
+    "rule": "foreign-string-concat",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "E0042",
+    "docs": "agl explain E0042",
+    "fixes": [],
+    "message": "there is no `%` formatting: embed values with an `f` literal, as in `f\"total: {n}\"`",
+    "related": [],
+    "rule": "foreign-interpolation",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `sql.Statement`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 45
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`sql.Statement` has no member `of`: a SQL statement is made only from a plain literal where one is expected, with no conversion",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "a `String` pattern cannot match a value of type `sql.Statement`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 48
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 48
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `List<sql.Statement>`, found `List<String>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "E0163",
+    "docs": "agl explain E0163",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "\\",
+            "span": {
+              "end": {
+                "col": 49,
+                "line": 53
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 49,
+                "line": 53
+              }
+            }
+          }
+        ],
+        "title": "keep the braces as text"
+      }
+    ],
+    "message": "`{name}` in a plain literal is two braces and a word, not the value of `name`; a plain literal is a constant",
+    "related": [],
+    "rule": "placeholder-in-plain-literal",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 55,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 49,
+        "line": 53
+      }
+    }
+  }
+]

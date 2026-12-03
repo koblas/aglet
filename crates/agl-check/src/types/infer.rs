@@ -19,7 +19,7 @@ use crate::scope::Resolved;
 use crate::syntax::Ast;
 use agl_syntax::diag::Edit;
 use agl_syntax::{
-    Applicability, Diagnostic, Keyword, Punct, Span, SyntaxKind, TokenKind, WalkEvent,
+    Applicability, Diagnostic, Keyword, Punct, Span, StrForm, SyntaxKind, TokenKind, WalkEvent,
 };
 use std::collections::{HashMap, HashSet};
 
@@ -131,6 +131,10 @@ pub(crate) struct Walk<'e, 'a> {
     of_drops: HashSet<u32>,
     /// The `CallExpr`s of `Resolved::of_fixes`.
     of_calls: HashSet<u32>,
+    /// See [`Typed::statements`].
+    statements: HashSet<u32>,
+    /// `BinExpr`s that got E0038 or E0042.
+    str_ops: HashSet<u32>,
 }
 
 /// Types one file. Returns the settled type of each `let`/`var` value, and
@@ -173,6 +177,8 @@ pub(crate) fn check_file(
         stray_names: Vec::new(),
         of_drops: HashSet::new(),
         of_calls: res.of_fixes.iter().map(|&(_, c)| c).collect(),
+        statements: HashSet::new(),
+        str_ops: HashSet::new(),
     };
     for ev in ast.tree().preorder() {
         match ev {
@@ -185,6 +191,7 @@ pub(crate) fn check_file(
         values: w.values,
         stray: w.stray_names,
         of_drops: w.of_drops,
+        statements: w.statements,
     }
 }
 
@@ -198,6 +205,8 @@ pub(crate) struct Typed {
     /// `CallExpr`s of `Pct(3)` whose expected type takes no `Option`, so
     /// the `.of` fix would only trade E0199 for E0200 (design 013).
     pub(crate) of_drops: HashSet<u32>,
+    /// Plain literals typed `sql.Statement` (design 014).
+    pub(crate) statements: HashSet<u32>,
 }
 
 fn is_expr(k: SyntaxKind) -> bool {
@@ -236,6 +245,15 @@ fn is_pattern(k: SyntaxKind) -> bool {
             | SyntaxKind::IsPat
             | SyntaxKind::UnitPat
     )
+}
+
+/// `sql.Statement` (decision T-17).
+fn statement() -> Ty {
+    Ty::Named(Def::Std("sql", "Statement"), Vec::new())
+}
+
+fn is_statement(t: &Ty) -> bool {
+    matches!(t, Ty::Named(Def::Std("sql", "Statement"), _))
 }
 
 fn has_type_params(k: SyntaxKind) -> bool {
@@ -899,7 +917,7 @@ impl Walk<'_, '_> {
         let kid = |i: usize| f.kids.get(i).map(|(_, t)| t.clone()).unwrap_or(Ty::Unknown);
         let ty = match kind {
             SyntaxKind::Literal => self.literal(n),
-            SyntaxKind::StringLit => Ty::Prim(Prim::String),
+            SyntaxKind::StringLit => self.string_lit(n, &expect),
             SyntaxKind::NameExpr => self.name_expr(n),
             SyntaxKind::FieldExpr => self.field_expr(n, &f.kids),
             SyntaxKind::TodoExpr => Ty::Never,
@@ -999,7 +1017,11 @@ impl Walk<'_, '_> {
                             ),
                         );
                     } else {
-                        self.mismatch(span, &e, &ty);
+                        // An operator operand asks for no SQL (decision SQ-5).
+                        let sql = !self.operand() && self.sql_mismatch(n, &e, &ty);
+                        if !sql {
+                            self.mismatch(span, &e, &ty);
+                        }
                     }
                     e
                 }
@@ -1601,8 +1623,13 @@ impl Walk<'_, '_> {
         let sym = op.as_str();
         if matches!(op, Punct::Plus | Punct::Percent) {
             let string = |w: &Self, t: &Ty| matches!(w.tab.walk(t), Ty::Prim(Prim::String));
+            // A chain after E0038 or E0042 says nothing more (SQ-3).
+            if self.str_ops.contains(&ln) {
+                self.str_ops.insert(n);
+                return Ty::Prim(Prim::String);
+            }
             if string(self, &l) || string(self, &r) {
-                return self.string_operator(n, op, ln, &l);
+                return self.string_operator(n, op);
             }
             if !self.fits(&r, &l) && !matches!(self.tab.walk(&l), Ty::Unknown) {
                 let l = self.env.root(&self.tab.resolve(&l));
@@ -1653,11 +1680,8 @@ impl Walk<'_, '_> {
 
     /// E0038 or E0042 on a typed `String` operand, worded as the parser
     /// words the literal case; once per chain, at the operator.
-    fn string_operator(&mut self, n: u32, op: Punct, left: u32, lt: &Ty) -> Ty {
-        let reported = self.ast.kind(left) == Some(SyntaxKind::BinExpr)
-            && self.punct(left) == Some(op)
-            && matches!(self.tab.walk(lt), Ty::Prim(Prim::String));
-        if !reported {
+    fn string_operator(&mut self, n: u32, op: Punct) -> Ty {
+        {
             let at = self
                 .ast
                 .tokens(n)
@@ -1677,7 +1701,72 @@ impl Walk<'_, '_> {
             };
             self.error(code, at, message.into());
         }
+        // The operator is the root cause: its value gets no E0910
+        // (decision SQ-3).
+        self.str_ops.insert(n);
         Ty::Prim(Prim::String)
+    }
+
+    /// A string literal: `sql.Statement` when one is expected and it is
+    /// plain (decision T-17), `String` otherwise.
+    fn string_lit(&mut self, n: u32, expect: &Expect) -> Ty {
+        let plain = matches!(self.ast.str_form(n), Some(StrForm::Plain | StrForm::Block));
+        if plain
+            && let Expect::Ty(e) = expect
+            && is_statement(&self.tab.shallow(e))
+        {
+            self.statements.insert(n);
+            return statement();
+        }
+        Ty::Prim(Prim::String)
+    }
+
+    /// Whether the expression being typed is an operator operand, looking
+    /// through the nodes that pass an expectation down (decision SQ-5).
+    fn operand(&self) -> bool {
+        let passes = |k| {
+            matches!(
+                k,
+                SyntaxKind::ParenExpr
+                    | SyntaxKind::Block
+                    | SyntaxKind::ExprStmt
+                    | SyntaxKind::IfExpr
+                    | SyntaxKind::MatchArm
+                    | SyntaxKind::MatchExpr
+            )
+        };
+        self.frames
+            .iter()
+            .rev()
+            .filter_map(|f| f.kind)
+            .find(|&k| !passes(k))
+            == Some(SyntaxKind::BinExpr)
+    }
+
+    /// E0910 for a `String` where a `sql.Statement` is expected; says
+    /// whether the mismatch is settled (design 014). A `+` or `%` that has
+    /// E0038 or E0042 is settled with nothing more (decision SQ-3).
+    fn sql_mismatch(&mut self, n: u32, expected: &Ty, found: &Ty) -> bool {
+        if !is_statement(&self.tab.shallow(expected))
+            || !matches!(self.tab.walk(found), Ty::Prim(Prim::String))
+        {
+            return false;
+        }
+        if self.str_ops.contains(&n) {
+            return true;
+        }
+        let f_lit = self.ast.kind(n) == Some(SyntaxKind::StringLit)
+            && matches!(self.ast.str_form(n), Some(StrForm::F | StrForm::FBlock));
+        let message = if f_lit {
+            "a SQL statement must be a plain literal: an `f` literal would put values into the \
+             SQL text; write the values as parameters"
+        } else {
+            "a SQL statement must be a plain literal written where the statement is expected, \
+             not a `String` value; write the SQL in place and pass values as parameters, or give \
+             a name bound to a literal the type, as `let q: sql.Statement = \"…\"`"
+        };
+        self.error("E0910", self.ast.span(n), message.into());
+        true
     }
 
     // ---- `?` ----
