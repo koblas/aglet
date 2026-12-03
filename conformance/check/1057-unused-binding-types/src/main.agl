@@ -14,7 +14,7 @@ fn run(n: Int) -> Int {
   let c = load()
   let d = json.encode(n)
   let e = (1, 2)
-  n
+  return n
 }
 
 fn tuple() {

@@ -66,6 +66,11 @@ struct Frame {
     range: bool,
     /// The final expression of a block.
     last_expr: Option<u32>,
+    /// The final expression of a function body that has statements and a
+    /// result other than `()`: it is not returned (DOC-SPEC 7).
+    tail: Option<u32>,
+    /// How many diagnostics were out when the frame opened.
+    errs_at: usize,
     /// A value `if`'s or `match`'s first branch that is not `Never`.
     first: Option<Ty>,
     /// An `if` has an `else`.
@@ -138,6 +143,9 @@ pub(crate) struct Walk<'e, 'a> {
     statements: HashSet<u32>,
     /// `BinExpr`s that got E0038 or E0042.
     str_ops: HashSet<u32>,
+    /// The last value that did not fit its expected type: its span and its
+    /// own type (for E0330 on a function body's final value).
+    value_mismatch: Option<(Span, Ty)>,
     /// `BinExpr`s that got an operator error, or hold one: the rest of
     /// the chain says nothing more.
     op_errs: HashSet<u32>,
@@ -206,6 +214,7 @@ pub(crate) fn check_file(
         of_calls: res.of_fixes.iter().map(|&(_, c)| c).collect(),
         statements: HashSet::new(),
         str_ops: HashSet::new(),
+        value_mismatch: None,
         op_errs: HashSet::new(),
         path_calls: HashMap::new(),
         deferred_paths: Vec::new(),
@@ -390,6 +399,7 @@ impl Walk<'_, '_> {
             node: n,
             kind: Some(kind),
             expect: Some(expect),
+            errs_at: self.out.len(),
             ..Frame::default()
         };
         self.setup(&mut frame);
@@ -408,7 +418,12 @@ impl Walk<'_, '_> {
         };
         let kind = frame.kind;
         let node = frame.node;
+        let tail = self.frames.last().is_some_and(|p| p.tail == Some(node));
+        let errs_at = frame.errs_at;
         let ty = self.synth(frame);
+        if tail {
+            self.missing_return(node, &ty, errs_at);
+        }
         if let Some(k) = kind {
             self.close_scope(node, k);
             if let Some(parent) = self.parent_kind()
@@ -804,6 +819,20 @@ impl Walk<'_, '_> {
                     .nodes(n)
                     .last()
                     .filter(|&c| self.ast.kind(c) == Some(SyntaxKind::ExprStmt));
+                let body = self.frames.last().is_some_and(|p| {
+                    matches!(p.kind, Some(SyntaxKind::FnDecl | SyntaxKind::Lambda))
+                });
+                if body && self.has_statements(n) {
+                    match &f.expect {
+                        // A `()` result: the tail is a plain expression
+                        // statement, and its value is discarded.
+                        Some(Expect::Ty(r)) if matches!(self.tab.shallow(r), Ty::Unit) => {
+                            f.last_expr = None;
+                        }
+                        Some(Expect::Ty(_)) => f.tail = f.last_expr,
+                        _ => {}
+                    }
+                }
             }
             SyntaxKind::ForStmt => {
                 f.range = self.ast.tokens(n).any(|t| {
@@ -1004,6 +1033,8 @@ impl Walk<'_, '_> {
             SyntaxKind::IfExpr => self.if_type(&f, &expect),
             SyntaxKind::MatchExpr => match &expect {
                 Expect::Discard => Ty::Unit,
+                // Every arm leaves: `Never`, as for an `if`.
+                Expect::Ty(_) if f.first.is_none() && f.kids.len() > 1 => Ty::Never,
                 Expect::Ty(e) => e.clone(),
                 Expect::None => {
                     let arms: Vec<Ty> = f.kids.iter().skip(1).map(|(_, t)| t.clone()).collect();
@@ -1089,6 +1120,7 @@ impl Walk<'_, '_> {
                         let sql = !self.operand() && self.sql_mismatch(n, &e, &ty);
                         if !sql {
                             self.mismatch(span, &e, &ty);
+                            self.value_mismatch = Some((span, ty.clone()));
                         }
                     }
                     e
@@ -1102,6 +1134,16 @@ impl Walk<'_, '_> {
         match expect {
             Expect::Discard => Ty::Unit,
             _ if !f.has_else => Ty::Unit,
+            // Every branch leaves: the `if` is `Never`, so a function body
+            // that ends in it needs no `return` after it.
+            Expect::Ty(_)
+                if f.kids
+                    .iter()
+                    .skip(1)
+                    .all(|(_, t)| matches!(self.tab.shallow(t), Ty::Never)) =>
+            {
+                Ty::Never
+            }
             Expect::Ty(e) => e.clone(),
             Expect::None => {
                 let then = f.kids.get(1).map(|(_, t)| t.clone()).unwrap_or(Ty::Unknown);
@@ -1134,6 +1176,108 @@ impl Walk<'_, '_> {
             Some((_, t)) if matches!(self.tab.shallow(t), Ty::Never) => Ty::Never,
             _ => Ty::Unit,
         }
+    }
+
+    /// Whether function body `n` contains a statement: two or more
+    /// entries, or one that is not an expression (DOC-SPEC 7, decision
+    /// RT-2). A lone `if` or `match` is one expression.
+    fn has_statements(&self, n: u32) -> bool {
+        let mut entries = self.ast.nodes(n);
+        match (entries.next(), entries.next()) {
+            (Some(only), None) => self.ast.kind(only) != Some(SyntaxKind::ExprStmt),
+            (Some(_), Some(_)) => true,
+            (None, _) => false,
+        }
+    }
+
+    /// E0330 for the tail `stmt` of a function body with statements: it
+    /// has a value of type `t`, which the body does not return. Only
+    /// `Never` may end such a body, so a tail whose type is unknown (a std
+    /// call) counts too, when the result is known not to be `()`. A tail
+    /// that does not fit the result has its E0200 as well: two causes, and
+    /// `return` still removes this one (decision RT-3).
+    fn missing_return(&mut self, stmt: u32, t: &Ty, errs_at: usize) {
+        let mut t = self.tab.resolve(t);
+        if let Ty::Var(v) = t {
+            t = self.tab.literal_default(v).unwrap_or(Ty::Unknown);
+        }
+        let known_result = self
+            .fn_result()
+            .map(|r| self.tab.resolve(&r))
+            .is_some_and(|r| !matches!(r, Ty::Unknown | Ty::Var(_) | Ty::Unit));
+        match t {
+            Ty::Unit | Ty::Never | Ty::Var(_) => return,
+            // Only an unknown that comes from std (T-2) is a value; one from
+            // an error (an unknown name) has its own diagnostic.
+            Ty::Unknown if !known_result || !self.std_value_in(stmt) => return,
+            _ => {}
+        }
+        let span = self.ast.span(stmt);
+        // Diagnostics inside the tail are its root cause, and `return`
+        // would leave them (an unknown name, a bad `?`, an `if` with no
+        // `else`). The one exception is the tail's own value not fitting
+        // the result: E0200, after which the tail carries the result type.
+        let inside = self.out.get(errs_at..).unwrap_or_default();
+        let mismatched = match inside {
+            [] => false,
+            [d] if d.code == "E0200" => {
+                let value = self.ast.nodes(stmt).next().map(|e| self.ast.span(e));
+                match &self.value_mismatch {
+                    Some((at, found))
+                        if Some(*at) == value
+                            && d.span == *at
+                            && !matches!(self.tab.shallow(found), Ty::Unit) =>
+                    {
+                        true
+                    }
+                    _ => return,
+                }
+            }
+            _ => return,
+        };
+        let what = match &t {
+            _ if mismatched => "this value".to_string(),
+            Ty::Unknown => "this value".to_string(),
+            t => format!("this `{}`", self.name_of(t)),
+        };
+        let at = Span::new(span.start as usize, span.start as usize);
+        self.out.push(
+            Diagnostic::error(
+                "E0330",
+                span,
+                format!(
+                    "{what} is never used: a body with statements returns its result with `return`"
+                ),
+            )
+            .with_fix(
+                "return it",
+                Applicability::Safe,
+                vec![Edit {
+                    span: at,
+                    replace: "return ".into(),
+                }],
+            ),
+        );
+    }
+
+    /// Whether the expression under `n` uses an unmodelled std or prelude
+    /// member, or a binding whose value came from one: its `Unknown` type
+    /// stands for a value, not an error.
+    fn std_value_in(&self, n: u32) -> bool {
+        let mut stack = vec![n];
+        while let Some(m) = stack.pop() {
+            if self.std_unknown.contains(&m)
+                || self
+                    .res
+                    .locals
+                    .get(&m)
+                    .is_some_and(|id| self.std_bindings.contains(id))
+            {
+                return true;
+            }
+            stack.extend(self.ast.nodes(m));
+        }
+        false
     }
 
     fn expr_stmt(&mut self, f: &Frame, expect: &Expect) -> Ty {

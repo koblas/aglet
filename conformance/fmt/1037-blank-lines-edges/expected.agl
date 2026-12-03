@@ -10,11 +10,7 @@ fn h(c: Bool) -> Int {
   let x = 1 // trailing
 
   // after a blank
-  if c {
-    x
-  } else {
-    2
-  }
+  return if c { x } else { 2 }
 }
 
 // end

@@ -45,5 +45,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   for (contact, number) in contacts {
     console.print(f"Calling {contact}: {call(number)}")?
   }
-  Ok(())
+  return Ok(())
 }

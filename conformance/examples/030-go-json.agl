@@ -48,5 +48,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     },
     Err(e) => console.print(f"decode error: {e.message}")?,
   }
-  Ok(())
+  return Ok(())
 }

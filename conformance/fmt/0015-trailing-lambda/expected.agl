@@ -31,6 +31,6 @@ fn totals(orders: List<Order>) -> List<Money> {
 fn run(io: Io) {
   retry(times: 3, body: fn() {
     connect(io)
-    send(io)
+    return send(io)
   })
 }

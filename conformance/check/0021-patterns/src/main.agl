@@ -16,12 +16,12 @@ type Missing = { key: String }
 
 fn tuple(pair: (Int, String)) -> Int {
   let (n, label) = pair
-  n + label.len()
+  return n + label.len()
 }
 
 fn record(m: Money) -> Int {
   let Money(cents, currency) = m
-  match currency {
+  return match currency {
     Usd => cents,
     Eur => cents * 2,
   }
@@ -29,7 +29,7 @@ fn record(m: Money) -> Int {
 
 fn record_rest(m: Money) -> Int {
   let Money(cents: c, ..) = m
-  c
+  return c
 }
 
 fn fields_by_name(q: Quote) -> Int {
@@ -55,36 +55,36 @@ fn fields_bare_and_labeled(q: Quote) -> Int {
 
 fn newtype(id: UserId) -> Int {
   let UserId(n) = id
-  n
+  return n
 }
 
 fn one_variant(d: Done) -> Int {
   let Done = d
-  1
+  return 1
 }
 
 fn unit() -> Int {
   let () = ()
-  0
+  return 0
 }
 
 fn nested(pair: (Money, Int)) -> Int {
   let (Money(cents, ..), extra) = pair
-  cents + extra
+  return cents + extra
 }
 
 fn guard_tuple(o: Option<(Int, Int)>) -> Int {
   guard let Some((a, b)) = o else {
     return 0
   }
-  a + b
+  return a + b
 }
 
 fn guard_record(r: Result<Money, Missing>) -> Int {
   guard let Ok(Money(cents, ..)) = r else problem {
     return problem.key.len()
   }
-  cents
+  return cents
 }
 
 fn options(o: Option<Int>, r: Result<(), Missing>) -> Int {
@@ -96,7 +96,7 @@ fn options(o: Option<Int>, r: Result<(), Missing>) -> Int {
     Ok(()) => 1,
     Err(Missing(key)) => key.len(),
   }
-  a + b
+  return a + b
 }
 
 fn loop_tuple(pairs: List<(Int, Int)>) -> Int {
@@ -104,7 +104,7 @@ fn loop_tuple(pairs: List<(Int, Int)>) -> Int {
   for (a, b) in pairs {
     sum = sum + a + b
   }
-  sum
+  return sum
 }
 
 fn lambda_tuple(pairs: List<(Int, Int)>) -> List<Int> {

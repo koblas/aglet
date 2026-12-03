@@ -6,7 +6,7 @@ test """
 fn f(y: Int) -> List<String> {
   let a = g("""
       x""", y)
-  """
+  return """
     one
     two""".lines()
 }

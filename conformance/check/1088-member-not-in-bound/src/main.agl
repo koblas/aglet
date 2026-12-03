@@ -102,7 +102,7 @@ fn unbounded<T>() -> T {
 
 fn via_iface<T: Bump>() -> T {
   let b: T = Bump.fresh()
-  b
+  return b
 }
 
 fn not_bump<T>() -> T {

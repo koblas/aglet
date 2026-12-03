@@ -6,7 +6,7 @@ type Pct = Int in 0..=100
 
 fn wrong() -> String {
   let n: String = Pct.of(3)
-  n
+  return n
 }
 
 fn base() -> Option<Pct> {
@@ -15,7 +15,7 @@ fn base() -> Option<Pct> {
 
 fn sealed() -> Option<m.Open> {
   let _ = m.Opq.of(3)
-  m.Open.of(3)
+  return m.Open.of(3)
 }
 
 fn open_wrong() -> String {

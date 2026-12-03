@@ -7,7 +7,7 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "  // one\n\n  // two\n}\n\nfn h(c: Bool) -> Int {\n  let x = 1 // trailing\n\n  // after a blank\n  if c {\n    x\n  } else {\n    2\n  }\n}\n\n// end",
+            "replace": "  // one\n\n  // two\n}\n\nfn h(c: Bool) -> Int {\n  let x = 1 // trailing\n\n  // after a blank\n  return if c { x } else { 2 }\n}\n\n// end",
             "span": {
               "end": {
                 "col": 1,

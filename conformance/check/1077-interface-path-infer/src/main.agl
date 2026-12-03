@@ -14,7 +14,7 @@ impl Named for Score {
 
 fn undecided() -> Int {
   let x = Named.named("x")
-  x.points + Walk.walk(make())
+  return x.points + Walk.walk(make())
 }
 
 interface Walk {
@@ -45,7 +45,7 @@ impl Turn for Box {
 
 fn fixed_by_impl(b: Box) -> String {
   let s: String = Conv.conv(b)
-  s
+  return s
 }
 
 interface Bump {
@@ -77,7 +77,7 @@ fn receivers() -> Int {
   Grow.bump(fixed)
   let marked = Counter(0)
   Bump.bump(mut marked)
-  c.n + fixed.n + marked.n
+  return c.n + fixed.n + marked.n
 }
 
 // A type parameter's members are its bounds' (design 018): with no bound
@@ -85,7 +85,7 @@ fn receivers() -> Int {
 // `x.cmp(y)`: E0199 with that fix.
 fn undecided_argument<U>(x: U) -> Int {
   let y = Conv.conv(x)
-  match y {
+  return match y {
     _ => 0,
   }
 }

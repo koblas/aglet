@@ -2,5 +2,5 @@ module chains
 
 fn f(xs: List<Int>) -> List<Int> {
   let r = xs.map(fn(x) { x * 2 }).filter(keep)
-  r
+  return r
 }

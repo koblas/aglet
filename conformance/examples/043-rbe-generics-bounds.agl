@@ -44,5 +44,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   print_debug(console, rectangle)?
   print_debug(console, triangle)?
   // area(triangle) would be E0240: Triangle does not implement HasArea.
-  console.print(f"Area: {area(rectangle)}")
+  return console.print(f"Area: {area(rectangle)}")
 }

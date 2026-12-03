@@ -51,7 +51,7 @@ fn uses(id: Int, name: String, names: List<String>, s: sql.Statement; c: Bool) -
   let n = run_all(names)
   let o = run(name.trim())
   let p = run("select * from users where name = {name}")
-  a +
+  return a +
     b +
     c1 +
     d +

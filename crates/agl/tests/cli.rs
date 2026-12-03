@@ -121,7 +121,7 @@ fn check_runs_the_names_pass_on_a_package() {
     let main = d.join("src").join("main.agl");
     std::fs::write(
         &main,
-        "module app\n\nfn f() -> Int {\n  let x = 1\n  0\n}\n",
+        "module app\n\nfn f() -> Int {\n  let x = 1\n  return 0\n}\n",
     )
     .unwrap();
     let o = agl(&["check"], &d);
@@ -134,7 +134,7 @@ fn check_runs_the_names_pass_on_a_package() {
 
     std::fs::write(
         &main,
-        "module app\n\nfn f() -> Int {\n  let x = 1\n  x\n}\n",
+        "module app\n\nfn f() -> Int {\n  let x = 1\n  return x\n}\n",
     )
     .unwrap();
     let o = agl(&["check"], &d);

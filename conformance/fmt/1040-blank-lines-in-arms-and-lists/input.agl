@@ -11,7 +11,7 @@ fn f(n: Int) -> List<Int> {
   let short = [1,
 
     2]
-  [
+  return [
     m,
 
     // the rest

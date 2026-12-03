@@ -17,11 +17,11 @@ pub fn main(io: Io, args: List<String>) -> Result<(), task.Closed | Cancelled> {
     let pinger = g.spawn(fn(t) { messages.send(t, "ping") })
     let message = inbox.recv(g.io)?
     pinger.join()?
-    Ok(message)
+    return Ok(message)
   })?
   match received {
     Some(msg) => io.console.print(msg)?,
     None => io.console.print("channel closed")?,
   }
-  Ok(())
+  return Ok(())
 }

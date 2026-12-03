@@ -400,12 +400,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 18,
+        "col": 25,
         "line": 73
       },
       "file": "src/main.agl",
       "start": {
-        "col": 12,
+        "col": 19,
         "line": 73
       }
     }
@@ -435,12 +435,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 32,
+        "col": 39,
         "line": 73
       },
       "file": "src/main.agl",
       "start": {
-        "col": 31,
+        "col": 38,
         "line": 73
       }
     }

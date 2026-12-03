@@ -1,0 +1,9 @@
+// Test
+t.io                                               // the simulated Io for this test
+fn equal<T: Data>(self, got: T; want: T)           // reports both values
+fn not_equal<T: Data>(self, got: T; unwanted: T)
+fn check(self; that: Bool, reason: String)         // for what equal cannot say
+fn fail(self, reason: String) -> Never             // stops this test
+fn forall<T: Data>(self, body: fn(Test, T))        // generated values, shrunk on failure
+fn simulated(self; seed: Int) -> Io                // a second world with a fixed seed
+fn system(self) -> Io                              // integration test files only

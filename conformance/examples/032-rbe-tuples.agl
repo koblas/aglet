@@ -13,7 +13,7 @@ import std.string
 
 fn reverse(pair: (Int, Bool)) -> (Bool, Int) {
   let (int_param, bool_param) = pair
-  (bool_param, int_param)
+  return (bool_param, int_param)
 }
 
 test reverse {
@@ -22,7 +22,7 @@ test reverse {
 
 fn transpose(m: (Float, Float, Float, Float)) -> (Float, Float, Float, Float) {
   let (a, b, c, d) = m
-  (a, c, b, d)
+  return (a, c, b, d)
 }
 
 test transpose {
@@ -31,7 +31,7 @@ test transpose {
 
 fn render(m: (Float, Float, Float, Float)) -> String {
   let (a, b, c, d) = m
-  f"( {a} {b} )\n( {c} {d} )"
+  return f"( {a} {b} )\n( {c} {d} )"
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
@@ -50,5 +50,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
 
   let matrix = (1.1, 1.2, 2.1, 2.2)
   console.print(f"Matrix:\n{render(matrix)}")?
-  console.print(f"Transpose:\n{render(transpose(matrix))}")
+  return console.print(f"Transpose:\n{render(transpose(matrix))}")
 }

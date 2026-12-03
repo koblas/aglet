@@ -7,7 +7,7 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "  | A | B\n\nfn f(a: Int) -> Int {\n  let x = // c2\n    1\n  let y = match a {\n    _ => // c3\n      3,\n  }\n  let z = // c5\n    a + b\n  let w = g(\n    a, // c6\n    b,\n  )\n  if a {\n    1\n  } // c4\n  ",
+            "replace": "  | A | B\n\nfn f(a: Int) -> Int {\n  let x = // c2\n    1\n  let y = match a {\n    _ => // c3\n      3,\n  }\n  let z = // c5\n    a + b\n  let w = g(\n    a, // c6\n    b,\n  )\n  return if a {\n    1\n  } // c4\n  ",
             "span": {
               "end": {
                 "col": 1,

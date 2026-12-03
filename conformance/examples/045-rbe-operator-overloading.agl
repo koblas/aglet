@@ -39,5 +39,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let a = Vec2(x: 1, y: 2)
   let b = Vec2(x: 2, y: 3)
   console.print(f"a + b = {a + b}")?
-  console.print(f"b - a = {b - a}")
+  return console.print(f"b - a = {b - a}")
 }

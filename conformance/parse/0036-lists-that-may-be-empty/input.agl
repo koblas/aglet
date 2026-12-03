@@ -6,7 +6,7 @@ fn g(; a: Int) -> fn() -> Int {
   let u = ()
   let xs: List<Int> = []
   h()
-  fn() { 1 }
+  return fn() { 1 }
 }
 
 fn k(o: Pair) -> Int {

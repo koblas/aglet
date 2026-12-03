@@ -1,0 +1,412 @@
+[
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "return ",
+            "span": {
+              "end": {
+                "col": 5,
+                "line": 8
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 8
+              }
+            }
+          }
+        ],
+        "title": "return it"
+      }
+    ],
+    "message": "this `Int` is never used: a body with statements returns its result with `return`",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "return ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 18
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 18
+              }
+            }
+          }
+        ],
+        "title": "return it"
+      }
+    ],
+    "message": "this `Int` is never used: a body with statements returns its result with `return`",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "return ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 24
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 24
+              }
+            }
+          }
+        ],
+        "title": "return it"
+      }
+    ],
+    "message": "this `Int` is never used: a body with statements returns its result with `return`",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "return ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 30
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 30
+              }
+            }
+          }
+        ],
+        "title": "return it"
+      }
+    ],
+    "message": "this `String` is never used: a body with statements returns its result with `return`",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "return ",
+            "span": {
+              "end": {
+                "col": 5,
+                "line": 40
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 40
+              }
+            }
+          }
+        ],
+        "title": "return it"
+      }
+    ],
+    "message": "this `Int` is never used: a body with statements returns its result with `return`",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "return ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 48
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 48
+              }
+            }
+          }
+        ],
+        "title": "return it"
+      }
+    ],
+    "message": "this `Int` is never used: a body with statements returns its result with `return`",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 48
+      }
+    }
+  },
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "return ",
+            "span": {
+              "end": {
+                "col": 5,
+                "line": 64
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 64
+              }
+            }
+          }
+        ],
+        "title": "return it"
+      }
+    ],
+    "message": "this `Int` is never used: a body with statements returns its result with `return`",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 64
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 64
+      }
+    }
+  },
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "return ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 73
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 73
+              }
+            }
+          }
+        ],
+        "title": "return it"
+      }
+    ],
+    "message": "this `Int` is never used: a body with statements returns its result with `return`",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 73
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 73
+      }
+    }
+  },
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "return ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 79
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 79
+              }
+            }
+          }
+        ],
+        "title": "return it"
+      }
+    ],
+    "message": "this value is never used: a body with statements returns its result with `return`",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 79
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 79
+      }
+    }
+  },
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "return ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 85
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 85
+              }
+            }
+          }
+        ],
+        "title": "return it"
+      }
+    ],
+    "message": "this `Result<Int, String>` is never used: a body with statements returns its result with `return`",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 85
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 85
+      }
+    }
+  }
+]

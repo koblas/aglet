@@ -4,5 +4,5 @@ import app.pricing
 
 fn a() -> Int {
   let rates = 2
-  pricing.lookup("a") + rates
+  return pricing.lookup("a") + rates
 }

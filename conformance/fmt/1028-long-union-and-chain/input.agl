@@ -7,5 +7,5 @@ fn f(a: Int) -> Int {
   for i in 0..aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa {
     i
   }
-  a
+  return a
 }

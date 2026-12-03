@@ -30,7 +30,7 @@ fn checked(x: Int) -> Option<Pct> {
 
 fn literal() -> Pct {
   let p: Pct = 3
-  p
+  return p
 }
 
 fn builders() -> (fn(Int) -> Box, fn(Int) -> Id) {
@@ -45,7 +45,7 @@ fn paths() -> Int {
   let check = Pct.of
   let other: Option<m.Pct> = m.Pct.of(4)
   let t = m.T.wide()
-  match (check(2), other) {
+  return match (check(2), other) {
     (Some(_), Some(_)) => t.w,
     _ => 0,
   }
@@ -61,5 +61,5 @@ fn named(c: Color) -> Int {
 fn generic() -> Int {
   let _ = Few.of([1])
   let _ = m.opq()
-  1
+  return 1
 }

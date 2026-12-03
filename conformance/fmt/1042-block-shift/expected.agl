@@ -4,7 +4,7 @@ fn f() -> String {
   let a = """
       shallow
         deeper"""
-  if true {
+  return if true {
     """
         far"""
   } else {

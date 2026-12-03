@@ -17,7 +17,8 @@ not just choices where it was silent.
 
 | ID | Summary | Record |
 | --- | --- | --- |
-| — | None open | — |
+| RT-6 | A trailing valueless `return` after statements in a `()` body (`{ g()` / `return }`) is a second spelling of the same body, as are `{ return () }` and a commented `{ // why` / `return }`; suggested: E0010, the formatter drops them, as it drops `{ return }` | [decisions.md](decisions.md), [021-function-results.md](design/021-function-results.md) |
+| RT-3 | DOC-SPEC 7 names one fix for a final value, "adds `return`"; when the value does not fit the result the fix leaves E0200. Suggested: keep both diagnostics (as built) and say so in DOC-SPEC 16 | [decisions.md](decisions.md) |
 
 ## Deferred work (owner: slice)
 
@@ -26,6 +27,7 @@ not just choices where it was silent.
 | D1 | A missing `}` in a match, record type or impl/interface body swallows the rest of the file | Next parser-touching slice | [002-parser.md](design/002-parser.md) |
 | D2 | Two parser messages have no test (unreachable from input) | None unless they become reachable | [002-parser.md](design/002-parser.md) |
 | EXO-1 | `tests/examples.rs` duplicates helpers with `tests/spec_examples.rs` | When a third corpus arrives | [examples README](../conformance/examples/README.md) |
+| TST-1 | Spec examples 022 and 023 are rev 265 test-form code listed as expected skips | The tests slice | [known-defects.json](../conformance/spec-examples/known-defects.json) |
 | EXO-2 | Nothing pins the 50-example count or rejects duplicate manifest keys | If the count becomes a contract | [examples README](../conformance/examples/README.md) |
 | EXO-3 | Two string literals in `049-rbe-hashmap.agl` exceed 100 columns | Could become `"""` blocks | [examples README](../conformance/examples/README.md) |
 | CHK-2 | Guard and deprecation rules. Done: E0161 on an unused error name (slice 006); E0170 on functions and associated paths, E0171, the `deprecated use` path (slice 007). Left: E0170 on method-call syntax (done, slice 008f); E0170 on interface calls and E0171 on type identity (closed, slice 008d: VA-6, VA-7); E0111 for a refutable inner pattern and the `guard let` fix on E0109 are done (slice 008b); E0112, else falls through (flow checks); the `deprecated` line in `api.agli` (`agl api`) | Flow, api | [005-guard-deprecated-unit.md](design/005-guard-deprecated-unit.md), [007-items-and-visibility.md](design/007-items-and-visibility.md) |

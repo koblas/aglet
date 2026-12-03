@@ -7,7 +7,7 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "a, fn() {\n    let b = a + 1\n    b\n  }",
+            "replace": "a, fn() {\n    let b = a + 1\n    return b\n  }",
             "span": {
               "end": {
                 "col": 3,

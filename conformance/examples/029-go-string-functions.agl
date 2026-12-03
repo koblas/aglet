@@ -55,5 +55,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let lower = "TEST".lower()
   console.print(f"ToLower:    {lower}")?
   let upper = word.upper()
-  console.print(f"ToUpper:    {upper}")
+  return console.print(f"ToUpper:    {upper}")
 }

@@ -54,5 +54,5 @@ impl Shown for Money {
 
 pub fn run(m: Money) -> Int {
   let s = Secret(1)
-  reveal(s.twice()) + hidden(m) + m.shown().cents + s.show().len()
+  return reveal(s.twice()) + hidden(m) + m.shown().cents + s.show().len()
 }

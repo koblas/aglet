@@ -8,8 +8,9 @@ fn powers_of_two(limit: Positive) -> Seq<Int> {
   })
 }
 
-test powers_of_two {
-  expect powers_of_two(20).to_list() == [1, 2, 4, 8, 16]
+// in the module's test file
+fn powers_stop_at_the_limit(t: Test) {
+  t.equal(powers_of_two(20).to_list(), want: [1, 2, 4, 8, 16])
 }
 
 pub fn low_stock(counts: Map<Sku, Natural>, threshold: Natural) -> Seq<Sku> {

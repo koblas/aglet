@@ -17,7 +17,7 @@ fn drain(io: Io, queue: task.Receiver<Int>) -> Result<List<Int>, Cancelled> {
   while let Some(job) = queue.recv(io)? {
     seen.push(job)
   }
-  Ok(seen)
+  return Ok(seen)
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), task.Closed | Cancelled> {
@@ -31,7 +31,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), task.Closed | Cancelled> {
     }
     jobs.close(g.io)
     g.io.console.print("sent all jobs")?
-    worker.join()
+    return worker.join()
   })?
   for j in received {
     console.print(f"received job {j}")?
@@ -39,5 +39,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), task.Closed | Cancelled> {
   console.print("received all jobs")?
   let more = queue.recv(io)?
   console.print(f"received more jobs: {more.is_some()}")?
-  Ok(())
+  return Ok(())
 }

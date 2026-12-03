@@ -2,7 +2,7 @@ module app
 
 fn pattern() -> String {
   let code = "Q"
-  "[A-Z]{3} {code} {code} \u{41}"
+  return "[A-Z]{3} {code} {code} \u{41}"
 }
 
 let limit: Int = 3

@@ -1,3 +1,5 @@
 {
-  "002": "\u00a75 block is one fragment holding an item and then a call-site statement (`transfer(...)?`) after a `// call site` comment; no single entry point parses both (gap 4)"
+  "002": "\u00a75 block is one fragment holding an item and then a call-site statement (`transfer(...)?`) after a `// call site` comment; no single entry point parses both (gap 4)",
+  "022": "\u00a712 `Test` signature listing (rev 265 test redesign): signatures with no bodies, and `t.equal` etc. need the tests slice; expected skip until then",
+  "023": "\u00a712 test file in the rev 265 form: `t.forall<\u2026>` still lexes `forall` as a keyword here; expected skip until the tests slice"
 }

@@ -135,7 +135,7 @@ import std.task
 
 fn work(io: Io, job: Int) -> Result<Int, Cancelled> {
   io.clock.sleep(time.seconds(1))?
-  Ok(job * 2)
+  return Ok(job * 2)
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
@@ -150,7 +150,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     let doubled = outcome?
     io.console.print(f"job {job} -> {doubled}")?
   }
-  Ok(())
+  return Ok(())
 }
 
 test "five jobs, three at a time, take two seconds" {
@@ -267,7 +267,7 @@ match rx.recv_timeout(Duration::from_secs(1)) {
 ```rust title="AGL"
 fn slow(io: Io) -> Result<String, Cancelled> {
   io.clock.sleep(time.seconds(2))?
-  Ok("result")
+  return Ok("result")
 }
 
 fn fetch(io: Io) -> Result<String, Cancelled> {

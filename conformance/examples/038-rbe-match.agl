@@ -38,5 +38,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     false => 0,
     true => 1,
   }
-  console.print(f"{boolean} -> {binary}")
+  return console.print(f"{boolean} -> {binary}")
 }

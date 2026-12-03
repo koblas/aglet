@@ -48,5 +48,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   list = list.prepend(2)
   list = list.prepend(3)
   console.print(f"linked list has length: {list.len()}")?
-  console.print(list.stringify())
+  return console.print(list.stringify())
 }

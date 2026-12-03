@@ -48,5 +48,5 @@ impl Token {
 
 pub fn token() -> Token {
   let t = Token(7)
-  Token(t.secret + t.hidden())
+  return Token(t.secret + t.hidden())
 }

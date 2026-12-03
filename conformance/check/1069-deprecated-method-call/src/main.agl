@@ -70,7 +70,7 @@ fn uses(b: Box) -> Int {
   let c = Box.named(2)
   let d = Box.old(3)
   let total = b.size() + b.walk() + b.broken() + b.plain() + b.bumped() + b.parsed()
-  total + c.width + d.width + Box.size(b)
+  return total + c.width + d.width + Box.size(b)
 }
 
 fn across(k: kit.Kit) -> Int {

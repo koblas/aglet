@@ -3,14 +3,10 @@ module spacing
 fn f(a: Int, b: Int) -> Int {
   let x = a + b * 2
   let y = -x
-  if x > 0 {
-    y
-  } else {
-    x
-  }
+  return if x > 0 { y } else { x }
 }
 
 fn g(a: Int) -> Int {
   f(a, a)
-  -a
+  return -a
 }

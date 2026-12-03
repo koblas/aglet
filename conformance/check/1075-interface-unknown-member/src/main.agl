@@ -28,5 +28,5 @@ fn unknown(b: Box) -> Int {
   let z = Walk.steady(b)
   let f = Walk.walk
   let g = Walk.named
-  x + y + z + f + g
+  return x + y + z + f + g
 }

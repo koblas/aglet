@@ -120,7 +120,8 @@
         ]
       ],
       "newline \n",
-      ["ExprStmt",
+      ["ReturnStmt",
+        "keyword return",
         ["NameExpr", "lower owner"]
       ],
       "newline \n",

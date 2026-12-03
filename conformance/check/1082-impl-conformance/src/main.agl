@@ -167,7 +167,7 @@ impl Size for Low {
 
 fn sized(l: Low) -> Int {
   let n: Int = l.size()
-  n
+  return n
 }
 
 // A union as the target: a bare union, its E0200 alone (decision UN-1).

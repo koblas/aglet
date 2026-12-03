@@ -10,12 +10,12 @@
             "replace": "f",
             "span": {
               "end": {
-                "col": 3,
+                "col": 10,
                 "line": 5
               },
               "file": "src/main.agl",
               "start": {
-                "col": 3,
+                "col": 10,
                 "line": 5
               }
             }
@@ -24,12 +24,12 @@
             "replace": "\\",
             "span": {
               "end": {
-                "col": 9,
+                "col": 16,
                 "line": 5
               },
               "file": "src/main.agl",
               "start": {
-                "col": 9,
+                "col": 16,
                 "line": 5
               }
             }
@@ -38,12 +38,12 @@
             "replace": "\\",
             "span": {
               "end": {
-                "col": 11,
+                "col": 18,
                 "line": 5
               },
               "file": "src/main.agl",
               "start": {
-                "col": 11,
+                "col": 18,
                 "line": 5
               }
             }
@@ -58,12 +58,12 @@
             "replace": "\\",
             "span": {
               "end": {
-                "col": 13,
+                "col": 20,
                 "line": 5
               },
               "file": "src/main.agl",
               "start": {
-                "col": 13,
+                "col": 20,
                 "line": 5
               }
             }
@@ -72,12 +72,12 @@
             "replace": "\\",
             "span": {
               "end": {
-                "col": 20,
+                "col": 27,
                 "line": 5
               },
               "file": "src/main.agl",
               "start": {
-                "col": 20,
+                "col": 27,
                 "line": 5
               }
             }
@@ -92,12 +92,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 19,
+        "col": 26,
         "line": 5
       },
       "file": "src/main.agl",
       "start": {
-        "col": 13,
+        "col": 20,
         "line": 5
       }
     }

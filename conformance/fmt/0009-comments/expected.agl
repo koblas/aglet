@@ -9,7 +9,7 @@ fn f(a: Int) -> Int {
   // leading in a block
   let b = a + 1 // trailing on a statement
   //    odd   spacing   kept
-  b
+  return b
   // last in the block
 }
 

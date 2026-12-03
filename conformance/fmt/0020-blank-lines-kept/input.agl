@@ -14,5 +14,5 @@ fn run(a: Bool) -> Int {
   let v = if a { x } else { 2 }
   go(x)
 
-  v
+  return v
 }

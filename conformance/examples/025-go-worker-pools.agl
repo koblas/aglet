@@ -14,7 +14,7 @@ import std.time
 
 fn work(io: Io, job: Int) -> Result<Int, Cancelled> {
   io.clock.sleep(time.seconds(1))?
-  Ok(job * 2)
+  return Ok(job * 2)
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
@@ -25,5 +25,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     let doubled = outcome?
     console.print(f"job {job} -> {doubled}")?
   }
-  console.print(f"elapsed ms: {io.elapsed().to_ms()}")
+  return console.print(f"elapsed ms: {io.elapsed().to_ms()}")
 }

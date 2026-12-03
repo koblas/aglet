@@ -10,5 +10,5 @@ fn f(a: Bool) -> Int {
   } else {
     2
   }
-  v
+  return v
 }

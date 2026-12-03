@@ -19,5 +19,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
       optional = Some(i + 1)
     }
   }
-  Ok(())
+  return Ok(())
 }

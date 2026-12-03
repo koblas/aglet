@@ -69,5 +69,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
       Err(Making(NoPower)) => console.print("Now it is dark.")?,
     }
   }
-  Ok(())
+  return Ok(())
 }

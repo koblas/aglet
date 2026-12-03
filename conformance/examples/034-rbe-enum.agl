@@ -49,5 +49,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   inspect(console, Paste("my text"))?
   inspect(console, Click(x: 20, y: 80))?
   inspect(console, PageLoad)?
-  inspect(console, PageUnload)
+  return inspect(console, PageUnload)
 }

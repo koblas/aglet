@@ -4,7 +4,7 @@ fn count() -> Int { 3 }
 
 fn statement() -> Int {
   count()
-  1
+  return 1
 }
 
 fn statement_if(n: Int) -> Int {
@@ -13,7 +13,7 @@ fn statement_if(n: Int) -> Int {
   } else {
     2
   }
-  3
+  return 3
 }
 
 fn unit_final() {

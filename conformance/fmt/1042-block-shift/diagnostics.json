@@ -7,7 +7,7 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "    shallow\n        deeper\"\"\"\n  if true {\n    \"\"\"\n",
+            "replace": "    shallow\n        deeper\"\"\"\n  return if true {\n    \"\"\"\n",
             "span": {
               "end": {
                 "col": 5,

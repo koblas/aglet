@@ -6,26 +6,26 @@ fn inner_result(o: Option<Result<Int, Missing>>) -> Int {
   guard let Some(Ok(x)) = o else {
     return 0
   }
-  x
+  return x
 }
 
 fn inner_literal(r: Result<Int, Missing>) -> Int {
   guard let Ok(1) = r else problem {
     return problem.key.len()
   }
-  1
+  return 1
 }
 
 fn inner_tuple(o: Option<(Option<Int>, Int)>) -> Int {
   guard let Some((Some(a), b)) = o else {
     return 0
   }
-  a + b
+  return a + b
 }
 
 fn arity_first(o: Option<Int>) -> Int {
   guard let Some(a, 1) = o else {
     return 0
   }
-  a
+  return a
 }

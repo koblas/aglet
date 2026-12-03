@@ -20,7 +20,7 @@ test sum {
 
 fn render(nums: List<Int>) -> String {
   let inner = string.join(nums.map(fn(n) { f"{n}" }), separator: " ")
-  f"[{inner}]"
+  return f"[{inner}]"
 }
 
 fn report(console: Console, nums: List<Int>) -> Result<(), Cancelled> {
@@ -32,5 +32,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   report(console, [1, 2])?
   report(console, [1, 2, 3])?
   let nums = [1, 2, 3, 4]
-  report(console, nums)
+  return report(console, nums)
 }

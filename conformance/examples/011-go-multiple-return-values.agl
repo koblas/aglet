@@ -23,5 +23,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   console.print(f"{a}")?
   console.print(f"{b}")?
   let (_, c) = vals()
-  console.print(f"{c}")
+  return console.print(f"{c}")
 }

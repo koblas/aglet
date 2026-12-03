@@ -17,7 +17,7 @@ fn area(s: Shape) -> Int {
 
 fn sum(p: Pair) -> Int {
   let Pair(left, right) = p
-  left + right
+  return left + right
 }
 
 fn count(pairs: List<(Int, Int)>) -> Int {
@@ -31,7 +31,7 @@ fn count(pairs: List<(Int, Int)>) -> Int {
   }
   let total = pairs.map(fn((k, v)) { k + v })
     .len()
-  total + b + n
+  return total + b + n
 }
 
 fn size(r: Result<Int, Code | Note>) -> Int {

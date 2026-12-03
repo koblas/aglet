@@ -23,7 +23,7 @@ fn billed() -> Int
 
 fn uses() -> Int {
   let joined = glue(["a"], separator: ",")
-  billed() + joined.len()
+  return billed() + joined.len()
 }
 
 fn parsed() -> Option<Int> {

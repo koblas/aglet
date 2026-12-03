@@ -544,12 +544,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 14,
+        "col": 21,
         "line": 146
       },
       "file": "src/main.agl",
       "start": {
-        "col": 9,
+        "col": 16,
         "line": 146
       }
     }

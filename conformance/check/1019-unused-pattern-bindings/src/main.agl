@@ -19,7 +19,7 @@ fn pairs(p: (Int, Int), xs: List<Int>, ps: List<(Int, Int)>) -> Int {
   for x in xs {
     n = n + 1
   }
-  ps.map(fn((k, v)) { k })
+  return ps.map(fn((k, v)) { k })
       .len() +
     n
 }

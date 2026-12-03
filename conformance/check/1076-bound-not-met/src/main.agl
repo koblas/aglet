@@ -28,7 +28,7 @@ fn unmet(c: Crate, p: Pct, t: hidden.Thing; d: Crate) -> Int {
   let s = Show.show(c)
   let q = Walk.walk(p)
   let g = hidden.Hidden.go(t)
-  match r {
+  return match r {
     _ => w + s.len() + q + g,
   }
 }
@@ -41,12 +41,12 @@ type Ranked<T: Rank> = { item: T }
 fn inferred(c: Crate) -> Int {
   let r = ranked(c)
   let k = Ranked(c)
-  r.depth + k.item.depth
+  return r.depth + k.item.depth
 }
 
 fn written(k: Ranked<Crate>) -> Int {
   let j: Option<Ranked<Box>> = None
-  match j {
+  return match j {
     _ => 0,
   }
 }
@@ -107,5 +107,5 @@ fn kept(k: Kept<Holder>) -> Int { 0 }
 // reported (decision GN-16).
 fn both_sites(c: Crate) -> Int {
   let k: Ranked<Crate> = Ranked(c)
-  k.item.depth
+  return k.item.depth
 }

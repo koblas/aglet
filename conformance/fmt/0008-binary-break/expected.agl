@@ -13,7 +13,7 @@ fn price(first_quantity: Int, second_quantity: Int, unit_price: Int) -> Int {
       _ => total,
     } +
     1
-  more
+  return more
 }
 
 fn ready() -> Bool {

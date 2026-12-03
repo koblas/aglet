@@ -5,5 +5,5 @@ fn f(a: Int, b: Int) -> String {
   let t = f"{a}{b}"
   let u = f"{a} {b}"
   let v = f"x {a * 2} y {-a}"
-  s
+  return s
 }

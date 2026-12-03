@@ -25,7 +25,7 @@ fn unit_body(io: Io, n: Int) {
 
 fn parse(text: String) -> Result<Int, json.Error> {
   let v = json.parse(text)?
-  match v {
+  return match v {
     json.Number(_) => Ok(1),
     _ => Ok(0),
   }

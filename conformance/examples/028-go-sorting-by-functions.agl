@@ -34,5 +34,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let sorted = people.sort_by(fn(p) { p.age })
   let shown = sorted.map(fn(p) { f"\{{p.name} {p.age}\}" })
   let people_list = string.join(shown, separator: " ")
-  console.print(f"[{people_list}]")
+  return console.print(f"[{people_list}]")
 }

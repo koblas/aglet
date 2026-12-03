@@ -35,5 +35,5 @@ test fib {
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   console.print(f"{fact(7)}")?
-  console.print(f"{fib(7)}")
+  return console.print(f"{fib(7)}")
 }

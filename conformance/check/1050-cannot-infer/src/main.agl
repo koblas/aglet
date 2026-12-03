@@ -8,7 +8,7 @@ fn empty() -> Int {
   let ok = Ok(1)
   y = Some(2)
   let (_, n) = p
-  xs.len() + fine.len() + n + ok.len()
+  return xs.len() + fine.len() + n + ok.len()
 }
 
 fn nothing<T>() -> List<T> {
@@ -17,5 +17,5 @@ fn nothing<T>() -> List<T> {
 
 fn generic() -> Int {
   let xs = nothing()
-  xs.len()
+  return xs.len()
 }

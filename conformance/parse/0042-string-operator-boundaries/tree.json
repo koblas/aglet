@@ -77,7 +77,8 @@
         ]
       ],
       "newline \n",
-      ["ExprStmt",
+      ["ReturnStmt",
+        "keyword return",
         ["BinExpr",
           ["StringLit", "string_start \"", "string_part a", "string_end \""],
           "punct ==",

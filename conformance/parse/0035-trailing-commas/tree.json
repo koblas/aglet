@@ -317,7 +317,8 @@
         ]
       ],
       "newline \n",
-      ["ExprStmt",
+      ["ReturnStmt",
+        "keyword return",
         ["NameExpr", "lower m"]
       ],
       "newline \n",

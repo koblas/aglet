@@ -56,7 +56,8 @@
         ]
       ],
       "newline \n",
-      ["ExprStmt",
+      ["ReturnStmt",
+        "keyword return",
         ["CallExpr",
           ["FieldExpr",
             ["StringLit", "block_start \"\"\"", "string_part \n    one\n    two", "string_end \"\"\""],

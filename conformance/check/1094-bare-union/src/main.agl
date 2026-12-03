@@ -13,7 +13,7 @@ type Holder = { level: Low | High }
 
 fn annotated(r: Result<Int, Low | High>) -> Int {
   let x: Option<Low | High> = None
-  match x {
+  return match x {
     _ => 0,
   }
 }

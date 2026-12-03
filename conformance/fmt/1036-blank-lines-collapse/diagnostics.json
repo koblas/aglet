@@ -7,7 +7,7 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "module blanks\n\nfn run(io: Io) -> Result<(), Cancelled> {\n  let a = 1\n  let b = 2\n\n  // Report the sum.\n\n  // Then stop.\n  io.print(f\"{a + b}\")?\n\n  let c = fn(x) { x + 1 }\n  c(a)\n\n  // A note at the end.",
+            "replace": "module blanks\n\nfn run(io: Io) -> Result<(), Cancelled> {\n  let a = 1\n  let b = 2\n\n  // Report the sum.\n\n  // Then stop.\n  io.print(f\"{a + b}\")?\n\n  let c = fn(x) { x + 1 }\n  return c(a)\n\n  // A note at the end.",
             "span": {
               "end": {
                 "col": 1,

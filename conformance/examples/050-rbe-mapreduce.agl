@@ -35,7 +35,7 @@ test digit_sum {
 
 fn work(io: Io, segment: String) -> Result<Int, Cancelled> {
   io.checkpoint()?
-  Ok(digit_sum(segment))
+  return Ok(digit_sum(segment))
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
@@ -54,5 +54,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     console.print(f"processed segment {i}, result={partial}")?
     final_result = final_result + partial
   }
-  console.print(f"Final sum result: {final_result}")
+  return console.print(f"Final sum result: {final_result}")
 }

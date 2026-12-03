@@ -13,7 +13,7 @@ fn f(n: Int) -> Int {
 
     _ => 2,
   }
-  combine(
+  return combine(
     first_argument_with_a_long_name,
     second_argument_with_a_long_name,
 

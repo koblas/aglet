@@ -63,5 +63,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   console.print(part_of_day(14))?
   console.print(what_am_i(Flag(true)))?
   console.print(what_am_i(Number(1)))?
-  console.print(what_am_i(Word("hey")))
+  return console.print(what_am_i(Word("hey")))
 }

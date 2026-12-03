@@ -6,5 +6,5 @@ fn copy_file(files: Fs; from: String, to: String) -> Result<(), fs.Error | Cance
     target.write(files, chunk)?            // lends chunk: no copy
   }
   source.close(files)?
-  target.close(files)
+  return target.close(files)
 }

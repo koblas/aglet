@@ -7,5 +7,5 @@ fn f(id: Id) -> Account {
     Some(found) => found,
     None => { assert false, "id was validated by the caller" },
   }
-  owner
+  return owner
 }

@@ -1,0 +1,98 @@
+module app
+
+type Point = { x: Int, y: Int }
+
+impl Point {
+  fn sum(self) -> Int {
+    let s = self.x + self.y
+    s
+  }
+}
+
+// The final expression of a body with statements is not returned.
+fn total(xs: List<Int>) -> Int {
+  var t = 0
+  for x in xs {
+    t = t + x
+  }
+  t
+}
+
+// A literal tail.
+fn three() -> Int {
+  let _ = total([])
+  3
+}
+
+// A tail `match`: one diagnostic for the whole expression.
+fn name(n: Int) -> String {
+  let m = n + 1
+  match m {
+    1 => "one",
+    _ => "many",
+  }
+}
+
+// A closure whose result is inferred from its tail.
+fn closure() -> Int {
+  let f = fn(x: Int) {
+    let y = x * 2
+    y
+  }
+  return f(1)
+}
+
+// A tail `if`: one diagnostic, and the fix gives `return if …`.
+fn pick(n: Int) -> Int {
+  let a = 1
+  if n > 0 {
+    let b = a + n
+    b
+  } else {
+    2
+  }
+}
+
+// A closure whose result comes from the call it is passed to.
+fn apply<T>(x: T, f: fn(T) -> T) -> T {
+  f(x)
+}
+
+fn generic() -> Int {
+  apply(1, fn(x) {
+    let y = x
+    y
+  })
+}
+
+// A function with a clause.
+fn half(n: Int) -> Int
+  requires n > 0
+{
+  let h = n / 2
+  h
+}
+
+// A tail of a std type that is not modelled yet (RT-8).
+fn trimmed(s: String) -> String {
+  let t = s
+  t.trim()
+}
+
+// A `Result` tail.
+fn ok(n: Int) -> Result<Int, String> {
+  let m = n + 1
+  Ok(m)
+}
+
+fn main() {
+  let _ = trimmed(" a ")
+  let _ = pick(1)
+  let _ = generic()
+  let _ = half(4)
+  let p = Point(x: 1, y: 2)
+  let _ = p.sum()
+  let _ = three()
+  let _ = name(1)
+  let _ = closure()
+}

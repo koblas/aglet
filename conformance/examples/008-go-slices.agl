@@ -13,7 +13,7 @@ import std.string
 
 fn render(items: List<String>) -> String {
   let inner = string.join(items, separator: " ")
-  f"[{inner}]"
+  return f"[{inner}]"
 }
 
 fn render_ints(items: List<Int>) -> String {
@@ -29,7 +29,7 @@ fn triangle(rows: Natural) -> List<List<Int>> {
     }
     grid.push(row)
   }
-  grid
+  return grid
 }
 
 test triangle {
@@ -72,5 +72,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
 
   let grid = triangle(3)
   let rows = grid.map(fn(row) { render_ints(row) })
-  console.print(f"2d: {render(rows)}")
+  return console.print(f"2d: {render(rows)}")
 }

@@ -44,5 +44,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let strings = ["tofu", "93", "18"]
   report(console, double_first(numbers))?
   report(console, double_first(empty))?
-  report(console, double_first(strings))
+  return report(console, double_first(strings))
 }

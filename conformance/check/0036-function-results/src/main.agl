@@ -1,0 +1,138 @@
+module app
+
+type Point = { x: Int, y: Int }
+
+interface Area {
+  fn area(self) -> Int
+}
+
+impl Area for Point {
+  // A method with one expression returns it.
+  fn area(self) -> Int {
+    self.x * self.y
+  }
+}
+
+// One expression: its value is the result.
+fn double(n: Int) -> Int {
+  n * 2
+}
+
+// A lone `if` or `match` is one expression; its branches yield their
+// final expressions.
+fn sign(n: Int) -> Int {
+  if n < 0 {
+    let m = 0 - 1
+    m
+  } else {
+    1
+  }
+}
+
+fn pick(n: Int) -> String {
+  match n {
+    0 => "zero",
+    _ => {
+      let s = "many"
+      s
+    },
+  }
+}
+
+// A body with statements returns with `return`.
+fn sum(xs: List<Int>) -> Int {
+  var total = 0
+  for x in xs {
+    total = total + x
+  }
+  return total
+}
+
+// A tail `if` whose branches all return is `Never`.
+fn clamp(n: Int) -> Int {
+  let limit = 10
+  if n > limit {
+    return limit
+  } else {
+    return n
+  }
+}
+
+// A tail `match` whose arms all leave is `Never` too.
+fn first(xs: List<Int>) -> Int {
+  let n = xs.len()
+  match n {
+    0 => return 0,
+    _ => return n,
+  }
+}
+
+// A `()` function needs no `return`.
+fn touch(xs: List<Int>) {
+  let n = sum(xs)
+  let _ = double(n)
+}
+
+// A tail of type `Never` ends the body.
+fn never(n: Int) -> Int {
+  let _ = n + 1
+  todo
+}
+
+fn closures(xs: List<Int>) -> Int {
+  let one = fn(x: Int) { x + 1 }
+  let many = fn(x: Int) -> Int {
+    let y = x * 2
+    return y + 1
+  }
+  let quiet = fn(x: Int) { let _ = double(x) }
+  quiet(1)
+  return one(many(sum(xs)))
+}
+
+// A function with a clause; its body still returns with `return`.
+fn half(n: Int) -> Int
+  requires n > 0
+{
+  let h = n / 2
+  return h
+}
+
+// A closure whose expected result is `()` needs no `return`.
+fn run(f: fn() -> ()) {
+  f()
+}
+
+// `law`, `test` and `bench` blocks are not function bodies (RT-1).
+interface Sized {
+  fn size(self) -> Int
+
+  law positive(a: Self) {
+    let s = a.size()
+    s >= 0
+  }
+}
+
+bench "sum" budget(allocs: 0) {
+  let xs = [1, 2]
+  let _ = sum(xs)
+}
+
+test sum {
+  let xs = [1, 2]
+  expect sum(xs) == 3
+}
+
+fn main() {
+  let _ = first([1])
+  run(fn() { let _ = double(1) })
+  let _ = half(4)
+  let p = Point(x: 1, y: 2)
+  let _ = p.area()
+  let _ = sign(3)
+  let _ = pick(0)
+  let _ = clamp(4)
+  let _ = never(1)
+  let _ = closures([1, 2])
+  touch([1])
+}

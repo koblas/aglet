@@ -4,7 +4,7 @@ module app
 // written here: no fix.
 fn copies() -> Int {
   let c = Dup.copied(make_coin())
-  c.cents
+  return c.cents
 }
 
 // A block in a later argument does not settle `Rank.zero()` early. In its own

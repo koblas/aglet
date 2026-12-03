@@ -287,7 +287,8 @@
         ]
       ],
       "newline \n",
-      ["ExprStmt",
+      ["ReturnStmt",
+        "keyword return",
         ["Literal", "int 0"]
       ],
       "newline \n",

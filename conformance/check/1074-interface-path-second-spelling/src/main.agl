@@ -76,7 +76,7 @@ fn withheld(b: Box) -> Int {
     b, // the receiver
   )
   let labeled = Walk.walk(x: (1, 2))
-  wrapped.item.len() + commented + labeled
+  return wrapped.item.len() + commented + labeled
 }
 
 // Fixes that check: a tuple, a nested path, a closure, and a `Self` that
@@ -86,7 +86,7 @@ fn more(b: Box) -> Int {
   let nested = Walk.walk(id(Walk.named(2)))
   let f = fn(x: Box) { Walk.walk(x) }
   let o = Rank.cmp(Rank.zero(), b)
-  match o {
+  return match o {
     _ => pair + nested + f(b),
   }
 }
@@ -139,7 +139,7 @@ fn through_interface(b: Box; flag: Bool) -> Int {
   let made: Box = Walk.named(2)
   var c = b
   Tick.tick(mut c)
-  first + second + chosen + summed + made.size + c.size
+  return first + second + chosen + summed + made.size + c.size
 }
 
 type Version = { major: Int }
@@ -159,5 +159,5 @@ fn through_type(b: Box, m: Money, coin: money.Coin) -> Int {
   let wrong = Money.percent(5, 25)
   let labeled = money.Coin.half(other: coin)
   let mistyped = Money.scaled(m, "x")
-  walked + pm.cents + half.cents + wrong.cents + labeled.cents + mistyped.cents
+  return walked + pm.cents + half.cents + wrong.cents + labeled.cents + mistyped.cents
 }

@@ -42,5 +42,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   console.print(f"perim: {rp.perim()}")?
 
   rp.scale(2)
-  console.print(f"scaled area: {rp.area()}, original area: {r.area()}")
+  return console.print(f"scaled area: {rp.area()}, original area: {r.area()}")
 }

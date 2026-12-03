@@ -51,12 +51,12 @@
             "replace": "invoices.count",
             "span": {
               "end": {
-                "col": 9,
+                "col": 16,
                 "line": 26
               },
               "file": "src/main.agl",
               "start": {
-                "col": 3,
+                "col": 10,
                 "line": 26
               }
             }
@@ -71,12 +71,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 9,
+        "col": 16,
         "line": 26
       },
       "file": "src/main.agl",
       "start": {
-        "col": 3,
+        "col": 10,
         "line": 26
       }
     }

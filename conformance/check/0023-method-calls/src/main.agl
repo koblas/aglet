@@ -29,12 +29,12 @@ impl Counter {
 
 fn grow(c: mut Counter) -> Int {
   c.bump()
-  c.read()
+  return c.read()
 }
 
 fn std_unmodelled(xs: List<Int>) -> Int {
   xs.push(1)
-  xs.len()
+  return xs.len()
 }
 
 fn local() -> Int {
@@ -44,5 +44,5 @@ fn local() -> Int {
   h.counter.bump()
   c.bump()
   let r = Counter(2)
-  c.read() + h.counter.read() + r.read() + r.size() + grow(mut c)
+  return c.read() + h.counter.read() + r.read() + r.size() + grow(mut c)
 }

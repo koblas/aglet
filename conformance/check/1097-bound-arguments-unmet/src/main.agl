@@ -86,12 +86,12 @@ fn convert<T: Into<U>, U>(x: T) -> U {
 
 fn wrong_target(c: Coin) -> String {
   let s: String = convert(c)
-  s
+  return s
 }
 
 fn undecided(c: Coin) -> Int {
   let s = convert(c)
-  match s {
+  return match s {
     _ => 0,
   }
 }

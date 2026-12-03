@@ -68,7 +68,7 @@ fn causes(w: Wrapped, outcome: Result<Quote, Wrapped | Cancelled>) -> Int {
     Ok(_) => None,
     Err(e) => e.find_cause<StockError>(),
   }
-  match (a, b, c, d) {
+  return match (a, b, c, d) {
     _ => 0,
   }
 }
@@ -86,7 +86,7 @@ pub type Wrap<T> = { item: T }
 fn deeper(h: Held, w: Wrap<StockError>) -> Int {
   let a = h.find_cause<StockError>()
   let b = w.find_cause<StockError>()
-  match (a, b) {
+  return match (a, b) {
     _ => 0,
   }
 }
@@ -317,7 +317,7 @@ fn walked(c: Chain, t: Top, g: Grows<Int>) -> Int {
   let a = c.find_cause<StockError>()
   let b = t.find_cause<StockError>()
   let d = g.find_cause<StockError>()
-  match (a, b, d) {
+  return match (a, b, d) {
     _ => 0,
   }
 }
@@ -362,7 +362,7 @@ type Rated = { p: Pct }
 
 fn rated(r: Rated, outcome: Result<Quote, StockError | PriceError>) -> String {
   let found = r.find_cause<Int>()
-  match (found, outcome) {
+  return match (found, outcome) {
     (_, Err(e)) => f"{e}",
     _ => "",
   }

@@ -28,7 +28,7 @@ fn pick(a: Bool) -> Int {
   } else {
     stop()
   }
-  v
+  return v
 }
 
 fn apply(xs: List<Int>) {

@@ -2,5 +2,5 @@ fn drain(io: Io, inbox: task.Receiver<Order>, ledger: mut Ledger) -> Result<(), 
   while let Some(order) = inbox.recv(io)? {
     ledger.record(order)
   }
-  Ok(())
+  return Ok(())
 }

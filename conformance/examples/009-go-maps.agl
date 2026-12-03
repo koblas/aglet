@@ -15,7 +15,7 @@ fn render(m: Map<String, Int>) -> String {
   let parts = m.entries()
     .map(fn((k, v)) { f"{k}:{v}" })
   let inner = string.join(parts, separator: " ")
-  f"map[{inner}]"
+  return f"map[{inner}]"
 }
 
 test render {
@@ -52,5 +52,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   if n == n2 {
     console.print("n == n2")?
   }
-  Ok(())
+  return Ok(())
 }

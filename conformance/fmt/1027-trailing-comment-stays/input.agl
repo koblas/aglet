@@ -15,7 +15,7 @@ fn f(a: Int) -> Int {
   a + b
   let w = g(a, // c6
     b)
-  if a {
+  return if a {
     1
   } // c4
   else {
