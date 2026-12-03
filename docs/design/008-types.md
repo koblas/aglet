@@ -137,7 +137,7 @@ gets E0200 alone (its branch is not also E0330); an operator E0200 types its res
 | T-3 | A non-literal `Int` where `Natural` is expected | Fits in 008a. Whether its interval fits is E0700 (DOC-SPEC 12). Arithmetic on a refinement has the base type |
 | T-4 | When an unconstrained literal gets its type | At the end of its statement: `let x = 1` makes `x` an `Int`, and a later `Int32` use of `x` is E0200. An `Int` literal never becomes a `Float` (E0200) |
 | T-5 | E0201 on negative and non-decimal literals, and on floats | `-` on a literal folds; `0xFF` stays 255; a `Float32` or `Float` literal that overflows to infinity is E0201 |
-| T-5b | **Spec conflict; ruled by the user (2026-12-02): E0700 for every refinement, E0201 only for a built-in type's fixed range.** `let p: Percent = 101`: DOC-SPEC 1 says a literal outside its type's range is E0201; DOC-SPEC 12 says an expression is accepted at a refined type when its interval fits, else E0700 | E0201 checks the literal against the refinement's base (`Int`) only; the refinement's own range is left to E0700 (DOC-SPEC 12's slice). Pinned in `check/017` |
+| T-5b | **Spec conflict; ruled by the user (2026-12-02): E0700 for every refinement, E0201 only for a built-in type's fixed range.** `let p: Percent = 101`: DOC-SPEC 1 says a literal outside its type's range is E0201; DOC-SPEC 12 says an expression is accepted at a refined type when its interval fits, else E0700 | E0201 checks the literal against the refinement's base (`Int`) only; the refinement's own range is left to E0700 (DOC-SPEC 12's slice). Pinned in `check/0017` |
 | T-6 | The code for a call that does not match its signature | E0200: the call's shape does not match the function type |
 | T-7 | E0200 or E0330 for a non-unit final expression where `()` is wanted | E0330 in a discarding context; E0200 where a declared `()` is expected (`let u: () = …`) |
 | T-8 | Which values `_` must not discard | `Result`, `Task`, resource types, and an `Option`, tuple, record or newtype holding one (review r1: a tuple holding a `Result` would otherwise be dropped silently) |
@@ -161,24 +161,24 @@ gets E0200 alone (its branch is not also E0330); an operator E0200 types its res
 
 | Case | Accepts / rejects | Pins |
 | --- | --- | --- |
-| `check/017-expression-types` | accepts | Literals from context (`Int8` -128, `Int` min, `UInt64` max, `Float32`), refinement and base, `Int * Percent`, `let p: Percent = 101` (T-5b), annotated `[]` and `None`, `Option`/`Result` constructors against expected types, `Err(member)` into a union, list literals, value `if`/`match` with a `Never` arm, DOC-SPEC 7's `assert false` arm, closures typed from an expected function type and inferred with `?`, records, variants, newtypes, inherent methods, a generic call, std values as `Unknown`, unions widened by `?`, `-` on a `Duration` |
-| `check/018-parameters-labeled` | accepts | Distinct positional types, receiver exempt, labeled `Bool`, laws and closures exempt, refinement vs base |
-| `check/019-statements-and-discards` | accepts | `()` statements, unknown std calls as statements, `let _ = 5`, `?` in a test, `if` with no `else` |
-| `check/020-mutation` | accepts | Assignment to a `var`, a `mut` parameter's field, `mut self`; `mut` arguments |
-| `check/148-type-mismatch` | rejects | E0200 at each site in the table, call shape, `for` over `Int`, `if` without `else` as a value (once), pattern shape, `Int32 + Int`, invariant `List<Int>` to `List<Natural>`, `while let` on a `Result`, a `requires` that is not `Bool`, a `Float` range; no E0200 per argument after a call-shape E0200 |
-| `check/149-literal-out-of-range` | rejects | E0201: `Int8` 128 and -129, `UInt8` -1, `0xFF` as `Int8`, `Int` 2^63, `Float32` 1.0e39, `Float` 1.0e400, a literal pattern; no E0200 after it |
-| `check/150-cannot-infer` | rejects | E0210: `let x = []`, `var y = None`, `let p = (None, 1)`, `let r = Ok(1)`, a generic call that nothing decides; no diagnostic at their uses |
-| `check/151-positional-same-type` | rejects | E0310: `fn`, interface signature (not again at its `impl`), `foreign fn`, `T, T`, modes ignored |
-| `check/152-unlabeled-bool` | rejects | E0311 on each positional `Bool`, no E0310 for two of them |
-| `check/153-try-mismatch` | rejects | E0320: each case of the table, `?` on an unknown value in an `Int` function, a closure with a known result, a closure mixing `Option` and `Result` |
-| `check/154-unused-value` | rejects | E0330: a call statement, a statement `if` once, a final expression in a unit function and a loop; review fix |
-| `check/155-discarded-result` | rejects | E0331: a `Result`, a resource, a task, an `Option` of a resource |
-| `check/156-immutable-place` | rejects | E0400: `let`, read parameter, `self`, a field of a `let`, a `mut` argument, a constant |
-| `check/157-unused-binding-types` | rejects | E0161: safe fix on `let x = 1`; review on a `Result` and on an `Unknown` value |
-| `check/158-string-plus` | rejects | E0038 on two `String` bindings, E0042 on `String % Int` |
-| `check/159-no-type-cascade` | rejects | E0199 in an expression, and an E0160-dropped binding, give no E0200 |
+| `check/0017-expression-types` | accepts | Literals from context (`Int8` -128, `Int` min, `UInt64` max, `Float32`), refinement and base, `Int * Percent`, `let p: Percent = 101` (T-5b), annotated `[]` and `None`, `Option`/`Result` constructors against expected types, `Err(member)` into a union, list literals, value `if`/`match` with a `Never` arm, DOC-SPEC 7's `assert false` arm, closures typed from an expected function type and inferred with `?`, records, variants, newtypes, inherent methods, a generic call, std values as `Unknown`, unions widened by `?`, `-` on a `Duration` |
+| `check/0018-parameters-labeled` | accepts | Distinct positional types, receiver exempt, labeled `Bool`, laws and closures exempt, refinement vs base |
+| `check/0019-statements-and-discards` | accepts | `()` statements, unknown std calls as statements, `let _ = 5`, `?` in a test, `if` with no `else` |
+| `check/0020-mutation` | accepts | Assignment to a `var`, a `mut` parameter's field, `mut self`; `mut` arguments |
+| `check/1048-type-mismatch` | rejects | E0200 at each site in the table, call shape, `for` over `Int`, `if` without `else` as a value (once), pattern shape, `Int32 + Int`, invariant `List<Int>` to `List<Natural>`, `while let` on a `Result`, a `requires` that is not `Bool`, a `Float` range; no E0200 per argument after a call-shape E0200 |
+| `check/1049-literal-out-of-range` | rejects | E0201: `Int8` 128 and -129, `UInt8` -1, `0xFF` as `Int8`, `Int` 2^63, `Float32` 1.0e39, `Float` 1.0e400, a literal pattern; no E0200 after it |
+| `check/1050-cannot-infer` | rejects | E0210: `let x = []`, `var y = None`, `let p = (None, 1)`, `let r = Ok(1)`, a generic call that nothing decides; no diagnostic at their uses |
+| `check/1051-positional-same-type` | rejects | E0310: `fn`, interface signature (not again at its `impl`), `foreign fn`, `T, T`, modes ignored |
+| `check/1052-unlabeled-bool` | rejects | E0311 on each positional `Bool`, no E0310 for two of them |
+| `check/1053-try-mismatch` | rejects | E0320: each case of the table, `?` on an unknown value in an `Int` function, a closure with a known result, a closure mixing `Option` and `Result` |
+| `check/1054-unused-value` | rejects | E0330: a call statement, a statement `if` once, a final expression in a unit function and a loop; review fix |
+| `check/1055-discarded-result` | rejects | E0331: a `Result`, a resource, a task, an `Option` of a resource |
+| `check/1056-immutable-place` | rejects | E0400: `let`, read parameter, `self`, a field of a `let`, a `mut` argument, a constant |
+| `check/1057-unused-binding-types` | rejects | E0161: safe fix on `let x = 1`; review on a `Result` and on an `Unknown` value |
+| `check/1058-string-plus` | rejects | E0038 on two `String` bindings, E0042 on `String % Int` |
+| `check/1059-no-type-cascade` | rejects | E0199 in an expression, and an E0160-dropped binding, give no E0200 |
 
-`check/118` is re-blessed: its whole-binding fixes become safe where the value is known not to be
+`check/1018` is re-blessed: its whole-binding fixes become safe where the value is known not to be
 risky. Cases `009`, `011`, `112` and `154`'s first draft had repeated positional `Int`s or a
 positional `Bool`; `002` called a newtype's `.value` as a method. All re-authored (T-21).
 

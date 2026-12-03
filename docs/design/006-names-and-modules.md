@@ -197,43 +197,43 @@ expects nothing.
 
 | Case | Accepts / rejects | Pins |
 | --- | --- | --- |
-| `check/001-module-paths` | accepts | E0150: root and nested modules, two files in one module |
-| `check/002-imports-used` | accepts | E0162: uses in an expression, type, pattern, `deprecated use` path, `f` placeholder; `std` and dependency imports; E0153: one last segment in two files; E0154: a diamond |
-| `check/003-scopes` | accepts | E0160: sibling blocks, match arms, loops, guard and else name scoping |
-| `check/004-parameters-exempt` | accepts | N-5, N-10 |
-| `check/005-plain-literal-braces` | accepts | E0163: unbound name, function name, `\{x}`, `{3}`, `f` literal, test name |
-| `check/006-variants-per-module` | accepts | E0152 across modules |
-| `check/007-ensures-result` | accepts | `result` and `old` in `ensures` |
-| `check/008-every-binding-used` | accepts | E0161: every binding kind used, `else _`, an assigned-only `var` (N-6) |
-| `check/009-idiom-words-bound` | accepts | the idiom table: `range` bound locally, `print` as a field and method |
-| `check/101-module-path-mismatch` | rejects | E0150 with fix |
-| `check/102-module-dir-not-a-name` | rejects | E0150 without fix: `Util/` and reserved `test/` |
-| `check/103-duplicate-variant` | rejects | E0152 across files |
-| `check/104-import-clash` | rejects | E0153 without fix, no E0162 |
-| `check/105-duplicate-import` | rejects | E0153 with fix |
-| `check/106-import-cycle` | rejects | E0154, N-13 |
-| `check/107-import-self` | rejects | E0154 |
-| `check/108-unused-import` | rejects | E0162 with fix |
-| `check/109-cycle-through-unused-import` | rejects | N-16 |
-| `check/110-unknown-module` | rejects | E0198 for package, std (`std.nope`) and unknown roots; no cascade |
-| `check/111-import-in-sibling-file` | rejects | N-4: E0199 for a qualifier imported only by a sibling |
-| `check/112-shadow-local` | rejects | E0160, no E0161 |
-| `check/113-shadow-parameter` | rejects | E0160: parameter vs item, duplicate parameters, `forall` binder |
-| `check/114-shadow-module-item` | rejects | E0160 |
-| `check/115-shadow-imported-module` | rejects | IMP-26, no E0162 |
-| `check/116-shadow-pattern-and-closure` | rejects | IMP-14: arm binding, lambda parameter, `(a, a)`, guard error name |
-| `check/117-import-names-an-item` | rejects | N-14 |
-| `check/118-unused-let-and-var` | rejects | E0161 review fixes (N-15), `_x` (N-7) |
-| `check/119-unused-pattern-bindings` | rejects | E0161 safe fixes: tuple, positional, shorthand, loop, arm, tuple-lambda; none for unknown count (N-18) |
-| `check/120-unused-guard-error-name` | rejects | E0161 on `else problem` (CHK-2) |
-| `check/121-unused-is-binding` | rejects | N-8 |
-| `check/122-placeholder-in-plain-literal` | rejects | E0163 and its fixes, other braces escaped, no E0161 |
-| `check/123-dollar-placeholder` | rejects | E0163 on `${x}` (L-26) |
-| `check/124-unknown-name` | rejects | E0199 in an expression and as a qualifier, once per name (N-17) |
-| `check/125-foreign-idiom-names` | rejects | E0020, E0021, E0023, E0025, E0027, E0029, E0041 |
-| `check/126-bad-manifest` | rejects | E0999 |
-| `check/127-reserved-package-name` | rejects | E0999 on `name = "test"` |
-| `check/128-syntax-error-stops-names` | rejects | N-1 |
+| `check/0001-module-paths` | accepts | E0150: root and nested modules, two files in one module |
+| `check/0002-imports-used` | accepts | E0162: uses in an expression, type, pattern, `deprecated use` path, `f` placeholder; `std` and dependency imports; E0153: one last segment in two files; E0154: a diamond |
+| `check/0003-scopes` | accepts | E0160: sibling blocks, match arms, loops, guard and else name scoping |
+| `check/0004-parameters-exempt` | accepts | N-5, N-10 |
+| `check/0005-plain-literal-braces` | accepts | E0163: unbound name, function name, `\{x}`, `{3}`, `f` literal, test name |
+| `check/0006-variants-per-module` | accepts | E0152 across modules |
+| `check/0007-ensures-result` | accepts | `result` and `old` in `ensures` |
+| `check/0008-every-binding-used` | accepts | E0161: every binding kind used, `else _`, an assigned-only `var` (N-6) |
+| `check/0009-idiom-words-bound` | accepts | the idiom table: `range` bound locally, `print` as a field and method |
+| `check/1001-module-path-mismatch` | rejects | E0150 with fix |
+| `check/1002-module-dir-not-a-name` | rejects | E0150 without fix: `Util/` and reserved `test/` |
+| `check/1003-duplicate-variant` | rejects | E0152 across files |
+| `check/1004-import-clash` | rejects | E0153 without fix, no E0162 |
+| `check/1005-duplicate-import` | rejects | E0153 with fix |
+| `check/1006-import-cycle` | rejects | E0154, N-13 |
+| `check/1007-import-self` | rejects | E0154 |
+| `check/1008-unused-import` | rejects | E0162 with fix |
+| `check/1009-cycle-through-unused-import` | rejects | N-16 |
+| `check/1010-unknown-module` | rejects | E0198 for package, std (`std.nope`) and unknown roots; no cascade |
+| `check/1011-import-in-sibling-file` | rejects | N-4: E0199 for a qualifier imported only by a sibling |
+| `check/1012-shadow-local` | rejects | E0160, no E0161 |
+| `check/1013-shadow-parameter` | rejects | E0160: parameter vs item, duplicate parameters, `forall` binder |
+| `check/1014-shadow-module-item` | rejects | E0160 |
+| `check/1015-shadow-imported-module` | rejects | IMP-26, no E0162 |
+| `check/1016-shadow-pattern-and-closure` | rejects | IMP-14: arm binding, lambda parameter, `(a, a)`, guard error name |
+| `check/1017-import-names-an-item` | rejects | N-14 |
+| `check/1018-unused-let-and-var` | rejects | E0161 review fixes (N-15), `_x` (N-7) |
+| `check/1019-unused-pattern-bindings` | rejects | E0161 safe fixes: tuple, positional, shorthand, loop, arm, tuple-lambda; none for unknown count (N-18) |
+| `check/1020-unused-guard-error-name` | rejects | E0161 on `else problem` (CHK-2) |
+| `check/1021-unused-is-binding` | rejects | N-8 |
+| `check/1022-placeholder-in-plain-literal` | rejects | E0163 and its fixes, other braces escaped, no E0161 |
+| `check/1023-dollar-placeholder` | rejects | E0163 on `${x}` (L-26) |
+| `check/1024-unknown-name` | rejects | E0199 in an expression and as a qualifier, once per name (N-17) |
+| `check/1025-foreign-idiom-names` | rejects | E0020, E0021, E0023, E0025, E0027, E0029, E0041 |
+| `check/1026-bad-manifest` | rejects | E0999 |
+| `check/1027-reserved-package-name` | rejects | E0999 on `name = "test"` |
+| `check/1028-syntax-error-stops-names` | rejects | N-1 |
 
 ## Review
 

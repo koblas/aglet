@@ -5,6 +5,10 @@ a choice the spec leaves open. The workflow is in `.claude/skills/agl-slice/SKIL
 each note `NNN-<slug>.md` and keep it to about a page. `spec-reviewer` reviews the note
 before any code is written.
 
+Conformance cases were renumbered to four digits by decision C-4 (`034` became `0034`, `192`
+became `1092`). Paths such as `check/1092` in older notes were rewritten; a bare three-digit case
+number in a review record predates C-4.
+
 ## Template
 
 ```markdown

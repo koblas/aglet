@@ -60,7 +60,7 @@ in 009a). **Status:** reviewed
   does for package types. Interface paths on a parameter follow MB-8 and IP-4 with type
   parameters closed: `Rank.cmp(x, y)` under `T: Rank` is E0199 with the fix `x.cmp(y)`, and
   accepted only where E0220 forces it; `Conv.conv(x)` with no bound giving `Conv` is E0240.
-  Two functions of `check/027` flip and move to `check/177` on purpose.
+  Two functions of `check/0027` flip and move to `check/1077` on purpose.
 - **Operators** (`infer.rs`, `bin_type`). The operand type `t` after `root`: a package named type
   or a parameter needs `implements(t, Ord|Add|Sub|Mul) != No`, else E0200 "`<` is not defined for
   `Money`: it needs `impl Ord for Money`" (for `T`: "add the bound `T: Ord`"). `==`/`!=` need
@@ -111,7 +111,7 @@ in 009a). **Status:** reviewed
 | GN-13 | `Data` of a generic type whose parameter is unused (`Tag<fn() -> ()>` for `type Tag<T> = { id: Int }`) | Structural: `Tag`'s fields decide, so it is `Data` (IMP-23 read as "when its arguments do, as they appear") |
 | GN-14 | A bound written twice, `T: Ord + Ord` (INV-8: a second spelling of `T: Ord`) | E0196 at the repeat, "write it once" |
 | GN-15 | `T.m(x)` for a method `m` of a bound | E0199 as MB-8, without the safe fix (no impl item to check the rewrite against) |
-| GN-16 | An annotation and a constructor in one statement naming the same failing argument (`let k: Ranked<Crate> = Ranked(c)`) | Two sites, each reported: the annotation at its argument, the call at its callee (`check/176`) |
+| GN-16 | An annotation and a constructor in one statement naming the same failing argument (`let k: Ranked<Crate> = Ranked(c)`) | Two sites, each reported: the annotation at its argument, the call at its callee (`check/1076`) |
 | GN-17 | The number of type arguments of a std type | Not checked: std generics are not modelled (STD-1) |
 | GN-6 | Handles and capabilities in `Data` | Not `Data`: `Io`, `Clock`, `Net`, `Fs`, `Rand`, `Env`, `Proc`, `Console`, `Log`, `Group`, std `Sender`, `Receiver`, `Locked`, `Reply` |
 
@@ -122,14 +122,14 @@ Rows updated in place: MB-2 (type parameters closed), MB-5 (bounds checked), T-1
 
 | Case | Accepts / rejects | Pins |
 | --- | --- | --- |
-| `check/031-bounds` | Accepts | `largest<T: Ord>` with `a > b` on direct operands; `f"{x}"` under `T: Show`; `Grow.grow(x)` under `T: Grow + Rise`; a law with `==` on `Self`; `Tag<fn() -> ()>` as `Data`; `x.show()` under `T: Show`; `T: Ord + Show`; `x.bump()` with `T: Bump` on a `mut` parameter; `Self` in a law; a blanket impl's method on `T`; `==` under `T: Data`, on records, sums, `()`, collections of them; `Pair<Int>` under `T: Show`; a conditional impl used where it holds; `+` on a type with `impl Add`; `T` passed where `U: Ord` and `T: Ord` |
-| `check/188-member-not-in-bound` | Rejects | E0199 for `x.show()` with no bound, a field on `T`, a law name, a type as a bound, `x.conv()` used as `Int` (GN-1: E0200); E0220 for two bounds declaring `m`; silent (members, operators, `f"{x}"`) when a bound did not resolve; E0240 for `f"{x}"` with no `Show` |
-| `check/177-interface-path-infer` | Rejects | Gains 027's two flipped functions: `Rank.cmp(x, y)` under `T: Rank` (E0199, fix), `Conv.conv(x)` with no bound (E0240) |
-| `check/189-mut-self-through-bound` | Rejects | E0400 on `x.bump()` with `x: T`, `T: Bump`, `x` a read parameter and a `let` |
-| `check/190-operator-needs-interface` | Rejects | E0200 for `<` on a package type without `Ord`, `+` without `Add`, `<` on `T` with no bound; E0250 for `==` on a record holding a function, on `Seq<Int>`, on `T` without `Data` |
-| `check/176-bound-not-met` | Rejects | Gains: E0240 at a generic call with an inferred argument, at a constructor, in a written `Pair<Crate>` (signature and `let`), at a conditional impl's method (MB-5), through a parameter (`p.show()` on `Pair<T>`), an enclosing parameter passed without its bound, inside a `test`; a type's bound in an `impl` header and in a field (`Ordered<T>`); E0250 for `T: Data` given a record holding a function (GN-3) |
-| `check/191-type-argument-count` | Rejects | E0200 for `Box<Int, Int>`, a bare `Box` for `Box<T>`, `List<Int, Int>`, `T<Int>`, `Int<Bool>`, `impl Conv for Coin` with `Conv<T>`, `impl Show<Int> for Coin`; nothing else at their uses |
-| `check/022-members` | Accepts | Unchanged: its generic code already conforms |
+| `check/0031-bounds` | Accepts | `largest<T: Ord>` with `a > b` on direct operands; `f"{x}"` under `T: Show`; `Grow.grow(x)` under `T: Grow + Rise`; a law with `==` on `Self`; `Tag<fn() -> ()>` as `Data`; `x.show()` under `T: Show`; `T: Ord + Show`; `x.bump()` with `T: Bump` on a `mut` parameter; `Self` in a law; a blanket impl's method on `T`; `==` under `T: Data`, on records, sums, `()`, collections of them; `Pair<Int>` under `T: Show`; a conditional impl used where it holds; `+` on a type with `impl Add`; `T` passed where `U: Ord` and `T: Ord` |
+| `check/1088-member-not-in-bound` | Rejects | E0199 for `x.show()` with no bound, a field on `T`, a law name, a type as a bound, `x.conv()` used as `Int` (GN-1: E0200); E0220 for two bounds declaring `m`; silent (members, operators, `f"{x}"`) when a bound did not resolve; E0240 for `f"{x}"` with no `Show` |
+| `check/1077-interface-path-infer` | Rejects | Gains 027's two flipped functions: `Rank.cmp(x, y)` under `T: Rank` (E0199, fix), `Conv.conv(x)` with no bound (E0240) |
+| `check/1089-mut-self-through-bound` | Rejects | E0400 on `x.bump()` with `x: T`, `T: Bump`, `x` a read parameter and a `let` |
+| `check/1090-operator-needs-interface` | Rejects | E0200 for `<` on a package type without `Ord`, `+` without `Add`, `<` on `T` with no bound; E0250 for `==` on a record holding a function, on `Seq<Int>`, on `T` without `Data` |
+| `check/1076-bound-not-met` | Rejects | Gains: E0240 at a generic call with an inferred argument, at a constructor, in a written `Pair<Crate>` (signature and `let`), at a conditional impl's method (MB-5), through a parameter (`p.show()` on `Pair<T>`), an enclosing parameter passed without its bound, inside a `test`; a type's bound in an `impl` header and in a field (`Ordered<T>`); E0250 for `T: Data` given a record holding a function (GN-3) |
+| `check/1091-type-argument-count` | Rejects | E0200 for `Box<Int, Int>`, a bare `Box` for `Box<T>`, `List<Int, Int>`, `T<Int>`, `Int<Bool>`, `impl Conv for Coin` with `Conv<T>`, `impl Show<Int> for Coin`; nothing else at their uses |
+| `check/0022-members` | Accepts | Unchanged: its generic code already conforms |
 
 ## Build
 
@@ -152,7 +152,7 @@ arity, conditional impls.
   and the missing operator, interpolation and bound cases are added. MINORs: conditional-impl
   wording fixed; records land in the record step.
 - rust-reviewer (review, 0776bf6): fix-then-ship. The BLOCKER (exponential `implements` on cyclic
-  blanket impls) is fixed with a per-query in-progress stack and memo, pinned by `check/033`.
+  blanket impls) is fixed with a per-query in-progress stack and memo, pinned by `check/0033`.
   MAJORs fixed: tuples' `Show`; E0250's hint names the `T` inside. MINORs fixed: 177's comment,
   prelude-type bound case, `Self`-last convention documented. Deferred: memoising `bounds()`
   across queries.
@@ -173,15 +173,15 @@ arity, conditional impls.
   carries the impl's parameters, which `sig_value` instantiates and records like a function's.
   `Found::Unmet` is not needed. The message names "the `impl` behind `show`".
 - An annotation and a constructor that both name a failing argument are two sites, each
-  reported; `check/176` keeps them in separate functions.
+  reported; `check/1076` keeps them in separate functions.
 
 ## Rulings (rev 252)
 
 The user ruled GN-1, GN-3 and GN-10 (decisions.md). Built here: GN-10. Laws are typed with
 `Self` as the interface's own parameter; `==` or `!=` on `Self` in a law marks the interface, and
 once every file is typed, each `impl` of it for a non-`Data` type is E0250 at the target
-(`check/196-law-needs-data`). GN-1 (`T: Into<String>`) is a grammar change touching the parser,
+(`check/1096-law-needs-data`). GN-1 (`T: Into<String>`) is a grammar change touching the parser,
 the formatter and every bound lookup: deferred to its own slice (open item GN-1).
 - GN-18 ruled at rev 254: only written `law` blocks ask for `Data`. The prelude `Add`/`Mul` seeding
-  from the round-4 fix pass is removed; `check/196` now pins `impl Add`, `Sub`, `Mul` for a
+  from the round-4 fix pass is removed; `check/1096` now pins `impl Add`, `Sub`, `Mul` for a
   non-`Data` type as accepted.

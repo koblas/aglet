@@ -1,8 +1,8 @@
 //! Runs `conformance/fmt/*` (spec section 14 formatter, section 15
 //! "Conformance suite"; design note `docs/design/003-formatter.md`).
 //!
-//! Each case holds `input.agl` and `expected.agl`. A `0xx` case is already
-//! canonical (`expected == input`) and `agl check` reports nothing. A `1xx`
+//! Each case holds `input.agl` and `expected.agl`. A `0NNN` case is already
+//! canonical (`expected == input`) and `agl check` reports nothing. A `1NNN`
 //! case is not: `check_file` reports exactly one E0010, recorded in
 //! `diagnostics.json`. A case whose input has syntax errors is not formatted:
 //! `format` returns `Syntax`, its `expected.agl` equals its input, and its
@@ -18,6 +18,9 @@
 
 // reason: a test harness; a failed read or write should stop the test.
 #![allow(clippy::panic, clippy::expect_used)]
+
+mod case_name;
+use case_name::case_class;
 
 mod common;
 
@@ -64,10 +67,14 @@ fn run_case(dir: &Path, update: bool) -> Vec<String> {
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let accepting = match name.chars().next() {
+    let accepting = match case_class(&name) {
         Some('0') => true,
         Some('1') => false,
-        _ => return vec![format!("{name}: case names start with 0 or 1")],
+        _ => {
+            return vec![format!(
+                "{name}: case names are `0NNN-name` (accept) or `1NNN-name` (reject)"
+            )];
+        }
     };
     let Ok(input) = std::fs::read_to_string(dir.join("input.agl")) else {
         return vec![format!("{name}: input.agl missing")];

@@ -1,6 +1,6 @@
 //! Runs `conformance/check/*` (spec section 15, "Conformance suite").
 //!
-//! A case directory is named `NNN-name` and holds a package: `agl.toml` and
+//! A case directory is named `XNNN-name` and holds a package: `agl.toml` and
 //! `src/**/*.agl`. A leading `0` makes it accepting: no diagnostics. A leading
 //! `1` makes it rejecting: at least one, recorded in `diagnostics.json` as one
 //! array over every file, in report order.
@@ -150,12 +150,12 @@ fn check_suite() {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let rejecting = match name.chars().next() {
+        let rejecting = match case_class(&name) {
             Some('0') => false,
             Some('1') => true,
             _ => {
                 failures.push(format!(
-                    "{name}: case names start with 0 (accept) or 1 (reject)"
+                    "{name}: case names are `0NNN-name` (accept) or `1NNN-name` (reject)"
                 ));
                 continue;
             }
@@ -202,4 +202,33 @@ fn check_suite() {
         failures.len(),
         failures.join("\n")
     );
+}
+
+/// A case's kind digit (the same rule as `agl-syntax/tests/case_name`), `0` (accept) or `1` (reject), when its name has
+/// the form `XNNN-name`: four digits, a `-`, then a name (decision C-4).
+fn case_class(name: &str) -> Option<char> {
+    let b = name.as_bytes();
+    let well_formed = b.len() > 5
+        && b.get(..4).is_some_and(|d| d.iter().all(u8::is_ascii_digit))
+        && b.get(4) == Some(&b'-');
+    b.first()
+        .filter(|&&c| well_formed && matches!(c, b'0' | b'1'))
+        .map(|&c| char::from(c))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::case_class;
+
+    #[test]
+    fn only_four_digit_names_have_a_kind() {
+        assert_eq!(case_class("0034-x"), Some('0'));
+        assert_eq!(case_class("1092-union"), Some('1'));
+        assert_eq!(case_class("1034-é"), Some('1'));
+        for bad in [
+            "034-x", "192-x", "0034", "0034-", "2034-x", "00a4-x", "10345-x", "",
+        ] {
+            assert_eq!(case_class(bad), None, "{bad}");
+        }
+    }
 }

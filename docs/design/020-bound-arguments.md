@@ -88,23 +88,23 @@ GN-18 to GN-20 are taken in `decisions.md`.
 
 | Case | Accepts / rejects | Pins |
 | --- | --- | --- |
-| `parse/044-bound-arguments` | Accepts | `<T: Into<String>>` (`>>`), `T: m.Conv<List<Int>> + Show`, bounds on type, interface, impl and fn |
-| `parse/178-bound-arguments-malformed` | Rejects | `Into<>`, unclosed `Into<String`, `T: <Int>`: one diagnostic each |
-| `fmt/149-bound-arguments` | Formats | `T:Into < String >+Show` normalised; a comment inside the arguments; idempotent |
-| `check/034-bound-arguments` | Accepts | matching impl at a call, constructor and written type; conditional and blanket impls; a bound passed through `T: Into<String>`; `x.into()` used as `String`; `T.make()` via `Make<U>`; `Conv.conv(x)` typed by the bound; `T: Into<U>`; a union whose members all meet it; impl params in a method's bound |
-| `check/197-bound-arguments-unmet` | Rejects | E0240 for `impl Into<Int>` where `Into<String>` is needed (call, constructor, written type, conditional impl, union member, through a parameter's other bound); exact match (GN-21); `x.into()` as `Int` under `Into<String>` is E0200 |
-| `check/198-bound-arguments-written` | Rejects | E0200 arity (`T: Conv`, `T: Show<Int>`) with a silent body; E0199 `Into<Nope>` once; E0199 `Into<Show>`; E0196 for a second `Conv` with different or parameter arguments (GN-23); `Conv<Nope> + Conv<Int>`: E0199 and E0196, nothing else; E0240 for an argument failing the interface parameter's bound |
-| `check/199-bound-argument-bounds` | Rejects | Under `interface Conv<U: Show>`: E0240 for `T: Conv<Bytes>` and for `T: Conv<V>` with unbounded `V`; under `Conv<U: Data>`: E0250 for `T: Conv<fn() -> Int>`; E0200 for a union argument `Into<A \| B>` with silent uses; E0210 for `let s = f(coin)` (GN-24) |
-| `check/034` additions | Accepts | `V: Show` passed to `Conv<V>`; `Conv<Coin>` with `impl Show for Coin`; `T: Conv<T>`; `Into<Result<Int, A \| B>>`; `let s: String = f(coin)`; GN-25's bound winning over a blanket impl |
-| `check/184-duplicate-impl` | Rejects | Regression pin: coherence (E0231) still matches targets only |
-| `check/188-member-not-in-bound` | Rejects | `conv_int<T: Conv>` flips: E0200 at the bound, body silent |
-| `check/1xx` deprecate, exposed | Rejects | A replacement whose bound arguments differ (existing deprecate case); a private type in a `pub` fn's bound argument (185) |
+| `parse/0044-bound-arguments` | Accepts | `<T: Into<String>>` (`>>`), `T: m.Conv<List<Int>> + Show`, bounds on type, interface, impl and fn |
+| `parse/1078-bound-arguments-malformed` | Rejects | `Into<>`, unclosed `Into<String`, `T: <Int>`: one diagnostic each |
+| `fmt/1049-bound-arguments` | Formats | `T:Into < String >+Show` normalised; a comment inside the arguments; idempotent |
+| `check/0034-bound-arguments` | Accepts | matching impl at a call, constructor and written type; conditional and blanket impls; a bound passed through `T: Into<String>`; `x.into()` used as `String`; `T.make()` via `Make<U>`; `Conv.conv(x)` typed by the bound; `T: Into<U>`; a union whose members all meet it; impl params in a method's bound |
+| `check/1097-bound-arguments-unmet` | Rejects | E0240 for `impl Into<Int>` where `Into<String>` is needed (call, constructor, written type, conditional impl, union member, through a parameter's other bound); exact match (GN-21); `x.into()` as `Int` under `Into<String>` is E0200 |
+| `check/1098-bound-arguments-written` | Rejects | E0200 arity (`T: Conv`, `T: Show<Int>`) with a silent body; E0199 `Into<Nope>` once; E0199 `Into<Show>`; E0196 for a second `Conv` with different or parameter arguments (GN-23); `Conv<Nope> + Conv<Int>`: E0199 and E0196, nothing else; E0240 for an argument failing the interface parameter's bound |
+| `check/1099-bound-argument-bounds` | Rejects | Under `interface Conv<U: Show>`: E0240 for `T: Conv<Bytes>` and for `T: Conv<V>` with unbounded `V`; under `Conv<U: Data>`: E0250 for `T: Conv<fn() -> Int>`; E0200 for a union argument `Into<A \| B>` with silent uses; E0210 for `let s = f(coin)` (GN-24) |
+| `check/0034` additions | Accepts | `V: Show` passed to `Conv<V>`; `Conv<Coin>` with `impl Show for Coin`; `T: Conv<T>`; `Into<Result<Int, A \| B>>`; `let s: String = f(coin)`; GN-25's bound winning over a blanket impl |
+| `check/1084-duplicate-impl` | Rejects | Regression pin: coherence (E0231) still matches targets only |
+| `check/1088-member-not-in-bound` | Rejects | `conv_int<T: Conv>` flips: E0200 at the bound, body silent |
+| `check/1xxx` deprecate, exposed | Rejects | A replacement whose bound arguments differ (existing deprecate case); a private type in a `pub` fn's bound argument (1085) |
 
 ## Review
 
 - spec-reviewer (design, 4bedd07): fix-then-ship, 4 MAJOR fixed in the note: GN-24 (no
   inference through an impl; E0210), GN-23 widened to any arguments, E0250 and
-  parameter-argument cases (`check/199`), `T: Conv<T>`. MINORs taken: GN-25, GN-26, union
+  parameter-argument cases (`check/1099`), `T: Conv<T>`. MINORs taken: GN-25, GN-26, union
   argument case, 184 pin, E0440 for bound arguments deferred (open item).
 - spec-reviewer (review, 1a8d319): fix-then-ship, 4 MAJOR fixed: `I.m(x)` forced by E0220 is
   typed by the bound (E0200 on a mismatch); `T.f()` through a blanket impl reads the impl's

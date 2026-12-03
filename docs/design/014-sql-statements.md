@@ -82,8 +82,8 @@ No fix: removing `f` would leave the values' placeholders as text (N-19). `State
 
 | Case | Accepts / rejects | Pins |
 | --- | --- | --- |
-| `check/026-sql-statements` | Accepts | A plain literal and a block literal passed to a package function taking `sql.Statement`; `let s: sql.Statement = "…"`; a constant; a `Statement` name passed on (wrappers compose); a `Statement` returned; plain braces with no binding; `if` and `match` branches of literals, `id("…")`, `Some("…")`, a list of literals (SQ-6); `s == "select 1"` (SQ-5) |
-| `check/173-sql-statement-not-literal` | Rejects | E0910 for an `f` literal, an `f` block literal, a `String` parameter, a `let` name typed by inference (SQ-2), a package function returning `String`, a return, a constant, a record field, a list element, `Some(name)`, one `if` branch. E0038 alone for `"a" + b` and E0042 alone for `"%d" % n` (SQ-3). E0197 for `sql.Statement(…)` (SQ-7). E0200 for `Statement` where `String` is expected (SQ-4), `s == name` (SQ-5), `List<String>` to `List<sql.Statement>` (SQ-6). `name.trim()` silent (STD-1). E0163 on `"select {name}"` at a `Statement` with only the braces fix |
+| `check/0026-sql-statements` | Accepts | A plain literal and a block literal passed to a package function taking `sql.Statement`; `let s: sql.Statement = "…"`; a constant; a `Statement` name passed on (wrappers compose); a `Statement` returned; plain braces with no binding; `if` and `match` branches of literals, `id("…")`, `Some("…")`, a list of literals (SQ-6); `s == "select 1"` (SQ-5) |
+| `check/1073-sql-statement-not-literal` | Rejects | E0910 for an `f` literal, an `f` block literal, a `String` parameter, a `let` name typed by inference (SQ-2), a package function returning `String`, a return, a constant, a record field, a list element, `Some(name)`, one `if` branch. E0038 alone for `"a" + b` and E0042 alone for `"%d" % n` (SQ-3). E0197 for `sql.Statement(…)` (SQ-7). E0200 for `Statement` where `String` is expected (SQ-4), `s == name` (SQ-5), `List<String>` to `List<sql.Statement>` (SQ-6). `name.trim()` silent (STD-1). E0163 on `"select {name}"` at a `Statement` with only the braces fix |
 
 ## Review
 

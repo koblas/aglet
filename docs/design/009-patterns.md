@@ -125,13 +125,13 @@ PM-1, PM-4, PM-4b and PM-5 of the first draft move to 008c with members.
 
 | Case | Accepts / rejects | Pins |
 | --- | --- | --- |
-| `check/021-patterns` | accepts | `let (a, b) = …`; `let Money(cents, currency) = m`; `let Money(cents: c, ..) = m`; `let Priced(total, expires) = …` binding each name to its field; `let UserId(n) = id`; a one-variant sum pattern; `let () = f()`; `guard let Some((a, b))`; `guard let Ok(Money(cents, ..)) … else e`; `Some(x)`, `Ok(())`; a nested record in a tuple; field patterns in a `match` arm (`Priced(total: t, ..)`, `Priced(total, expires: e)`); PM-6's `for Some(x) in xs` (not reported); PM-9's `Priced(total: total, expires)` |
-| `check/160-refutable-let` | rejects | E0109: `let Some(x) = o` (review fix to `guard let … else { todo }`, indented), `let Ok(x) = r` (no fix), `let Some(x): Option<Int8> = …` (no fix), `let Less = c`, `let 1 = n`, `let 1..=9 = n`, `let "a" = s`, `let e is E = x`, `let (Some(a), b) = t` (no fix), `let Some(Some(a)) = …` (no fix), on an `Unknown` value; names still bound (no E0200 at uses); no E0109 after a shape E0200 |
-| `check/161-guard-inner-pattern` | rejects | E0111: `guard let Some(Ok(x))`, `guard let Ok(1)`, `guard let Some((Some(a), b))`; no E0111 after an arity E0200 on the head |
-| `check/162-ctor-sub-patterns` | rejects | E0200: `Some(value: v)` (safe fix), `OutOfStock(sku: s)` (safe fix), `Some(a, b)`, `Some(x, ..)`, bare `Some` in a `match`, `None(x)`, `Priced(t)` (no field `t`), `Priced(_, e)`, `Priced(total)` (missing `expires`), `Priced(expires, total)` (order), `Priced(total, total: t, ..)` (twice), `Priced(total, expires, ..)` (safe fix); one E0200 per pattern; bindings not cascaded |
+| `check/0021-patterns` | accepts | `let (a, b) = …`; `let Money(cents, currency) = m`; `let Money(cents: c, ..) = m`; `let Priced(total, expires) = …` binding each name to its field; `let UserId(n) = id`; a one-variant sum pattern; `let () = f()`; `guard let Some((a, b))`; `guard let Ok(Money(cents, ..)) … else e`; `Some(x)`, `Ok(())`; a nested record in a tuple; field patterns in a `match` arm (`Priced(total: t, ..)`, `Priced(total, expires: e)`); PM-6's `for Some(x) in xs` (not reported); PM-9's `Priced(total: total, expires)` |
+| `check/1060-refutable-let` | rejects | E0109: `let Some(x) = o` (review fix to `guard let … else { todo }`, indented), `let Ok(x) = r` (no fix), `let Some(x): Option<Int8> = …` (no fix), `let Less = c`, `let 1 = n`, `let 1..=9 = n`, `let "a" = s`, `let e is E = x`, `let (Some(a), b) = t` (no fix), `let Some(Some(a)) = …` (no fix), on an `Unknown` value; names still bound (no E0200 at uses); no E0109 after a shape E0200 |
+| `check/1061-guard-inner-pattern` | rejects | E0111: `guard let Some(Ok(x))`, `guard let Ok(1)`, `guard let Some((Some(a), b))`; no E0111 after an arity E0200 on the head |
+| `check/1062-ctor-sub-patterns` | rejects | E0200: `Some(value: v)` (safe fix), `OutOfStock(sku: s)` (safe fix), `Some(a, b)`, `Some(x, ..)`, bare `Some` in a `match`, `None(x)`, `Priced(t)` (no field `t`), `Priced(_, e)`, `Priced(total)` (missing `expires`), `Priced(expires, total)` (order), `Priced(total, total: t, ..)` (twice), `Priced(total, expires, ..)` (safe fix); one E0200 per pattern; bindings not cascaded |
 
-Re-blessed: `check/017` and `check/119`, whose multi-field patterns 008a read positionally, if
-any binding changes type; `check/145` (N-18's `x: _` fix stays right under the field reading).
+Re-blessed: `check/0017` and `check/1019`, whose multi-field patterns 008a read positionally, if
+any binding changes type; `check/1045` (N-18's `x: _` fix stays right under the field reading).
 Existing accepting cases (`check/0*`, `conformance/examples`, spec examples) must stay clean.
 
 ## Carried to 008c
@@ -172,10 +172,10 @@ Design review r1 of this note's first draft covered members too. Its findings, f
   `Unknown` origin for E0028/E0040, PM-5's two rules, case 164's three E0197s, field-vs-method
   order, refinements only over built-ins) go to 008c's note.
 - spec-reviewer (review, b5e55f4): fix-then-ship — 1 MAJOR fixed: `let Nope(x) = q` (E0199, no
-  E0109) pinned in `check/160`. MINORs fixed: a two-problem pattern pinned (one E0200), the
+  E0109) pinned in `check/1060`. MINORs fixed: a two-problem pattern pinned (one E0200), the
   wider binding gate recorded (PM-10, `let 300 = n` pinned), E0109 points to `guard let` only
   for `Some`/`Ok`, E0109's explain text, `()` added to PM-3. Deferred #1.
 - rust-reviewer (review, b5e55f4): fix-then-ship — 1 MAJOR fixed: a safe fix whose span holds a
-  comment (the label fix, the `..` fix) is dropped, pinned in `check/162`. MINORs fixed: prelude
+  comment (the label fix, the `..` fix) is dropped, pinned in `check/1062`. MINORs fixed: prelude
   constructor counts come from `PRELUDE_CTORS`; a `..,` takes its trailing comma; messages put
   a multi-line pattern on one line; unreachable arms removed; the binding gate commented.

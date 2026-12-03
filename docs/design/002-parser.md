@@ -185,7 +185,7 @@ Each item becomes a `P-` row in `docs/decisions.md` when it is built. Items mark
 
 ## Conformance plan
 
-`conformance/parse/NNN-name/` holds `input.agl`, `tree.json`, and `diagnostics.json` when the case rejects. The 0/1 prefix rule (C-2) applies, and so does the lossless check (L-20). In `tree.json` a node is `["Kind", …children]` and a token is `"kind text"`.
+`conformance/parse/XNNN-name/` holds `input.agl`, `tree.json`, and `diagnostics.json` when the case rejects. The 0/1 prefix rule (C-2) applies, and so does the lossless check (L-20). In `tree.json` a node is `["Kind", …children]` and a token is `"kind text"`.
 
 | Range | Kind | Pins |
 | --- | --- | --- |

@@ -23,7 +23,7 @@ builds the first, which everything else needs: **complete member lookup**. The r
 **Impl index** (`items.rs`, `types/env.rs`). `impl_decl` recorded only inherent `impl T`
 functions. It now also records the `ConstDecl`s of an inherent `impl T` (same `methods` map,
 `ItemKind::Const`), and each `impl I for T` as an `ImplFor` with its `FnDecl`s owned by the
-`ImplDecl`. A second member of one name in one table is E0196, as before (`check/167`).
+`ImplDecl`. A second member of one name in one table is E0196, as before (`check/1067`).
 
 `Env::index_impls` builds `Env::impls` once, keyed by the lowered target (`impl_scope`'s
 `self_ty`): a `Def` (`Pkg`, `Prelude`, `Std`), a `Prim`, a tuple's arity, `()`, or *blanket* for a parameter of the
@@ -129,13 +129,13 @@ with no origin, so nothing follows.
 | Item | Where |
 | --- | --- |
 | Method E0170 always gets the safe rename; `new` reserved | 008e |
-| Prelude/std receivers in the impl index; blanket impls | Built (`check/022`) |
+| Prelude/std receivers in the impl index; blanket impls | Built (`check/0022`) |
 | `Unknown` origin for the idioms | MB-6, built as a node set rather than a tag on `Ty` |
 | One visibility rule for `impl I for T` methods | The visibility table; MB-3 |
 | Field of a private type through a `pub fn` | MB-4 |
 | Field against method of one name | MB-1 |
 | "Refinements only over `Int`, `Float`, `String`" | Wrong: DOC-SPEC 12's `len` row covers `List`; idioms use the base type |
-| `.expect(`/`.take(` in the parser | Built (`parse/177`) |
+| `.expect(`/`.take(` in the parser | Built (`parse/1077`) |
 | Impl constants | Built |
 | E0400 on `mut self`; `make().bump()` | 008e |
 | PM-1, PM-4, PM-4b, PM-5 of 009's first draft | Superseded by the list above (009's r1 line) |
@@ -144,16 +144,16 @@ with no origin, so nothing follows.
 
 | Case | Accepts / rejects | Pins |
 | --- | --- | --- |
-| `check/022-members` | Accepts | `pub fn` in `impl I for T` (MB-3); `Holder<Int>`/`Holder<String>` served by different interfaces (MB-5); an impl on `Int` serving a refinement of it; user methods named `unwrap` and `collect`; a union receiver silent (MB-10); an impl on a tuple and one missing a declared method; fields, inherent methods, impl constants (`Money.zero`), `Money.usd(2).percent(25)`; `impl I for T` methods of package and prelude interfaces; `impl Walk for List<Int>` making `xs.iter()` valid; a blanket impl; inherent over interface (MB-7); `s.len` vs `s.len()` with different types (MB-1); `(s.apply)(1)`; `Ord.cmp(a, b)`; `find_cause`; a newtype's `.value`; an interface's associated function `money.Money.build(3)`; an interface method used from a module that does not import the interface's module; an opaque type's own module reading its fields; silent members on prelude types and an `Int` refinement |
-| `check/163-unknown-type-member` | Rejects | E0199 on field, method, `T.member`, once per (type, member); no cascade on the call or a following `.x`; a sum member; a field called as a method; a method as a value; an associated function through a value; a method through `T.m`; a tuple and a `()` member; E0200 where field and method types differ; an impl constant named on a value; `c.unwrap` with no call (E0199, not E0028); `Mode.Slow` and `Mode.Nope` (MB-14) |
-| `check/164-ambiguous-method` | Rejects | E0220 for `Ord` and `Rank` at each site, and for three interfaces; between associated functions (MB-9); `Ord.cmp(a, b)` accepted |
-| `check/165-private-type-member` | Rejects | E0197 on a non-`pub` method, constant and associated function; a private interface's method and associated function; a `pub opaque` field and a newtype's `.value`; a private impl constant named on a value (E0197 and E0199, two roots); none for a non-`pub` type's field (MB-4) |
-| `check/166-method-idioms` | Rejects | E0028 `.unwrap()`, E0040 `.iter()`/`.collect()` on prelude and package receivers; `xs.get(0).unwrap()` (MB-6); `let g = xs.get(2)` then `g.unwrap()`; `time.ms(5).unwrap()`, `(xs.get(1)).unwrap()`, `json.parse(t)?.unwrap()`; `.unwrap()` on two `Option` types, each reported; `names.iter()` on a `List` refinement; silent on a package `Unknown` (E0199 alone) |
-| `check/167-duplicate-impl-member` | Rejects | E0196 for two `cmp` in `impl Ord for T`, and `let size` beside `fn size` in `impl T` |
-| `parse/177-member-keyword-idioms` | Rejects | Parser E0028 `.expect("m")`, E0040 `.take(3)`, no E0050, the call kept; `xs.take(2).to_list()` gives one E0040 |
+| `check/0022-members` | Accepts | `pub fn` in `impl I for T` (MB-3); `Holder<Int>`/`Holder<String>` served by different interfaces (MB-5); an impl on `Int` serving a refinement of it; user methods named `unwrap` and `collect`; a union receiver silent (MB-10); an impl on a tuple and one missing a declared method; fields, inherent methods, impl constants (`Money.zero`), `Money.usd(2).percent(25)`; `impl I for T` methods of package and prelude interfaces; `impl Walk for List<Int>` making `xs.iter()` valid; a blanket impl; inherent over interface (MB-7); `s.len` vs `s.len()` with different types (MB-1); `(s.apply)(1)`; `Ord.cmp(a, b)`; `find_cause`; a newtype's `.value`; an interface's associated function `money.Money.build(3)`; an interface method used from a module that does not import the interface's module; an opaque type's own module reading its fields; silent members on prelude types and an `Int` refinement |
+| `check/1063-unknown-type-member` | Rejects | E0199 on field, method, `T.member`, once per (type, member); no cascade on the call or a following `.x`; a sum member; a field called as a method; a method as a value; an associated function through a value; a method through `T.m`; a tuple and a `()` member; E0200 where field and method types differ; an impl constant named on a value; `c.unwrap` with no call (E0199, not E0028); `Mode.Slow` and `Mode.Nope` (MB-14) |
+| `check/1064-ambiguous-method` | Rejects | E0220 for `Ord` and `Rank` at each site, and for three interfaces; between associated functions (MB-9); `Ord.cmp(a, b)` accepted |
+| `check/1065-private-type-member` | Rejects | E0197 on a non-`pub` method, constant and associated function; a private interface's method and associated function; a `pub opaque` field and a newtype's `.value`; a private impl constant named on a value (E0197 and E0199, two roots); none for a non-`pub` type's field (MB-4) |
+| `check/1066-method-idioms` | Rejects | E0028 `.unwrap()`, E0040 `.iter()`/`.collect()` on prelude and package receivers; `xs.get(0).unwrap()` (MB-6); `let g = xs.get(2)` then `g.unwrap()`; `time.ms(5).unwrap()`, `(xs.get(1)).unwrap()`, `json.parse(t)?.unwrap()`; `.unwrap()` on two `Option` types, each reported; `names.iter()` on a `List` refinement; silent on a package `Unknown` (E0199 alone) |
+| `check/1067-duplicate-impl-member` | Rejects | E0196 for two `cmp` in `impl Ord for T`, and `let size` beside `fn size` in `impl T` |
+| `parse/1077-member-keyword-idioms` | Rejects | Parser E0028 `.expect("m")`, E0040 `.take(3)`, no E0050, the call kept; `xs.take(2).to_list()` gives one E0040 |
 
-Re-blessed: `check/137` (a false E0200 on `self.depth` is gone); `check/150` and `check/015` had
-a tuple's `.len()` and `Box.size(b)` rewritten to their one spelling; `check/009` gains the
+Re-blessed: `check/1037` (a false E0200 on `self.depth` is gone); `check/1050` and `check/0015` had
+a tuple's `.len()` and `Box.size(b)` rewritten to their one spelling; `check/0009` gains the
 `print` method it calls.
 
 ## Review
@@ -162,7 +162,7 @@ a tuple's `.len()` and `Box.size(b)` rewritten to their one spelling; `check/009
   method) → E0199 (MB-8, for the user). MAJORs: `find_cause` → built in (MB-12); interface names
   for an unresolved interface → the impl's own functions; `pub` in `impl I for T` → MB-3 for the
   user; `Unknown` origin → node set (MB-6); refinements over `List` → base type for idioms; E0196
-  cases and an idiom-name accept → `check/167`, `xs.iter()` in 022; field call `r.f(x)` and method
+  cases and an idiom-name accept → `check/1067`, `xs.iter()` in 022; field call `r.f(x)` and method
   values → the F-9 split (MB-1, MB-11); MB-1 pinned with different types. MINORs: carried-items
   mapping, recovery prose, unions (MB-10), impl target arguments (MB-5), tuples closed, extra
   pins, ambiguous associated functions (MB-9), E0197 on associated functions — all taken.

@@ -71,10 +71,10 @@ call to `made_box(…)`. One change: a `T.m` path to a method that takes `self` 
 
 | Case | Accepts / rejects | Pins |
 | --- | --- | --- |
-| `check/024-deprecated-methods` | Accepts | A deprecated method never called; calls to its replacement and to an impl-for method in another module |
-| `check/015-deprecated-interface-method` | Accepts (edited) | Inherent and interface methods of one name; the impl-for clause it held is now E0171 |
-| `check/169-deprecated-method-call` | Rejects | E0170 with the member rename: on `b.size()`, on a recursive call, and on `k.old()` from another module. `Box.old(3)` is renamed by the scope walk to a free function. None when the clause has E0171. E0171 for a free function, for a `mut self` mismatch, for `Int.parse` and for an impl-for clause. `Box.size(b)` gives E0199 only |
-| `check/170-method-replacement-invalid` | Rejects | E0171: an impl-for method and an impl-for associated function (MD-1); an impl-for clause naming an unknown module (E0171 alone); a `pub` method with a private replacement; a replacement from another impl; a std replacement for a method (MD-2). A private deprecated method from another module gives E0197 only (MD-5) |
+| `check/0024-deprecated-methods` | Accepts | A deprecated method never called; calls to its replacement and to an impl-for method in another module |
+| `check/0015-deprecated-interface-method` | Accepts (edited) | Inherent and interface methods of one name; the impl-for clause it held is now E0171 |
+| `check/1069-deprecated-method-call` | Rejects | E0170 with the member rename: on `b.size()`, on a recursive call, and on `k.old()` from another module. `Box.old(3)` is renamed by the scope walk to a free function. None when the clause has E0171. E0171 for a free function, for a `mut self` mismatch, for `Int.parse` and for an impl-for clause. `Box.size(b)` gives E0199 only |
+| `check/1070-method-replacement-invalid` | Rejects | E0171: an impl-for method and an impl-for associated function (MD-1); an impl-for clause naming an unknown module (E0171 alone); a `pub` method with a private replacement; a replacement from another impl; a std replacement for a method (MD-2). A private deprecated method from another module gives E0197 only (MD-5) |
 
 ## Review
 

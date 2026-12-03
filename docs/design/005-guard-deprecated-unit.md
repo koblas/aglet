@@ -77,18 +77,18 @@
 
 | Case | Accepts / rejects | Pins |
 | --- | --- | --- |
-| `lex/002-keywords` | accepts | `guard` and `deprecated` are keywords, and `use` is a name |
-| `parse/039-guard-let` | accepts | `Some` and `Ok`, `else name`, `else _`, nested `p` |
-| `parse/040-deprecated-clause` | accepts | All four `FnPath` shapes, mixed with `requires`; `use` as a name elsewhere |
-| `parse/041-unit-pattern` | accepts | `Ok(()) =>`, `() =>` |
-| `parse/165-guard-pattern-not-some-or-ok` | rejects E0111 | `None`, `Err(e)`, `x`, `option.Some(z)` |
-| `parse/170`–`175` | rejects E0050 | `deprecated` as a name and on `FnSig`/`foreign`; malformed `FnPath`; `fn(Io)`; `(,)`; `guard x > 0`; two clauses |
-| `parse/166-guard-else-name` | rejects E0050 | `Ok` with no name (review fix), `Some` with a name (safe fix) |
-| `parse/167-deprecated-without-use` | rejects E0050 | `deprecated price_of` |
-| `parse/168-guard-as-name` | rejects E0050 | `let guard = 1` |
-| `parse/150-bad-match-arms` | rejects E0050 | `()` arm removed, Float and `2kg` kept |
-| `fmt/023-guard-and-deprecated` | accepts | The broken `guard` block, the clause line |
-| `fmt/143-unit-result-dropped` | rejects E0010 | `fn f() -> () {}`, `FnSig`, `foreign`, lambda; `fn(Io) -> ()` kept |
+| `lex/0002-keywords` | accepts | `guard` and `deprecated` are keywords, and `use` is a name |
+| `parse/0039-guard-let` | accepts | `Some` and `Ok`, `else name`, `else _`, nested `p` |
+| `parse/0040-deprecated-clause` | accepts | All four `FnPath` shapes, mixed with `requires`; `use` as a name elsewhere |
+| `parse/0041-unit-pattern` | accepts | `Ok(()) =>`, `() =>` |
+| `parse/1065-guard-pattern-not-some-or-ok` | rejects E0111 | `None`, `Err(e)`, `x`, `option.Some(z)` |
+| `parse/1070`–`175` | rejects E0050 | `deprecated` as a name and on `FnSig`/`foreign`; malformed `FnPath`; `fn(Io)`; `(,)`; `guard x > 0`; two clauses |
+| `parse/1066-guard-else-name` | rejects E0050 | `Ok` with no name (review fix), `Some` with a name (safe fix) |
+| `parse/1067-deprecated-without-use` | rejects E0050 | `deprecated price_of` |
+| `parse/1068-guard-as-name` | rejects E0050 | `let guard = 1` |
+| `parse/1050-bad-match-arms` | rejects E0050 | `()` arm removed, Float and `2kg` kept |
+| `fmt/0023-guard-and-deprecated` | accepts | The broken `guard` block, the clause line |
+| `fmt/1043-unit-result-dropped` | rejects E0010 | `fn f() -> () {}`, `FnSig`, `foreign`, lambda; `fn(Io) -> ()` kept |
 | `spec-examples/004`, `010` | accepts | Removed from `known-defects.json`. `010` goes to `fmt-defects.json` (F-26) |
 
 ## Review
@@ -97,9 +97,9 @@
   - no fix for an `Ok` guard missing its name;
   - F-25 limited to declarations;
   - P-28 for duplicate clauses and clause order;
-  - the rejecting and accepting cases it listed (`parse/039`, `170`–`175`);
+  - the rejecting and accepting cases it listed (`parse/0039`, `170`–`175`);
   - the `Some` name fix made review;
   - CHK-2, P-7 and F-26 recorded.
 - The E0111 head check no longer looks at the sub-pattern's shape, so `Ok(value: v)` is the checker's call.
-- spec-reviewer (review, 3597bdc): fix-then-ship. 1 BLOCKER fixed: `-> (())` crashed the formatter's self-check. `unit_results` now looks through redundant parentheses, pinned in `fmt/143`. 3 MINORs handled: `_` after `Some` is pinned in `parse/166` and recorded in P-25; clause order has an open-items row (P-28); the span of a missing `else` still lands on the next line and is left as cosmetic.
-- rust-reviewer (review, 3597bdc): fix-then-ship. No panic or cascade across about 40 malformed inputs. 2 MAJORs fixed: a line break between `->` and `()` crashed `fmt`, so `unit_results` now skips to the next node; the comment-keeping path is pinned by `fmt/144`. MINORs: the guard head with a comment and a line break is pinned in `parse/039`; a kept comment's column is recorded as FMT-1.
+- spec-reviewer (review, 3597bdc): fix-then-ship. 1 BLOCKER fixed: `-> (())` crashed the formatter's self-check. `unit_results` now looks through redundant parentheses, pinned in `fmt/1043`. 3 MINORs handled: `_` after `Some` is pinned in `parse/1066` and recorded in P-25; clause order has an open-items row (P-28); the span of a missing `else` still lands on the next line and is left as cosmetic.
+- rust-reviewer (review, 3597bdc): fix-then-ship. No panic or cascade across about 40 malformed inputs. 2 MAJORs fixed: a line break between `->` and `()` crashed `fmt`, so `unit_results` now skips to the next node; the comment-keeping path is pinned by `fmt/1044`. MINORs: the guard head with a comment and a line break is pinned in `parse/0039`; a kept comment's column is recorded as FMT-1.
