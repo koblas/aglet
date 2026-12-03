@@ -17,7 +17,6 @@ not just choices where it was silent.
 
 | ID | Summary | Record |
 | --- | --- | --- |
-| GN-18 | Built: `impl Add` or `impl Mul` for a non-`Data` type is E0250, read from DOC-SPEC 6's prose laws (associative, commutative) under the law bullet. The spec never says `+` and `*` are `Data`-only | [018-bounds.md](design/018-bounds.md) |
 
 ## Deferred work (owner: slice)
 

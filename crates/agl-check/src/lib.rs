@@ -179,13 +179,9 @@ fn names(manifest: &manifest::Manifest, units: &mut [Unit]) {
     };
     env.index_impls();
     env.mismatched = types::mismatched(&env);
-    // The prelude's `Add` and `Mul` laws compare `Self` with `==`
-    // (DOC-SPEC 6's operator table; decision GN-18). `Sub`'s holds only
-    // with `Add`, whose own check covers it.
-    let mut self_eq: std::collections::HashSet<_> = ["Add", "Mul"]
-        .into_iter()
-        .map(types::Def::Prelude)
-        .collect();
+    // Only written `law` blocks ask for `Data`: the operator table's prose
+    // laws put no bound on an implementing type (decision GN-18).
+    let mut self_eq = std::collections::HashSet::new();
     for (i, res) in resolved.iter().enumerate() {
         if let (Some(res), Some(out)) = (res, extra.get_mut(i)) {
             self_eq.extend(types::check_file(&env, i, res, out));

@@ -182,3 +182,6 @@ The user ruled GN-1, GN-3 and GN-10 (decisions.md). Built here: GN-10. Laws are 
 once every file is typed, each `impl` of it for a non-`Data` type is E0250 at the target
 (`check/196-law-needs-data`). GN-1 (`T: Into<String>`) is a grammar change touching the parser,
 the formatter and every bound lookup: deferred to its own slice (open item GN-1).
+- GN-18 ruled at rev 254: only written `law` blocks ask for `Data`. The prelude `Add`/`Mul` seeding
+  from the round-4 fix pass is removed; `check/196` now pins `impl Add`, `Sub`, `Mul` for a
+  non-`Data` type as accepted.

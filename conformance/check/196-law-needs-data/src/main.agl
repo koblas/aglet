@@ -100,32 +100,19 @@ impl Apart for Hook {
   fn apart(self) -> Hook { self }
 }
 
-// The prelude's `Add`, `Sub` and `Mul` laws compare `Self` (decision GN-18).
+// The operator table's prose laws are not `law` blocks: `Add`, `Sub` and
+// `Mul` ask nothing of a non-`Data` type, and `T: Add` does not make `T`
+// `Data` (decision GN-18).
 impl Add for Hook {
   fn add(self, other: Hook) -> Hook { self }
 }
 
-type Cents = { n: Int }
-
-impl Add for Cents {
-  fn add(self, other: Cents) -> Cents {
-    Cents(self.n + other.n)
-  }
-}
-
-impl Mul for Hook {
-  fn mul(self, other: Hook) -> Hook { self }
-}
-
-type Pct = Int in 0..=100
-
-// `Sub`'s law holds only with `Add`, whose own check covers it.
 impl Sub for Hook {
   fn sub(self, other: Hook) -> Hook { self }
 }
 
-impl Sub for Pct {
-  fn sub(self, other: Pct) -> Pct { self }
+impl Mul for Hook {
+  fn mul(self, other: Hook) -> Hook { self }
 }
 
 type Pair<T> = { a: T, b: T }
@@ -134,16 +121,20 @@ impl<T> Add for Pair<T> {
   fn add(self, other: Pair<T>) -> Pair<T> { self }
 }
 
-// An unresolved bound reports once, at the bound.
-type Duo<T> = { a: T, b: T }
-
-impl<T: Nope> Add for Duo<T> {
-  fn add(self, other: Duo<T>) -> Duo<T> { self }
+fn same<T: Add>(a: T; b: T) -> Bool {
+  a == b
 }
 
-// `T: Add` does not make `T` `Data`: the bound is written (decision GN-18).
+// A written law on a generic target: its parameter is the cause; an
+// unresolved bound reports once, at the bound.
+type Duo<T> = { a: T, b: T }
+
+impl<T: Nope> Twice for Duo<T> {
+  fn twice(self) -> Duo<T> { self }
+}
+
 type Trio<T> = { a: T }
 
-impl<T: Add> Mul for Trio<T> {
-  fn mul(self, other: Trio<T>) -> Trio<T> { self }
+impl<T: Add> Twice for Trio<T> {
+  fn twice(self) -> Trio<T> { self }
 }

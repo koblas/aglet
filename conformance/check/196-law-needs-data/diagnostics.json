@@ -163,59 +163,19 @@
     "code": "E0250",
     "docs": "agl explain E0250",
     "fixes": [],
-    "message": "`Add`'s laws compare `Self` values, so a type implementing it must be `Data`, and `Hook` is not: it holds a function, a `Seq`, a resource or a handle",
+    "message": "`==` needs a `Data` type, and `T` is not `Data`: add the bound `T: Data`",
     "related": [],
     "rule": "not-data",
     "severity": "error",
     "span": {
       "end": {
-        "col": 18,
-        "line": 104
+        "col": 9,
+        "line": 125
       },
       "file": "src/main.agl",
       "start": {
-        "col": 14,
-        "line": 104
-      }
-    }
-  },
-  {
-    "code": "E0250",
-    "docs": "agl explain E0250",
-    "fixes": [],
-    "message": "`Mul`'s laws compare `Self` values, so a type implementing it must be `Data`, and `Hook` is not: it holds a function, a `Seq`, a resource or a handle",
-    "related": [],
-    "rule": "not-data",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 18,
-        "line": 116
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 14,
-        "line": 116
-      }
-    }
-  },
-  {
-    "code": "E0250",
-    "docs": "agl explain E0250",
-    "fixes": [],
-    "message": "`Add`'s laws compare `Self` values, so a type implementing it must be `Data`, and `Pair<T>` is not: `T` inside it is not: add the bound `T: Data`",
-    "related": [],
-    "rule": "not-data",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 24,
-        "line": 133
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 17,
-        "line": 133
+        "col": 3,
+        "line": 125
       }
     }
   },
@@ -230,12 +190,12 @@
     "span": {
       "end": {
         "col": 13,
-        "line": 140
+        "line": 132
       },
       "file": "src/main.agl",
       "start": {
         "col": 9,
-        "line": 140
+        "line": 132
       }
     }
   },
@@ -243,19 +203,19 @@
     "code": "E0250",
     "docs": "agl explain E0250",
     "fixes": [],
-    "message": "`Mul`'s laws compare `Self` values, so a type implementing it must be `Data`, and `Trio<T>` is not: `T` inside it is not: add the bound `T: Data`",
+    "message": "`Twice`'s laws compare `Self` values, so a type implementing it must be `Data`, and `Trio<T>` is not: `T` inside it is not: add the bound `T: Data`",
     "related": [],
     "rule": "not-data",
     "severity": "error",
     "span": {
       "end": {
-        "col": 29,
-        "line": 147
+        "col": 31,
+        "line": 138
       },
       "file": "src/main.agl",
       "start": {
-        "col": 22,
-        "line": 147
+        "col": 24,
+        "line": 138
       }
     }
   }
