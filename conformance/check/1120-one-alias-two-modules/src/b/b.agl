@@ -1,0 +1,9 @@
+module app.b
+
+// `it` already names `app.left.item` in `src/a/a.agl`: no fix.
+import app.right.item
+import app.up.item as it
+
+fn b() -> Int {
+  it.h() + item.g()
+}

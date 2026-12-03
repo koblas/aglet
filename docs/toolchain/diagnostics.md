@@ -74,7 +74,7 @@ imports, items, visibility, deprecation and local names:
 | E0155 | A dotted qualifier at a use, as `ledger.accounts.post(e)`. Safe fix to the file's qualifier for that module |
 | E0157 | A dependency handle in `agl.toml` that is `std`, the package's own name, repeated, or not a lower-case name |
 | E0158 | An alias where the plain import would not clash. The safe fix removes it and renames its uses |
-| E0159 | A module imported under two aliases in one package. The safe fix writes the first one |
+| E0159 | One module under two aliases, or one alias for two modules, in one package. For a second alias the safe fix writes the first one; an alias that already names another module has no fix |
 | E0160 | A binding reuses a visible name: a local, parameter, module item or imported module; or an import names an item, not a module |
 | E0161 | An unused binding. The fix writes `_` |
 | E0162 | An unused import. The safe fix removes it |

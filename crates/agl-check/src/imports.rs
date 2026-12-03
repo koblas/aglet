@@ -497,11 +497,18 @@ fn needless_alias(fi: &FileImports, at: usize) -> bool {
     })
 }
 
-/// E0159: a module written under two aliases in one package. The first by
-/// (path, offset) is the module's alias, and each other alias is reported,
-/// with a fix that writes the first one instead (decision PK-3). The fix is
-/// withheld when that name is already an item of the file's module, a name
-/// another import of the file binds, or any other word of the file.
+/// E0159, both forms (decision PK-3), in (path, offset) order:
+///
+/// - A module under two aliases. The first alias is the module's, and each
+///   other is reported with a fix that writes the first one instead. The fix
+///   is withheld when that name is already an item of the file's module, a
+///   name another import of the file binds, or any other word of the file.
+/// - One alias for two modules. The first module is the alias's; an alias
+///   for another module is reported, with no fix.
+///
+/// An import gets at most one, the first form when both hold. A reported
+/// alias claims neither its module nor its name, so each fix writes an alias
+/// that names only its own module.
 fn report_second_aliases(
     pkg: &Package,
     tables: &[ItemTable],
@@ -510,23 +517,42 @@ fn report_second_aliases(
     aliases: &[(usize, &Import)],
     out: &mut [Vec<Diagnostic>],
 ) {
+    // Module path → (its alias, unit); alias → (its module path, unit).
     let mut first: HashMap<&str, (&str, usize)> = HashMap::new();
+    let mut named: HashMap<&str, (&str, usize)> = HashMap::new();
     let mut words: HashMap<usize, FileWords> = HashMap::new();
+    let in_unit = |at: usize| {
+        units
+            .get(at)
+            .map_or_else(String::new, |f| format!(" in `{}`", f.file.name()))
+    };
     for &(unit, imp) in aliases {
+        let (Some(u), Some(o), Some(alias)) = (units.get(unit), out.get_mut(unit), imp.alias)
+        else {
+            continue;
+        };
         let Some(&(name, at)) = first.get(imp.path.as_str()) else {
+            if let Some(&(path, at)) = named.get(imp.name.as_str()) {
+                o.push(Diagnostic::error(
+                    "E0159",
+                    alias,
+                    format!(
+                        "`{}` already names `{path}`{}; an alias names at most one module \
+                         across a package",
+                        imp.name,
+                        in_unit(at)
+                    ),
+                ));
+                continue;
+            }
             first.insert(&imp.path, (&imp.name, unit));
+            named.insert(&imp.name, (&imp.path, unit));
             continue;
         };
         if name == imp.name {
             continue;
         }
-        let (Some(u), Some(o), Some(alias)) = (units.get(unit), out.get_mut(unit), imp.alias)
-        else {
-            continue;
-        };
-        let elsewhere = units
-            .get(at)
-            .map_or_else(String::new, |f| format!(" in `{}`", f.file.name()));
+        let elsewhere = in_unit(at);
         let mut d = Diagnostic::error(
             "E0159",
             alias,

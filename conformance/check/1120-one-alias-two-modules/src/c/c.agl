@@ -1,0 +1,9 @@
+module app.c
+
+// Two modules under one alias again, and `it` names the first, not `b`'s.
+import app.right.item as it
+import app.up.item
+
+fn c() -> Int {
+  it.g() + item.h()
+}

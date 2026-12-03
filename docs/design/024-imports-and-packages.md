@@ -1,6 +1,6 @@
 # 024: Imports and packages: one-token qualifiers, handles, aliases
 
-**Implements:** DOC-SPEC (rev 286) 1 (reserved word `as`), 2 (`ImportDecl = "import" ModPath
+**Implements:** DOC-SPEC (rev 288) 1 (reserved word `as`), 2 (`ImportDecl = "import" ModPath
 [ "as" lower ]`), 3 (imports, where an import comes from, handles, aliases), 14 (labels of E0030,
 E0153, E0155, E0157–E0159, E0198). Issue #56. **Status:** built
 
@@ -10,7 +10,7 @@ E0153, E0155, E0157–E0159, E0198). Issue #56. **Status:** built
 | --- | --- |
 | `as` is a reserved word; `import p as q` parses; `agl fmt` keeps the alias and sorts by path only | `agl lock`, `agl.lock`, E0920–E0922 and `agl query package`: they need dependency fetching, and the lock format is not specified (#62) |
 | E0155: a dotted qualifier at a use, in expressions (checker, with a fix) and in type, bound, constructor-pattern, `is`-pattern and `deprecated use` paths (parser) | Loading a dependency's own modules, so "a dependency's dependencies are not visible" holds only because none are loaded (N-11 stands) |
-| E0157: a handle that is `std`, the package's own name, a repeat, or not a lower-case module name. Not fatal | Whether one alias name may mean two modules in two files (ruling #63) |
+| E0157: a handle that is `std`, the package's own name, a repeat, or not a lower-case module name. Not fatal | |
 | E0198 for an unknown first segment lists the declared handles | |
 | E0153 reworded to point at an alias, and for one module imported twice; E0158; E0159 | |
 | Every fix that writes `m.` or adds an import uses the file's qualifier for the module, which may be an alias | |
@@ -54,7 +54,10 @@ E0153, E0155, E0157–E0159, E0198). Issue #56. **Status:** built
   - *E0159* (`report_second_aliases`) after E0158: the surviving aliases, grouped by module path.
     The first by (unit path, offset) is the module's alias; every other distinct alias gets E0159,
     with a safe fix that writes the first alias in its place and renames its uses, and no fix when
-    that name is already a token of the file.
+    that name is already a token of the file. An alias whose module has none yet but whose name
+    already names another module gets E0159 with no fix, naming the first (#63). An import gets
+    one form at most, the second-alias form first, and a reported alias claims neither its module
+    nor its name.
 - *Manifest* (`manifest.rs`). `read` returns `(Option<Manifest>, Vec<Diagnostic>)`. Keys are
   `toml::Spanned<String>`, so E0157 points at the key. Before parsing, a line scan of the
   `[dependencies]` table finds a repeated handle (bare or quoted key, `[dependencies.k]` table;
@@ -76,7 +79,7 @@ E0153, E0155, E0157–E0159, E0198). Issue #56. **Status:** built
 | E0153 | Second import of one path, or binding a taken qualifier | Binds nothing (unchanged) |
 | E0157 | Bad or repeated handle in agl.toml | Handle dropped; names pass runs |
 | E0158 | Alias where the plain import would not clash | Alias still binds, so uses resolve |
-| E0159 | Second alias of one module in the package | Alias still binds |
+| E0159 | Second alias of one module, or an alias already naming another module, in the package | Alias still binds |
 | E0198 | Unknown root, listing handles | Binds, target `Unknown` (unchanged) |
 
 ## Spec gaps
@@ -89,8 +92,8 @@ E0153, E0155, E0157–E0159, E0198). Issue #56. **Status:** built
 - **PK-2** E0158's "safe fix removes it" also renames the uses; no fix when the plain name is
   already used in the file (`check/1115`, file `d`).
 - **PK-3** E0159's "existing" alias is the first by (unit path, offset) (`check/1116`). One module
-  twice in one file is E0153, not E0159 (`check/1117`). Whether one alias name may mean two
-  modules in two files is ruling #63; not reported for now.
+  twice in one file is E0153, not E0159 (`check/1117`). One alias for two modules is E0159 with
+  no fix, ruled by the user (#63, DOC-SPEC rev 288; `check/1120`, `check/0040`).
 - **PK-4** E0155's reach: expressions (checker, fix when the file imports the module), and every
   path with a qualifier slot (parser, review fix): types, bounds, `impl` headers, type arguments,
   constructor and `is` patterns, `deprecated use` (`check/1112`, `parse/1080`–`1084`).
@@ -115,6 +118,7 @@ E0153, E0155, E0157–E0159, E0198). Issue #56. **Status:** built
 | `check/1113-handles`, `1114-unknown-root-no-handles` | rejects | E0157 (std, own name, shape, reserved word, repeats); E0198 listing, and "none" |
 | `check/1115-alias-without-clash` | rejects | E0158: no clash, repeats last segment, all-aliased group, no-fix |
 | `check/1116-second-alias` | rejects | E0159 with and without fix |
+| `check/0040-one-alias-one-module`, `check/1120-one-alias-two-modules` | accepts / rejects | one alias, one module across files (#63) |
 | `check/1117-alias-clashes` | rejects | alias = item (E0160), alias = bound name (E0153), one path twice (E0153) |
 | `check/1118`, `1119` | rejects | N-25 and N-29 fixes through an alias |
 | `check/1004`, `1005`, `1010` | rejects | E0153 and E0198 messages |

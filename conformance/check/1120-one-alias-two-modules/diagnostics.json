@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0159",
+    "docs": "agl explain E0159",
+    "fixes": [],
+    "message": "`it` already names `app.left.item` in `src/a/a.agl`; an alias names at most one module across a package",
+    "related": [],
+    "rule": "second-alias",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 5
+      },
+      "file": "src/b/b.agl",
+      "start": {
+        "col": 23,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0159",
+    "docs": "agl explain E0159",
+    "fixes": [],
+    "message": "`it` already names `app.left.item` in `src/a/a.agl`; an alias names at most one module across a package",
+    "related": [],
+    "rule": "second-alias",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 4
+      },
+      "file": "src/c/c.agl",
+      "start": {
+        "col": 26,
+        "line": 4
+      }
+    }
+  }
+]

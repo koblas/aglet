@@ -225,8 +225,8 @@ Fix: join the delimiter onto the last content line (safe).";
         "alias on an import that does not clash",
         "An alias is legal only where the plain import would clash: where another import of the same file ends in the same segment. Otherwise the module is written by its last segment everywhere.\n\nExample: `import std.string as s` with no other import ending in `string`.\n\nFix: remove the alias and write `string.` at each use (safe).";
     "E0159", "second-alias", false,
-        "module imported under two aliases",
-        "A module has at most one alias across a package, so a qualifier read in one file means the same module in every file.\n\nExample: `import ledger.client as ledger_client` in one file and `import ledger.client as lc` in another.\n\nFix: use the existing alias, `ledger_client` (safe when the name is free in the file).";
+        "one module under two aliases or one alias for two modules",
+        "Across a package, a module has at most one alias and an alias names at most one module, so an alias reads the same in every file that uses it. A plain qualifier, the module's last segment, is settled per file.\n\nExample: `import ledger.client as ledger_client` in one file and `import ledger.client as lc` in another; or `import left.item as it` in one file and `import right.item as it` in another.\n\nFix: for a second alias, use the existing one, `ledger_client` (safe when the name is free in the file). For an alias that already names another module, choose another alias (no automatic fix).";
     "E0160", "shadowing", false,
         "binding reuses a visible name",
         "There is no shadowing. A binding must not reuse a name visible at that point: a local, a parameter, a module item or an imported module. This covers `let`, `var`, pattern bindings and closure parameters.\n\nExample: `let x = 1` and later, inside a block, `let x = 2`.\n\nFix: give the new binding its own name, or assign with `var` if the value was meant to change.";
