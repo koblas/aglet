@@ -1,0 +1,54 @@
+module app
+
+interface Into<U> {
+  fn into(self) -> U
+
+  fn label(self) -> String
+}
+
+type Coin = { cents: Int }
+
+type Tag = { text: String }
+
+type Bill = { cents: Int }
+
+impl Into<Int> for Coin {
+  fn into(self) -> Int {
+    self.cents
+  }
+
+  fn label(self) -> String { "coin" }
+}
+
+impl Into<String> for Tag {
+  fn into(self) -> String {
+    self.text
+  }
+
+  fn label(self) -> String { "tag" }
+}
+
+impl Into<Int> for Bill {
+  fn into(self) -> Int {
+    self.cents
+  }
+
+  fn label(self) -> String { "bill" }
+}
+
+// `label` does not depend on the arguments, so it is the same for every
+// member (decision GN-28).
+fn labelled(r: Result<Int, Coin | Tag>) -> String {
+  match r {
+    Ok(_) => "",
+    Err(e) => e.label(),
+  }
+}
+
+// Members with the same arguments give them: `into` is an `Int`.
+fn counted(r: Result<Int, Coin | Bill>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(e) => e.into(),
+  }
+}

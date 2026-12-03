@@ -508,6 +508,8 @@ impl Walk<'_, '_> {
                                 self.member(q, t, Want::Type);
                             }
                         }
+                        // `T: Self` is the checker's E0199 (decision GN-29).
+                        None if self.ast.text(t) == "Self" => {}
                         None if !self.type_known(self.ast.text(t)) => {
                             self.unknown_upper(t, Want::Type);
                         }

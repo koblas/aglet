@@ -1,0 +1,45 @@
+module app.forced
+
+interface Into<U> {
+  fn into(self) -> U
+}
+
+interface Other {
+  fn into(self) -> Int
+}
+
+type Coin = { cents: Int }
+
+type Tag = { text: String }
+
+impl Into<Int> for Coin {
+  fn into(self) -> Int {
+    self.cents
+  }
+}
+
+impl Into<String> for Tag {
+  fn into(self) -> String {
+    self.text
+  }
+}
+
+impl Other for Coin {
+  fn into(self) -> Int { 0 }
+}
+
+impl Other for Tag {
+  fn into(self) -> Int { 0 }
+}
+
+// Where E0220 forces the interface path, the signature still differs
+// (decision GN-28).
+fn forced(r: Result<Int, Coin | Tag>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(e) => {
+      let _ = Into.into(e)
+      0
+    },
+  }
+}

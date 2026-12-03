@@ -158,16 +158,21 @@ pub(crate) fn type_params(p: &mut Parser<'_>) -> Completed {
     m.complete(p, SyntaxKind::TypeParams)
 }
 
-/// `Bound = TypePath [ TypeArgs ]`, with `TypePath` here `[ lower "." ]
-/// Upper`: an interface, qualified by its module when it is another
-/// module's (decision N-30), and the interface's type arguments.
+/// `Bound = TypePath [ TypeArgs ]`, with `TypePath = [ lower "." ] Upper
+/// | "Self"`: an interface, qualified by its module when it is another
+/// module's (decision N-30), and the interface's type arguments. `Self`
+/// parses; the checker rejects it as a type (decision GN-29).
 fn bound(p: &mut Parser<'_>) {
     let m = p.start();
     if p.at(TokenKind::Lower) && p.nth(1) == TokenKind::Punct(Punct::Dot) {
         p.bump();
         p.bump();
+        p.expect(TokenKind::Upper, "an interface");
+    } else if p.at_kw(Keyword::SelfType) {
+        p.bump();
+    } else {
+        p.expect(TokenKind::Upper, "an interface");
     }
-    p.expect(TokenKind::Upper, "an interface");
     if p.at_p(Punct::Lt) {
         type_args(p);
     }
