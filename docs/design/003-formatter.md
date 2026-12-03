@@ -177,7 +177,7 @@ After the drop decisions, every comparison `<` whose left operand would end, in 
 
 ## Conformance plan
 
-**Layout.** Cases live in `conformance/fmt/NNN-name/`, following DOC-SPEC 15, each with `input.agl` and `expected.agl`. A `0xx` case is already canonical: `expected == input`, with no E0010. A `1xx` case is not, and also has a `diagnostics.json` holding the single E0010.
+**Layout.** Cases live in `conformance/fmt/XNNN-name/`, following DOC-SPEC 15, each with `input.agl` and `expected.agl`. A `0NNN` case is already canonical: `expected == input`, with no E0010. A `1NNN` case is not, and also has a `diagnostics.json` holding the single E0010.
 
 **What the harness checks on each case.**
 - `format(input) == expected`.
@@ -235,22 +235,22 @@ Unit tests: measure at element ends of 99, 100 and 101 columns; the stress tests
 
 | ID | Finding | Fix | Case |
 | --- | --- | --- | --- |
-| S1 BLOCKER | `lt_after_name` missed shapes: `(-a) <`, `(!a) <`, `(x + a) <`, `x + (a) <`, `-(a) <`, `a < B, (C > (d, e))` gave Internal | General guard: every comparison `<` whose left operand would end in a name or field is run through the recogniser; one dropped paren is restored per generic reading, to a fixpoint | `fmt/017`, `fmt/115`, unit `kept_before_a_generic_reading` |
-| S2 BLOCKER | Every literal receiver kept its parens (INV-8) | None is needed: `1.f`, `1.5.floor()` and `800ms.times(2)` re-parse the same | `fmt/115` |
-| S3 BLOCKER | Exponent leading zeros and `\u{…}` escapes had two spellings | `1.5e3`, `\u{41}`, `\u{FF}`; the self-check compares the exponent as a number and text by its cooked value. `0x00FF`, `1.50` and escape versus character left for the user (F-8) | `fmt/116`, unit tests in `fmt::normalize` |
-| S4 MAJOR | Long unions and field chains stayed over 100 columns | Union: a break before each `\|`, +2. Chains: every `.name` is a segment for the fit rule; the lambda rule is unchanged. Ranges never break (F-12) | `fmt/128` |
-| S5 MAJOR | Trailing comments drifted past `\|`, `=`, `=>`, `else` | A trailing comment moves only past `,` or `;`; otherwise `CommentBreak` (newline, +2) | `fmt/127` |
-| S6 MAJOR | No rejecting cases for F-20, F-21 | Added | `fmt/131`, `fmt/132` |
-| S7 MINOR | A paren holding a comment was laid out as generic tokens | Broken: content +2, `)` on its own line | `fmt/130` |
-| S8 MINOR | F-10 header comments, scalar width, merged comment blocks, atom body after clauses not recorded | Recorded in F-3, F-10, F-11, F-12 | `fmt/019`, `fmt/104`, `fmt/016`, `fmt/105` |
-| S9 MINOR | `(r.f)(x)` became the method call `r.f(x)` | Kept (F-9) | `fmt/017` |
-| R1 MAJOR | A lambda chain or a match inside an interpolation broke the line (Internal) | Interpolation depth in the builder: hard lines print as `Line`, chain breaks as nothing, no trailing-lambda reset | `fmt/018` |
+| S1 BLOCKER | `lt_after_name` missed shapes: `(-a) <`, `(!a) <`, `(x + a) <`, `x + (a) <`, `-(a) <`, `a < B, (C > (d, e))` gave Internal | General guard: every comparison `<` whose left operand would end in a name or field is run through the recogniser; one dropped paren is restored per generic reading, to a fixpoint | `fmt/0017`, `fmt/1015`, unit `kept_before_a_generic_reading` |
+| S2 BLOCKER | Every literal receiver kept its parens (INV-8) | None is needed: `1.f`, `1.5.floor()` and `800ms.times(2)` re-parse the same | `fmt/1015` |
+| S3 BLOCKER | Exponent leading zeros and `\u{…}` escapes had two spellings | `1.5e3`, `\u{41}`, `\u{FF}`; the self-check compares the exponent as a number and text by its cooked value. `0x00FF`, `1.50` and escape versus character left for the user (F-8) | `fmt/1016`, unit tests in `fmt::normalize` |
+| S4 MAJOR | Long unions and field chains stayed over 100 columns | Union: a break before each `\|`, +2. Chains: every `.name` is a segment for the fit rule; the lambda rule is unchanged. Ranges never break (F-12) | `fmt/1028` |
+| S5 MAJOR | Trailing comments drifted past `\|`, `=`, `=>`, `else` | A trailing comment moves only past `,` or `;`; otherwise `CommentBreak` (newline, +2) | `fmt/1027` |
+| S6 MAJOR | No rejecting cases for F-20, F-21 | Added | `fmt/1031`, `fmt/1032` |
+| S7 MINOR | A paren holding a comment was laid out as generic tokens | Broken: content +2, `)` on its own line | `fmt/1030` |
+| S8 MINOR | F-10 header comments, scalar width, merged comment blocks, atom body after clauses not recorded | Recorded in F-3, F-10, F-11, F-12 | `fmt/0019`, `fmt/1004`, `fmt/0016`, `fmt/1005` |
+| S9 MINOR | `(r.f)(x)` became the method call `r.f(x)` | Kept (F-9) | `fmt/0017` |
+| R1 MAJOR | A lambda chain or a match inside an interpolation broke the line (Internal) | Interpolation depth in the builder: hard lines print as `Line`, chain breaks as nothing, no trailing-lambda reset | `fmt/0018` |
 | R2 MAJOR | `normalize.rs` untested | Unit tests: four kinds of mutated output rejected, each normalisation accepted | unit |
 | R3 MAJOR | CLI untested | `crates/agl/tests/cli.rs`: rewrite, canonical, syntax error, check E0010 and clean, no files | `cli.rs` |
 | R4 MINOR | Trailing-lambda test quadratic | Scans forward from the frames' positions, stopping at the first node | unit `many_lambda_arguments_format_in_linear_size` |
 | R5 MINOR | No mutation sweep | Five fixed mutations of every sweep source | `fmt_sweep::sweep_mutants` |
 | R6 MINOR | Stress test slow | 20,000 terms | unit |
-| R7 MINOR | A long atom body broke a header that fits | The `FnDecl` header group is measured through `{` | `fmt/129` |
+| R7 MINOR | A long atom body broke a header that fits | The `FnDecl` header group is measured through `{` | `fmt/1029` |
 | R8 MINOR | `agl fmt` named the unbuilt `agl fix`; `check_file`'s unreachable `Syntax`; non-atomic write | Sentence dropped; `check_file` returns `Result<_, String>`; temp file and rename | `cli.rs` |
 | R9 MINOR | `Frame.a/b/c` | `header`, `arrow`, `clauses`, `pipe` | — |
 | R10 MINOR | Trivia filter duplicated | `normalize.rs` uses `significant` | — |
@@ -258,10 +258,10 @@ Unit tests: measure at element ends of 99, 100 and 101 columns; the stress tests
 
 ### Rulings round (F-1, F-22; base c0f3387, head 2e8ba90)
 
-- spec-reviewer (review, 2e8ba90): fix-then-ship. BLOCKER (statement `if` in dropped parens not idempotent) fixed, `fmt/137`. MAJOR blank lines between comments in a comment-only block, before imports and at end of file fixed, `fmt/137`, `fmt/020`. MAJOR coverage: `fmt/020` (accepting), `fmt/138` (blank between imports; broken value `if` collapses), `fmt::tests::statement_roots_keep_one_blank_line`. MINORs fixed: F-22 exceptions, F-1 scope (arms, fields, elements), stale "for the user" notes, F-14 lists 006, design F-22 row, INV-8 wording, open-items rows.
+- spec-reviewer (review, 2e8ba90): fix-then-ship. BLOCKER (statement `if` in dropped parens not idempotent) fixed, `fmt/1037`. MAJOR blank lines between comments in a comment-only block, before imports and at end of file fixed, `fmt/1037`, `fmt/0020`. MAJOR coverage: `fmt/0020` (accepting), `fmt/1038` (blank between imports; broken value `if` collapses), `fmt::tests::statement_roots_keep_one_blank_line`. MINORs fixed: F-22 exceptions, F-1 scope (arms, fields, elements), stale "for the user" notes, F-14 lists 006, design F-22 row, INV-8 wording, open-items rows.
 - rust-reviewer (review, 2e8ba90): fix-then-ship. MAJOR 1 = the BLOCKER above (`logical_parent` skips dropped parens). MAJOR 2 = the comment blank lines above. MINOR `blanks` invariant documented on the field. MINOR coverage as above.
 
 ### Rulings round 2 (F-6, F-1 arms and lists, F-22 `?`, F-23; base 2e8ba90, head 559734d)
 
-- spec-reviewer (review, 559734d): fix-then-ship. Round 1 closed. MAJOR spec text writes field-carrying sums flat (§4, §11, §13): recorded in F-6 and open-items as a DOC-SPEC 16 item. MAJOR accepting coverage for blank arms and broken lists and records: `fmt/021`. MINORs fixed: F-1 says variant lines drop blanks and cites the stmts unit test; F-3, F-14 and the case map name F-23 and spec 005.
+- spec-reviewer (review, 559734d): fix-then-ship. Round 1 closed. MAJOR spec text writes field-carrying sums flat (§4, §11, §13): recorded in F-6 and open-items as a DOC-SPEC 16 item. MAJOR accepting coverage for blank arms and broken lists and records: `fmt/0021`. MINORs fixed: F-1 says variant lines drop blanks and cites the stmts unit test; F-3, F-14 and the case map name F-23 and spec 005.
 - rust-reviewer (review, 559734d): fix-then-ship. MAJOR quadratic `sum_has_fields` per variant: computed once per sum on the frame (20,000 variants: 29.2s to 0.16s, debug); `chains_format_in_linear_size` gains a sum with fields. MINOR variant blank lines: recorded in F-1.

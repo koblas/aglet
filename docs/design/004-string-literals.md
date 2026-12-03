@@ -186,39 +186,39 @@ Existing cases are renamed in place. Those that tested durations now test E0003.
 
 | Case | Accepts / rejects | Pins |
 | --- | --- | --- |
-| `lex/006-string-forms` | accepts | All four forms; braces plain in `"…"`; plain `"${HOME}"`; `let f = 1` and `f(x)` |
-| `lex/007-number-then-method` | accepts | `5.abs()`, ranges |
-| `lex/008-text-escapes` | accepts | Escapes in each form |
-| `lex/009-placeholders` | accepts | `f"{a.b(c)}"`, `\{` in `f`, `{-x}`, `{a + b}` |
-| `lex/016-block-strings` | accepts | Dedent, blank and wide-blank lines, `"`, `\"""`, `""""""`-style empty block, `f` block with `\"""`, code after the closing delimiter |
-| `lex/107`, `108`, `144` | rejects E0005 | Plain, placeholder open, `f`; at end of input |
-| `lex/109`, `lex/151` | rejects E0004 | One-line, block and `f` block |
-| `lex/110` | rejects E0004 | Bare `}` in `f`; accepted in plain |
-| `lex/115`, `116`, `133`, `142` | rejects E0003 | `800ms` fix, `5m`, `1.5ms` no fix, `0xFFz`, `05min` alone |
-| `lex/138` | rejects E0007 | String, braces, `if` with braces, `{}`, `//` |
-| `lex/145` | rejects E0006 | Safe fix removes `f`; `f"a\q"` gives E0004 + E0006 |
-| `lex/146` | rejects E0008 | Review fix |
-| `lex/147` | rejects E0016 | Text after the opening, before the closing |
-| `lex/148` | rejects E0015 | |
-| `lex/149` | rejects E0042 | Backticks, `\(`, `${` in `f` |
-| `lex/150` | rejects E0007 | Line break in an `f` block placeholder |
-| `lex/152` | rejects E0014 | `r"\d+"`, `b"x"`, `F"x"` |
-| `lex/153` | rejects E0001 then E0008 | A tab indenting block content |
+| `lex/0006-string-forms` | accepts | All four forms; braces plain in `"…"`; plain `"${HOME}"`; `let f = 1` and `f(x)` |
+| `lex/0007-number-then-method` | accepts | `5.abs()`, ranges |
+| `lex/0008-text-escapes` | accepts | Escapes in each form |
+| `lex/0009-placeholders` | accepts | `f"{a.b(c)}"`, `\{` in `f`, `{-x}`, `{a + b}` |
+| `lex/0016-block-strings` | accepts | Dedent, blank and wide-blank lines, `"`, `\"""`, `""""""`-style empty block, `f` block with `\"""`, code after the closing delimiter |
+| `lex/1007`, `108`, `144` | rejects E0005 | Plain, placeholder open, `f`; at end of input |
+| `lex/1009`, `lex/1051` | rejects E0004 | One-line, block and `f` block |
+| `lex/1010` | rejects E0004 | Bare `}` in `f`; accepted in plain |
+| `lex/1015`, `116`, `133`, `142` | rejects E0003 | `800ms` fix, `5m`, `1.5ms` no fix, `0xFFz`, `05min` alone |
+| `lex/1038` | rejects E0007 | String, braces, `if` with braces, `{}`, `//` |
+| `lex/1045` | rejects E0006 | Safe fix removes `f`; `f"a\q"` gives E0004 + E0006 |
+| `lex/1046` | rejects E0008 | Review fix |
+| `lex/1047` | rejects E0016 | Text after the opening, before the closing |
+| `lex/1048` | rejects E0015 | |
+| `lex/1049` | rejects E0042 | Backticks, `\(`, `${` in `f` |
+| `lex/1050` | rejects E0007 | Line break in an `f` block placeholder |
+| `lex/1052` | rejects E0014 | `r"\d+"`, `b"x"`, `F"x"` |
+| `lex/1053` | rejects E0001 then E0008 | A tab indenting block content |
 | existing E0005–E0008 and E0042 cases | rejects | Now E0019, E0018, E0017, E0049 |
 
 **Parser and formatter cases.**
 
 | Case | Accepts / rejects | Pins |
 | --- | --- | --- |
-| `parse/148-interpolation-in-fixed-text` | rejects E0050 | `f` with a placeholder in `matching`, test, bench, foreign and pattern positions |
-| `parse/037-interpolated-assert-message` | accepts | `assert x > 0, f"x is {x}"` |
-| `parse/149`, `parse/160-placeholder-parse-error` | rejects E0007 | `f"{a b}"`, `f"{a +}"` |
-| `parse/161-string-idioms` | rejects E0038, E0042 | `"a" + b`, `format!("{}", x)`, `"%d" % n`, `f "x"` (E0050) |
-| `parse/038-block-strings` | accepts | `g("""…""", y)`, `""".lines()`, a block as a test name |
-| `parse/162-unclosed-block-in-fn` | rejects E0015 only | No E0051 |
-| `fmt/022-block-strings` | accepts | Indent + 4, nested and in a call; `f` kept; trailing spaces kept |
-| `fmt/142-block-shift` | rejects E0010 | Block at the wrong indent |
-| `parse/163-f-prefix-in-plain-position`, `parse/164-f-without-placeholder` | rejects E0006 | E0006 alone in a plain position; the harness applies the safe fix |
+| `parse/1048-interpolation-in-fixed-text` | rejects E0050 | `f` with a placeholder in `matching`, test, bench, foreign and pattern positions |
+| `parse/0037-interpolated-assert-message` | accepts | `assert x > 0, f"x is {x}"` |
+| `parse/1049`, `parse/1060-placeholder-parse-error` | rejects E0007 | `f"{a b}"`, `f"{a +}"` |
+| `parse/1061-string-idioms` | rejects E0038, E0042 | `"a" + b`, `format!("{}", x)`, `"%d" % n`, `f "x"` (E0050) |
+| `parse/0038-block-strings` | accepts | `g("""…""", y)`, `""".lines()`, a block as a test name |
+| `parse/1062-unclosed-block-in-fn` | rejects E0015 only | No E0051 |
+| `fmt/0022-block-strings` | accepts | Indent + 4, nested and in a call; `f` kept; trailing spaces kept |
+| `fmt/1042-block-shift` | rejects E0010 | Block at the wrong indent |
+| `parse/1063-f-prefix-in-plain-position`, `parse/1064-f-without-placeholder` | rejects E0006 | E0006 alone in a plain position; the harness applies the safe fix |
 
 **Corpus.** Every literal for which the pre-change `agl lex` (saved as `$TMPDIR/agl-old`) emits `InterpOpen` gets an `f`, across `examples`, `parse`, `fmt` and `docs`. This happens in the slice's own commit. `spec-examples` is re-extracted from rev 208 instead.
 
@@ -229,8 +229,8 @@ Existing cases are renamed in place. Those that tested durations now test E0003.
   - a backtick string over several lines is one E0042;
   - the E0008 span stays on a char boundary;
   - E0005 gives no fix after a lone `\`;
-  - `parse/042` holds the accepting boundaries of E0038 and E0042;
-  - `parse/164` and `parse/169` apply the E0006 and E0004 safe fixes.
+  - `parse/0042` holds the accepting boundaries of E0038 and E0042;
+  - `parse/1064` and `parse/1069` apply the E0006 and E0004 safe fixes.
 - rust-reviewer (review, ce42fb9): fix-then-ship. No panic or hang across 4,700 fuzzed inputs. 4 MAJORs fixed:
   - block content is lexed with `limit` set to the closing delimiter, so tokens cannot overlap;
   - the placeholder search is bounded to the line, or to 8 lines in a block, which keeps lexing linear;
@@ -248,4 +248,4 @@ The user ruled on F-24: a block's closing `"""` follows the last character of it
   - A `"` right before the closing delimiter is written `\"`.
 - **Formatter.** Content is placed at the opening line's indent + 4. The closing delimiter stays on the last content line.
 - **Records.** L-21, L-22, L-29 and F-24 are updated. Spec example `001` parses again under rev 210.
-- rust-reviewer (F-24, d058e66): fix-then-ship. About 5,000 fuzzed inputs (lexer, and fmt run twice) found no panic, hang or token overlap. 1 MAJOR fixed: the join fix is not offered when the last line ends in `"` or a lone `\`, because joining would change what closes the block. A test applies the fix and re-checks the result, pinned in `lex/146`. MINORs: two stale doc comments fixed. On CRLF input the join leaves the CR to E0001's own fix, which `agl fix` applies alongside it; left as is.
+- rust-reviewer (F-24, d058e66): fix-then-ship. About 5,000 fuzzed inputs (lexer, and fmt run twice) found no panic, hang or token overlap. 1 MAJOR fixed: the join fix is not offered when the last line ends in `"` or a lone `\`, because joining would change what closes the block. A test applies the fix and re-checks the result, pinned in `lex/1046`. MINORs: two stale doc comments fixed. On CRLF input the join leaves the CR to E0001's own fix, which `agl fix` applies alongside it; left as is.

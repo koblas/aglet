@@ -170,31 +170,31 @@ by a rejecting case:
 
 | Case | Accepts / rejects | Pins |
 | --- | --- | --- |
-| `check/011-upper-names-resolve` | accepts | Module and prelude types, variants, interfaces, record and newtype constructors; type parameters of `fn`, `type`, `impl`, `interface`; bounds; `Int.parse`, `Ord.cmp`; `type Ping = \| Ping` (N-21) |
-| `check/012-pub-members` | accepts | Package `pub` fn, const, type, interface, variant, foreign fn; std members (`json.Number`, `time.ms`, `task.Receiver`, `task.Closed`, `fs.NotFound`, `c.Size`); open std (`list.x`); dependency members; opaque `m.T` as a type and `m.T.f` (N-22); one name in two modules |
-| `check/013-private-within-module` | accepts | Private items and opaque constructors used across the files of their own module |
-| `check/014-deprecated-clause` | accepts | Valid clauses: same module, `m.f`, `T.f` sibling, std, dependency and prelude-type replacements; generic signatures alpha-equal, union order, tuple and function types; the inline test is exempt |
-| `check/015-deprecated-interface-method` | accepts | A deprecated method of `impl I for T` does not make `T`'s own method of that name deprecated |
-| `check/132-unknown-upper-name` | rejects | E0199 in a type, expression, pattern and bound; a type parameter outside its item; once per name |
-| `check/133-variant-not-qualified` | rejects | N-25: safe fix over every use; a bound is qualified like a type (N-30); no fix when the import exports only the other namespace, or when the module is not imported |
-| `check/134-unknown-member` | rejects | E0199 for `m.nope`, `m.Nope`, `json.Pair`, `time.nope`; no E0162 |
-| `check/135-private-member` | rejects | E0197 on a private fn, const, type, interface, foreign resource type, and a variant of a private type |
-| `check/136-opaque-constructor` | rejects | E0197 on `m.Money(…)`, a `m.Money(c)` pattern, an opaque sum's variant, `time.Duration(5)` and a `time.Instant(t)` pattern (N-22) |
-| `check/137-duplicate-item` | rejects | E0196: fn/fn across files, const/fn, type/interface, same file with `related`, a variant repeating a record constructor, an interface named like another type's variant (N-21), `foreign fn` against `fn`, a method declared in two `impl` blocks, a foreign resource type; no E0199 at uses of a dropped type or its variants |
-| `check/138-redefine-prelude` | rejects | E0196: `type Option`, variant `None`, `interface Show`, `type Trap`; the variants of `type Ordering = …` still resolve |
-| `check/139-deprecated-use` | rejects | E0170 with fix: same module, `m.f`, `m.T.f`, as a value, in its own body, in another function's test; a rename that also deletes the path's import |
-| `check/140-deprecated-use-no-fix` | rejects | E0170 without fix when the import it needs would bind a name the file already uses (a local) |
-| `check/141-deprecated-replacement-unknown` | rejects | E0171: `nope`, `m.nope`, `T.nope`, a constant; E0199 for a qualifier that is not an import; no E0170 at their uses |
-| `check/142-deprecated-replacement-signature` | rejects | E0171: name, label side, mode, type, result, count, bound; no E0171 when a signature names an unknown type (only its E0199) |
-| `check/143-deprecated-replacement-visibility` | rejects | E0171: `pub` with a private replacement; private in another module; a `pub` method of a private type, in another module and in this one |
-| `check/144-deprecated-replacement-deprecated` | rejects | E0171: replacement deprecated; a function naming itself; no E0170 at their uses |
-| `check/145-ctor-field-count` | rejects | N-18: safe E0161 fixes on `m.V(x)` and `json.Number(x)` (a dependency's, without fix, is in `check/119`) |
-| `check/146-deprecated-use-unchecked` | rejects | E0170 with a fix for std, dependency and prelude-type replacements (N-29) |
-| `check/147-deprecated-use-adds-import` | rejects | E0170's fix adds the missing import: a package module in sorted place, after a commented last import, `std.string` taking the line of a dropped commented import, a dependency in a file with no imports and a commented `module` line, a new import whose name the dropped one frees |
-| `parse/043-qualified-bound`, `parse/176-qualified-bound-malformed`, `fmt/147-qualified-bound` | accepts, rejects, formats | N-30's `Bound` production |
+| `check/0011-upper-names-resolve` | accepts | Module and prelude types, variants, interfaces, record and newtype constructors; type parameters of `fn`, `type`, `impl`, `interface`; bounds; `Int.parse`, `Ord.cmp`; `type Ping = \| Ping` (N-21) |
+| `check/0012-pub-members` | accepts | Package `pub` fn, const, type, interface, variant, foreign fn; std members (`json.Number`, `time.ms`, `task.Receiver`, `task.Closed`, `fs.NotFound`, `c.Size`); open std (`list.x`); dependency members; opaque `m.T` as a type and `m.T.f` (N-22); one name in two modules |
+| `check/0013-private-within-module` | accepts | Private items and opaque constructors used across the files of their own module |
+| `check/0014-deprecated-clause` | accepts | Valid clauses: same module, `m.f`, `T.f` sibling, std, dependency and prelude-type replacements; generic signatures alpha-equal, union order, tuple and function types; the inline test is exempt |
+| `check/0015-deprecated-interface-method` | accepts | A deprecated method of `impl I for T` does not make `T`'s own method of that name deprecated |
+| `check/1032-unknown-upper-name` | rejects | E0199 in a type, expression, pattern and bound; a type parameter outside its item; once per name |
+| `check/1033-variant-not-qualified` | rejects | N-25: safe fix over every use; a bound is qualified like a type (N-30); no fix when the import exports only the other namespace, or when the module is not imported |
+| `check/1034-unknown-member` | rejects | E0199 for `m.nope`, `m.Nope`, `json.Pair`, `time.nope`; no E0162 |
+| `check/1035-private-member` | rejects | E0197 on a private fn, const, type, interface, foreign resource type, and a variant of a private type |
+| `check/1036-opaque-constructor` | rejects | E0197 on `m.Money(…)`, a `m.Money(c)` pattern, an opaque sum's variant, `time.Duration(5)` and a `time.Instant(t)` pattern (N-22) |
+| `check/1037-duplicate-item` | rejects | E0196: fn/fn across files, const/fn, type/interface, same file with `related`, a variant repeating a record constructor, an interface named like another type's variant (N-21), `foreign fn` against `fn`, a method declared in two `impl` blocks, a foreign resource type; no E0199 at uses of a dropped type or its variants |
+| `check/1038-redefine-prelude` | rejects | E0196: `type Option`, variant `None`, `interface Show`, `type Trap`; the variants of `type Ordering = …` still resolve |
+| `check/1039-deprecated-use` | rejects | E0170 with fix: same module, `m.f`, `m.T.f`, as a value, in its own body, in another function's test; a rename that also deletes the path's import |
+| `check/1040-deprecated-use-no-fix` | rejects | E0170 without fix when the import it needs would bind a name the file already uses (a local) |
+| `check/1041-deprecated-replacement-unknown` | rejects | E0171: `nope`, `m.nope`, `T.nope`, a constant; E0199 for a qualifier that is not an import; no E0170 at their uses |
+| `check/1042-deprecated-replacement-signature` | rejects | E0171: name, label side, mode, type, result, count, bound; no E0171 when a signature names an unknown type (only its E0199) |
+| `check/1043-deprecated-replacement-visibility` | rejects | E0171: `pub` with a private replacement; private in another module; a `pub` method of a private type, in another module and in this one |
+| `check/1044-deprecated-replacement-deprecated` | rejects | E0171: replacement deprecated; a function naming itself; no E0170 at their uses |
+| `check/1045-ctor-field-count` | rejects | N-18: safe E0161 fixes on `m.V(x)` and `json.Number(x)` (a dependency's, without fix, is in `check/1019`) |
+| `check/1046-deprecated-use-unchecked` | rejects | E0170 with a fix for std, dependency and prelude-type replacements (N-29) |
+| `check/1047-deprecated-use-adds-import` | rejects | E0170's fix adds the missing import: a package module in sorted place, after a commented last import, `std.string` taking the line of a dropped commented import, a dependency in a file with no imports and a commented `module` line, a new import whose name the dropped one frees |
+| `parse/0043-qualified-bound`, `parse/1076-qualified-bound-malformed`, `fmt/1047-qualified-bound` | accepts, rejects, formats | N-30's `Bound` production |
 
-`check/119` is re-authored: `json.Pair` is not a `json.Value` variant, so its "unknown count"
-example moves to a dependency. `check/003` and `check/008` used `string.to_int` and
+`check/1019` is re-authored: `json.Pair` is not a `json.Value` variant, so its "unknown count"
+example moves to a dependency. `check/0003` and `check/0008` used `string.to_int` and
 `string.ParseError`, which DOC-SPEC 13 does not have; they now use `json.decode` and `json.Error`.
 
 ## Review
@@ -226,12 +226,12 @@ example moves to a dependency. `check/003` and `check/008` used `string.to_int` 
   the missing import.
 - Spec revs 215 and 221 took in these rulings and N-2, N-8, N-14, N-15, F-1, F-20, F-26:
   E0196–E0199 are no longer provisional; `import app.pricing.lookup` (a path naming an item) is
-  E0160, as rev 221's DOC-SPEC 7 words N-14 (`check/117`); spec example 010 now formats.
+  E0160, as rev 221's DOC-SPEC 7 words N-14 (`check/1017`); spec example 010 now formats.
 - rust-reviewer (review r2, e007bb3): fix-then-ship — 1 MAJOR fixed: an added import lands after
   a line's trailing comment, and a replaced import takes its whole line. MINORs fixed: one shared
   `fmt::import_key`, `apply_edits` makes an identical edit once (unit test), more 147 pins, a
   comment on `cannot_import`'s conservative check.
 - spec-reviewer (review r2, e007bb3): fix-then-ship — 1 MAJOR fixed: the import a fix drops no
   longer blocks the import it adds (147 `charge.agl`). MINORs fixed: the FieldExpr row, N-24's
-  cost, repeated imports recorded, `c.Int32`/`c.Int64` in parse/002, 011, 032 and fmt/013 now the
+  cost, repeated imports recorded, `c.Int32`/`c.Int64` in parse/0002, 011, 032 and fmt/0013 now the
   prelude's `Int32` and `Int`. Cycle argument confirmed.

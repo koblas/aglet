@@ -1,6 +1,6 @@
 //! Runs `conformance/lex/*` (spec section 15, "Conformance suite").
 //!
-//! A case directory is named `NNN-name`. A leading `0` makes it accepting: it
+//! A case directory is named `XNNN-name`. A leading `0` makes it accepting: it
 //! must produce no diagnostics. A leading `1` makes it rejecting: it must
 //! produce at least one, recorded in `diagnostics.json`. Every case holds
 //! `input.agl` and `tokens.json`, and every input must lex losslessly.
@@ -11,6 +11,9 @@
 
 // reason: a test harness; a failed read or write should stop the test.
 #![allow(clippy::panic, clippy::expect_used)]
+
+mod case_name;
+use case_name::case_class;
 
 use agl_syntax::{SourceFile, Token, lex, load_source, tokens_json};
 use serde_json::Value;
@@ -84,12 +87,12 @@ fn lex_suite() {
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let rejecting = match name.chars().next() {
+        let rejecting = match case_class(&name) {
             Some('0') => false,
             Some('1') => true,
             _ => {
                 failures.push(format!(
-                    "{name}: case names start with 0 (accept) or 1 (reject)"
+                    "{name}: case names are `0NNN-name` (accept) or `1NNN-name` (reject)"
                 ));
                 continue;
             }

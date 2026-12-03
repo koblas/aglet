@@ -8,17 +8,23 @@ error code has at least one accepting case and one rejecting case.
 
 ```text
 conformance/
-  lex/NNN-name/     input.agl, tokens.json
-  parse/NNN-name/   input.agl, then tree.json or diagnostics.json
-  check/NNN-name/   a package, diagnostics.json
-  fix/NNN-name/     a package, expected/ after agl fix
-  fmt/NNN-name/     input.agl, expected.agl
-  run/NNN-name/     a package, seed, expected stdout, exit status and trace.json
+  lex/XNNN-name/     input.agl, tokens.json
+  parse/XNNN-name/   input.agl, then tree.json or diagnostics.json
+  check/XNNN-name/   a package, diagnostics.json
+  fix/XNNN-name/     a package, expected/ after agl fix
+  fmt/XNNN-name/     input.agl, expected.agl
+  run/XNNN-name/     a package, seed, expected stdout, exit status and trace.json
 ```
 
 aglet has the `lex` and `parse` suites so far.
 
 ## Case kinds
+
+A case is named `XNNN-name`: four digits, then a dash and a short name. The
+first digit `X` is the case's kind, and the other three number it within that
+kind, so each kind has room for 1000 cases. DOC-SPEC 15 writes `NNN-name`;
+aglet widens it because three digits left room for only 99 rejecting cases
+(decision C-4).
 
 - A case whose number starts with `0` **accepts**: it must produce no
   diagnostics.

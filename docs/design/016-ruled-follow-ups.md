@@ -105,16 +105,16 @@ constructor patterns and the formatter ("A field pattern `total: total` becomes 
 
 | Case | Accepts / rejects | Pins |
 | --- | --- | --- |
-| `check/021-patterns` | Accepts | A `for (a, b) in pairs`, a lambda `fn((a, b))`, field patterns written `total` |
-| `check/160-refutable-let` | Rejects | `let Ok(p) = e` in a `Result` function, review fix to `let p = e?`; annotated, to `let p: T = e?`; a mismatched error type still offered (PM-11); in a closure that returns `Result`, and none in one that does not (PM-13); no fix in an `Option` function or for `Ok(Some(p))`; `let Some(p)` in a `Result` function keeps `guard let` |
-| `check/178-refutable-for-lambda` | Rejects | E0109 on `for Some(x) in xs`, `for (Some(a), b)` and `fn((Some(a), b))`; a shape error alone |
-| `check/022-members` | Accepts | `fn step` in `impl Step for Holder<Int>` without `pub` |
-| `check/179-pub-in-impl` | Rejects | E0232 with a safe fix on a method, an associated function and a member `I` lacks (MB-16); `pub` on an inherent method stays valid |
-| `check/028-take-self` | Accepts | `take self` on a `foreign resource type`, a `resource type`, `Task<Int>`, in an interface, and on a record holding a resource (MC-11) |
-| `check/180-take-not-resource` | Rejects | E0502 with a safe fix in an inherent impl and under an interface that reads; no fix under one that takes (MC-10); on `Int` and `(Int, Int)` (MC-12) |
-| `check/181-one-field-shorthand` | Rejects | `Wrap(value: value)` is E0010 alone (PM-12); `Wrap(value: v)` keeps E0200 |
-| `check/168-mut-self-receiver` | Rejects | Gains E0502 on `finish(take self)` of a plain record |
-| `fmt/148-field-pattern-shorthand` | Formats | `total: total` → `total`; `total: t` kept; a comment keeps the long form (PM-14); a constructor expression keeps its labels |
+| `check/0021-patterns` | Accepts | A `for (a, b) in pairs`, a lambda `fn((a, b))`, field patterns written `total` |
+| `check/1060-refutable-let` | Rejects | `let Ok(p) = e` in a `Result` function, review fix to `let p = e?`; annotated, to `let p: T = e?`; a mismatched error type still offered (PM-11); in a closure that returns `Result`, and none in one that does not (PM-13); no fix in an `Option` function or for `Ok(Some(p))`; `let Some(p)` in a `Result` function keeps `guard let` |
+| `check/1078-refutable-for-lambda` | Rejects | E0109 on `for Some(x) in xs`, `for (Some(a), b)` and `fn((Some(a), b))`; a shape error alone |
+| `check/0022-members` | Accepts | `fn step` in `impl Step for Holder<Int>` without `pub` |
+| `check/1079-pub-in-impl` | Rejects | E0232 with a safe fix on a method, an associated function and a member `I` lacks (MB-16); `pub` on an inherent method stays valid |
+| `check/0028-take-self` | Accepts | `take self` on a `foreign resource type`, a `resource type`, `Task<Int>`, in an interface, and on a record holding a resource (MC-11) |
+| `check/1080-take-not-resource` | Rejects | E0502 with a safe fix in an inherent impl and under an interface that reads; no fix under one that takes (MC-10); on `Int` and `(Int, Int)` (MC-12) |
+| `check/1081-one-field-shorthand` | Rejects | `Wrap(value: value)` is E0010 alone (PM-12); `Wrap(value: v)` keeps E0200 |
+| `check/1068-mut-self-receiver` | Rejects | Gains E0502 on `finish(take self)` of a plain record |
+| `fmt/1048-field-pattern-shorthand` | Formats | `total: total` → `total`; `total: t` kept; a comment keeps the long form (PM-14); a constructor expression keeps its labels |
 
 ## Review
 

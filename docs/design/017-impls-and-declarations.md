@@ -124,18 +124,18 @@ MB-16 and MC-10 are closed by this note (E0230). MB-4 stays: its root is now rep
 
 | Case | Accepts / rejects | Pins |
 | --- | --- | --- |
-| `check/029-impls` | Accepts | Conforming impls of package, generic and prelude interfaces (`Ord`, `Show`, `Add`); `Self` and the type's name; `I<Int>` with `T` substituted; positional parameter names differing from `I`'s; `Show` for `Slot<Int>` and `Slot<String>` (IM-9); `ensures` and `noalloc` on an impl function (IM-10); `impl` in the interface's module for a prelude type; in the type's module for a prelude interface; a blanket impl of the module's own interface; two interfaces for one type; `Holder<Int>`/`Holder<String>` for different interfaces; a type parameter named `T` beside a type `Tree` |
-| `check/030-pub-signatures` | Accepts | `pub fn` over `pub` and `pub opaque` types; a private `fn` over a private type; a `pub opaque` record with a private field type; `impl Show for Secret` |
-| `check/182-impl-conformance` | Rejects | E0230: missing (two names, one diagnostic; moved from `022-members`'s `impl Area for (Int, Int)`), receiver mode, `self` for `take self` (MC-10), `take self` on a non-resource stays E0502, parameter count, side of `;`, mode, type, label name, result, an own type parameter, an extra `fn`, an extra member with `pub` (E0232 and E0230, MB-16), a member named like a law, `impl Data for T`, a `requires` clause (IM-10), an `Io` parameter on `Add.add` (purity), a narrower `Result` (IM-11), a function-type target, a call to a mismatched member with no E0200 |
-| `check/183-misplaced-impl` | Rejects | E0231: `impl Show for Int`, `impl Show for List<Money>` in Money's module (IM-2), a blanket impl of a prelude interface; a misplaced impl's missing member still E0230; inherent `impl Int`, `impl List<Int>`, `impl money.Money`; `impl Data for String` is E0230 alone |
-| `check/184-duplicate-impl` | Rejects | E0231: the same interface twice for one type; blanket and specific; `Holder<T>` and `Holder<Int>`; `Conv<Int>` and `Conv<String>` for one type; the earlier impl unflagged; E0220's clash unchanged; `impl<T> Wrap<T> for Coin` (IM-12) |
-| `check/185-private-in-pub` | Rejects | E0197 per surface listed above, once per (item, name); a private interface in a `pub fn`'s bound |
-| `check/186-type-param-shadows` | Rejects | E0160 on `fn f<Money>`, `type Box<Int>`, `fn g<Ord>`, `impl<T> X<T> { fn h<T>() }`, `fn pair<T, T>`, `type Two<U, U>`; one diagnostic each, no cascade in the body |
-| `check/187-interface-not-a-type` | Rejects | E0199 for `impl Money for Coin`, `impl Int for Coin`, `x: Named`, `List<Show>`, `Option<Ord>`; no E0200 at the uses |
-| `check/022-members` | Accepts | Loses `impl Area for (Int, Int)` (now in 182) |
-| `check/013`, `022`, `027`, `167`, `170` | — | A `pub fn` over a private type made private; `135` and `165` keep the new E0197, which is MB-4's root |
-| `check/179-pub-in-impl` | Rejects | Gains E0230 for the extra members (MB-16) |
-| `check/180-take-not-resource` | Rejects | Unchanged: `take self` where `I` reads is E0502 alone |
+| `check/0029-impls` | Accepts | Conforming impls of package, generic and prelude interfaces (`Ord`, `Show`, `Add`); `Self` and the type's name; `I<Int>` with `T` substituted; positional parameter names differing from `I`'s; `Show` for `Slot<Int>` and `Slot<String>` (IM-9); `ensures` and `noalloc` on an impl function (IM-10); `impl` in the interface's module for a prelude type; in the type's module for a prelude interface; a blanket impl of the module's own interface; two interfaces for one type; `Holder<Int>`/`Holder<String>` for different interfaces; a type parameter named `T` beside a type `Tree` |
+| `check/0030-pub-signatures` | Accepts | `pub fn` over `pub` and `pub opaque` types; a private `fn` over a private type; a `pub opaque` record with a private field type; `impl Show for Secret` |
+| `check/1082-impl-conformance` | Rejects | E0230: missing (two names, one diagnostic; moved from `022-members`'s `impl Area for (Int, Int)`), receiver mode, `self` for `take self` (MC-10), `take self` on a non-resource stays E0502, parameter count, side of `;`, mode, type, label name, result, an own type parameter, an extra `fn`, an extra member with `pub` (E0232 and E0230, MB-16), a member named like a law, `impl Data for T`, a `requires` clause (IM-10), an `Io` parameter on `Add.add` (purity), a narrower `Result` (IM-11), a function-type target, a call to a mismatched member with no E0200 |
+| `check/1083-misplaced-impl` | Rejects | E0231: `impl Show for Int`, `impl Show for List<Money>` in Money's module (IM-2), a blanket impl of a prelude interface; a misplaced impl's missing member still E0230; inherent `impl Int`, `impl List<Int>`, `impl money.Money`; `impl Data for String` is E0230 alone |
+| `check/1084-duplicate-impl` | Rejects | E0231: the same interface twice for one type; blanket and specific; `Holder<T>` and `Holder<Int>`; `Conv<Int>` and `Conv<String>` for one type; the earlier impl unflagged; E0220's clash unchanged; `impl<T> Wrap<T> for Coin` (IM-12) |
+| `check/1085-private-in-pub` | Rejects | E0197 per surface listed above, once per (item, name); a private interface in a `pub fn`'s bound |
+| `check/1086-type-param-shadows` | Rejects | E0160 on `fn f<Money>`, `type Box<Int>`, `fn g<Ord>`, `impl<T> X<T> { fn h<T>() }`, `fn pair<T, T>`, `type Two<U, U>`; one diagnostic each, no cascade in the body |
+| `check/1087-interface-not-a-type` | Rejects | E0199 for `impl Money for Coin`, `impl Int for Coin`, `x: Named`, `List<Show>`, `Option<Ord>`; no E0200 at the uses |
+| `check/0022-members` | Accepts | Loses `impl Area for (Int, Int)` (now in 182) |
+| `check/0013`, `022`, `027`, `167`, `170` | — | A `pub fn` over a private type made private; `135` and `165` keep the new E0197, which is MB-4's root |
+| `check/1079-pub-in-impl` | Rejects | Gains E0230 for the extra members (MB-16) |
+| `check/1080-take-not-resource` | Rejects | Unchanged: `take self` where `I` reads is E0502 alone |
 
 ## Review
 

@@ -80,8 +80,8 @@
 | UN-15 | "`T` is a plain data type" in `find_cause<T>` | `T` must be `Data` as well as the receiver: E0250 at the type argument. A bare union argument is E0200 where written and nothing more |
 | UN-16 | `e.m()` on a union where a member reaches `m` through two interfaces | E0220, fixed by `I.m(e)`, which takes the union when every member implements `I` (else E0351) |
 
-Flips (rewritten to `Result<_, A | B>` on purpose): `check/008` `size(v: Int | String)`, `check/014`
-`seen: Missing | Late`, `check/022` `either(v: Pair | Wrapped)` (accepting), `check/121`
+Flips (rewritten to `Result<_, A | B>` on purpose): `check/0008` `size(v: Int | String)`, `check/0014`
+`seen: Missing | Late`, `check/0022` `either(v: Pair | Wrapped)` (accepting), `check/1021`
 `kind(v: Int | String)` (rejecting).
 
 Rows updated in place: UN-1 (a bare union target is E0200 alone), MB-2 (unions closed over their
@@ -91,11 +91,11 @@ members), MB-12 (`find_cause` typed), EX-4 (checked).
 
 | Case | Accepts / rejects | Pins |
 | --- | --- | --- |
-| `check/032-unions` | Accepts | `failure.retry_after()` on `Err(failure)` of `Result<Quote, A \| B>`; a union passed where `T: Retryable`; `main` with `Result<(), Cancelled>` and with a package error that implements `Show`; `find_cause<Inner>()` through a field, a payload, an `Option` field, a union member, and `e` itself |
-| `check/192-union-lacks-interface` | Rejects | E0351 for a member without the interface, for `merge(self, other: Self)`, for members through two interfaces (one); E0240 for a union where `T: Ord`; E0240 for a union passed where `T: Retryable` and one member lacks it; E0199 for a method no member gives |
-| `check/193-cause-cannot-occur` | Rejects | E0350 for a type not inside, one only inside a `List` field or a tuple, a generic record's argument that is not it; E0200 for no type argument; E0250 on a record holding a function |
-| `check/194-bare-union` | Rejects | E0196 for `A | A`; E0200 for a union parameter, result, field, `let` annotation, `List<A \| B>`, `Result`'s value argument, `impl I for A \| B` (nothing else) |
-| `check/195-main-show` | Rejects | E0240 for `main` returning `Result<(), Plain>` where `Plain` has no `Show`, and a union with one such member |
+| `check/0032-unions` | Accepts | `failure.retry_after()` on `Err(failure)` of `Result<Quote, A \| B>`; a union passed where `T: Retryable`; `main` with `Result<(), Cancelled>` and with a package error that implements `Show`; `find_cause<Inner>()` through a field, a payload, an `Option` field, a union member, and `e` itself |
+| `check/1092-union-lacks-interface` | Rejects | E0351 for a member without the interface, for `merge(self, other: Self)`, for members through two interfaces (one); E0240 for a union where `T: Ord`; E0240 for a union passed where `T: Retryable` and one member lacks it; E0199 for a method no member gives |
+| `check/1093-cause-cannot-occur` | Rejects | E0350 for a type not inside, one only inside a `List` field or a tuple, a generic record's argument that is not it; E0200 for no type argument; E0250 on a record holding a function |
+| `check/1094-bare-union` | Rejects | E0196 for `A | A`; E0200 for a union parameter, result, field, `let` annotation, `List<A \| B>`, `Result`'s value argument, `impl I for A \| B` (nothing else) |
+| `check/1095-main-show` | Rejects | E0240 for `main` returning `Result<(), Plain>` where `Plain` has no `Show`, and a union with one such member |
 
 ## Review
 
@@ -124,8 +124,8 @@ members), MB-12 (`find_cause` typed), EX-4 (checked).
 
 The user ruled UN-1, UN-3, UN-7 and UN-10 (decisions.md). Built here: a union member must be a
 type declared with `type` (E0200 at the member; the union lowers to `Unknown`, so nothing
-cascades), a refinement judged by its base. `check/008` and `check/121` moved off `Int | String`;
-`check/192` now uses declared members for its `Ord` and parameter cases. `spec-examples/013` and
+cascades), a refinement judged by its base. `check/0008` and `check/1021` moved off `Int | String`;
+`check/1092` now uses declared members for its `Ord` and parameter cases. `spec-examples/013` and
 `014` re-extracted.
 - spec-reviewer (review, 7b8da50): fix-then-ship, 3 MAJOR fixed in the next commit: `Self` inside a
   compared type in a law, the prelude `Add`/`Sub`/`Mul` laws (GN-18), and a union method is the

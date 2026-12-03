@@ -25,7 +25,7 @@ Two items on the row close with no code:
   from type identity: `Self` against the type's name, `m.T` against `T`, `List<Box>`,
   `fn(Box) -> Int`, a refinement against its base, swapped type parameters, a union inside
   `Result`, bound order. All agree. The item is closed. `Self` is pinned both ways; `m.T` against `T`
-  was already pinned in `check/014` (VA-7).
+  was already pinned in `check/0014` (VA-7).
 
 ## Design
 
@@ -95,11 +95,11 @@ A use that already has E0199 or E0197 from the walk gets nothing from the type p
 
 | Case | Accepts / rejects | Pins |
 | --- | --- | --- |
-| `check/025-values` | Accepts | `Pct.of(3)` as `Option<Pct>`; `let p: Pct = 3`; a record and a newtype as function values; `type Done = \| Done` and the prelude's `Cancelled` as values; `Pct.of`, `m.T.f` as path bases; `m.Pct.of(3)` on a `pub` refinement; `Opq.of` inside the module of a `pub opaque` refinement; a user's own `Code.of` winning; `Few.of([1])` left open (VA-9); `match` on a sum's variants |
-| `check/014-deprecated-clause` (edited) | Accepts | VA-7: `Self` against `Counter` |
-| `check/142-deprecated-replacement-signature` (edited) | Rejects | VA-7: `other: Self` against `other: Int` is E0171 |
-| `check/171-type-as-value` | Rejects | E0199 for a local sum, `m.State` (opaque), `m.Color` (not opaque, example `m.Red(…)`), the five prelude sums, `json.Value`, `m.Walk`, a package refinement, `Pct(3)` with its review fix, `let _: Int = Small(4)` and `let _: Option<Tiny> = Wide(2)` with no fix and no E0200, `Positive(3)` with no fix, `m.Level(2)` with its fix, `m.Opq(3)` with none, a `String` and a generic refinement, an interface, `Show`, `Int(x)`, `Io`, a foreign type, a type parameter. Once per name per file. `m.Box` and a private `m.Hidden` stay E0197 |
-| `check/172-refinement-of` | Rejects | E0200 for `let n: String = Pct.of(3)` and for `Pct.of("x")`; E0197 for `m.Opq.of(3)` on a `pub opaque` refinement |
+| `check/0025-values` | Accepts | `Pct.of(3)` as `Option<Pct>`; `let p: Pct = 3`; a record and a newtype as function values; `type Done = \| Done` and the prelude's `Cancelled` as values; `Pct.of`, `m.T.f` as path bases; `m.Pct.of(3)` on a `pub` refinement; `Opq.of` inside the module of a `pub opaque` refinement; a user's own `Code.of` winning; `Few.of([1])` left open (VA-9); `match` on a sum's variants |
+| `check/0014-deprecated-clause` (edited) | Accepts | VA-7: `Self` against `Counter` |
+| `check/1042-deprecated-replacement-signature` (edited) | Rejects | VA-7: `other: Self` against `other: Int` is E0171 |
+| `check/1071-type-as-value` | Rejects | E0199 for a local sum, `m.State` (opaque), `m.Color` (not opaque, example `m.Red(…)`), the five prelude sums, `json.Value`, `m.Walk`, a package refinement, `Pct(3)` with its review fix, `let _: Int = Small(4)` and `let _: Option<Tiny> = Wide(2)` with no fix and no E0200, `Positive(3)` with no fix, `m.Level(2)` with its fix, `m.Opq(3)` with none, a `String` and a generic refinement, an interface, `Show`, `Int(x)`, `Io`, a foreign type, a type parameter. Once per name per file. `m.Box` and a private `m.Hidden` stay E0197 |
+| `check/1072-refinement-of` | Rejects | E0200 for `let n: String = Pct.of(3)` and for `Pct.of("x")`; E0197 for `m.Opq.of(3)` on a `pub opaque` refinement |
 
 ## Review
 
