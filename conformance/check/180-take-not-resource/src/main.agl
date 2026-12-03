@@ -1,0 +1,118 @@
+module app
+
+import std.json
+
+type Counter = { count: Int }
+
+// `take self` is only for resource types and tasks: the fix writes `self`.
+impl Counter {
+  fn finish(take self) -> Int {
+    self.count
+  }
+}
+
+pub interface Closing {
+  fn close(take self) -> Int
+}
+
+// The interface asks for `take self`, so writing `self` here would not
+// match it: no fix (decision MC-10).
+impl Closing for Counter {
+  fn close(take self) -> Int {
+    self.count
+  }
+}
+
+pub interface Reading {
+  fn read(self) -> Int
+}
+
+// The interface reads, so the fix to `self` matches it.
+impl Reading for Counter {
+  fn read(take self) -> Int {
+    self.count
+  }
+}
+
+pub interface Eat {
+  fn eat(take self) -> Int
+}
+
+// A primitive and a tuple of plain values are not resources either
+// (decision MC-12).
+impl Eat for Int {
+  fn eat(take self) -> Int { self }
+}
+
+impl Eat for (Int, Int) {
+  fn eat(take self) -> Int { 0 }
+}
+
+// A sum whose variants carry nothing, and recursive records, end the walk.
+type Light = | On | Off
+
+impl Light {
+  fn finish(take self) -> Int { 1 }
+}
+
+type Tree = { left: Forest, right: Forest, size: Int }
+
+type Forest = { first: Tree, second: Tree }
+
+impl Tree {
+  fn finish(take self) -> Int {
+    self.size
+  }
+}
+
+// A self-referential plain record, a std type outside the resources, and
+// prelude types holding none (decision MC-12).
+type Node = { value: Int, next: Option<Node> }
+
+impl Node {
+  fn drop_all(take self) -> Int {
+    self.value
+  }
+}
+
+impl Eat for json.Value {
+  fn eat(take self) -> Int { 0 }
+}
+
+impl Eat for Option<Int> {
+  fn eat(take self) -> Int { 0 }
+}
+
+impl Eat for () {
+  fn eat(take self) -> Int { 0 }
+}
+
+// A refinement holds what its base holds.
+type Small = Int in 0..=9
+
+impl Small {
+  fn spend(take self) -> Int { 0 }
+}
+
+// A wide graph of types is walked once per type.
+type A0 = { f0: A1, f1: A1, f2: A1, f3: A1, f4: A1, f5: A1, f6: A1, f7: A1 }
+
+type A1 = { f0: A2, f1: A2, f2: A2, f3: A2, f4: A2, f5: A2, f6: A2, f7: A2 }
+
+type A2 = { f0: A3, f1: A3, f2: A3, f3: A3, f4: A3, f5: A3, f6: A3, f7: A3 }
+
+type A3 = { f0: A4, f1: A4, f2: A4, f3: A4, f4: A4, f5: A4, f6: A4, f7: A4 }
+
+type A4 = { f0: A5, f1: A5, f2: A5, f3: A5, f4: A5, f5: A5, f6: A5, f7: A5 }
+
+type A5 = { f0: A6, f1: A6, f2: A6, f3: A6, f4: A6, f5: A6, f6: A6, f7: A6 }
+
+type A6 = { f0: A7, f1: A7, f2: A7, f3: A7, f4: A7, f5: A7, f6: A7, f7: A7 }
+
+type A7 = { f0: A8, f1: A8, f2: A8, f3: A8, f4: A8, f5: A8, f6: A8, f7: A8 }
+
+type A8 = { f0: Int, f1: Int, f2: Int, f3: Int, f4: Int, f5: Int, f6: Int, f7: Int }
+
+impl A0 {
+  fn finish(take self) -> Int { 1 }
+}

@@ -154,22 +154,29 @@ pub(crate) fn has_errors(parsed: &Parsed) -> bool {
         .any(|d| d.severity == Severity::Error)
 }
 
-/// What the formatter drops for a declaration written `-> ()` (F-25): the
-/// `->` and the `()` tokens, and the `()` node. A declaration with no `->`
-/// already returns `()`; a function type keeps it, and so does a lambda,
-/// whose result is otherwise inferred. A comment inside keeps it too.
+/// What the formatter drops, so that the builder and the self-check agree.
+/// For a declaration written `-> ()` (F-25): the `->` and the `()` tokens,
+/// and the `()` node. A declaration with no `->` already returns `()`; a
+/// function type keeps it, and so does a lambda, whose result is otherwise
+/// inferred. A comment inside keeps it too. For a field pattern that binds
+/// the field's own name, `total: total`: the label, the `:` and the
+/// `FieldPat` node, leaving the bare `total` (spec section 7).
 pub(crate) struct UnitResults {
     pub(crate) tokens: HashSet<u32>,
     pub(crate) nodes: HashSet<u32>,
 }
 
-pub(crate) fn unit_results(tree: &Tree, tokens: &[Token]) -> UnitResults {
+pub(crate) fn unit_results(src: &str, tree: &Tree, tokens: &[Token]) -> UnitResults {
     let mut out = UnitResults {
         tokens: HashSet::new(),
         nodes: HashSet::new(),
     };
     let len = u32::try_from(tree.len()).unwrap_or(u32::MAX);
     for n in 0..len {
+        if tree.kind(n) == Some(SyntaxKind::FieldPat) {
+            field_shorthand(src, tree, tokens, n, &mut out);
+            continue;
+        }
         if !matches!(
             tree.kind(n),
             Some(SyntaxKind::FnDecl | SyntaxKind::FnSig | SyntaxKind::ForeignDecl)
@@ -229,4 +236,38 @@ pub(crate) fn unit_results(tree: &Tree, tokens: &[Token]) -> UnitResults {
         }
     }
     out
+}
+
+/// `total: total` with nothing else between: drop the label, the `:` and
+/// the `FieldPat` node, keeping the `BindPat`.
+fn field_shorthand(src: &str, tree: &Tree, tokens: &[Token], n: u32, out: &mut UnitResults) {
+    let text = |t: u32| {
+        tokens
+            .get(t as usize)
+            .and_then(|k| src.get(k.span.range()))
+            .unwrap_or_default()
+    };
+    let kind = |t: u32| tokens.get(t as usize).map(|k| k.kind);
+    // Line breaks between the parts are layout, as the self-check reads it.
+    let kids: Vec<&Child> = tree
+        .children(n)
+        .iter()
+        .filter(|c| !matches!(c, Child::Token(t) if kind(*t) == Some(TokenKind::Newline)))
+        .collect();
+    let [Child::Token(label), Child::Token(colon), Child::Node(bind)] = kids.as_slice() else {
+        return;
+    };
+    let [Child::Token(name)] = tree.children(*bind) else {
+        return;
+    };
+    if tree.kind(*bind) == Some(SyntaxKind::BindPat)
+        && kind(*label) == Some(TokenKind::Lower)
+        && kind(*colon) == Some(TokenKind::Punct(Punct::Colon))
+        && kind(*name) == Some(TokenKind::Lower)
+        && text(*label) == text(*name)
+    {
+        out.tokens.insert(*label);
+        out.tokens.insert(*colon);
+        out.nodes.insert(n);
+    }
 }

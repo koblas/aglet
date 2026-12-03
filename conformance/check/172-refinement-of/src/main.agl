@@ -21,3 +21,18 @@ fn sealed() -> Option<m.Open> {
 fn open_wrong() -> String {
   m.Open.of(3)
 }
+
+// A literal at a `pub opaque` refinement of another module is E0197 too
+// (decision VA-8, rev 245); at a plain `pub` one it stays valid.
+fn literal_sealed() -> m.Opq { 3 }
+
+fn literal_open() -> m.Open { 3 }
+
+fn literal_in_call(f: fn(m.Opq) -> Int) -> Int {
+  f(4)
+}
+
+// A literal compared with one is read at its type too.
+fn literal_compared(q: m.Opq) -> Bool {
+  q == 3
+}

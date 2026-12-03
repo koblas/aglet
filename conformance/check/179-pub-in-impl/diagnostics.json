@@ -1,0 +1,166 @@
+[
+  {
+    "code": "E0232",
+    "docs": "agl explain E0232",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 7,
+                "line": 15
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 15
+              }
+            }
+          }
+        ],
+        "title": "remove `pub`"
+      }
+    ],
+    "message": "`step` takes no `pub`: the interface decides the visibility of its members in an `impl`",
+    "related": [],
+    "rule": "pub-in-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0232",
+    "docs": "agl explain E0232",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 7,
+                "line": 21
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 21
+              }
+            }
+          }
+        ],
+        "title": "remove `pub`"
+      }
+    ],
+    "message": "`named` takes no `pub`: the interface decides the visibility of its members in an `impl`",
+    "related": [],
+    "rule": "pub-in-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "E0232",
+    "docs": "agl explain E0232",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 7,
+                "line": 27
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 27
+              }
+            }
+          }
+        ],
+        "title": "remove `pub`"
+      }
+    ],
+    "message": "`extra` takes no `pub`: the interface decides the visibility of its members in an `impl`",
+    "related": [],
+    "rule": "pub-in-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0232",
+    "docs": "agl explain E0232",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 7,
+                "line": 43
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 43
+              }
+            }
+          }
+        ],
+        "title": "remove `pub`"
+      }
+    ],
+    "message": "`zero` takes no `pub`: the interface decides the visibility of its members in an `impl`",
+    "related": [],
+    "rule": "pub-in-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 43
+      }
+    }
+  }
+]

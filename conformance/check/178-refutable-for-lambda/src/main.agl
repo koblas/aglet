@@ -1,0 +1,43 @@
+module app
+
+// E0109 holds for a `for` pattern and a lambda's tuple parameter too.
+fn looped(xs: List<Option<Int>>) -> Int {
+  var sum = 0
+  for Some(x) in xs {
+    sum = sum + x
+  }
+  sum
+}
+
+fn looped_tuple(pairs: List<(Option<Int>, Int)>) -> Int {
+  var sum = 0
+  for (Some(a), b) in pairs {
+    sum = sum + a + b
+  }
+  sum
+}
+
+fn mapped(pairs: List<(Option<Int>, Int)>) -> List<Int> {
+  pairs.map(fn((Some(a), b)) { a + b })
+}
+
+// A pattern of the wrong shape is reported for its shape alone.
+fn shaped(xs: List<Int>) -> Int {
+  var sum = 0
+  for Some(x) in xs {
+    sum = sum + x
+  }
+  sum
+}
+
+// A lambda whose parameter type is known from its annotation.
+fn typed() -> Int {
+  let g: fn((Option<Int>, Int)) -> Int = fn((Some(a), b)) { a + b }
+  g((Some(1), 2))
+}
+
+// A lambda parameter of the wrong shape is reported for its shape alone.
+fn typed_shape() -> Int {
+  let g: fn(Int) -> Int = fn((a, b)) { a + b }
+  g(1)
+}

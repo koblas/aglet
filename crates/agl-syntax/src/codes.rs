@@ -88,8 +88,8 @@ Fix: join the delimiter onto the last content line (safe).";
         "malformed number literal",
         "Int literals have no leading zeros and no octal. The only radix prefixes are `0x` and `0b`. `_` separates digits but cannot lead, trail or double. Float literals need digits on both sides of the dot.\n\nExample: `1e9` is written `1.0e9`; `0755` is written `755`.";
     "E0109", "refutable-let", false,
-        "`let` pattern can fail to match",
-        "The pattern of a `let` must match every value of its type, as a name, `_`, a tuple pattern or a record pattern does. A pattern that can fail, such as `Some(x)`, a literal or a variant of a sum with two or more variants, is taken apart with `match`; `Some(p)` and `Ok(p)` also with `guard let`.\n\nExample: `let Some(x) = cache.get(key)`.\n\nFix: `guard let Some(x) = cache.get(key) else { todo }`, then write the `else` block; or a `match` over every case.";
+        "`let`, `for` or parameter pattern can fail to match",
+        "The pattern of a `let`, a `for` loop or a lambda's tuple parameter must match every value of its type, as a name, `_`, a tuple pattern or a record pattern does. A pattern that can fail, such as `Some(x)`, a literal or a variant of a sum with two or more variants, is taken apart with `match`; `Some(p)` and `Ok(p)` also with `guard let`.\n\nExample: `let Some(x) = cache.get(key)`.\n\nFix: `guard let Some(x) = cache.get(key) else { todo }`, then write the `else` block; in a function that returns a `Result`, `let Ok(x) = r` is `let x = r?`; or a `match` over every case.";
     "E0111", "guard-pattern", false,
         "guard pattern is not `Some` or `Ok`",
         "`guard let` binds the success of an `Option` or a `Result`, or leaves the enclosing scope. Its pattern is `Some(p)` or `Ok(p)`, where `p` cannot fail to match. A value with more cases is taken apart with `match`.\n\nExample: `guard let Err(e) = r else { … }`, or `guard let None = x else { … }`.\n\nFix: `guard let Ok(v) = r else problem { … }`, or a `match` over every case.";
@@ -252,6 +252,9 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0210", "cannot-infer", false,
         "type cannot be inferred",
         "Types are inferred only inside a body, from the value and the expected type. When neither decides, as for `[]`, `None`, or `Ok(1)` with no error type, the binding needs an annotation.\n\nExample: `let xs = []`.\n\nFix: `let xs: List<Int> = []`.";
+    "E0232", "pub-in-impl", false,
+        "`pub` on a member of an `impl Interface for Type`",
+        "The interface decides the visibility of the members of `impl Interface for Type`: they are visible wherever the interface and the type both are. A `pub` there would be a second spelling of that.\n\nExample: `impl Show for Money { pub fn show(self) -> String { … } }`.\n\nFix: remove `pub`. To make the method visible, make the interface `pub`.";
     "E0240", "bound-not-met", false,
         "type does not implement the interface",
         "A type argument must implement every interface its bound names. Through an interface path, `I.m(a)`, the type of `Self` (the receiver's, or the one the arguments and the expected type decide) must implement `I`.\n\nExample: `Walk.walk(\"s\")` where nothing implements `Walk` for `String`.\n\nFix: write `impl Walk for String` in the interface's module, or pass a value of a type that implements it.";
@@ -273,6 +276,9 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0400", "immutable-place", false,
         "assignment to an immutable place",
         "A place that is assigned, or passed as `mut`, starts at a `var`, a `mut` parameter or `mut self`, and may then name fields. `let` bindings, pattern bindings, read parameters and constants never change.\n\nExample: `let n = 0` then `n = 1`.\n\nFix: declare it `var n = 0`, or take the parameter as `mut`.";
+    "E0502", "take-not-resource", false,
+        "`take self` on a type that is not a resource or task",
+        "A receiver written `take self` consumes the value, which only a resource type or a task needs. Any other value is read with `self` or changed with `mut self`.\n\nExample: `impl Counter { fn finish(take self) -> Int { … } }`, where `Counter` is a plain record.\n\nFix: write `self`. A type implementing an interface whose method takes `take self` must itself be a resource or a task.";
     "E0910", "sql-not-literal", false,
         "SQL statement is not a plain literal",
         "A SQL statement has type `sql.Statement`, and only a plain string literal (one line or a `\"\"\"` block) becomes one, from context. An `f` literal or any other `String` would let values into the SQL text, which is how injection happens.\n\nExample: `run(f\"select * from users where id = {id}\")`, or `run(query)` with `query: String`.\n\nFix: write the SQL in place as a plain literal and pass the values as parameters; to name a statement, annotate it: `let q: sql.Statement = \"select 1\"`.";

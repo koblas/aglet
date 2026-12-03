@@ -1,0 +1,409 @@
+[
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 9
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 9
+              }
+            }
+          }
+        ],
+        "title": "write `self`"
+      }
+    ],
+    "message": "`Counter` is not a resource type or a task, so `finish` cannot take `take self`: write `self`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [],
+    "message": "`Counter` is not a resource type or a task, so it cannot implement `Closing`, whose `close` takes `take self`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 32
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 32
+              }
+            }
+          }
+        ],
+        "title": "write `self`"
+      }
+    ],
+    "message": "`Counter` is not a resource type or a task, so `read` cannot take `take self`: write `self`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [],
+    "message": "`Int` is not a resource type or a task, so it cannot implement `Eat`, whose `eat` takes `take self`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [],
+    "message": "`(Int, Int)` is not a resource type or a task, so it cannot implement `Eat`, whose `eat` takes `take self`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 48
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 48
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 55
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 55
+              }
+            }
+          }
+        ],
+        "title": "write `self`"
+      }
+    ],
+    "message": "`Light` is not a resource type or a task, so `finish` cannot take `take self`: write `self`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 55
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 55
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 63
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 63
+              }
+            }
+          }
+        ],
+        "title": "write `self`"
+      }
+    ],
+    "message": "`Tree` is not a resource type or a task, so `finish` cannot take `take self`: write `self`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 63
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 63
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 73
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 73
+              }
+            }
+          }
+        ],
+        "title": "write `self`"
+      }
+    ],
+    "message": "`Node` is not a resource type or a task, so `drop_all` cannot take `take self`: write `self`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 73
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 73
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [],
+    "message": "`json.Value` is not a resource type or a task, so it cannot implement `Eat`, whose `eat` takes `take self`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 79
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 79
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [],
+    "message": "`Option<Int>` is not a resource type or a task, so it cannot implement `Eat`, whose `eat` takes `take self`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 83
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 83
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [],
+    "message": "`()` is not a resource type or a task, so it cannot implement `Eat`, whose `eat` takes `take self`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 87
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 87
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 94
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 94
+              }
+            }
+          }
+        ],
+        "title": "write `self`"
+      }
+    ],
+    "message": "`Small` is not a resource type or a task, so `spend` cannot take `take self`: write `self`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 94
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 94
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 117
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 117
+              }
+            }
+          }
+        ],
+        "title": "write `self`"
+      }
+    ],
+    "message": "`A0` is not a resource type or a task, so `finish` cannot take `take self`: write `self`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 117
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 117
+      }
+    }
+  }
+]

@@ -1,0 +1,43 @@
+module app
+
+type Quote =
+  | Priced(total: Int, expires: Int)
+  | Out
+
+fn cost(q: Quote) -> Int {
+  match q {
+    Priced(total, expires) => total + expires,
+    Out => 0,
+  }
+}
+
+fn renamed(q: Quote) -> Int {
+  match q {
+    Priced(total: t, expires) => t + expires,
+    Out => 0,
+  }
+}
+
+fn kept(q: Quote) -> Int {
+  match q {
+    Priced(
+      total: // the price
+        total,
+      ..,
+    ) => total,
+    Out => 0,
+  }
+}
+
+// A constructor expression keeps its labels.
+fn made(total: Int) -> Quote {
+  Priced(total: total, expires: 0)
+}
+
+// A line break between the parts is layout.
+fn broken(q: Quote) -> Int {
+  match q {
+    Priced(total, expires) => total + expires,
+    Out => 0,
+  }
+}

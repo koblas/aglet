@@ -1022,25 +1022,5 @@
         "line": 161
       }
     }
-  },
-  {
-    "code": "E0199",
-    "docs": "agl explain E0199",
-    "fixes": [],
-    "message": "`Ord.cmp` cannot be called on `Money` here: `Money`'s own `cmp` takes its place (MB-7)",
-    "related": [],
-    "rule": "unknown-name",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 10,
-        "line": 167
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 7,
-        "line": 167
-      }
-    }
   }
 ]

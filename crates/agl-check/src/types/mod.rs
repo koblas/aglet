@@ -9,6 +9,7 @@
 mod clash;
 mod env;
 mod infer;
+mod receivers;
 mod sig;
 mod ty;
 
@@ -24,6 +25,7 @@ use agl_syntax::{Applicability, Diagnostic};
 pub(crate) fn check_file(env: &Env<'_>, unit: usize, res: &Resolved, out: &mut Vec<Diagnostic>) {
     sig::check_file(env, unit, out);
     clash::check_file(env, unit, out);
+    receivers::check_file(env, unit, out);
     let typed = infer::check_file(env, unit, res, out);
     for &(index, value) in &res.wholes {
         let safe = typed

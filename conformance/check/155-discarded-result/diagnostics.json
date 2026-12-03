@@ -98,5 +98,25 @@
         "line": 32
       }
     }
+  },
+  {
+    "code": "E0331",
+    "docs": "agl explain E0331",
+    "fixes": [],
+    "message": "`let _ =` discards this `Shell<Shell<Result<Int, Missing>>>`; handle it with `?` or `match`, or return it",
+    "related": [],
+    "rule": "discarded-result",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 39
+      }
+    }
   }
 ]

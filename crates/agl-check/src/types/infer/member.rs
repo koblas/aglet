@@ -5,7 +5,7 @@
 
 use super::{Callee, Walk, arg_label, arg_mode};
 use crate::imports::Target;
-use crate::items::{Item, ItemKind, Shape};
+use crate::items::{Item, ItemKind};
 use crate::types::env::{Found, IfaceMember, PRELUDE_IFACE_METHODS, Param, Sig};
 use crate::types::ty::{Def, Mode, Origin, ParamId, Ty, subst};
 use agl_syntax::diag::{Applicability, Edit, Related};
@@ -466,14 +466,7 @@ impl Walk<'_, '_> {
     fn refinement_of(&mut self, n: u32, m: usize, ty: &str, t: &Ty) -> Option<Ty> {
         // A `pub opaque` refinement's `.of` from another module has the
         // walk's E0197 (decision VA-8).
-        let hidden = m != self.module
-            && self.env.table(m).is_some_and(|tb| {
-                matches!(
-                    tb.shapes.get(ty),
-                    Some(Shape::Refinement { opaque: true, .. })
-                )
-            });
-        if hidden {
+        if m != self.module && self.opaque_elsewhere(t) {
             return Some(Ty::Unknown);
         }
         let (unit, decl) = self.env.type_decl(m, ty)?;
@@ -987,18 +980,14 @@ impl Walk<'_, '_> {
                 self.path_error(&r, member, pc.span, msg, fix);
                 Ty::Unknown
             }
-            Found::Own(_) => {
-                let msg = format!(
-                    "`{iname}.{member}` cannot be called on `{rn}` here: `{rn}`'s own `{member}` takes its place (MB-7)"
-                );
-                self.member_error(&r, member, "E0199", pc.span, msg);
-                Ty::Unknown
-            }
+            // `R`'s own `member` hides the interface's, so the interface
+            // path is its one spelling (DOC-SPEC 5).
+            Found::Own(_) => self.forced(call, &pc, &r, iface, params, result),
             _ => open(self),
         }
     }
 
-    /// An `I.m(a, …)` that E0220 forces: typed from the impl's own
+    /// An `I.m(a, …)` that E0220 or an inherent `m` forces: typed from the impl's own
     /// signature, whose arguments the impl fixes (DOC-SPEC 6).
     fn forced(
         &mut self,
@@ -1044,7 +1033,7 @@ impl Walk<'_, '_> {
         }
         // The receiver takes no marker (decision IP-2); a marker on a place
         // that cannot change is E0400 alone (T-22).
-        if let Some(&(a, _)) = pc.args.first() {
+        if let Some(&(a, _)) = pc.args.first().filter(|_| sig.receiver.is_some()) {
             let marked = arg_mode(&self.ast, a) != Mode::Read;
             let bad = self.res.bad_mut_args.contains(&a);
             if marked && !bad {

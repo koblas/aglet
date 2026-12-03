@@ -15,6 +15,7 @@ use super::ty::{
     Def, Lit, LitValue, MAX_DEPTH, Mode, Origin, ParamId, Prim, Table, Tri, Ty, subst,
 };
 use crate::imports::Target;
+use crate::items::Shape;
 use crate::scope::Resolved;
 use crate::syntax::Ast;
 use agl_syntax::diag::Edit;
@@ -539,7 +540,11 @@ impl Walk<'_, '_> {
                 if kind == SyntaxKind::Block {
                     let elem = self.loop_element();
                     if let Some(p) = self.frames.last().and_then(|f| f.pattern) {
+                        let before = self.out.len();
                         self.bind_pattern(p, elem);
+                        if self.out.len() == before {
+                            self.refutable_binding(pattern::Site::For, p);
+                        }
                     }
                     Expect::Discard
                 } else if p_range {
@@ -805,7 +810,11 @@ impl Walk<'_, '_> {
                     self.bindings.insert(id, ty.clone());
                 }
                 if let Some(tp) = self.ast.node_of(p, SyntaxKind::TuplePat) {
+                    let before = self.out.len();
                     self.bind_pattern(tp, ty.clone());
+                    if self.out.len() == before {
+                        self.refutable_binding(pattern::Site::Param, tp);
+                    }
                 }
                 tys.push(ty);
             }
@@ -2087,7 +2096,14 @@ impl Walk<'_, '_> {
                     // Any diagnostic from binding the pattern (shape,
                     // arity) is its root cause: no E0109 after it.
                     if f.kind == Some(SyntaxKind::LetStmt) && self.out.len() == before {
-                        self.refutable_let(f.node, p, value_node, f.ann.is_some());
+                        self.refutable_binding(
+                            pattern::Site::Let {
+                                stmt: f.node,
+                                value: value_node,
+                                annotated: f.ann.is_some(),
+                            },
+                            p,
+                        );
                     }
                 }
             }
@@ -2337,6 +2353,30 @@ impl Walk<'_, '_> {
         {
             return ms.contains(&a);
         }
+        // A `pub opaque` refinement of another module takes no literal:
+        // only its module makes its values (decision VA-8).
+        if let Ty::Var(v) = a
+            && self.tab.is_literal(v)
+            && let Ty::Named(d, _) = &e
+            && self.opaque_elsewhere(&e)
+        {
+            let shown = self.env.def_name(self.unit, d);
+            let errs: Vec<Diagnostic> = self
+                .tab
+                .lits(v)
+                .iter()
+                .map(|l| {
+                    Diagnostic::error(
+                        "E0197",
+                        l.span,
+                        format!(
+                            "`{shown}` is `pub opaque`: only its own module makes its values, so a literal cannot be one here"
+                        ),
+                    )
+                })
+                .collect();
+            self.lit_errs.extend(errs);
+        }
         let (ra, re) = (self.env.refinement_base(&a), self.env.refinement_base(&e));
         if ra.is_some() || re.is_some() {
             let (ra, re) = (self.env.root(&a), self.env.root(&e));
@@ -2456,6 +2496,20 @@ impl Walk<'_, '_> {
                 true
             }
         }
+    }
+
+    /// Whether `t` is a `pub opaque` refinement of another module.
+    pub(super) fn opaque_elsewhere(&self, t: &Ty) -> bool {
+        let Ty::Named(Def::Pkg { module, name }, _) = t else {
+            return false;
+        };
+        *module != self.module
+            && self.env.table(*module).is_some_and(|tb| {
+                matches!(
+                    tb.shapes.get(&**name),
+                    Some(Shape::Refinement { opaque: true, .. })
+                )
+            })
     }
 
     /// E0201 for each literal outside `p`'s range.
