@@ -389,17 +389,17 @@ impl Walk<'_, '_> {
             self.scopes.push(Vec::new());
         }
         if has_type_params(kind) {
-            let names = self
-                .ast
-                .node_of(n, SyntaxKind::TypeParams)
-                .map(|tp| {
-                    self.ast
-                        .nodes(tp)
-                        .filter_map(|p| self.ast.upper(p))
-                        .map(|t| self.ast.text(t).to_string())
-                        .collect()
-                })
-                .unwrap_or_default();
+            let mut names: Vec<String> = Vec::new();
+            let params = self.ast.node_of(n, SyntaxKind::TypeParams);
+            for t in params
+                .into_iter()
+                .flat_map(|tp| self.ast.nodes(tp))
+                .filter_map(|p| self.ast.upper(p))
+            {
+                let name = self.ast.text(t).to_string();
+                self.type_param_clash(t, &name, &names);
+                names.push(name);
+            }
             self.tparams.push((n, names));
         }
         match kind {
@@ -843,6 +843,38 @@ impl Walk<'_, '_> {
 
     /// Whether `name` is a type here: a type parameter in scope, a type of
     /// this module, or a prelude type.
+    /// E0160 when type parameter `name` (token `t`) reuses a type name
+    /// visible at its declaration: an enclosing or earlier type parameter,
+    /// a type or interface of this module, or a prelude one (decision
+    /// IM-6). The parameter still binds, so its uses do not cascade.
+    fn type_param_clash(&mut self, t: u32, name: &str, earlier: &[String]) {
+        let mut related = None;
+        let what = if earlier.iter().any(|p| p == name)
+            || self.tparams.iter().any(|(_, ps)| ps.iter().any(|p| p == name))
+        {
+            "a type parameter here".to_string()
+        } else if let Some(it) = self.table.types.get(name) {
+            related = (it.unit == self.unit).then_some(it.span);
+            format!("a {} of this module", it.kind.noun())
+        } else if std_lib::PRELUDE_TYPES.contains(&name) {
+            "a prelude type".to_string()
+        } else {
+            return;
+        };
+        let mut d = Diagnostic::error(
+            "E0160",
+            self.ast.token_span(t),
+            format!("`{name}` is already {what}; there is no shadowing: rename the type parameter"),
+        );
+        if let Some(span) = related {
+            d.related.push(Related {
+                span,
+                message: format!("`{name}` is declared here"),
+            });
+        }
+        self.out.push(d);
+    }
+
     fn type_known(&self, name: &str) -> bool {
         self.tparams
             .iter()

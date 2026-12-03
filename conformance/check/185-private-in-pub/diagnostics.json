@@ -1,0 +1,317 @@
+[
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "type `Secret` is private to this module, but function `leak` is `pub` and shows it to modules that cannot name it: mark `Secret` `pub`, or make function `leak` private",
+    "related": [
+      {
+        "message": "`Secret` is declared here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 3
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 3
+          }
+        }
+      }
+    ],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "interface `Hidden` is private to this module, but function `bounded` is `pub` and shows it to modules that cannot name it: mark `Hidden` `pub`, or make function `bounded` private",
+    "related": [
+      {
+        "message": "`Hidden` is declared here",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 5
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 5
+          }
+        }
+      }
+    ],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "type `Secret` is private to this module, but function `native` is `pub` and shows it to modules that cannot name it: mark `Secret` `pub`, or make function `native` private",
+    "related": [
+      {
+        "message": "`Secret` is declared here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 3
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 3
+          }
+        }
+      }
+    ],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "type `Secret` is private to this module, but constant `origin` is `pub` and shows it to modules that cannot name it: mark `Secret` `pub`, or make constant `origin` private",
+    "related": [
+      {
+        "message": "`Secret` is declared here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 3
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 3
+          }
+        }
+      }
+    ],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "type `Secret` is private to this module, but type `Wallet` is `pub` and shows it to modules that cannot name it: mark `Secret` `pub`, or make type `Wallet` private",
+    "related": [
+      {
+        "message": "`Secret` is declared here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 3
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 3
+          }
+        }
+      }
+    ],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "type `Secret` is private to this module, but type `Event` is `pub` and shows it to modules that cannot name it: mark `Secret` `pub`, or make type `Event` private",
+    "related": [
+      {
+        "message": "`Secret` is declared here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 3
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 3
+          }
+        }
+      }
+    ],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "type `Secret` is private to this module, but type `Code` is `pub` and shows it to modules that cannot name it: mark `Secret` `pub`, or make type `Code` private",
+    "related": [
+      {
+        "message": "`Secret` is declared here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 3
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 3
+          }
+        }
+      }
+    ],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "type `Secret` is private to this module, but interface `Keeper` is `pub` and shows it to modules that cannot name it: mark `Secret` `pub`, or make interface `Keeper` private",
+    "related": [
+      {
+        "message": "`Secret` is declared here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 3
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 3
+          }
+        }
+      }
+    ],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "type `Secret` is private to this module, but function `open` is `pub` and shows it to modules that cannot name it: mark `Secret` `pub`, or make function `open` private",
+    "related": [
+      {
+        "message": "`Secret` is declared here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 3
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 3
+          }
+        }
+      }
+    ],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 40
+      }
+    }
+  }
+]

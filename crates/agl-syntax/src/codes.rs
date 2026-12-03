@@ -252,6 +252,12 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0210", "cannot-infer", false,
         "type cannot be inferred",
         "Types are inferred only inside a body, from the value and the expected type. When neither decides, as for `[]`, `None`, or `Ok(1)` with no error type, the binding needs an annotation.\n\nExample: `let xs = []`.\n\nFix: `let xs: List<Int> = []`.";
+    "E0230", "incomplete-impl", false,
+        "`impl` does not match its interface",
+        "An `impl Interface for Type` gives exactly the functions the interface declares, each with the interface's signature: the same receiver and mode, the same parameters in number, side of `;`, mode and type (a label keeps its name; positional names are free), and the same result, with `Self` read as the type. It declares no other member and no type parameters of its own. `Data` cannot be implemented by hand: the compiler implements it.\n\nExample: `impl Ord for Version {}`, or `fn cmp(self, other: Int) -> Ordering` where `Ord` declares `other: Self`.\n\nFix: add the missing functions, give each the interface's signature, and move other members to an inherent `impl`.";
+    "E0231", "misplaced-impl", false,
+        "`impl` outside the interface's or the type's module, or a second `impl`",
+        "An `impl Interface for Type` lives in the module that defines the interface or the one that defines the type (the type's head: `List<Money>` is `List`'s). A type implements an interface at most once, whatever the interface's arguments, so a second `impl` that covers the same type, a blanket one included, is an error.\n\nExample: `impl Show for Int` in a package module; `impl Conv<Int> for Box` beside `impl Conv<String> for Box`.\n\nFix: move the `impl` to the interface's or the type's module, or define a type of your own; remove the second `impl`.";
     "E0232", "pub-in-impl", false,
         "`pub` on a member of an `impl Interface for Type`",
         "The interface decides the visibility of the members of `impl Interface for Type`: they are visible wherever the interface and the type both are. A `pub` there would be a second spelling of that.\n\nExample: `impl Show for Money { pub fn show(self) -> String { … } }`.\n\nFix: remove `pub`. To make the method visible, make the interface `pub`.";

@@ -53,6 +53,8 @@ pub(crate) struct ImplEntry<'a> {
     pub(crate) unit: usize,
     /// The interface: its definition, when it lowers to one.
     pub(crate) iface: Option<Def>,
+    /// The interface's type arguments, with the `impl`'s parameters free.
+    pub(crate) iface_args: Vec<Ty>,
     /// The module the `impl` is in.
     pub(crate) module: usize,
     /// The `impl`'s own functions by name.
@@ -153,9 +155,9 @@ impl<'a> Env<'a> {
         let iface_node = ast
             .nodes(imp.node)
             .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))?;
-        let iface = match self.lower(&sc, iface_node) {
-            Ty::Named(d, _) => Some(d),
-            _ => None,
+        let (iface, iface_args) = match self.lower(&sc, iface_node) {
+            Ty::Named(d, args) => (Some(d), args),
+            _ => (None, Vec::new()),
         };
         let mut names = match &iface {
             Some(Def::Prelude(n)) => PRELUDE_IFACE_METHODS
@@ -177,6 +179,7 @@ impl<'a> Env<'a> {
             node: imp.node,
             unit: imp.unit,
             iface,
+            iface_args,
             module,
             methods: &imp.methods,
             names,

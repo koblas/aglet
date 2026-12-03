@@ -577,7 +577,7 @@ impl Walk<'_, '_> {
 }
 
 /// `a`, `both a and b`, or `a, b and c`.
-fn listed(names: &[String]) -> String {
+pub(in crate::types) fn listed(names: &[String]) -> String {
     match names {
         [a, b] => format!("both {a} and {b}"),
         [init @ .., last] if !init.is_empty() => format!("{} and {last}", init.join(", ")),

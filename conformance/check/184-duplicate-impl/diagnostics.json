@@ -1,0 +1,177 @@
+[
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Show` is already implemented for `Pair`: a type implements an interface at most once, whatever the interface's arguments",
+    "related": [
+      {
+        "message": "`Show` is implemented here",
+        "span": {
+          "end": {
+            "col": 2,
+            "line": 7
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 5
+          }
+        }
+      }
+    ],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Tag` is already implemented for `T`, which covers `Pair`: a type implements an interface at most once, whatever the interface's arguments",
+    "related": [
+      {
+        "message": "`Tag` is implemented here",
+        "span": {
+          "end": {
+            "col": 2,
+            "line": 20
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 18
+          }
+        }
+      }
+    ],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Step` is already implemented for `Holder<T>`, which covers `Holder<Int>`: a type implements an interface at most once, whatever the interface's arguments",
+    "related": [
+      {
+        "message": "`Step` is implemented here",
+        "span": {
+          "end": {
+            "col": 2,
+            "line": 35
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 33
+          }
+        }
+      }
+    ],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Conv` is already implemented for `Pair`: a type implements an interface at most once, whatever the interface's arguments",
+    "related": [
+      {
+        "message": "`Conv` is implemented here",
+        "span": {
+          "end": {
+            "col": 2,
+            "line": 52
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 48
+          }
+        }
+      }
+    ],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 54
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 54
+      }
+    }
+  },
+  {
+    "code": "E0220",
+    "docs": "agl explain E0220",
+    "fixes": [],
+    "message": "`make` is an associated function of both `Make` and `Build` here, and no call could choose between them: rename one",
+    "related": [
+      {
+        "message": "`Make` is implemented here",
+        "span": {
+          "end": {
+            "col": 2,
+            "line": 71
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 67
+          }
+        }
+      }
+    ],
+    "rule": "ambiguous-method",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 73
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 73
+      }
+    }
+  }
+]

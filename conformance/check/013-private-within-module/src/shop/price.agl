@@ -1,6 +1,6 @@
 module app.shop
 
-pub fn price(r: Rate) -> Money {
+fn price(r: Rate) -> Money {
   match r {
     Flat => Money(fee),
     Percent(value) => Money(value),

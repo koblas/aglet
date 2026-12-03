@@ -168,7 +168,7 @@ impl Titled for Version {
   }
 }
 
-pub fn chosen(v: Version, b: Box, p: Pct) -> Int {
+fn chosen(v: Version, b: Box, p: Pct) -> Int {
   let s = Score.named("x")
   let w = Version.named("y")
   let o = forced(v, b: v)

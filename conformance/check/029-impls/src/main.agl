@@ -1,0 +1,137 @@
+module app
+
+import app.shapes
+
+// Conforming impls of the module's own interfaces.
+interface Conv<T> {
+  fn conv(self) -> T
+
+  fn make(seed: T) -> Self
+}
+
+type Box = { size: Int }
+
+impl Conv<Int> for Box {
+  fn conv(self) -> Int {
+    self.size
+  }
+
+  fn make(seed: Int) -> Box {
+    Box(seed)
+  }
+}
+
+interface Rank {
+  fn rank(self, other: Self; strict: Bool) -> Int
+
+  law reflexive(a: Self) {
+    a.rank(a, strict: false) == 0
+  }
+}
+
+// `Self` or the type's own name; positional names are free.
+impl Rank for Box {
+  fn rank(self, that: Self; strict: Bool) -> Int {
+    if strict {
+      self.size - that.size
+    } else {
+      0
+    }
+  }
+}
+
+interface Bump {
+  fn bump(mut self)
+}
+
+type Counter = { n: Int }
+
+impl Bump for Counter {
+  fn bump(mut self) {
+    self.n = self.n + 1
+  }
+}
+
+// Prelude interfaces for this module's types.
+impl Ord for Box {
+  fn cmp(self, other: Box) -> Ordering { Equal }
+}
+
+impl Show for Box {
+  fn show(self) -> String { "box" }
+}
+
+impl Add for Box {
+  fn add(self, other: Self) -> Self {
+    Box(self.size + other.size)
+  }
+}
+
+// This module's interface for prelude and blanket targets.
+interface Describe {
+  fn describe(self) -> String
+}
+
+impl Describe for Int {
+  fn describe(self) -> String { "int" }
+}
+
+impl Describe for List<Box> {
+  fn describe(self) -> String { "boxes" }
+}
+
+interface Tag {
+  fn tag(self) -> Int
+}
+
+impl<T> Tag for T {
+  fn tag(self) -> Int { 0 }
+}
+
+// One generic type, two instantiations, two interfaces.
+type Holder<T> = { item: T }
+
+interface Step {
+  fn step(self) -> Int
+}
+
+interface Stride {
+  fn step(self) -> Int
+}
+
+impl Step for Holder<Int> {
+  fn step(self) -> Int {
+    self.item
+  }
+}
+
+impl Stride for Holder<String> {
+  fn step(self) -> Int { 0 }
+}
+
+// A conditional impl of this module's interface.
+impl<T: Show> Describe for Holder<T> {
+  fn describe(self) -> String {
+    self.item.show()
+  }
+}
+
+// Another module's interface for this module's type.
+impl shapes.Sized for Box {
+  fn area(self) -> Int {
+    self.size * self.size
+  }
+}
+
+// A type parameter named unlike every type here.
+type Tree = { size: Int }
+
+fn first<T>(xs: List<T>, fallback: T) -> T { fallback }
+
+fn uses(b: Box, c: Counter, s: shapes.Square, t: Tree) -> Int {
+  let n: Int = b.conv()
+  let made: Box = Box.make(3)
+  let r = b.rank(made, strict: true)
+  let shown = f"{b.show()} {s.show()} {1.describe()}"
+  first([t.size], 0) + n + r + shown.len() + c.n + s.side + b.area()
+}

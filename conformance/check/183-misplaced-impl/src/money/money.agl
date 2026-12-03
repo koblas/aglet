@@ -1,0 +1,12 @@
+module app.money
+
+pub interface Priced {
+  fn price(self) -> Int
+}
+
+pub type Money = { cents: Int }
+
+// `List` is the type here, not `Money` (decision IM-2).
+impl Show for List<Money> {
+  fn show(self) -> String { "monies" }
+}

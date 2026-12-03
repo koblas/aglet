@@ -1,0 +1,364 @@
+//! Conformance and coherence of `impl Interface for Type` (spec section 6,
+//! design 017).
+//!
+//! - E0231: an `impl` outside the module that defines its interface or
+//!   its type; and a second `impl` of one interface for a type an earlier
+//!   one already covers, whatever the interface's arguments.
+//! - E0230: a member the interface declares that the `impl` lacks, one
+//!   whose signature differs from the interface's, one the interface does
+//!   not declare, and any `impl Data for T`: the compiler implements
+//!   `Data`.
+
+use super::env::{Env, IfaceMember, ImplEntry, Sig, impls_overlap};
+use super::ty::{Def, Mode, ParamId, Ty, subst, write_ty};
+use agl_syntax::diag::Related;
+use agl_syntax::{Diagnostic, Span, SyntaxKind};
+
+pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
+    let misplaced: Vec<bool> = env.impls.iter().map(|e| is_misplaced(e)).collect();
+    for (i, e) in env.impls.iter().enumerate() {
+        if e.unit != unit {
+            continue;
+        }
+        let Some(iface) = &e.iface else { continue };
+        let c = Check { env, unit, e, iface };
+        if misplaced[i] {
+            c.misplaced(out);
+        } else {
+            let first = env
+                .impls
+                .iter()
+                .enumerate()
+                .take(i)
+                .find(|(j, f)| !misplaced[*j] && f.iface == e.iface && impls_overlap(f, e));
+            if let Some((_, f)) = first {
+                c.duplicate(f, out);
+            }
+        }
+        c.conformance(out);
+    }
+}
+
+/// Where a definition lives, when it is the package's.
+fn home(d: &Def) -> Option<usize> {
+    match d {
+        Def::Pkg { module, .. } => Some(*module),
+        _ => None,
+    }
+}
+
+/// Whether `e` is in neither the interface's module nor the module of its
+/// target's head (decision IM-2). Unresolved parts are never misplaced.
+fn is_misplaced(e: &ImplEntry<'_>) -> bool {
+    let Some(iface) = &e.iface else { return false };
+    let target = match &e.target {
+        Ty::Unknown => return false,
+        Ty::Named(d, _) => home(d),
+        _ => None,
+    };
+    home(iface) != Some(e.module) && target != Some(e.module)
+}
+
+struct Check<'c, 'a> {
+    env: &'c Env<'a>,
+    unit: usize,
+    e: &'c ImplEntry<'a>,
+    iface: &'c Def,
+}
+
+impl Check<'_, '_> {
+    fn show(&self, t: &Ty) -> String {
+        let mut s = String::new();
+        write_ty(&mut s, t, &|_| None, &|d| self.env.def_name(self.unit, d), 0);
+        s
+    }
+
+    fn iname(&self) -> String {
+        self.env.def_name(self.unit, self.iface)
+    }
+
+    /// The interface path in the `impl`'s header.
+    fn header(&self) -> Span {
+        let Some(ast) = self.env.ast(self.unit) else {
+            return Span::default();
+        };
+        ast.nodes(self.e.node)
+            .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+            .map_or_else(|| ast.span(self.e.node), |c| ast.span(c))
+    }
+
+    /// The target's name without arguments: the type an `impl` is for.
+    fn head(&self) -> String {
+        match &self.e.target {
+            Ty::Named(d, _) => self.env.def_name(self.unit, d),
+            t => self.show(t),
+        }
+    }
+
+    fn misplaced(&self, out: &mut Vec<Diagnostic>) {
+        let (i, t) = (self.iname(), self.show(&self.e.target));
+        let message = if matches!(self.e.target, Ty::Param(_)) {
+            format!(
+                "`impl {i} for {t}` covers every type, so it must be in the module that defines `{i}`, and this module does not"
+            )
+        } else {
+            let h = self.head();
+            format!(
+                "`impl {i} for {t}` must be in the module that defines `{i}` or the one that defines `{h}`, and this module defines neither"
+            )
+        };
+        out.push(Diagnostic::error("E0231", self.header(), message));
+    }
+
+    fn duplicate(&self, first: &ImplEntry<'_>, out: &mut Vec<Diagnostic>) {
+        let i = self.iname();
+        let t = self.show(&self.e.target);
+        let ft = self.show(&first.target);
+        let what = if ft == t {
+            format!("`{i}` is already implemented for `{t}`")
+        } else {
+            format!("`{i}` is already implemented for `{ft}`, which covers `{t}`")
+        };
+        let mut d = Diagnostic::error(
+            "E0231",
+            self.header(),
+            format!(
+                "{what}: a type implements an interface at most once, whatever the interface's arguments"
+            ),
+        );
+        if first.unit == self.unit
+            && let Some(ast) = self.env.ast(self.unit)
+        {
+            d.related.push(Related {
+                span: ast.span(first.node),
+                message: format!("`{i}` is implemented here"),
+            });
+        }
+        out.push(d);
+    }
+
+    /// The names of the interface's functions, in declaration order, or
+    /// `None` when they are not known.
+    fn declared(&self) -> Option<Vec<String>> {
+        match self.iface {
+            Def::Prelude(n) => super::env::PRELUDE_IFACE_METHODS
+                .iter()
+                .find(|(i, _)| i == n)
+                .map(|(_, ms)| ms.iter().map(|m| (*m).to_string()).collect()),
+            Def::Pkg { module, name } => self.env.iface_methods(*module, name),
+            Def::Std(..) => None,
+        }
+    }
+
+    fn conformance(&self, out: &mut Vec<Diagnostic>) {
+        let Some(ast) = self.env.ast(self.unit) else {
+            return;
+        };
+        let iname = self.iname();
+        if *self.iface == Def::Prelude("Data") {
+            out.push(Diagnostic::error(
+                "E0230",
+                self.header(),
+                "`Data` is implemented by the compiler for every type whose values hold no function, handle or resource; it cannot be implemented by hand: remove this `impl`".to_string(),
+            ));
+            return;
+        }
+        let Some(declared) = self.declared() else {
+            return;
+        };
+        let missing: Vec<&String> = declared
+            .iter()
+            .filter(|m| !self.e.methods.contains_key(m.as_str()))
+            .collect();
+        if !missing.is_empty() {
+            let names: Vec<String> = missing.iter().map(|m| format!("`{m}`")).collect();
+            out.push(Diagnostic::error(
+                "E0230",
+                self.header(),
+                format!(
+                    "`impl {iname} for {}` lacks {} that `{iname}` declares",
+                    self.show(&self.e.target),
+                    super::infer::listed(&names)
+                ),
+            ));
+        }
+        for f in ast.nodes(self.e.node) {
+            let kind = ast.kind(f);
+            if !matches!(kind, Some(SyntaxKind::FnDecl | SyntaxKind::ConstDecl)) {
+                continue;
+            }
+            let Some(t) = ast.lower(f) else { continue };
+            let name = ast.text(t);
+            let span = ast.token_span(t);
+            // A second member of one name has its E0196.
+            if kind == Some(SyntaxKind::FnDecl)
+                && self.e.methods.get(name).is_some_and(|it| it.node != f)
+            {
+                continue;
+            }
+            match self.env.iface_member(self.iface, name) {
+                IfaceMember::Fn(sig) if kind == Some(SyntaxKind::FnDecl) => {
+                    if let Some(why) = self.differs(f, &sig) {
+                        let mut d = Diagnostic::error(
+                            "E0230",
+                            span,
+                            format!("`{name}` does not match `{iname}.{name}`: {why}"),
+                        );
+                        self.relate(&mut d, name);
+                        out.push(d);
+                    }
+                }
+                IfaceMember::Law => out.push(Diagnostic::error(
+                    "E0230",
+                    span,
+                    format!(
+                        "`{name}` is a law of `{iname}`, which the test runner checks; an `impl` gives only the functions `{iname}` declares: remove `{name}`"
+                    ),
+                )),
+                _ => out.push(Diagnostic::error(
+                    "E0230",
+                    span,
+                    format!(
+                        "`{iname}` declares no function `{name}`; an `impl {iname} for …` holds only those it declares: move `{name}` to an inherent `impl`"
+                    ),
+                )),
+            }
+        }
+    }
+
+    /// The interface's declaration of `name`, as related information.
+    fn relate(&self, d: &mut Diagnostic, name: &str) {
+        let Def::Pkg { module, name: iname } = self.iface else {
+            return;
+        };
+        let Some(it) = self.env.table(*module).and_then(|tb| tb.types.get(&**iname)) else {
+            return;
+        };
+        if it.unit != self.unit {
+            return;
+        }
+        let Some(ast) = self.env.ast(it.unit) else {
+            return;
+        };
+        let sig = ast.nodes(it.node).find(|&f| {
+            ast.kind(f) == Some(SyntaxKind::FnSig)
+                && ast.lower(f).is_some_and(|t| ast.text(t) == name)
+        });
+        if let Some(f) = sig {
+            d.related.push(Related {
+                span: ast.span(f),
+                message: format!("`{name}` is declared here"),
+            });
+        }
+    }
+
+    /// The first way impl function `f` differs from the interface's `want`
+    /// (decision IM-4), or `None` when it conforms or a type is unknown.
+    fn differs(&self, f: u32, want: &Sig) -> Option<String> {
+        let ast = self.env.ast(self.unit)?;
+        if ast.node_of(f, SyntaxKind::TypeParams).is_some() {
+            return Some("it declares type parameters, and an interface's functions take none".to_string());
+        }
+        let have = self.env.item_sig(self.e.methods.get(ast.text(ast.lower(f)?))?);
+        // `Self` is last of the interface's parameters; the others are the
+        // interface's own, given by the `impl`'s arguments.
+        let (self_id, own) = want.tparams.split_last()?;
+        let args = &self.e.iface_args;
+        let map = |p: &ParamId| {
+            if p == self_id {
+                return Some(self.e.target.clone());
+            }
+            own.iter().position(|q| q == p).and_then(|i| args.get(i).cloned())
+        };
+        let want_ty = |t: &Ty| subst(t, &map, 0);
+        match (&want.receiver, &have.receiver) {
+            // `take self` on a non-resource where the interface reads is
+            // E0502's, whose fix writes the interface's `self`.
+            (Some((Mode::Read, _)), Some((Mode::Take, _)))
+                if self.env.holds_resource(&self.e.target) == super::ty::Tri::No => {}
+            (Some((wm, _)), Some((hm, _))) if wm != hm => {
+                return Some(format!(
+                    "its receiver is `{}self`, and `{}self` is declared",
+                    hm.marker(),
+                    wm.marker()
+                ));
+            }
+            (Some(_), None) => return Some("it takes no receiver, and `self` is declared".to_string()),
+            (None, Some(_)) => {
+                return Some("it takes a receiver, and the interface's takes none".to_string());
+            }
+            _ => {}
+        }
+        if want.params.len() != have.params.len() {
+            return Some(format!(
+                "it takes {} parameters besides the receiver, and {} are declared",
+                have.params.len(),
+                want.params.len()
+            ));
+        }
+        for (w, h) in want.params.iter().zip(&have.params) {
+            let wt = want_ty(&w.ty);
+            if has_unknown(&wt, 0) || has_unknown(&h.ty, 0) {
+                return None;
+            }
+            let side = |p: &super::env::Param| if p.labeled { "labeled" } else { "positional" };
+            if w.labeled != h.labeled {
+                return Some(format!(
+                    "`{}` is {} here, and `{}` is declared {}",
+                    h.name,
+                    side(h),
+                    w.name,
+                    side(w)
+                ));
+            }
+            if w.labeled && w.name != h.name {
+                return Some(format!(
+                    "the label `{}` is declared `{}`, and a label is part of the call",
+                    h.name, w.name
+                ));
+            }
+            if w.mode != h.mode || wt != h.ty {
+                return Some(format!(
+                    "`{}` is `{}{}`, and `{}{}` is declared",
+                    h.name,
+                    marker(h.mode),
+                    self.show(&h.ty),
+                    marker(w.mode),
+                    self.show(&wt)
+                ));
+            }
+        }
+        let wr = want_ty(&want.result);
+        if has_unknown(&wr, 0) || has_unknown(&have.result, 0) {
+            return None;
+        }
+        if wr != have.result {
+            return Some(format!(
+                "it returns `{}`, and `{}` is declared",
+                self.show(&have.result),
+                self.show(&wr)
+            ));
+        }
+        None
+    }
+}
+
+fn marker(m: Mode) -> &'static str {
+    m.marker()
+}
+
+/// Whether `t` holds an `Unknown`: a part that did not resolve, which has
+/// its own diagnostic.
+fn has_unknown(t: &Ty, depth: usize) -> bool {
+    if depth > super::ty::MAX_DEPTH {
+        return true;
+    }
+    match t {
+        Ty::Unknown => true,
+        Ty::Named(_, a) | Ty::Tuple(a) | Ty::Union(a) => a.iter().any(|x| has_unknown(x, depth + 1)),
+        Ty::Fn(ps, r) => {
+            ps.iter().any(|(_, x)| has_unknown(x, depth + 1)) || has_unknown(r, depth + 1)
+        }
+        _ => false,
+    }
+}

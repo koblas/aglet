@@ -27,7 +27,7 @@ impl Step for Pad {
   { 0 }
 }
 
-pub fn first(p: Pad) -> Int {
+fn first(p: Pad) -> Int {
   p.step()
 }
 

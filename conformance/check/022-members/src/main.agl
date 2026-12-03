@@ -20,8 +20,6 @@ impl<T> Describe for T {
 
 interface Area {
   fn area(self) -> Int
-
-  fn perimeter(self) -> Int
 }
 
 impl Area for (Int, Int) {
@@ -113,10 +111,10 @@ fn either(v: Pair | Wrapped) -> Int {
 }
 
 fn shapes(t: (Int, Int)) -> Int {
-  t.area() + t.perimeter()
+  t.area()
 }
 
-pub fn members(m: money.Money, xs: List<Int>, p: Pair, n: Positive) -> Int {
+fn members(m: money.Money, xs: List<Int>, p: Pair, n: Positive) -> Int {
   let zero = money.Money.zero
   let price = money.Money.usd(2).percent(25)
   let read = m.cents + m.cents() + zero.cents + price.cents

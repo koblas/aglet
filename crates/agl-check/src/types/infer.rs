@@ -25,6 +25,7 @@ use agl_syntax::{
 use std::collections::{HashMap, HashSet};
 
 mod member;
+pub(in crate::types) use member::listed;
 mod pattern;
 
 /// What a node's parent expects of it.

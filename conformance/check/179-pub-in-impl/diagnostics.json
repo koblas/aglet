@@ -123,6 +123,26 @@
     }
   },
   {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`Named` declares no function `extra`; an `impl Named for …` holds only those it declares: move `extra` to an inherent `impl`",
+    "related": [],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 27
+      }
+    }
+  },
+  {
     "code": "E0232",
     "docs": "agl explain E0232",
     "fixes": [
@@ -159,6 +179,26 @@
       "file": "src/main.agl",
       "start": {
         "col": 3,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`Step` declares no function `zero`; an `impl Step for …` holds only those it declares: move `zero` to an inherent `impl`",
+    "related": [],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
         "line": 43
       }
     }

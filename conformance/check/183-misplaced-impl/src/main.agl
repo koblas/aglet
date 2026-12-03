@@ -1,0 +1,25 @@
+module app
+
+import app.money
+
+// Neither `Show` nor `Int` is this module's.
+impl Show for Int {
+  fn show(self) -> String { "int" }
+}
+
+// A blanket impl of a prelude interface.
+impl<T> Ord for T {
+  fn cmp(self, other: T) -> Ordering { Equal }
+}
+
+// Another module's interface for another module's type.
+impl money.Priced for money.Money {
+  fn price(self) -> Int { 0 }
+}
+
+// A misplaced impl's missing member is still E0230.
+impl money.Priced for String {}
+
+fn use_it(m: money.Money) -> Int {
+  m.cents
+}

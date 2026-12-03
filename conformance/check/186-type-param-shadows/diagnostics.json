@@ -1,0 +1,97 @@
+[
+  {
+    "code": "E0160",
+    "docs": "agl explain E0160",
+    "fixes": [],
+    "message": "`Money` is already a type of this module; there is no shadowing: rename the type parameter",
+    "related": [
+      {
+        "message": "`Money` is declared here",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 3
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 3
+          }
+        }
+      }
+    ],
+    "rule": "shadowing",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0160",
+    "docs": "agl explain E0160",
+    "fixes": [],
+    "message": "`Int` is already a prelude type; there is no shadowing: rename the type parameter",
+    "related": [],
+    "rule": "shadowing",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0160",
+    "docs": "agl explain E0160",
+    "fixes": [],
+    "message": "`Ord` is already a prelude type; there is no shadowing: rename the type parameter",
+    "related": [],
+    "rule": "shadowing",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0160",
+    "docs": "agl explain E0160",
+    "fixes": [],
+    "message": "`T` is already a type parameter here; there is no shadowing: rename the type parameter",
+    "related": [],
+    "rule": "shadowing",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 18
+      }
+    }
+  }
+]
