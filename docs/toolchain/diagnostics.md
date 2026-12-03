@@ -69,8 +69,12 @@ imports, items, visibility, deprecation and local names:
 | --- | --- |
 | E0150 | A file's `module` line is not the package name plus its directory under `src/`. Safe fix when the directory is a module name |
 | E0152 | A variant name used twice in one module |
-| E0153 | Two imports in one file with the same last segment |
+| E0153 | Two imports in one file bind the same qualifier, or import the same module. Give one an alias |
 | E0154 | An import cycle between the package's modules |
+| E0155 | A dotted qualifier at a use, as `ledger.accounts.post(e)`. Safe fix to the file's qualifier for that module |
+| E0157 | A dependency handle in `agl.toml` that is `std`, the package's own name, repeated, or not a lower-case name |
+| E0158 | An alias where the plain import would not clash. The safe fix removes it and renames its uses |
+| E0159 | A module imported under two aliases in one package. The safe fix writes the first one |
 | E0160 | A binding reuses a visible name: a local, parameter, module item or imported module; or an import names an item, not a module |
 | E0161 | An unused binding. The fix writes `_` |
 | E0162 | An unused import. The safe fix removes it |
@@ -79,7 +83,7 @@ imports, items, visibility, deprecation and local names:
 | E0171 | A `deprecated use` replacement that does not exist, is not visible where the deprecated function is, has another signature, or is itself deprecated |
 | E0196 | An item declared twice in one module, or named after a prelude name |
 | E0197 | A member of another module that is not `pub`, or the constructor of a `pub opaque` type |
-| E0198 | Import of a module that does not exist |
+| E0198 | Import of a module that does not exist. For an unknown first segment, the message lists the handles `agl.toml` declares |
 | E0199 | Unknown name, or a member `m.x` that module `m` does not have |
 
 A name from another module is written through that module: `quotes.Priced`,

@@ -1,0 +1,12 @@
+module m
+
+import app.quotes as _
+
+fn as() -> Int {
+  1
+}
+
+fn b() -> Int {
+  let as = 1
+  as
+}

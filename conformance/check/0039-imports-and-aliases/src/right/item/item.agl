@@ -1,0 +1,12 @@
+module app.right.item
+
+pub type Shape =
+  | Dot
+  | Line(len: Int)
+
+pub fn length(s: Shape) -> Int {
+  match s {
+    Dot => 0,
+    Line(n) => n,
+  }
+}

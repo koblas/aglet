@@ -1,0 +1,3 @@
+module app.legacy.rates
+
+pub fn old(sku: String) -> Int { 2 }

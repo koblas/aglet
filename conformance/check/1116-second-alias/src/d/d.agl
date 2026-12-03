@@ -1,0 +1,9 @@
+module app.d
+
+// The existing alias is an item of this module, in another file: no fix.
+import app.left.item as lit
+import app.right.item
+
+fn d() -> Int {
+  lit.f() + item.g() + left_item()
+}

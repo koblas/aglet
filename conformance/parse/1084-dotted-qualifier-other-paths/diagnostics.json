@@ -1,0 +1,125 @@
+[
+  {
+    "code": "E0155",
+    "docs": "agl explain E0155",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "shapes",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 3
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 6,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "write `shapes`"
+      }
+    ],
+    "message": "a qualifier is one name: import `app.shapes` and write `shapes.Show`, or its alias in place of `shapes`",
+    "related": [],
+    "rule": "dotted-qualifier",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 6,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "E0155",
+    "docs": "agl explain E0155",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "quotes",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 6
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 5,
+                "line": 6
+              }
+            }
+          }
+        ],
+        "title": "write `quotes`"
+      }
+    ],
+    "message": "a qualifier is one name: import `app.quotes` and write `quotes.Money`, or its alias in place of `quotes`",
+    "related": [],
+    "rule": "dotted-qualifier",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 6
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0155",
+    "docs": "agl explain E0155",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "quotes",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 11
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 10,
+                "line": 11
+              }
+            }
+          }
+        ],
+        "title": "write `quotes`"
+      }
+    ],
+    "message": "a qualifier is one name: import `app.quotes` and write `quotes.Money`, or its alias in place of `quotes`",
+    "related": [],
+    "rule": "dotted-qualifier",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 11
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 10,
+        "line": 11
+      }
+    }
+  }
+]

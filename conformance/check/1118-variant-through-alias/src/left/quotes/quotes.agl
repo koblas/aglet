@@ -1,0 +1,5 @@
+module app.left.quotes
+
+pub type Quote =
+  | Priced(cents: Int)
+  | Pending

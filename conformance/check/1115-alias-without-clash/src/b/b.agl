@@ -1,0 +1,8 @@
+module app.b
+
+// An alias that repeats the last segment.
+import app.left.item as item
+
+fn b() -> Int {
+  item.f()
+}

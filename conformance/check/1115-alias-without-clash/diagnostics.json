@@ -1,0 +1,201 @@
+[
+  {
+    "code": "E0158",
+    "docs": "agl explain E0158",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 4
+              },
+              "file": "src/a/a.agl",
+              "start": {
+                "col": 16,
+                "line": 4
+              }
+            }
+          },
+          {
+            "replace": "time",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 7
+              },
+              "file": "src/a/a.agl",
+              "start": {
+                "col": 3,
+                "line": 7
+              }
+            }
+          },
+          {
+            "replace": "time",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 7
+              },
+              "file": "src/a/a.agl",
+              "start": {
+                "col": 17,
+                "line": 7
+              }
+            }
+          }
+        ],
+        "title": "remove the alias and write `time`"
+      }
+    ],
+    "message": "no other import of this file binds `time`, so `std.time` needs no alias",
+    "related": [],
+    "rule": "alias-without-clash",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 4
+      },
+      "file": "src/a/a.agl",
+      "start": {
+        "col": 20,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0158",
+    "docs": "agl explain E0158",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 29,
+                "line": 4
+              },
+              "file": "src/b/b.agl",
+              "start": {
+                "col": 21,
+                "line": 4
+              }
+            }
+          },
+          {
+            "replace": "item",
+            "span": {
+              "end": {
+                "col": 7,
+                "line": 7
+              },
+              "file": "src/b/b.agl",
+              "start": {
+                "col": 3,
+                "line": 7
+              }
+            }
+          }
+        ],
+        "title": "remove the alias and write `item`"
+      }
+    ],
+    "message": "`app.left.item` already binds `item`; the alias repeats it",
+    "related": [],
+    "rule": "alias-without-clash",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 4
+      },
+      "file": "src/b/b.agl",
+      "start": {
+        "col": 25,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0158",
+    "docs": "agl explain E0158",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 34,
+                "line": 5
+              },
+              "file": "src/c/c.agl",
+              "start": {
+                "col": 21,
+                "line": 5
+              }
+            }
+          },
+          {
+            "replace": "item",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 9
+              },
+              "file": "src/c/c.agl",
+              "start": {
+                "col": 3,
+                "line": 9
+              }
+            }
+          }
+        ],
+        "title": "remove the alias and write `item`"
+      }
+    ],
+    "message": "no other import of this file binds `item`, so `app.left.item` needs no alias",
+    "related": [],
+    "rule": "alias-without-clash",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 5
+      },
+      "file": "src/c/c.agl",
+      "start": {
+        "col": 25,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0158",
+    "docs": "agl explain E0158",
+    "fixes": [],
+    "message": "no other import of this file binds `time`, so `std.time` needs no alias",
+    "related": [],
+    "rule": "alias-without-clash",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 4
+      },
+      "file": "src/d/d.agl",
+      "start": {
+        "col": 20,
+        "line": 4
+      }
+    }
+  }
+]

@@ -1,0 +1,9 @@
+module app.bare
+
+// `import app` written only as the base of a dotted qualifier: one E0155,
+// no E0162.
+import app
+
+fn b() -> Int {
+  app.quotes.price()
+}

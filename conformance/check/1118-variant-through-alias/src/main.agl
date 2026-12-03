@@ -1,0 +1,13 @@
+module app
+
+// The fix qualifies the variant with the file's alias (decision PK-6).
+import app.left.quotes as left_quotes
+import app.right.quotes
+
+fn make() -> left_quotes.Quote {
+  Priced(3)
+}
+
+fn level() -> quotes.Level {
+  quotes.Full
+}

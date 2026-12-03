@@ -496,6 +496,19 @@ impl<'a> Env<'a> {
         imps.list.get(i).map(|imp| imp.target)
     }
 
+    /// The qualifier `unit` binds to package module `module`: its alias or
+    /// last segment, when the file imports it.
+    pub(crate) fn qualifier_in(&self, unit: usize, module: usize) -> Option<&str> {
+        self.imports
+            .get(unit)?
+            .list
+            .iter()
+            .find_map(|imp| match imp.target {
+                Target::Module(m) if m == module && imp.binds => Some(imp.name.as_str()),
+                _ => None,
+            })
+    }
+
     /// How a message in `unit` writes a type with no variables.
     pub(crate) fn show_ty(&self, unit: usize, t: &Ty) -> String {
         let mut s = String::new();
@@ -513,7 +526,10 @@ impl<'a> Env<'a> {
                     return name.to_string();
                 }
                 let path = self.pkg.modules.get(*module).map(|m| m.path.as_str());
-                let seg = path.and_then(|p| p.rsplit('.').next()).unwrap_or_default();
+                let seg = self
+                    .qualifier_in(unit, *module)
+                    .or_else(|| path.and_then(|p| p.rsplit('.').next()))
+                    .unwrap_or_default();
                 format!("{seg}.{name}")
             }
         }

@@ -1,0 +1,8 @@
+module app.a
+
+// Nothing else ends in `time`: the fix drops the alias and renames uses.
+import std.time as clock
+
+fn a() -> Int {
+  clock.ms(1) + clock.ms(2)
+}

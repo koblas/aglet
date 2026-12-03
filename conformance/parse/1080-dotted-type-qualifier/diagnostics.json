@@ -1,0 +1,83 @@
+[
+  {
+    "code": "E0155",
+    "docs": "agl explain E0155",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "accounts",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 3
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 9,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "write `accounts`"
+      }
+    ],
+    "message": "a qualifier is one name: import `ledger.accounts` and write `accounts.Entry`, or its alias in place of `accounts`",
+    "related": [],
+    "rule": "dotted-qualifier",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected a type name, found `entry`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 25,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0155",
+    "docs": "agl explain E0155",
+    "fixes": [],
+    "message": "a qualifier is one name, and `Self` takes none: write `Self`",
+    "related": [],
+    "rule": "dotted-qualifier",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 11
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 11
+      }
+    }
+  }
+]

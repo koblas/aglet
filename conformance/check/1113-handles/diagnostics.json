@@ -1,0 +1,162 @@
+[
+  {
+    "code": "E0157",
+    "docs": "agl explain E0157",
+    "fixes": [],
+    "message": "`std` cannot be a dependency handle: `std` is the standard library; choose another handle",
+    "related": [],
+    "rule": "bad-handle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 8
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 1,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0157",
+    "docs": "agl explain E0157",
+    "fixes": [],
+    "message": "`app` cannot be a dependency handle: `app` is this package's own name; choose another handle",
+    "related": [],
+    "rule": "bad-handle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 9
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 1,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0157",
+    "docs": "agl explain E0157",
+    "fixes": [],
+    "message": "`Ledger` cannot be a dependency handle: a handle is a lower-case name, `[a-z_][a-z0-9_]*`, not `_` and not a reserved word; choose another handle",
+    "related": [],
+    "rule": "bad-handle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 10
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 1,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0157",
+    "docs": "agl explain E0157",
+    "fixes": [],
+    "message": "`match` cannot be a dependency handle: a handle is a lower-case name, `[a-z_][a-z0-9_]*`, not `_` and not a reserved word; choose another handle",
+    "related": [],
+    "rule": "bad-handle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 11
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 1,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "E0157",
+    "docs": "agl explain E0157",
+    "fixes": [],
+    "message": "`_` cannot be a dependency handle: a handle is a lower-case name, `[a-z_][a-z0-9_]*`, not `_` and not a reserved word; choose another handle",
+    "related": [],
+    "rule": "bad-handle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 2,
+        "line": 12
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 1,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0157",
+    "docs": "agl explain E0157",
+    "fixes": [],
+    "message": "handle `billing` is declared twice under `[dependencies]`; a handle is unique in its manifest",
+    "related": [],
+    "rule": "bad-handle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 13
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 1,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0157",
+    "docs": "agl explain E0157",
+    "fixes": [],
+    "message": "handle `acme` is declared twice under `[dependencies]`; a handle is unique in its manifest",
+    "related": [],
+    "rule": "bad-handle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 18
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 15,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0198",
+    "docs": "agl explain E0198",
+    "fixes": [],
+    "message": "no module `ledgr.accounts`: `ledgr` is not `std`, this package (`app`), or a dependency handle; agl.toml declares `acme`, `billing`, `utils`",
+    "related": [],
+    "rule": "unknown-module",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 5
+      }
+    }
+  }
+]

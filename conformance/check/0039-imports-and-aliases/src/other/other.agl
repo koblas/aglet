@@ -1,0 +1,9 @@
+module app.other
+
+// The same module under the same alias in a second file.
+import app.left.item
+import app.right.item as right_item
+
+fn dot() -> right_item.Shape {
+  right_item.Line(item.usd(1).cents)
+}

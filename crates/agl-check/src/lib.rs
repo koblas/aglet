@@ -73,13 +73,11 @@ pub fn check_package(src: PackageSource) -> Report {
             manifest_diags.push(d);
             None
         }
-        None => match manifest::read(&manifest_file) {
-            Ok(m) => Some(m),
-            Err(d) => {
-                manifest_diags.push(d);
-                None
-            }
-        },
+        None => {
+            let (m, d) = manifest::read(&manifest_file);
+            manifest_diags = d;
+            m
+        }
     };
 
     let mut files = src.files;
@@ -126,6 +124,7 @@ pub fn check_package(src: PackageSource) -> Report {
         names(manifest, &mut units);
     }
 
+    diag::sort(&mut manifest_diags);
     report.files.push(FileReport {
         file: manifest_file,
         diagnostics: manifest_diags,
@@ -153,6 +152,7 @@ fn names(manifest: &manifest::Manifest, units: &mut [Unit]) {
     let mut file_imports = imports::resolve(manifest, &pkg, &item_tables, units, &mut extra);
     let deps = deprecate::build(&pkg, units, &item_tables, &file_imports, &mut extra);
     let cx = scope::Context {
+        manifest,
         pkg: &pkg,
         tables: &item_tables,
         deps: &deps,
@@ -193,7 +193,7 @@ fn names(manifest: &manifest::Manifest, units: &mut [Unit]) {
         }
     }
     types::law_data(&env, &self_eq, &mut extra);
-    imports::finish(&pkg, units, &file_imports, &mut extra);
+    imports::finish(&pkg, &item_tables, units, &file_imports, &mut extra);
     for (u, d) in units.iter_mut().zip(extra) {
         u.diagnostics.extend(d);
     }
@@ -337,7 +337,18 @@ mod tests {
     }
 
     #[test]
-    fn a_dependency_named_after_the_package_is_ignored() {
+    fn a_long_chain_on_an_import_checks_in_linear_time() {
+        // The dotted-qualifier search stops at the deepest module path, so
+        // a 20,000-member chain on a qualifier is one pass, not quadratic.
+        let chain = vec!["a"; 20_000].join(".");
+        let src =
+            format!("module app\n\nimport std.time\n\nfn f() -> Int {{\n  time.{chain}\n}}\n");
+        let got = one(MANIFEST, &[("src/main.agl", src.as_bytes())]);
+        assert!(got.iter().all(|(_, c)| *c != "E0155"), "{got:?}");
+    }
+
+    #[test]
+    fn a_dependency_named_after_the_package_is_e0157_and_dropped() {
         let m = b"[package]\nname = \"app\"\n[dependencies]\napp = { path = \"x\" }\n";
         let got = one(
             m,
@@ -347,6 +358,9 @@ mod tests {
             )],
         );
         let names: Vec<_> = got.iter().filter(|(_, c)| *c != "E0010").collect();
-        assert_eq!(names, vec![&pair("src/main.agl", "E0198")]);
+        assert_eq!(
+            names,
+            vec![&pair("agl.toml", "E0157"), &pair("src/main.agl", "E0198")]
+        );
     }
 }

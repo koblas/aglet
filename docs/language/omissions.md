@@ -25,7 +25,7 @@ grow from what models actually write.
 | E0027 | `async`, `await` | A plain call that passes `Io` | Built |
 | E0028 | `.unwrap()`, `.expect("...")` | `match`, `?` or `.or(...)` | Built |
 | E0029 | `print(...)`, `println!`, `console.log` | `io.console.print` or `io.log.info` | Built |
-| E0030 | `import x as y`, `from x import y`, `use x::*` | `import x`, then `x.name` | Built |
+| E0030 | `from x import y`, `use x::*` | `import x`, then `x.name` | Built |
 | E0031 | `;` at the end of a statement | Remove it | Built |
 | E0032 | `xs[i]` | `xs.get(i)` | Built |
 | E0033 | `switch`, `case` | `match` | Built |

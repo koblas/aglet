@@ -26,7 +26,7 @@ word_enum! {
     /// Reserved words. `result`, `old`, `len` and `matching` are contextual
     /// and lex as ordinary names.
     Keyword {
-        Module = "module", Import = "import", Pub = "pub", Opaque = "opaque",
+        Module = "module", Import = "import", As = "as", Pub = "pub", Opaque = "opaque",
         Resource = "resource", Type = "type", New = "new", Interface = "interface",
         Impl = "impl", For = "for", Fn = "fn", Let = "let", Var = "var", Mut = "mut",
         Take = "take", If = "if", Else = "else", Match = "match", Is = "is", In = "in",

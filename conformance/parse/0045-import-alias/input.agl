@@ -1,0 +1,4 @@
+module m
+
+import app.left.item
+import app.right.item as right_item

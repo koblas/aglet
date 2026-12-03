@@ -1,0 +1,14 @@
+module m
+
+impl app.shapes.Show for Dot {}
+
+fn a() -> Int {
+  f<app.quotes.Money>(1)
+}
+
+fn b(x: Int) -> Int {
+  match x {
+    t is app.quotes.Money => 1,
+    _ => 0,
+  }
+}

@@ -1,0 +1,44 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["ImportDecl",
+    "keyword import",
+    ["ModPath", "lower app", "punct .", "lower right", "punct .", "lower item"],
+    "keyword as"
+  ],
+  ["Error", "upper Item"],
+  "newline \n",
+  ["ImportDecl",
+    "keyword import",
+    ["ModPath", "lower app", "punct .", "lower left", "punct .", "lower item"],
+    "keyword as",
+    "lower a"
+  ],
+  ["Error", "punct .", "lower b"],
+  "newline \n",
+  ["ImportDecl",
+    "keyword import",
+    ["ModPath", "lower app", "punct .", "lower top", "punct .", "lower item"],
+    "keyword as",
+    "lower x"
+  ],
+  ["Error", "keyword as", "lower y"],
+  "newline \n",
+  ["ImportDecl",
+    "keyword import",
+    ["ModPath", "lower app", "punct .", "lower low", "punct .", "lower item"],
+    "keyword as"
+  ],
+  ["Error", "keyword type"],
+  "newline \n",
+  ["ImportDecl",
+    "keyword import",
+    ["ModPath", "lower app", "punct .", "lower end", "punct .", "lower item"],
+    "keyword as"
+  ],
+  "newline \n"
+]

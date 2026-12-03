@@ -1,0 +1,10 @@
+module app
+
+// The fix writes the replacement through the file's alias (decision PK-6).
+import app.legacy.rates
+import app.pricing
+import app.rates as base_rates
+
+fn a() -> Int {
+  pricing.lookup("a") + rates.old("b") + base_rates.rate("c")
+}

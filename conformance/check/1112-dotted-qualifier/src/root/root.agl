@@ -1,0 +1,8 @@
+module app.root
+
+// `import app` binds `app`; `app.quotes` is still a dotted qualifier.
+import app
+
+fn e() -> Int {
+  app.quotes.price() + app.helper()
+}

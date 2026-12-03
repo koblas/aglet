@@ -1,0 +1,3 @@
+module app.client.sub
+
+pub fn g() -> Int { 2 }

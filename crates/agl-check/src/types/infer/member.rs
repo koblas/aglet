@@ -1721,13 +1721,7 @@ impl Walk<'_, '_> {
         let shown = if *module == self.module {
             name.to_string()
         } else {
-            let path = self.module_path(*module);
-            let seg = path.rsplit('.').next()?;
-            let here =
-                matches!(self.env.import(self.unit, seg), Some(Target::Module(m)) if m == *module);
-            if !here {
-                return None;
-            }
+            let seg = self.env.qualifier_in(self.unit, *module)?;
             format!("{seg}.{name}")
         };
         Some((

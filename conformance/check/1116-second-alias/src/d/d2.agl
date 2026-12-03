@@ -1,0 +1,3 @@
+module app.d
+
+fn left_item() -> Int { 3 }

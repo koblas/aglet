@@ -1,0 +1,62 @@
+[
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected the alias, a lower-case name, found `_`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 22,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected a function name, found `as`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 4,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected a pattern, found `as`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 10
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 7,
+        "line": 10
+      }
+    }
+  }
+]

@@ -1,0 +1,9 @@
+module app.e
+
+// One module imported twice, once aliased: E0153 alone, no E0158.
+import app.left.item as q
+import app.left.item
+
+fn e() -> Int {
+  q.f()
+}

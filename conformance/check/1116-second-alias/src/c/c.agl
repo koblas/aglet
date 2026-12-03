@@ -1,0 +1,9 @@
+module app.c
+
+// The existing alias is a name this file already uses: no fix.
+import app.left.item as lft
+import app.right.item
+
+fn c(left_item: Int) -> Int {
+  lft.f() + item.g() + left_item
+}

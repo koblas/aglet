@@ -5,6 +5,8 @@
 //! link counts one level of depth.
 
 use super::{Completed, Mode, Parser, comma_list, cursor::continues};
+use crate::diag::{Applicability, Diagnostic, Edit};
+use crate::span::Span;
 use crate::syntax_kind::SyntaxKind;
 use crate::token::{Keyword, Punct, Token, TokenKind};
 use std::collections::HashMap;
@@ -96,8 +98,7 @@ fn atom(p: &mut Parser<'_>) -> Option<Completed> {
             Some(m.complete(p, SyntaxKind::PathType))
         }
         TokenKind::Lower => {
-            p.bump();
-            p.expect_p(Punct::Dot);
+            qualifier(p, false);
             if p.at(TokenKind::Upper) || p.at_kw(Keyword::SelfType) {
                 p.bump();
             } else {
@@ -165,8 +166,7 @@ pub(crate) fn type_params(p: &mut Parser<'_>) -> Completed {
 fn bound(p: &mut Parser<'_>) {
     let m = p.start();
     if p.at(TokenKind::Lower) && p.nth(1) == TokenKind::Punct(Punct::Dot) {
-        p.bump();
-        p.bump();
+        qualifier(p, false);
         p.expect(TokenKind::Upper, "an interface");
     } else if p.at_kw(Keyword::SelfType) {
         p.bump();
@@ -177,6 +177,75 @@ fn bound(p: &mut Parser<'_>) {
         type_args(p);
     }
     m.complete(p, SyntaxKind::Bound);
+}
+
+/// `lower "."`, the one-token module qualifier of a type, bound or
+/// pattern path, at a `lower`. A longer run before the name, as
+/// `ledger.accounts.Entry`, is E0155 (spec section 3): the run stays in
+/// the path's node, and the review fix keeps its last segment, which is
+/// the qualifier unless the file imports the module under an alias.
+/// E0155 is reported only when the run ends at a name the path allows (an
+/// `Upper`, or a `lower` where `lower_name` says so, as in `FnPath`) and
+/// every segment lexed as a clean name; otherwise the error at the name,
+/// or the lexer's, is the one report.
+pub(crate) fn qualifier(p: &mut Parser<'_>, lower_name: bool) {
+    let first = p.cur.current_index();
+    let mut last = first;
+    let mut clean = is_name(p.text_at(first));
+    p.bump();
+    p.expect_p(Punct::Dot);
+    while p.at(TokenKind::Lower) && p.nth_p(1, Punct::Dot) {
+        last = p.cur.current_index();
+        clean &= is_name(p.text_at(last));
+        p.bump();
+        p.bump();
+    }
+    let at_self = p.at_kw(Keyword::SelfType);
+    let at_name = p.at(TokenKind::Upper) || at_self || (lower_name && p.at(TokenKind::Lower));
+    if last == first || !clean || !at_name {
+        return;
+    }
+    let span = Span::new(
+        p.span_at(first).start as usize,
+        p.span_at(last).end as usize,
+    );
+    let keep = p.text_at(last).to_string();
+    let name = p.text_at(p.cur.current_index());
+    let path = p
+        .src
+        .get(span.range())
+        .unwrap_or_default()
+        .trim_end_matches('.')
+        .to_string();
+    let message = if at_self {
+        "a qualifier is one name, and `Self` takes none: write `Self`".to_string()
+    } else {
+        format!(
+            "a qualifier is one name: import `{path}` and write `{keep}.{name}`, or its alias \
+             in place of `{keep}`"
+        )
+    };
+    let mut d = Diagnostic::error("E0155", span, message);
+    // `Self` takes no qualifier at all, so keeping one segment fixes
+    // nothing there (decision GN-29).
+    if !at_self {
+        d = d.with_fix(
+            format!("write `{keep}`"),
+            Applicability::Review,
+            vec![Edit {
+                span,
+                replace: keep,
+            }],
+        );
+    }
+    p.report(d);
+}
+
+/// Whether `s` lexed as a clean `lower` name, `[a-z_][a-z0-9_]*`.
+fn is_name(s: &str) -> bool {
+    !s.is_empty()
+        && s.bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
 }
 
 /// How deep the recogniser nests brackets before it gives up: the parser's
@@ -308,7 +377,15 @@ impl Run<'_> {
                 if self.kind(k) != TokenKind::Punct(Punct::Dot) {
                     return Err(Fail::NoMatch);
                 }
-                let k = self.skip(k + 1, nested);
+                let mut k = self.skip(k + 1, nested);
+                // A dotted qualifier (E0155) still ends where the type does.
+                while self.kind(k) == TokenKind::Lower {
+                    let d = self.skip(k + 1, nested);
+                    if self.kind(d) != TokenKind::Punct(Punct::Dot) {
+                        return Err(Fail::NoMatch);
+                    }
+                    k = self.skip(d + 1, nested);
+                }
                 if !matches!(
                     self.kind(k),
                     TokenKind::Upper | TokenKind::Keyword(Keyword::SelfType)

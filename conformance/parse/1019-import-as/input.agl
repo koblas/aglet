@@ -1,3 +1,0 @@
-module m
-
-import std.string as t

@@ -24,10 +24,10 @@
         "title": "remove the repeated import"
       }
     ],
-    "message": "`string` is already imported; two imports cannot bind one name, and there are no aliases",
+    "message": "`std.string` is already imported in this file",
     "related": [
       {
-        "message": "`string` is bound here",
+        "message": "`std.string` is imported here",
         "span": {
           "end": {
             "col": 18,

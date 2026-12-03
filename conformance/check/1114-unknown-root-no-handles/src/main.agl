@@ -1,0 +1,7 @@
+module app
+
+import ledger.accounts
+
+fn total() -> Int {
+  accounts.post(1)
+}

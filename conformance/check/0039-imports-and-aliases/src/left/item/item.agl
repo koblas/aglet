@@ -1,0 +1,13 @@
+module app.left.item
+
+pub type Money = { cents: Int }
+
+impl Money {
+  pub fn usd(cents: Int) -> Money {
+    Money(cents)
+  }
+}
+
+pub fn usd(cents: Int) -> Money {
+  Money.usd(cents)
+}

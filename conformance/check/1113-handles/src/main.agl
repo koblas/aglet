@@ -1,0 +1,10 @@
+module app
+
+import acme.tools
+import billing
+import ledgr.accounts
+import utils
+
+fn total() -> Int {
+  billing.charge(1) + tools.sum(2) + accounts.post(3) + utils.pad(4)
+}

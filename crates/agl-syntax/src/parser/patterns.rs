@@ -107,8 +107,7 @@ fn int_bound(p: &mut Parser<'_>) {
 fn ctor_pat(p: &mut Parser<'_>) -> Completed {
     let m = p.start();
     if p.at(TokenKind::Lower) {
-        p.bump();
-        p.bump();
+        types::qualifier(p, false);
     }
     p.expect(TokenKind::Upper, "a variant or type name");
     if p.at_p(Punct::LParen) {

@@ -30,7 +30,7 @@ syntax_kinds! {
 
     /// `ModuleDecl = "module" ModPath`.
     ModuleDecl,
-    /// `ImportDecl = "import" ModPath`.
+    /// `ImportDecl = "import" ModPath [ "as" lower ]`.
     ImportDecl,
     /// `ModPath = lower { "." lower }`.
     ModPath,

@@ -1,0 +1,10 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2027"
+
+# A handle need not match the name the dependency gives itself.
+[dependencies]
+billing = { path = "../billing" }
+acme_utils = { path = "../acme/utils" }
+ledger = { git = "https://example.com/ledger.git", rev = "4f2a9c1" }

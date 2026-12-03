@@ -1,0 +1,13 @@
+module app.client
+
+pub type Limits = { max: Int, min: Int }
+
+pub let limits: Limits = Limits(max: 10, min: 1)
+
+// An item named like a submodule, `app.client.sub`: `client.sub` reads
+// the item.
+pub let sub: Limits = Limits(max: 2, min: 0)
+
+pub fn connect() -> Int {
+  limits.max
+}
