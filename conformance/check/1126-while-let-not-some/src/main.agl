@@ -1,0 +1,50 @@
+module app
+
+type Fault = | Fault
+
+fn read(n: Int) -> Result<Option<Int>, Fault> {
+  if n > 3 {
+    return Err(Fault)
+  }
+  return Ok(Some(n))
+}
+
+fn result_pattern() -> Int {
+  var i = 0
+  while let Ok(n) = read(i) {
+    i = i + 1
+    let _ = n
+  }
+  return i
+}
+
+fn refutable_inner() -> Int {
+  var i = 0
+  while let Some(Some(n)) = read(i).ok() {
+    i = i + n
+  }
+  return i
+}
+
+fn literal_inner(xs: List<Int>) -> Int {
+  var i = 0
+  while let Some(0) = xs.get(i) {
+    i = i + 1
+  }
+  return i
+}
+
+fn bare_name(xs: List<Int>) -> Int {
+  var i = 0
+  while let x = xs.get(i) {
+    i = i + 1
+    let _ = x
+  }
+  return i
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = result_pattern() + refutable_inner() + literal_inner([0]) + bare_name([1])
+  assert n + args.len() >= 0, "used"
+  return Ok(())
+}

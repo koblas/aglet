@@ -1,0 +1,195 @@
+module app
+
+type Status =
+  | Pending
+  | Shipped(eta: Int)
+  | Priced(total: Int, expires: Int)
+
+type Point = { x: Int, y: Int }
+
+type Percent = Int in 0..=100
+
+type Code = { n: Int }
+
+type Note = { text: String }
+
+fn status(s: Status) -> Int {
+  match s {
+    Pending => 0,
+    Shipped(eta) => eta,
+    Priced(total, ..) => total,
+  }
+}
+
+fn flag(n: Int) -> Int {
+  match n > 0 {
+    true => 1,
+    false => 0,
+  }
+}
+
+fn maybe(o: Option<Bool>) -> Int {
+  match o {
+    Some(true) => 2,
+    Some(false) => 1,
+    None => 0,
+  }
+}
+
+fn pair(p: (Bool, Bool)) -> Int {
+  match p {
+    (true, _) => 1,
+    (false, true) => 2,
+    (_, false) => 3,
+  }
+}
+
+fn small(n: Int8) -> Int {
+  match n {
+    -128..=-1 => 0,
+    0 => 1,
+    1..=127 => 2,
+  }
+}
+
+fn byte(n: UInt8) -> Int {
+  match n {
+    0..10 => 0,
+    10..=255 => 1,
+  }
+}
+
+fn text(s: String) -> Int {
+  match s {
+    "a" => 1,
+    _ => 0,
+  }
+}
+
+fn order(o: Ordering) -> Int {
+  match o {
+    Less => 0,
+    Equal => 1,
+    Greater => 2,
+  }
+}
+
+fn record(p: Point) -> Int {
+  match p {
+    Point(x: 0, ..) => 0,
+    Point(x, y) => x + y,
+  }
+}
+
+fn size(r: Result<Int, Code | Note>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(c is Code) => c.n,
+    Err(t is Note) => t.text.len(),
+  }
+}
+
+fn kind(k: TrapKind) -> Int {
+  match k {
+    Assertion => 0,
+    Contract => 1,
+    Todo => 2,
+    OutOfMemory => 3,
+    StackOverflow => 4,
+    Overflow => 5,
+  }
+}
+
+fn percent(p: Percent) -> Int {
+  match p {
+    0..=50 => 0,
+    51..=100 => 1,
+  }
+}
+
+fn octet(b: Byte) -> Int {
+  match b {
+    0 => 0,
+    1..=255 => 1,
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = status(Pending) + flag(1) + maybe(None) + pair((true, false)) + small(1) + byte(2)
+  let m = text("a") +
+    order(Less) +
+    record(Point(x: 1, y: 2)) +
+    size(Ok(1)) +
+    kind(Todo) +
+    percent(1) +
+    octet(1)
+  assert n + m > 0 && args.len() >= 0, "used"
+  return Ok(())
+}
+
+// One arm per column and a catch-all: the columns the arms do not split
+// both ways are decided without trying each value.
+fn first_set(
+  t: (
+    Bool,
+    Bool,
+    Bool,
+    Bool,
+    Bool,
+    Bool,
+    Bool,
+    Bool,
+    Bool,
+    Bool,
+    Bool,
+    Bool,
+    Bool,
+    Bool,
+    Bool,
+    Bool,
+    Bool,
+    Bool,
+    Bool,
+    Bool,
+  ),
+)
+  -> Int
+{
+  match t {
+    (true, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _) => 0,
+    (_, true, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _) => 1,
+    (_, _, true, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _) => 2,
+    (_, _, _, true, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _) => 3,
+    (_, _, _, _, true, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _) => 4,
+    (_, _, _, _, _, true, _, _, _, _, _, _, _, _, _, _, _, _, _, _) => 5,
+    (_, _, _, _, _, _, true, _, _, _, _, _, _, _, _, _, _, _, _, _) => 6,
+    (_, _, _, _, _, _, _, true, _, _, _, _, _, _, _, _, _, _, _, _) => 7,
+    (_, _, _, _, _, _, _, _, true, _, _, _, _, _, _, _, _, _, _, _) => 8,
+    (_, _, _, _, _, _, _, _, _, true, _, _, _, _, _, _, _, _, _, _) => 9,
+    (_, _, _, _, _, _, _, _, _, _, true, _, _, _, _, _, _, _, _, _) => 10,
+    (_, _, _, _, _, _, _, _, _, _, _, true, _, _, _, _, _, _, _, _) => 11,
+    (_, _, _, _, _, _, _, _, _, _, _, _, true, _, _, _, _, _, _, _) => 12,
+    (_, _, _, _, _, _, _, _, _, _, _, _, _, true, _, _, _, _, _, _) => 13,
+    (_, _, _, _, _, _, _, _, _, _, _, _, _, _, true, _, _, _, _, _) => 14,
+    (_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, true, _, _, _, _) => 15,
+    (_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, true, _, _, _) => 16,
+    (_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, true, _, _) => 17,
+    (_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, true, _) => 18,
+    (_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, true) => 19,
+    _ => 0,
+  }
+}
+
+type Fault = | Fault
+
+fn only_err() -> Result<Never, Fault> {
+  Err(Fault)
+}
+
+// `Ok` holds a `Never`, which has no values: `Err` alone covers the
+// result (decision FL-10).
+fn settled() -> Int {
+  match only_err() {
+    Err(Fault) => 1,
+  }
+}

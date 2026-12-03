@@ -1,0 +1,122 @@
+[
+  {
+    "code": "E0112",
+    "docs": "agl explain E0112",
+    "fixes": [],
+    "message": "this `else` block can fall through: it must leave with `return`, `break` or `continue`, or trap with `todo` or `assert false`",
+    "related": [],
+    "rule": "guard-falls-through",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0112",
+    "docs": "agl explain E0112",
+    "fixes": [],
+    "message": "this `else` block can fall through: it must leave with `return`, `break` or `continue`, or trap with `todo` or `assert false`",
+    "related": [],
+    "rule": "guard-falls-through",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "E0112",
+    "docs": "agl explain E0112",
+    "fixes": [],
+    "message": "this `else` block can fall through: it must leave with `return`, `break` or `continue`, or trap with `todo` or `assert false`",
+    "related": [],
+    "rule": "guard-falls-through",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0112",
+    "docs": "agl explain E0112",
+    "fixes": [],
+    "message": "this `else` block can fall through: it must leave with `return`, `break` or `continue`, or trap with `todo` or `assert false`",
+    "related": [],
+    "rule": "guard-falls-through",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `nope`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "E0112",
+    "docs": "agl explain E0112",
+    "fixes": [],
+    "message": "this `else` block can fall through: it must leave with `return`, `break` or `continue`, or trap with `todo` or `assert false`",
+    "related": [],
+    "rule": "guard-falls-through",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 41
+      }
+    }
+  }
+]

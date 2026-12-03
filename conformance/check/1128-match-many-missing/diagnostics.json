@@ -1,0 +1,57 @@
+[
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [],
+    "message": "match does not cover `Red`, `Green` or `Blue`",
+    "related": [
+      {
+        "message": "variant declared here",
+        "span": {
+          "end": {
+            "col": 19,
+            "line": 3
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 3
+          }
+        }
+      }
+    ],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [],
+    "message": "match does not cover `(true, true, true, true, true, false)`, `(true, true, true, true, false, true)`, `(true, true, true, true, false, false)` or others",
+    "related": [],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 14
+      }
+    }
+  }
+]

@@ -1,0 +1,507 @@
+[
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "    Shipped(_) => todo,\n    Priced(total: _, ..) => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 15
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 15
+              }
+            }
+          }
+        ],
+        "title": "add arms Shipped(_) => todo, Priced(total: _, ..) => todo"
+      }
+    ],
+    "message": "match does not cover `Shipped(_)` or `Priced(total: _, ..)`",
+    "related": [
+      {
+        "message": "variant declared here",
+        "span": {
+          "end": {
+            "col": 22,
+            "line": 7
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 5,
+            "line": 7
+          }
+        }
+      }
+    ],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "    None => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 21
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 21
+              }
+            }
+          }
+        ],
+        "title": "add arm None => todo"
+      }
+    ],
+    "message": "match does not cover `None`",
+    "related": [],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "    stock.Low(_) => todo,\n    stock.Full => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 27
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 27
+              }
+            }
+          }
+        ],
+        "title": "add arms stock.Low(_) => todo, stock.Full => todo"
+      }
+    ],
+    "message": "match does not cover `stock.Low(_)` or `stock.Full`",
+    "related": [],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "    Pending => todo,\n    Priced(total: _, ..) => todo,\n    Lost => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 33
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 33
+              }
+            }
+          }
+        ],
+        "title": "add arms Pending => todo, Priced(total: _, ..) => todo, Lost => todo"
+      }
+    ],
+    "message": "match does not cover `Pending`, `Priced(total: _, ..)` or `Lost`",
+    "related": [
+      {
+        "message": "variant declared here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 6
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 5,
+            "line": 6
+          }
+        }
+      }
+    ],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "    Some(Equal) => todo,\n    Some(Greater) => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 49
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 49
+              }
+            }
+          }
+        ],
+        "title": "add arms Some(Equal) => todo, Some(Greater) => todo"
+      }
+    ],
+    "message": "match does not cover `Some(Equal)` or `Some(Greater)`",
+    "related": [],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 49
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "    Priced(total: _, ..) => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 58
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 58
+              }
+            }
+          }
+        ],
+        "title": "add arm Priced(total: _, ..) => todo"
+      }
+    ],
+    "message": "match does not cover `Priced(total: -9223372036854775808..=-1, ..)` or `Priced(total: 1..=9223372036854775807, ..)`",
+    "related": [
+      {
+        "message": "variant declared here",
+        "span": {
+          "end": {
+            "col": 37,
+            "line": 8
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 5,
+            "line": 8
+          }
+        }
+      }
+    ],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 58
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 53
+      }
+    }
+  },
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "    _ => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 64
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 64
+              }
+            }
+          }
+        ],
+        "title": "add arm _ => todo"
+      }
+    ],
+    "message": "match does not cover `-128..=-1` or `51..=127`",
+    "related": [],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 64
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 62
+      }
+    }
+  },
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "    (true, _) => todo,\n    (false, _) => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 70
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 70
+              }
+            }
+          }
+        ],
+        "title": "add arms (true, _) => todo, (false, _) => todo"
+      }
+    ],
+    "message": "match does not cover `(true, -9223372036854775808..=-1)`, `(true, 1..=9223372036854775807)` or `(false, _)`",
+    "related": [],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 70
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 68
+      }
+    }
+  },
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "      _ => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 78
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 78
+              }
+            }
+          }
+        ],
+        "title": "add arm _ => todo"
+      }
+    ],
+    "message": "match does not cover `e is Status`",
+    "related": [],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 78
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 76
+      }
+    }
+  },
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "    Num(_) => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 93
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 93
+              }
+            }
+          }
+        ],
+        "title": "add arm Num(_) => todo"
+      }
+    ],
+    "message": "match does not cover `Num(_)`",
+    "related": [
+      {
+        "message": "variant declared here",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 83
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 5,
+            "line": 83
+          }
+        }
+      }
+    ],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 93
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 90
+      }
+    }
+  },
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [],
+    "message": "match does not cover `Num(_)`, `Plus(l: _, ..)` or `Neg(_)`",
+    "related": [
+      {
+        "message": "variant declared here",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 83
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 5,
+            "line": 83
+          }
+        }
+      }
+    ],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 98
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 98
+      }
+    }
+  }
+]

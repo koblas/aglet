@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [],
+    "message": "this match is too large to check that its arms cover every value: split it, matching part of the value in an inner `match`",
+    "related": [],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 614
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 311
+      }
+    }
+  },
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [],
+    "message": "this match is too large to check that its arms cover every value: split it, matching part of the value in an inner `match`",
+    "related": [],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 3251
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 658
+      }
+    }
+  }
+]

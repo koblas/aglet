@@ -92,12 +92,24 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0019", "malformed-number", true,
         "malformed number literal",
         "Int literals have no leading zeros and no octal. The only radix prefixes are `0x` and `0b`. `_` separates digits but cannot lead, trail or double. Float literals need digits on both sides of the dot.\n\nExample: `1e9` is written `1.0e9`; `0755` is written `755`.";
+    "E0107", "match-not-exhaustive", false,
+        "`match` does not cover every value",
+        "The arms of a `match` together cover every value of the scrutinee's type: every variant of a sum, `true` and `false`, every member of an error union, the whole range of an integer type. There are no guards. A `String` or a `Float` needs a `_` or name arm.\n\nExample: `match status { Pending => 0, Shipped(eta) => eta }` where `Status` also has `Lost`.\n\nFix: add an arm for each missing case; the safe fix adds `Lost => todo,` for you to fill in.";
+    "E0108", "unreachable-arm", false,
+        "`match` arm is never reached",
+        "Arms are tried in order, so an arm whose values the arms above it already match never runs.\n\nExample: `match o { Some(n) => n, None => 0, Some(1) => 1 }`.\n\nFix: remove the arm, or move it above the arm that covers it.";
     "E0109", "refutable-let", false,
         "`let`, `for` or parameter pattern can fail to match",
         "The pattern of a `let`, a `for` loop or a lambda's tuple parameter must match every value of its type, as a name, `_`, a tuple pattern or a record pattern does. A pattern that can fail, such as `Some(x)`, a literal or a variant of a sum with two or more variants, is taken apart with `match`; `Some(p)` and `Ok(p)` also with `guard let`.\n\nExample: `let Some(x) = cache.get(key)`.\n\nFix: `guard let Some(x) = cache.get(key) else { todo }`, then write the `else` block; in a function that returns a `Result`, `let Ok(x) = r` is `let x = r?`; or a `match` over every case.";
+    "E0110", "loop-pattern", false,
+        "`while let` pattern is not `Some(p)`",
+        "`while let` evaluates an `Option` before each pass: `Some(p)` binds `p` and runs the body, and `None` ends the loop. No other pattern is allowed, and `p` cannot fail to match. A form that matched `Ok` would end the loop on an error and drop it.\n\nExample: `while let Ok(line) = read(io) { … }`, or `while let Some(0) = xs.get(i) { … }`.\n\nFix: loop over an `Option` (`while let Some(line) = read(io)? { … }`), or use `while` with a `match` in the body.";
     "E0111", "guard-pattern", false,
         "guard pattern is not `Some` or `Ok`",
         "`guard let` binds the success of an `Option` or a `Result`, or leaves the enclosing scope. Its pattern is `Some(p)` or `Ok(p)`, where `p` cannot fail to match. A value with more cases is taken apart with `match`.\n\nExample: `guard let Err(e) = r else { … }`, or `guard let None = x else { … }`.\n\nFix: `guard let Ok(v) = r else problem { … }`, or a `match` over every case.";
+    "E0112", "guard-falls-through", false,
+        "`guard` `else` block can fall through",
+        "The `else` block of a `guard let` has type `Never`: it ends in `return`, `break`, `continue` or a trap (`todo`, `assert false`), or in an `if` or `match` all of whose branches do. A block that can reach its end would run the code after the guard without the bound names.\n\nExample: `guard let Some(n) = o else { io.log.warn(\"none\") }`.\n\nFix: end the block with `return …`, `break`, `continue` or `todo`.";
     "E0050", "unexpected-token", true,
         "unexpected token",
         "The parser met a token that the grammar of spec section 2 does not allow here. The message says what was expected.\n\nExample: `let x = )` has `)` where an expression must start.";
