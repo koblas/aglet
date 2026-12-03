@@ -309,7 +309,7 @@ Fix: join the delimiter onto the last content line (safe).";
         "`std.testing` used outside a test file",
         "The functions of `std.testing` set up the simulated world, and may be used only in test files: the `*_test.agl` files beside a module's other files, and the files under `spec/`. Each takes the simulated `Io` a test gets as `t.io`.\n\nExample: `testing.file(io, \"a.txt\", content: \"a\")` in `src/main.agl`.\n\nFix: move the call into a test in a `*_test.agl` file, passing `t.io`.";
     "E0821", "system-io-outside-integration", false,
-        "system `Io` outside an integration test",
+        "integration test item or impl reached from another file, or system `Io` outside an integration test",
         "`t.system()` gives the real `Io`. Only integration tests, in `spec/*.integration.agl` files, may use it; they run only under `agl test --integration`. Every other test runs against the simulated `t.io`. For the same reason only an integration test file may use an item declared in one, such as a helper that calls `t.system()`.\n\nExample: `let io = t.system()` in `src/quotes/quote_test.agl`.\n\nFix: use `t.io`, or move the test into a `spec/*.integration.agl` file.";
     "E0910", "sql-not-literal", false,
         "SQL statement is not a plain literal",

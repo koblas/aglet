@@ -76,18 +76,18 @@ E0820, E0821 labels). The user's rulings on TS-2, TS-3, TS-4, TS-6, TS-9, TS-10 
   directory like any other" (`check/0038`).
 - **TS-14** Spec defect (W-2): §3 makes `src/spec/` the module `app.spec`, and §12 gives that path
   to `spec/`. Reading: `src/spec/` is reserved, one E0150 for the whole tree at its first file
-  with a `module` line (`check/1111`). For the user (#58).
+  with a `module` line (`check/1111`). Ruled by the user at rev 286 (#58).
 - **TS-15** §12 lets the test files of one module see each other's items, and §8 gives the real
   `Io` to integration tests only (INV-10). Both cannot hold for a helper in an integration file.
   Reading: INV-10 wins, so a use of an integration file's item from another file is E0821
-  (`check/1105`, `check/0038`). It narrows a ruled sentence, so it goes to the user (#59).
+  (`check/1105`, `check/0038`). Ruled by the user at rev 286, with TS-17 (#59).
 - **TS-16** An import of a module of test files only, from another module, is E0801 at the import,
   in place of an E0801 at each use and the E0154 or E0162 the import would add (`check/1110`). It
   also covers a `src/` module of `_test.agl` files only. An `impl app.I for app.T` in a spec file is
   E0231, which wins over E0801.
 - **TS-17** An interface `impl` in an integration test file: E0821 unless its type is declared in
   one (`check/1105`, `check/0038`). Unlike TS-10, an integration interface does not suffice, since a
-  method call never names the interface. Extends TS-15; for the user (#59).
+  method call never names the interface. Extends TS-15; ruled by the user at rev 286 (#59).
 
 ## Conformance plan
 
