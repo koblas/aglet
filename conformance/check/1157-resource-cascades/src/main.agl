@@ -1,0 +1,50 @@
+module app
+
+foreign resource type Handle = "handle"
+
+impl Handle {
+  fn size(self) -> Int { 0 }
+
+  fn close(take self) -> Int { 1 }
+}
+
+fn make() -> Handle { todo }
+
+fn consume(h: take Handle) -> Int {
+  h.close()
+}
+
+// An unused resource binding is E0161 alone.
+fn unused() -> Int {
+  let g = make()
+  return 0
+}
+
+// So is an unused pattern binding; its fix to `_` would drop the
+// resource, so the writer reviews it.
+fn unused_arm(maybe: take Option<Handle>) -> Int {
+  match maybe {
+    Some(h) => 0,
+    None => 0,
+  }
+}
+
+// `let _ =` is E0331 alone.
+fn discarded() -> Int {
+  let _ = make()
+  return 0
+}
+
+// A binding used after `take` gets no E0500 as well.
+fn after(h: take Handle; c: Bool) -> Int {
+  let n = consume(take h)
+  if c {
+    return n + h.size()
+  }
+  return n
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert args.len() >= 0, "used"
+  return Ok(())
+}

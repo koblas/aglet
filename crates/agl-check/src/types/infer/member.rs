@@ -633,6 +633,12 @@ impl Walk<'_, '_> {
         }
         let sig = self.env.item_sig(it);
         if it.kind == ItemKind::Fn && sig.receiver.is_some() {
+            if let Some(receiver) = self.ast.nodes(n).next() {
+                self.lin.known_receivers.insert(receiver);
+                if matches!(sig.receiver, Some((Mode::Take, _))) {
+                    self.lin.take_receivers.insert(receiver);
+                }
+            }
             if matches!(sig.receiver, Some((Mode::Mut, _))) {
                 self.mut_receiver(n, member);
             }

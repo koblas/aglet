@@ -1,0 +1,387 @@
+[
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`self.handle` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`self.handle` is given away here",
+        "span": {
+          "end": {
+            "col": 24,
+            "line": 15
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 15
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`h` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`h` is given away here",
+        "span": {
+          "end": {
+            "col": 25,
+            "line": 28
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 24,
+            "line": 28
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`h` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`h` is given away here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 34
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 34
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`h` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`h` is given away here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 40
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 40
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`h` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`h` is given away here, on an earlier pass of the loop",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 49
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 30,
+            "line": 49
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 49
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 49
+      }
+    }
+  },
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`t` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`t` is given away here",
+        "span": {
+          "end": {
+            "col": 24,
+            "line": 56
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 23,
+            "line": 56
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 57
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 57
+      }
+    }
+  },
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`h` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`h` is given away here",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 64
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 64
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`a` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`a` is given away here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 70
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 70
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 71
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 71
+      }
+    }
+  },
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`t.a` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`t.a` is given away here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 77
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 77
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 78
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 78
+      }
+    }
+  },
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`p` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`p` is given away here",
+        "span": {
+          "end": {
+            "col": 21,
+            "line": 87
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 20,
+            "line": 87
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 88
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 88
+      }
+    }
+  },
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`p` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`p` is given away here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 93
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 93
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 94
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 94
+      }
+    }
+  }
+]

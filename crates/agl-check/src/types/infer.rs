@@ -29,6 +29,7 @@ mod member;
 pub(in crate::types) use member::{listed, self_only_receiver};
 mod capture;
 mod exhaust;
+mod linear;
 mod pattern;
 
 /// What a node's parent expects of it.
@@ -180,6 +181,8 @@ pub(crate) struct Walk<'e, 'a> {
     /// Type variables of calls decided by a type that already stores a
     /// second-class type, reported where it is written: no E0440 for them.
     sc_vars: HashSet<u32>,
+    /// What the linearity pass reads (design 025, part C).
+    lin: linear::Facts,
 }
 
 /// One inferred type argument awaiting its bounds: the variable, the
@@ -248,6 +251,7 @@ pub(crate) fn check_file(
         take_receivers: HashSet::new(),
         closures: Vec::new(),
         sc_vars: HashSet::new(),
+        lin: linear::Facts::default(),
     };
     w.sc_written = w.written_second_class();
     for ev in ast.tree().preorder() {
@@ -259,6 +263,7 @@ pub(crate) fn check_file(
     }
     w.check_bound_uses();
     w.closure_results();
+    w.linearity();
     Typed {
         values: w.values,
         stray: w.stray_names,
@@ -685,6 +690,8 @@ impl Walk<'_, '_> {
                         if let Some(&id) = self.res.binds.get(&b) {
                             let t = self.tab.settle(&err);
                             self.bindings.insert(id, t);
+                        } else if self.ast.kind(b) == Some(SyntaxKind::WildcardPat) {
+                            self.lin.wilds.insert(b, err.clone());
                         }
                     }
                     return None;
@@ -800,6 +807,9 @@ impl Walk<'_, '_> {
                     outer.tparams.pop();
                 }
                 let sig = self.env.sig(self.unit, n, Some(&outer));
+                self.lin
+                    .fns
+                    .insert(n, (sig.receiver.clone(), sig.result != Ty::Unit));
                 if let Some(list) = self.ast.node_of(n, SyntaxKind::ParamList) {
                     let mut params = sig.params.iter();
                     for p in self.ast.nodes(list) {
@@ -1095,8 +1105,13 @@ impl Walk<'_, '_> {
                 if let Some(c) = &f.callee {
                     let params: Vec<Ty> = c.params.iter().map(|p| p.ty.clone()).collect();
                     self.expected_second_class(&expect, &params, &c.result);
+                    self.lin.known_calls.insert(n);
                 }
-                self.call_type(&f)
+                let t = self.call_type(&f);
+                if matches!(self.tab.shallow(&t), Ty::Never) {
+                    self.lin.never_calls.insert(n);
+                }
+                t
             }
             SyntaxKind::TryExpr => self.try_type(n, kid(0)),
             SyntaxKind::PrefixExpr => self.prefix_type(n, f.op, kid(0)),
@@ -1629,6 +1644,7 @@ impl Walk<'_, '_> {
             Box::new(owner.clone()),
         );
         if self.is_callee(n) {
+            self.lin.ctor_callees.insert(n);
             self.callees.insert(
                 n,
                 Callee {
@@ -2623,6 +2639,12 @@ impl Walk<'_, '_> {
         if f.kind == Some(SyntaxKind::LetStmt)
             && let Some(p) = f.pattern
             && self.ast.kind(p) == Some(SyntaxKind::WildcardPat)
+        {
+            self.lin.let_wilds.insert(p);
+        }
+        if f.kind == Some(SyntaxKind::LetStmt)
+            && let Some(p) = f.pattern
+            && self.ast.kind(p) == Some(SyntaxKind::WildcardPat)
             && self.env.risky(&settled) == Tri::Yes
         {
             let tn = self.name_of(&settled);
@@ -2713,6 +2735,9 @@ impl Walk<'_, '_> {
             }
             let ty = self.tab.resolve(&ty);
             match self.ast.kind(p) {
+                Some(SyntaxKind::WildcardPat) => {
+                    self.lin.wilds.insert(p, ty);
+                }
                 Some(SyntaxKind::BindPat) => {
                     if let Some(&id) = self.res.binds.get(&p) {
                         let t = self.tab.settle(&ty);

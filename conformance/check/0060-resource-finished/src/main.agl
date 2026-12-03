@@ -1,0 +1,232 @@
+module app
+
+import std.fs
+
+type Fault = | Fault
+
+foreign resource type Handle = "handle"
+
+impl Handle {
+  fn size(self) -> Int { 0 }
+
+  fn close(take self) -> Int { 1 }
+}
+
+fn make() -> Handle { todo }
+
+fn open() -> Result<Handle, Fault> { todo }
+
+fn check() -> Result<(), Fault> { todo }
+
+fn consume(h: take Handle) -> Int {
+  h.close()
+}
+
+fn peek(h: Handle) -> Int {
+  h.size()
+}
+
+fn pair(a: Handle; b: take Handle) -> Int {
+  a.size() + b.close()
+}
+
+fn settle(t: take Task<Int>) -> Int { 0 }
+
+fn lent(t: Task<Int>) -> Int { 0 }
+
+// Finished by a `take self` method, after a lend.
+fn finished(h: take Handle) -> Int {
+  let n = peek(h)
+  return n + h.close()
+}
+
+// Returned.
+fn pass(h: take Handle) -> Handle { h }
+
+// Given away, after a lend in the same call.
+fn given(h: take Handle) -> Int {
+  pair(h, b: take h)
+}
+
+// Finished on both branches.
+fn branches(h: take Handle; c: Bool) -> Int {
+  if c {
+    return h.close()
+  }
+  return consume(take h)
+}
+
+// The arms own what they bind.
+fn arms(maybe: take Option<Handle>) -> Int {
+  match maybe {
+    Some(h) => h.close(),
+    None => 0,
+  }
+}
+
+// `?` abandons what is held.
+fn early() -> Result<Int, Fault> {
+  let h = open()?
+  check()?
+  return Ok(h.close())
+}
+
+// A loop path that gives it away leaves the loop.
+fn looped(h: take Handle, xs: List<Int>) -> Int {
+  for x in xs {
+    if x > 0 {
+      return consume(take h)
+    }
+  }
+  return h.close()
+}
+
+// A `let` binding finished in each loop iteration.
+fn fresh(xs: List<Int>) -> Int {
+  var n = 0
+  for x in xs {
+    let g = make()
+    n = n + x + g.close()
+  }
+  return n
+}
+
+// `todo` abandons.
+fn later(h: take Handle) -> Int { todo }
+
+// A lent resource is the caller's to finish.
+fn borrowed(h: Handle) -> Int {
+  h.size()
+}
+
+// A task is never left unfinished: its group handles it (spec section 10).
+fn task(t: take Task<Int>) -> Int {
+  lent(t)
+}
+
+fn task_given(t: take Task<Int>) -> Int {
+  settle(take t)
+}
+
+// A std resource's methods are not modelled: the walk says nothing.
+fn std_file(f: take fs.File) -> Int {
+  f.flush()
+  return 0
+}
+
+resource type Two = { a: Handle, b: Handle, size: Int }
+
+resource type Slot =
+  | Full(h: Handle)
+  | Empty
+
+// A sum is finished by matching it.
+impl Slot {
+  fn finish(take self) -> Int {
+    match self {
+      Full(h) => h.close(),
+      Empty => 0,
+    }
+  }
+}
+
+fn stop() -> Never { todo }
+
+fn apply(f: fn(Int) -> Int) -> Int {
+  f(1)
+}
+
+// A record is finished field by field; its plain fields are data.
+fn by_fields(t: take Two) -> Int {
+  let n = t.a.close()
+  return n + t.b.close() + t.size
+}
+
+// A lent value's parts are lent too.
+fn lent_parts(m: Option<Handle>, p: (Handle, Int)) -> Int {
+  let (_, n) = p
+  let k = match m {
+    Some(h) => h.size(),
+    None => 0,
+  }
+  let j = match m {
+    Some(_) => 1,
+    None => 0,
+  }
+  return n + k + j
+}
+
+// Each link of an `else if` chain finishes it.
+fn chained(h: take Handle; n: Int) -> Int {
+  if n == 0 {
+    return h.close()
+  } else if n == 1 {
+    return consume(take h)
+  } else {
+    return h.close() + 1
+  }
+}
+
+// `guard let` binds an owned value.
+fn guarded(maybe: take Option<Handle>) -> Int {
+  guard let Some(h) = maybe else {
+    return 0
+  }
+  return h.close()
+}
+
+// `while let` with `continue`: each binding is finished on every path.
+fn drained(next: fn() -> Option<Handle>) -> Int {
+  var n = 0
+  while let Some(h) = next() {
+    if n > 3 {
+      n = n + h.close()
+      continue
+    }
+    n = n + consume(take h)
+  }
+  return n
+}
+
+// Stored in a constructor or a tuple: given away.
+fn wrapped(h: take Handle) -> Option<Handle> {
+  Some(h)
+}
+
+fn paired(a: take Handle; b: take Handle) -> (Handle, Handle) {
+  (a, b)
+}
+
+// A call returning `Never`, and `assert false`, abandon.
+fn stopped(h: take Handle; c: Bool) -> Int {
+  if c {
+    return h.close()
+  }
+  stop()
+}
+
+fn trapped(h: take Handle; c: Bool) -> Int {
+  if c {
+    return h.close()
+  }
+  assert false, "never"
+  return 0
+}
+
+resource type Named = { name: String }
+
+// A record with no resource field has nothing to finish.
+impl Named {
+  fn done(take self) -> Int { 0 }
+}
+
+// A value chosen from lent ones is lent.
+fn pick(a: Handle; b: Handle, first: Bool) -> Int {
+  let h = if first { a } else { b }
+  return h.size()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert args.len() >= 0, "used"
+  return Ok(())
+}

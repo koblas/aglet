@@ -1,0 +1,101 @@
+module app
+
+foreign resource type Handle = "handle"
+
+impl Handle {
+  fn size(self) -> Int { 0 }
+
+  fn close(take self) -> Int { 1 }
+}
+
+type Bundle = { handle: Handle, size: Int }
+
+impl Bundle {
+  fn release(take self) -> Int {
+    let n = self.handle.close()
+    return n + self.handle.size()
+  }
+}
+
+fn consume(h: take Handle) -> Int {
+  h.close()
+}
+
+fn settle(t: take Task<Int>) -> Int { 0 }
+
+// Used after `take`.
+fn after_take(h: take Handle) -> Int {
+  let n = consume(take h)
+  return n + h.size()
+}
+
+// Used after a `take self` method.
+fn after_close(h: take Handle) -> Int {
+  let n = h.close()
+  return n + h.size()
+}
+
+// Used after binding it to another name.
+fn after_bind(h: take Handle) -> Int {
+  let g = h
+  let n = h.size()
+  return n + g.close()
+}
+
+// Given away in every iteration.
+fn each(h: take Handle, xs: List<Int>) -> Int {
+  var n = 0
+  for x in xs {
+    n = n + x + consume(take h)
+  }
+  return n
+}
+
+// A task follows rule 1.
+fn twice(t: take Task<Int>) -> Int {
+  let n = settle(take t)
+  return n + settle(take t)
+}
+
+resource type Two = { a: Handle, b: Handle }
+
+// Used after it was stored.
+fn after_store(h: take Handle) -> Option<Handle> {
+  let o = Some(h)
+  assert h.size() >= 0, "used"
+  return o
+}
+
+fn after_tuple(a: take Handle; b: take Handle) -> (Handle, Handle) {
+  let p = (a, b)
+  assert a.size() >= 0, "used"
+  return p
+}
+
+// A field finished twice.
+fn field_twice(t: take Two) -> Int {
+  let n = t.a.close()
+  return n + t.a.close() + t.b.close()
+}
+
+resource type Three = { a: Handle, b: Handle, c: Handle, n: Int }
+
+fn eat(p: take Three) -> Int { todo }
+
+// A whole record given away twice: one report.
+fn eaten(p: take Three) -> Int {
+  let n = eat(take p)
+  return n + eat(take p)
+}
+
+// A plain field read after the record was given away.
+fn moved(p: take Three) -> Int {
+  let q = p
+  let k = p.n
+  return k + eat(take q)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert args.len() >= 0, "used"
+  return Ok(())
+}

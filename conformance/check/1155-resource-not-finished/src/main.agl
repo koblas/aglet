@@ -1,0 +1,187 @@
+module app
+
+foreign resource type Handle = "handle"
+
+impl Handle {
+  fn size(self) -> Int { 0 }
+
+  fn close(take self) -> Int { 1 }
+}
+
+resource type Upload = { handle: Handle, name: String }
+
+impl Upload {
+  // A `take self` method finishes each resource field.
+  fn done(take self) -> String {
+    self.name
+  }
+}
+
+fn make() -> Handle { todo }
+
+fn two() -> (Handle, Handle) { todo }
+
+fn consume(h: take Handle) -> Int {
+  h.close()
+}
+
+fn peek(h: Handle) -> Int {
+  h.size()
+}
+
+// Read, never finished.
+fn leak(h: take Handle) -> Int {
+  h.size()
+}
+
+// Finished on one branch only.
+fn half(h: take Handle; c: Bool) -> Int {
+  if c {
+    return h.close()
+  }
+  return 0
+}
+
+// A package callee's modes are known: a lend leaves it held.
+fn lend(h: take Handle) -> Int {
+  peek(h)
+}
+
+// A `let` binding left at `break`.
+fn broke(xs: List<Int>) -> Int {
+  var n = 0
+  for x in xs {
+    let g = make()
+    if x > 0 {
+      break
+    }
+    n = n + g.close()
+  }
+  return n
+}
+
+// A body that always breaks gives it away once (no E0501), but the loop
+// may not run.
+fn once(h: take Handle; c: Bool) -> Int {
+  var n = 0
+  while c {
+    n = consume(take h)
+    break
+  }
+  return n
+}
+
+// A `_` drops a resource.
+fn dropped() -> Int {
+  let (a, _) = two()
+  return a.close()
+}
+
+fn arm(maybe: take Option<Handle>) -> Int {
+  match maybe {
+    Some(_) => 1,
+    None => 0,
+  }
+}
+
+resource type Two = { a: Handle, b: Handle }
+
+resource type Slot =
+  | Full(h: Handle)
+  | Empty
+
+// A sum's `take self` method that never matches it.
+impl Slot {
+  fn finish(take self) -> Int { 1 }
+}
+
+fn err_res() -> Result<Int, Handle> { todo }
+
+// One field of a record finished, the other left.
+fn one_field(t: take Two) -> Int {
+  t.a.close()
+}
+
+// An `else if` chain with no final `else`.
+fn chained(h: take Handle; n: Int) -> Int {
+  if n == 0 {
+    return h.close()
+  } else if n == 1 {
+    return consume(take h)
+  }
+  return 0
+}
+
+// Held after `guard let`.
+fn guarded(maybe: take Option<Handle>) -> Int {
+  guard let Some(h) = maybe else {
+    return 0
+  }
+  return h.size()
+}
+
+// The `else` block owns the error it names, or drops it with `_`.
+fn named_error() -> Int {
+  guard let Ok(n) = err_res() else e {
+    return e.size()
+  }
+  return n
+}
+
+fn dropped_error() -> Int {
+  guard let Ok(n) = err_res() else _ {
+    return 0
+  }
+  return n
+}
+
+// Left at `continue`.
+fn skipped(next: fn() -> Option<Handle>) -> Int {
+  var n = 0
+  while let Some(h) = next() {
+    if n > 3 {
+      continue
+    }
+    n = n + h.close()
+  }
+  return n
+}
+
+resource type Three = { a: Handle, b: Handle, c: Handle, n: Int }
+
+resource type Kept =
+  | Kept(h: Handle, n: Int)
+  | Gone
+
+// A record none of whose fields is finished: one report.
+fn three(p: take Three) -> Int {
+  p.n
+}
+
+// `..` skips a resource field.
+fn rest(t: take Two) -> Int {
+  let Two(a: x, ..) = t
+  return x.close()
+}
+
+fn rest_arm(k: take Kept) -> Int {
+  match k {
+    Kept(n: m, ..) => m,
+    Gone => 0,
+  }
+}
+
+// A sum's `take self` method that drops what it matches.
+impl Slot {
+  fn drop_it(take self) -> Int {
+    match self {
+      Full(_) => 1,
+      Empty => 0,
+    }
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert args.len() >= 0, "used"
+  return Ok(())
+}

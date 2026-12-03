@@ -338,6 +338,12 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0441", "second-class-captured", false,
         "closure captures a capability or task",
         "A closure must not capture a capability or a task: it could carry the authority out of the scope that owns it. A closure that needs authority declares a parameter for it.\n\nExample: `apply(fn(k) { tick(io.clock) })`.\n\nFix: `g.spawn(fn(t) { fetch(t, url) })`, taking the capability as the closure's parameter.";
+    "E0500", "resource-not-finished", false,
+        "resource not finished",
+        "A resource owns something outside the heap, so it must be finished on every path that falls off the end of its scope or returns: by a finishing method (one that takes `take self`), by returning it, or by giving it away with `take`. A path that leaves through `?`, a trap or `todo` abandons it instead. A `_` pattern that matches a resource drops it unfinished.\n\nExample: `let h = open(path)` on a path that returns without `h.close()`.\n\nFix: finish it on that path (`h.close()`), or return it or pass it on with `take h`.";
+    "E0501", "used-after-take", false,
+        "resource used after it was given away",
+        "Passing a resource with `take`, calling a `take self` method on it, returning it, binding it or storing it gives it away: the old name is dead, and a resource has one owner.\n\nExample: `close(take h)` followed by `h.size()`.\n\nFix: use the value before giving it away, or keep it and pass it by read.";
     "E0502", "take-not-resource", false,
         "`take self` on a type that is not a resource or task",
         "A receiver written `take self` consumes the value, which only a resource type or a task needs. Any other value is read with `self` or changed with `mut self`.\n\nExample: `impl Counter { fn finish(take self) -> Int { … } }`, where `Counter` is a plain record.\n\nFix: write `self`. A type implementing an interface whose method takes `take self` must itself be a resource or a task.";

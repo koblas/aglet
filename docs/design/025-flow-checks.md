@@ -2,7 +2,7 @@
 
 **Implements:** DOC-SPEC 5 (E0410, closures: E0420, E0441), 7 (E0107, E0108, E0110, E0112),
 8 (second-class values: E0440, E0441), 10 (resources: E0421, E0500, E0501), 15 build step 4.
-**Pitfalls:** IMP-8, IMP-12, IMP-13, IMP-22. **Picks up:** #54, #41 (CHK-2: E0112). **Status:** A built; B and C designed
+**Pitfalls:** IMP-8, IMP-12, IMP-13, IMP-22. **Picks up:** #54, #41 (CHK-2: E0112). **Status:** A, B and C built
 
 ## Scope
 
@@ -19,9 +19,9 @@ B and C are stacked on A's branch. **Not taken: #46** (UN-9, `main`'s shape). DO
 shape but assigns no code to a wrong one, so it needs a ruling, not a flow check.
 
 Left to later work (`deferred` issues): E0500/E0501 on std resources (`fs.File`, `net.Conn`:
-their methods are not modelled, so every use is an unknown callee and the walk stays silent);
-E0440 on a type argument inferred at a generic call other than a parameter typed by a bare type
-parameter (below).
+their methods are not modelled, so every use is an unknown callee and the walk stays silent, #50);
+Task's `join` and `cancel` (#74); resource fields of nested records (#75). E0440 on every
+inferred type argument is in B (FL-7), so nothing is left of it.
 
 ## Design: PR A
 
@@ -139,33 +139,41 @@ with `let x` is E0400 and E0410 (FL-4); a captured `var` holding a capability is
 
 ## Design: PR C
 
-**E0500 / E0501, linearity** (IMP-12). A new `types/flow.rs` walks each function and closure
-body after typing, with an explicit work stack, so it needs no depth cap; it never gives up
-silently, which would accept a program unchecked (as FL-9 rules for E0107). It reads
-binding types and, per call, the callee's receiver and parameter modes, which the type pass
-records.
+**E0500 / E0501, linearity** (IMP-12). `types/infer/linear.rs` walks each function and closure
+body once the file is typed (`Walk::linearity`). The type pass records what it needs in
+`linear::Facts`: each function's receiver and whether its result is not `()`, the receivers of
+method calls with a known signature and those taking `take self`, the calls with a known
+callee, those returning `Never`, the constructor callees, and each wildcard pattern's type.
 
-- **Owned:** a `let` or pattern binding whose type holds a resource (`holds_resource == Yes`), a
-  `take` parameter and a `take self` receiver. A read parameter or `self` is **lent** (rule 1): never
-  E0500, and `take x` of a lent `x` is E0501's sibling, not a move (it is a type error of the
-  call, left to the mode check). `Task` follows rule 1 only: E0501, no E0500.
-- **State** per owned binding is a pair of flags, *may be live* and *may be gone* (with the span
-  of a take), joined over paths; `Lost` when passed to a callee whose modes are unknown (never
-  reported). E0500 when a path leaves with *may be live*; E0501 at a use with *may be gone*.
-- **Gone by:** `take x`; a `take self` call on `x`; `return` or a function's tail naming `x` as a
-  value (`fn pass(r: take R) -> R { r }`); binding or storing it by value (`let y = x`, a field
-  of a resource constructor); a `match` on it, whose arms own what they bind
-  (`match r { Ok(f) => …, Err(e) => … }`). In a `take self` method, finishing each resource field
-  of `self` (`self.file.close(fs)?`) finishes `self` (DOC-SPEC 10).
-- `f(r, take r)`: the take is evaluated after the lend, left to right; accepted.
-- **Leaving:** falling off a scope's end, `return`, and `break`/`continue` out of a loop body that
-  owns a binding check it; `?`, a trap and `todo` abandon (rule 4). A loop body is walked twice,
-  but only paths that reach the end of the body or `continue` feed the second pass, so a body
-  that always `break`s gives no false E0501.
-- `let (a, _) = two_resources()` drops a resource through `_`: E0500 at the `_` (decision N-15
-  left it here).
-- Cascades: an unused resource binding is E0161 only. `let _ = r` is E0331 only. A binding that
-  got E0501 gets no E0500.
+- **Owned** (FL-13): a `let`, pattern or guard-`else` binding of an owned value (an owned
+  binding, or a new value such as a call) whose type holds a resource or a task, a `take`
+  parameter, and `self` in a `take self` method. A record is owned by its resource fields
+  (`t.a`, `self.file`), each a slot of its own; a sum, `Option` or tuple whole. A lent value (a
+  read parameter, a read `self`) and its parts are not tracked (FL-14, #72). A foreign
+  resource's own `take self` method finishes it. `Task` follows rule 1 only (`holds_linear`, a
+  new `Leaf::Linear`, excludes it): E0501, no E0500.
+- **State** per owned binding and path: *live*, *gone* (with the span of the give-away) and
+  *lost*, joined where paths meet. E0500 when a path leaves with *live*; E0501 at a use with
+  *gone*.
+- **Gone by:** `take x`; a `take self` call on `x`; `x` as a value that is returned, a block's
+  value where that value is used, bound (`let y = x`), assigned, stored in a tuple, list or
+  constructor (`Some(x)`, `Upload(file: x, …)`), or matched (the arms own what they bind).
+- **Lost** (FL-13) only where modes are unknown: a std method on it (`f.flush()`, #50), an
+  argument of a call whose callee is unknown, a field of it given away. A package callee is
+  always known, so a lend leaves it held.
+- `f(r, b: take r)`: arguments are walked left to right, so the lend comes first; accepted
+  until ruled (FL-15, #73).
+- **Leaving:** a block's end, `return`, and `break`/`continue` for the loop's own bindings
+  check what is held; `?`, `todo`, `assert false` and a call returning `Never` abandon (rule 4).
+- **Loops** (FL-12): the body is walked once silently to find what it gives away on paths that
+  reach its end or `continue`, then again from the joined state, reporting. Control flow never
+  depends on the state, so one silent pass suffices, and nested loops cost one extra pass per
+  level, not one per path.
+- **Never gives up:** expressions are walked with an explicit stack, an `else if` chain as a
+  loop; only constructs that open a block recurse, and the parser bounds their nesting (E0059).
+- `let (a, _) = two()` and `Some(_) =>` drop a resource through `_`: E0500 at the `_`.
+- Cascades (FL-6): an unused resource binding is E0161 only, its fix to `_` `review`; `let _ = r` is E0331 only; a
+  binding that got E0501 gets no E0500; E0500 once per binding.
 
 ## Errors and recovery
 
@@ -182,7 +190,9 @@ of introduction only; E0441 and E0421 once per binding per closure; E0500 once p
 | FL-3 | The E0107 fix's arm text, and its span | Arms bind nothing (`_`, `todo`), so no E0161; the span is the whole match. DOC-SPEC 14's own fix `Backordered(eta) => todo` leaves `eta` unused (E0161): ruled in #65, spec rev 293 now writes `Backordered(_) => todo` |
 | FL-4 | E0410: disjoint fields; computed read arguments; `take` | By root; only place arguments count; `take` overlaps a read or a `mut` (ruled in #66 and #73) |
 | FL-5 | A resource in a `var`, a collection or a message | E0422 (ruled in #67); messages wait on #50 |
-| FL-6 | Unused resource binding: E0161 or E0500 | E0161 |
+| FL-6 | Unused resource binding: E0161 or E0500 | E0161; `let _ = r` E0331; E0501 hides E0500 |
+| FL-12 | E0500/E0501 across a loop | One silent pass, then a reporting pass from the joined state |
+| FL-13 | Where a resource's fate is unknown | Only an unmodelled (std) callee or method; a package callee never loses it |
 | FL-7 | `Test` as second-class | Yes: DOC-SPEC 14/E0800 call it a capability |
 | FL-11 | A closure returning a capability; a capability as a message | E0440 at the closure (ruled in #70); messages wait on #50 |
 | FL-8 | E0107 when the scrutinee's type is unknown | The arms' constructors decide, as E0109's refutability does |
@@ -243,3 +253,21 @@ E0500).
   captured or closure `self` root, not the whole call; E0440 suppression is per type parameter,
   not per call or statement); MINOR fixed: FL-7 reworded, both pinned in `check/1140` and
   `check/1143`.
+- spec-reviewer (review C, 543e3ed): fix-then-ship — 7 MAJOR fixed (a lent scrutinee's parts
+  are lent; a record is owned field by field; a sum's `take self` owns `self` whole; a guard's
+  `else` binding is owned; `assert false` abandons; E0161's fix to `_` on a resource is
+  `review`); 2 MAJOR to `ruling` (finishing a lent resource #72, lend and take in one call #73);
+  MINOR fixed: the loop's repeated give-away labelled, coverage cases; Task methods deferred
+  (#74).
+- rust-reviewer (review C, 543e3ed): fix-then-ship — 2 MAJOR fixed (`_` on a lent value; cases
+  for `else if`, `guard`, `continue`, `while let`, stores, `Never` calls); MINOR fixed: the dead
+  arm-guard branch, one closing-brace helper, no state clone at jumps, E0161 spans built once,
+  one `place` lookup, the `let _` side effect. Kept: one report per binding across E0500 and
+  E0501 (FL-6).
+- spec-reviewer (review C r2, c847715): fix-then-ship — 3 MAJOR fixed (a record with no
+  resource field finishes on entry; `..` skipping a resource field is E0500; a branch value of
+  lent parts is lent); MINOR: nested record fields deferred (#75), cases added.
+- rust-reviewer (review C r2, c847715): fix-then-ship — 1 MAJOR fixed (a record owned by its
+  fields reports once per binding, naming its fields); MINOR fixed: a plain field read after the
+  whole record was given away is E0501, the empty `for` arm, cases for a sum `self` and
+  three-field records.
