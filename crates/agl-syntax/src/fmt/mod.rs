@@ -168,6 +168,9 @@ pub(crate) struct UnitResults {
     pub(crate) tokens: HashSet<u32>,
     pub(crate) nodes: HashSet<u32>,
     pub(crate) returns: HashSet<u32>,
+    /// For each dropped final `return`: its tokens, and the `}` that takes
+    /// their comments.
+    pub(crate) ends: Vec<(Vec<u32>, u32)>,
 }
 
 pub(crate) fn unit_results(src: &str, tree: &Tree, tokens: &[Token]) -> UnitResults {
@@ -175,6 +178,7 @@ pub(crate) fn unit_results(src: &str, tree: &Tree, tokens: &[Token]) -> UnitResu
         tokens: HashSet::new(),
         nodes: HashSet::new(),
         returns: HashSet::new(),
+        ends: Vec::new(),
     };
     let len = u32::try_from(tree.len()).unwrap_or(u32::MAX);
     for n in 0..len {
@@ -280,9 +284,14 @@ fn field_shorthand(src: &str, tree: &Tree, tokens: &[Token], n: u32, out: &mut U
     }
 }
 
-/// The body of `FnDecl` or `Lambda` `n` is `{ return x }`: drop the
-/// `return`. Only a body: in an `if` branch or a `match` arm, `return`
-/// leaves the enclosing function, and the bare value would not.
+/// Drops a redundant `return` at the end of the body of `FnDecl` or
+/// `Lambda` `n` (spec section 7, "Function results"):
+/// - the body is only `return x`: the `return`, so it prints `{ x }`;
+/// - the body ends in `return` or `return ()`: the whole statement, as a
+///   `()` result needs no `return`. Its comments move to the body's `}`.
+///
+/// Only a body: in an `if` branch or a `match` arm, `return` leaves the
+/// enclosing function, and the bare value would not.
 fn lone_return(tree: &Tree, tokens: &[Token], n: u32, out: &mut UnitResults) {
     let node_kids = |m: u32| {
         tree.children(m).iter().filter_map(|c| match c {
@@ -296,36 +305,92 @@ fn lone_return(tree: &Tree, tokens: &[Token], n: u32, out: &mut UnitResults) {
     }) else {
         return;
     };
-    let mut entries = node_kids(body);
-    let (Some(stmt), None) = (entries.next(), entries.next()) else {
+    let Some(close) = tree.children(body).iter().rev().find_map(|c| match c {
+        Child::Token(t)
+            if tokens
+                .get(*t as usize)
+                .is_some_and(|k| k.kind == TokenKind::Punct(Punct::RBrace)) =>
+        {
+            Some(*t)
+        }
+        _ => None,
+    }) else {
         return;
     };
+    let entries: Vec<u32> = node_kids(body).collect();
+    // The trailing run of `return` and `return ()`, so a re-parse finds
+    // none left to drop. A comment inside a value keeps its statement.
+    let mut kept = entries.len();
+    while let Some(&stmt) = kept.checked_sub(1).and_then(|k| entries.get(k)) {
+        let Some((kw, chain, unit)) = return_parts(tree, tokens, stmt) else {
+            break;
+        };
+        if !unit || chain.iter().any(|&v| comment_in(tree, tokens, v)) {
+            break;
+        }
+        let mut dropped = vec![kw];
+        for &v in &chain {
+            for c in tree.children(v) {
+                if let Child::Token(t) = c {
+                    dropped.push(*t);
+                }
+            }
+        }
+        out.tokens.extend(dropped.iter().copied());
+        out.nodes.insert(stmt);
+        out.nodes.extend(chain);
+        out.ends.push((dropped, close));
+        kept -= 1;
+    }
+    // What is left is only `return x`: print `{ x }`.
+    if kept == 1
+        && let Some(&stmt) = entries.first()
+        && let Some((kw, _, false)) = return_parts(tree, tokens, stmt)
+    {
+        out.tokens.insert(kw);
+        out.returns.insert(stmt);
+    }
+}
+
+/// For a `return` statement: its keyword, its value through redundant
+/// parentheses (`return (())` is `return ()`), and whether it returns `()`.
+fn return_parts(tree: &Tree, tokens: &[Token], stmt: u32) -> Option<(u32, Vec<u32>, bool)> {
     if tree.kind(stmt) != Some(SyntaxKind::ReturnStmt) {
-        return;
+        return None;
     }
     let Some(&Child::Token(kw)) = tree.children(stmt).first() else {
-        return;
+        return None;
     };
     let is_return = tokens
         .get(kw as usize)
         .is_some_and(|t| t.kind == TokenKind::Keyword(crate::token::Keyword::Return));
     if !is_return {
-        return;
+        return None;
     }
-    if node_kids(stmt).next().is_some() {
-        out.tokens.insert(kw);
-        out.returns.insert(stmt);
-    } else if !has_comment(tree, tokens, body) {
-        // `{ return }` is `{}`. A comment in the body keeps it: nothing
-        // would be left to hold the comment.
-        out.tokens.insert(kw);
-        out.nodes.insert(stmt);
+    let first_node = |m: u32| {
+        tree.children(m).iter().find_map(|c| match c {
+            Child::Node(k) => Some(*k),
+            Child::Token(_) => None,
+        })
+    };
+    let mut chain = Vec::new();
+    let mut at = first_node(stmt);
+    while let Some(v) = at {
+        chain.push(v);
+        at = match tree.kind(v) {
+            Some(SyntaxKind::ParenExpr) => first_node(v),
+            _ => None,
+        };
     }
+    let unit = match chain.last() {
+        None => true,
+        Some(&v) => tree.kind(v) == Some(SyntaxKind::UnitExpr),
+    };
+    Some((kw, chain, unit))
 }
 
-/// Whether a plain comment starts inside node `n`, as the builder's
-/// `has_comment` reads it.
-fn has_comment(tree: &Tree, tokens: &[Token], n: u32) -> bool {
+/// Whether a plain comment starts inside node `n`.
+fn comment_in(tree: &Tree, tokens: &[Token], n: u32) -> bool {
     let Some(span) = tree.node(n).map(|d| d.span) else {
         return false;
     };
