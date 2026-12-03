@@ -313,5 +313,40 @@
         "line": 40
       }
     }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "type `Secret` is private to this module, but constant `empty` is `pub` and shows it to modules that cannot name it: mark `Secret` `pub`, or make constant `empty` private",
+    "related": [
+      {
+        "message": "`Secret` is declared here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 3
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 3
+          }
+        }
+      }
+    ],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 46
+      }
+    }
   }
 ]

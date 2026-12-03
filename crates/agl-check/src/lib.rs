@@ -178,6 +178,7 @@ fn names(manifest: &manifest::Manifest, units: &mut [Unit]) {
         mismatched: Default::default(),
     };
     env.index_impls();
+    env.mismatched = types::mismatched(&env);
     for (i, res) in resolved.iter().enumerate() {
         if let (Some(res), Some(out)) = (res, extra.get_mut(i)) {
             types::check_file(&env, i, res, out);

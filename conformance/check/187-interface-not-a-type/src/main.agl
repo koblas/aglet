@@ -27,3 +27,12 @@ fn kept(o: Option<Ord>) -> Int { 0 }
 fn uses(c: Coin) -> Int {
   takes(c) + listed([])
 }
+
+// An interface among the header interface's arguments.
+interface Conv<T> {
+  fn conv(self) -> T
+}
+
+impl Conv<Show> for Coin {
+  fn conv(self) -> Int { 0 }
+}

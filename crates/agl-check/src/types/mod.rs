@@ -6,6 +6,7 @@
 //! model yet (std signatures, dependencies), is `Unknown` here and is
 //! never the subject of a diagnostic.
 
+mod bounds;
 mod clash;
 mod env;
 mod exposed;
@@ -17,7 +18,11 @@ mod sig;
 mod ty;
 
 pub(crate) use env::Env;
+pub(crate) use impls::mismatched;
 pub(crate) use ty::{Prim, Tri};
+
+/// The prelude interfaces' names (spec sections 6 and 13).
+pub(crate) const PRELUDE_IFACES: &[&str] = &["Data", "Show", "Ord", "Add", "Sub", "Mul"];
 
 use crate::scope::Resolved;
 use agl_syntax::{Applicability, Diagnostic};

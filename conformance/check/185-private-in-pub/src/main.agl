@@ -41,3 +41,7 @@ impl Vault {
     Secret(self.size)
   }
 }
+
+impl Vault {
+  pub let empty: Secret = Secret(0)
+}

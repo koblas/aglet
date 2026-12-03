@@ -841,8 +841,6 @@ impl Walk<'_, '_> {
         false
     }
 
-    /// Whether `name` is a type here: a type parameter in scope, a type of
-    /// this module, or a prelude type.
     /// E0160 when type parameter `name` (token `t`) reuses a type name
     /// visible at its declaration: an enclosing or earlier type parameter,
     /// a type or interface of this module, or a prelude one (decision
@@ -858,7 +856,15 @@ impl Walk<'_, '_> {
             "a type parameter here".to_string()
         } else if let Some(it) = self.table.types.get(name) {
             related = (it.unit == self.unit).then_some(it.span);
-            format!("a {} of this module", it.kind.noun())
+            let noun = it.kind.noun();
+            let article = if noun.starts_with(['a', 'e', 'i', 'o', 'u']) {
+                "an"
+            } else {
+                "a"
+            };
+            format!("{article} {noun} of this module")
+        } else if crate::types::PRELUDE_IFACES.contains(&name) {
+            "a prelude interface".to_string()
         } else if std_lib::PRELUDE_TYPES.contains(&name) {
             "a prelude type".to_string()
         } else {
@@ -878,6 +884,8 @@ impl Walk<'_, '_> {
         self.out.push(d);
     }
 
+    /// Whether `name` is a type here: a type parameter in scope, a type of
+    /// this module, or a prelude type.
     fn type_known(&self, name: &str) -> bool {
         self.tparams
             .iter()

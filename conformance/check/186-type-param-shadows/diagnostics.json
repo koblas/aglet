@@ -58,7 +58,7 @@
     "code": "E0160",
     "docs": "agl explain E0160",
     "fixes": [],
-    "message": "`Ord` is already a prelude type; there is no shadowing: rename the type parameter",
+    "message": "`Ord` is already a prelude interface; there is no shadowing: rename the type parameter",
     "related": [],
     "rule": "shadowing",
     "severity": "error",
@@ -131,6 +131,41 @@
       "start": {
         "col": 13,
         "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0160",
+    "docs": "agl explain E0160",
+    "fixes": [],
+    "message": "`Named` is already an interface of this module; there is no shadowing: rename the type parameter",
+    "related": [
+      {
+        "message": "`Named` is declared here",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 31
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 31
+          }
+        }
+      }
+    ],
+    "rule": "shadowing",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 35
       }
     }
   }

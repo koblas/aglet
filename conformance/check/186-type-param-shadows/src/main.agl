@@ -26,3 +26,10 @@ fn uses(m: Money, b: Box<String>, h: Holder<Int>) -> Int {
 fn pair<T, T>(x: T) -> T { x }
 
 type Two<U, U> = { item: U }
+
+// An interface of this module.
+interface Named {
+  fn name(self) -> String
+}
+
+fn label<Named>(x: Named) -> Named { x }

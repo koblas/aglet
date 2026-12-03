@@ -86,3 +86,26 @@ type Coin = { size: Int }
 impl<T> Wrap<T> for Coin {
   fn wrap(self) -> T { todo }
 }
+
+// An inherent impl's unused parameter: nothing decides it.
+impl<T> Coin {
+  fn coined(self) -> Int { 0 }
+}
+
+// The blanket impl comes second: the later one is reported.
+interface Mark {
+  fn mark(self) -> Int
+}
+
+impl Mark for Coin {
+  fn mark(self) -> Int { 1 }
+}
+
+impl<T> Mark for T {
+  fn mark(self) -> Int { 0 }
+}
+
+// A target that does not resolve is not a duplicate.
+impl Mark for Nope {
+  fn mark(self) -> Int { 2 }
+}

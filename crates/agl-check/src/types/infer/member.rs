@@ -146,11 +146,56 @@ impl Walk<'_, '_> {
                 self.ambiguous(member, &ifaces, span);
                 Ty::Unknown
             }
+            Found::Bound(d) => self.bound_call(n, bt, member, &d, span),
             Found::Nothing => {
                 self.no_member(n, bt, member, span, std_origin);
                 Ty::Unknown
             }
         }
+    }
+
+    /// The type of `x.member(…)` for `x` of a type parameter whose bound
+    /// `d` declares `member` (design 018): `d`'s signature with `Self` read
+    /// as the parameter, its own parameters fresh (decision GN-1).
+    fn bound_call(&mut self, n: u32, bt: &Ty, member: &str, d: &Def, span: Span) -> Ty {
+        let IfaceMember::Fn(sig) = self.env.iface_member(d, member) else {
+            return Ty::Unknown;
+        };
+        let Some((self_id, own)) = sig.tparams.split_last() else {
+            return Ty::Unknown;
+        };
+        if sig.receiver.is_none() {
+            let tn = self.name_of(bt);
+            self.member_error(
+                bt,
+                member,
+                "E0199",
+                span,
+                format!(
+                    "`{member}` is an associated function of the bound `{}`, not a method: write `{tn}.{member}(…)`",
+                    self.env.def_name(self.unit, d)
+                ),
+            );
+            return Ty::Unknown;
+        }
+        let map = |p: &ParamId| (p == self_id).then(|| bt.clone());
+        let sig = Sig {
+            params: sig
+                .params
+                .iter()
+                .map(|p| Param {
+                    ty: subst(&p.ty, &map, 0),
+                    ..p.clone()
+                })
+                .collect(),
+            result: subst(&sig.result, &map, 0),
+            tparams: own.to_vec(),
+            receiver: sig.receiver.as_ref().map(|(m, t)| (*m, subst(t, &map, 0))),
+        };
+        if matches!(sig.receiver, Some((Mode::Mut, _))) {
+            self.mut_receiver(n, member);
+        }
+        self.sig_value(n, member.to_string(), &sig, Some(bt))
     }
 
     /// Nothing called `member` on `bt`: an idiom code, E0199 on a closed
@@ -179,6 +224,27 @@ impl Walk<'_, '_> {
         {
             // Each site is its own mistake, as in the parser.
             self.error(code, span, (*msg).to_string());
+        } else if let Ty::Param(p) = bt {
+            // A type parameter has only what its bounds declare (GN-4).
+            if !self.env.bounds_known(p) {
+                return;
+            }
+            let names: Vec<String> = self
+                .env
+                .bounds(p)
+                .iter()
+                .map(|d| format!("`{}`", self.env.def_name(self.unit, d)))
+                .collect();
+            let has = if names.is_empty() {
+                "it has no bounds".to_string()
+            } else {
+                format!("its bounds are {}", names.join(", "))
+            };
+            let msg = format!(
+                "type parameter `{}` has no field or method `{member}`: it has only what its bounds declare, and {has}",
+                p.name
+            );
+            self.member_error(bt, member, "E0199", span, msg);
         } else if self.env.closed(bt) {
             // With its arguments: whether an impl applies depends on them.
             let tn = self.name_of(bt);

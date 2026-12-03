@@ -39,7 +39,11 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
         } else {
             c.unconstrained(out);
             let first = env.impls.iter().enumerate().take(i).find(|(j, f)| {
-                misplaced.get(*j) == Some(&false) && f.iface == e.iface && impls_overlap(f, e)
+                misplaced.get(*j) == Some(&false)
+                    && f.iface == e.iface
+                    && !has_unknown(&f.target, 0)
+                    && !has_unknown(&e.target, 0)
+                    && impls_overlap(f, e)
             });
             if let Some((_, f)) = first {
                 c.duplicate(f, out);
@@ -88,6 +92,9 @@ fn inherent(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
             continue;
         }
         let sc = env.impl_scope(unit, imp);
+        if let Some(t) = &sc.self_ty {
+            unused_params(&ast, imp, t, None, out);
+        }
         let at = match &sc.self_ty {
             None | Some(Ty::Unknown) => continue,
             Some(Ty::Named(Def::Pkg { module: m, .. }, _)) if Some(*m) == module => continue,
@@ -197,7 +204,7 @@ impl Check<'_, '_> {
         let what = if ft == t {
             format!("`{i}` is already implemented for `{t}`")
         } else {
-            format!("`{i}` is already implemented for `{ft}`, which covers `{t}`")
+            format!("`impl {i} for {t}` overlaps the earlier `impl {i} for {ft}`")
         };
         let mut d = Diagnostic::error(
             "E0231",
@@ -239,9 +246,15 @@ impl Check<'_, '_> {
         let Some(declared) = self.declared() else {
             return;
         };
+        // A `let` of a declared name is reported where it stands, below.
+        let consts: Vec<String> = ast
+            .nodes(self.e.node)
+            .filter(|&f| ast.kind(f) == Some(SyntaxKind::ConstDecl))
+            .filter_map(|f| ast.lower(f).map(|t| ast.text(t).to_string()))
+            .collect();
         let missing: Vec<&String> = declared
             .iter()
-            .filter(|m| !self.e.methods.contains_key(m.as_str()))
+            .filter(|m| !self.e.methods.contains_key(m.as_str()) && !consts.contains(m))
             .collect();
         if !missing.is_empty() {
             let names: Vec<String> = missing.iter().map(|m| format!("`{m}`")).collect();
@@ -287,6 +300,13 @@ impl Check<'_, '_> {
                         out.push(d);
                     }
                 }
+                IfaceMember::Fn(_) => out.push(Diagnostic::error(
+                    "E0230",
+                    span,
+                    format!(
+                        "`{iname}.{name}` is a function, and this `let` is a constant: write `fn {name}` with `{iname}`'s signature"
+                    ),
+                )),
                 IfaceMember::Law => out.push(Diagnostic::error(
                     "E0230",
                     span,
@@ -364,26 +384,8 @@ impl Check<'_, '_> {
     /// use: the `impl` would implement the interface once per argument
     /// (decision IM-12).
     fn unconstrained(&self, out: &mut Vec<Diagnostic>) {
-        let Some(ast) = self.env.ast(self.unit) else {
-            return;
-        };
-        let Some(tp) = ast.node_of(self.e.node, SyntaxKind::TypeParams) else {
-            return;
-        };
-        for (index, p) in ast.nodes(tp).enumerate() {
-            let Some(t) = ast.upper(p) else { continue };
-            if mentions(&self.e.target, self.e.node, index, 0) {
-                continue;
-            }
-            let name = ast.text(t);
-            out.push(Diagnostic::error(
-                "E0231",
-                ast.token_span(t),
-                format!(
-                    "`{name}` does not appear in the type this `impl` is for, so it would implement `{}` once for every `{name}`: a type implements an interface at most once",
-                    self.iname()
-                ),
-            ));
+        if let Some(ast) = self.env.ast(self.unit) {
+            unused_params(&ast, self.e.node, &self.e.target, Some(&self.iname()), out);
         }
     }
 
@@ -522,6 +524,44 @@ impl Check<'_, '_> {
 
 fn marker(m: Mode) -> &'static str {
     m.marker()
+}
+
+/// E0231 on each type parameter of `impl` node `imp` that its target `t`
+/// does not use (decision IM-12): under an interface it would implement
+/// it once per argument; in an inherent `impl` nothing decides it.
+fn unused_params(
+    ast: &crate::syntax::Ast<'_>,
+    imp: u32,
+    t: &Ty,
+    iface: Option<&str>,
+    out: &mut Vec<Diagnostic>,
+) {
+    if has_unknown(t, 0) {
+        return;
+    }
+    let Some(tp) = ast.node_of(imp, SyntaxKind::TypeParams) else {
+        return;
+    };
+    for (index, p) in ast.nodes(tp).enumerate() {
+        let Some(tok) = ast.upper(p) else { continue };
+        if mentions(t, imp, index, 0) {
+            continue;
+        }
+        let name = ast.text(tok);
+        let why = match iface {
+            Some(i) => format!(
+                "so it would implement `{i}` once for every `{name}`: a type implements an interface at most once"
+            ),
+            None => format!(
+                "so nothing decides what `{name}` is: declare it on the functions that need it"
+            ),
+        };
+        out.push(Diagnostic::error(
+            "E0231",
+            ast.token_span(tok),
+            format!("`{name}` does not appear in the type this `impl` is for, {why}"),
+        ));
+    }
 }
 
 /// Whether `t` mentions parameter `index` of `impl` node `owner`.

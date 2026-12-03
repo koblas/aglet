@@ -51,7 +51,13 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
         if kind == SyntaxKind::PathType && Some(n) != slot {
             an_interface(env, &sc, n, out);
         }
-        let mut kids: Vec<u32> = ast.nodes(n).filter(|&c| Some(c) != slot).collect();
+        // The slot's own arguments are types, checked like any other.
+        let args = slot.and_then(|s| ast.node_of(s, SyntaxKind::TypeArgs));
+        let mut kids: Vec<u32> = ast
+            .nodes(n)
+            .filter(|&c| Some(c) != slot)
+            .chain(args)
+            .collect();
         kids.reverse();
         stack.extend(kids.into_iter().map(|c| (c, false)));
     }

@@ -45,7 +45,11 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
                     continue;
                 }
                 for f in ast.nodes(item) {
-                    if ast.kind(f) == Some(SyntaxKind::FnDecl) && pubs(f) {
+                    if matches!(
+                        ast.kind(f),
+                        Some(SyntaxKind::FnDecl | SyntaxKind::ConstDecl)
+                    ) && pubs(f)
+                    {
                         x.item(f, &[item, f], out);
                     }
                 }

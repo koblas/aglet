@@ -146,3 +146,13 @@ MB-16 and MC-10 are closed by this note (E0230). MB-4 stays: its root is now rep
   inherent placement; clauses (IM-10) and narrower results (IM-11). Owners named: EX-4's `Show`
   and arity go to 018; operator purity follows from E0230 (pinned). MINORs fixed: IM-13 (span),
   the E0160-not-E0196 reason, IM-12. Not split out: E0197 and E0160 stay in 009a (small).
+- spec-reviewer (review, 96a54a0): fix-then-ship. MAJORs fixed: an interface among the header
+  interface's arguments is E0199 (`kinds.rs` walks the slot's `TypeArgs`); `pub let` in an inherent
+  `impl` is in the exposure check; a `let` named like an interface function is one E0230 at the
+  `let`. MINORs fixed: inherent `impl`'s unused parameter (E0231), the overlap message's order,
+  "a prelude interface" wording. MINOR assigned to 018: a type used as a bound.
+- rust-reviewer (review, 96a54a0): fix-then-ship. MAJORs fixed: the nested header slot (as above);
+  no duplicate against a target holding `Unknown`. MINORs fixed: doc comment placement, "an
+  interface", union-target and reversed-blanket cases, `mismatched` computed in `lib.rs` (no
+  `env` → `impls` cycle). Deferred: `misplaced` rebuilt per file and the O(n²) duplicate search
+  (fine at spike sizes); shared AST-walk helpers between `kinds.rs`, `exposed.rs` and `impls.rs`.

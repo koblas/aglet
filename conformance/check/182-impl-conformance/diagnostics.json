@@ -624,5 +624,45 @@
         "line": 165
       }
     }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`impl Size for High | Low` lacks `size` that `Size` declares",
+    "related": [],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 174
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 174
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`Size.size` is a function, and this `let` is a constant: write `fn size` with `Size`'s signature",
+    "related": [],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 178
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 178
+      }
+    }
   }
 ]
