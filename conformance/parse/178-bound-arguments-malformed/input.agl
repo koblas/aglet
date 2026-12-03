@@ -1,0 +1,12 @@
+module app
+
+fn empty<T: Into<>>(x: T) -> Int { 1 }
+
+fn unclosed<T: Into<String, U>(x: T) -> Int { 1 }
+
+fn headless<T: <Int>>(x: T) -> Int { 1 }
+
+// `Self` is a `TypePath` but never an interface (decision GN-29).
+fn selfish<T: Self>(x: T) -> Int { 1 }
+
+fn after() -> Int { 2 }

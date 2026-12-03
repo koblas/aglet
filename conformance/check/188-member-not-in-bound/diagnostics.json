@@ -123,18 +123,18 @@
     "code": "E0200",
     "docs": "agl explain E0200",
     "fixes": [],
-    "message": "expected `Int`, found `U`",
+    "message": "`Conv` takes 1 type argument, and this gives 0",
     "related": [],
     "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
-        "col": 11,
+        "col": 20,
         "line": 53
       },
       "file": "src/main.agl",
       "start": {
-        "col": 3,
+        "col": 16,
         "line": 53
       }
     }
@@ -150,12 +150,12 @@
     "span": {
       "end": {
         "col": 35,
-        "line": 57
+        "line": 58
       },
       "file": "src/main.agl",
       "start": {
         "col": 34,
-        "line": 57
+        "line": 58
       }
     }
   },
@@ -170,12 +170,12 @@
     "span": {
       "end": {
         "col": 45,
-        "line": 59
+        "line": 60
       },
       "file": "src/main.agl",
       "start": {
         "col": 44,
-        "line": 59
+        "line": 60
       }
     }
   },
@@ -190,12 +190,12 @@
     "span": {
       "end": {
         "col": 15,
-        "line": 66
+        "line": 67
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 66
+        "line": 67
       }
     }
   },
@@ -210,12 +210,12 @@
     "span": {
       "end": {
         "col": 23,
-        "line": 68
+        "line": 69
       },
       "file": "src/main.agl",
       "start": {
         "col": 22,
-        "line": 68
+        "line": 69
       }
     }
   },
@@ -223,19 +223,19 @@
     "code": "E0196",
     "docs": "agl explain E0196",
     "fixes": [],
-    "message": "`Grow` is already a bound of this type parameter: write it once",
+    "message": "`Grow` is already a bound of `T`: a type implements an interface once, so name it once",
     "related": [],
     "rule": "duplicate-item",
     "severity": "error",
     "span": {
       "end": {
         "col": 24,
-        "line": 70
+        "line": 71
       },
       "file": "src/main.agl",
       "start": {
         "col": 20,
-        "line": 70
+        "line": 71
       }
     }
   },
@@ -250,12 +250,12 @@
     "span": {
       "end": {
         "col": 65,
-        "line": 81
+        "line": 82
       },
       "file": "src/main.agl",
       "start": {
         "col": 64,
-        "line": 81
+        "line": 82
       }
     }
   },
@@ -270,12 +270,12 @@
     "span": {
       "end": {
         "col": 68,
-        "line": 81
+        "line": 82
       },
       "file": "src/main.agl",
       "start": {
         "col": 67,
-        "line": 81
+        "line": 82
       }
     }
   },
@@ -290,12 +290,12 @@
     "span": {
       "end": {
         "col": 71,
-        "line": 81
+        "line": 82
       },
       "file": "src/main.agl",
       "start": {
         "col": 70,
-        "line": 81
+        "line": 82
       }
     }
   },
@@ -310,12 +310,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 91
+        "line": 92
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 91
+        "line": 92
       }
     }
   },
@@ -330,12 +330,12 @@
     "span": {
       "end": {
         "col": 9,
-        "line": 95
+        "line": 96
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 95
+        "line": 96
       }
     }
   },
@@ -350,12 +350,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 99
+        "line": 100
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 99
+        "line": 100
       }
     }
   },
@@ -371,12 +371,12 @@
             "span": {
               "end": {
                 "col": 24,
-                "line": 103
+                "line": 104
               },
               "file": "src/main.agl",
               "start": {
                 "col": 14,
-                "line": 103
+                "line": 104
               }
             }
           }
@@ -391,12 +391,12 @@
     "span": {
       "end": {
         "col": 24,
-        "line": 103
+        "line": 104
       },
       "file": "src/main.agl",
       "start": {
         "col": 19,
-        "line": 103
+        "line": 104
       }
     }
   },
@@ -411,12 +411,12 @@
     "span": {
       "end": {
         "col": 13,
-        "line": 108
+        "line": 109
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 108
+        "line": 109
       }
     }
   },
@@ -431,12 +431,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 118
+        "line": 119
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 118
+        "line": 119
       }
     }
   }

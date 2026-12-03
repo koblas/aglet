@@ -1,0 +1,14 @@
+module app
+
+fn show<T: Into<String> + Show, U: conv.Conv<List<Int>>>(item: T) -> Int { 1 }
+
+fn long<
+  T: Into<
+    // the target
+    String,
+  >,
+  Uvwxyzabcdefghij: Conversion<List<Int>> + Show + Ord,
+  Wabcdefghijklmnop: Conversion<Int>,
+>(item: T)
+  -> Int
+{ 1 }

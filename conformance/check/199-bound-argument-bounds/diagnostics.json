@@ -1,0 +1,82 @@
+[
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Bytes` does not implement `Show`, which `Shows`'s parameter `U` needs: pass a type that implements `Show`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`V` does not implement `Show`, which `Shows`'s parameter `U` needs: add the bound `V: Show`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`fn() -> Int` does not implement `Data`, which `Keeps`'s parameter `U` needs: pass a type that implements `Data`",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "a union `A | B` is a type only as `Result`'s error argument: declare a sum type, or return a `Result`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 29
+      }
+    }
+  }
+]

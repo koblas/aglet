@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": " Into<String> + Show, U: conv.Conv<List<Int>>>(item: T) -> Int { 1 }\n\nfn long<\n  T: Into<\n    // the target\n    String,\n  >,\n  Uvwxyzabcdefghij: Conversion<List<Int>> + Show + Ord,\n  Wabcdefghijklmnop: Conversion<Int>,\n>(item: T)\n  -> Int\n",
+            "span": {
+              "end": {
+                "col": 110,
+                "line": 8
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 11,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 81,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 11,
+        "line": 3
+      }
+    }
+  }
+]

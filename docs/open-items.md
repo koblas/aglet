@@ -17,6 +17,8 @@ not just choices where it was silent.
 
 | ID | Summary | Record |
 | --- | --- | --- |
+| GN-28 | A union method of a generic interface whose members implement it with different arguments: left undecided; suggested E0351 naming the odd member | [decisions.md](decisions.md), [020-bound-arguments.md](design/020-bound-arguments.md) |
+| GN-29 | The grammar admits `T: Self` as a bound, which can never be an interface; the parser rejects it (E0050) | [decisions.md](decisions.md) |
 
 ## Deferred work (owner: slice)
 
@@ -29,11 +31,11 @@ not just choices where it was silent.
 | EXO-3 | Two string literals in `049-rbe-hashmap.agl` exceed 100 columns | Could become `"""` blocks | [examples README](../conformance/examples/README.md) |
 | CHK-2 | Guard and deprecation rules. Done: E0161 on an unused error name (slice 006); E0170 on functions and associated paths, E0171, the `deprecated use` path (slice 007). Left: E0170 on method-call syntax (done, slice 008f); E0170 on interface calls and E0171 on type identity (closed, slice 008d: VA-6, VA-7); E0111 for a refutable inner pattern and the `guard let` fix on E0109 are done (slice 008b); E0112, else falls through (flow checks); the `deprecated` line in `api.agli` (`agl api`) | Flow, api | [005-guard-deprecated-unit.md](design/005-guard-deprecated-unit.md), [007-items-and-visibility.md](design/007-items-and-visibility.md) |
 | FMT-1 | A comment kept from a dropped `-> ()` can land at column 0 between the header and the body (`fmt/144`); layout only, idempotent, nothing lost | Next formatter slice | [005-guard-deprecated-unit.md](design/005-guard-deprecated-unit.md) |
-| GN-1 | Bounds with type arguments (`T: Into<String>`, ruled at rev 252): parser, formatter, and the checker matching a bound's arguments against the impl's | Next slice, before flow checks | [018-bounds.md](design/018-bounds.md) |
+| GN-27 | A bound's type arguments are not checked for E0440 (a second-class type) or for a resource type (only `Option` and `Result` take one); no type argument is yet | With the resources slice (010) | [020-bound-arguments.md](design/020-bound-arguments.md) |
 | GN-11 | Type arguments written at a call (`f<Int>(…)`) are not checked for count or bounds | Next type-pass slice | [018-bounds.md](design/018-bounds.md) |
 | GN-17 | Std types' type-argument counts and `Map`/`Set` keys' `Ord` are not checked (GN-12, STD-1) | With STD-1 | [018-bounds.md](design/018-bounds.md) |
 | UN-9 | `main`'s shape (`io: Io`, `args`, the `Result` result) is not checked, only its error's `Show`; `check/195` pins only the union form | Flow or `agl run` slice | [019-union-methods.md](design/019-union-methods.md) |
-| GEN-1 | Slice 009's deferred MINORs: `bounds()` is not memoised; `kinds.rs` and `infer.rs` both walk written types; `union_ifaces` scans every impl per union call (index impls by interface) | When profiling says | [018-bounds.md](design/018-bounds.md) |
+| GEN-1 | Slice 009's deferred MINORs (`bounds()` is memoised since design 020): `kinds.rs` and `infer.rs` both walk written types; `union_ifaces` scans every impl per union call (index impls by interface) | When profiling says | [018-bounds.md](design/018-bounds.md) |
 | TY-1 | Slice 008a's deferred findings: stored binding types not shared, `-(128)` folding, per-arm cascades after a wrong closure result, E0171 on `Ty` identity (#5, closed in slice 008d, VA-7) (#4, `mut self` calls, done in slice 008e) | When profiling or the formatter rule says (#1–#3) | [008-types.md](design/008-types.md) |
 | TY-2 | The type pass does not type interpolation expressions or the parameters of an unannotated closure whose expected type is unknown, so member diagnostics (E0199, E0170, E0400, idioms) are missed there: `f"{b.old()}"`, `xs.map(fn(x) { x.old() })` | With STD-1 (closure parameters of std calls) and a slice that types placeholders | [012-deprecated-methods.md](design/012-deprecated-methods.md) |
 | STD-1 | Std and prelude signatures (DOC-SPEC 13) are not modelled: their calls are `Unknown`, so `files.write(…)` as a statement is not E0330 and `json.parse(t)?` is not checked against the operand, and a `mut self` std method such as `xs.push(1)` on a read parameter is not E0400, and a std call returning a string (`name.trim()`, `sql.raw(…)`) passes where a `sql.Statement` is expected, with no E0910 (design 014) | A slice of its own, before G1 | [008-types.md](design/008-types.md) (T-2, T-19) |

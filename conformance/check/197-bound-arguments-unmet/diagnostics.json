@@ -1,0 +1,382 @@
+[
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Coin` does not implement `Into<String>`, which `text`'s parameter `T` needs: it implements `Into<Int>`, and a type implements an interface once",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Coin` does not implement `Into<String>`, which `Labelled`'s parameter `T` needs: it implements `Into<Int>`, and a type implements an interface once",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Coin` does not implement `Into<String>`, which `Labelled`'s parameter `T` needs: it implements `Into<Int>`, and a type implements an interface once",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Coin` does not implement `Into<String>`, which the `impl` behind `show` needs of its `T`: it implements `Into<Int>`, and a type implements an interface once",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`T` does not implement `Into<String>`, which `text`'s parameter `T` needs: it implements `Into<Int>`, and a type implements an interface once",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 52
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Bill | Coin` does not implement `Into<String>`, which `text`'s parameter `T` needs: its member `Coin` implements `Into<Int>`, and a type implements an interface once",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Tag` does not implement `Into<String>`, which `text`'s parameter `T` needs: it implements `Into<Name>`, and a type implements an interface once",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 78
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 78
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Coin` does not implement `Into<String>`, which `convert`'s parameter `T` needs: it implements `Into<Int>`, and a type implements an interface once",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 88
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 88
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer the type of this binding: `_` is not decided by its value; annotate it, as in `let xs: List<Int> = []`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 93
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 93
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 101
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 101
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Coin` does not implement `conv.Conv<Int>`, which `converted`'s parameter `T` needs: it implements `conv.Conv<String>`, and a type implements an interface once",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 114
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 114
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Coin` does not implement `Into<String>`, which `put`'s parameter `V` needs: it implements `Into<Int>`, and a type implements an interface once",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 127
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 127
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`>` is not defined for `U`: add the bound `U: Ord`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 135
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 135
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`conv.Conv` takes 1 type argument, and this gives 0",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 141
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 141
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`conv.Hidden` is private to module `app.conv`; mark the type `pub` there to use it here",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 143
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 143
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Bool`, found `Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 155
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 155
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 165
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 165
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Coin` does not implement `Wrap<Int>`, which `wants`'s parameter `T` needs: it implements `Wrap<String>`, and a type implements an interface once",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 186
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 186
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Coin` does not implement `Into<Option<_>>`, which `paired`'s parameter `T` needs: it implements `Into<Int>`, and a type implements an interface once",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 193
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 193
+      }
+    }
+  }
+]

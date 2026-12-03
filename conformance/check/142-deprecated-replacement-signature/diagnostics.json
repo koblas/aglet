@@ -178,5 +178,25 @@
         "line": 49
       }
     }
+  },
+  {
+    "code": "E0171",
+    "docs": "agl explain E0171",
+    "fixes": [],
+    "message": "the replacement `to_text` must have the same signature: the type parameters or their bounds differ",
+    "related": [],
+    "rule": "invalid-replacement",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 63
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 63
+      }
+    }
   }
 ]

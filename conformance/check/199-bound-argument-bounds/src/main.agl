@@ -1,0 +1,33 @@
+module app
+
+interface Shows<U: Show> {
+  fn shown(self) -> U
+}
+
+interface Keeps<U: Data> {
+  fn kept(self) -> U
+}
+
+// An argument failing the interface parameter's bound.
+fn bytes<T: Shows<Bytes>>(x: T) -> Int { 0 }
+
+fn unbounded<T: Shows<V>, V>(x: T) -> Int { 0 }
+
+// `Data`: E0250 (decision GN-3).
+fn kept_fn<T: Keeps<fn() -> Int>>(x: T) -> Int { 0 }
+
+// A union outside `Result`'s error slot: E0200 once, and uses say nothing
+// more.
+type Lost = { at: Int }
+
+type Late = { by: Int }
+
+interface Into<U> {
+  fn into(self) -> U
+}
+
+fn either<T: Into<Lost | Late>>(x: T) -> Int {
+  match x.into() {
+    _ => 0,
+  }
+}

@@ -1,0 +1,166 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower app"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower empty",
+    ["TypeParams",
+      "punct <",
+      ["TypeParam",
+        "upper T",
+        "punct :",
+        ["Bound",
+          "upper Into",
+          ["TypeArgs", "punct <", "punct >"]
+        ]
+      ],
+      "punct >"
+    ],
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower x",
+        "punct :",
+        ["PathType", "upper T"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      ["ExprStmt",
+        ["Literal", "int 1"]
+      ],
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower unclosed",
+    ["TypeParams",
+      "punct <",
+      ["TypeParam",
+        "upper T",
+        "punct :",
+        ["Bound",
+          "upper Into",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper String"],
+            "punct ,",
+            ["PathType", "upper U"],
+            "punct >"
+          ]
+        ]
+      ],
+      ["Error", "punct (", "lower x", "punct :", "upper T", "punct )", "punct ->", "upper Int"]
+    ],
+    ["ParamList"],
+    ["Block",
+      "punct {",
+      ["ExprStmt",
+        ["Literal", "int 1"]
+      ],
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower headless",
+    ["TypeParams",
+      "punct <",
+      ["TypeParam",
+        "upper T",
+        "punct :",
+        ["Bound",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct >"
+    ],
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower x",
+        "punct :",
+        ["PathType", "upper T"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      ["ExprStmt",
+        ["Literal", "int 1"]
+      ],
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  "comment // `Self` is a `TypePath` but never an interface (decision GN-29).",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower selfish",
+    ["TypeParams",
+      "punct <",
+      ["TypeParam",
+        "upper T",
+        "punct :",
+        ["Bound"]
+      ],
+      ["Error", "keyword Self"],
+      "punct >"
+    ],
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower x",
+        "punct :",
+        ["PathType", "upper T"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      ["ExprStmt",
+        ["Literal", "int 1"]
+      ],
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower after",
+    ["ParamList", "punct (", "punct )"],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      ["ExprStmt",
+        ["Literal", "int 2"]
+      ],
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

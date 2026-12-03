@@ -77,23 +77,24 @@ impl Exposure<'_, '_> {
         let opaque =
             ast.kind(item) == Some(SyntaxKind::TypeDecl) && ast.has_keyword(item, Keyword::Opaque);
         let mut seen: HashSet<String> = HashSet::new();
-        let mut stack: Vec<u32> = ast.nodes(item).collect();
+        // (node, inside a bound): a bound's type arguments are shown even
+        // by an opaque type.
+        let mut stack: Vec<(u32, bool)> = ast.nodes(item).map(|n| (n, false)).collect();
         stack.reverse();
-        while let Some(n) = stack.pop() {
+        while let Some((n, in_bound)) = stack.pop() {
             let Some(kind) = ast.kind(n) else { continue };
             let descend = match kind {
-                SyntaxKind::TypeParams | SyntaxKind::TypeParam => {
-                    if kind == SyntaxKind::TypeParam {
-                        for (q, t) in ast.bounds(n) {
-                            if q.is_none() {
-                                self.name(item, t, &tparams, &mut seen, out);
-                            }
-                        }
+                SyntaxKind::TypeParams | SyntaxKind::TypeParam => true,
+                SyntaxKind::Bound => {
+                    if ast.qualifier(n).is_none()
+                        && let Some(t) = ast.upper(n)
+                    {
+                        self.name(item, t, &tparams, &mut seen, out);
                     }
-                    kind == SyntaxKind::TypeParams
+                    true
                 }
                 // An opaque type shows only its name and bounds.
-                _ if opaque => false,
+                _ if opaque && !in_bound => false,
                 SyntaxKind::PathType => {
                     if ast.qualifier(n).is_none()
                         && !ast.has_keyword(n, Keyword::SelfType)
@@ -116,7 +117,8 @@ impl Exposure<'_, '_> {
                 k => k.is_type(),
             };
             if descend {
-                let mut kids: Vec<u32> = ast.nodes(n).collect();
+                let inner = in_bound || kind == SyntaxKind::Bound;
+                let mut kids: Vec<(u32, bool)> = ast.nodes(n).map(|c| (c, inner)).collect();
                 kids.reverse();
                 stack.extend(kids);
             }

@@ -23,7 +23,7 @@
     "code": "E0240",
     "docs": "agl explain E0240",
     "fixes": [],
-    "message": "`PriceError | StockError` does not implement `Retryable`, which `later`'s parameter `T` needs: pass a type that implements `Retryable`",
+    "message": "`PriceError | StockError` does not implement `Retryable`, which `later`'s parameter `T` needs: its member `PriceError` does not: write `impl Retryable for PriceError`, or `match` on the union",
     "related": [],
     "rule": "bound-not-met",
     "severity": "error",

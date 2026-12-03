@@ -7,6 +7,15 @@ use agl_syntax::{
     Child, Keyword, Parsed, Punct, Span, StrForm, SyntaxKind, Token, TokenKind, Tree,
 };
 
+/// One written bound: its `Bound` node, its module qualifier token and its
+/// interface name token. Its type arguments are the node's `TypeArgs`.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct BoundRef {
+    pub(crate) node: u32,
+    pub(crate) qual: Option<u32>,
+    pub(crate) name: u32,
+}
+
 /// One parsed file and its text.
 #[derive(Clone, Copy)]
 pub(crate) struct Ast<'a> {
@@ -107,34 +116,32 @@ impl<'a> Ast<'a> {
         })
     }
 
-    /// The bounds of a `TypeParam`, each as (qualifier, interface name):
-    /// `T: m.Show + Ord` gives `[(Some(m), Show), (None, Ord)]`.
-    pub(crate) fn bounds(&self, n: u32) -> Vec<(Option<u32>, u32)> {
-        let toks: Vec<u32> = self.tokens(n).collect();
-        let kind = |t: u32| self.token(t).map(|k| k.kind);
-        let mut out = Vec::new();
-        let mut i = 1; // past the parameter's own name
-        while let Some(&t) = toks.get(i) {
-            match kind(t) {
-                Some(TokenKind::Lower)
-                    if toks.get(i + 1).and_then(|&d| kind(d))
-                        == Some(TokenKind::Punct(Punct::Dot)) =>
-                {
-                    if let Some(&u) = toks.get(i + 2)
-                        && kind(u) == Some(TokenKind::Upper)
-                    {
-                        out.push((Some(t), u));
-                    }
-                    i += 3;
-                }
-                Some(TokenKind::Upper) => {
-                    out.push((None, t));
-                    i += 1;
-                }
-                _ => i += 1,
-            }
-        }
-        out
+    /// The bounds of a `TypeParam` that name an interface, in order:
+    /// `T: m.Show + Ord` gives `m.Show` then `Ord`. A `Bound` with no
+    /// name (a parse error) is left out.
+    pub(crate) fn bounds(&self, n: u32) -> Vec<BoundRef> {
+        self.nodes(n)
+            .filter(|&b| self.kind(b) == Some(SyntaxKind::Bound))
+            .filter_map(|b| {
+                Some(BoundRef {
+                    node: b,
+                    qual: self.qualifier(b),
+                    name: self.upper(b)?,
+                })
+            })
+            .collect()
+    }
+
+    /// The type argument nodes of a `PathType` or `Bound`: the types in
+    /// its `TypeArgs`.
+    pub(crate) fn type_args(&self, n: u32) -> Vec<u32> {
+        self.node_of(n, SyntaxKind::TypeArgs)
+            .map(|a| {
+                self.nodes(a)
+                    .filter(|&c| self.kind(c).is_some_and(SyntaxKind::is_type))
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     /// The qualifier of a path node: a `lower` token followed directly by

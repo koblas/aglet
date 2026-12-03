@@ -7,7 +7,7 @@ use super::{Callee, Walk, arg_label, arg_mode};
 use crate::imports::Target;
 use crate::items::{Item, ItemKind};
 use crate::types::env::{Found, IfaceMember, PRELUDE_IFACE_METHODS, Param, Sig};
-use crate::types::ty::{Def, Mode, Origin, ParamId, Tri, Ty, subst};
+use crate::types::ty::{Bound, Def, Mode, Origin, ParamId, Tri, Ty, subst};
 use agl_syntax::diag::{Applicability, Edit, Related};
 use agl_syntax::{Diagnostic, Span, SyntaxKind, TokenKind};
 use std::rc::Rc;
@@ -156,7 +156,7 @@ impl Walk<'_, '_> {
                 self.ambiguous(member, &ifaces, span);
                 Ty::Unknown
             }
-            Found::Bound(d) => self.bound_call(n, bt, member, &d, span),
+            Found::Bound(b) => self.bound_call(n, bt, member, &b, span),
             Found::Nothing => {
                 self.no_member(n, bt, member, span, std_origin);
                 Ty::Unknown
@@ -164,16 +164,23 @@ impl Walk<'_, '_> {
         }
     }
 
-    /// The signature of `member` of interface `d` with `Self` read as `bt`.
-    /// The interface's own parameters stay rigid: a type meeting `T: Conv`
-    /// may implement any `Conv<U>` (decision GN-1). `iface_member` puts
-    /// `Self` last among a signature's type parameters.
-    fn bound_sig(&self, bt: &Ty, member: &str, d: &Def) -> Option<Sig> {
-        let IfaceMember::Fn(sig) = self.env.iface_member(d, member) else {
+    /// The signature of `member` of bound `b`'s interface with `Self` read
+    /// as `bt` and the interface's own parameters as the bound's arguments:
+    /// under `T: Into<String>`, `x.into()` is a `String` (decision GN-1).
+    /// `iface_member` puts `Self` last among a signature's type
+    /// parameters, after the interface's own.
+    fn bound_sig(&self, bt: &Ty, member: &str, b: &Bound) -> Option<Sig> {
+        let IfaceMember::Fn(sig) = self.env.iface_member(&b.iface, member) else {
             return None;
         };
         let self_id = sig.tparams.last()?;
-        let map = |p: &ParamId| (p == self_id).then(|| bt.clone());
+        let map = |p: &ParamId| {
+            if p == self_id {
+                return Some(bt.clone());
+            }
+            (p.owner == self_id.owner && p.unit == self_id.unit)
+                .then(|| b.args.get(p.index).cloned().unwrap_or(Ty::Unknown))
+        };
         Some(Sig {
             params: sig
                 .params
@@ -306,7 +313,22 @@ impl Walk<'_, '_> {
             self.error("E0351", span, why);
             return Ty::Unknown;
         }
-        self.bound_call(n, bt, member, &iface, span)
+        // Members that implement the interface with the same arguments
+        // give them; with different ones the call is left undecided (open
+        // item GN-28).
+        let mut shared: Option<Bound> = None;
+        let mut agree = true;
+        for m in ms {
+            match (self.env.implemented_as(m, &iface), &shared) {
+                (Some(b), None) => shared = Some(b),
+                (Some(b), Some(s)) if b == *s => {}
+                _ => agree = false,
+            }
+        }
+        let b = shared
+            .filter(|_| agree)
+            .unwrap_or_else(|| self.env.any_args(&iface));
+        self.bound_call(n, bt, member, &b, span)
     }
 
     /// The interfaces declaring `member` that some member of the union
@@ -322,7 +344,8 @@ impl Walk<'_, '_> {
         };
         for m in ms {
             match self.env.member(m, member, true) {
-                Found::Iface { iface: Some(d), .. } | Found::Bound(d) => add(d),
+                Found::Iface { iface: Some(d), .. } => add(d),
+                Found::Bound(b) => add(b.iface),
                 Found::Ambiguous(ifs) => ifs.into_iter().flatten().for_each(&mut add),
                 _ => {}
             }
@@ -337,7 +360,10 @@ impl Walk<'_, '_> {
         }
         let common = cands
             .iter()
-            .filter(|d| ms.iter().all(|m| self.env.implements(m, d) != Tri::No))
+            .filter(|d| {
+                let b = self.env.any_args(d);
+                ms.iter().all(|m| self.env.implements(m, &b) != Tri::No)
+            })
             .cloned()
             .collect();
         (cands, common)
@@ -355,9 +381,8 @@ impl Walk<'_, '_> {
                 "`{iname}.{member}` takes `Self` beyond its receiver, so it cannot be called on a union: `match` on the union and call it on each member"
             ));
         }
-        let lacking = ms
-            .iter()
-            .find(|m| self.env.implements(m, iface) == Tri::No)?;
+        let b = self.env.any_args(iface);
+        let lacking = ms.iter().find(|m| self.env.implements(m, &b) == Tri::No)?;
         let mn = self.name_of(lacking);
         let fix = if matches!(lacking, Ty::Param(_)) {
             format!("add the bound `{mn}: {iname}`")
@@ -370,9 +395,9 @@ impl Walk<'_, '_> {
     }
 
     /// The type of `x.member(…)` for `x` of a type parameter whose bound
-    /// `d` declares `member` (design 018).
-    fn bound_call(&mut self, n: u32, bt: &Ty, member: &str, d: &Def, span: Span) -> Ty {
-        let Some(sig) = self.bound_sig(bt, member, d) else {
+    /// `b` declares `member` (design 018).
+    fn bound_call(&mut self, n: u32, bt: &Ty, member: &str, b: &Bound, span: Span) -> Ty {
+        let Some(sig) = self.bound_sig(bt, member, b) else {
             return Ty::Unknown;
         };
         if sig.receiver.is_none() {
@@ -384,7 +409,7 @@ impl Walk<'_, '_> {
                 span,
                 format!(
                     "`{member}` is an associated function of the bound `{}`, not a method: write `{tn}.{member}(…)`",
-                    self.env.def_name(self.unit, d)
+                    self.env.show_ty(self.unit, &b.as_ty())
                 ),
             );
             return Ty::Unknown;
@@ -405,9 +430,13 @@ impl Walk<'_, '_> {
         }
         let t = Ty::Param(p.clone());
         let tn = p.name.to_string();
-        let d = match self.env.member(&t, member, true) {
-            Found::Bound(d) => d,
-            Found::Iface { iface: Some(d), .. } => d,
+        let b = match self.env.member(&t, member, true) {
+            Found::Bound(b) => b,
+            // A blanket impl's arguments, as it applies to `T`.
+            Found::Iface { iface: Some(d), .. } => self
+                .env
+                .implemented_as(&t, &d)
+                .unwrap_or_else(|| self.env.any_args(&d)),
             Found::Ambiguous(ifs) => {
                 self.ambiguous(member, &ifs, span);
                 return Ty::Unknown;
@@ -425,7 +454,7 @@ impl Walk<'_, '_> {
                 return Ty::Unknown;
             }
         };
-        let Some(sig) = self.bound_sig(&t, member, &d) else {
+        let Some(sig) = self.bound_sig(&t, member, &b) else {
             return Ty::Unknown;
         };
         if sig.receiver.is_some() {
@@ -478,7 +507,7 @@ impl Walk<'_, '_> {
                 .env
                 .bounds(p)
                 .iter()
-                .map(|d| format!("`{}`", self.env.def_name(self.unit, d)))
+                .map(|b| format!("`{}`", self.env.show_ty(self.unit, &b.as_ty())))
                 .collect();
             let has = if names.is_empty() {
                 "it has no bounds".to_string()
@@ -1196,7 +1225,7 @@ impl Walk<'_, '_> {
             if !self.env.bounds_known(&p) {
                 return open(self);
             }
-            if self.env.implements(&r, iface) == Tri::No {
+            if self.env.implements(&r, &self.env.any_args(iface)) == Tri::No {
                 let rn = self.name_of(&r);
                 let at = match (receiver, &first) {
                     (Some(_), Some((a, _))) => self.ast.span(*a),
@@ -1212,11 +1241,25 @@ impl Walk<'_, '_> {
                 return Ty::Unknown;
             }
             let reached = match self.env.member(&r, member, true) {
-                Found::Bound(d) => d == *iface,
+                Found::Bound(b) => b.iface == *iface,
                 Found::Iface { iface: Some(d), .. } => d == *iface,
                 _ => false,
             };
             if !reached {
+                // Where E0220 forces the path, the bound naming `iface`
+                // gives its arguments (decision GN-1).
+                if let Some(b) = self.env.bounds(&p).into_iter().find(|b| b.iface == *iface)
+                    && let Some(sig) = self.bound_sig(&r, member, &b)
+                {
+                    for (want, have) in params.iter().zip(&sig.params) {
+                        if !self.try_unify(want, &have.ty) {
+                            self.mismatch(pc.span, want, &have.ty);
+                        }
+                    }
+                    if !self.try_unify(result, &sig.result) {
+                        self.mismatch(pc.span, result, &sig.result);
+                    }
+                }
                 return open(self);
             }
             // `I.f()` whose `Self` is `T` is `T.f()` (decision IP-6).

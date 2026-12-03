@@ -1,0 +1,36 @@
+module app
+
+interface Conv<U> {
+  fn conv(self) -> U
+}
+
+// The wrong number of arguments: E0200 at the bound, and the body says
+// nothing more (decision GN-22).
+fn bare<T: Conv>(x: T) -> Int {
+  x.conv()
+}
+
+fn extra<T: Show<Int>>(x: T) -> Int {
+  x.size
+}
+
+fn many<T: Conv<Int, Int>>(x: T) -> Int {
+  x.conv()
+}
+
+// An argument that does not resolve, and an interface as an argument:
+// E0199 once each.
+fn lost<T: Conv<Nope>>(x: T) -> Int {
+  x.conv()
+}
+
+fn iface_arg<T: Conv<Show>>(x: T) -> Int { 0 }
+
+// One interface named twice, whatever the arguments (decision GN-23).
+fn twice<T: Conv<Int> + Conv<String>>(x: T) -> Int {
+  x.conv()
+}
+
+fn twice_params<T: Conv<U> + Conv<V>, U, V>(x: T) -> Int { 0 }
+
+fn twice_lost<T: Conv<Gone> + Conv<Int>>(x: T) -> Int { 0 }
