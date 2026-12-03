@@ -1,0 +1,156 @@
+module app.differs
+
+interface Into<U> {
+  fn into(self) -> U
+
+  fn label(self) -> String
+}
+
+interface Fill<U> {
+  fn fill(self, with: U) -> Int
+}
+
+type Coin = { cents: Int }
+
+type Tag = { text: String }
+
+type Bill = { cents: Int }
+
+impl Into<Int> for Coin {
+  fn into(self) -> Int {
+    self.cents
+  }
+
+  fn label(self) -> String { "coin" }
+}
+
+impl Into<String> for Tag {
+  fn into(self) -> String {
+    self.text
+  }
+
+  fn label(self) -> String { "tag" }
+}
+
+impl Into<Int> for Bill {
+  fn into(self) -> Int {
+    self.cents
+  }
+
+  fn label(self) -> String { "bill" }
+}
+
+impl Fill<Int> for Coin {
+  fn fill(self, with: Int) -> Int { with }
+}
+
+impl Fill<String> for Tag {
+  fn fill(self, with: String) -> Int { 0 }
+}
+
+// `into` returns `Int` for `Coin` and `String` for `Tag` (decision GN-28).
+fn either(r: Result<Int, Coin | Tag>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(e) => {
+      let _ = e.into()
+      0
+    },
+  }
+}
+
+// Members are compared in the union's sorted order (`Bill`, `Coin`, `Tag`);
+// the first that differs from the first member is named.
+fn three(r: Result<Int, Coin | Bill | Tag>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(e) => {
+      let _ = e.into()
+      0
+    },
+  }
+}
+
+// A parameter's type differs by member.
+fn filled(r: Result<Int, Coin | Tag>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(e) => e.fill(1),
+  }
+}
+
+type Flag = { on: Bool }
+
+impl Into<Bool> for Flag {
+  fn into(self) -> Bool {
+    self.on
+  }
+
+  fn label(self) -> String { "flag" }
+}
+
+// In sorted order `Flag` and `Tag` both differ from `Coin`: only `Flag` is named.
+fn many(r: Result<Int, Coin | Tag | Flag>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(e) => {
+      let _ = e.into()
+      0
+    },
+  }
+}
+
+// A member that does not resolve has its own diagnostic, and the call
+// is left undecided.
+fn unresolved(r: Result<Int, Coin | Missing>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(e) => {
+      let _ = e.into()
+      0
+    },
+  }
+}
+
+// Written out of order: members are compared sorted by name, so `Tag` is
+// named against `Coin`.
+fn unsorted(r: Result<Int, Tag | Coin>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(e) => {
+      let _ = e.into()
+      0
+    },
+  }
+}
+
+// The interface path is the same call (decision GN-28).
+fn pathed(r: Result<Int, Coin | Tag>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(e) => {
+      let _ = Into.into(e)
+      0
+    },
+  }
+}
+
+// A member with undecided arguments, first in sorted order, does not hide
+// the difference between the others.
+type Alpha = { n: Int }
+
+impl Into<Nope> for Alpha {
+  fn into(self) -> Nope { todo }
+
+  fn label(self) -> String { "alpha" }
+}
+
+fn hidden(r: Result<Int, Alpha | Coin | Tag>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(e) => {
+      let _ = e.into()
+      0
+    },
+  }
+}

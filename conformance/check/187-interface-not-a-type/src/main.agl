@@ -39,3 +39,16 @@ impl Conv<Show> for Coin {
 
 // An interface given type arguments is still an interface.
 fn argued(x: Show<Int>) -> Int { 0 }
+
+// `Self` is a type, not an interface (decision GN-29).
+fn selfish<T: Self>(x: T) -> Int { 1 }
+
+// A bound named `Self` beside a real one is reported alone.
+fn mixed<T: Show + Self>(x: T) -> String {
+  x.show()
+}
+
+// `Self` with type arguments, and on a type's parameter.
+fn argued_self<T: Self<Int>>(x: T) -> Int { 1 }
+
+type Boxed<T: Self> = { v: T }

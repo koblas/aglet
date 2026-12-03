@@ -116,20 +116,30 @@ impl<'a> Ast<'a> {
         })
     }
 
-    /// The bounds of a `TypeParam` that name an interface, in order:
-    /// `T: m.Show + Ord` gives `m.Show` then `Ord`. A `Bound` with no
-    /// name (a parse error) is left out.
+    /// The bounds of a `TypeParam`, in order: `T: m.Show + Ord` gives
+    /// `m.Show` then `Ord`. The name is an `Upper` token, or the `Self`
+    /// keyword (decision GN-29). A `Bound` with no name (a parse error)
+    /// is left out.
     pub(crate) fn bounds(&self, n: u32) -> Vec<BoundRef> {
         self.nodes(n)
             .filter(|&b| self.kind(b) == Some(SyntaxKind::Bound))
             .filter_map(|b| {
+                let name = self.upper(b).or_else(|| self.self_type(b))?;
                 Some(BoundRef {
                     node: b,
                     qual: self.qualifier(b),
-                    name: self.upper(b)?,
+                    name,
                 })
             })
             .collect()
+    }
+
+    /// The `Self` keyword among the direct tokens of `n`.
+    pub(crate) fn self_type(&self, n: u32) -> Option<u32> {
+        self.tokens(n).find(|&t| {
+            self.token(t)
+                .is_some_and(|tok| tok.kind == TokenKind::Keyword(Keyword::SelfType))
+        })
     }
 
     /// The type argument nodes of a `PathType` or `Bound`: the types in

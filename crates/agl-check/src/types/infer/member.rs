@@ -7,7 +7,7 @@ use super::{Callee, Walk, arg_label, arg_mode};
 use crate::imports::Target;
 use crate::items::{Item, ItemKind};
 use crate::types::env::{Found, IfaceMember, PRELUDE_IFACE_METHODS, Param, Sig};
-use crate::types::ty::{Bound, Def, Mode, Origin, ParamId, Tri, Ty, subst};
+use crate::types::ty::{Bound, Def, Mode, Origin, ParamId, Tri, Ty, args_match, subst};
 use agl_syntax::diag::{Applicability, Edit, Related};
 use agl_syntax::{Diagnostic, Span, SyntaxKind, TokenKind};
 use std::rc::Rc;
@@ -313,22 +313,92 @@ impl Walk<'_, '_> {
             self.error("E0351", span, why);
             return Ty::Unknown;
         }
-        // Members that implement the interface with the same arguments
-        // give them; with different ones the call is left undecided (open
-        // item GN-28).
-        let mut shared: Option<Bound> = None;
-        let mut agree = true;
-        for m in ms {
-            match (self.env.implemented_as(m, &iface), &shared) {
-                (Some(b), None) => shared = Some(b),
-                (Some(b), Some(s)) if b == *s => {}
-                _ => agree = false,
+        let b = match self.union_args(ms, bt, &iface, member) {
+            Ok(b) => b,
+            Err(why) => {
+                self.error("E0351", span, why);
+                return Ty::Unknown;
+            }
+        };
+        self.bound_call(n, bt, member, &b, span)
+    }
+
+    /// The arguments a union's call of generic `iface`'s `member` is typed
+    /// by: the first member's, when the signature is the same for every
+    /// member once each member's arguments are substituted (decision
+    /// GN-28). This generalises UN-7, which `union_lacks` checks first: a
+    /// signature that mentions the interface's type arguments may differ by
+    /// member, and then cannot run per member. `Err` names the first
+    /// member, in the union's sorted order, whose signature differs from an
+    /// earlier member's; a member with no decided arguments, or an
+    /// undecided part, leaves the call undecided.
+    fn union_args(&self, ms: &[Ty], bt: &Ty, iface: &Def, member: &str) -> Result<Bound, String> {
+        let undecided = self.env.any_args(iface);
+        let Some(bs) = ms
+            .iter()
+            .map(|m| self.env.implemented_as(m, iface))
+            .collect::<Option<Vec<Bound>>>()
+        else {
+            return Ok(undecided);
+        };
+        let Some(sigs) = bs
+            .iter()
+            .map(|b| self.bound_sig(bt, member, b))
+            .collect::<Option<Vec<Sig>>>()
+        else {
+            return Ok(undecided);
+        };
+        // Each member against every earlier one, so a member whose
+        // arguments are undecided hides no definite difference.
+        let members: Vec<(&Ty, &Sig)> = ms.iter().zip(&sigs).collect();
+        let mut decided = true;
+        for (j, &b) in members.iter().enumerate() {
+            for &a in members.iter().take(j) {
+                match sig_match(a.1, b.1) {
+                    Ok(Tri::Yes) => {}
+                    Ok(_) => decided = false,
+                    Err(at) => return Err(self.sig_differs(iface, member, a, b, at)),
+                }
             }
         }
-        let b = shared
-            .filter(|_| agree)
-            .unwrap_or_else(|| self.env.any_args(&iface));
-        self.bound_call(n, bt, member, &b, span)
+        let Some(b0) = bs.first() else {
+            return Ok(undecided);
+        };
+        Ok(if decided { b0.clone() } else { undecided })
+    }
+
+    /// E0351's message for a union whose member `b.0` gets a different
+    /// signature of `iface`'s `member` than an earlier member `a.0` does:
+    /// `at` is the index of the parameter that differs, or `None`
+    /// for the result.
+    fn sig_differs(
+        &self,
+        iface: &Def,
+        member: &str,
+        a: (&Ty, &Sig),
+        b: (&Ty, &Sig),
+        at: Option<usize>,
+    ) -> String {
+        let iname = self.env.def_name(self.unit, iface);
+        let (n0, n1) = (self.name_of(a.0), self.name_of(b.0));
+        let show = |t: &Ty| self.env.show_ty(self.unit, t);
+        let what = match at.and_then(|i| a.1.params.get(i).zip(b.1.params.get(i))) {
+            Some((x, y)) => format!(
+                "takes `{}: {}` for `{n1}` but `{}: {}` for `{n0}`",
+                y.name,
+                show(&y.ty),
+                x.name,
+                show(&x.ty)
+            ),
+            None => format!(
+                "returns `{}` for `{n1}` but `{}` for `{n0}`",
+                show(&b.1.result),
+                show(&a.1.result)
+            ),
+        };
+        format!(
+            "`{iname}.{member}` {what}, so it cannot be called on a union holding both: `match` on the union and call it on each member"
+        )
     }
 
     /// The interfaces declaring `member` that some member of the union
@@ -1343,6 +1413,16 @@ impl Walk<'_, '_> {
                 self.error("E0351", at, why);
                 return Ty::Unknown;
             }
+            // A signature that differs by member, however the call is
+            // spelled (decision GN-28).
+            if let Err(why) = self.union_args(&ms, &r, iface, member) {
+                let at = match (receiver, &first) {
+                    (Some(_), Some((a, _))) => self.ast.span(*a),
+                    _ => self.ast.span(pc.callee),
+                };
+                self.error("E0351", at, why);
+                return Ty::Unknown;
+            }
             // `I.m(e)` is a second spelling where `e.m()` reaches the same
             // interface; only two common interfaces force it (MB-8).
             if receiver.is_some() && self.union_ifaces(&ms, member).1 == [iface.clone()] {
@@ -1673,6 +1753,30 @@ fn has_var(t: &Ty, depth: usize) -> bool {
         Ty::Fn(ps, r) => ps.iter().any(|(_, x)| has_var(x, depth + 1)) || has_var(r, depth + 1),
         _ => false,
     }
+}
+
+/// Whether two signatures of one interface method agree (decision GN-28):
+/// `Ok` with `Yes`, or `Unknown` where an undecided part could still make
+/// them equal; `Err` with the first parameter that differs, or `None` for
+/// the result.
+fn sig_match(a: &Sig, b: &Sig) -> Result<Tri, Option<usize>> {
+    let mut acc = Tri::Yes;
+    let all = a
+        .params
+        .iter()
+        .zip(&b.params)
+        .map(|(x, y)| (&x.ty, &y.ty))
+        .enumerate()
+        .map(|(i, p)| (Some(i), p))
+        .chain([(None, (&a.result, &b.result))]);
+    for (at, (x, y)) in all {
+        match args_match(std::slice::from_ref(x), std::slice::from_ref(y)) {
+            Tri::No => return Err(at),
+            Tri::Unknown => acc = Tri::Unknown,
+            Tri::Yes => {}
+        }
+    }
+    Ok(acc)
 }
 
 /// Whether `Self`, the last type parameter of interface signature `sig`,

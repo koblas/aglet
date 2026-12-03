@@ -151,7 +151,8 @@ fn type_bounds(env: &Env<'_>, sc: &Scope, n: u32, out: &mut Vec<Diagnostic>) {
             {
                 "a type parameter"
             }
-            (None, None) if std_lib::PRELUDE_TYPES.contains(&name) => "a type",
+            // `Self` names a type wherever it is written (decision GN-29).
+            (None, None) if std_lib::PRELUDE_TYPES.contains(&name) || name == "Self" => "a type",
             (None, None) => continue,
         };
         out.push(Diagnostic::error(

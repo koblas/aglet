@@ -17,13 +17,13 @@ not just choices where it was silent.
 
 | ID | Summary | Record |
 | --- | --- | --- |
-| GN-28 | A union method of a generic interface whose members implement it with different arguments: left undecided; suggested E0351 naming the odd member | [decisions.md](decisions.md), [020-bound-arguments.md](design/020-bound-arguments.md) |
-| GN-29 | The grammar admits `T: Self` as a bound, which can never be an interface; the parser rejects it (E0050) | [decisions.md](decisions.md) |
+| — | None open | — |
 
 ## Deferred work (owner: slice)
 
 | ID | Summary | Next | Record |
 | --- | --- | --- | --- |
+| CONF-1 | Every rejecting `check` case number (101–199) is taken, and the suite reads the first digit as accept (`0`) or reject (`1`): a new rejecting case has nowhere to go, so GN-28 and GN-29 extended `check/192` and `check/187`. Parse cases share the problem in spirit: `T: Self` parsing is pinned only inside the rejecting `parse/178`, with no accepting parse case | Pick a wider numbering (e.g. four digits) in a Direct-lane change | `crates/agl-check/tests/conformance.rs` |
 | D1 | A missing `}` in a match, record type or impl/interface body swallows the rest of the file | Next parser-touching slice | [002-parser.md](design/002-parser.md) |
 | D2 | Two parser messages have no test (unreachable from input) | None unless they become reachable | [002-parser.md](design/002-parser.md) |
 | EXO-1 | `tests/examples.rs` duplicates helpers with `tests/spec_examples.rs` | When a third corpus arrives | [examples README](../conformance/examples/README.md) |

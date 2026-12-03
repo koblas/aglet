@@ -3,6 +3,206 @@
     "code": "E0351",
     "docs": "agl explain E0351",
     "fixes": [],
+    "message": "`Into.into` returns `String` for `Tag` but `Int` for `Coin`, so it cannot be called on a union holding both: `match` on the union and call it on each member",
+    "related": [],
+    "rule": "union-lacks-interface",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 56
+      },
+      "file": "src/differs/differs.agl",
+      "start": {
+        "col": 17,
+        "line": 56
+      }
+    }
+  },
+  {
+    "code": "E0351",
+    "docs": "agl explain E0351",
+    "fixes": [],
+    "message": "`Into.into` returns `String` for `Tag` but `Int` for `Bill`, so it cannot be called on a union holding both: `match` on the union and call it on each member",
+    "related": [],
+    "rule": "union-lacks-interface",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 68
+      },
+      "file": "src/differs/differs.agl",
+      "start": {
+        "col": 17,
+        "line": 68
+      }
+    }
+  },
+  {
+    "code": "E0351",
+    "docs": "agl explain E0351",
+    "fixes": [],
+    "message": "`Fill.fill` takes `with: String` for `Tag` but `with: Int` for `Coin`, so it cannot be called on a union holding both: `match` on the union and call it on each member",
+    "related": [],
+    "rule": "union-lacks-interface",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 78
+      },
+      "file": "src/differs/differs.agl",
+      "start": {
+        "col": 17,
+        "line": 78
+      }
+    }
+  },
+  {
+    "code": "E0351",
+    "docs": "agl explain E0351",
+    "fixes": [],
+    "message": "`Into.into` returns `Bool` for `Flag` but `Int` for `Coin`, so it cannot be called on a union holding both: `match` on the union and call it on each member",
+    "related": [],
+    "rule": "union-lacks-interface",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 97
+      },
+      "file": "src/differs/differs.agl",
+      "start": {
+        "col": 17,
+        "line": 97
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `Missing`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 44,
+        "line": 105
+      },
+      "file": "src/differs/differs.agl",
+      "start": {
+        "col": 37,
+        "line": 105
+      }
+    }
+  },
+  {
+    "code": "E0351",
+    "docs": "agl explain E0351",
+    "fixes": [],
+    "message": "`Into.into` returns `String` for `Tag` but `Int` for `Coin`, so it cannot be called on a union holding both: `match` on the union and call it on each member",
+    "related": [],
+    "rule": "union-lacks-interface",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 121
+      },
+      "file": "src/differs/differs.agl",
+      "start": {
+        "col": 17,
+        "line": 121
+      }
+    }
+  },
+  {
+    "code": "E0351",
+    "docs": "agl explain E0351",
+    "fixes": [],
+    "message": "`Into.into` returns `String` for `Tag` but `Int` for `Coin`, so it cannot be called on a union holding both: `match` on the union and call it on each member",
+    "related": [],
+    "rule": "union-lacks-interface",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 132
+      },
+      "file": "src/differs/differs.agl",
+      "start": {
+        "col": 25,
+        "line": 132
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `Nope`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 142
+      },
+      "file": "src/differs/differs.agl",
+      "start": {
+        "col": 11,
+        "line": 142
+      }
+    }
+  },
+  {
+    "code": "E0351",
+    "docs": "agl explain E0351",
+    "fixes": [],
+    "message": "`Into.into` returns `String` for `Tag` but `Int` for `Coin`, so it cannot be called on a union holding both: `match` on the union and call it on each member",
+    "related": [],
+    "rule": "union-lacks-interface",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 152
+      },
+      "file": "src/differs/differs.agl",
+      "start": {
+        "col": 17,
+        "line": 152
+      }
+    }
+  },
+  {
+    "code": "E0351",
+    "docs": "agl explain E0351",
+    "fixes": [],
+    "message": "`Into.into` returns `String` for `Tag` but `Int` for `Coin`, so it cannot be called on a union holding both: `match` on the union and call it on each member",
+    "related": [],
+    "rule": "union-lacks-interface",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 41
+      },
+      "file": "src/forced/forced.agl",
+      "start": {
+        "col": 25,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "E0351",
+    "docs": "agl explain E0351",
+    "fixes": [],
     "message": "`PriceError` does not implement `Retryable`, so `retry_after` cannot be called on a union holding it: write `impl Retryable for PriceError`, or `match` on the union",
     "related": [],
     "rule": "union-lacks-interface",

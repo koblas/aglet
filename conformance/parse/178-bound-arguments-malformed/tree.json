@@ -112,7 +112,7 @@
   ],
   "newline \n",
   "newline \n",
-  "comment // `Self` is a `TypePath` but never an interface (decision GN-29).",
+  "comment // `Self` is a `TypePath`: it parses, and the checker rejects it (decision GN-29).",
   "newline \n",
   ["FnDecl",
     "keyword fn",
@@ -122,7 +122,42 @@
       ["TypeParam",
         "upper T",
         "punct :",
-        ["Bound"]
+        ["Bound", "keyword Self"]
+      ],
+      "punct >"
+    ],
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower x",
+        "punct :",
+        ["PathType", "upper T"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      ["ExprStmt",
+        ["Literal", "int 1"]
+      ],
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  "comment // A qualified `Self` is not a `TypePath`.",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower dotted",
+    ["TypeParams",
+      "punct <",
+      ["TypeParam",
+        "upper T",
+        "punct :",
+        ["Bound", "lower m", "punct ."]
       ],
       ["Error", "keyword Self"],
       "punct >"

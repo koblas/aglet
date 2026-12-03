@@ -138,5 +138,85 @@
         "line": 41
       }
     }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`Self` is a type, not an interface: a bound names an interface the type parameter must implement",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`Self` is a type, not an interface: a bound names an interface the type parameter must implement",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`Self` is a type, not an interface: a bound names an interface the type parameter must implement",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 52
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`Self` is a type, not an interface: a bound names an interface the type parameter must implement",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 54
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 54
+      }
+    }
   }
 ]

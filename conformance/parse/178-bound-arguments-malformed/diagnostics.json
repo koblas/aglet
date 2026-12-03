@@ -69,13 +69,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 19,
-        "line": 10
+        "col": 20,
+        "line": 13
       },
       "file": "input.agl",
       "start": {
-        "col": 15,
-        "line": 10
+        "col": 16,
+        "line": 13
       }
     }
   }
