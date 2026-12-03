@@ -274,27 +274,42 @@ impl Walk<'_, '_> {
     /// a `match` the compiler writes. A member's inherent method does not
     /// count (decision UN-4).
     fn union_call(&mut self, n: u32, ms: &[Ty], bt: &Ty, member: &str, span: Span) -> Ty {
-        let via = |w: &Self, m: &Ty| match w.env.member(m, member, true) {
-            Found::Iface { iface: Some(d), .. } => Some(d),
-            Found::Bound(d) => Some(d),
-            _ => None,
-        };
-        // A member reaching `member` through two interfaces: E0220, whose
-        // fix is the interface path (DOC-SPEC 5).
-        let ambiguous = ms
-            .iter()
-            .find_map(|m| match self.env.member(m, member, true) {
-                Found::Ambiguous(ifs) => Some(ifs),
-                _ => None,
-            });
-        if let Some(ifs) = ambiguous {
-            self.ambiguous(member, &ifs, span);
-            return Ty::Unknown;
-        }
         if self.env.lost_param(bt) {
             return Ty::Unknown;
         }
-        let Some(iface) = ms.iter().find_map(|m| via(self, m)) else {
+        // The interfaces that give `member` to some member, in order.
+        let mut cands: Vec<Def> = Vec::new();
+        for m in ms {
+            let found = match self.env.member(m, member, true) {
+                Found::Iface { iface: Some(d), .. } | Found::Bound(d) => vec![d],
+                Found::Ambiguous(ifs) => ifs.into_iter().flatten().collect(),
+                _ => Vec::new(),
+            };
+            for d in found {
+                if !cands.contains(&d) {
+                    cands.push(d);
+                }
+            }
+        }
+        // The method is that of the interface every member implements; two
+        // such interfaces are E0220, fixed by the interface path (DOC-SPEC
+        // 5, 9, decision UN-16).
+        let common: Vec<Option<Def>> = cands
+            .iter()
+            .filter(|d| ms.iter().all(|m| self.env.implements(m, d) != Tri::No))
+            .cloned()
+            .map(Some)
+            .collect();
+        if common.len() > 1 {
+            self.ambiguous(member, &common, span);
+            return Ty::Unknown;
+        }
+        let first = common
+            .into_iter()
+            .flatten()
+            .next()
+            .or_else(|| cands.first().cloned());
+        let Some(iface) = first else {
             let closed = ms
                 .iter()
                 .all(|m| matches!(m, Ty::Named(Def::Pkg { .. }, _)) && self.env.closed(m));

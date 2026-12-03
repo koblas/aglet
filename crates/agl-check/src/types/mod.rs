@@ -19,7 +19,7 @@ mod ty;
 
 pub(crate) use env::Env;
 pub(crate) use impls::{law_data, mismatched};
-use ty::Def;
+pub(crate) use ty::Def;
 pub(crate) use ty::{Prim, Tri};
 
 /// The prelude interfaces' names (spec sections 6 and 13).

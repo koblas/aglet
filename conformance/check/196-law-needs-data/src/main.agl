@@ -36,3 +36,78 @@ interface Count {
 impl Count for Hook {
   fn count(self) -> Int { 0 }
 }
+
+impl Same for Hook {
+  fn same(self) -> Hook { self }
+}
+
+// `Self` inside a compared type counts: `Option<Self>` (decision GN-10).
+interface Maybe {
+  fn maybe(self) -> Option<Self>
+
+  law idem(a: Self) {
+    a.maybe() == a.maybe()
+  }
+}
+
+impl Maybe for Hook {
+  fn maybe(self) -> Option<Hook> { None }
+}
+
+impl Maybe for Plain {
+  fn maybe(self) -> Option<Plain> { None }
+}
+
+// A generic target: its parameter is the cause, or its bound makes it
+// `Data`.
+type Bag<T> = { items: List<T> }
+
+impl<T> Same for Bag<T> {
+  fn same(self) -> Bag<T> { self }
+}
+
+type Box<T> = { item: T }
+
+impl<T: Data> Same for Box<T> {
+  fn same(self) -> Box<T> { self }
+}
+
+// `<` and `{…}` on `Self` in a law ask nothing of the interface.
+interface Ranked {
+  fn rank(self) -> Self
+
+  law ordered(a: Self) {
+    let shown = f"{a}"
+    shown.len() >= 0 && a.rank() < a
+  }
+}
+
+impl Ranked for Hook {
+  fn rank(self) -> Hook { self }
+}
+
+// `!=` counts as `==` does.
+interface Apart {
+  fn apart(self) -> Self
+
+  law moved(a: Self) {
+    a.apart() != a
+  }
+}
+
+impl Apart for Hook {
+  fn apart(self) -> Hook { self }
+}
+
+// The prelude's `Add`, `Sub` and `Mul` laws compare `Self` (decision GN-18).
+impl Add for Hook {
+  fn add(self, other: Hook) -> Hook { self }
+}
+
+type Cents = { n: Int }
+
+impl Add for Cents {
+  fn add(self, other: Cents) -> Cents {
+    Cents(self.n + other.n)
+  }
+}

@@ -120,26 +120,6 @@
     }
   },
   {
-    "code": "E0220",
-    "docs": "agl explain E0220",
-    "fixes": [],
-    "message": "`code_both` is a method of both `First` and `Second`: call it as `First.code_both(…)` to choose",
-    "related": [],
-    "rule": "ambiguous-method",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 26,
-        "line": 141
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 17,
-        "line": 141
-      }
-    }
-  },
-  {
     "code": "E0351",
     "docs": "agl explain E0351",
     "fixes": [],
@@ -176,6 +156,26 @@
       "start": {
         "col": 18,
         "line": 149
+      }
+    }
+  },
+  {
+    "code": "E0220",
+    "docs": "agl explain E0220",
+    "fixes": [],
+    "message": "`side` is a method of both `Left` and `Right`: call it as `Left.side(…)` to choose",
+    "related": [],
+    "rule": "ambiguous-method",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 181
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 181
       }
     }
   }

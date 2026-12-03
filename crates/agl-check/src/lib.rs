@@ -179,7 +179,12 @@ fn names(manifest: &manifest::Manifest, units: &mut [Unit]) {
     };
     env.index_impls();
     env.mismatched = types::mismatched(&env);
-    let mut self_eq = std::collections::HashSet::new();
+    // The prelude's `Add`, `Sub` and `Mul` laws compare `Self` with `==`
+    // (DOC-SPEC 6's operator table; decision GN-18).
+    let mut self_eq: std::collections::HashSet<_> = ["Add", "Sub", "Mul"]
+        .into_iter()
+        .map(types::Def::Prelude)
+        .collect();
     for (i, res) in resolved.iter().enumerate() {
         if let (Some(res), Some(out)) = (res, extra.get_mut(i)) {
             self_eq.extend(types::check_file(&env, i, res, out));

@@ -127,3 +127,12 @@ type declared with `type` (E0200 at the member; the union lowers to `Unknown`, s
 cascades), a refinement judged by its base. `check/008` and `check/121` moved off `Int | String`;
 `check/192` now uses declared members for its `Ord` and parameter cases. `spec-examples/013` and
 `014` re-extracted.
+- spec-reviewer (review, 7b8da50): fix-then-ship, 3 MAJOR fixed in the next commit: `Self` inside a
+  compared type in a law, the prelude `Add`/`Sub`/`Mul` laws (GN-18), and a union method is the
+  interface every member implements (one member's own ambiguity no longer E0220, UN-16). MINORs
+  fixed: `law_data` names a generic target's parameter, `!=` and generic cases in 196, the UN-10
+  row names the prelude sums.
+- rust-reviewer (review, 7b8da50): fix-then-ship, 1 MAJOR fixed in the next commit (`Option<Self>`
+  in a law, and the `Self: Ord`/`Self: Show` hints, now silent). MINORs fixed: `law_data`'s hint,
+  196 now has a two-file package, `Option<Self>`, generic targets and `<`/`{…}` on `Self`.
+  spec-examples 013 and 014 were re-extracted from spec rev 252.

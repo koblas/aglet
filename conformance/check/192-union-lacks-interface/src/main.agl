@@ -113,8 +113,8 @@ fn coded(outcome: Result<Quote, StockError | PriceError>) -> Int {
   }
 }
 
-// Two interfaces declaring `code_both`: E0220, fixed by the interface path,
-// which needs every member to implement it.
+// Two interfaces declaring `code_both`, one implemented by every member:
+// that one is the method. The other's path needs every member too.
 interface First {
   fn code_both(self) -> Int
 }
@@ -147,5 +147,37 @@ fn shown(outcome: Result<Quote, StockError | PriceError>) -> String {
   match outcome {
     Ok(_) => "",
     Err(e) => f"{e}",
+  }
+}
+
+// Two interfaces every member implements: E0220 (decision UN-16).
+interface Left {
+  fn side(self) -> Int
+}
+
+interface Right {
+  fn side(self) -> Int
+}
+
+impl Left for StockError {
+  fn side(self) -> Int { 1 }
+}
+
+impl Right for StockError {
+  fn side(self) -> Int { 2 }
+}
+
+impl Left for PriceError {
+  fn side(self) -> Int { 3 }
+}
+
+impl Right for PriceError {
+  fn side(self) -> Int { 4 }
+}
+
+fn sided(outcome: Result<Quote, StockError | PriceError>) -> Int {
+  match outcome {
+    Ok(_) => 0,
+    Err(e) => e.side(),
   }
 }

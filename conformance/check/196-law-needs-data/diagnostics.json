@@ -3,7 +3,7 @@
     "code": "E0250",
     "docs": "agl explain E0250",
     "fixes": [],
-    "message": "`Twice`'s laws compare `Self` with `==`, so a type implementing it must be `Data`, and `Hook` is not: it holds a function, a `Seq`, a resource or a handle",
+    "message": "`Twice`'s laws compare `Self` values, so a type implementing it must be `Data`, and `Hook` is not: it holds a function, a `Seq`, a resource or a handle",
     "related": [],
     "rule": "not-data",
     "severity": "error",
@@ -16,6 +16,106 @@
       "start": {
         "col": 16,
         "line": 23
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Same`'s laws compare `Self` values, so a type implementing it must be `Data`, and `Hook` is not: it holds a function, a `Seq`, a resource or a handle",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Maybe`'s laws compare `Self` values, so a type implementing it must be `Data`, and `Hook` is not: it holds a function, a `Seq`, a resource or a handle",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 53
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Same`'s laws compare `Self` values, so a type implementing it must be `Data`, and `Bag<T>` is not: `T` inside it is not: add the bound `T: Data`",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Apart`'s laws compare `Self` values, so a type implementing it must be `Data`, and `Hook` is not: it holds a function, a `Seq`, a resource or a handle",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 98
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 98
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Add`'s laws compare `Self` values, so a type implementing it must be `Data`, and `Hook` is not: it holds a function, a `Seq`, a resource or a handle",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 103
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 103
       }
     }
   }

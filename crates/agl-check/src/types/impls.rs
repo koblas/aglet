@@ -78,10 +78,20 @@ pub(crate) fn law_data(env: &Env<'_>, self_eq: &HashSet<Def>, extra: &mut [Vec<D
             .last()
             .map_or_else(|| ast.span(e.node), |c| ast.span(c));
         let (tn, iname) = (env.show_ty(e.unit, &e.target), env.def_name(e.unit, iface));
+        let inner = super::ty::find_param(&e.target, 0, &|p| {
+            env.is_data(&Ty::Param(p.clone())) == super::Tri::No
+        });
+        let why = match inner {
+            Some(p) => format!(
+                "`{}` inside it is not: add the bound `{}: Data`",
+                p.name, p.name
+            ),
+            None => "it holds a function, a `Seq`, a resource or a handle".to_string(),
+        };
         out.push(Diagnostic::error(
             "E0250",
             span,
-            format!("`{iname}`'s laws compare `Self` with `==`, so a type implementing it must be `Data`, and `{tn}` is not: it holds a function, a `Seq`, a resource or a handle"),
+            format!("`{iname}`'s laws compare `Self` values, so a type implementing it must be `Data`, and `{tn}` is not: {why}"),
         ));
     }
 }

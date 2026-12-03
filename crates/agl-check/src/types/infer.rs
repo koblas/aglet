@@ -1849,7 +1849,8 @@ impl Walk<'_, '_> {
     /// Reports E0200 when it is not; `true` when the error is someone
     /// else's (an unresolved bound) or undecided.
     fn through_iface(&mut self, span: Span, sym: &str, t: &Ty, iface: &'static str) -> bool {
-        if self.env.lost_param(t) {
+        // An interface's `Self` takes no bound to fix: not reported.
+        if self.env.lost_param(t) || iface_self(t).is_some() {
             return true;
         }
         if self.env.implements(t, &Def::Prelude(iface)) != Tri::No {
@@ -1872,10 +1873,10 @@ impl Walk<'_, '_> {
     /// `Data` (spec section 4). An interface's `Self` is not reported here:
     /// its implementing types must be `Data` instead (decision GN-10).
     fn data_operator(&mut self, span: Span, sym: &str, t: &Ty) {
-        if let Ty::Param(p) = t
-            && p.index == usize::MAX
-        {
-            self.self_eq.extend(self.env.bounds(p));
+        // `Self` in a law, bare or inside: its implementing types must be
+        // `Data` instead (decision GN-10).
+        if let Some(p) = iface_self(t) {
+            self.self_eq.extend(self.env.bounds(&p));
             return;
         }
         if self.env.lost_param(t) {
@@ -1983,7 +1984,7 @@ impl Walk<'_, '_> {
     /// implement `Show` (spec section 1; decision GN-8).
     fn interp_show(&mut self, e: u32, t: &Ty) {
         let t = self.tab.resolve(t);
-        if self.env.lost_param(&t) {
+        if self.env.lost_param(&t) || iface_self(&t).is_some() {
             return;
         }
         if self.env.implements(&t, &Def::Prelude("Show")) != Tri::No {
@@ -2922,18 +2923,10 @@ fn parent_arg_expect(frames: &[Frame], arg: u32) -> Option<Ty> {
 
 /// The first type parameter inside `t`.
 fn first_param(t: &Ty, depth: usize) -> Option<ParamId> {
-    if depth > super::ty::MAX_DEPTH {
-        return None;
-    }
-    match t {
-        Ty::Param(p) => Some(p.clone()),
-        Ty::Named(_, args) | Ty::Tuple(args) | Ty::Union(args) => {
-            args.iter().find_map(|a| first_param(a, depth + 1))
-        }
-        Ty::Fn(ps, r) => ps
-            .iter()
-            .find_map(|(_, a)| first_param(a, depth + 1))
-            .or_else(|| first_param(r, depth + 1)),
-        _ => None,
-    }
+    super::ty::find_param(t, depth, &|_| true)
+}
+
+/// An interface's `Self` inside `t`: only a law sees one.
+fn iface_self(t: &Ty) -> Option<ParamId> {
+    super::ty::find_param(t, 0, &|p| p.index == usize::MAX)
 }
