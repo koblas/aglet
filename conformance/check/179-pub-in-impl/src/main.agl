@@ -21,6 +21,10 @@ impl Named for Holder {
   pub fn named(name: String) -> Holder {
     Holder(name.len())
   }
+
+  // Not a member of `Named`: still E0232 alone here; the extra member is
+  // E0230's, slice 009 (decision MB-16).
+  pub fn extra(self) -> Int { 0 }
 }
 
 // An inherent method takes `pub` as usual.

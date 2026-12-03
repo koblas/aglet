@@ -1,0 +1,84 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 10
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 10
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "remove the label"
+      }
+    ],
+    "message": "`Wrap` has one field, so it takes its sub-pattern positionally, without a label",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 17
+      }
+    }
+  }
+]

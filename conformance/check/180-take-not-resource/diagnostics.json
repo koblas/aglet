@@ -59,5 +59,86 @@
         "line": 19
       }
     }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 30
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 30
+              }
+            }
+          }
+        ],
+        "title": "write `self`"
+      }
+    ],
+    "message": "`Counter` is not a resource type or a task, so `read` cannot take `take self`: write `self`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [],
+    "message": "`Int` is not a resource type or a task, so `eat` cannot take `take self`: write `self`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [],
+    "message": "`(Int, Int)` is not a resource type or a task, so `eat` cannot take `take self`: write `self`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 46
+      }
+    }
   }
 ]

@@ -156,6 +156,11 @@ impl Walk<'_, '_> {
                     return;
                 };
                 out.push((inner, field_ty));
+                // `agl fmt` writes `value: value` as `value`, the positional
+                // pattern, so its E0010 is the one diagnostic (PM-12).
+                if self.shorthand(*s) {
+                    return;
+                }
                 let (outer, at) = (self.ast.span(*s), self.ast.span(inner));
                 let mut d = Diagnostic::error(
                     "E0200",
@@ -376,6 +381,25 @@ impl Walk<'_, '_> {
         (positional && subs.next().is_none()).then_some(s)
     }
 
+    /// Whether field pattern `s` is `name: name` with nothing between but
+    /// spaces: the form `agl fmt` rewrites to `name` (spec section 7).
+    fn shorthand(&self, s: u32) -> bool {
+        let Some(label) = self.ast.lower(s) else {
+            return false;
+        };
+        let Some(inner) = self.ast.nodes(s).next() else {
+            return false;
+        };
+        let name = self.ast.text(label);
+        let text = self
+            .ast
+            .src
+            .get(self.ast.span(s).range())
+            .unwrap_or_default();
+        self.ast.kind(inner) == Some(SyntaxKind::BindPat)
+            && text.split_whitespace().collect::<String>() == format!("{name}:{name}")
+    }
+
     /// The source text of `n` on one line, for a message.
     fn source(&self, n: u32) -> String {
         let text = self
@@ -439,12 +463,12 @@ impl Walk<'_, '_> {
         if let Site::Let {
             stmt,
             value: Some(v),
-            annotated: false,
+            annotated,
         } = site
             && let Some(sub) = inner
         {
             match head {
-                Some("Some") => {
+                Some("Some") if !annotated => {
                     let edits = self.guard_edits(stmt, v);
                     d = d.with_fix(
                         "rewrite as `guard let … else { todo }`",
@@ -453,27 +477,31 @@ impl Walk<'_, '_> {
                     );
                 }
                 Some("Ok") if self.returns_result() => {
-                    let text = self
-                        .ast
-                        .src
-                        .get(self.ast.span(sub).range())
-                        .unwrap_or_default()
-                        .to_string();
+                    let text = self.raw(sub);
                     let end = self.ast.span(v).end as usize;
-                    d = d.with_fix(
-                        format!("rewrite as `let {text} = …?`"),
-                        Applicability::Review,
-                        vec![
-                            Edit {
-                                span: self.ast.span(pat),
-                                replace: text.clone(),
-                            },
-                            Edit {
-                                span: Span::new(end, end),
-                                replace: "?".to_string(),
-                            },
-                        ],
-                    );
+                    let mut edits = vec![Edit {
+                        span: self.ast.span(pat),
+                        replace: text.clone(),
+                    }];
+                    // `let Ok(p): Result<T, E> = v` becomes `let p: T = v?`;
+                    // an annotation of another form gets no fix.
+                    let ann = if annotated {
+                        self.ok_annotation(stmt)
+                    } else {
+                        Some(Vec::new())
+                    };
+                    if let Some(more) = ann {
+                        edits.extend(more);
+                        edits.push(Edit {
+                            span: Span::new(end, end),
+                            replace: "?".to_string(),
+                        });
+                        d = d.with_fix(
+                            format!("rewrite as `let {text} = …?`"),
+                            Applicability::Review,
+                            edits,
+                        );
+                    }
                 }
                 _ => {}
             }
@@ -481,7 +509,41 @@ impl Walk<'_, '_> {
         self.out.push(d);
     }
 
-    /// Whether the innermost function or closure returns a `Result`.
+    /// The source text of node `n`, as written.
+    fn raw(&self, n: u32) -> String {
+        self.ast
+            .src
+            .get(self.ast.span(n).range())
+            .unwrap_or_default()
+            .to_string()
+    }
+
+    /// The edit of a `let`'s `: Result<T, E>` to `: T`, or `None` when the
+    /// annotation is not written that way.
+    fn ok_annotation(&self, stmt: u32) -> Option<Vec<Edit>> {
+        let ann = self
+            .ast
+            .nodes(stmt)
+            .find(|&c| self.ast.kind(c).is_some_and(SyntaxKind::is_type))?;
+        let named = self.ast.kind(ann) == Some(SyntaxKind::PathType)
+            && self.ast.qualifier(ann).is_none()
+            && self
+                .ast
+                .upper(ann)
+                .is_some_and(|t| self.ast.text(t) == "Result");
+        if !named {
+            return None;
+        }
+        let args = self.ast.node_of(ann, SyntaxKind::TypeArgs)?;
+        let ok = self.ast.nodes(args).next()?;
+        Some(vec![Edit {
+            span: self.ast.span(ann),
+            replace: self.raw(ok),
+        }])
+    }
+
+    /// Whether the innermost function or closure returns a `Result`: in a
+    /// closure, its own result decides (PM-13).
     fn returns_result(&self) -> bool {
         self.fn_result().is_some_and(|t| {
             matches!(

@@ -26,3 +26,8 @@ fn kept(q: Quote) -> Int {
     Out => 0,
   }
 }
+
+// A constructor expression keeps its labels.
+fn made(total: Int) -> Quote {
+  Priced(total: total, expires: 0)
+}

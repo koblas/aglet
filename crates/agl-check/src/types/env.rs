@@ -248,6 +248,11 @@ impl<'a> Env<'a> {
     }
 
     /// The display of a definition as `unit` would write it.
+    /// Whether std type `d` is a resource (spec section 13).
+    pub(crate) fn std_resource(&self, d: &Def) -> bool {
+        matches!(d, Def::Std(m, n) if STD_RESOURCES.contains(&(m, n)))
+    }
+
     /// Whether package type `name` of `module` is declared `resource`;
     /// `None` when it does not resolve.
     pub(crate) fn declared_resource(&self, module: usize, name: &str) -> Option<bool> {

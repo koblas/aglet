@@ -80,5 +80,46 @@
         "line": 21
       }
     }
+  },
+  {
+    "code": "E0232",
+    "docs": "agl explain E0232",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 7,
+                "line": 27
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 27
+              }
+            }
+          }
+        ],
+        "title": "remove `pub`"
+      }
+    ],
+    "message": "`extra` takes no `pub`: the interface decides the visibility of its members in an `impl`",
+    "related": [],
+    "rule": "pub-in-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 27
+      }
+    }
   }
 ]

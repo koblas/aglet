@@ -1,5 +1,7 @@
 module app
 
+import std.fs
+
 foreign resource type Handle = "handle"
 
 // `take self` on a resource type, and in an interface, which may be
@@ -18,4 +20,28 @@ impl Closing for Handle {
 
 fn closed(h: take Handle) -> Int {
   h.close()
+}
+
+// A resource type declared with the keyword, holding a resource field.
+resource type Upload = { file: fs.File, name: String }
+
+impl Upload {
+  fn done(take self) -> String {
+    self.name
+  }
+}
+
+// A task consumes too.
+impl Closing for Task<Int> {
+  fn finish(take self) -> Int { 2 }
+}
+
+// A record that holds a resource without saying so is left to the
+// resource rules (decision MC-11).
+type Bundle = { handle: Handle, size: Int }
+
+impl Bundle {
+  fn release(take self) -> Int {
+    self.size
+  }
 }

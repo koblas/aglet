@@ -20,3 +20,28 @@ impl Closing for Counter {
     self.count
   }
 }
+
+pub interface Reading {
+  fn read(self) -> Int
+}
+
+// The interface reads, so the fix to `self` matches it.
+impl Reading for Counter {
+  fn read(take self) -> Int {
+    self.count
+  }
+}
+
+pub interface Eat {
+  fn eat(take self) -> Int
+}
+
+// A primitive and a tuple of plain values are not resources either
+// (decision MC-12).
+impl Eat for Int {
+  fn eat(take self) -> Int { self }
+}
+
+impl Eat for (Int, Int) {
+  fn eat(take self) -> Int { 0 }
+}

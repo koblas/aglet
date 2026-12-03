@@ -97,13 +97,13 @@ fn lookup(raw: String) -> Result<Int, Missing> {
   Ok(raw.len())
 }
 
-// No `?` fix: an inner pattern that can fail, a `: Type`, or an `Option`
-// function.
+// No `?` fix: an inner pattern that can fail, or an `Option` function.
 fn parsed_nested(r: Result<Option<Int>, Missing>) -> Result<Int, Missing> {
   let Ok(Some(x)) = r
   Ok(x)
 }
 
+// An annotation keeps its `Ok` type: `let x: Int = r?` (decision PM-2).
 fn parsed_annotated(r: Result<Int, Missing>) -> Result<Int, Missing> {
   let Ok(x): Result<Int, Missing> = r
   Ok(x)
@@ -112,4 +112,36 @@ fn parsed_annotated(r: Result<Int, Missing>) -> Result<Int, Missing> {
 fn optional(r: Result<Int, Missing>) -> Option<Int> {
   let Ok(x) = r
   Some(x)
+}
+
+type Other = { code: Int }
+
+// The fix is a review fix: `?` here would need `Missing` to convert to
+// `Other`, so the author decides (decision PM-11).
+fn converted(r: Result<Int, Missing>) -> Result<Int, Other> {
+  let Ok(x) = r
+  Ok(x)
+}
+
+// `let Some(p)` keeps its `guard let` fix in a `Result` function.
+fn optional_in_result(o: Option<Int>) -> Result<Int, Missing> {
+  let Some(x) = o
+  Ok(x)
+}
+
+// A closure's own result decides, not the enclosing function's (PM-13).
+fn in_closure(rs: List<Result<Int, Missing>>) -> Result<List<Int>, Missing> {
+  Ok(
+    rs.map(fn(r) {
+      let Ok(x) = r
+      x
+    }),
+  )
+}
+
+fn in_result_closure(rs: List<Result<Int, Missing>>) -> List<Result<Int, Missing>> {
+  rs.map(fn(r) -> Result<Int, Missing> {
+    let Ok(x) = r
+    Ok(x + 1)
+  })
 }
