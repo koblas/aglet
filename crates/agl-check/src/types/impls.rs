@@ -182,7 +182,7 @@ fn home(d: &Def) -> Option<usize> {
 
 /// Whether `e` is in neither the interface's module nor the module of its
 /// target's head (decision IM-2). Unresolved parts are never misplaced.
-fn is_misplaced(e: &ImplEntry<'_>) -> bool {
+pub(crate) fn is_misplaced(e: &ImplEntry<'_>) -> bool {
     let Some(iface) = &e.iface else { return false };
     let target = match &e.target {
         Ty::Unknown => return false,

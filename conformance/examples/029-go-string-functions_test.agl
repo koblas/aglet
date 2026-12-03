@@ -1,0 +1,10 @@
+module string_functions
+
+fn count_test(t: Test) {
+  t.equal(count("test", needle: "t"), want: 2)
+  t.equal(count("abc", needle: "z"), want: 0)
+}
+
+fn repeat_test(t: Test) {
+  t.equal(repeat("a", times: 5), want: "aaaaa")
+}

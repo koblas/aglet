@@ -24,12 +24,6 @@ fn double_first(items: List<String>) -> Result<Int, DoubleError> {
     })
 }
 
-test double_first {
-  expect double_first(["42", "93", "18"]) == Ok(84)
-  expect double_first([]) == Err(DoubleError)
-  expect double_first(["tofu", "93", "18"]) == Err(DoubleError)
-}
-
 fn report(console: Console, outcome: Result<Int, DoubleError>) -> Result<(), Cancelled> {
   match outcome {
     Ok(n) => console.print(f"The first doubled is {n}"),

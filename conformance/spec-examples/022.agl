@@ -1,9 +1,16 @@
-// Test
-t.io                                               // the simulated Io for this test
-fn equal<T: Data>(self, got: T; want: T)           // reports both values
-fn not_equal<T: Data>(self, got: T; unwanted: T)
-fn check(self; that: Bool, reason: String)         // for what equal cannot say
-fn fail(self, reason: String) -> Never             // stops this test
-fn forall<T: Data>(self, body: fn(Test, T))        // generated values, shrunk on failure
-fn simulated(self; seed: Int) -> Io                // a second world with a fixed seed
-fn system(self) -> Io                              // integration test files only
+// src/quotes/quote_test.agl
+module my_service.quotes
+
+import std.time
+
+fn quote_times_out(t: Test) {
+  let deps = Deps.fake(pricing_delay: time.seconds(2))
+  t.equal(quote(t.io, deps, "A-100"), want: Ok(Unavailable))
+  t.equal(t.io.elapsed(), want: time.ms(800))
+}
+
+fn discount_never_raises_the_price(t: Test) {
+  t.forall<(Money, Percent)>(fn(each, (price, pct)) {
+    each.check(that: discounted(price, pct) <= price, reason: "the discount raised the price")
+  })
+}

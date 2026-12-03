@@ -10,12 +10,12 @@
             "replace": "",
             "span": {
               "end": {
-                "col": 7,
+                "col": 8,
                 "line": 3
               },
               "file": "input.agl",
               "start": {
-                "col": 6,
+                "col": 7,
                 "line": 3
               }
             }
@@ -30,12 +30,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 13,
+        "col": 14,
         "line": 3
       },
       "file": "input.agl",
       "start": {
-        "col": 6,
+        "col": 7,
         "line": 3
       }
     }

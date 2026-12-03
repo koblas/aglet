@@ -1,0 +1,20 @@
+module app.quotes
+
+pub fn fake_price() -> Int {
+  price() + 1
+}
+
+// Private: E0197 is the one report for `quotes.secret`.
+fn secret() -> Int { 3 }
+
+pub type Coin =
+  | Heads(n: Int)
+  | Tails
+
+pub fn toss() -> Coin {
+  Heads(1)
+}
+
+fn prices(t: Test) {
+  t.equal(fake_price() + secret(), want: 5)
+}

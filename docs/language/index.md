@@ -99,15 +99,25 @@ DOC-SPEC 12. The checker proves what interval arithmetic can prove, and the
 test runner checks the rest; no solver runs in the loop. `requires` and
 `ensures` clauses that are not proved statically are checked at run time.
 
+A test is an ordinary private function whose only parameter is `t: Test`, in a
+test file: `quote_test.agl` beside `quote.agl`, sharing its module's namespace.
+There is no test keyword. Test files are left out of builds.
+
 ```rust
-test discounted {
-  expect discounted(Money.usd(200), 25) == Money.usd(150)
+fn discount_takes_a_quarter_off(t: Test) {
+  t.equal(discounted(Money.usd(200), 25), want: Money.usd(150))
+}
+
+fn discount_never_raises_the_price(t: Test) {
+  t.forall<(Money, Percent)>(fn(each, (price, pct)) {
+    each.check(that: discounted(price, pct) <= price, reason: "the discount raised the price")
+  })
 }
 ```
 
-`expect` reports its operand values and lets the test continue. `forall` runs
-its body with generated values that respect refinements, and shrinks a
-failure to a seed that replays it.
+`t.equal` reports both values and lets the test continue; `t.fail` stops it.
+`t.forall` runs its body with generated values that respect refinements, and
+shrinks a failure to a seed that replays it. `t.io` is a simulated `Io`.
 
 ## Beyond this page
 

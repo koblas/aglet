@@ -1,5 +1,0 @@
-module m
-
-fn f(x: Int) {
-  expect x > 0
-}

@@ -27,11 +27,6 @@ fn spell(i: Int) -> String {
   }
 }
 
-test spell {
-  expect spell(2) == "two"
-  expect spell(9) == "many"
-}
-
 fn day_kind(day: Weekday) -> String {
   match day {
     Saturday => "It's the weekend",

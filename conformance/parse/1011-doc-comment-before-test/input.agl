@@ -1,6 +1,0 @@
-module m
-
-/// Checks addition.
-test adds {
-  expect 1 + 1 == 2
-}

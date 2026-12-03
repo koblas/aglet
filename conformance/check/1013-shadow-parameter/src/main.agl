@@ -3,9 +3,3 @@ module app
 fn total(total: Int) -> Int { total }
 
 fn add(a: Int; a: Int) -> Int { a }
-
-test totals {
-  forall (total: Int) {
-    expect total == total
-  }
-}

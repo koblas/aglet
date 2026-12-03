@@ -1,0 +1,344 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower props"]
+  ],
+  "newline \n",
+  "newline \n",
+  "comment // `test`, `integration`, `expect` and `forall` are ordinary names.",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Run",
+    "punct =",
+    ["RecordDef",
+      "punct {",
+      ["Field",
+        "lower test",
+        "punct :",
+        ["PathType", "upper String"]
+      ],
+      "punct ,",
+      ["Field",
+        "lower integration",
+        "punct :",
+        ["PathType", "upper Bool"]
+      ],
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower expect",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower test",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct ;",
+      ["Param",
+        "lower forall",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["BinExpr",
+          ["NameExpr", "lower test"],
+          "punct +",
+          ["NameExpr", "lower forall"]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower reverse_twice",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower t",
+        "punct :",
+        ["PathType", "upper Test"]
+      ],
+      "punct )"
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["CallExpr",
+          ["FieldExpr",
+            ["NameExpr", "lower t"],
+            "punct .",
+            "lower forall"
+          ],
+          ["TypeArgs",
+            "punct <",
+            ["TupleType",
+              "punct (",
+              ["PathType",
+                "upper List",
+                ["TypeArgs",
+                  "punct <",
+                  ["PathType", "upper Int"],
+                  "punct >"
+                ]
+              ],
+              "punct ,",
+              ["PathType", "upper Natural"],
+              "punct )"
+            ],
+            "punct >"
+          ],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["Lambda",
+                "keyword fn",
+                ["LamParamList",
+                  "punct (",
+                  ["LamParam", "lower each"],
+                  "punct ,",
+                  ["LamParam",
+                    ["TuplePat",
+                      "punct (",
+                      ["BindPat", "lower xs"],
+                      "punct ,",
+                      ["BindPat", "lower n"],
+                      "punct )"
+                    ]
+                  ],
+                  "punct )"
+                ],
+                ["Block",
+                  "punct {",
+                  "newline \n",
+                  ["ExprStmt",
+                    ["CallExpr",
+                      ["FieldExpr",
+                        ["NameExpr", "lower each"],
+                        "punct .",
+                        "lower equal"
+                      ],
+                      ["ArgList",
+                        "punct (",
+                        ["Arg",
+                          ["CallExpr",
+                            ["FieldExpr",
+                              ["CallExpr",
+                                ["FieldExpr",
+                                  ["NameExpr", "lower xs"],
+                                  "punct .",
+                                  "lower reverse"
+                                ],
+                                ["ArgList", "punct (", "punct )"]
+                              ],
+                              "punct .",
+                              "lower reverse"
+                            ],
+                            ["ArgList", "punct (", "punct )"]
+                          ]
+                        ],
+                        "punct ,",
+                        ["Arg",
+                          "lower want",
+                          "punct :",
+                          ["NameExpr", "lower xs"]
+                        ],
+                        "punct )"
+                      ]
+                    ]
+                  ],
+                  "newline \n",
+                  ["ExprStmt",
+                    ["CallExpr",
+                      ["FieldExpr",
+                        ["NameExpr", "lower each"],
+                        "punct .",
+                        "lower check"
+                      ],
+                      ["ArgList",
+                        "punct (",
+                        ["Arg",
+                          "lower that",
+                          "punct :",
+                          ["BinExpr",
+                            ["NameExpr", "lower n"],
+                            "punct >=",
+                            ["Literal", "int 0"]
+                          ]
+                        ],
+                        "punct ,",
+                        ["Arg",
+                          "lower reason",
+                          "punct :",
+                          ["StringLit", "string_start \"", "string_part natural", "string_end \""]
+                        ],
+                        "punct )"
+                      ]
+                    ]
+                  ],
+                  "newline \n",
+                  "punct }"
+                ]
+              ]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower integration"],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "lower expect"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["Literal", "int 1"]
+            ],
+            "punct ,",
+            ["Arg",
+              "lower forall",
+              "punct :",
+              ["Literal", "int 2"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["CallExpr",
+          ["FieldExpr",
+            ["NameExpr", "lower t"],
+            "punct .",
+            "lower equal"
+          ],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["NameExpr", "lower integration"]
+            ],
+            "punct ,",
+            ["Arg",
+              "lower want",
+              "punct :",
+              ["Literal", "int 3"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["InterfaceDecl",
+    "keyword interface",
+    "upper Monoid",
+    "punct {",
+    "newline \n",
+    ["FnSig",
+      "keyword fn",
+      "lower empty",
+      ["ParamList", "punct (", "punct )"],
+      "punct ->",
+      ["PathType", "keyword Self"]
+    ],
+    "newline \n",
+    ["FnSig",
+      "keyword fn",
+      "lower combine",
+      ["ParamList",
+        "punct (",
+        ["Param", "keyword self"],
+        "punct ,",
+        ["Param",
+          "lower other",
+          "punct :",
+          ["PathType", "keyword Self"]
+        ],
+        "punct )"
+      ],
+      "punct ->",
+      ["PathType", "keyword Self"]
+    ],
+    "newline \n",
+    "newline \n",
+    ["LawDecl",
+      "keyword law",
+      "lower identity",
+      ["ParamList",
+        "punct (",
+        ["Param",
+          "lower a",
+          "punct :",
+          ["PathType", "keyword Self"]
+        ],
+        "punct )"
+      ],
+      ["Block",
+        "punct {",
+        "newline \n",
+        ["ExprStmt",
+          ["BinExpr",
+            ["CallExpr",
+              ["FieldExpr",
+                ["NameExpr", "lower a"],
+                "punct .",
+                "lower combine"
+              ],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["NameExpr", "lower a"]
+                ],
+                "punct )"
+              ]
+            ],
+            "punct ==",
+            ["CallExpr",
+              ["FieldExpr",
+                ["NameExpr", "lower a"],
+                "punct .",
+                "lower combine"
+              ],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["NameExpr", "lower a"]
+                ],
+                "punct )"
+              ]
+            ]
+          ]
+        ],
+        "newline \n",
+        "punct }"
+      ]
+    ],
+    "newline \n",
+    "punct }"
+  ],
+  "newline \n"
+]

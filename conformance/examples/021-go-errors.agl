@@ -28,11 +28,6 @@ fn f(arg: Int) -> Result<Int, ArgError> {
   }
 }
 
-test f {
-  expect f(7) == Ok(10)
-  expect f(42) == Err(CantWork(42))
-}
-
 type TeaError = | OutOfTea | NoPower
 
 type MakeError =
@@ -46,11 +41,6 @@ fn make_tea(arg: Int) -> Result<(), MakeError> {
   } else {
     Ok(())
   }
-}
-
-test make_tea {
-  expect make_tea(0) == Ok(())
-  expect make_tea(4) == Err(Making(NoPower))
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

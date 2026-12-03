@@ -1,0 +1,6 @@
+module variadic_functions
+
+fn sum_test(t: Test) {
+  t.equal(sum([]), want: 0)
+  t.equal(sum([1, 2, 3, 4]), want: 10)
+}

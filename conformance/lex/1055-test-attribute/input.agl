@@ -1,0 +1,4 @@
+#[test]
+fn a() {}
+#[test
+let b = 1

@@ -30,12 +30,6 @@ fn transition(state: ServerState) -> ServerState {
   }
 }
 
-test transition {
-  expect transition(Idle) == Connected
-  expect transition(transition(Idle)) == Idle
-  expect transition(Error) == Error
-}
-
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let ns = transition(Idle)

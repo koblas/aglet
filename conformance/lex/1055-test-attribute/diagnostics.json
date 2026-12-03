@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0043",
+    "docs": "agl explain E0043",
+    "fixes": [],
+    "message": "a test is a function, `fn name(t: Test)`, in a `_test.agl` file beside the module's files; check with `t.equal(got, want: w)`",
+    "related": [],
+    "rule": "foreign-test",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 1
+      }
+    }
+  },
+  {
+    "code": "E0018",
+    "docs": "agl explain E0018",
+    "fixes": [],
+    "message": "unexpected character `#`",
+    "related": [],
+    "rule": "unexpected-character",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 2,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 3
+      }
+    }
+  }
+]

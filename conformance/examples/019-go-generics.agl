@@ -17,11 +17,6 @@ fn index_of<T: Data>(items: List<T>, value: T) -> Option<Natural> {
     .map(fn((i, _)) { i })
 }
 
-test index_of {
-  expect index_of(["foo", "bar", "zoo"], "zoo") == Some(2)
-  expect index_of([1, 2], 3) == None
-}
-
 type Stack<T> = { items: List<T> }
 
 impl<T> Stack<T> {

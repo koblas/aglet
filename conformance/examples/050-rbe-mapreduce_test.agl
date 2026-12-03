@@ -1,0 +1,6 @@
+module mapreduce
+
+fn digit_sum_test(t: Test) {
+  t.equal(digit_sum("123"), want: 6)
+  t.equal(digit_sum(""), want: 0)
+}

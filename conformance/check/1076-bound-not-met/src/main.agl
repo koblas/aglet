@@ -92,12 +92,6 @@ impl<T> Show for Ordered<T> {
 
 type Wraps<T> = { inner: Ordered<T> }
 
-test "a bound in a test body" {
-  let c = Crate(1)
-  let r = ranked(c)
-  assert r.depth == 1, "depth"
-}
-
 // A written `Data` argument is E0250 (decision GN-3).
 type Kept<T: Data> = { item: T }
 

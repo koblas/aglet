@@ -74,33 +74,18 @@
     "docs": "agl explain E0160",
     "fixes": [],
     "message": "`total` is already a function of this module; there is no shadowing",
-    "related": [
-      {
-        "message": "`total` is bound here",
-        "span": {
-          "end": {
-            "col": 9,
-            "line": 3
-          },
-          "file": "src/main.agl",
-          "start": {
-            "col": 4,
-            "line": 3
-          }
-        }
-      }
-    ],
+    "related": [],
     "rule": "shadowing",
     "severity": "error",
     "span": {
       "end": {
-        "col": 16,
-        "line": 8
+        "col": 31,
+        "line": 4
       },
-      "file": "src/main.agl",
+      "file": "src/main_test.agl",
       "start": {
-        "col": 11,
-        "line": 8
+        "col": 26,
+        "line": 4
       }
     }
   }

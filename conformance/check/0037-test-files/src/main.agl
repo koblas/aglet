@@ -1,0 +1,75 @@
+module app
+
+import app.quotes
+
+type Pair = { a: Int, b: Int }
+
+type Gauge = { level: Int }
+
+// A package type may have its own `expect`; only the std one is E0028.
+impl Gauge {
+  fn expect(self, level: Int) -> Bool {
+    self.level == level
+  }
+}
+
+fn swap(p: Pair) -> Pair {
+  Pair(a: p.b, b: p.a)
+}
+
+fn parse_digit(text: String) -> Result<Int, String> {
+  if text == "1" {
+    Ok(1)
+  } else {
+    Err(f"not a digit: {text}")
+  }
+}
+
+fn total(n: Int) -> Int
+  deprecated use sum
+{ n }
+
+fn sum(n: Int) -> Int { n }
+
+fn quoted(io: Io) -> Result<Int, Cancelled> {
+  quotes.price(io)
+}
+
+fn full(g: Gauge) -> Bool {
+  g.expect(10)
+}
+
+pub type Counter = { count: Int }
+
+impl Counter {
+  pub fn bump(self, by: Int) -> Counter {
+    Counter(self.count + by)
+  }
+
+  pub fn add(self, by: Int) -> Counter
+    deprecated use Counter.bump
+  {
+    self.bump(by)
+  }
+
+  pub fn zero() -> Counter {
+    Counter(0)
+  }
+
+  pub fn empty() -> Counter
+    deprecated use Counter.zero
+  {
+    Counter.zero()
+  }
+}
+
+// The checker's E0043 names are only idioms when nothing declares them.
+fn expect(n: Int) -> Int { n }
+
+fn assert_eq(a: Int, b: String) -> Bool {
+  a == b.len()
+}
+
+pub fn checked() -> Bool {
+  assert_eq(expect(1), "x")
+}

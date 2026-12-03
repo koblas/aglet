@@ -38,11 +38,6 @@ impl Operation {
   }
 }
 
-test "operation run" {
-  expect Plus.run(2, y: 3) == 5
-  expect Minus.run(2, y: 3) == -1
-}
-
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   inspect(console, KeyPress("x"))?

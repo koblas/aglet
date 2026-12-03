@@ -1,0 +1,14 @@
+module checks
+
+fn adds_numbers(t: Test) {
+  t.equal(1 + 1, want: 2)
+}
+
+fn handles_the_empty_list(t: Test) -> Result<(), String> {
+  t.equal(sum([])?, want: 0)
+  return Ok(())
+}
+
+bench "sorting a thousand items" budget(time: time.ms(2), allocs: 1, bytes: 1024, copied: 0) {
+  sort(items)
+}

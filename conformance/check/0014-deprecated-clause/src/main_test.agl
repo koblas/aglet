@@ -1,0 +1,7 @@
+module app
+
+import app.pricing
+
+fn lookup_test(t: Test) {
+  t.equal(lookup(t.io, pricing.Sku("a"), currency: "usd"), want: Ok(1))
+}

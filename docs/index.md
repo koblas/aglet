@@ -68,8 +68,9 @@ pub fn discounted(price: Money, pct: Percent) -> Money
   price.percent(100 - pct)
 }
 
-test discounted {
-  expect discounted(Money.usd(200), 25) == Money.usd(150)
+// In the module's test file, `quote_test.agl`:
+fn discount_takes_a_quarter_off(t: Test) {
+  t.equal(discounted(Money.usd(200), 25), want: Money.usd(150))
 }
 
 /// Prices one item. A price holds for fifteen minutes.

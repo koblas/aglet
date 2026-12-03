@@ -312,6 +312,15 @@ impl<'a> Lexer<'a> {
                 self.error(d);
                 self.push(TokenKind::Error, start);
             }
+            '#' if self.rest().starts_with("#[test]") => {
+                self.pos += "#[test]".len();
+                self.error(Diagnostic::error(
+                    "E0043",
+                    Span::new(start, self.pos),
+                    crate::codes::TEST_ADVICE,
+                ));
+                self.push(TokenKind::Error, start);
+            }
             '/' if self.peek_nth(1) == Some('/') => self.lex_comment(),
             '/' if self.peek_nth(1) == Some('*') => self.lex_block_comment(),
             '"' => self.lex_string(start, false, false),

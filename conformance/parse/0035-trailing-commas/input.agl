@@ -17,12 +17,6 @@ fn f<T: Ord,>(a: Int, b: List<T,>,; c: Int,) -> Map<Int, Int,> {
   return m
 }
 
-test binders {
-  forall (a: Int, b: Int,) {
-    expect a == a
-  }
-}
-
 bench "b" budget(time: time.ms(1), allocs: 0,) {
   f()
 }

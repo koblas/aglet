@@ -1,0 +1,122 @@
+[
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`fn(Int) -> Int` does not implement `Data`, which `Test.equal`'s parameter `T` needs: pass a type that implements `Data`",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 5
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 3,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Io` does not implement `Data`, which `Test.forall`'s parameter `T` needs: pass a type that implements `Data`",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 6
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 3,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Test` has no field or method `assert_equal`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 8
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 5,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 9
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 28,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this call does not match `Test.check(; that: Bool, reason: String)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 10
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 10,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this call does not match `Test.simulated(; seed: Int)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 11
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 22,
+        "line": 11
+      }
+    }
+  }
+]

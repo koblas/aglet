@@ -20,13 +20,6 @@ fn describe(number: Int) -> String {
   }
 }
 
-test describe {
-  expect describe(1) == "One!"
-  expect describe(7) == "This is a prime"
-  expect describe(13) == "A teen"
-  expect describe(20) == "Ain't special"
-}
-
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let number = 13

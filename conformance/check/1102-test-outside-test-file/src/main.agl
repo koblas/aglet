@@ -1,0 +1,23 @@
+module app
+
+// `Test` exists only in test files: each use here is its own E0800, and
+// uses of `t` cause nothing more.
+type Holder = { probe: Test }
+
+fn check_total(t: Test) {
+  t.equal(1, want: 1)
+  let io = t.io
+  let _ = io
+}
+
+fn many(checks: List<Test>, run: fn(Test, Int) -> ()) -> Int {
+  let _ = run
+  return checks.len()
+}
+
+// A path through `Test` in an expression is a use too.
+fn path() -> Int {
+  let f = Test.equal
+  let _ = f
+  return 1
+}

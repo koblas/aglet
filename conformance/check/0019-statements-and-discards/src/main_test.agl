@@ -1,0 +1,9 @@
+module app
+
+import std.json
+
+fn parses(t: Test) -> Result<(), json.Error> {
+  let n = parse("1")?
+  t.equal(maybe(n), want: Some(1))
+  return Ok(())
+}

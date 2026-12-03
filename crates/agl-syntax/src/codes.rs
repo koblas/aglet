@@ -5,6 +5,11 @@
 
 use serde_json::{Value, json};
 
+/// E0043's advice for a foreign test form, shared by the lexer (`#[test]`),
+/// the parser's idioms and the checker's unknown names.
+pub const TEST_ADVICE: &str = "a test is a function, `fn name(t: Test)`, in a `_test.agl` \
+     file beside the module's files; check with `t.equal(got, want: w)`";
+
 pub struct CodeInfo {
     pub code: &'static str,
     pub rule: &'static str,
@@ -108,9 +113,6 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0054", "module-line", true,
         "`module` line missing or not first",
         "A source file starts with `module path`, then its imports, then its items.\n\nExample: a file that starts with `import std.string`.\n\nFix: add the file's `module` line before everything else.";
-    "E0055", "expect-outside-test", true,
-        "`expect` or `forall` outside a test",
-        "`expect` and `forall` state what a test or a law checks. They appear only in the body of a `test` or a `law`. Ordinary code checks with `assert` or a contract.\n\nExample: `expect x > 0` inside a `fn`.\n\nFix: use `assert x > 0, \"why\"`, or a `requires` clause, or move the check into a test.";
     "E0056", "type-alias", true,
         "type alias",
         "`type X = …` declares a new type: a record, a sum, a newtype (`new T`) or a refinement. There are no aliases, and a sum with one variant is written with its leading `|`.\n\nExample: `type Id = Int`, or `type Q = Priced(total: Money)`.\n\nFix: `type Id = new Int` for a distinct type, or `type Q = | Priced(total: Money)` for a one-variant sum.";
@@ -125,7 +127,7 @@ Fix: join the delimiter onto the last content line (safe).";
         "Brackets, blocks and type arguments may nest at most 256 levels deep. The parser stops at the first level past the limit and reports it once.\n\nFix: name an inner part with `let`, or split it into a function.";
     "E0060", "stray-doc-comment", true,
         "doc comment with nothing to document",
-        "A `///` line documents the item, member, variant or field that follows it. Before a `test` or a `bench`, inside a block, or at the end of a file it documents nothing.\n\nExample: `/// checks parsing` above `test parse_ok { … }`.\n\nFix: make it a plain comment, `//`.";
+        "A `///` line documents the item, member, variant or field that follows it. Before a `bench`, inside a block, or at the end of a file it documents nothing.\n\nExample: `/// measures parsing` above `bench \"parse\" budget(time: 1ms) { … }`.\n\nFix: make it a plain comment, `//`.";
     "E0020", "foreign-exceptions", false,
         "exceptions",
         "There are no exceptions: no `try`, `catch` or `throw`.\n\nExample: `try { f() } catch (e) { … }`.\n\nFix: return a `Result` and propagate errors with `?`.";
@@ -192,6 +194,9 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0042", "foreign-interpolation", false,
         "foreign interpolation or format syntax",
         "Values are embedded with an `f` literal and `{expr}` placeholders. There is no `${x}`, `\\(x)`, `format!`, `%` formatting, and there are no backtick strings.\n\nExample: `` `cost ${price}` ``, `\"%d\" % n`, `format!(\"{}\", x)`.\n\nFix: `f\"cost {price}\"`.";
+    "E0043", "foreign-test", false,
+        "foreign test form",
+        "A test is an ordinary private function whose only parameter is `t: Test`, in a test file: a `*_test.agl` file beside the module's other files. There is no `test` block, no `expect`, no `#[test]` attribute, no `assert_eq!` and no `func TestX(t *testing.T)`.\n\nExample: `test \"adds\" { expect add(1, 2) == 3 }`.\n\nFix: in `src/calc/calc_test.agl`, write `fn adds(t: Test) { t.equal(add(1, 2), want: 3) }`. `t.check(that: c, reason: \"…\")` checks what `equal` cannot say.";
     "E0049", "foreign-block-comment", true,
         "block comment",
         "There are no block comments. Comments are `//` to the end of the line; `///` documents the next item.\n\nExample: `/* note */` is written `// note`.";
@@ -294,6 +299,18 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0502", "take-not-resource", false,
         "`take self` on a type that is not a resource or task",
         "A receiver written `take self` consumes the value, which only a resource type or a task needs. Any other value is read with `self` or changed with `mut self`.\n\nExample: `impl Counter { fn finish(take self) -> Int { … } }`, where `Counter` is a plain record.\n\nFix: write `self`. A type implementing an interface whose method takes `take self` must itself be a resource or a task.";
+    "E0800", "test-outside-test-file", false,
+        "`Test` outside a test file",
+        "`Test` is a capability that exists only in test files, the `*_test.agl` files beside a module's other files. A test, or a helper that checks something, takes `t: Test` as a parameter; ordinary code never names the type.\n\nExample: `fn check_total(t: Test)` in `src/quotes/quote.agl`.\n\nFix: move the function into `src/quotes/quote_test.agl`.";
+    "E0801", "test-item-used", false,
+        "test-file item used by other code",
+        "Test files are left out of builds, so nothing outside them may refer to an item a test file declares. The module's test files share its namespace and may use each other's items.\n\nExample: `src/quotes/quote.agl` calls `fake_deps()`, declared in `src/quotes/quote_test.agl`.\n\nFix: move the item into an ordinary file of the module, or stop using it outside the tests.";
+    "E0820", "simulated-io-outside-test", false,
+        "simulated `Io` outside a test",
+        "The simulated `Io` (`t.io`, `t.simulated(seed: n)`) exists only in test files, and every function of `std.testing` takes it. Ordinary code cannot script the simulated world.\n\nExample: `testing.file(io, \"a.txt\", content: \"a\")` in `src/main.agl`.\n\nFix: move the call into a test in a `*_test.agl` file, passing `t.io`.";
+    "E0821", "system-io-outside-integration", false,
+        "system `Io` outside an integration test",
+        "`t.system()` gives the real `Io`. Only integration tests, in `spec/*.integration.agl` files, may use it; they run only under `agl test --integration`. Every other test runs against the simulated `t.io`.\n\nExample: `let io = t.system()` in `src/quotes/quote_test.agl`.\n\nFix: use `t.io`, or move the test into a `spec/*.integration.agl` file.";
     "E0910", "sql-not-literal", false,
         "SQL statement is not a plain literal",
         "A SQL statement has type `sql.Statement`, and only a plain string literal (one line or a `\"\"\"` block) becomes one, from context. An `f` literal or any other `String` would let values into the SQL text, which is how injection happens.\n\nExample: `run(f\"select * from users where id = {id}\")`, or `run(query)` with `query: String`.\n\nFix: write the SQL in place as a plain literal and pass the values as parameters; to name a statement, annotate it: `let q: sql.Statement = \"select 1\"`.";

@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0820",
+    "docs": "agl explain E0820",
+    "fixes": [],
+    "message": "`testing.file` scripts the simulated `Io`, which exists only in test files: move this call into a `_test.agl` file",
+    "related": [],
+    "rule": "simulated-io-outside-test",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0820",
+    "docs": "agl explain E0820",
+    "fixes": [],
+    "message": "`testing.printed` scripts the simulated `Io`, which exists only in test files: move this call into a `_test.agl` file",
+    "related": [],
+    "rule": "simulated-io-outside-test",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 9
+      }
+    }
+  }
+]

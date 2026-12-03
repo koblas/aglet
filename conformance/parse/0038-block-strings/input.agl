@@ -1,7 +1,7 @@
 module m
 
-test """
-    a block as a test name""" {}
+bench """
+    a block as a bench name""" budget(time: time.ms(1)) {}
 
 fn f(y: Int) -> List<String> {
   let a = g("""

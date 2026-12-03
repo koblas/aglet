@@ -1,0 +1,5 @@
+module structs
+
+fn new_person_test(t: Test) {
+  t.equal(new_person("Jon").age, want: 42)
+}

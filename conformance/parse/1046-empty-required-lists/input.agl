@@ -8,10 +8,6 @@ interface I {
   law l() {}
 }
 
-test t {
-  forall () {}
-}
-
 fn h(x: Q) -> Int {
   match x {
     Q(..) => 1,

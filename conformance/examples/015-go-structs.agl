@@ -22,10 +22,6 @@ fn new_person(name: String) -> Person {
   Person(name: name, age: 42)
 }
 
-test new_person {
-  expect new_person("Jon").age == 42
-}
-
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let people = [

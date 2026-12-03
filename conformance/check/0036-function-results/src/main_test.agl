@@ -1,0 +1,6 @@
+module app
+
+fn sum_works(t: Test) {
+  let xs = [1, 2]
+  t.equal(sum(xs), want: 3)
+}

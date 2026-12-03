@@ -19,6 +19,29 @@ pub(crate) struct Package {
     pub(crate) by_path: HashMap<String, usize>,
     /// E0150, by unit index.
     pub(crate) diagnostics: Vec<(usize, Diagnostic)>,
+    /// For each unit, whether it is a test file (DOC-SPEC 12).
+    pub(crate) test_file: Vec<bool>,
+}
+
+impl Package {
+    /// Whether code in `unit` may use an item declared in `decl`: anything
+    /// may, except an item of a test file, which only the test files of its
+    /// own module may use (E0801, decision TS-3).
+    pub(crate) fn may_use(&self, unit: usize, decl: usize) -> bool {
+        let test = |u: usize| self.test_file.get(u).copied().unwrap_or(false);
+        !test(decl) || (test(unit) && self.module_of.get(unit) == self.module_of.get(decl))
+    }
+}
+
+/// Whether `path` names a test file: `src/…/<name>_test.agl`, a sibling of
+/// its module's other files (DOC-SPEC 12, decision TS-1).
+pub(crate) fn is_test_path(path: &str) -> bool {
+    path.starts_with("src/")
+        && path
+            .rsplit('/')
+            .next()
+            .and_then(|f| f.strip_suffix("_test.agl"))
+            .is_some_and(|stem| !stem.is_empty())
 }
 
 /// The directory segments of `src/a/b/x.agl`: `["a", "b"]`.
@@ -38,8 +61,10 @@ pub(crate) fn build(package: &str, units: &[Unit]) -> Package {
         module_of: Vec::with_capacity(units.len()),
         by_path: HashMap::new(),
         diagnostics: Vec::new(),
+        test_file: Vec::with_capacity(units.len()),
     };
     for (i, u) in units.iter().enumerate() {
+        pkg.test_file.push(is_test_path(u.file.name()));
         let segs = dir_segments(u.file.name());
         let valid = segs.iter().all(|s| is_module_name(s));
         let path = std::iter::once(package)
@@ -117,5 +142,17 @@ mod tests {
     fn directory_segments() {
         assert_eq!(dir_segments("src/main.agl"), Vec::<&str>::new());
         assert_eq!(dir_segments("src/a/b/x.agl"), vec!["a", "b"]);
+    }
+
+    #[test]
+    fn test_paths() {
+        assert!(is_test_path("src/main_test.agl"));
+        assert!(is_test_path("src/a/b/x_test.agl"));
+        assert!(!is_test_path("src/_test.agl"));
+        assert!(!is_test_path("src/test.agl"));
+        assert!(!is_test_path("src/a/_test.agl"));
+        assert!(!is_test_path("main_test.agl"));
+        assert!(!is_test_path("spec/x_test.agl"));
+        assert!(!is_test_path("src/x_test.agl.bak"));
     }
 }

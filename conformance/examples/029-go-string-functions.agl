@@ -16,17 +16,8 @@ fn count(haystack: String; needle: String) -> Int {
   haystack.split(needle).len() - 1
 }
 
-test count {
-  expect count("test", needle: "t") == 2
-  expect count("abc", needle: "z") == 0
-}
-
 fn repeat(piece: String; times: Natural) -> String {
   string.concat(Seq.repeat(piece).limit(times).to_list())
-}
-
-test repeat {
-  expect repeat("a", times: 5) == "aaaaa"
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

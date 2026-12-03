@@ -23,11 +23,6 @@ fn fibonacci() -> Fibonacci {
   Fibonacci(curr: 0, next: 1)
 }
 
-test fibonacci {
-  expect fibonacci().seq().limit(4).to_list() == [0, 1, 1, 2]
-  expect fibonacci().seq().skip(4).limit(4).to_list() == [3, 5, 8, 13]
-}
-
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
 

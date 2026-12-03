@@ -1,0 +1,6 @@
+module app.quotes
+
+pub fn price(io: Io) -> Result<Int, Cancelled> {
+  let _ = io
+  return Ok(1)
+}

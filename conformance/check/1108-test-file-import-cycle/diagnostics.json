@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0154",
+    "docs": "agl explain E0154",
+    "fixes": [],
+    "message": "import cycle among modules `app`, `app.quotes`; the import graph must be acyclic",
+    "related": [],
+    "rule": "import-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 3
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 1,
+        "line": 3
+      }
+    }
+  }
+]

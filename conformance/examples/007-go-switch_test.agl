@@ -1,0 +1,6 @@
+module switch
+
+fn spell_test(t: Test) {
+  t.equal(spell(2), want: "two")
+  t.equal(spell(9), want: "many")
+}

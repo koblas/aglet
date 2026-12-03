@@ -15,21 +15,12 @@ fn fact(n: Int) -> Int {
   }
 }
 
-test fact {
-  expect fact(0) == 1
-  expect fact(7) == 5040
-}
-
 fn fib(n: Int) -> Int {
   if n < 2 {
     n
   } else {
     fib(n - 1) + fib(n - 2)
   }
-}
-
-test fib {
-  expect fib(7) == 13
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

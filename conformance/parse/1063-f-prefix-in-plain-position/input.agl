@@ -1,5 +1,5 @@
 module m
 
-test f"adds" {}
+bench f"adds" budget(time: time.ms(1)) {}
 
 type Code = String matching "[A-Z]{3}"

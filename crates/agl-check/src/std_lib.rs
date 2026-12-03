@@ -219,6 +219,7 @@ pub(crate) const PRELUDE_TYPES: &[&str] = &[
     "Trap",
     "TrapKind",
     "Io",
+    "Test",
     "Clock",
     "Net",
     "Fs",
@@ -333,8 +334,8 @@ mod tests {
     #[test]
     fn prelude_types_are_classified() {
         let handles = [
-            "Bool", "String", "Bytes", "List", "Map", "Set", "Never", "Io", "Clock", "Net", "Fs",
-            "Rand", "Env", "Proc", "Console", "Log", "Group", "Task", "Seq",
+            "Bool", "String", "Bytes", "List", "Map", "Set", "Never", "Io", "Test", "Clock", "Net",
+            "Fs", "Rand", "Env", "Proc", "Console", "Log", "Group", "Task", "Seq",
         ];
         for t in PRELUDE_TYPES {
             let numeric =

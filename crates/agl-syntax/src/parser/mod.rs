@@ -72,8 +72,6 @@ pub(crate) struct Parser<'t> {
     last_tok: Option<usize>,
     /// The raw index of the first token of the current item or statement.
     stmt_start: usize,
-    /// How many `test` or `law` bodies enclose the cursor (E0055).
-    in_test: u32,
     /// The E0031 diagnostic that later `;` add their edits to.
     semi_diag: Option<usize>,
     /// Whether an E0054 was reported, so a late `module` line adds no other.
@@ -162,7 +160,6 @@ impl<'t> Parser<'t> {
             release_pending: false,
             last_tok: None,
             stmt_start: 0,
-            in_test: 0,
             semi_diag: None,
             module_reported: false,
             docs_used: vec![false; tokens.len()],
@@ -553,8 +550,6 @@ impl<'t> Parser<'t> {
             | Keyword::Pub
             | Keyword::Impl
             | Keyword::Interface
-            | Keyword::Test
-            | Keyword::Integration
             | Keyword::Bench
             | Keyword::Foreign
             | Keyword::Law
@@ -568,8 +563,6 @@ impl<'t> Parser<'t> {
             | Keyword::Break
             | Keyword::Continue
             | Keyword::Assert
-            | Keyword::Expect
-            | Keyword::Forall
             | Keyword::Guard => Some(LineKeyword::Stmt),
             _ => None,
         }

@@ -47,12 +47,17 @@ enum PathKind {
 
 /// Method names of other languages, their codes and advice (spec
 /// section 14). The parser's table (`agl_syntax` `parser/idioms.rs`,
-/// `advice`) holds the keyword ones, `.expect(` and `.take(`.
+/// `advice`) holds the keyword one, `.take(`.
 const METHOD_IDIOMS: &[(&str, &str, &str)] = &[
     (
         "unwrap",
         "E0028",
         "there is no `.unwrap()`: use `match`, `?` or `.or(…)`",
+    ),
+    (
+        "expect",
+        "E0028",
+        "there is no `.expect(…)`: use `match`, `?` or `.or(…)`",
     ),
     ("iter", "E0040", "there is no `.iter()`: use `.seq()`"),
     (
@@ -77,7 +82,7 @@ impl Walk<'_, '_> {
         let Some(mt) = self.ast.tokens(n).last() else {
             return Ty::Unknown;
         };
-        // `expect` and `take` are keywords; the parser reported them.
+        // `take` is a keyword; the parser reported it.
         if matches!(
             self.ast.token(mt).map(|k| k.kind),
             Some(TokenKind::Keyword(_))
@@ -98,6 +103,7 @@ impl Walk<'_, '_> {
         match self.env.member(bt, member, call) {
             Found::Own(it) => {
                 self.private_member(bt, member, &it, span);
+                self.test_method(&it, member, span);
                 self.receiver_call(n, bt, member, &it, span)
             }
             Found::Iface {
@@ -157,6 +163,19 @@ impl Walk<'_, '_> {
                 Ty::Unknown
             }
             Found::Bound(b) => self.bound_call(n, bt, member, &b, span),
+            Found::Prelude(sig) => {
+                // No file the checker loads is an integration test file
+                // (`spec/*.integration.agl`, decision TS-O2).
+                if member == "system" {
+                    self.error(
+                        "E0821",
+                        span,
+                        "`t.system()` gives the real `Io`, which only integration tests in `spec/*.integration.agl` may use: use the simulated `t.io`".to_string(),
+                    );
+                }
+                let name = format!("{}.{member}", self.head_name(bt));
+                self.sig_value(n, name, &sig, Some(bt))
+            }
             Found::Nothing => {
                 self.no_member(n, bt, member, span, std_origin);
                 Ty::Unknown
@@ -636,6 +655,20 @@ impl Walk<'_, '_> {
         Ty::Unknown
     }
 
+    /// E0801 when method `it` is declared in a test file this file may
+    /// not reach (decision TS-3).
+    fn test_method(&mut self, it: &Item, member: &str, span: Span) {
+        if !self.env.pkg.may_use(self.unit, it.unit) {
+            self.error(
+                "E0801",
+                span,
+                format!(
+                    "`{member}` is declared in a test file, which builds leave out: only the module's test files may use it"
+                ),
+            );
+        }
+    }
+
     /// E0400 when the receiver of `….member(…)`, a `mut self` method,
     /// cannot change: its root name is frozen (the scope walk's reason),
     /// or it is a temporary (decision MC-1).
@@ -694,6 +727,17 @@ impl Walk<'_, '_> {
         let Some(Some(repl)) = self.env.deps.by_decl.get(&(it.unit, it.node)) else {
             return;
         };
+        // Test files are exempt (DOC-SPEC 5).
+        if self
+            .env
+            .pkg
+            .test_file
+            .get(self.unit)
+            .copied()
+            .unwrap_or(false)
+        {
+            return;
+        }
         // A private method used from another module already has its E0197.
         if !it.public && self.env.module_of(it.unit) != Some(self.module) {
             return;
@@ -744,6 +788,7 @@ impl Walk<'_, '_> {
         let it = match self.env.member(&t, member, true) {
             Found::Own(it) => {
                 self.private_member(&t, member, &it, span);
+                self.test_method(&it, member, span);
                 it
             }
             Found::Iface {

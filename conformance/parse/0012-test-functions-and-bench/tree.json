@@ -1,0 +1,197 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower checks"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower adds_numbers",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower t",
+        "punct :",
+        ["PathType", "upper Test"]
+      ],
+      "punct )"
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["CallExpr",
+          ["FieldExpr",
+            ["NameExpr", "lower t"],
+            "punct .",
+            "lower equal"
+          ],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["BinExpr",
+                ["Literal", "int 1"],
+                "punct +",
+                ["Literal", "int 1"]
+              ]
+            ],
+            "punct ,",
+            ["Arg",
+              "lower want",
+              "punct :",
+              ["Literal", "int 2"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower handles_the_empty_list",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower t",
+        "punct :",
+        ["PathType", "upper Test"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType",
+      "upper Result",
+      ["TypeArgs",
+        "punct <",
+        ["UnitType", "punct (", "punct )"],
+        "punct ,",
+        ["PathType", "upper String"],
+        "punct >"
+      ]
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["CallExpr",
+          ["FieldExpr",
+            ["NameExpr", "lower t"],
+            "punct .",
+            "lower equal"
+          ],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["TryExpr",
+                ["CallExpr",
+                  ["NameExpr", "lower sum"],
+                  ["ArgList",
+                    "punct (",
+                    ["Arg",
+                      ["ListExpr", "punct [", "punct ]"]
+                    ],
+                    "punct )"
+                  ]
+                ],
+                "punct ?"
+              ]
+            ],
+            "punct ,",
+            ["Arg",
+              "lower want",
+              "punct :",
+              ["Literal", "int 0"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["ReturnStmt",
+        "keyword return",
+        ["CallExpr",
+          ["NameExpr", "upper Ok"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["UnitExpr", "punct (", "punct )"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["BenchDecl",
+    "keyword bench",
+    ["StringLit", "string_start \"", "string_part sorting a thousand items", "string_end \""],
+    "keyword budget",
+    "punct (",
+    ["Budget",
+      "lower time",
+      "punct :",
+      ["CallExpr",
+        ["FieldExpr",
+          ["NameExpr", "lower time"],
+          "punct .",
+          "lower ms"
+        ],
+        ["ArgList",
+          "punct (",
+          ["Arg",
+            ["Literal", "int 2"]
+          ],
+          "punct )"
+        ]
+      ]
+    ],
+    "punct ,",
+    ["Budget",
+      "lower allocs",
+      "punct :",
+      ["Literal", "int 1"]
+    ],
+    "punct ,",
+    ["Budget",
+      "lower bytes",
+      "punct :",
+      ["Literal", "int 1024"]
+    ],
+    "punct ,",
+    ["Budget",
+      "lower copied",
+      "punct :",
+      ["Literal", "int 0"]
+    ],
+    "punct )",
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["CallExpr",
+          ["NameExpr", "lower sort"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["NameExpr", "lower items"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

@@ -27,17 +27,8 @@ fn rect_area(rect: Rectangle) -> Float {
   return ((x2 - x1) * (y1 - y2)).abs()
 }
 
-test rect_area {
-  let r = Rectangle(top_left: Point(x: 0.0, y: 2.0), bottom_right: Point(x: 3.0, y: 0.0))
-  expect rect_area(r) == 6.0
-}
-
 fn square(corner: Point; side: Float) -> Rectangle {
   Rectangle(top_left: corner, bottom_right: Point(x: corner.x + side, y: corner.y - side))
-}
-
-test square {
-  expect rect_area(square(Point(x: 1.0, y: 1.0), side: 2.0)) == 4.0
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

@@ -54,6 +54,6 @@ fn early(; c: Bool) {
   stop()
 }
 
-test early {
+bench "early" budget(time: time.ms(1)) {
   return
 }

@@ -1,0 +1,10 @@
+module app
+
+import std.testing
+
+// `std.testing` scripts the simulated `Io`, which exists only in test
+// files: each use here is E0820.
+fn setup(io: Io) -> Int {
+  testing.file(io, "a.txt", content: "a")
+  return testing.printed(io).len()
+}

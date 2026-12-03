@@ -1,0 +1,5 @@
+module range_over_iterators
+
+fn gen_fib_test(t: Test) {
+  t.equal(gen_fib().limit(7).to_list(), want: [0, 1, 1, 2, 3, 5, 8])
+}

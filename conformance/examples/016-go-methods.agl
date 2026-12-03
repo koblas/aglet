@@ -25,12 +25,6 @@ impl Rect {
   }
 }
 
-test "rect methods" {
-  let r = Rect(width: 10, height: 5)
-  expect r.area() == 50
-  expect r.perim() == 30
-}
-
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let r = Rect(width: 10, height: 5)

@@ -16,6 +16,10 @@ fn other(y: Option<String>) -> String {
   y.unwrap()
 }
 
+fn expected(y: Option<String>) -> String {
+  y.expect("present")
+}
+
 fn idioms(x: Option<Int>, xs: List<Int>, b: Box, names: Names) -> Int {
   let a = x.unwrap()
   let i = xs.iter()

@@ -1,0 +1,3 @@
+module app.matches
+
+pub fn two() -> Int { 2 }

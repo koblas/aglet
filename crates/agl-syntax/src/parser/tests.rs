@@ -251,7 +251,10 @@ fn recovery_reports_one_cause() {
             "module m\nfn f(x: Int) -> Int {\n  match x\n  {\n    0 => 1,\n    _ => 2,\n  }\n}\n",
             &["E0050"],
         ),
-        ("module m\nimpl Foo\nfn f() {}\ntest t {}\n", &["E0050"]),
+        (
+            "module m\nimpl Foo\nfn f() {}\nbench \"t\" budget(time: 1) {}\n",
+            &["E0050"],
+        ),
         // Doc comments in skipped text add no E0060.
         (
             "module m\npub struct Foo {\n  /// The id.\n  id: Int,\n}\n",
@@ -287,15 +290,20 @@ fn recovery_reports_one_cause() {
         ),
         // A leading `|` without the `|x|` shape is not a lambda (E0035).
         ("module m\nfn f() {\n  a\n  |> b\n}\n", &["E0050"]),
-        // Foreign symbols and test and bench names are plain strings.
+        // Foreign symbols and bench names are plain strings.
         ("module m\nforeign fn g() -> Int = f\"x{y}\"\n", &["E0050"]),
-        ("module m\ntest f\"a{b}\" {}\n", &["E0050"]),
         ("module m\nbench f\"a{b}\" budget(time: 1) {}\n", &["E0050"]),
-        ("module m\ntest t {\n  assert x, f\"m{y}\"\n}\n", &[]),
+        ("module m\nfn t() {\n  assert x, f\"m{y}\"\n}\n", &[]),
         // Without a placeholder, E0006 alone covers an `f` there.
-        ("module m\ntest f\"a\" {}\n", &["E0006"]),
+        ("module m\nbench f\"a\" budget(time: 1) {}\n", &["E0006"]),
         // Braces in a plain literal are characters.
-        ("module m\ntest \"a{b}\" {}\n", &[]),
+        ("module m\nbench \"a{b}\" budget(time: 1) {}\n", &[]),
+        // A test in another language's form is E0043, once per site.
+        ("module m\ntest t {}\n", &["E0043"]),
+        (
+            "module m\nfn f() {\n  expect x == 1\n  expect(x)\n}\n",
+            &["E0043"],
+        ),
         // A placeholder left open inside an unclosed `(` on its line: the
         // lexer's E0005 is the cause.
         ("module m\nlet x: Int = f(f\"{a", &["E0005"]),
@@ -341,7 +349,6 @@ fn empty_lists_are_rejected() {
         "type P = {}",
         "bench \"b\" budget() {}",
         "interface I {\n  law l() {}\n}",
-        "test t {\n  forall () {}\n}",
         "fn f(x: Int) -> Int {\n  match x {\n    Foo(..) => 1,\n  }\n}",
     ];
     let wrong: Vec<String> = cases

@@ -1,0 +1,8 @@
+module operator_overloading
+
+fn vector_arithmetic(t: Test) {
+  let a = Vec2(x: 1, y: 2)
+  let b = Vec2(x: 2, y: 3)
+  t.equal(a + b, want: Vec2(x: 3, y: 5))
+  t.equal(a + b - b, want: a)
+}

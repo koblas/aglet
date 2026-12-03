@@ -161,10 +161,6 @@ fn conditions(n: Int) -> Int
   return n
 }
 
-test conditions {
-  expect conditions(1)
-}
-
 fn string_pattern(n: Int) -> Int {
   match n {
     "x" => 1,

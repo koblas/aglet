@@ -118,11 +118,6 @@ bench "sum" budget(allocs: 0) {
   let _ = sum(xs)
 }
 
-test sum {
-  let xs = [1, 2]
-  expect sum(xs) == 3
-}
-
 fn main() {
   let _ = first([1])
   run(fn() { let _ = double(1) })

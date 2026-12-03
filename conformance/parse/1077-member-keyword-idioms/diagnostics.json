@@ -1,20 +1,20 @@
 [
   {
-    "code": "E0028",
-    "docs": "agl explain E0028",
+    "code": "E0040",
+    "docs": "agl explain E0040",
     "fixes": [],
-    "message": "there is no `.expect(…)`: use `match`, `?` or `.or(…)`",
+    "message": "there is no `.take(n)`: use `.limit(n)`",
     "related": [],
-    "rule": "foreign-unwrap",
+    "rule": "foreign-iterator",
     "severity": "error",
     "span": {
       "end": {
-        "col": 19,
+        "col": 18,
         "line": 4
       },
       "file": "input.agl",
       "start": {
-        "col": 13,
+        "col": 14,
         "line": 4
       }
     }
@@ -36,26 +36,6 @@
       "start": {
         "col": 14,
         "line": 5
-      }
-    }
-  },
-  {
-    "code": "E0040",
-    "docs": "agl explain E0040",
-    "fixes": [],
-    "message": "there is no `.take(n)`: use `.limit(n)`",
-    "related": [],
-    "rule": "foreign-iterator",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 18,
-        "line": 6
-      },
-      "file": "input.agl",
-      "start": {
-        "col": 14,
-        "line": 6
       }
     }
   }

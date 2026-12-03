@@ -38,9 +38,3 @@ fn maybe(n: Int) -> Option<Int> {
     None
   }
 }
-
-test parse {
-  let n = parse("1")?
-  let m = maybe(n)?
-  expect m == 1
-}

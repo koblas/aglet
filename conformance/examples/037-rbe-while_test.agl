@@ -1,0 +1,8 @@
+module while_example
+
+fn fizzbuzz_test(t: Test) {
+  t.equal(fizzbuzz(3), want: "fizz")
+  t.equal(fizzbuzz(10), want: "buzz")
+  t.equal(fizzbuzz(30), want: "fizzbuzz")
+  t.equal(fizzbuzz(7), want: "7")
+}

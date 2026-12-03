@@ -3,7 +3,7 @@
 //! The final expression of a block is an `ExprStmt` like any other (gap 10);
 //! the checker decides whether it is the block's value.
 
-use super::{LineEnd, Marker, Mode, Parser, comma_list, exprs, line_seq, patterns, types};
+use super::{LineEnd, Marker, Mode, Parser, exprs, line_seq, patterns, types};
 use crate::diag::{Applicability, Diagnostic, Edit};
 use crate::span::Span;
 use crate::syntax_kind::SyntaxKind;
@@ -60,17 +60,6 @@ fn stmt(p: &mut Parser<'_>) {
         }
         TokenKind::Keyword(Keyword::Assert) => assert_stmt(p),
         TokenKind::Keyword(Keyword::Guard) => guard_stmt(p),
-        TokenKind::Keyword(Keyword::Expect) => {
-            outside_test(p);
-            let m = p.start();
-            p.bump();
-            exprs::expr(p);
-            m.complete(p, SyntaxKind::ExpectStmt);
-        }
-        TokenKind::Keyword(Keyword::Forall) => {
-            outside_test(p);
-            forall_stmt(p);
-        }
         _ => expr_stmt(p),
     }
 }
@@ -189,22 +178,6 @@ fn guard_head(p: &Parser<'_>, start: usize, end: usize) -> Option<GuardHead> {
         return None;
     }
     Some(head)
-}
-
-/// E0055 for an `expect` or `forall` at the current token outside the body
-/// of a `test` or `law`.
-fn outside_test(p: &mut Parser<'_>) {
-    if p.in_test > 0 {
-        return;
-    }
-    let i = p.cur.current_index();
-    let word = p.text_at(i);
-    let d = Diagnostic::error(
-        "E0055",
-        p.span_at(i),
-        format!("`{word}` is allowed only in the body of a `test` or a `law`"),
-    );
-    p.report(d);
 }
 
 /// `Expr`, or `Place "=" Expr` when `=` follows.
@@ -347,34 +320,4 @@ fn assert_stmt(p: &mut Parser<'_>) {
     p.expect_p(Punct::Comma);
     exprs::expect_string(p);
     m.complete(p, SyntaxKind::AssertStmt);
-}
-
-/// `"forall" "(" Binder { "," Binder } ")" Block`.
-fn forall_stmt(p: &mut Parser<'_>) {
-    let m = p.start();
-    p.bump();
-    p.delimited(
-        Punct::LParen,
-        TokenKind::Punct(Punct::RParen),
-        Mode::Insensitive,
-        |p| {
-            let (n, _) = comma_list(p, |p| {
-                let m = p.start();
-                if !p.expect(TokenKind::Lower, "a name") {
-                    m.abandon(p);
-                    return;
-                }
-                p.expect_p(Punct::Colon);
-                types::type_(p);
-                m.complete(p, SyntaxKind::Binder);
-            });
-            p.empty_list(n, TokenKind::Punct(Punct::RParen), "a binder `name: Type`");
-        },
-    );
-    // Its body counts as a test body: outside one, the `forall` is the
-    // cause, reported once.
-    p.in_test = p.in_test.saturating_add(1);
-    block(p);
-    p.in_test = p.in_test.saturating_sub(1);
-    m.complete(p, SyntaxKind::ForallStmt);
 }

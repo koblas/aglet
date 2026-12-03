@@ -1,0 +1,5 @@
+module app
+
+fn limit_limit(t: Test) {
+  t.equal(messages("a").len(), want: 6)
+}
