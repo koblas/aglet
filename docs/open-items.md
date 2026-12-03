@@ -17,6 +17,8 @@ not just choices where it was silent.
 
 | ID | Summary | Record |
 | --- | --- | --- |
+| IP-3 | `Ord.cmp(a, b)` where `a`'s type has an inherent `cmp` (MB-7): read as E0199 with no fix, so the interface's method has no spelling outside generic code | [decisions.md](decisions.md), [015-interface-paths.md](design/015-interface-paths.md) |
+| IP-6 | `I.f(…)` for an associated function whose `Self` is decided: read as E0199 with a fix to `R.f(…)` (MB-8 by analogy); accepted where `R.f` cannot reach the impl. To confirm | [decisions.md](decisions.md), [015-interface-paths.md](design/015-interface-paths.md) |
 | VA-8 | `pub opaque` on a refinement hides nothing DOC-SPEC 4 names; read as hiding `R.of` (E0197 from another module) | [decisions.md](decisions.md), [013-values.md](design/013-values.md) |
 
 ## Deferred work (owner: slice)
@@ -41,11 +43,10 @@ not just choices where it was silent.
 ## Checker slices still to build (DOC-SPEC 15 step 2 onward)
 
 Slices 006 (modules, imports and local names), 007 (items and visibility), 008a (types of
-expressions), 008b (patterns), 008c (members), 008e (`mut self` receivers), 008f (deprecated method calls), 008d (types used as values) and 008g (SQL statements) are built. The rest, in order:
+expressions), 008b (patterns), 008c (members), 008e (`mut self` receivers), 008f (deprecated method calls), 008d (types used as values), 008g (SQL statements) and 008h (interface-path calls) are built. The rest, in order:
 
 | Slice | Covers | Picks up |
 | --- | --- | --- |
-| 008h Interface-path calls (DOC-SPEC 5, 6) | `I.m(a)` typed, E0199 for an unknown member, E0240, E0210; design 013's review r1 findings 1–7 are its input. MB-8: E0199's machine fix rewrites `T.m(x, …)` to `x.m(…)`, and `I.m(a, b)` passes only where E0220 forces it. MB-9 is not ruled (E0220 between associated functions) | MB-8 |
 | 008i Ruled follow-ups (DOC-SPEC 5, 7) | PM-2: E0109's fix `let p = expr?` for `let Ok(p) = expr` in a `Result` function. PM-6: E0109 on a refutable `for` header or lambda tuple parameter. MB-3: new E0232, `pub` on an `impl I for T` member, fix removes `pub`. MC-8: new E0502, `take self` on a type that is not a resource or task, fix to `self`. PM-9: `agl fmt` rewrites `total: total` to `total` | PM-2, PM-6, PM-9, MB-3, MC-8 |
 | 009 Generics and interfaces | E0400 on a `mut self` call through a bound (`x.bump()` with `T: Bump`), E0230, E0231, E0240, E0250, E0350, E0351 | VIS-1 (type parameters), MB-4, MB-5, MB-10 (ruled: a bare union stays only `Result`'s error argument) |
 | Flow checks (step 4) | E0107, E0108, E0110, E0112, E0410–E0441 (E0410 with a receiver, `v.merge(v)`; E0420 for a captured `var` receiver), E0500, E0501 | CHK-2 (part) |
