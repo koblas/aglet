@@ -53,8 +53,9 @@ enclosing function, so it is never touched. Its `return` token goes in `tokens` 
 `drop_token` keeps its comments), and `normalise` reads the node as an `ExprStmt`, so the
 re-parsed `{ x }` matches. `atom_body` and `statement_if` treat a listed `ReturnStmt` as an
 `ExprStmt`, so `fn f() -> Int { return 1 }` prints `{ 1 }` in one pass (idempotence). A lone
-`{ return }` with no comment in the body goes in `nodes`; the builder skips it, so it prints `{}`
-(RT-6). E0010 follows from `check_file` unchanged.
+A body's last `return` or `return ()` (through redundant parentheses) goes in `nodes` with its
+value; the builder skips it, and `Trivia::move_before` hands its comments to the body's `}`, so
+`{ return }` prints `{}` and `{ g()` / `return }` prints `{ g() }` (RT-6, ruled at rev 274). E0010 follows from `check_file` unchanged.
 
 **Churn.** Done mechanically: `agl check --fix` over `conformance/check/*` and the corpus
 (`conformance/examples/`), then `agl fmt` for any `{ return x }`. No accepting case may gain a
@@ -80,11 +81,11 @@ body is a spec defect (W-2): decisions row and open item.
 - **RT-1** Which bodies: `FnDecl` and `Lambda` only; `test`/`bench`/`law` keep their rules.
 - **RT-2** "Contains any statement": two or more entries, or one non-`ExprStmt` entry. A lone
   `if`/`match` is a single expression.
-- **RT-3** A tail that does not fit the result: E0200 and E0330 (the spec's E0330 is unconditional).
+- **RT-3** Ruled at rev 274: a tail that does not fit the result gets E0200 and E0330.
 - **RT-4** A `()` function's tail value: E0330 with the `let _ =` review fix, not `return`.
 - **RT-5** An inferred closure result is typed from the tail, which then gets E0330.
-- **RT-6** `{ return }` is E0010 and prints `{}`. A trailing valueless `return` after statements is
-  left alone: open item for the user.
+- **RT-6** Ruled at rev 274: a body's last `return` or `return ()` is E0010; `agl fmt` drops it
+  and moves its comments before the `}`. `{ return x }` prints `{ x }`.
 - **RT-8** A tail of unknown type in a function with a known non-`()` result: E0330.
 - **RT-9** The fix may leave E0010 (`return if` can join onto one line); `agl fmt` settles it.
 - **RT-7** One E0330 for a tail `if`/`match`, not one per branch.
@@ -96,6 +97,7 @@ body is a spec defect (W-2): decisions row and open item.
 | `check/0036-function-results` | accepts | single-expression bodies (fn, method, closure), `return` in statement bodies, `()` bodies, tail `if`/`match` inside a single-expression body, `Never` tails, branch values, RT-1, RT-2 |
 | `check/1100-missing-return` | rejects | E0330 + safe `return` fix in a fn, a method, a closure with an inferred result, a tail `match`; RT-5, RT-7 |
 | `check/1101-missing-return-mismatch` | rejects | RT-3: E0200 + E0330; RT-4: `()` tail, written `-> ()` and an expected `fn() -> ()` closure get `let _ =` |
+| `fmt/1051-final-return-dropped` | rejects (E0010) | a final `return`, `return ()`, `return (())`, with comments before, after and on the line; in a closure |
 | `fmt/1050-return-only-body` | rejects (E0010) | `{ return x }` in fn and lambda becomes `{ x }`, comment kept; `{ return }` becomes `{}` |
 | `fmt/0026-return-kept` | accepts | `return` in an `if` branch, a `match` arm, a guard `else`, a loop body, an `if` in a lambda, a `test` block; `{ // c` / `return }` |
 
@@ -119,3 +121,7 @@ The check harness applies each safe fix alone and re-checks (`conformance.rs::ch
   an `if` with no `else` give E0200 alone (`check/1101`); RT-8 pinned in `check/1100`. MINORs fixed:
   all-arms-leave `match` and `bench` pinned in `check/0036`; `{ return () }` and a commented
   `{ return }` folded into the RT-6 open item.
+- rust-reviewer (RT-6 delta, 3b91db0): fix-then-ship — 2 MAJOR fixed: a comment inside a
+  `return (…)` value keeps the statement; a trailing run of valueless returns goes as a whole
+  (both pinned in `fmt/1051`). Deferred: `return ()` in a non-`()` function is dropped too (E0200
+  before and after); `fn f() { // c` + empty body indents its `}` (pre-existing, open item F-26).

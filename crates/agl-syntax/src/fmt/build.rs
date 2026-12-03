@@ -260,6 +260,11 @@ impl<'a> Builder<'a> {
             tree.node(n)
                 .is_some_and(|d| info.comment_in(d.span.start, d.span.end))
         });
+        let unit = super::unit_results(src, tree, tokens);
+        let mut trivia = trivia;
+        for (from, to) in &unit.ends {
+            trivia.move_before(from, *to);
+        }
         Builder {
             src,
             tokens,
@@ -269,7 +274,7 @@ impl<'a> Builder<'a> {
             dropped,
             breaks: HashMap::new(),
             blocks: block_runs(src, tokens),
-            unit: super::unit_results(src, tree, tokens),
+            unit,
             docs: Vec::new(),
             suffix: Vec::new(),
             prev: None,
@@ -577,7 +582,8 @@ impl<'a> Builder<'a> {
             })
     }
 
-    /// Whether `n` is the `return` of a body `{ return }`, which is dropped.
+    /// Whether `n` is a body's final `return` or `return ()`, which is
+    /// dropped.
     fn empty_return(&self, n: u32) -> bool {
         self.unit.nodes.contains(&n) && self.tree.kind(n) == Some(SyntaxKind::ReturnStmt)
     }
@@ -594,7 +600,9 @@ impl<'a> Builder<'a> {
 
     /// The statements of block `n`.
     fn statements(&self, n: u32) -> Vec<u32> {
-        self.child_nodes(n).collect()
+        self.child_nodes(n)
+            .filter(|&s| !self.empty_return(s))
+            .collect()
     }
 
     /// A `fn`, `law`, `test` or `bench` body prints on one line only when

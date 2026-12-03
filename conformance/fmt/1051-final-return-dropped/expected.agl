@@ -1,0 +1,44 @@
+module app
+
+fn g() {}
+
+// A `()` result needs no `return`: a final `return` or `return ()`
+// goes, and its comments stay.
+fn bare() {
+  g()
+}
+
+fn unit() {}
+
+fn parens() {
+  g()
+}
+
+fn commented() {
+  // why
+}
+
+fn trailing() {
+  g()
+  // done
+  // really
+}
+
+fn closure() {
+  let k = fn() { g() }
+  k()
+}
+
+// A run of final returns goes as a whole, so the output is stable.
+fn twice() {
+  g()
+}
+
+// A comment inside the value keeps the statement.
+fn inside() {
+  g()
+  return (
+    // the unit value
+    ()
+  )
+}

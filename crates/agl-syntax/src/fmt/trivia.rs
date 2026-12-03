@@ -41,6 +41,22 @@ impl Trivia {
         self.leading.get(&t).and_then(|v| v.first().copied())
     }
 
+    /// Moves the comments of `from` (a token that is not printed) before
+    /// token `to`, ahead of `to`'s own leading comments, in source order.
+    pub(super) fn move_before(&mut self, from: &[u32], to: u32) {
+        let mut moved = Vec::new();
+        for &t in from {
+            moved.extend(self.take_leading(t));
+            moved.extend(self.take_trailing(t));
+        }
+        if moved.is_empty() {
+            return;
+        }
+        moved.sort_unstable();
+        moved.extend(self.take_leading(to));
+        self.leading.insert(to, moved);
+    }
+
     pub(super) fn has_leading(&self, t: u32) -> bool {
         self.leading.get(&t).is_some_and(|v| !v.is_empty())
     }

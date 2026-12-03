@@ -35,10 +35,23 @@ fn guarded(o: Option<Int>) -> Int {
   return f(v)
 }
 
-// A comment keeps a lone `return` with no value.
+// The canonical forms of `()` bodies that once ended in `return`.
 fn stop() {
   // nothing to do
-  return
+}
+
+fn done() {
+  stop()
+}
+
+fn empty() {}
+
+// A valueless `return` that is not the body's last statement stays.
+fn early(; c: Bool) {
+  if c {
+    return
+  }
+  stop()
 }
 
 test early {
