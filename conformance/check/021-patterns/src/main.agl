@@ -99,17 +99,14 @@ fn options(o: Option<Int>, r: Result<(), Missing>) -> Int {
   a + b
 }
 
-fn loop_pattern(xs: List<Option<Int>>) -> Int {
+fn loop_tuple(pairs: List<(Int, Int)>) -> Int {
   var sum = 0
-  for Some(x) in xs {
-    sum = sum + x
+  for (a, b) in pairs {
+    sum = sum + a + b
   }
   sum
 }
 
-fn label_repeats_name(q: Quote) -> Int {
-  match q {
-    Priced(total: total, expires) => total.cents + expires,
-    OutOfStock(_) => 0,
-  }
+fn lambda_tuple(pairs: List<(Int, Int)>) -> List<Int> {
+  pairs.map(fn((a, b)) { a + b })
 }

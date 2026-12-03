@@ -41,7 +41,7 @@ interface Stride {
 }
 
 impl Step for Holder<Int> {
-  pub fn step(self) -> Int {
+  fn step(self) -> Int {
     self.item
   }
 }

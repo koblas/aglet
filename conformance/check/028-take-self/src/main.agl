@@ -1,0 +1,21 @@
+module app
+
+foreign resource type Handle = "handle"
+
+// `take self` on a resource type, and in an interface, which may be
+// implemented for one.
+impl Handle {
+  fn close(take self) -> Int { 0 }
+}
+
+pub interface Closing {
+  fn finish(take self) -> Int
+}
+
+impl Closing for Handle {
+  fn finish(take self) -> Int { 1 }
+}
+
+fn closed(h: take Handle) -> Int {
+  h.close()
+}

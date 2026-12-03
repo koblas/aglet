@@ -81,3 +81,35 @@ fn literal_out_of_range(n: Int8) -> Int8 {
   let 300 = n
   n
 }
+
+// A function that returns `Result`: the review fix writes `let x = r?`.
+fn parsed(r: Result<Int, Missing>) -> Result<Int, Missing> {
+  let Ok(x) = r
+  Ok(x + 1)
+}
+
+fn parsed_call(text: String) -> Result<Int, Missing> {
+  let Ok(n) = lookup(text)
+  Ok(n)
+}
+
+fn lookup(text: String) -> Result<Int, Missing> {
+  Ok(text.len())
+}
+
+// No `?` fix: an inner pattern that can fail, a `: Type`, or an `Option`
+// function.
+fn parsed_nested(r: Result<Option<Int>, Missing>) -> Result<Int, Missing> {
+  let Ok(Some(x)) = r
+  Ok(x)
+}
+
+fn parsed_annotated(r: Result<Int, Missing>) -> Result<Int, Missing> {
+  let Ok(x): Result<Int, Missing> = r
+  Ok(x)
+}
+
+fn optional(r: Result<Int, Missing>) -> Option<Int> {
+  let Ok(x) = r
+  Some(x)
+}

@@ -1,0 +1,31 @@
+module app
+
+pub interface Step {
+  fn step(self) -> Int
+}
+
+pub interface Named {
+  fn named(name: String) -> Self
+}
+
+pub type Holder = { item: Int }
+
+// The interface decides the visibility of its members.
+impl Step for Holder {
+  pub fn step(self) -> Int {
+    self.item
+  }
+}
+
+impl Named for Holder {
+  pub fn named(name: String) -> Holder {
+    Holder(name.len())
+  }
+}
+
+// An inherent method takes `pub` as usual.
+impl Holder {
+  pub fn twice(self) -> Int {
+    self.item * 2
+  }
+}

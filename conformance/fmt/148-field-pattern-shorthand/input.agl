@@ -1,0 +1,28 @@
+module app
+
+type Quote = | Priced(total: Int, expires: Int) | Out
+
+fn cost(q: Quote) -> Int {
+  match q {
+    Priced(total: total, expires) => total + expires,
+    Out => 0,
+  }
+}
+
+fn renamed(q: Quote) -> Int {
+  match q {
+    Priced(total: t, expires: expires) => t + expires,
+    Out => 0,
+  }
+}
+
+fn kept(q: Quote) -> Int {
+  match q {
+    Priced(
+      total: // the price
+        total,
+      ..
+    ) => total,
+    Out => 0,
+  }
+}

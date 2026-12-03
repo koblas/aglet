@@ -1,0 +1,22 @@
+module app
+
+type Counter = { count: Int }
+
+// `take self` is only for resource types and tasks: the fix writes `self`.
+impl Counter {
+  fn finish(take self) -> Int {
+    self.count
+  }
+}
+
+pub interface Closing {
+  fn close(take self) -> Int
+}
+
+// The interface asks for `take self`, so writing `self` here would not
+// match it: no fix (decision MC-10).
+impl Closing for Counter {
+  fn close(take self) -> Int {
+    self.count
+  }
+}
