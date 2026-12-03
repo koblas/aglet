@@ -890,7 +890,9 @@ impl Walk<'_, '_> {
                     .any(|f| f.kind == Some(SyntaxKind::ArgList));
                 if receiver.is_none() && nested && !pc.deferred {
                     let t = self.tab.resolve(result);
+                    let depth = self.frames.len();
                     self.deferred_paths.push((
+                        depth,
                         call,
                         PathCall {
                             deferred: true,
@@ -956,6 +958,12 @@ impl Walk<'_, '_> {
                 item,
                 ..
             } if d == *iface => {
+                // `I.f` is a second spelling only where `R.f` reaches the
+                // same impl; where it does not, `I.f` is the one spelling
+                // (decision IP-6).
+                if receiver.is_none() && !self.reaches(&r, iface, member) {
+                    return open(self);
+                }
                 // The fix only where the rewritten call checks: an impl
                 // method cannot be deprecated (MD-1), so only the shape and
                 // a `mut self` receiver can stop it.
@@ -1070,7 +1078,7 @@ impl Walk<'_, '_> {
         // A path call inside the receiver whose `Self` this call's other
         // arguments decide would lose it: `Rank.zero().cmp(b)`.
         let inside = self.ast.span(expr);
-        let waiting = self.deferred_paths.iter().any(|(c, _)| {
+        let waiting = self.deferred_paths.iter().any(|(_, c, _)| {
             let s = self.ast.span(*c);
             inside.start <= s.start && s.end <= inside.end
         });
@@ -1127,6 +1135,19 @@ impl Walk<'_, '_> {
         self.env.deps.by_decl.contains_key(&(it.unit, it.node))
     }
 
+    /// Whether `R.f`, which names the type without its arguments, reaches
+    /// the impl of `iface` that `I.f` reaches on `r`.
+    fn reaches(&self, r: &Ty, iface: &Def, member: &str) -> bool {
+        let Ty::Named(d @ Def::Pkg { .. }, _) = r else {
+            return false;
+        };
+        let head = Ty::Named(d.clone(), Vec::new());
+        matches!(
+            self.env.member(&head, member, true),
+            Found::Iface { iface: Some(e), .. } if e == *iface
+        )
+    }
+
     /// The fix of `I.f(…)` → `R.f(…)`, when this file can name `R`.
     fn type_fix(
         &self,
@@ -1135,17 +1156,10 @@ impl Walk<'_, '_> {
         iface: &Def,
         member: &str,
     ) -> Option<(String, Vec<Edit>)> {
-        let Ty::Named(d @ Def::Pkg { module, name }, _) = r else {
+        let Ty::Named(Def::Pkg { module, name }, _) = r else {
             return None;
         };
-        // `R.f` names the type without its arguments: it must reach the
-        // same impl that way.
-        let head = Ty::Named(d.clone(), Vec::new());
-        let reaches = matches!(
-            self.env.member(&head, member, true),
-            Found::Iface { iface: Some(e), .. } if e == *iface
-        );
-        if !reaches {
+        if !self.reaches(r, iface, member) {
             return None;
         }
         let shown = if *module == self.module {

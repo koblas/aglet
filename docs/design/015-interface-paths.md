@@ -143,7 +143,7 @@ a new diagnostic, and `b.size()` would be E0170.
 | IP-3 | **For the user.** `Ord.cmp(a, b)` where `a`'s type has an inherent `cmp` (MB-7: inherent wins) | MB-8's literal rule: E0199, since E0220 does not force it. No fix exists, because `a.cmp(b)` calls the inherent method, so outside generic code the interface's method has no spelling. Alternatives: accept, since it is not a second spelling of anything; or re-read MB-7 so that inherent plus interface is DOC-SPEC 5's "two candidates", E0220, which makes `Ord.cmp(a, b)` forced and removes IP-3. Put to the user with MB-7 |
 | IP-4 | Which `I.m(a)` can be judged when `R`'s members are not all known | E0240 only where the impl index is complete; the second-spelling rows only for a closed `R` (MB-2), a refinement judged by its base. Otherwise silent. `x.show()` on `Int` with a package `Pretty.show` for `Int` is not E0220 today (STD-1) |
 | IP-5 | E0240 on a type with a blanket impl (`impl<T: Show> Walk for T`) | Counts as implementing; the bound is slice 009's |
-| IP-6 | **For the user to confirm.** `I.f(…)` for an associated function, `Self` decided (`let b: Box = Walk.named(2)`) | MB-8 by analogy (INV-8): `Box.named(2)` is the one spelling, so E0199 with the safe fix to it. DOC-SPEC 5's sentence names methods "called on its receiver" only |
+| IP-6 | **For the user to confirm.** `I.f(…)` for an associated function, `Self` decided (`let b: Box = Walk.named(2)`) | MB-8 by analogy (INV-8): `Box.named(2)` is the one spelling, so E0199 with the safe fix to it. Where `R.f` does not reach the same impl (a generic type's impl for one argument), `I.f` is the one spelling: accepted. DOC-SPEC 5's sentence names methods "called on its receiver" only |
 
 ## Conformance plan
 
@@ -174,8 +174,14 @@ a new diagnostic, and `b.size()` would be E0170.
   come from one table; pins for a comment, a nested path, a closure, a labeled first argument
   and an unimportable type. The deprecated branch through an interface path was dropped as
   unreachable (MD-1).
-- MB-9, ruled mid-review at rev 243, added in 9b81142 (`types/clash.rs`); not re-reviewed
-  beyond this fix pass's diff review.
+- MB-9, ruled mid-review at rev 243, added in 9b81142 (`types/clash.rs`), reviewed in round 2.
+- spec-reviewer (review r2, 6ce1b84): fix-then-ship. One MAJOR, fixed: `I.f(…)` where `R.f`
+  cannot reach the impl (`impl Named for Wrap<Int>`) was E0199 pointing to a spelling that is
+  itself E0199; it is now accepted (IP-6, pinned in 027 and 174).
+- rust-reviewer (review r2, 6ce1b84): fix-then-ship. One MAJOR, fixed: a statement inside a
+  block in a later argument flushed an earlier argument's deferred path call, giving a false
+  E0210 and a fix that kept it. Each deferred call now carries its frame depth and waits for its
+  own statement (pinned in 174's `extra.agl`).
 - spec-reviewer (design, 12fc9ba): fix-then-ship. MAJORs fixed: the second-spelling rows only
   for a closed `R`, never for an open member set (`Sized.len(s)` on `String`); a refinement
   judged by its base for E0240; IP-6 named for associated functions; rejecting pins for a type

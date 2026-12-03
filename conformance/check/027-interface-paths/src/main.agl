@@ -186,3 +186,22 @@ pub fn chosen(v: Version, b: Box, p: Pct) -> Int {
       described(b).len(),
   }
 }
+
+// `Pack.named` cannot reach the impl for `Pack<Int>`, so the interface
+// path is the one spelling (decision IP-6).
+interface Labeled {
+  fn labeled(name: String) -> Self
+}
+
+type Pack<T> = { item: T }
+
+impl Labeled for Pack<Int> {
+  fn labeled(name: String) -> Pack<Int> {
+    Pack(0)
+  }
+}
+
+fn packed() -> Int {
+  let a: Pack<Int> = Labeled.labeled("a")
+  a.item
+}

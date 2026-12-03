@@ -139,7 +139,7 @@ pub(crate) struct Walk<'e, 'a> {
     /// resolved once their arguments are typed (design 015).
     path_calls: HashMap<u32, member::PathCall>,
     /// Path calls whose `Self` waits for the end of their statement.
-    deferred_paths: Vec<(u32, member::PathCall)>,
+    deferred_paths: Vec<(usize, u32, member::PathCall)>,
 }
 
 /// Types one file. Returns the settled type of each `let`/`var` value, and
@@ -2508,7 +2508,15 @@ impl Walk<'_, '_> {
                 self.fits(&Ty::Var(w), &def);
             }
         }
-        for (call, pc) in std::mem::take(&mut self.deferred_paths) {
+        // Only the path calls deferred inside the statement that just
+        // closed: one in an earlier argument of an enclosing call waits for
+        // that call's statement, past any block in a later argument.
+        let depth = self.frames.len();
+        let (now, later): (Vec<_>, Vec<_>) = std::mem::take(&mut self.deferred_paths)
+            .into_iter()
+            .partition(|(d, _, _)| *d > depth);
+        self.deferred_paths = later;
+        for (_, call, pc) in now {
             self.resolve_path(call, pc);
         }
     }

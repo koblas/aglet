@@ -70,6 +70,7 @@ fn id(b: Box) -> Box { b }
 // comment, or would not reach the same function.
 fn withheld(b: Box) -> Int {
   Tick.tick(b)
+  // `Wrap.named` cannot reach the impl for `Wrap<String>`: accepted.
   let wrapped: Wrap<String> = Walk.named(1)
   let commented = Walk.walk(
     b, // the receiver
