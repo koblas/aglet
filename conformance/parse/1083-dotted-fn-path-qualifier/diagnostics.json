@@ -1,0 +1,84 @@
+[
+  {
+    "code": "E0155",
+    "docs": "agl explain E0155",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "accounts",
+            "span": {
+              "end": {
+                "col": 38,
+                "line": 3
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 23,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "write `accounts`"
+      }
+    ],
+    "message": "a qualifier is one name: import `ledger.accounts` and write `accounts.post`, or its alias in place of `accounts`",
+    "related": [],
+    "rule": "dotted-qualifier",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 23,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "E0155",
+    "docs": "agl explain E0155",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "quotes",
+            "span": {
+              "end": {
+                "col": 33,
+                "line": 5
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 23,
+                "line": 5
+              }
+            }
+          }
+        ],
+        "title": "write `quotes`"
+      }
+    ],
+    "message": "a qualifier is one name: import `app.quotes` and write `quotes.Money`, or its alias in place of `quotes`",
+    "related": [],
+    "rule": "dotted-qualifier",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 23,
+        "line": 5
+      }
+    }
+  }
+]

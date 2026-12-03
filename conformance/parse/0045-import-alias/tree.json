@@ -1,0 +1,20 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["ImportDecl",
+    "keyword import",
+    ["ModPath", "lower app", "punct .", "lower left", "punct .", "lower item"]
+  ],
+  "newline \n",
+  ["ImportDecl",
+    "keyword import",
+    ["ModPath", "lower app", "punct .", "lower right", "punct .", "lower item"],
+    "keyword as",
+    "lower right_item"
+  ],
+  "newline \n"
+]

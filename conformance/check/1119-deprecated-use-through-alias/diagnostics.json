@@ -1,0 +1,57 @@
+[
+  {
+    "code": "E0170",
+    "docs": "agl explain E0170",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "base_rates.rate",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 9
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 9
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 6
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 5
+              }
+            }
+          }
+        ],
+        "title": "rename the call to `base_rates.rate`"
+      }
+    ],
+    "message": "`pricing.lookup` is deprecated: use `base_rates.rate`",
+    "related": [],
+    "rule": "deprecated-use",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 9
+      }
+    }
+  }
+]

@@ -1,0 +1,50 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["ImportDecl",
+    "keyword import",
+    ["ModPath", "lower app", "punct .", "lower quotes"],
+    "keyword as"
+  ],
+  ["Error", "wildcard _"],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    ["ParamList"],
+    ["Error", "keyword as", "punct (", "punct )", "punct ->", "upper Int"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["Literal", "int 1"]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower b",
+    ["ParamList", "punct (", "punct )"],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt", "keyword let"],
+      ["Error", "keyword as", "punct =", "int 1"],
+      "newline \n",
+      ["Error", "keyword as"],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

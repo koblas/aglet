@@ -1,0 +1,33 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower a",
+    ["ParamList", "punct (", "punct )"],
+    ["Clause",
+      "keyword deprecated",
+      "lower use",
+      ["FnPath", "lower ledger", "punct .", "lower accounts", "punct .", "lower post"]
+    ],
+    ["Block", "punct {", "punct }"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower b",
+    ["ParamList", "punct (", "punct )"],
+    ["Clause",
+      "keyword deprecated",
+      "lower use",
+      ["FnPath", "lower app", "punct .", "lower quotes", "punct .", "upper Money", "punct .", "lower usd"]
+    ],
+    ["Block", "punct {", "punct }"]
+  ],
+  "newline \n"
+]

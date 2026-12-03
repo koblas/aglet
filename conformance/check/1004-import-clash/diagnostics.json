@@ -3,7 +3,7 @@
     "code": "E0153",
     "docs": "agl explain E0153",
     "fixes": [],
-    "message": "`item` is already imported; two imports cannot bind one name, and there are no aliases",
+    "message": "`item` is already imported; two imports cannot bind one name, so give one of them an alias, as `import app.right.item as right_item`",
     "related": [
       {
         "message": "`item` is bound here",

@@ -1,0 +1,9 @@
+module app.b
+
+// The same alias for the same module in another file.
+import app.left.item as left_item
+import app.right.item
+
+fn b() -> Int {
+  left_item.f() + item.g()
+}

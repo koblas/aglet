@@ -1,0 +1,9 @@
+module app.b
+
+// `app.left.item` is `left_item` in `src/a/a.agl`: the fix writes that.
+import app.left.item as li
+import app.right.item
+
+fn b() -> Int {
+  li.f() + item.g()
+}

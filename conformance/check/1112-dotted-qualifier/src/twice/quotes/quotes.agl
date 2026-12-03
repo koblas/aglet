@@ -1,0 +1,3 @@
+module app.twice.quotes
+
+pub fn f() -> Int { 3 }

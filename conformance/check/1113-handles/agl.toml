@@ -1,0 +1,19 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2027"
+
+[dependencies]
+billing = { path = "../billing" }
+std = { path = "../mystd" }
+app = { path = "../app" }
+Ledger = { path = "../ledger" }
+match = { path = "../match" }
+_ = { path = "../under" }
+billing = { path = "../billing2" }
+"acme" = { path = "../acme" }
+utils.path = "../utils"
+utils.rev = "4f2a9c1"
+
+[dependencies.acme]
+path = "../acme2"

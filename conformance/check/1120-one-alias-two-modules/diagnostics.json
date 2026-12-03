@@ -1,0 +1,97 @@
+[
+  {
+    "code": "E0159",
+    "docs": "agl explain E0159",
+    "fixes": [],
+    "message": "`it` already names `app.left.item` in `src/a/a.agl`; an alias names at most one module across a package",
+    "related": [],
+    "rule": "second-alias",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 5
+      },
+      "file": "src/b/b.agl",
+      "start": {
+        "col": 23,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0159",
+    "docs": "agl explain E0159",
+    "fixes": [],
+    "message": "`it` already names `app.left.item` in `src/a/a.agl`; an alias names at most one module across a package",
+    "related": [],
+    "rule": "second-alias",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 4
+      },
+      "file": "src/c/c.agl",
+      "start": {
+        "col": 26,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0159",
+    "docs": "agl explain E0159",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "it",
+            "span": {
+              "end": {
+                "col": 26,
+                "line": 5
+              },
+              "file": "src/e/e.agl",
+              "start": {
+                "col": 25,
+                "line": 5
+              }
+            }
+          },
+          {
+            "replace": "it",
+            "span": {
+              "end": {
+                "col": 4,
+                "line": 9
+              },
+              "file": "src/e/e.agl",
+              "start": {
+                "col": 3,
+                "line": 9
+              }
+            }
+          }
+        ],
+        "title": "write `it`"
+      }
+    ],
+    "message": "`app.left.item` is already imported as `it` in `src/a/a.agl`; a module has at most one alias across a package",
+    "related": [],
+    "rule": "second-alias",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 5
+      },
+      "file": "src/e/e.agl",
+      "start": {
+        "col": 25,
+        "line": 5
+      }
+    }
+  }
+]

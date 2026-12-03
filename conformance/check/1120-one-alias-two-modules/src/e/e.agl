@@ -1,0 +1,10 @@
+module app.e
+
+// Both forms: `app.left.item` is `it`, and `z` names `app.right.item`. The
+// second-alias form wins, with its fix.
+import app.left.item as z
+import app.right.item
+
+fn e() -> Int {
+  z.f() + item.g()
+}

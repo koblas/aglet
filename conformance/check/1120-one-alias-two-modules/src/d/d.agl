@@ -1,0 +1,9 @@
+module app.d
+
+// `c` claimed neither `app.right.item` nor `it`, so `z` is its alias.
+import app.left.item
+import app.right.item as z
+
+fn d() -> Int {
+  item.f() + z.g()
+}

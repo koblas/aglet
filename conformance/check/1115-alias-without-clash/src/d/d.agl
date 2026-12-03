@@ -1,0 +1,8 @@
+module app.d
+
+// The plain name is taken in the file, so no fix.
+import std.time as clock
+
+fn d(time: Int) -> Int {
+  clock.ms(time)
+}

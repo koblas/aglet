@@ -1,0 +1,16 @@
+module app.sync
+
+// The spec's own example: two imports end in `client`, so one takes an
+// alias.
+import app.client
+import ledger.client as ledger_client
+
+type Pair = { left: Int, right: Int }
+
+type Outer = { inner: Pair }
+
+// A qualifier's constant followed by a field, and a local's field chain:
+// neither is a dotted qualifier, though `billing` is a handle.
+fn sync(billing: Outer) -> Int {
+  client.limits.max + client.sub.min + client.connect() + ledger_client.open(billing.inner.left)
+}

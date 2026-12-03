@@ -1,6 +1,6 @@
 //! Imports (spec section 3): what each import names, E0153, E0198, E0160
-//! for an import that names a module item, and after the scope walk E0162
-//! and E0154. Imports are per file (decision N-4).
+//! for an import that names a module item, and after the scope walk E0162,
+//! E0158, E0159 and E0154. Imports are per file (decision N-4).
 
 use crate::Unit;
 use crate::items::ItemTable;
@@ -8,7 +8,7 @@ use crate::manifest::Manifest;
 use crate::modules::Package;
 use crate::std_lib::{self, StdModule};
 use agl_syntax::diag::{Edit, Related};
-use agl_syntax::{Applicability, Diagnostic, Span, SyntaxKind};
+use agl_syntax::{Applicability, Diagnostic, Span, SyntaxKind, TokenKind};
 use std::collections::HashMap;
 
 #[derive(Clone, Copy)]
@@ -24,8 +24,15 @@ pub(crate) enum Target {
 
 pub(crate) struct Import {
     pub(crate) span: Span,
-    /// The last segment, the name the import binds when it binds.
+    /// The qualifier the import binds when it binds: its alias, or else
+    /// the last segment of its path.
     pub(crate) name: String,
+    /// The last segment of the path.
+    pub(crate) last: String,
+    /// The alias token's span, for `import p as q`.
+    pub(crate) alias: Option<Span>,
+    /// From the end of the path to the end of the alias: ` as q`.
+    pub(crate) alias_cut: Option<Span>,
     /// The whole path, as `app.quotes`.
     pub(crate) path: String,
     pub(crate) target: Target,
@@ -102,6 +109,12 @@ pub(crate) fn resolve(
                 continue;
             };
             let span = ast.span(decl);
+            // `as` and the alias are the import's own tokens, after the path.
+            let alias = ast
+                .tokens(decl)
+                .filter(|&t| ast.token(t).is_some_and(|k| k.kind == TokenKind::Lower))
+                .last();
+            let bound = alias.map_or(last, |t| ast.text(t));
             let target = if first == "std" {
                 match segs.get(1) {
                     Some(m) if segs.len() == 2 => {
@@ -152,7 +165,7 @@ pub(crate) fn resolve(
                         None => Diagnostic::error(
                             "E0198",
                             ast.span(path_node),
-                            unknown_module_message(&path, first, &manifest.name),
+                            unknown_module_message(&path, first, manifest),
                         ),
                     });
                     (Target::Unknown, item_of)
@@ -162,20 +175,48 @@ pub(crate) fn resolve(
             let mut binds = item_of.is_none();
             if !binds {
                 // E0160 above: the import binds nothing.
-            } else if let Some(&earlier) = fi.by_name.get(last) {
+            } else if let Some(earlier) = fi.list.iter().find(|e| e.path == path && e.binds) {
+                // The same module twice, whatever the aliases: one import.
                 binds = false;
                 let mut d = Diagnostic::error(
                     "E0153",
                     span,
+                    format!("`{path}` is already imported in this file"),
+                );
+                d.related.push(Related {
+                    span: earlier.span,
+                    message: format!("`{path}` is imported here"),
+                });
+                if ast.src.get(earlier.span.range()) == ast.src.get(span.range()) {
+                    d = d.with_fix(
+                        "remove the repeated import",
+                        Applicability::Safe,
+                        vec![delete_line(ast.src, span)],
+                    );
+                }
+                o.push(d);
+            } else if let Some(&earlier) = fi.by_name.get(bound) {
+                binds = false;
+                let advice = if alias.is_some() {
+                    "choose another alias".to_string()
+                } else {
                     format!(
-                        "`{last}` is already imported; two imports cannot bind one name, and \
-                         there are no aliases"
+                        "give one of them an alias, as `import {path} as {}`",
+                        suggested_alias(&segs)
+                    )
+                };
+                let mut d = Diagnostic::error(
+                    "E0153",
+                    span,
+                    format!(
+                        "`{bound}` is already imported; two imports cannot bind one name, so \
+                         {advice}"
                     ),
                 );
                 if let Some(first_imp) = fi.list.get(earlier) {
                     d.related.push(Related {
                         span: first_imp.span,
-                        message: format!("`{last}` is bound here"),
+                        message: format!("`{bound}` is bound here"),
                     });
                     let same = ast.src.get(first_imp.span.range()) == ast.src.get(span.range());
                     if same {
@@ -187,30 +228,45 @@ pub(crate) fn resolve(
                     }
                 }
                 o.push(d);
-            } else if let Some(item) = items.and_then(|t| t.lower.get(last)) {
+            } else if let Some(item) = items.and_then(|t| t.lower.get(bound)) {
                 binds = false;
                 let mut d = Diagnostic::error(
                     "E0160",
                     span,
-                    format!(
-                        "this import binds `{last}`, which is already an item of this module; \
-                         rename the item"
-                    ),
+                    if alias.is_some() {
+                        format!(
+                            "the alias `{bound}` is already an item of this module; choose \
+                             another alias"
+                        )
+                    } else {
+                        format!(
+                            "this import binds `{bound}`, which is already an item of this \
+                             module; rename the item"
+                        )
+                    },
                 );
                 if item.unit == i {
                     d.related.push(Related {
                         span: item.span,
-                        message: format!("`{last}` is declared here"),
+                        message: format!("`{bound}` is declared here"),
                     });
                 }
                 o.push(d);
             }
             if binds {
-                fi.by_name.insert(last.to_string(), fi.list.len());
+                fi.by_name.insert(bound.to_string(), fi.list.len());
             }
             fi.list.push(Import {
                 span,
-                name: last.to_string(),
+                name: bound.to_string(),
+                last: last.to_string(),
+                alias: alias.map(|t| ast.token_span(t)),
+                alias_cut: alias.map(|t| {
+                    Span::new(
+                        ast.span(path_node).end as usize,
+                        ast.token_span(t).end as usize,
+                    )
+                }),
                 path: path.clone(),
                 target,
                 binds,
@@ -221,6 +277,14 @@ pub(crate) fn resolve(
         all.push(fi);
     }
     all
+}
+
+/// An alias to suggest for the path `segs`: its last two segments.
+fn suggested_alias(segs: &[&str]) -> String {
+    let n = segs.len();
+    segs.get(n.saturating_sub(2)..)
+        .unwrap_or_default()
+        .join("_")
 }
 
 /// The module whose lower-case item an import path names, as `app.pricing`
@@ -250,7 +314,8 @@ fn names_item(
     }
 }
 
-fn unknown_module_message(path: &str, first: &str, package: &str) -> String {
+fn unknown_module_message(path: &str, first: &str, manifest: &Manifest) -> String {
+    let package = manifest.name.as_str();
     if first == "std" {
         format!(
             "`{path}` is not a standard library module; they are {}",
@@ -273,9 +338,19 @@ fn unknown_module_message(path: &str, first: &str, package: &str) -> String {
             segs.join("/")
         )
     } else {
+        let handles = if manifest.dependencies.is_empty() {
+            "agl.toml declares none".to_string()
+        } else {
+            let names: Vec<String> = manifest
+                .dependencies
+                .iter()
+                .map(|d| format!("`{d}`"))
+                .collect();
+            format!("agl.toml declares {}", names.join(", "))
+        };
         format!(
-            "no module `{path}`: `{first}` is neither this package (`{package}`), `std`, nor a \
-             dependency in agl.toml"
+            "no module `{path}`: `{first}` is not `std`, this package (`{package}`), or a \
+             dependency handle; {handles}"
         )
     }
 }
@@ -302,21 +377,29 @@ pub(crate) fn delete_line(src: &str, span: Span) -> Edit {
     }
 }
 
-/// E0162 for unused imports, then E0154 over the edges that remain.
+/// E0162 for unused imports, E0158 for an alias with no clash, E0159 for a
+/// module's second alias, then E0154 over the edges that remain. An import
+/// gets at most one of the first three, in that order.
 pub(crate) fn finish(
     pkg: &Package,
+    tables: &[ItemTable],
     units: &[Unit],
     imports: &[FileImports],
     out: &mut [Vec<Diagnostic>],
 ) {
     // (from module, to module, unit, span) for each used import of a module.
     let mut edges: Vec<(usize, usize, usize, Span)> = Vec::new();
+    // Per module path, the first alias in the package: (name, unit, offset).
+    let mut aliases: Vec<(usize, &Import)> = Vec::new();
     for (i, fi) in imports.iter().enumerate() {
         let (Some(u), Some(o), Some(&from)) = (units.get(i), out.get_mut(i), pkg.module_of.get(i))
         else {
             continue;
         };
-        for imp in &fi.list {
+        let items = tables.get(from);
+        // The file's words, read once and only when an alias needs them.
+        let mut words: Option<FileWords> = None;
+        for (at, imp) in fi.list.iter().enumerate() {
             if !imp.binds || matches!(imp.target, Target::Unknown) {
                 continue;
             }
@@ -335,9 +418,238 @@ pub(crate) fn finish(
             if let Target::Module(to) = imp.target {
                 edges.push((from, to, i, imp.span));
             }
+            let Some(alias) = imp.alias else { continue };
+            // A module imported twice in this file is E0153's alone.
+            let twice = fi
+                .list
+                .iter()
+                .enumerate()
+                .any(|(j, o)| j != at && o.path == imp.path);
+            if twice {
+                continue;
+            }
+            if !needless_alias(fi, at) {
+                aliases.push((i, imp));
+                continue;
+            }
+            // E0158: the fix drops the alias and writes the plain name at
+            // every use, unless that name is already taken in the file.
+            let message = if imp.name == imp.last {
+                format!(
+                    "`{}` already binds `{}`; the alias repeats it",
+                    imp.path, imp.last
+                )
+            } else {
+                format!(
+                    "no other import of this file binds `{}`, so `{}` needs no alias",
+                    imp.last, imp.path
+                )
+            };
+            let mut d = Diagnostic::error("E0158", alias, message);
+            let words = words.get_or_insert_with(|| FileWords::of(u));
+            let taken = imp.name != imp.last
+                && (items.is_some_and(|t| t.lower.contains_key(&imp.last))
+                    || words.taken(&imp.last));
+            if !taken {
+                let mut edits = vec![Edit {
+                    span: imp.alias_cut.unwrap_or(alias),
+                    replace: String::new(),
+                }];
+                edits.extend(words.rename(&imp.name, &imp.last));
+                d = d.with_fix(
+                    format!("remove the alias and write `{}`", imp.last),
+                    Applicability::Safe,
+                    edits,
+                );
+            }
+            o.push(d);
         }
     }
+    report_second_aliases(pkg, tables, units, imports, &aliases, out);
     report_cycles(pkg, units, &edges, out);
+}
+
+/// Whether the alias of import `at` is E0158 (decision PK-1): an alias is
+/// legal only where the plain import would clash, that is where another
+/// import of the file binds its last segment. When several imports ending
+/// in one segment are all aliased, the first is reported and the rest
+/// stand: once its alias is gone, each of them clashes. Only imports that
+/// bind a known, used module, imported once in the file, reach this check.
+fn needless_alias(fi: &FileImports, at: usize) -> bool {
+    let Some(imp) = fi.list.get(at) else {
+        return false;
+    };
+    let others = || fi.list.iter().enumerate().filter(move |&(j, _)| j != at);
+    if imp.name == imp.last {
+        return true;
+    }
+    if others().any(|(_, o)| o.binds && o.name == imp.last) {
+        return false;
+    }
+    // An earlier aliased import of the group is the one reported.
+    !others().any(|(j, o)| {
+        j < at
+            && o.binds
+            && o.used
+            && !matches!(o.target, Target::Unknown)
+            && o.last == imp.last
+            && o.alias.is_some()
+    })
+}
+
+/// E0159, both forms (decision PK-3), in (path, offset) order:
+///
+/// - A module under two aliases. The first alias is the module's, and each
+///   other is reported with a fix that writes the first one instead. The fix
+///   is withheld when that name is already an item of the file's module, a
+///   name another import of the file binds, or any other word of the file.
+/// - One alias for two modules. The first module is the alias's; an alias
+///   for another module is reported, with no fix.
+///
+/// An import gets at most one, the first form when both hold. A reported
+/// alias claims neither its module nor its name, so each fix writes an alias
+/// that names only its own module.
+fn report_second_aliases(
+    pkg: &Package,
+    tables: &[ItemTable],
+    units: &[Unit],
+    imports: &[FileImports],
+    aliases: &[(usize, &Import)],
+    out: &mut [Vec<Diagnostic>],
+) {
+    // Module path → (its alias, unit); alias → (its module path, unit).
+    let mut first: HashMap<&str, (&str, usize)> = HashMap::new();
+    let mut named: HashMap<&str, (&str, usize)> = HashMap::new();
+    let mut words: HashMap<usize, FileWords> = HashMap::new();
+    let in_unit = |unit: usize| {
+        units
+            .get(unit)
+            .map_or_else(String::new, |f| format!(" in `{}`", f.file.name()))
+    };
+    for &(unit, imp) in aliases {
+        let (Some(u), Some(o), Some(alias)) = (units.get(unit), out.get_mut(unit), imp.alias)
+        else {
+            continue;
+        };
+        let Some(&(name, at)) = first.get(imp.path.as_str()) else {
+            if let Some(&(path, at)) = named.get(imp.name.as_str()) {
+                o.push(Diagnostic::error(
+                    "E0159",
+                    alias,
+                    format!(
+                        "`{}` already names `{path}`{}; an alias names at most one module \
+                         across a package",
+                        imp.name,
+                        in_unit(at)
+                    ),
+                ));
+                continue;
+            }
+            first.insert(&imp.path, (&imp.name, unit));
+            named.insert(&imp.name, (&imp.path, unit));
+            continue;
+        };
+        if name == imp.name {
+            continue;
+        }
+        let elsewhere = in_unit(at);
+        let mut d = Diagnostic::error(
+            "E0159",
+            alias,
+            format!(
+                "`{}` is already imported as `{name}`{elsewhere}; a module has at most one \
+                 alias across a package",
+                imp.path
+            ),
+        );
+        let item = pkg
+            .module_of
+            .get(unit)
+            .and_then(|&m| tables.get(m))
+            .is_some_and(|t| t.lower.contains_key(name));
+        let bound = imports
+            .get(unit)
+            .is_some_and(|fi| fi.by_name.contains_key(name));
+        let words = words.entry(unit).or_insert_with(|| FileWords::of(u));
+        if !item && !bound && !words.taken(name) {
+            let mut edits = vec![Edit {
+                span: alias,
+                replace: name.to_string(),
+            }];
+            edits.extend(words.rename(&imp.name, name));
+            d = d.with_fix(format!("write `{name}`"), Applicability::Safe, edits);
+        }
+        o.push(d);
+    }
+}
+
+/// A file's significant tokens outside its imports, as (span, kind, text),
+/// read once for the alias fixes.
+struct FileWords {
+    tokens: Vec<(Span, TokenKind, String)>,
+}
+
+impl FileWords {
+    fn of(u: &Unit) -> FileWords {
+        let Some(ast) = u.ast() else {
+            return FileWords { tokens: Vec::new() };
+        };
+        let imports: Vec<Span> = ast.tree().root().map_or_else(Vec::new, |root| {
+            ast.nodes(root)
+                .filter(|&n| ast.kind(n) == Some(SyntaxKind::ImportDecl))
+                .map(|n| ast.span(n))
+                .collect()
+        });
+        let tokens = ast
+            .parsed
+            .tokens
+            .iter()
+            .filter(|t| {
+                !matches!(
+                    t.kind,
+                    TokenKind::Newline | TokenKind::Comment | TokenKind::DocComment
+                ) && !imports
+                    .iter()
+                    .any(|s| s.start <= t.span.start && t.span.end <= s.end)
+            })
+            .map(|t| {
+                let text = ast.src.get(t.span.range()).unwrap_or_default();
+                (t.span, t.kind, text.to_string())
+            })
+            .collect();
+        FileWords { tokens }
+    }
+
+    /// Whether `name` is written as a lower-case token: a local, an item or
+    /// a qualifier.
+    fn taken(&self, name: &str) -> bool {
+        self.tokens
+            .iter()
+            .any(|(_, k, t)| *k == TokenKind::Lower && t == name)
+    }
+
+    /// Edits that rename every use of the qualifier `from` to `to`: each
+    /// `from` token that is not a member (after `.`) and is followed by
+    /// `.`. A local or an item cannot share a qualifier's name (E0160), so
+    /// every such token is a qualifier.
+    fn rename(&self, from: &str, to: &str) -> Vec<Edit> {
+        let dot = TokenKind::Punct(agl_syntax::Punct::Dot);
+        let kind = |k: usize| self.tokens.get(k).map(|(_, kind, _)| *kind);
+        self.tokens
+            .iter()
+            .enumerate()
+            .filter(|&(k, (_, kind_k, text))| {
+                *kind_k == TokenKind::Lower
+                    && text == from
+                    && kind(k + 1) == Some(dot)
+                    && k.checked_sub(1).and_then(kind) != Some(dot)
+            })
+            .map(|(_, (span, _, _))| Edit {
+                span: *span,
+                replace: to.to_string(),
+            })
+            .collect()
+    }
 }
 
 /// One E0154 per strongly connected component that has an edge, at its

@@ -76,6 +76,12 @@ fn path_decl(p: &mut Parser<'_>, kind: SyntaxKind) {
         p.expect(TokenKind::Lower, "a module name");
     }
     path.complete(p, SyntaxKind::ModPath);
+    // `ImportDecl = "import" ModPath [ "as" lower ]`: the alias sits beside
+    // the path, not in it.
+    if kind == SyntaxKind::ImportDecl && p.at_kw(Keyword::As) {
+        p.bump();
+        p.expect(TokenKind::Lower, "the alias, a lower-case name");
+    }
     m.complete(p, kind);
 }
 
@@ -476,15 +482,16 @@ fn fn_decl(p: &mut Parser<'_>, m: Marker) {
 /// `m.T.f`.
 fn fn_path(p: &mut Parser<'_>) {
     let m = p.start();
-    if p.at(TokenKind::Lower) {
-        p.bump();
-        if p.eat_p(Punct::Dot) {
-            if p.at(TokenKind::Upper) {
-                p.bump();
-                p.expect_p(Punct::Dot);
-            }
-            p.expect(TokenKind::Lower, "a function name");
+    if p.at(TokenKind::Lower) && p.nth_p(1, Punct::Dot) {
+        // A dotted qualifier, `a.b.f`, is E0155 there.
+        types::qualifier(p, true);
+        if p.at(TokenKind::Upper) {
+            p.bump();
+            p.expect_p(Punct::Dot);
         }
+        p.expect(TokenKind::Lower, "a function name");
+    } else if p.at(TokenKind::Lower) {
+        p.bump();
     } else {
         p.expect(TokenKind::Upper, "the replacement function's name");
         p.expect_p(Punct::Dot);

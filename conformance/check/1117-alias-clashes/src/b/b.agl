@@ -1,0 +1,10 @@
+module app.b
+
+// An alias that another import already binds (E0153).
+import std.time
+import app.left.item
+import app.right.item as time
+
+fn b() -> Int {
+  item.f() + time.ms(1)
+}

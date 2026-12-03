@@ -1,0 +1,28 @@
+module app
+
+// One qualifier per import: the last segment, or the alias where two
+// imports of this file end in the same segment.
+import std.time
+import acme_utils
+import app.left.item
+import app.right.item as right_item
+import billing
+import ledger.accounts
+
+// A member of an imported type follows the type.
+fn total() -> Int {
+  item.Money.usd(2).cents + item.usd(3).cents
+}
+
+// The alias in an expression, a type and a pattern.
+fn shape(s: right_item.Shape) -> Int {
+  match s {
+    right_item.Dot => right_item.length(s),
+    right_item.Line(n) => n,
+  }
+}
+
+// A dependency's root module, and one of its modules.
+fn charge() -> Int {
+  billing.Money.usd(200) + accounts.post(1) + acme_utils.pad(time.ms(1))
+}

@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "left_quotes.",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 8
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 8
+              }
+            }
+          }
+        ],
+        "title": "write `left_quotes.Priced`"
+      }
+    ],
+    "message": "unknown name `Priced`: a name from another module is written through it, as `left_quotes.Priced`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 8
+      }
+    }
+  }
+]

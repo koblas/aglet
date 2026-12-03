@@ -157,7 +157,7 @@ Fix: join the delimiter onto the last content line (safe).";
         "There are no macros, and printing goes through a capability.\n\nExample: `println!(\"hi\")`.\n\nFix: `io.console.print(\"hi\")`, or `io.log.info(\"hi\")`.";
     "E0030", "foreign-import", false,
         "import form",
-        "An import names a module, and its members are used through the module name. There is no renaming, no selective import and no glob.\n\nExample: `import std.string as t`, `from std import text`, `use std::text::*`.\n\nFix: `import std.string`, then write `text.name`.";
+        "An import names a module, and its members are used through the module's qualifier. There is no selective import and no glob.\n\nExample: `from std import string`, `use std::string::*`.\n\nFix: `import std.string`, then write `string.name`.";
     "E0031", "foreign-semicolon", false,
         "semicolon",
         "A statement ends at the end of its line. There are no semicolons.\n\nExample: `let x = 1;`.\n\nFix: remove the `;`. Two statements on one line go on two lines.";
@@ -210,11 +210,23 @@ Fix: join the delimiter onto the last content line (safe).";
         "variant name used twice in one module",
         "Variant names are unique within a module, across all of its types and files, so a bare variant always names one constructor.\n\nExample: `type Color = | Red | Blue` and `type Light = | Red | Green` in one module.\n\nFix: rename one of them, or move one type to another module.";
     "E0153", "import-clash", false,
-        "two imports with the same last segment",
-        "An import binds the last segment of its path, so two imports in one file cannot end in the same name. There are no aliases.\n\nExample: `import app.left.item` and `import app.right.item`.\n\nFix: remove one. When both name the same module, removing the second is safe.";
+        "two imports bind the same qualifier",
+        "An import binds one qualifier: its alias, or else the last segment of its path. Two imports in one file cannot bind the same one.\n\nExample: `import app.left.item` and `import app.right.item`.\n\nFix: give one an alias, `import app.right.item as right_item`. When both name the same module, removing the second is safe.";
     "E0154", "import-cycle", false,
         "import cycle",
         "The import graph of a package's modules is acyclic.\n\nExample: `app.a` imports `app.b`, and `app.b` imports `app.a`.\n\nFix: move what both need into a third module that neither imports, or merge the two.";
+    "E0155", "dotted-qualifier", false,
+        "dotted qualifier at a use",
+        "An import binds one qualifier, a single name, and every item of another module is written `qualifier.item`. A use never spells out the module path.\n\nExample: `ledger.accounts.post(entry)` after `import ledger.accounts`.\n\nFix: `accounts.post(entry)` (safe when the file imports the module; with an alias, the alias).";
+    "E0157", "bad-handle", false,
+        "reserved, repeated or malformed dependency handle",
+        "A handle under `[dependencies]` in `agl.toml` is the package's name for a dependency, and the first segment of its imports. It is a lower-case name, unique in the manifest, and never `std` or the package's own name, since those segments already name the standard library and this package.\n\nExample: `std = { path = \"../mystd\" }` under `[dependencies]`.\n\nFix: choose another handle, such as `my_std`, and import through it.";
+    "E0158", "alias-without-clash", false,
+        "alias on an import that does not clash",
+        "An alias is legal only where the plain import would clash: where another import of the same file ends in the same segment. Otherwise the module is written by its last segment everywhere.\n\nExample: `import std.string as s` with no other import ending in `string`.\n\nFix: remove the alias and write `string.` at each use (safe).";
+    "E0159", "second-alias", false,
+        "one module under two aliases or one alias for two modules",
+        "Across a package, a module has at most one alias and an alias names at most one module, so an alias reads the same in every file that uses it. A plain qualifier, the module's last segment, is settled per file.\n\nExample: `import ledger.client as ledger_client` in one file and `import ledger.client as lc` in another; or `import left.item as it` in one file and `import right.item as it` in another.\n\nFix: for a second alias, use the existing one, `ledger_client` (safe when the name is free in the file). For an alias that already names another module, choose another alias (no automatic fix).";
     "E0160", "shadowing", false,
         "binding reuses a visible name",
         "There is no shadowing. A binding must not reuse a name visible at that point: a local, a parameter, a module item or an imported module. This covers `let`, `var`, pattern bindings and closure parameters.\n\nExample: `let x = 1` and later, inside a block, `let x = 2`.\n\nFix: give the new binding its own name, or assign with `var` if the value was meant to change.";
@@ -244,7 +256,7 @@ Fix: join the delimiter onto the last content line (safe).";
         "An item is private to its module unless marked `pub`. A `pub opaque type` exports its name but not its constructor or variants, so other modules can name the type and call its functions, but cannot build or match its values or read its fields. A method is private unless marked `pub`; a method of `impl I for T` is visible wherever the interface `I` is.\n\nExample: `quotes.helper()` where `helper` is declared without `pub` in `app.quotes`.\n\nFix: mark the item `pub` in its module, or use a function that module exports.";
     "E0198", "unknown-module", false,
         "import of a module that does not exist",
-        "An import names a module of this package (the package name, then its directory under `src/`), a module of the standard library (`std.…`), or a module of a dependency listed in `agl.toml`.\n\nExample: `import app.qoutes` where the directory is `src/quotes/`.\n\nFix: correct the path, or add the module or the dependency.";
+        "The first segment of an import decides where it comes from: `std` is the standard library, the package's own name is this package (then its directory under `src/`), and any other first segment must be a handle declared under `[dependencies]` in `agl.toml`. The message lists the declared handles.\n\nExample: `import app.qoutes` where the directory is `src/quotes/`; `import ledgr.accounts` where the handle is `ledger`.\n\nFix: correct the path, or add the module or the dependency.";
     "E0199", "unknown-name", false,
         "unknown name",
         "A name must resolve: a lower-case name to a local, a parameter, an item of this module, or an imported module; an upper-case name to a type, variant or interface of this module, a type parameter, or a prelude name; `m.x` to an item that module `m` declares. A name from another module is written through that module, as `quotes.Priced`, and the module is imported in the same file.\n\nExample: `string.join(xs, separator: \",\")` in a file with no `import std.string`.\n\nFix: correct the spelling, declare the name, or add the import.";

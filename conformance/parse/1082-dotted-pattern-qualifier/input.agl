@@ -1,0 +1,8 @@
+module m
+
+fn f(s: shapes.Shape) -> Int {
+  match s {
+    app.shapes.Line(n) => n,
+    _ => 0,
+  }
+}

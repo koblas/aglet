@@ -1,0 +1,9 @@
+module app.twice
+
+// The prefix's import binds nothing (E0153): the message says to alias it.
+import app.quotes
+import app.twice.quotes
+
+fn t() -> Int {
+  app.twice.quotes.f() + quotes.price()
+}

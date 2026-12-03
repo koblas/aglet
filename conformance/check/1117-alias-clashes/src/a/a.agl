@@ -1,0 +1,9 @@
+module app.a
+
+// An alias that is a module item's name (E0160).
+import app.left.item
+import app.right.item as helper
+
+fn helper() -> Int {
+  item.f()
+}

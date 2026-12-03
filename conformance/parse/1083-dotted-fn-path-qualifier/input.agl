@@ -1,0 +1,5 @@
+module m
+
+fn a() deprecated use ledger.accounts.post {}
+
+fn b() deprecated use app.quotes.Money.usd {}

@@ -24,6 +24,8 @@ pub(super) fn sorted(src: &str, tokens: &[Token], tree: &Tree, root: u32) -> Vec
             let toks = subtree_tokens(tree, n);
             let segments: Vec<String> = toks
                 .iter()
+                // The path alone: an alias does not take part in the order.
+                .filter(|&&(_, parent)| parent == SyntaxKind::ModPath)
                 .filter_map(|&(t, _)| tokens.get(t as usize))
                 .filter(|t| t.kind == TokenKind::Lower)
                 .map(|t| {

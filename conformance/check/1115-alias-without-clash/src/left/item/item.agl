@@ -1,0 +1,3 @@
+module app.left.item
+
+pub fn f() -> Int { 1 }

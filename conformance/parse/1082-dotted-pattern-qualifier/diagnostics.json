@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0155",
+    "docs": "agl explain E0155",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "shapes",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 5
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 5,
+                "line": 5
+              }
+            }
+          }
+        ],
+        "title": "write `shapes`"
+      }
+    ],
+    "message": "a qualifier is one name: import `app.shapes` and write `shapes.Line`, or its alias in place of `shapes`",
+    "related": [],
+    "rule": "dotted-qualifier",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 5
+      }
+    }
+  }
+]

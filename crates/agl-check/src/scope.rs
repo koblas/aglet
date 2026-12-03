@@ -10,6 +10,7 @@
 use crate::deprecate::{Deprecations, FnKey, Home, Replacement};
 use crate::imports::{FileImports, Target, delete_line};
 use crate::items::{Item, ItemKind, ItemTable, Shape};
+use crate::manifest::Manifest;
 use crate::modules::Package;
 use crate::std_lib;
 use crate::syntax::Ast;
@@ -140,6 +141,9 @@ pub(crate) struct Resolved {
     /// `StringLit`: a literal typed `sql.Statement` loses the add-`f` fix,
     /// which would give E0910 (design 014).
     pub(crate) plain_fixes: Vec<(usize, u32)>,
+    /// The nodes of each dotted qualifier reported E0155 (`a.b` in
+    /// `a.b.f()`, and its base `a`): the type pass leaves them `Unknown`.
+    pub(crate) dotted: HashSet<u32>,
 }
 
 /// The title of E0163's add-`f` fix, which `types::check_file` removes
@@ -244,6 +248,7 @@ struct Rename {
 
 /// The package-wide context of one file's walk.
 pub(crate) struct Context<'b> {
+    pub(crate) manifest: &'b Manifest,
     pub(crate) pkg: &'b Package,
     pub(crate) tables: &'b [ItemTable],
     pub(crate) deps: &'b Deprecations,
@@ -256,6 +261,7 @@ struct Walk<'a, 'b> {
     table: &'b ItemTable,
     tables: &'b [ItemTable],
     pkg: &'b Package,
+    manifest: &'b Manifest,
     deps: &'b Deprecations,
     imports: &'b mut FileImports,
     out: &'b mut Vec<Diagnostic>,
@@ -284,6 +290,9 @@ struct Walk<'a, 'b> {
     lambdas: u32,
     /// Names of dropped bindings still in scope, with their counts.
     dropped: HashMap<String, u32>,
+    /// The most segments in any module path this file can name: a package
+    /// module, an import, or `std.<m>`.
+    max_depth: usize,
 }
 
 /// Runs the scope walk over one file.
@@ -298,6 +307,15 @@ pub(crate) fn check_file(
     let Some(table) = cx.tables.get(module) else {
         return Resolved::default();
     };
+    let max_depth = cx
+        .pkg
+        .by_path
+        .keys()
+        .chain(imports.list.iter().map(|imp| &imp.path))
+        .map(|p| p.split('.').count())
+        .max()
+        .unwrap_or(0)
+        .max(2);
     let mut w = Walk {
         ast,
         unit,
@@ -305,6 +323,7 @@ pub(crate) fn check_file(
         table,
         tables: cx.tables,
         pkg: cx.pkg,
+        manifest: cx.manifest,
         deps: cx.deps,
         imports,
         out,
@@ -323,6 +342,7 @@ pub(crate) fn check_file(
         res: Resolved::default(),
         lambdas: 0,
         dropped: HashMap::new(),
+        max_depth,
     };
     // A `deprecated use` clause in `impl I for T` is E0171 as a whole
     // (decision MD-1): its path is not resolved, so no E0199 joins it.
@@ -457,6 +477,7 @@ impl Walk<'_, '_> {
             SyntaxKind::Clause if self.ast.has_keyword(n, Keyword::Ensures) => {
                 self.ensures += 1;
             }
+            SyntaxKind::NameExpr if self.res.dotted.contains(&n) => {}
             SyntaxKind::NameExpr => {
                 if let Some(t) = self.ast.lower(n) {
                     self.use_name(n, t);
@@ -523,7 +544,12 @@ impl Walk<'_, '_> {
                     }
                 }
             }
-            SyntaxKind::FieldExpr => self.field_expr(n),
+            SyntaxKind::FieldExpr if self.res.dotted.contains(&n) => {}
+            SyntaxKind::FieldExpr => {
+                if !self.dotted_qualifier(n) {
+                    self.field_expr(n);
+                }
+            }
             SyntaxKind::FnPath => {
                 // The rest of the path is checked with the clause (E0171).
                 if let Some(t) = self.ast.qualifier(n) {
@@ -966,6 +992,206 @@ impl Walk<'_, '_> {
         }
         let i = *self.imports.by_name.get(name)?;
         self.imports.list.get(i).map(|imp| imp.target)
+    }
+
+    /// E0155 when the `FieldExpr` chain `n` starts with a dotted module
+    /// path, as `ledger.accounts.post(e)` (decision PK-4). Runs at the top of
+    /// a chain, which the walk enters before its base. Says whether it
+    /// reported; the prefix's nodes are then skipped.
+    fn dotted_qualifier(&mut self, n: u32) -> bool {
+        let ast = self.ast;
+        // Only the top of a chain: a parent that has `n` as its base is a
+        // `FieldExpr` that already looked.
+        let parent = self.open.last().copied();
+        if parent.is_some_and(|p| {
+            ast.kind(p) == Some(SyntaxKind::FieldExpr) && ast.nodes(p).next() == Some(n)
+        }) {
+            return false;
+        }
+        // From the top down to the base: each FieldExpr and its member.
+        let mut chain: Vec<(u32, u32)> = Vec::new();
+        let mut cur = n;
+        while ast.kind(cur) == Some(SyntaxKind::FieldExpr) {
+            let (Some(base), Some(member)) = (ast.nodes(cur).next(), ast.tokens(cur).last()) else {
+                return false;
+            };
+            chain.push((cur, member));
+            cur = base;
+        }
+        // `q.x` alone has no dotted qualifier.
+        if chain.len() < 2 {
+            return false;
+        }
+        chain.reverse();
+        let base = cur;
+        let Some(root) = ast
+            .lower(base)
+            .filter(|_| ast.kind(base) == Some(SyntaxKind::NameExpr))
+        else {
+            return false;
+        };
+        let first = ast.text(root);
+        if self.visible.get(first).is_some_and(|v| !v.is_empty())
+            || self.table.lower.contains_key(first)
+        {
+            return false;
+        }
+        // A bound qualifier stands for its import's whole path, so
+        // `root.quotes.f()` after `import app as root` spells `app.quotes`.
+        // An unbound first segment must be a root: `std`, this package or
+        // a handle.
+        let bound_path = self
+            .imports
+            .by_name
+            .get(first)
+            .and_then(|&i| self.imports.list.get(i))
+            .map(|imp| imp.path.clone());
+        let is_root = first == "std"
+            || first == self.manifest.name
+            || self.manifest.dependencies.iter().any(|d| d == first);
+        if bound_path.is_none() && !is_root {
+            return false;
+        }
+        // The lower-case segments of the path, the base first.
+        let mut segs = vec![first];
+        for &(_, m) in &chain {
+            if ast.token(m).map(|t| t.kind) != Some(TokenKind::Lower) {
+                break;
+            }
+            segs.push(ast.text(m));
+        }
+        // A qualifier is followed by at least one member. No module path is
+        // deeper than `max_depth` segments, so the search stops there: the
+        // work stays linear in a long chain.
+        let longest = segs.len().min(chain.len());
+        let deepest = longest.min(self.max_depth);
+        let path_of = |k: usize| {
+            let rest = segs.get(1..k).unwrap_or_default();
+            match &bound_path {
+                Some(p) => std::iter::once(p.as_str())
+                    .chain(rest.iter().copied())
+                    .collect::<Vec<_>>()
+                    .join("."),
+                None => segs.get(..k).unwrap_or_default().join("."),
+            }
+        };
+        let import_of = |k: usize| {
+            let p = path_of(k);
+            self.imports.list.iter().position(|imp| imp.path == p)
+        };
+        let is_module = |k: usize| {
+            let p = path_of(k);
+            self.pkg.by_path.contains_key(&p)
+                || p.strip_prefix("std.")
+                    .is_some_and(|m| !m.contains('.') && std_lib::module(m).is_some())
+        };
+        // A segment that is an item of the module before it is a member,
+        // not a module: `quotes.sub.v` reads the constant `sub` of
+        // `app.quotes`, even when `app.quotes.sub` is a module too.
+        let is_item = |j: usize| {
+            let p = path_of(j);
+            let seg = segs.get(j).copied().unwrap_or_default();
+            match self.pkg.by_path.get(&p) {
+                Some(&m) => self
+                    .tables
+                    .get(m)
+                    .is_some_and(|t| t.lower.contains_key(seg)),
+                None => p
+                    .strip_prefix("std.")
+                    .and_then(std_lib::module)
+                    .is_some_and(|sm| sm.values.contains(&seg)),
+            }
+        };
+        let item_at = (1..deepest).find(|&j| is_item(j));
+        let longest = item_at.unwrap_or(longest);
+        let deepest = item_at.unwrap_or(deepest);
+        let found = (2..=deepest)
+            .rev()
+            .find(|&k| import_of(k).is_some())
+            .or_else(|| (2..=deepest).rev().find(|&k| is_module(k)));
+        // A dependency's modules are not loaded (N-11): through a handle
+        // the file has not imported, the qualifier is every segment before
+        // the item.
+        let handle = bound_path.is_none() && self.manifest.dependencies.iter().any(|d| d == first);
+        let k = match found {
+            Some(k) => k,
+            None if handle && longest >= 2 => longest,
+            None => return false,
+        };
+        let Some(&(_, last_member)) = chain.get(k - 2) else {
+            return false;
+        };
+        let span = Span::new(
+            ast.token_span(root).start as usize,
+            ast.token_span(last_member).end as usize,
+        );
+        let path = path_of(k);
+        let item = chain.get(k - 1).map_or("", |&(_, m)| ast.text(m));
+        let imported = import_of(k).and_then(|i| self.imports.list.get(i));
+        let unbound_import = imported.is_some_and(|imp| !imp.binds);
+        let binding = imported.filter(|imp| imp.binds).map(|imp| imp.name.clone());
+        let d = match &binding {
+            Some(q) => Diagnostic::error(
+                "E0155",
+                span,
+                format!(
+                    "a qualifier is one name: `{path}` is imported as `{q}`, so write `{q}.{item}`"
+                ),
+            )
+            .with_fix(
+                format!("write `{q}`"),
+                Applicability::Safe,
+                vec![Edit {
+                    span,
+                    replace: q.clone(),
+                }],
+            ),
+            None => {
+                let last = segs.get(k - 1).copied().unwrap_or_default();
+                let advice = if unbound_import {
+                    // Its own E0153 or E0160 says why it binds nothing.
+                    let alias = segs
+                        .get(k.saturating_sub(2)..k)
+                        .unwrap_or_default()
+                        .join("_");
+                    format!(
+                        "the import of `{path}` binds nothing; give it an alias, as `import \
+                         {path} as {alias}`, and write `{alias}.{item}`"
+                    )
+                } else if found.is_none() {
+                    // Through an unbound handle, `{last}` may be a module
+                    // or an item of the root module: name both.
+                    format!(
+                        "import `{first}` and write `{first}.{}`, or import `{path}` and write \
+                         `{last}.{item}`",
+                        segs.get(1..k)
+                            .unwrap_or_default()
+                            .iter()
+                            .chain([&item])
+                            .copied()
+                            .collect::<Vec<_>>()
+                            .join(".")
+                    )
+                } else {
+                    format!("import `{path}` and write `{last}.{item}`")
+                };
+                Diagnostic::error("E0155", span, format!("a qualifier is one name: {advice}"))
+            }
+        };
+        // The import counts as used, so no E0162 joins this report; so does
+        // a bound qualifier written at the base.
+        if let Some(q) = &binding {
+            self.imports.use_name(q);
+        }
+        if bound_path.is_some() {
+            self.imports.use_name(first);
+        }
+        self.out.push(d);
+        self.res.dotted.insert(base);
+        for &(node, _) in chain.iter().take(k - 1) {
+            self.res.dotted.insert(node);
+        }
+        true
     }
 
     /// A `FieldExpr`: a member of an imported module, or an associated

@@ -124,7 +124,6 @@ fn classify(p: &Parser<'_>, i: usize) -> Option<(&'static str, usize)> {
         "use" if i == start && next.map(kind) == Some(TokenKind::Lower) => {
             return Some(("E0030", i));
         }
-        "as" if kind(start) == TokenKind::Keyword(Keyword::Import) => return Some(("E0030", i)),
         _ => {}
     }
 

@@ -1,0 +1,10 @@
+module app.c
+
+// One module imported twice under two aliases (E0153, not E0159).
+import app.left.item as one
+import app.left.item as two
+import app.right.item
+
+fn c() -> Int {
+  one.f() + item.g()
+}

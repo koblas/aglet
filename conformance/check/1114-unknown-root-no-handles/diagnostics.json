@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0198",
+    "docs": "agl explain E0198",
+    "fixes": [],
+    "message": "no module `ledger.accounts`: `ledger` is not `std`, this package (`app`), or a dependency handle; agl.toml declares none",
+    "related": [],
+    "rule": "unknown-module",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 3
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 3
+      }
+    }
+  }
+]

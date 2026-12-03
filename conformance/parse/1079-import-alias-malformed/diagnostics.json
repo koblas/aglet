@@ -1,0 +1,102 @@
+[
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected the alias, a lower-case name, found `Item`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 26,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected the end of the line, found `.`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 26,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected the end of the line, found `as`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 26,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected the alias, a lower-case name, found `type`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 6
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 24,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected the alias, a lower-case name, found the end of input",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 1,
+        "line": 8
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 8
+      }
+    }
+  }
+]

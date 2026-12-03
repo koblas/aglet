@@ -1,0 +1,5 @@
+module m
+
+fn f<T: app.shapes.Shape>(x: T) -> T {
+  x
+}

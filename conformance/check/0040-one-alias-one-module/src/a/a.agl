@@ -1,0 +1,8 @@
+module app.a
+
+import app.left.item as left_item
+import app.right.item
+
+fn a() -> Int {
+  left_item.f() + item.g()
+}

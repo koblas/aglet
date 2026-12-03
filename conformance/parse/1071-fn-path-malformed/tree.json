@@ -12,9 +12,9 @@
     ["Clause",
       "keyword deprecated",
       "lower use",
-      ["FnPath", "lower a", "punct .", "lower b"]
+      ["FnPath", "lower a", "punct .", "upper B", "punct .", "lower c"]
     ],
-    ["Error", "punct .", "lower c", "punct .", "lower d"],
+    ["Error", "punct .", "lower d"],
     ["Block", "punct {", "punct }"]
   ],
   "newline \n",

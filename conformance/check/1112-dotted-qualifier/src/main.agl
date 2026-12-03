@@ -1,0 +1,28 @@
+module app
+
+import std.time
+import app.quotes
+
+// Imported: the fix writes the qualifier, and the import counts as used.
+fn a() -> Int {
+  app.quotes.price() + app.quotes.Money.usd(2).cents
+}
+
+// The standard library, the same way.
+fn b() -> Int {
+  std.time.ms(1)
+}
+
+// Through a handle the file has not imported: no fix.
+fn c() -> Int {
+  ledger.accounts.post(1)
+}
+
+// A local named like a root is a value: no E0155.
+fn d(ledger: Int) -> Int {
+  ledger + quotes.price()
+}
+
+pub fn helper() -> Int {
+  time.ms(2)
+}
