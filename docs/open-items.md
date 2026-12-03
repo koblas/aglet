@@ -17,7 +17,6 @@ not just choices where it was silent.
 
 | ID | Summary | Record |
 | --- | --- | --- |
-| VA-8 | `pub opaque` on a refinement hides nothing DOC-SPEC 4 names; read as hiding `R.of` (E0197 from another module) | [decisions.md](decisions.md), [013-values.md](design/013-values.md) |
 
 ## Deferred work (owner: slice)
 

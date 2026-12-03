@@ -55,19 +55,22 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
             };
             let span = ast.token_span(take);
             let member = ast.lower(f).map_or("", |t| ast.text(t));
-            let mut d = Diagnostic::error(
-                "E0502",
-                span,
-                format!(
-                    "`{name}` is not a resource type or a task, so `{member}` cannot take `take self`: write `self`"
-                ),
-            );
             // An interface that asks for `take self` fixes the receiver: the
             // impl cannot write `self` (decision MC-10).
             let wanted = iface.as_ref().is_some_and(|i| {
                 matches!(env.iface_member(i, member),
                     IfaceMember::Fn(s) if matches!(s.receiver, Some((Mode::Take, _))))
             });
+            let message = match (&iface, wanted) {
+                (Some(i), true) => format!(
+                    "`{name}` is not a resource type or a task, so it cannot implement `{}`, whose `{member}` takes `take self`",
+                    env.def_name(unit, i)
+                ),
+                _ => format!(
+                    "`{name}` is not a resource type or a task, so `{member}` cannot take `take self`: write `self`"
+                ),
+            };
+            let mut d = Diagnostic::error("E0502", span, message);
             let gap = ast
                 .src
                 .get(span.end as usize..)

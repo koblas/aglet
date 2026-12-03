@@ -1,5 +1,7 @@
 module app
 
+import std.json
+
 type Counter = { count: Int }
 
 // `take self` is only for resource types and tasks: the fix writes `self`.
@@ -61,4 +63,26 @@ impl Tree {
   fn finish(take self) -> Int {
     self.size
   }
+}
+
+// A self-referential plain record, a std type outside the resources, and
+// prelude types holding none (decision MC-12).
+type Node = { value: Int, next: Option<Node> }
+
+impl Node {
+  fn drop_all(take self) -> Int {
+    self.value
+  }
+}
+
+impl Eat for json.Value {
+  fn eat(take self) -> Int { 0 }
+}
+
+impl Eat for Option<Int> {
+  fn eat(take self) -> Int { 0 }
+}
+
+impl Eat for () {
+  fn eat(take self) -> Int { 0 }
 }

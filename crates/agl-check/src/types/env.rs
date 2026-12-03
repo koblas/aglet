@@ -732,7 +732,12 @@ impl<'a> Env<'a> {
                 Leaf::Resource => any(args, path),
             },
             Ty::Named(Def::Std(m, n), _) if STD_RESOURCES.contains(&(m, n)) => Tri::Yes,
-            Ty::Named(Def::Std(..), _) => Tri::Unknown,
+            // The std resources are a closed list (spec section 13), so
+            // another std type holds one only through its arguments.
+            Ty::Named(Def::Std(..), args) => match leaf {
+                Leaf::Discard => Tri::Unknown,
+                Leaf::Resource => any(args, path),
+            },
             Ty::Named(d @ Def::Pkg { module, name }, _) => {
                 let Some(it) = self.table(*module).and_then(|tb| tb.types.get(&**name)) else {
                     return Tri::Unknown;

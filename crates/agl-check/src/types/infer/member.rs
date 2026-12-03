@@ -5,7 +5,7 @@
 
 use super::{Callee, Walk, arg_label, arg_mode};
 use crate::imports::Target;
-use crate::items::{Item, ItemKind, Shape};
+use crate::items::{Item, ItemKind};
 use crate::types::env::{Found, IfaceMember, PRELUDE_IFACE_METHODS, Param, Sig};
 use crate::types::ty::{Def, Mode, Origin, ParamId, Ty, subst};
 use agl_syntax::diag::{Applicability, Edit, Related};
@@ -466,14 +466,7 @@ impl Walk<'_, '_> {
     fn refinement_of(&mut self, n: u32, m: usize, ty: &str, t: &Ty) -> Option<Ty> {
         // A `pub opaque` refinement's `.of` from another module has the
         // walk's E0197 (decision VA-8).
-        let hidden = m != self.module
-            && self.env.table(m).is_some_and(|tb| {
-                matches!(
-                    tb.shapes.get(ty),
-                    Some(Shape::Refinement { opaque: true, .. })
-                )
-            });
-        if hidden {
+        if m != self.module && self.opaque_elsewhere(t) {
             return Some(Ty::Unknown);
         }
         let (unit, decl) = self.env.type_decl(m, ty)?;

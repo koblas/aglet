@@ -29,3 +29,15 @@ fn shaped(xs: List<Int>) -> Int {
   }
   sum
 }
+
+// A lambda whose parameter type is known from its annotation.
+fn typed() -> Int {
+  let g: fn((Option<Int>, Int)) -> Int = fn((Some(a), b)) { a + b }
+  g((Some(1), 2))
+}
+
+// A lambda parameter of the wrong shape is reported for its shape alone.
+fn typed_shape() -> Int {
+  let g: fn(Int) -> Int = fn((a, b)) { a + b }
+  g(1)
+}

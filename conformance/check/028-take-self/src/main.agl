@@ -55,3 +55,8 @@ type Shape =
 impl Shape {
   fn finish(take self) -> Int { 1 }
 }
+
+// A prelude type holding a resource.
+impl Closing for Option<fs.File> {
+  fn finish(take self) -> Int { 3 }
+}

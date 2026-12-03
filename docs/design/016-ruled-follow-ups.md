@@ -6,7 +6,7 @@ member of `impl Interface for Type` takes no `pub` … (E0232); the safe fix rem
 (`let`: "The same rule holds for the pattern of a `for` loop and for a lambda's tuple parameter";
 E0109's fix "`let p = e?` as a review fix" for `let Ok(p) = e` in a function returning `Result`),
 constructor patterns and the formatter ("A field pattern `total: total` becomes `total`").
-**Picks up:** PM-2, PM-6, PM-9, MB-3, MC-8, IP-3 (all ruled). **Status:** draft
+**Picks up:** PM-2, PM-6, PM-9, MB-3, MC-8, IP-3, VA-8's literal (all ruled; VA-8 at rev 245). **Status:** draft
 
 ## Scope
 
@@ -18,6 +18,7 @@ constructor patterns and the formatter ("A field pattern `total: total` becomes 
 | MB-3: E0232 on `pub` in `impl I for T`, safe fix removes it | |
 | MC-8: E0502 on `take self` whose `Self` is not a resource or task, safe fix to `self` | E0502 on a `x: take T` parameter, a `take x` argument, `fn(take x)` lambdas and `fn(take T)` types: the rule is stated (DOC-SPEC 5's Take row, the code table), the fix is not; deferred to slice 010 (MC-9 in open-items) |
 | IP-3: `I.m(a, …)` where `R`'s inherent `m` hides `I`'s is accepted, typed from the impl | |
+| VA-8: a literal at a `pub opaque` refinement of another module is E0197 | E0700's predicate checks on literals |
 
 ## Design
 
@@ -71,6 +72,13 @@ constructor patterns and the formatter ("A field pattern `total: total` becomes 
   Inside `impl I for T`, where `I`'s own signature for the member is `take self`, E0502 carries no
   fix (MC-10). Registered as `take-not-resource`.
 - **IP-3**: already built (`Found::Own` uses `forced`). The cherry-pick is 88d3217.
+- **VA-8** (`types/infer.rs`, `unify_top`). A literal variable meeting a `pub opaque` refinement of
+  another module (`opaque_elsewhere`, shared with `R.of`) queues E0197 for each literal it governs,
+  kept only if the unification stands. The refinement still relaxes to its base, so nothing else
+  is reported for it.
+- **The resource walk** (`Env::holds`, review round 1). One walk serves `let _ =` (T-8) and
+  `take self`, by leaf rule. It keeps the package types on its path, so a recursive type adds
+  nothing and the walk ends, and it stops at the first `Yes`.
 
 ## Errors and recovery
 
@@ -115,3 +123,15 @@ constructor patterns and the formatter ("A field pattern `total: total` becomes 
   under an annotation; PM-13 and PM-14 recorded and pinned; the missing cases. MINORs fixed: MC-9
   moved to open-items as deferred work; the E0501 cascade noted for slice 010; PM-10's id clash
   (now PM-11); no block comments; no wrapping; MB-16 recorded.
+- rust-reviewer (review, a20c864): fix-then-ship. BLOCKERs fixed in e05f692: the formatter's
+  self-check failing on `total:` across a line break, and a recursive record hanging the
+  resource walk (also `let _ =`'s, from before). MAJORs fixed: a sum with payloads judged (now
+  silent, MC-11); the walk duplicated (now one `Env::holds`). MINORs fixed: a misplaced doc line,
+  `raw` duplicating `source`, the pins. Not pinned: an annotation that is not `Result<T, E>`,
+  which no valid program reaches without a shape error first.
+- spec-reviewer (review, a20c864): fix-then-ship. MAJORs fixed: sums (as above), recursive plain
+  records judged, std types outside the resources judged (MC-12 widened). MINORs fixed: the PM-2
+  annotation recorded, pins for a typed lambda, `Option<Int>`, `()`, `json.Value`,
+  `Option<fs.File>` and `pub let`; MC-10's message names the interface; E0502's explain text
+  gives one fix.
+- VA-8 ruled at rev 245 during the fix pass; its literal check is added here (172).

@@ -33,3 +33,12 @@ impl Holder {
     self.item * 2
   }
 }
+
+// A `let` member takes no `pub` either.
+type Spare = { size: Int }
+
+impl Step for Spare {
+  fn step(self) -> Int { 0 }
+
+  pub let zero: Int = 0
+}
