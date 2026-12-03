@@ -3,19 +3,19 @@
     "code": "E0161",
     "docs": "agl explain E0161",
     "fixes": [],
-    "message": "`n` is never used",
+    "message": "`c` is never used",
     "related": [],
     "rule": "unused-binding",
     "severity": "error",
     "span": {
       "end": {
         "col": 10,
-        "line": 6
+        "line": 10
       },
       "file": "src/main.agl",
       "start": {
         "col": 9,
-        "line": 6
+        "line": 10
       }
     }
   }

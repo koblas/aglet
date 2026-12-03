@@ -179,11 +179,13 @@ fn names(manifest: &manifest::Manifest, units: &mut [Unit]) {
     };
     env.index_impls();
     env.mismatched = types::mismatched(&env);
+    let mut self_eq = std::collections::HashSet::new();
     for (i, res) in resolved.iter().enumerate() {
         if let (Some(res), Some(out)) = (res, extra.get_mut(i)) {
-            types::check_file(&env, i, res, out);
+            self_eq.extend(types::check_file(&env, i, res, out));
         }
     }
+    types::law_data(&env, &self_eq, &mut extra);
     imports::finish(&pkg, units, &file_imports, &mut extra);
     for (u, d) in units.iter_mut().zip(extra) {
         u.diagnostics.extend(d);

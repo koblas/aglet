@@ -119,3 +119,11 @@ members), MB-12 (`find_cause` typed), EX-4 (checked).
 - `main`'s check lives in `kinds.rs` (`main_show`); bare unions and repeated members in `kinds.rs`
   (`union_type`); union calls in `member.rs` (`union_call`); `find_cause` in `member.rs`, its walk
   in `Env::cause_occurs`. `195` pins the union form only: a package has one `main`.
+
+## Rulings (rev 252)
+
+The user ruled UN-1, UN-3, UN-7 and UN-10 (decisions.md). Built here: a union member must be a
+type declared with `type` (E0200 at the member; the union lowers to `Unknown`, so nothing
+cascades), a refinement judged by its base. `check/008` and `check/121` moved off `Int | String`;
+`check/192` now uses declared members for its `Ord` and parameter cases. `spec-examples/013` and
+`014` re-extracted.

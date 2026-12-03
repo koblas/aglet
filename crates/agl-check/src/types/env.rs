@@ -478,7 +478,17 @@ impl<'a> Env<'a> {
             Some(SyntaxKind::UnitType) => Ty::Unit,
             Some(SyntaxKind::ParenType) => kids(n).into_iter().next().unwrap_or(Ty::Unknown),
             Some(SyntaxKind::TupleType) => Ty::Tuple(kids(n)),
-            Some(SyntaxKind::UnionType) => Ty::union(kids(n)),
+            Some(SyntaxKind::UnionType) => {
+                // A member not declared with `type` is reported where it is
+                // written; the union is `Unknown` so nothing cascades.
+                let ms = kids(n);
+                let bad = |m: &Ty| !matches!(m, Ty::Unknown) && !nominal(&self.root(m));
+                if ms.iter().any(bad) {
+                    Ty::Unknown
+                } else {
+                    Ty::union(ms)
+                }
+            }
             Some(SyntaxKind::FnType) => {
                 // Each parameter type may be preceded by a mode keyword.
                 let mut params = Vec::new();
@@ -1497,4 +1507,15 @@ pub(crate) fn result_type(ast: &Ast<'_>, f: u32) -> Option<u32> {
         }
     }
     None
+}
+
+/// Whether `t` is a type declared with `type`, so it may be a union
+/// member (DOC-SPEC 4, decision UN-10): a package or std type, or a
+/// prelude sum. Refinements are judged by their base.
+pub(crate) fn nominal(t: &Ty) -> bool {
+    match t {
+        Ty::Named(Def::Pkg { .. } | Def::Std(..), _) => true,
+        Ty::Named(Def::Prelude(n), _) => ["Cancelled", "Trap", "Ordering", "TrapKind"].contains(n),
+        _ => false,
+    }
 }

@@ -241,15 +241,34 @@ fn union_type(env: &Env<'_>, sc: &Scope, n: u32, allowed: bool, out: &mut Vec<Di
         if matches!(t, Ty::Unknown) {
             continue;
         }
-        if seen.contains(&t) {
-            let tn = env.show_ty(sc.unit, &t);
+        // A refinement counts as its base type (DOC-SPEC 4, decision UN-10).
+        let key = env.root(&t);
+        let tn = env.show_ty(sc.unit, &t);
+        if allowed && !super::env::nominal(&key) {
+            let what = if key == t {
+                format!("`{tn}`")
+            } else {
+                format!("`{tn}`, a refinement of `{}`,", env.show_ty(sc.unit, &key))
+            };
             out.push(Diagnostic::error(
-                "E0196",
+                "E0200",
                 ast.span(m),
-                format!("`{tn}` is already a member of this union: write it once"),
+                format!("{what} cannot be a union member: each member is a type declared with `type`; wrap it in a variant of a sum type"),
             ));
+            continue;
+        }
+        if seen.contains(&key) {
+            let msg = if key == t {
+                format!("`{tn}` is already a member of this union: write it once")
+            } else {
+                let kn = env.show_ty(sc.unit, &key);
+                format!(
+                    "`{tn}` counts as its base `{kn}`, which is already a member of this union: write it once"
+                )
+            };
+            out.push(Diagnostic::error("E0196", ast.span(m), msg));
         } else {
-            seen.push(t);
+            seen.push(key);
         }
     }
 }

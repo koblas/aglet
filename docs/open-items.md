@@ -17,16 +17,6 @@ not just choices where it was silent.
 
 | ID | Summary | Record |
 | --- | --- | --- |
-| IM-1 | A second `impl` of one interface for one type is E0231, but E0231's gloss says "misplaced" | [017-impls-and-declarations.md](design/017-impls-and-declarations.md) |
-| IM-5 | A private type in a `pub` signature: the spec gives no rule or code; built as E0197 | [017-impls-and-declarations.md](design/017-impls-and-declarations.md) |
-| IM-6 | A type parameter named like a visible type: no rule; built as E0160 (no shadowing) | [017-impls-and-declarations.md](design/017-impls-and-declarations.md) |
-| UN-1 | A bare union as an `impl` target has no code; only its E0230 is checked | [017-impls-and-declarations.md](design/017-impls-and-declarations.md) |
-| GN-1 | A generic interface as a bound (`T: Conv`) has no syntax for its arguments; built with them rigid | [018-bounds.md](design/018-bounds.md) |
-| GN-3 | DOC-SPEC 6 says an unmet bound fails "in one way (E0240)", but `Data` has E0250; built as E0250 | [018-bounds.md](design/018-bounds.md) |
-| GN-10 | Laws compare `Self` with `==`, but `Self` bounded only by its interface is not `Data`; laws are not checked for it | [018-bounds.md](design/018-bounds.md) |
-| UN-3 | DOC-SPEC 9's `find_cause` example takes a bare union parameter, E0200 under MB-10 (`spec-examples/013`) | [019-union-methods.md](design/019-union-methods.md) |
-| UN-7 | An interface method with `Self` beyond the receiver cannot run per member of a union; built as E0351 / bound not met | [019-union-methods.md](design/019-union-methods.md) |
-| UN-10 | "Members are distinct nominal types": which types are nominal (`Int`? `List<Int>`?) is not ruled; only repeats are E0196 | [019-union-methods.md](design/019-union-methods.md) |
 
 ## Deferred work (owner: slice)
 
@@ -39,6 +29,7 @@ not just choices where it was silent.
 | EXO-3 | Two string literals in `049-rbe-hashmap.agl` exceed 100 columns | Could become `"""` blocks | [examples README](../conformance/examples/README.md) |
 | CHK-2 | Guard and deprecation rules. Done: E0161 on an unused error name (slice 006); E0170 on functions and associated paths, E0171, the `deprecated use` path (slice 007). Left: E0170 on method-call syntax (done, slice 008f); E0170 on interface calls and E0171 on type identity (closed, slice 008d: VA-6, VA-7); E0111 for a refutable inner pattern and the `guard let` fix on E0109 are done (slice 008b); E0112, else falls through (flow checks); the `deprecated` line in `api.agli` (`agl api`) | Flow, api | [005-guard-deprecated-unit.md](design/005-guard-deprecated-unit.md), [007-items-and-visibility.md](design/007-items-and-visibility.md) |
 | FMT-1 | A comment kept from a dropped `-> ()` can land at column 0 between the header and the body (`fmt/144`); layout only, idempotent, nothing lost | Next formatter slice | [005-guard-deprecated-unit.md](design/005-guard-deprecated-unit.md) |
+| GN-1 | Bounds with type arguments (`T: Into<String>`, ruled at rev 252): parser, formatter, and the checker matching a bound's arguments against the impl's | Next slice, before flow checks | [018-bounds.md](design/018-bounds.md) |
 | GN-11 | Type arguments written at a call (`f<Int>(…)`) are not checked for count or bounds | Next type-pass slice | [018-bounds.md](design/018-bounds.md) |
 | GN-17 | Std types' type-argument counts and `Map`/`Set` keys' `Ord` are not checked (GN-12, STD-1) | With STD-1 | [018-bounds.md](design/018-bounds.md) |
 | UN-9 | `main`'s shape (`io: Io`, `args`, the `Result` result) is not checked, only its error's `Show`; `check/195` pins only the union form | Flow or `agl run` slice | [019-union-methods.md](design/019-union-methods.md) |

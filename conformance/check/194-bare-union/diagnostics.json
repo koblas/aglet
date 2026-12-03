@@ -158,5 +158,85 @@
         "line": 34
       }
     }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`Int` cannot be a union member: each member is a type declared with `type`; wrap it in a variant of a sum type",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`List<Int>` cannot be a union member: each member is a type declared with `type`; wrap it in a variant of a sum type",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`T` cannot be a union member: each member is a type declared with `type`; wrap it in a variant of a sum type",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 35,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`Pct`, a refinement of `Int`, cannot be a union member: each member is a type declared with `type`; wrap it in a variant of a sum type",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 46
+      }
+    }
   }
 ]

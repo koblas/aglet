@@ -2,6 +2,9 @@ pub interface Retryable {
   fn retry_after(self) -> Option<time.Duration>
 }
 
-fn delay(failure: inventory.Error | pricing.Error) -> Option<time.Duration> {
-  failure.retry_after()
+fn delay(outcome: Result<Quote, inventory.Error | pricing.Error>) -> Option<time.Duration> {
+  match outcome {
+    Ok(_) => None,
+    Err(failure) => failure.retry_after(),
+  }
 }

@@ -149,6 +149,8 @@ pub(crate) struct Walk<'e, 'a> {
     /// their parameter's bounds once the file is typed: the variable, the
     /// parameter, the callee's span and name (design 018).
     bound_uses: Vec<(Ty, ParamId, Span, String)>,
+    /// See [`Typed::self_eq`].
+    self_eq: HashSet<Def>,
 }
 
 /// Types one file. Returns the settled type of each `let`/`var` value, and
@@ -197,6 +199,7 @@ pub(crate) fn check_file(
         path_calls: HashMap::new(),
         deferred_paths: Vec::new(),
         bound_uses: Vec::new(),
+        self_eq: HashSet::new(),
     };
     for ev in ast.tree().preorder() {
         match ev {
@@ -211,6 +214,7 @@ pub(crate) fn check_file(
         stray: w.stray_names,
         of_drops: w.of_drops,
         statements: w.statements,
+        self_eq: w.self_eq,
     }
 }
 
@@ -226,6 +230,9 @@ pub(crate) struct Typed {
     pub(crate) of_drops: HashSet<u32>,
     /// Plain literals typed `sql.Statement` (design 014).
     pub(crate) statements: HashSet<u32>,
+    /// Interfaces whose laws compare `Self` with `==` or `!=`: every
+    /// implementing type must be `Data` (DOC-SPEC 6, decision GN-10).
+    pub(crate) self_eq: HashSet<Def>,
 }
 
 fn is_expr(k: SyntaxKind) -> bool {
@@ -410,6 +417,19 @@ impl Walk<'_, '_> {
             let sc = self.env.impl_scope(self.unit, n);
             let old = std::mem::replace(&mut self.scope, sc);
             self.saved_scopes.push((n, old));
+        } else if kind == SyntaxKind::InterfaceDecl {
+            // An interface's laws see `Self` as the interface's own
+            // parameter, bounded by it (decision GN-10).
+            let mut sc = self.scope.clone();
+            sc.tparams.push((n, Env::tparam_names(&self.ast, n)));
+            sc.self_ty = Some(Ty::Param(ParamId {
+                unit: self.unit,
+                owner: n,
+                index: usize::MAX,
+                name: std::rc::Rc::from("Self"),
+            }));
+            let old = std::mem::replace(&mut self.scope, sc);
+            self.saved_scopes.push((n, old));
         } else if has_type_params(kind) {
             let names = Env::tparam_names(&self.ast, n);
             self.scope.tparams.push((n, names));
@@ -417,7 +437,7 @@ impl Walk<'_, '_> {
     }
 
     fn close_scope(&mut self, n: u32, kind: SyntaxKind) {
-        if kind == SyntaxKind::ImplDecl {
+        if matches!(kind, SyntaxKind::ImplDecl | SyntaxKind::InterfaceDecl) {
             if let Some((o, old)) = self.saved_scopes.pop()
                 && o == n
             {
@@ -1849,10 +1869,16 @@ impl Walk<'_, '_> {
     }
 
     /// E0250 when `==` or `!=` compares values of a type that is not
-    /// `Data` (spec section 4). An interface's `Self` is left alone: laws
-    /// compare it (decision GN-10).
+    /// `Data` (spec section 4). An interface's `Self` is not reported here:
+    /// its implementing types must be `Data` instead (decision GN-10).
     fn data_operator(&mut self, span: Span, sym: &str, t: &Ty) {
-        if matches!(t, Ty::Param(p) if p.index == usize::MAX) || self.env.lost_param(t) {
+        if let Ty::Param(p) = t
+            && p.index == usize::MAX
+        {
+            self.self_eq.extend(self.env.bounds(p));
+            return;
+        }
+        if self.env.lost_param(t) {
             return;
         }
         if self.env.is_data(t) != Tri::No {

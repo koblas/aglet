@@ -1,9 +1,13 @@
 module app
 
-fn kind(r: Result<Int, Int | String>) -> Int {
+type Code = { n: Int }
+
+type Note = { text: String }
+
+fn kind(r: Result<Int, Code | Note>) -> Int {
   match r {
     Ok(_) => 0,
-    Err(n is Int) => 1,
-    Err(s is String) => s.len(),
+    Err(c is Code) => 1,
+    Err(t is Note) => t.text.len(),
   }
 }

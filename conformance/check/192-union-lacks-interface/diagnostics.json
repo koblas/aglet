@@ -83,19 +83,19 @@
     "code": "E0240",
     "docs": "agl explain E0240",
     "fixes": [],
-    "message": "`Int | String` does not implement `Ord`, which `biggest`'s parameter `T` needs: pass a type that implements `Ord`",
+    "message": "`PriceError | StockError` does not implement `Ord`, which `biggest`'s parameter `T` needs: pass a type that implements `Ord`",
     "related": [],
     "rule": "bound-not-met",
     "severity": "error",
     "span": {
       "end": {
         "col": 22,
-        "line": 78
+        "line": 86
       },
       "file": "src/main.agl",
       "start": {
         "col": 15,
-        "line": 78
+        "line": 86
       }
     }
   },
@@ -110,52 +110,12 @@
     "span": {
       "end": {
         "col": 36,
-        "line": 104
+        "line": 112
       },
       "file": "src/main.agl",
       "start": {
         "col": 29,
-        "line": 104
-      }
-    }
-  },
-  {
-    "code": "E0351",
-    "docs": "agl explain E0351",
-    "fixes": [],
-    "message": "`T` does not implement `Walk`, so `walk` cannot be called on a union holding it: add the bound `T: Walk`, or `match` on the union",
-    "related": [],
-    "rule": "union-lacks-interface",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 33,
-        "line": 120
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 29,
-        "line": 120
-      }
-    }
-  },
-  {
-    "code": "E0199",
-    "docs": "agl explain E0199",
-    "fixes": [],
-    "message": "unknown name `Nope`: not a type, variant or interface of this module, a type parameter, or a prelude name",
-    "related": [],
-    "rule": "unknown-name",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 16,
-        "line": 125
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 12,
-        "line": 125
+        "line": 112
       }
     }
   },
@@ -170,12 +130,12 @@
     "span": {
       "end": {
         "col": 26,
-        "line": 157
+        "line": 141
       },
       "file": "src/main.agl",
       "start": {
         "col": 17,
-        "line": 157
+        "line": 141
       }
     }
   },
@@ -190,12 +150,12 @@
     "span": {
       "end": {
         "col": 49,
-        "line": 157
+        "line": 141
       },
       "file": "src/main.agl",
       "start": {
         "col": 48,
-        "line": 157
+        "line": 141
       }
     }
   },
@@ -210,12 +170,12 @@
     "span": {
       "end": {
         "col": 19,
-        "line": 165
+        "line": 149
       },
       "file": "src/main.agl",
       "start": {
         "col": 18,
-        "line": 165
+        "line": 149
       }
     }
   }

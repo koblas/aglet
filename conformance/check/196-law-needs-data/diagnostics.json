@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Twice`'s laws compare `Self` with `==`, so a type implementing it must be `Data`, and `Hook` is not: it holds a function, a `Seq`, a resource or a handle",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 23
+      }
+    }
+  }
+]

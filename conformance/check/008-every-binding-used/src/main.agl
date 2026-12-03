@@ -34,10 +34,14 @@ fn count(pairs: List<(Int, Int)>) -> Int {
   total + b + n
 }
 
-fn size(r: Result<Int, Int | String>) -> Int {
+fn size(r: Result<Int, Code | Note>) -> Int {
   match r {
     Ok(n) => n,
-    Err(n is Int) => n,
-    Err(s is String) => s.len(),
+    Err(c is Code) => c.n,
+    Err(t is Note) => t.text.len(),
   }
 }
+
+type Code = { n: Int }
+
+type Note = { text: String }

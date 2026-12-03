@@ -1,0 +1,38 @@
+module app
+
+// A law comparing `Self` with `==`: every implementing type must be
+// `Data` (DOC-SPEC 6, decision GN-10).
+interface Twice {
+  fn twice(self) -> Self
+
+  law stable(a: Self) {
+    a.twice() == a.twice()
+  }
+}
+
+type Plain = { n: Int }
+
+impl Twice for Plain {
+  fn twice(self) -> Plain {
+    Plain(self.n * 2)
+  }
+}
+
+type Hook = { run: fn() -> Int }
+
+impl Twice for Hook {
+  fn twice(self) -> Hook { self }
+}
+
+// A law that does not compare `Self` asks nothing.
+interface Count {
+  fn count(self) -> Int
+
+  law positive(a: Self) {
+    a.count() >= 0
+  }
+}
+
+impl Count for Hook {
+  fn count(self) -> Int { 0 }
+}

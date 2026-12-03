@@ -18,7 +18,8 @@ mod sig;
 mod ty;
 
 pub(crate) use env::Env;
-pub(crate) use impls::mismatched;
+pub(crate) use impls::{law_data, mismatched};
+use ty::Def;
 pub(crate) use ty::{Prim, Tri};
 
 /// The prelude interfaces' names (spec sections 6 and 13).
@@ -29,8 +30,14 @@ use agl_syntax::{Applicability, Diagnostic};
 
 /// Types one file, reporting into `out`, then settles the E0161 fixes on
 /// whole `let`/`var` bindings the scope walk left for the types to decide
-/// (decision N-15).
-pub(crate) fn check_file(env: &Env<'_>, unit: usize, res: &Resolved, out: &mut Vec<Diagnostic>) {
+/// (decision N-15). Returns the interfaces whose laws compare `Self` with
+/// `==`, for [`impls::law_data`].
+pub(crate) fn check_file(
+    env: &Env<'_>,
+    unit: usize,
+    res: &Resolved,
+    out: &mut Vec<Diagnostic>,
+) -> std::collections::HashSet<Def> {
     sig::check_file(env, unit, out);
     clash::check_file(env, unit, out);
     impls::check_file(env, unit, out);
@@ -74,4 +81,5 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, res: &Resolved, out: &mut V
     if !typed.stray.is_empty() {
         out.retain(|d| !(d.code == "E0161" && typed.stray.contains(&d.span)));
     }
+    typed.self_eq
 }

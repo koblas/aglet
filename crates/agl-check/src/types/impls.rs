@@ -58,6 +58,34 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
     }
 }
 
+/// E0250 at each `impl I for T` where `I`'s laws compare `Self` with
+/// `==` and `T` is not `Data` (DOC-SPEC 6, decision GN-10). Runs once
+/// every file is typed: the laws and the impls may be in different files.
+pub(crate) fn law_data(env: &Env<'_>, self_eq: &HashSet<Def>, extra: &mut [Vec<Diagnostic>]) {
+    for e in &env.impls {
+        let Some(iface) = e.iface.as_ref().filter(|d| self_eq.contains(*d)) else {
+            continue;
+        };
+        if matches!(e.target, Ty::Union(_)) || env.is_data(&e.target) != super::Tri::No {
+            continue;
+        }
+        let (Some(ast), Some(out)) = (env.ast(e.unit), extra.get_mut(e.unit)) else {
+            continue;
+        };
+        let span = ast
+            .nodes(e.node)
+            .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+            .last()
+            .map_or_else(|| ast.span(e.node), |c| ast.span(c));
+        let (tn, iname) = (env.show_ty(e.unit, &e.target), env.def_name(e.unit, iface));
+        out.push(Diagnostic::error(
+            "E0250",
+            span,
+            format!("`{iname}`'s laws compare `Self` with `==`, so a type implementing it must be `Data`, and `{tn}` is not: it holds a function, a `Seq`, a resource or a handle"),
+        ));
+    }
+}
+
 /// The functions of every `impl I for T` whose signature differs from
 /// `I`'s, for [`Env::mismatched`].
 pub(crate) fn mismatched(env: &Env<'_>) -> HashSet<(usize, u32)> {

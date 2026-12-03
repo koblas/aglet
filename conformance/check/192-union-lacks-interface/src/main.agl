@@ -68,10 +68,18 @@ fn merged(outcome: Result<Quote, StockError | PriceError>) -> Int {
   }
 }
 
-// A union where `T: Ord`: `cmp` takes `other: Self`.
+// A union where `T: Ord`: `cmp` takes `other: Self` (decision UN-7).
+impl Ord for StockError {
+  fn cmp(self, other: StockError) -> Ordering { Equal }
+}
+
+impl Ord for PriceError {
+  fn cmp(self, other: PriceError) -> Ordering { Equal }
+}
+
 fn biggest<T: Ord>(a: T) -> T { a }
 
-fn ordered(outcome: Result<Quote, Int | String>) -> Int {
+fn ordered(outcome: Result<Quote, StockError | PriceError>) -> Int {
   match outcome {
     Ok(_) => 0,
     Err(failure) => {
@@ -102,30 +110,6 @@ fn coded(outcome: Result<Quote, StockError | PriceError>) -> Int {
   match outcome {
     Ok(_) => 0,
     Err(failure) => failure.code_of(),
-  }
-}
-
-// A type parameter member: the fix is its bound.
-interface Walk {
-  fn walk(self) -> Int
-}
-
-impl Walk for StockError {
-  fn walk(self) -> Int { 0 }
-}
-
-fn stepped<T>(x: T, outcome: Result<Quote, StockError | T>) -> Int {
-  match outcome {
-    Ok(_) => 0,
-    Err(failure) => failure.walk(),
-  }
-}
-
-// An unresolved bound reports once, at the bound.
-fn lost<T: Nope>(x: T, outcome: Result<Quote, StockError | T>) -> Int {
-  match outcome {
-    Ok(_) => 0,
-    Err(failure) => failure.walk(),
   }
 }
 

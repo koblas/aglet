@@ -6,102 +6,102 @@
   },
   "002": {
     "section": "5. Functions",
-    "line": 405,
+    "line": 407,
     "entry": "items"
   },
   "003": {
     "section": "5. Functions",
-    "line": 439,
+    "line": 441,
     "entry": "items"
   },
   "004": {
     "section": "5. Functions",
-    "line": 463,
+    "line": 465,
     "entry": "items"
   },
   "005": {
     "section": "6. Interfaces, generics and operators",
-    "line": 486,
+    "line": 488,
     "entry": "items"
   },
   "006": {
     "section": "6. Interfaces, generics and operators",
-    "line": 511,
+    "line": 513,
     "entry": "items"
   },
   "007": {
     "section": "7. Statements and expressions",
-    "line": 612,
+    "line": 614,
     "entry": "stmts"
   },
   "008": {
     "section": "7. Statements and expressions",
-    "line": 644,
+    "line": 646,
     "entry": "items"
   },
   "009": {
     "section": "7. Statements and expressions",
-    "line": 670,
+    "line": 672,
     "entry": "items"
   },
   "010": {
     "section": "7. Statements and expressions",
-    "line": 683,
+    "line": 685,
     "entry": "stmts"
   },
   "011": {
     "section": "8. Capabilities and purity",
-    "line": 767,
+    "line": 769,
     "entry": "items"
   },
   "012": {
     "section": "9. Errors and traps",
-    "line": 836,
+    "line": 838,
     "entry": "items"
   },
   "013": {
     "section": "9. Errors and traps",
-    "line": 851,
+    "line": 853,
     "entry": "items"
   },
   "014": {
     "section": "9. Errors and traps",
-    "line": 873,
+    "line": 878,
     "entry": "items"
   },
   "015": {
     "section": "9. Errors and traps",
-    "line": 935,
+    "line": 943,
     "entry": "items"
   },
   "016": {
     "section": "10. Values, memory and resources",
-    "line": 987,
+    "line": 995,
     "entry": "items"
   },
   "017": {
     "section": "10. Values, memory and resources",
-    "line": 1019,
+    "line": 1027,
     "entry": "items"
   },
   "018": {
     "section": "12. Contracts, refinements and tests",
-    "line": 1121,
+    "line": 1129,
     "entry": "items"
   },
   "019": {
     "section": "12. Contracts, refinements and tests",
-    "line": 1122,
+    "line": 1130,
     "entry": "items"
   },
   "020": {
     "section": "12. Contracts, refinements and tests",
-    "line": 1123,
+    "line": 1131,
     "entry": "items"
   },
   "021": {
     "section": "12. Contracts, refinements and tests",
-    "line": 1124,
+    "line": 1132,
     "entry": "items"
   }
 }

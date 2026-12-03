@@ -174,3 +174,11 @@ arity, conditional impls.
   `Found::Unmet` is not needed. The message names "the `impl` behind `show`".
 - An annotation and a constructor that both name a failing argument are two sites, each
   reported; `check/176` keeps them in separate functions.
+
+## Rulings (rev 252)
+
+The user ruled GN-1, GN-3 and GN-10 (decisions.md). Built here: GN-10. Laws are typed with
+`Self` as the interface's own parameter; `==` or `!=` on `Self` in a law marks the interface, and
+once every file is typed, each `impl` of it for a non-`Data` type is E0250 at the target
+(`check/196-law-needs-data`). GN-1 (`T: Into<String>`) is a grammar change touching the parser,
+the formatter and every bound lookup: deferred to its own slice (open item GN-1).
