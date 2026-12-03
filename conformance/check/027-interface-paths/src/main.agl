@@ -1,0 +1,189 @@
+module app
+
+import app.ranks
+
+interface Rank {
+  fn cmp(self, other: Self) -> Ordering
+}
+
+type Version = { major: Int }
+
+impl Ord for Version {
+  fn cmp(self, other: Version) -> Ordering { Equal }
+}
+
+impl Rank for Version {
+  fn cmp(self, other: Version) -> Ordering { Less }
+}
+
+// E0220 forces the interface path, so both spellings are typed.
+fn forced(a: Version; b: Version) -> Ordering {
+  let o: Ordering = Ord.cmp(a, b)
+  let r: Ordering = Rank.cmp(a, b)
+  match o {
+    Equal => r,
+    other => other,
+  }
+}
+
+fn imported(t: ranks.Tier; u: ranks.Tier) -> Ordering {
+  ranks.Level.cmp(t, u)
+}
+
+// The impl fixes the interface's argument: `Conv.conv(b)` is an `Int`.
+interface Conv<T> {
+  fn conv(self) -> T
+}
+
+interface Turn {
+  fn conv(self) -> Int
+}
+
+type Box = { size: Int }
+
+impl Conv<Int> for Box {
+  fn conv(self) -> Int {
+    self.size
+  }
+}
+
+impl Turn for Box {
+  fn conv(self) -> Int { 0 }
+}
+
+fn converted(b: Box) -> Int {
+  let n = Conv.conv(b)
+  n + Turn.conv(b)
+}
+
+interface Bump {
+  fn bump(mut self)
+}
+
+interface Grow {
+  fn bump(mut self)
+}
+
+type Counter = { n: Int }
+
+impl Bump for Counter {
+  fn bump(mut self) {
+    self.n = self.n + 1
+  }
+}
+
+impl Grow for Counter {
+  fn bump(mut self) {
+    self.n = self.n + 2
+  }
+}
+
+fn bumped() -> Int {
+  var c = Counter(0)
+  Bump.bump(c)
+  Grow.bump(c)
+  c.n
+}
+
+// Prelude interfaces on prelude types: their impls are not modelled.
+fn prelude_paths() -> String {
+  let o = Ord.cmp(1, 2)
+  match o {
+    Less => Show.show(3),
+    _ => Show.show("x"),
+  }
+}
+
+// Open member sets: a refinement, `Int`, a tuple.
+interface Walk {
+  fn walk(self) -> Int
+}
+
+impl Walk for Int {
+  fn walk(self) -> Int { self }
+}
+
+impl Walk for (Int, Int) {
+  fn walk(self) -> Int { 0 }
+}
+
+type Pct = Int in 0..=100
+
+fn open_receivers(p: Pct) -> Int {
+  let shown = Show.show(p)
+  Walk.walk(p) + Walk.walk(5) + Walk.walk((1, 2)) + shown.len()
+}
+
+// An interface argument nothing decides stays open.
+fn undecided_argument<U>(x: U) -> Int {
+  let y = Conv.conv(x)
+  match y {
+    _ => 0,
+  }
+}
+
+// A type parameter is slice 009's.
+fn generic<T: Rank>(x: T; y: T) -> Ordering {
+  Rank.cmp(x, y)
+}
+
+// A blanket impl counts as an implementation.
+interface Describe {
+  fn describe(self) -> String
+}
+
+impl<T> Describe for T {
+  fn describe(self) -> String { "a value" }
+}
+
+interface Tell {
+  fn describe(self) -> String
+}
+
+impl Tell for Box {
+  fn describe(self) -> String { "a box" }
+}
+
+fn described(b: Box) -> String {
+  Describe.describe(b)
+}
+
+// MB-9 is open: an associated function two interfaces supply is left alone.
+interface Named {
+  fn named(name: String) -> Self
+}
+
+interface Titled {
+  fn named(name: String) -> Self
+}
+
+type Score = { points: Int }
+
+impl Named for Score {
+  fn named(name: String) -> Score {
+    Score(0)
+  }
+}
+
+impl Titled for Score {
+  fn named(name: String) -> Score {
+    Score(1)
+  }
+}
+
+pub fn chosen(v: Version, b: Box, p: Pct) -> Int {
+  let s: Score = Named.named("x")
+  let o = forced(v, b: v)
+  let t = ranks.Tier(1)
+  let i = imported(t, u: t)
+  let g = generic(v, y: v)
+  match (o, i, g) {
+    _ => s.points +
+      open_receivers(p) +
+      undecided_argument(b) +
+      converted(b) +
+      bumped() +
+      prelude_paths().len() +
+      described(b).len(),
+  }
+}

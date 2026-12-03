@@ -6,7 +6,7 @@ as in `Money.percent(m, 25)`, is error E0199, and its safe fix writes `m.percent
 "takes no marker at the call"), 6 (an interface is not a type; one impl per interface and type,
 "whatever the arguments"; E0231 coherence; E0240; type arguments inferred from the arguments and
 the expected type, else E0210). **Picks up:** MB-8 (ruled), design 013 review r1 findings 1–7.
-**Leaves:** MB-9 (unruled). **Status:** draft
+**Leaves:** MB-9 (unruled). **Status:** built
 
 ## Scope
 
@@ -45,47 +45,55 @@ path is therefore typed in two steps:
 interface signature and no argument checking: the callee stays untyped, as today, so a receiver
 of the wrong type adds no E0200. Its resolution only decides the fix.
 
-**Resolution of `I.m(a, …)`** (`R` the type of `Self`; "lookup" is `Env::member(R, m, call)`,
-which already falls back to a refinement's base, so `impl Walk for Int` serves `p: Pct`, r1 #7):
+**Resolution of `I.m(a, …)`** (`R` the type of `Self`; "lookup" is `Env::member(R, m, call)`).
+A refinement counts as its base throughout (MB-2: its member set is open; DOC-SPEC 4 subtyping).
+"Closed" is MB-2's closed member set: a package record, sum or newtype.
 
 | `R` / lookup | Result |
 | --- | --- |
 | `Unknown`, a type parameter | Silent; result from the interface signature |
-| Undecided (a variable that is not a literal's) | E0210 "cannot infer which type's `m` this calls: write it through the type, as `T.m(…)`" (associated function), or through the receiver. A literal variable defaults first |
-| Index incomplete: `R` not a package type and `I` a prelude interface; or `R` not a package type and `m` is a prelude interface method name (an unmodelled prelude impl could make `a.m` ambiguous) | Silent; result from the interface signature |
-| `R` has no impl of `I` (blanket impls count until slice 009) | E0240 "`R` does not implement `I`", no fix; `Unknown` |
-| Lookup `Ambiguous` and includes `I` | Accepted (E0220 forces it). Typed from the impl |
-| Lookup `Iface` from `I` | E0199 "`m` is a method of `R`: call it on its receiver, `a.m(…)`" with the safe fix; `Unknown` |
-| Lookup `Own`: an inherent `m` shadows `I`'s (MB-7) | E0199, no fix: `a.m(…)` calls a different function (IP-3, for the user); `Unknown` |
+| Undecided (a variable that is not a literal's; a literal's takes its default first) | E0210 "cannot infer which type's `m` this calls: write it through the type, as `T.m(…)`" (associated function) or "…call it on its receiver" (method); `Unknown` |
+| No impl of `I` for `R` (blanket impls count until slice 009), where the index is complete (below) | E0240 "`R` does not implement `I`", no fix; `Unknown` |
+| `R` not closed (a prelude, std or foreign type, a refinement; a tuple or `()`, whose prelude impls are not modelled), whatever else holds | Silent; result from the interface signature. Its own and prelude members are not modelled, so whether `a.m(…)` reaches the same function cannot be told (IP-4) |
+| `R` closed, lookup `Ambiguous` and includes `I` | Accepted (E0220 forces it). Typed from the impl |
+| `R` closed, lookup `Iface` from `I` | E0199 "`m` is a method of `R`: call it on its receiver, `a.m(…)`" with the safe fix; `Unknown` |
+| `R` closed, lookup `Own`: an inherent `m` shadows `I`'s (MB-7) | E0199 "`m` of `I` cannot be called on `R` here: `R`'s own `m` takes its place (MB-7)", no fix, no suggestion (IP-3, for the user); `Unknown` |
+
+On the silent rows an interface parameter that nothing decided becomes `Unknown`, so no
+`let` E0210 follows (`let y = Conv.conv(x)` with `x: T`).
 
 An associated function (no receiver) follows the same table with `R.m(…)` in place of
-`a.m(…)`; but where `R.m` is itself ambiguous (MB-9) the path is left as today, `Unknown` and
-silent, and pinned as open.
+`a.m(…)` (IP-6); but where `R.m` is itself ambiguous (MB-9) the path is left as today,
+`Unknown` and silent, and recorded as open, not accepted.
 
 **E0240's index is complete** when `I` is a package interface (any impl must sit in `I`'s module
-or `R`'s, E0231) or `R` is a package type (a prelude interface's impl must sit in `R`'s module).
-`Walk.walk("s")` is E0240 (r1 #4).
+or `R`'s, E0231) or `R` is a closed package type (a prelude interface's impl must sit in `R`'s
+module). A refinement is judged by its base: `Show.show(p)` with `p: Pct` is silent, and
+`Walk.walk(p)` is E0240 only when `Walk` has no impl for `Pct` or `Int`. `Walk.walk("s")` is
+E0240 (r1 #4).
 
 **The MB-8 fix** (safe). Built at resolution, one per call site: `member_error`'s once-per-file
-key would drop the second site's fix, so a fix-bearing E0199 bypasses it.
+key would drop the second site's fix, so a fix-bearing E0199 bypasses it (MB-15 amended).
 - `X.m(a, rest…)` → `a'.m(rest…)`: two edits, the callee path to `a'.m`, and the receiver
   argument through to the next argument (or to `)`) deleted. `a'` is the argument's expression
-  without its mode marker, in parentheses unless it is postfix-safe (a name, a field, a call, an
-  index, a parenthesised expression, a string, list or tuple literal); a number literal is
-  wrapped (`(5).m`).
+  without its mode marker, in parentheses only for a binary or prefix expression: that is what
+  `agl fmt` keeps, since a postfix applies to a whole `if`, `match` or closure, and `5.walk()`
+  lexes as `5`, `.`, `walk`.
 - `I.f(args)` → `R.f(args)`: the path is rewritten to `R` as this file writes it, when `R` is a
   package type of this module or of a module this file imports; else no fix.
 - Withheld when the first argument is labeled or missing, or (type path) its type does not fit
-  `T`; or when the lookup on the rewritten form would not reach the same item.
+  `T`; or when the lookup on the rewritten form would not reach the same item; or when the
+  method is deprecated, since the rewritten call would be E0170 (MD-4 stands).
 
 **`I.m` not called** (r1 #5): E0199 "`m` is a method of interface `I`, and a method is not a
 value: call it on a value, or wrap the call in `fn(…) { … }`"; an associated function: "…needs
 the type that implements `I`: write `T.m`". `Unknown`.
 
-**Receiver modes** (r1 #6, IP-2). The receiver takes no marker, through a path as on a value. A
-marker on argument 0 is E0200 "the receiver takes no marker at the call". A `mut self` method
+**Receiver modes** (r1 #6, IP-2). The receiver takes no marker, through a path as on a value. On an
+accepted path a marker on argument 0 is E0200 "the receiver takes no marker at the call",
+except where the marked place cannot change: then E0400 alone (T-22). A `mut self` method
 reached through an accepted path runs `mut_receiver` on argument 0's expression (E0400 on a
-`let`, as for `a.m()`).
+`let`, as for `a.m()`). The E0199 rows add no marker E0200: their fix drops the marker.
 
 **E0220 through a type.** `type_member`'s ambiguous case says "rename one" only for an
 associated function; a method gets "`cmp` is a method of both `Ord` and `Rank`: call it as
@@ -102,8 +110,8 @@ associated function; a method gets "`cmp` is a method of both `Ord` and `Rank`: 
 | E0400 | `mut self` through an accepted path on a receiver that cannot change | As for `a.m()` |
 
 A private interface from another module keeps the scope walk's E0197 and gets nothing more.
-`Box.size(b)` on a deprecated method is E0199 with the fix; the rewritten `b.size()` is then
-E0170 (MD-4's reason changes, the outcome does not).
+`Box.size(b)` on a deprecated method stays E0199 with no fix (MD-4): a safe fix must not bring
+a new diagnostic, and `b.size()` would be E0170.
 
 ## Spec gaps
 
@@ -111,19 +119,31 @@ E0170 (MD-4's reason changes, the outcome does not).
 | --- | --- | --- |
 | IP-1 | `Self` of an associated function reached as `I.f(…)` | Inferred from the arguments and the expected type (DOC-SPEC 6's type-argument rule; r1 #1); E0210 only when nothing decides it |
 | IP-2 | Marker on the receiver through a path (`Bump.bump(mut c)`) | None: DOC-SPEC 5 says the receiver takes no marker. A marker is E0200; E0400 on a frozen receiver |
-| IP-3 | **For the user.** `Ord.cmp(a, b)` where `a`'s type has an inherent `cmp` (MB-7: inherent wins) | MB-8's literal rule: E0199, since E0220 does not force it. No fix exists, because `a.cmp(b)` calls the inherent method, so outside generic code the interface's method has no spelling. Alternative: accept, since it is not a second spelling of anything |
-| IP-4 | Which `I.m(a)` can be judged against an incomplete impl index | Only where every interface that could supply `m` for `R` is in the package's index (above); silent otherwise. `x.show()` on `Int` with a package `Pretty.show` implemented for `Int` is not reported as E0220 today (STD-1) |
+| IP-3 | **For the user.** `Ord.cmp(a, b)` where `a`'s type has an inherent `cmp` (MB-7: inherent wins) | MB-8's literal rule: E0199, since E0220 does not force it. No fix exists, because `a.cmp(b)` calls the inherent method, so outside generic code the interface's method has no spelling. Alternatives: accept, since it is not a second spelling of anything; or re-read MB-7 so that inherent plus interface is DOC-SPEC 5's "two candidates", E0220, which makes `Ord.cmp(a, b)` forced and removes IP-3. Put to the user with MB-7 |
+| IP-4 | Which `I.m(a)` can be judged when `R`'s members are not all known | E0240 only where the impl index is complete; the second-spelling rows only for a closed `R` (MB-2), a refinement judged by its base. Otherwise silent. `x.show()` on `Int` with a package `Pretty.show` for `Int` is not E0220 today (STD-1) |
 | IP-5 | E0240 on a type with a blanket impl (`impl<T: Show> Walk for T`) | Counts as implementing; the bound is slice 009's |
+| IP-6 | **For the user to confirm.** `I.f(…)` for an associated function, `Self` decided (`let b: Box = Walk.named(2)`) | MB-8 by analogy (INV-8): `Box.named(2)` is the one spelling, so E0199 with the safe fix to it. DOC-SPEC 5's sentence names methods "called on its receiver" only |
 
 ## Conformance plan
 
 | Case | Accepts / rejects | Pins |
 | --- | --- | --- |
-| `check/026-interface-paths` | Accepts | `Rank.cmp(a, b)` and `Ord.cmp(a, b)` forced by E0220, typed `Ordering`; `m.Rank.cmp(a, b)` through an import; a generic interface whose argument the impl fixes (`Conv.conv(b)` typed `Int` under E0220); a forced `mut self` path on a `var`; `Show.show(3)` and `Ord.cmp(1, 2)` silent (IP-4); a type parameter receiver silent; a blanket impl (IP-5); `let s: Score = Named.named("x")` left open (MB-9) |
+| `check/027-interface-paths` | Accepts | `Rank.cmp(a, b)` and `Ord.cmp(a, b)` forced by E0220, typed `Ordering`; `m.Rank.cmp(a, b)` through an import; a generic interface whose argument the impl fixes (`Conv.conv(b)` typed `Int` under E0220); a forced `mut self` path on a `var`; `Show.show(3)` and `Ord.cmp(1, 2)` silent (IP-4); a type parameter receiver silent; a blanket impl (IP-5); `let y = Conv.conv(x)` with `x: T` (no E0210); `Show.show(p)` and `Walk.walk(p)` on a refinement over `Int` with `impl Walk for Int`; `Walk.walk(5)`, a tuple receiver. MB-9's `let s: Score = Named.named("x")` is silent and recorded as open, not accepted |
 | `check/164-ambiguous-method` (edited) | Rejects | `Version.cmp(a, b)` points to `Ord.cmp(…)`; `Ord.cmp(a, b)` now typed |
 | `check/163-unknown-type-member` (rebless) | Rejects | `Sized.len(s)` gains its fix `s.len()` |
-| `check/169-deprecated-method-call` (rebless) | Rejects | `Box.size(b)` gains its fix |
-| `check/174-interface-path-second-spelling` | Rejects | E0199 with fix: `Walk.walk(b)`, `Money.percent(m, 25)`, `m.Money.percent(m, 25)`, two sites in one file, a receiver in parentheses (`if`, a binary, a number), a marker dropped, a refinement receiver of `impl Walk for Int` (r1 #7), `let b: Box = Walk.named(2)` → `Box.named(2)`; no fix: `Money.percent(5, 25)` (no E0200), a labeled first argument, an inherent shadow (IP-3) |
+| `check/169-deprecated-method-call` (unchanged) | Rejects | `Box.size(b)` keeps no fix (MD-4) |
+| `check/174-interface-path-second-spelling` | Rejects | E0199 with fix: `Walk.walk(b)`, `Box.walk(b)` (a type path to an interface method), `Ord.cmp(v, w)` with one `Ord` impl, `Money.percent(m, 25)`, `m.Coin.half(c)`, two sites in one file, a receiver bare (`if`) and in parentheses (`b + b`), a marker dropped, `let b: Box = Walk.named(2)` → `Box.named(2)` (IP-6); no fix: `Money.percent(5, 25)` (no E0200), a labeled first argument, an inherent shadow (IP-3) |
 | `check/175-interface-unknown-member` | Rejects | E0199: `Walk.nope(b)`, `Ord.nope(a)`, a law, `let f = Walk.walk`, `Walk.named` as a value |
-| `check/176-bound-not-met` | Rejects | E0240: `Rank.cmp(c, d)` for a package type with no impl, `Walk.walk("s")` (r1 #4), `Show.show(c)` for a package type |
-| `check/177-interface-path-infer` | Rejects | E0210 `let x = Named.named("x")`; E0200 for `let s: String = Conv.conv(b)` against the impl's `Int` (r1 #3), a marker on the receiver (IP-2); E0400 for a forced `mut self` path on a `let` |
+| `check/176-bound-not-met` | Rejects | E0240: `Rank.cmp(c, d)` for a package type with no impl, `Walk.walk("s")` (r1 #4), `Show.show(c)` for a package type, `Walk.walk(p)` on a refinement with no impl for it or its base. Only E0197 for a private interface from another module (`m.Hidden.go(b)`) |
+| `check/177-interface-path-infer` | Rejects | E0210 `let x = Named.named("x")` and a method path whose receiver is undecided; E0200 for `let s: String = Conv.conv(b)` against the impl's `Int` (r1 #3), a marker on the receiver (IP-2); E0400 alone for a forced `mut self` path on a `let`, marked or not (T-22) |
+
+## Review
+
+- spec-reviewer (design, 12fc9ba): fix-then-ship. MAJORs fixed: the second-spelling rows only
+  for a closed `R`, never for an open member set (`Sized.len(s)` on `String`); a refinement
+  judged by its base for E0240; IP-6 named for associated functions; rejecting pins for a type
+  path to an interface method, a prelude interface's second spelling, a private interface, the
+  refinement rows, a method path's E0210. MINORs fixed: IP-3 put with MB-7's re-reading; the
+  shadow message suggests nothing; E0400 alone on a frozen marked receiver (T-22); free
+  interface parameters `Unknown` on silent rows; MB-15 amended; `5.walk()` unwrapped; MB-9's
+  pin recorded as open; case 027 renumbered.

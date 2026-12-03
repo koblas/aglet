@@ -65,6 +65,10 @@ fn compare(a: Version; b: Version) -> Ordering {
   let first = a.cmp(b)
   let second = b.cmp(a)
   let chosen = Ord.cmp(a, b)
+  let through_type = Version.cmp(a, b)
+  match through_type {
+    _ => (),
+  }
   match first {
     Equal => second,
     Greater => chosen,

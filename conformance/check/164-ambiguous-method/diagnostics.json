@@ -78,5 +78,25 @@
         "line": 66
       }
     }
+  },
+  {
+    "code": "E0220",
+    "docs": "agl explain E0220",
+    "fixes": [],
+    "message": "`cmp` is a method of both `Ord` and `Rank`: call it as `Ord.cmp(…)` to choose",
+    "related": [],
+    "rule": "ambiguous-method",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 68
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 68
+      }
+    }
   }
 ]

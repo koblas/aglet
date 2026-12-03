@@ -182,7 +182,42 @@
   {
     "code": "E0199",
     "docs": "agl explain E0199",
-    "fixes": [],
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "s.len",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 45
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 45
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 26,
+                "line": 45
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 25,
+                "line": 45
+              }
+            }
+          }
+        ],
+        "title": "call `len` on its receiver"
+      }
+    ],
     "message": "`len` is a method of `Sized`: call it on a value, `x.len(…)`",
     "related": [],
     "rule": "unknown-name",

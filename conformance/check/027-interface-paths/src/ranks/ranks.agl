@@ -1,0 +1,15 @@
+module app.ranks
+
+pub interface Level {
+  fn cmp(self, other: Self) -> Ordering
+}
+
+pub type Tier = { rank: Int }
+
+impl Level for Tier {
+  fn cmp(self, other: Tier) -> Ordering { Less }
+}
+
+impl Ord for Tier {
+  fn cmp(self, other: Tier) -> Ordering { Equal }
+}

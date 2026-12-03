@@ -1860,10 +1860,26 @@ impl Walk<'_, '_> {
         let Some(base) = self.ast.nodes(callee).next() else {
             return;
         };
-        if let Some(root) = self.place_root(base)
-            && let Some(f) = self.frozen(root)
-        {
-            self.res.frozen.insert(root, f);
+        // Through a path, `I.m(r, …)`, the receiver is argument 0 (design
+        // 015). The type pass decides whether the base is a path, and asks
+        // only about the receiver it settles on.
+        let path = self
+            .ast
+            .tokens(base)
+            .last()
+            .is_some_and(|t| self.ast.token(t).map(|k| k.kind) == Some(TokenKind::Upper));
+        let first = self
+            .ast
+            .node_of(call, SyntaxKind::ArgList)
+            .and_then(|l| self.ast.nodes(l).next())
+            .and_then(|a| self.ast.nodes(a).next())
+            .filter(|_| path);
+        for r in std::iter::once(base).chain(first) {
+            if let Some(root) = self.place_root(r)
+                && let Some(f) = self.frozen(root)
+            {
+                self.res.frozen.insert(root, f);
+            }
         }
     }
 

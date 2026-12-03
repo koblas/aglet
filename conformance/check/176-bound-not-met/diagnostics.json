@@ -1,0 +1,102 @@
+[
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Crate` does not implement `Rank`, so `Rank.cmp` cannot take it",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`String` does not implement `Walk`, so `Walk.walk` cannot take it",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Crate` does not implement `Show`, so `Show.show` cannot take it",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Pct` does not implement `Walk`, so `Walk.walk` cannot take it",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`hidden.Hidden` is private to module `app.hidden`; mark the interface `pub` there to use it here",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 30
+      }
+    }
+  }
+]

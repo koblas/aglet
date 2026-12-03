@@ -1,0 +1,32 @@
+module app
+
+interface Walk {
+  fn walk(self) -> Int
+
+  fn named(n: Int) -> Self
+
+  law steady(a: Self) {
+    a.walk() == a.walk()
+  }
+}
+
+type Box = { size: Int }
+
+impl Walk for Box {
+  fn walk(self) -> Int {
+    self.size
+  }
+
+  fn named(n: Int) -> Box {
+    Box(n)
+  }
+}
+
+fn unknown(b: Box) -> Int {
+  let x = Walk.nope(b)
+  let y = Ord.nope(b)
+  let z = Walk.steady(b)
+  let f = Walk.walk
+  let g = Walk.named
+  x + y + z + f + g
+}

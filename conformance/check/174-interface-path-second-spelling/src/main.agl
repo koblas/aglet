@@ -1,0 +1,92 @@
+module app
+
+import app.money
+
+interface Walk {
+  fn walk(self) -> Int
+
+  fn named(n: Int) -> Self
+}
+
+type Box = { size: Int }
+
+impl Walk for Box {
+  fn walk(self) -> Int {
+    self.size
+  }
+
+  fn named(n: Int) -> Box {
+    Box(n)
+  }
+}
+
+impl Walk for Int {
+  fn walk(self) -> Int { self }
+
+  fn named(n: Int) -> Int { n }
+}
+
+impl Add for Box {
+  fn add(self, other: Box) -> Box {
+    Box(self.size + other.size)
+  }
+}
+
+interface Tick {
+  fn tick(mut self)
+}
+
+impl Tick for Box {
+  fn tick(mut self) {
+    self.size = self.size + 1
+  }
+}
+
+type Money = { cents: Int }
+
+impl Money {
+  fn percent(self, pct: Int) -> Money {
+    Money(self.cents * pct / 100)
+  }
+
+  fn cmp(self, other: Money) -> Ordering { Equal }
+}
+
+impl Ord for Money {
+  fn cmp(self, other: Money) -> Ordering { Less }
+}
+
+fn through_interface(b: Box; flag: Bool) -> Int {
+  let first = Walk.walk(b)
+  let second = Walk.walk(b)
+  let chosen = Walk.walk(if flag { b } else { b })
+  let summed = Walk.walk(b + b)
+  let made: Box = Walk.named(2)
+  var c = b
+  Tick.tick(mut c)
+  first + second + chosen + summed + made.size + c.size
+}
+
+type Version = { major: Int }
+
+impl Ord for Version {
+  fn cmp(self, other: Version) -> Ordering { Equal }
+}
+
+fn prelude_interface(v: Version; w: Version) -> Ordering {
+  Ord.cmp(v, w)
+}
+
+fn through_type(b: Box, m: Money, coin: money.Coin) -> Int {
+  let walked = Box.walk(b)
+  let pm = Money.percent(m, 25)
+  let half = money.Coin.half(coin)
+  let wrong = Money.percent(5, 25)
+  let labeled = Money.percent(pct: 3)
+  walked + pm.cents + half.cents + wrong.cents + labeled.cents
+}
+
+// An inherent `cmp` shadows `Ord`'s: `m.cmp(n)` calls another function.
+fn shadowed(m: Money; n: Money) -> Ordering {
+  Ord.cmp(m, n)
+}

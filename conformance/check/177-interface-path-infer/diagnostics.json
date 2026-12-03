@@ -1,0 +1,152 @@
+[
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer which type's `named` this calls: write it through the type, as `T.named(…)`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer which type's `walk` this calls: the receiver's type is undecided",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found `Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "the receiver takes no marker at the call",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 75
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 75
+      }
+    }
+  },
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`fixed` cannot be changed by `bump`, which takes `mut self`: `fixed` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`fixed` is bound here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 76
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 76
+          }
+        }
+      }
+    ],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 77
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 77
+      }
+    }
+  },
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`marked` cannot be passed as `mut`: `marked` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`marked` is bound here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 78
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 78
+          }
+        }
+      }
+    ],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 79
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 79
+      }
+    }
+  }
+]

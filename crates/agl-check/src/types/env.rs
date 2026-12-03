@@ -180,6 +180,52 @@ impl<'a> Env<'a> {
         )
     }
 
+    /// What interface `iface` declares as `member` (design 015): a
+    /// function's signature with the interface's parameters and `Self`
+    /// free, `Self` last of its `tparams`; or a law.
+    pub(crate) fn iface_member(&self, iface: &Def, member: &str) -> IfaceMember {
+        match iface {
+            Def::Prelude(name) => {
+                prelude_iface_sig(name, member).map_or(IfaceMember::Nothing, IfaceMember::Fn)
+            }
+            Def::Pkg { module, name } => self.pkg_iface_member(*module, name, member),
+            Def::Std(..) => IfaceMember::Nothing,
+        }
+    }
+
+    fn pkg_iface_member(&self, module: usize, name: &str, member: &str) -> IfaceMember {
+        let Some(it) = self.table(module).and_then(|tb| tb.types.get(name)) else {
+            return IfaceMember::Nothing;
+        };
+        let Some(ast) = self.ast(it.unit) else {
+            return IfaceMember::Nothing;
+        };
+        let named = |f: u32| ast.lower(f).is_some_and(|t| ast.text(t) == member);
+        let mut decls = ast.nodes(it.node);
+        let Some(f) = decls.find(|&f| {
+            matches!(ast.kind(f), Some(SyntaxKind::FnSig | SyntaxKind::LawDecl)) && named(f)
+        }) else {
+            return IfaceMember::Nothing;
+        };
+        if ast.kind(f) == Some(SyntaxKind::LawDecl) {
+            return IfaceMember::Law;
+        }
+        let self_id = ParamId {
+            unit: it.unit,
+            owner: it.node,
+            index: usize::MAX,
+            name: Rc::from("Self"),
+        };
+        let sc = Scope {
+            unit: it.unit,
+            tparams: vec![(it.node, Self::tparam_names(&ast, it.node))],
+            self_ty: Some(Ty::Param(self_id.clone())),
+        };
+        let mut sig = self.sig(it.unit, f, Some(&sc));
+        sig.tparams.push(self_id);
+        IfaceMember::Fn(sig)
+    }
+
     pub(crate) fn ast(&self, unit: usize) -> Option<Ast<'a>> {
         self.units.get(unit).and_then(Unit::ast)
     }
@@ -744,6 +790,30 @@ impl<'a> Env<'a> {
         }
     }
 
+    /// The `impl iface for t` that applies to `t`, or to its base when `t`
+    /// is a refinement; a blanket impl applies to every type (decision
+    /// IP-5).
+    pub(crate) fn impl_for(&self, t: &Ty, iface: &Def) -> Option<&ImplEntry<'a>> {
+        let here = |t: &Ty| {
+            let key = match t {
+                Ty::Named(d, _) => Some(ImplKey::Named(d.clone())),
+                Ty::Prim(p) => Some(ImplKey::Prim(*p)),
+                Ty::Tuple(ts) => Some(ImplKey::Tuple(ts.len())),
+                Ty::Unit => Some(ImplKey::Unit),
+                _ => None,
+            };
+            self.impls.iter().find(|e| {
+                e.iface.as_ref() == Some(iface)
+                    && (e.key == ImplKey::Blanket
+                        || (key.as_ref() == Some(&e.key) && target_fits(&e.target, e.node, t, 0)))
+            })
+        };
+        here(t).or_else(|| match self.refinement_base(t) {
+            Some(b) if b != *t => here(&b),
+            _ => None,
+        })
+    }
+
     fn field(&self, t: &Ty, name: &str) -> Option<Ty> {
         self.fields(t)?
             .into_iter()
@@ -851,6 +921,40 @@ pub(crate) enum Found {
     /// Methods of two or more interfaces (E0220).
     Ambiguous(Vec<Option<Def>>),
     Nothing,
+}
+
+/// What an interface declares under a name.
+pub(crate) enum IfaceMember {
+    /// A method or associated function.
+    Fn(Sig),
+    Law,
+    Nothing,
+}
+
+/// The signature of prelude interface `iface`'s `member` (spec section 6),
+/// `Self` free and last of its `tparams`.
+fn prelude_iface_sig(iface: &str, member: &str) -> Option<Sig> {
+    let self_id = prelude_param(0, "Self");
+    let s = || Ty::Param(self_id.clone());
+    let other = |ty: Ty| Param {
+        node: 0,
+        name: "other".to_string(),
+        labeled: false,
+        mode: Mode::Read,
+        ty,
+    };
+    let (params, result) = match (iface, member) {
+        ("Ord", "cmp") => (vec![other(s())], Ty::prelude("Ordering", Vec::new())),
+        ("Show", "show") => (Vec::new(), Ty::Prim(Prim::String)),
+        ("Add", "add") | ("Sub", "sub") | ("Mul", "mul") => (vec![other(s())], s()),
+        _ => return None,
+    };
+    Some(Sig {
+        params,
+        result,
+        tparams: vec![self_id.clone()],
+        receiver: Some((Mode::Read, s())),
+    })
 }
 
 /// A constructor: the type it builds (with its own parameters free), those

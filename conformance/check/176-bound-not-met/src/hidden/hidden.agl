@@ -1,0 +1,17 @@
+module app.hidden
+
+interface Hidden {
+  fn go(self) -> Int
+}
+
+pub type Thing = { size: Int }
+
+impl Hidden for Thing {
+  fn go(self) -> Int {
+    self.size
+  }
+}
+
+pub fn use_it(t: Thing) -> Int {
+  t.go()
+}

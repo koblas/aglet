@@ -135,6 +135,9 @@ pub(crate) struct Walk<'e, 'a> {
     statements: HashSet<u32>,
     /// `BinExpr`s that got E0038 or E0042.
     str_ops: HashSet<u32>,
+    /// Interface and type paths called as functions, by `CallExpr`,
+    /// resolved once their arguments are typed (design 015).
+    path_calls: HashMap<u32, member::PathCall>,
 }
 
 /// Types one file. Returns the settled type of each `let`/`var` value, and
@@ -179,6 +182,7 @@ pub(crate) fn check_file(
         of_calls: res.of_fixes.iter().map(|&(_, c)| c).collect(),
         statements: HashSet::new(),
         str_ops: HashSet::new(),
+        path_calls: HashMap::new(),
     };
     for ev in ast.tree().preorder() {
         match ev {
@@ -988,6 +992,10 @@ impl Walk<'_, '_> {
                 });
                 if literal_false { Ty::Never } else { Ty::Unit }
             }
+            SyntaxKind::ArgList => {
+                self.path_args(&f.kids);
+                Ty::Unit
+            }
             SyntaxKind::Clause => {
                 if self.ast.has_keyword(n, Keyword::Ensures) {
                     self.ensures = self.ensures.saturating_sub(1);
@@ -1403,6 +1411,13 @@ impl Walk<'_, '_> {
             };
         }
         let span = self.ast.token_span(mt);
+        if let Some(iface) = self.iface_path(base) {
+            return match iface {
+                Some(d) => self.iface_member_value(n, &d, &member, span),
+                // A private interface: the scope walk's E0197.
+                None => Ty::Unknown,
+            };
+        }
         if let Some((m, ty)) = self.type_path(base) {
             if upper {
                 return self.type_upper_member(m, &ty, &member, span);
@@ -1507,8 +1522,9 @@ impl Walk<'_, '_> {
                 let mode = arg_mode(&self.ast, a);
                 let span = self.ast.span(a);
                 // A `mut` marker on a place that cannot be `mut` is E0400
-                // already: one diagnostic for one marker.
-                if mode != p.mode && !self.res.bad_mut_args.contains(&a) {
+                // already: one diagnostic for one marker. A path's receiver
+                // is judged once the path resolves (design 015).
+                if mode != p.mode && !self.res.bad_mut_args.contains(&a) && p.name != "self" {
                     let message = match p.mode {
                         Mode::Read => format!(
                             "this argument is marked `{}`, but the parameter takes it by read",
@@ -1582,6 +1598,9 @@ impl Walk<'_, '_> {
     }
 
     fn call_type(&mut self, f: &Frame) -> Ty {
+        if let Some(pc) = self.path_calls.remove(&f.node) {
+            return self.resolve_path(f.node, pc);
+        }
         match &f.callee {
             Some(c) => c.result.clone(),
             None => Ty::Unknown,
