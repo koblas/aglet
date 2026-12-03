@@ -14,10 +14,11 @@ in 009a). **Status:** draft
 | In (009b) | Out |
 | --- | --- |
 | Bounds of a type parameter, `Self` of an interface included | Bounds on prelude and std types' parameters (`Map`'s keys, `json.encode`'s `T: Data`): STD-1 |
-| `x.m(…)` on `x: T` through `T`'s bounds and blanket impls; E0199 for a member none declares; E0220 for two; E0400 for a `mut self` one on a frozen receiver | `T.m(…)`, an associated function through a type parameter (stays open: no such call in the corpus; follow-up) |
+| `x.m(…)` on `x: T`, and `T.f(…)` for an associated function, through `T`'s bounds and blanket impls; E0199 for a member none declares; E0220 for two; E0400 for a `mut self` one on a frozen receiver; `T.m(x)` for a method is E0199's second spelling, as for a package type (MB-8) | |
 | `<` `<=` `>` `>=` through `Ord`, `+` `-` `*` through `Add` `Sub` `Mul`, on package types and type parameters: E0200 when not implemented (T-15, T-23) | Laws (step 3) |
 | `==` `!=` on a type that is not `Data`: E0250 | E0610 (`Locked` contents, step 6) |
-| E0240 at a use: a type argument inferred at a generic call or constructor, one written in a type, an impl that applies only under a bound (MB-5) | A union as a type argument (009c) |
+| E0240 at a use: a type argument inferred at a generic call or constructor, one written in a type, an impl that applies only under a bound (MB-5) | A union as a type argument, and `main`'s `E: Show` (EX-4), which needs a union's `Show` (009c) |
+| The number of type arguments a written type gives: E0200 (GN-7), the `impl` header's interface included (from 017) | |
 
 ## Design
 
@@ -27,8 +28,13 @@ in 009a). **Status:** draft
   usize::MAX`) is bounded by that interface. A prelude parameter has none. Unresolved names drop
   out (E0199 already).
 - **`Env::implements(t, iface) -> Tri`**: `t` a parameter: `iface` is among its bounds, or a
-  blanket impl applies; `Data`: `is_data`; otherwise `impl_for` plus the impl's own bounds (below).
-  `Unknown` and variables give `Unknown`.
+  blanket impl applies; `Data`: `is_data`; a built-in type: the table below; otherwise `impl_for`
+  plus the impl's own bounds (below). `Unknown`, variables, std and foreign types give `Unknown`.
+  Built in (DOC-SPEC 6 and 13): every integer and float type, `Bool` and `String` implement
+  `Show`; integers, floats, `String` and `Bytes` implement `Ord`; integers and floats implement
+  `Add`, `Sub` and `Mul`; the prelude error types (`Cancelled`, `Trap`) implement `Show`. A
+  refinement or newtype of a package has only its own impls, plus its base's through
+  `refinement_base` as lookup does now.
 - **Conditional impls (MB-5).** `target_fits` becomes `fit(target, imp, t) -> Option<Subst>` and
   binds the impl's parameters. `impl_for` and `method_here` then require `implements(arg, b) !=
   No` for each bound `b` of each impl parameter. An impl that fits but fails a bound gives
@@ -42,7 +48,10 @@ in 009a). **Status:** draft
   interface. One: its `Sig` with `Self := T` and the interface's own parameters fresh (GN-1) is
   instantiated by `sig_value`; `mut self` runs `mut_receiver` (E0400). Two or more: E0220 as for
   concrete types. None, or a field, or a law: E0199 "`T` has no method `m`: a type parameter has
-  only what its bounds declare". `find_cause` stays built in (MB-12).
+  only what its bounds declare". `find_cause` stays built in (MB-12). `T.f(…)` (a `FieldExpr`
+  whose base names a type parameter, today open) takes the same candidates with
+  `receiver.is_none()`; a method found that way is E0199 with the receiver fix, as `type_member`
+  does for package types.
 - **Operators** (`infer.rs`, `bin_type`). The operand type `t` after `root`: a package named type
   or a parameter needs `implements(t, Ord|Add|Sub|Mul) != No`, else E0200 "`<` is not defined for
   `Money`: it needs `impl Ord for Money`" (for `T`: "add the bound `T: Ord`"). `==`/`!=` need
@@ -53,10 +62,13 @@ in 009a). **Status:** draft
     fails `implements(·, b) == No` is E0240 at the callee, naming the parameter, the type and the
     bound; `Data` unmet is E0250 instead (GN-3). Still a variable, `Unknown` or `Never`: nothing.
     One diagnostic per (call, parameter).
-  - *Written arguments.* New `types/written.rs` walks every item with the scope `sig.rs` and
-    `infer` build, and lowers each `PathType` with `TypeArgs` that names a package type, interface
-    or generic function's parameters: each argument against that parameter's bounds, E0240 at
-    the argument. Annotations inside bodies go through the same walk.
+  - *Written arguments.* New `types/written.rs` walks the file with the scope `kinds.rs` keeps
+    (type parameters per item, `Self`), and for each `PathType` naming a package type or a
+    package interface (the `impl` header slot): the number of arguments must equal the
+    declaration's parameters, else E0200 at the path (GN-7: "`Box` takes 1 type argument"); then
+    each argument against that parameter's bounds, E0240 at the argument. Prelude generics get
+    the count check only (`List` 1, `Map` 2, `Result` 2, …). Annotations inside bodies go through
+    the same walk.
   - *Conditional impls.* `Found::Unmet` at a method call is E0240 at the member: "`Pair<Crate>`
     implements `Show` only where `Crate: Show`". No E0199 follows.
 
@@ -79,6 +91,7 @@ in 009a). **Status:** draft
 | GN-3 | An unmet `Data` bound: E0240 or E0250 | E0250, the specific code; E0240 for every other interface |
 | GN-4 | A member no bound declares | E0199, as for an unknown member of a closed type; MB-2 now lists type parameters as closed |
 | GN-5 | Where an inferred type argument's E0240 goes | The callee's name: the call is where the argument is chosen |
+| GN-7 | The wrong number of type arguments in a written type (`Box<Int, Int>`, a bare `Box` for `Box<T>`) | E0200 at the path; the type lowers to `Unknown` so nothing else follows. No code is given |
 | GN-6 | Handles and capabilities in `Data` | Not `Data`: `Io`, `Clock`, `Net`, `Fs`, `Rand`, `Env`, `Proc`, `Console`, `Log`, `Group`, std `Sender`, `Receiver`, `Locked`, `Reply` |
 
 Rows updated in place: MB-2 (type parameters closed), MB-5 (bounds checked), T-15 and T-23
@@ -89,8 +102,9 @@ Rows updated in place: MB-2 (type parameters closed), MB-5 (bounds checked), T-1
 | Case | Accepts / rejects | Pins |
 | --- | --- | --- |
 | `check/031-bounds` | Accepts | `largest<T: Ord>` with `item > b`; `x.show()` under `T: Show`; `T: Ord + Show`; `x.bump()` with `T: Bump` on a `mut` parameter; `Self` in a law; a blanket impl's method on `T`; `==` under `T: Data`, on records, sums, `()`, collections of them; `Pair<Int>` under `T: Show`; a conditional impl used where it holds; `+` on a type with `impl Add`; `T` passed where `U: Ord` and `T: Ord` |
-| `check/187-member-not-in-bound` | Rejects | E0199 for `x.show()` with no bound, a field on `T`, a law name; E0220 for two bounds declaring `m`; silent when a bound did not resolve |
-| `check/188-mut-self-through-bound` | Rejects | E0400 on `x.bump()` with `x: T`, `T: Bump`, `x` a read parameter and a `let` |
-| `check/189-operator-needs-interface` | Rejects | E0200 for `<` on a package type without `Ord`, `+` without `Add`, `<` on `T` with no bound; E0250 for `==` on a record holding a function, on `Seq<Int>`, on `T` without `Data` |
+| `check/188-member-not-in-bound` | Rejects | E0199 for `x.show()` with no bound, a field on `T`, a law name; E0220 for two bounds declaring `m`; silent when a bound did not resolve |
+| `check/189-mut-self-through-bound` | Rejects | E0400 on `x.bump()` with `x: T`, `T: Bump`, `x` a read parameter and a `let` |
+| `check/190-operator-needs-interface` | Rejects | E0200 for `<` on a package type without `Ord`, `+` without `Add`, `<` on `T` with no bound; E0250 for `==` on a record holding a function, on `Seq<Int>`, on `T` without `Data` |
 | `check/176-bound-not-met` | Rejects | Gains: E0240 at a generic call with an inferred argument, at a constructor, in a written `Pair<Crate>` (signature and `let`), at a conditional impl's method (MB-5); E0250 for `T: Data` given a record holding a function (GN-3) |
+| `check/191-type-argument-count` | Rejects | E0200 for `Box<Int, Int>`, a bare `Box` for `Box<T>`, `List<Int, Int>`, `impl Conv for Coin` with `Conv<T>`, `impl Show<Int> for Coin`; nothing else at their uses |
 | `check/022-members` | Accepts | Unchanged: its generic code already conforms |
