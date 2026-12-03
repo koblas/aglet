@@ -161,8 +161,3 @@ fn through_type(b: Box, m: Money, coin: money.Coin) -> Int {
   let mistyped = Money.scaled(m, "x")
   walked + pm.cents + half.cents + wrong.cents + labeled.cents + mistyped.cents
 }
-
-// An inherent `cmp` shadows `Ord`'s: `m.cmp(n)` calls another function.
-fn shadowed(m: Money; n: Money) -> Ordering {
-  Ord.cmp(m, n)
-}

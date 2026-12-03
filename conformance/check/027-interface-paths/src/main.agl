@@ -205,3 +205,19 @@ fn packed() -> Int {
   let a: Pack<Int> = Labeled.labeled("a")
   a.item
 }
+
+// An inherent `cmp` hides `Ord`'s, so `Ord.cmp` is its one spelling,
+// typed from the impl: `Ordering`, not the inherent `Int` (decision IP-3).
+type Grade = { n: Int }
+
+impl Grade {
+  fn cmp(self, other: Grade) -> Int { 0 }
+}
+
+impl Ord for Grade {
+  fn cmp(self, other: Grade) -> Ordering { Equal }
+}
+
+fn graded(a: Grade; b: Grade) -> Ordering {
+  Ord.cmp(a, b)
+}
