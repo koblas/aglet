@@ -22,7 +22,7 @@ impl IntList {
 
   fn len(self) -> Int {
     match self {
-      Cons(tail: tail, ..) => 1 + tail.len(),
+      Cons(tail, ..) => 1 + tail.len(),
       Nil => 0,
     }
   }

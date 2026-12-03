@@ -539,7 +539,11 @@ impl Walk<'_, '_> {
                 if kind == SyntaxKind::Block {
                     let elem = self.loop_element();
                     if let Some(p) = self.frames.last().and_then(|f| f.pattern) {
+                        let before = self.out.len();
                         self.bind_pattern(p, elem);
+                        if self.out.len() == before {
+                            self.refutable_binding(pattern::Site::For, p);
+                        }
                     }
                     Expect::Discard
                 } else if p_range {
@@ -805,7 +809,11 @@ impl Walk<'_, '_> {
                     self.bindings.insert(id, ty.clone());
                 }
                 if let Some(tp) = self.ast.node_of(p, SyntaxKind::TuplePat) {
+                    let before = self.out.len();
                     self.bind_pattern(tp, ty.clone());
+                    if self.out.len() == before {
+                        self.refutable_binding(pattern::Site::Param, tp);
+                    }
                 }
                 tys.push(ty);
             }
@@ -2087,7 +2095,14 @@ impl Walk<'_, '_> {
                     // Any diagnostic from binding the pattern (shape,
                     // arity) is its root cause: no E0109 after it.
                     if f.kind == Some(SyntaxKind::LetStmt) && self.out.len() == before {
-                        self.refutable_let(f.node, p, value_node, f.ann.is_some());
+                        self.refutable_binding(
+                            pattern::Site::Let {
+                                stmt: f.node,
+                                value: value_node,
+                                annotated: f.ann.is_some(),
+                            },
+                            p,
+                        );
                     }
                 }
             }

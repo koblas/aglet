@@ -1,0 +1,84 @@
+//! Receiver modes (spec section 5): `take self` is only for resource types
+//! and tasks (E0502), and the fix writes `self`. A type is a resource when
+//! its declaration says `resource` (decision MC-11). A `take self` whose
+//! `Self` is a type parameter, a std type or unknown is not judged here.
+
+use super::env::{Env, IfaceMember};
+use super::ty::{Def, Mode, Ty};
+use agl_syntax::diag::Edit;
+use agl_syntax::{Applicability, Diagnostic, Keyword, Span, SyntaxKind, TokenKind};
+
+pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
+    let Some(ast) = env.ast(unit) else { return };
+    let Some(root) = ast.tree().root() else {
+        return;
+    };
+    for imp in ast.nodes(root) {
+        if ast.kind(imp) != Some(SyntaxKind::ImplDecl) {
+            continue;
+        }
+        let sc = env.impl_scope(unit, imp);
+        let Some(Ty::Named(Def::Pkg { module, name }, _)) = &sc.self_ty else {
+            continue;
+        };
+        if env.declared_resource(*module, name) != Some(false) {
+            continue;
+        }
+        let iface = env
+            .impls
+            .iter()
+            .find(|e| e.unit == unit && e.node == imp)
+            .and_then(|e| e.iface.clone());
+        for f in ast.nodes(imp) {
+            if ast.kind(f) != Some(SyntaxKind::FnDecl) {
+                continue;
+            }
+            let sig = env.sig(unit, f, Some(&sc));
+            if !matches!(sig.receiver, Some((Mode::Take, _))) {
+                continue;
+            }
+            let Some(take) = ast
+                .node_of(f, SyntaxKind::ParamList)
+                .and_then(|l| ast.nodes(l).next())
+                .and_then(|p| {
+                    ast.tokens(p).find(|&t| {
+                        ast.token(t)
+                            .is_some_and(|k| k.kind == TokenKind::Keyword(Keyword::Take))
+                    })
+                })
+            else {
+                continue;
+            };
+            let span = ast.token_span(take);
+            let member = ast.lower(f).map_or("", |t| ast.text(t));
+            let mut d = Diagnostic::error(
+                "E0502",
+                span,
+                format!(
+                    "`{name}` is not a resource type or a task, so `{member}` cannot take `take self`: write `self`"
+                ),
+            );
+            // An interface that asks for `take self` fixes the receiver: the
+            // impl cannot write `self` (decision MC-10).
+            let wanted = iface.as_ref().is_some_and(|i| {
+                matches!(env.iface_member(i, member),
+                    IfaceMember::Fn(s) if matches!(s.receiver, Some((Mode::Take, _))))
+            });
+            let gap = ast
+                .src
+                .get(span.end as usize..)
+                .map_or(0, |rest| rest.len() - rest.trim_start_matches(' ').len());
+            if !wanted {
+                d = d.with_fix(
+                    "write `self`",
+                    Applicability::Safe,
+                    vec![Edit {
+                        span: Span::new(span.start as usize, span.end as usize + gap),
+                        replace: String::new(),
+                    }],
+                );
+            }
+            out.push(d);
+        }
+    }
+}

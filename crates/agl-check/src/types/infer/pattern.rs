@@ -17,6 +17,21 @@ use agl_syntax::diag::Edit;
 use agl_syntax::{Applicability, Diagnostic, Span, SyntaxKind};
 use std::collections::VecDeque;
 
+/// Where a pattern that must not fail binds.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Site {
+    /// `let pat = value`; `annotated` when it writes `: Type`.
+    Let {
+        stmt: u32,
+        value: Option<u32>,
+        annotated: bool,
+    },
+    /// The pattern of a `for` loop.
+    For,
+    /// A lambda's tuple parameter.
+    Param,
+}
+
 /// Whether a pattern can fail to match.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Refut {
@@ -383,16 +398,13 @@ impl Walk<'_, '_> {
         })
     }
 
-    /// E0109 on `let pat = value` when `pat` can fail. `annotated` is
-    /// whether the `let` writes `: Type`. The `guard let` fix is offered
-    /// only for an unannotated `let Some(p)` with `p` irrefutable (PM-2).
-    pub(super) fn refutable_let(
-        &mut self,
-        stmt: u32,
-        pat: u32,
-        value: Option<u32>,
-        annotated: bool,
-    ) {
+    /// E0109 when a binding pattern can fail: a `let`, a `for` loop's
+    /// pattern or a lambda's tuple parameter (spec section 7). A `let`
+    /// offers a review fix: `guard let … else { todo }` for an unannotated
+    /// `let Some(p)` (PM-2), and `let p = value?` for an unannotated
+    /// `let Ok(p)` in a function that returns a `Result` (PM-2, rev 241).
+    /// `p` must not fail in either.
+    pub(super) fn refutable_binding(&mut self, site: Site, pat: u32) {
         let Refut::Yes(at) = self.refutable(pat) else {
             return;
         };
@@ -401,61 +413,113 @@ impl Walk<'_, '_> {
             && self.ast.qualifier(pat).is_none())
         .then(|| self.ast.upper(pat).map(|t| self.ast.text(t)))
         .flatten();
-        // `guard let` takes only `Some(p)` and `Ok(p)` (E0111).
-        let how = if matches!(head, Some("Some" | "Ok")) {
-            "take the value apart with `match`, or with `guard let … else`"
-        } else {
-            "take the value apart with `match`"
-        };
-        let mut d = Diagnostic::error(
-            "E0109",
-            self.ast.span(pat),
-            format!(
-                "this `let` pattern can fail to match (`{what}` does not cover every value); {how}"
+        let message = match site {
+            Site::Let { .. } => {
+                // `guard let` takes only `Some(p)` and `Ok(p)` (E0111).
+                let how = if matches!(head, Some("Some" | "Ok")) {
+                    "take the value apart with `match`, or with `guard let … else`"
+                } else {
+                    "take the value apart with `match`"
+                };
+                format!(
+                    "this `let` pattern can fail to match (`{what}` does not cover every value); {how}"
+                )
+            }
+            Site::For => format!(
+                "this `for` pattern can fail to match (`{what}` does not cover every value); bind a name and take it apart with `match` in the body"
             ),
-        );
-        let some = head == Some("Some");
-        let inner_ok = self
+            Site::Param => format!(
+                "this parameter pattern can fail to match (`{what}` does not cover every value); take a name and use `match` in the body"
+            ),
+        };
+        let mut d = Diagnostic::error("E0109", self.ast.span(pat), message);
+        let inner = self
             .only_sub(pat)
-            .is_some_and(|s| self.refutable(s) == Refut::No);
-        if some
-            && inner_ok
-            && !annotated
-            && let Some(v) = value
+            .filter(|&s| self.refutable(s) == Refut::No);
+        if let Site::Let {
+            stmt,
+            value: Some(v),
+            annotated: false,
+        } = site
+            && let Some(sub) = inner
         {
-            let start = self.ast.span(stmt).start as usize;
-            let end = self.ast.span(v).end as usize;
-            let line = self
-                .ast
-                .src
-                .get(..start)
-                .and_then(|s| s.rfind('\n'))
-                .map_or(0, |i| i + 1);
-            let indent = self
-                .ast
-                .src
-                .get(line..start)
-                .unwrap_or_default()
-                .chars()
-                .take_while(|c| *c == ' ')
-                .count();
-            let pad = " ".repeat(indent);
-            d = d.with_fix(
-                "rewrite as `guard let … else { todo }`",
-                Applicability::Review,
-                vec![
-                    Edit {
-                        span: Span::new(start, start),
-                        replace: "guard ".to_string(),
-                    },
-                    Edit {
-                        span: Span::new(end, end),
-                        replace: format!(" else {{\n{pad}  todo\n{pad}}}"),
-                    },
-                ],
-            );
+            match head {
+                Some("Some") => {
+                    let edits = self.guard_edits(stmt, v);
+                    d = d.with_fix(
+                        "rewrite as `guard let … else { todo }`",
+                        Applicability::Review,
+                        edits,
+                    );
+                }
+                Some("Ok") if self.returns_result() => {
+                    let text = self
+                        .ast
+                        .src
+                        .get(self.ast.span(sub).range())
+                        .unwrap_or_default()
+                        .to_string();
+                    let end = self.ast.span(v).end as usize;
+                    d = d.with_fix(
+                        format!("rewrite as `let {text} = …?`"),
+                        Applicability::Review,
+                        vec![
+                            Edit {
+                                span: self.ast.span(pat),
+                                replace: text.clone(),
+                            },
+                            Edit {
+                                span: Span::new(end, end),
+                                replace: "?".to_string(),
+                            },
+                        ],
+                    );
+                }
+                _ => {}
+            }
         }
         self.out.push(d);
+    }
+
+    /// Whether the innermost function or closure returns a `Result`.
+    fn returns_result(&self) -> bool {
+        self.fn_result().is_some_and(|t| {
+            matches!(
+                self.env.root(&self.tab.resolve(&t)),
+                Ty::Named(Def::Prelude("Result"), _)
+            )
+        })
+    }
+
+    /// The edits of `let Some(p) = v` → `guard let Some(p) = v else { todo }`.
+    fn guard_edits(&self, stmt: u32, v: u32) -> Vec<Edit> {
+        let start = self.ast.span(stmt).start as usize;
+        let end = self.ast.span(v).end as usize;
+        let line = self
+            .ast
+            .src
+            .get(..start)
+            .and_then(|s| s.rfind('\n'))
+            .map_or(0, |i| i + 1);
+        let indent = self
+            .ast
+            .src
+            .get(line..start)
+            .unwrap_or_default()
+            .chars()
+            .take_while(|c| *c == ' ')
+            .count();
+        let pad = " ".repeat(indent);
+        vec![
+            Edit {
+                span: Span::new(start, start),
+                replace: "guard ".to_string(),
+            },
+            Edit {
+                span: Span::new(end, end),
+                replace: format!(" else {{\n{pad}  todo\n{pad}}}"),
+            },
+        ]
     }
 
     /// E0111 when the pattern inside a guard's `Some(…)` or `Ok(…)` can fail.

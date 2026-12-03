@@ -12,8 +12,8 @@ use crate::Unit;
 use crate::modules::Package;
 use crate::std_lib;
 use crate::syntax::Ast;
-use agl_syntax::diag::Related;
-use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind};
+use agl_syntax::diag::{Applicability, Edit, Related};
+use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind, TokenKind};
 use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -301,6 +301,9 @@ impl Builder<'_, '_, '_> {
             .map(|u| ast.text(u).to_string());
         let mut own: HashMap<String, Item> = HashMap::new();
         for f in ast.nodes(n) {
+            if inherent.is_none() {
+                self.pub_in_impl(ast, unit, f);
+            }
             let kind = match ast.kind(f) {
                 Some(SyntaxKind::FnDecl) => ItemKind::Fn,
                 Some(SyntaxKind::ConstDecl) if inherent.is_some() => ItemKind::Const,
@@ -333,6 +336,40 @@ impl Builder<'_, '_, '_> {
                 methods: own,
             });
         }
+    }
+
+    /// E0232 on `pub` before a member of an `impl I for T`: the interface
+    /// decides its visibility (spec section 6). The safe fix removes `pub`
+    /// and the spaces after it.
+    fn pub_in_impl(&mut self, ast: &Ast<'_>, unit: usize, f: u32) {
+        let Some(t) = ast.tokens(f).find(|&t| {
+            ast.token(t)
+                .is_some_and(|k| k.kind == TokenKind::Keyword(Keyword::Pub))
+        }) else {
+            return;
+        };
+        let span = ast.token_span(t);
+        let gap = ast
+            .src
+            .get(span.end as usize..)
+            .map_or(0, |rest| rest.len() - rest.trim_start_matches(' ').len());
+        let name = ast.lower(f).map_or("this member", |m| ast.text(m));
+        let d = Diagnostic::error(
+            "E0232",
+            span,
+            format!(
+                "`{name}` takes no `pub`: the interface decides the visibility of its members in an `impl`"
+            ),
+        )
+        .with_fix(
+            "remove `pub`",
+            Applicability::Safe,
+            vec![Edit {
+                span: Span::new(span.start as usize, span.end as usize + gap),
+                replace: String::new(),
+            }],
+        );
+        self.push(unit, d);
     }
 
     /// Adds `it`, named by token `t`, or reports E0152 or E0196 and records

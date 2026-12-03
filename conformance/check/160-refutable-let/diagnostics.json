@@ -403,5 +403,175 @@
         "line": 81
       }
     }
+  },
+  {
+    "code": "E0109",
+    "docs": "agl explain E0109",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "x",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 87
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 7,
+                "line": 87
+              }
+            }
+          },
+          {
+            "replace": "?",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 87
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 87
+              }
+            }
+          }
+        ],
+        "title": "rewrite as `let x = …?`"
+      }
+    ],
+    "message": "this `let` pattern can fail to match (`Ok(x)` does not cover every value); take the value apart with `match`, or with `guard let … else`",
+    "related": [],
+    "rule": "refutable-let",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 87
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 87
+      }
+    }
+  },
+  {
+    "code": "E0109",
+    "docs": "agl explain E0109",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "n",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 92
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 7,
+                "line": 92
+              }
+            }
+          },
+          {
+            "replace": "?",
+            "span": {
+              "end": {
+                "col": 26,
+                "line": 92
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 26,
+                "line": 92
+              }
+            }
+          }
+        ],
+        "title": "rewrite as `let n = …?`"
+      }
+    ],
+    "message": "this `let` pattern can fail to match (`Ok(n)` does not cover every value); take the value apart with `match`, or with `guard let … else`",
+    "related": [],
+    "rule": "refutable-let",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 92
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 92
+      }
+    }
+  },
+  {
+    "code": "E0109",
+    "docs": "agl explain E0109",
+    "fixes": [],
+    "message": "this `let` pattern can fail to match (`Ok(Some(x))` does not cover every value); take the value apart with `match`, or with `guard let … else`",
+    "related": [],
+    "rule": "refutable-let",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 103
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 103
+      }
+    }
+  },
+  {
+    "code": "E0109",
+    "docs": "agl explain E0109",
+    "fixes": [],
+    "message": "this `let` pattern can fail to match (`Ok(x)` does not cover every value); take the value apart with `match`, or with `guard let … else`",
+    "related": [],
+    "rule": "refutable-let",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 108
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 108
+      }
+    }
+  },
+  {
+    "code": "E0109",
+    "docs": "agl explain E0109",
+    "fixes": [],
+    "message": "this `let` pattern can fail to match (`Ok(x)` does not cover every value); take the value apart with `match`, or with `guard let … else`",
+    "related": [],
+    "rule": "refutable-let",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 113
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 113
+      }
+    }
   }
 ]

@@ -88,13 +88,13 @@ fn parsed(r: Result<Int, Missing>) -> Result<Int, Missing> {
   Ok(x + 1)
 }
 
-fn parsed_call(text: String) -> Result<Int, Missing> {
-  let Ok(n) = lookup(text)
+fn parsed_call(raw: String) -> Result<Int, Missing> {
+  let Ok(n) = lookup(raw)
   Ok(n)
 }
 
-fn lookup(text: String) -> Result<Int, Missing> {
-  Ok(text.len())
+fn lookup(raw: String) -> Result<Int, Missing> {
+  Ok(raw.len())
 }
 
 // No `?` fix: an inner pattern that can fail, a `: Type`, or an `Option`

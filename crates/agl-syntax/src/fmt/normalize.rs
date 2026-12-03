@@ -118,7 +118,7 @@ fn normalise(src: &str, p: &Parsed) -> Normal {
     let mut in_import = false;
     // Open nodes: kind, and whether the node is dropped.
     let mut stack: Vec<(SyntaxKind, bool)> = Vec::new();
-    let unit = super::unit_results(&p.tree, tokens);
+    let unit = super::unit_results(src, &p.tree, tokens);
     for ev in p.tree.preorder() {
         let mut item = None;
         match ev {

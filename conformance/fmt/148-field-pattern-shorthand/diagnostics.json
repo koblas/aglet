@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "\n  | Priced(total: Int, expires: Int)\n  | Out\n\nfn cost(q: Quote) -> Int {\n  match q {\n    Priced(total, expires) => total + expires,\n    Out => 0,\n  }\n}\n\nfn renamed(q: Quote) -> Int {\n  match q {\n    Priced(total: t, expires) => t + expires,\n    Out => 0,\n  }\n}\n\nfn kept(q: Quote) -> Int {\n  match q {\n    Priced(\n      total: // the price\n        total,\n      ..,",
+            "span": {
+              "end": {
+                "col": 9,
+                "line": 24
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 13,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 54,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 13,
+        "line": 3
+      }
+    }
+  }
+]

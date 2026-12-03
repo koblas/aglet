@@ -269,7 +269,7 @@ impl<'a> Builder<'a> {
             dropped,
             breaks: HashMap::new(),
             blocks: block_runs(src, tokens),
-            unit: super::unit_results(tree, tokens),
+            unit: super::unit_results(src, tree, tokens),
             docs: Vec::new(),
             suffix: Vec::new(),
             prev: None,

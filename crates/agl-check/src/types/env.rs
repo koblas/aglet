@@ -248,6 +248,14 @@ impl<'a> Env<'a> {
     }
 
     /// The display of a definition as `unit` would write it.
+    /// Whether package type `name` of `module` is declared `resource`;
+    /// `None` when it does not resolve.
+    pub(crate) fn declared_resource(&self, module: usize, name: &str) -> Option<bool> {
+        let it = self.table(module)?.types.get(name)?;
+        let ast = self.ast(it.unit)?;
+        Some(ast.has_keyword(it.node, Keyword::Resource))
+    }
+
     pub(crate) fn def_name(&self, unit: usize, d: &Def) -> String {
         match d {
             Def::Prelude(n) => (*n).to_string(),
