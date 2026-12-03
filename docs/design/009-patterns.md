@@ -104,12 +104,12 @@ E0109 when a constructor does not resolve (E0199 only).
 
 | ID | Question | Choice |
 | --- | --- | --- |
-| PM-2 | **Spec gap, for the user.** DOC-SPEC 7 promises `guard let` as E0109's fix, but its `else` block, and the error name `Ok` needs, are unstated | Review fix with `else { todo }` for an unannotated `let Some(p)`. No fix for `Ok(p)`: whatever name the fix writes is unused, and E0161's safe fix would turn it into `else _` (P-25, INV-11) |
-| PM-3 | **Spec gap, for the user.** Is a one-variant sum's pattern (`Cancelled`) irrefutable, and a newtype's (`let UserId(n) = id`)? DOC-SPEC 7's list is "a name, `_`, a tuple pattern or a record pattern" | Irrefutable: the rule is "match every value of the type", and the list reads as examples. A newtype pattern is a second way to read `.value` (INV-8); accepted, for the user to rule |
-| PM-6 | **Spec gap, for the user.** A refutable pattern in a `for` header or a lambda's tuple parameter: no code covers them | Not reported. Candidate: E0109 for both |
+| PM-2 | **Spec gap; ruled by the user (2026-12-03).** DOC-SPEC 7 promises `guard let` as E0109's fix, but its `else` block, and the error name `Ok` needs, are unstated | **Ruled:** in a function returning `Result`, E0109's fix for `let Ok(p) = expr` is `let p = expr?`; elsewhere no fix is offered. Before the ruling: Review fix with `else { todo }` for an unannotated `let Some(p)`. No fix for `Ok(p)`: whatever name the fix writes is unused, and E0161's safe fix would turn it into `else _` (P-25, INV-11) |
+| PM-3 | **Spec gap; ruled by the user (2026-12-03).** Is a one-variant sum's pattern (`Cancelled`) irrefutable, and a newtype's (`let UserId(n) = id`)? DOC-SPEC 7's list is "a name, `_`, a tuple pattern or a record pattern" | **Ruled:** a one-variant sum's pattern, a newtype pattern (`let UserId(n) = id`) and `let () = …` are irrefutable and accepted. Before the ruling: Irrefutable: the rule is "match every value of the type", and the list reads as examples. A newtype pattern is a second way to read `.value` (INV-8); accepted, for the user to rule |
+| PM-6 | **Spec gap; ruled by the user (2026-12-03).** A refutable pattern in a `for` header or a lambda's tuple parameter: no code covers them | **Ruled:** a refutable pattern in a `for` header or a lambda's tuple parameter is E0109. Before the ruling: Not reported. Candidate: E0109 for both |
 | PM-7 | Field order in a field-pattern list | Declaration order, as in calls (DOC-SPEC 4: "in declaration order"; INV-8: one spelling) |
 | PM-8 | A trailing `..` that skips nothing, `Priced(total, expires, ..)` | E0200 with a safe fix that deletes it (INV-8) |
-| PM-9 | **Spec gap, for the user.** `total: total` against `total` (INV-8: two spellings) | Accepted in 008b; a rule belongs to the formatter or a ruling |
+| PM-9 | **Spec gap; ruled by the user (2026-12-03).** `total: total` against `total` (INV-8: two spellings) | **Ruled:** both `total: total` and `total` stay valid; `agl fmt` rewrites `total: total` to `total`. Before the ruling: Accepted in 008b; a rule belongs to the formatter or a ruling |
 
 | PM-10 | What stops E0109 and E0111 | Any diagnostic raised while the pattern is bound (shape or arity E0200, an E0201 in a literal pattern), not only E0200: its root cause comes first |
 

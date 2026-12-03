@@ -17,16 +17,8 @@ not just choices where it was silent.
 
 | ID | Summary | Record |
 | --- | --- | --- |
-| PM-2 | E0109's `guard let` fix: what its `else` block holds, and the error name an `Ok` pattern needs (the checker offers none for `Ok`) | [decisions.md](decisions.md), [009-patterns.md](design/009-patterns.md) |
-| PM-3 | Whether a one-variant sum's pattern, a newtype's pattern (`let UserId(n) = id`, a second way to read `.value`) and `let () = …` are irrefutable `let` patterns | [decisions.md](decisions.md) |
-| PM-6 | A refutable pattern in a `for` header or a lambda's tuple parameter has no code (candidate E0109) | [decisions.md](decisions.md) |
-| PM-9 | `total: total` and `total` are two spellings of one field pattern (INV-8) | [decisions.md](decisions.md) |
-| MC-8 | `take self` on a type that is neither a resource nor a task has no code (DOC-SPEC 5 limits Take to those) | [decisions.md](decisions.md), [011-method-calls.md](design/011-method-calls.md) |
-| MB-3 | `pub fn` inside `impl I for T` is a second spelling (the interface decides visibility); no code fits | [decisions.md](decisions.md), [010-members.md](design/010-members.md) |
-| VA-8 | `pub opaque` on a refinement hides nothing DOC-SPEC 4 names; read as hiding `R.of` (E0197 from another module) | [decisions.md](decisions.md), [013-values.md](design/013-values.md) |
-| MB-8 | `Money.percent(m, 25)` is E0199 for now: which code, and is `I.m(a, b)` allowed when no E0220 forces it | [decisions.md](decisions.md), [010-members.md](design/010-members.md) |
 | MB-9 | E0220 between two interfaces' associated functions has no working way to choose (`Animal.named("D")` cannot infer `Self`) | [decisions.md](decisions.md), [010-members.md](design/010-members.md) |
-| MB-10 | DOC-SPEC 4 allows `A \| B` only as `Result`'s error argument; DOC-SPEC 9's `delay` takes a union parameter and calls a method on it | [decisions.md](decisions.md), [010-members.md](design/010-members.md) |
+| VA-8 | `pub opaque` on a refinement hides nothing DOC-SPEC 4 names; read as hiding `R.of` (E0197 from another module) | [decisions.md](decisions.md), [013-values.md](design/013-values.md) |
 
 ## Deferred work (owner: slice)
 
@@ -53,7 +45,8 @@ expressions), 008b (patterns), 008c (members), 008e (`mut self` receivers), 008f
 
 | Slice | Covers | Picks up |
 | --- | --- | --- |
-| 008h Interface-path calls (DOC-SPEC 5, 6) | `I.m(a)` typed, E0199 for an unknown member, E0240, E0210; design 013's review r1 findings 1–7 are its input. Needs the user's ruling on MB-8 first | MB-8, MB-9 |
-| 009 Generics and interfaces | E0400 on a `mut self` call through a bound (`x.bump()` with `T: Bump`), E0230, E0231, E0240, E0250, E0350, E0351 | VIS-1 (type parameters), MB-4, MB-5, MB-10 |
+| 008h Interface-path calls (DOC-SPEC 5, 6) | `I.m(a)` typed, E0199 for an unknown member, E0240, E0210; design 013's review r1 findings 1–7 are its input. MB-8: E0199's machine fix rewrites `T.m(x, …)` to `x.m(…)`, and `I.m(a, b)` passes only where E0220 forces it. MB-9 is not ruled (E0220 between associated functions) | MB-8 |
+| 008i Ruled follow-ups (DOC-SPEC 5, 7) | PM-2: E0109's fix `let p = expr?` for `let Ok(p) = expr` in a `Result` function. PM-6: E0109 on a refutable `for` header or lambda tuple parameter. MB-3: new E0232, `pub` on an `impl I for T` member, fix removes `pub`. MC-8: new E0502, `take self` on a type that is not a resource or task, fix to `self`. PM-9: `agl fmt` rewrites `total: total` to `total` | PM-2, PM-6, PM-9, MB-3, MC-8 |
+| 009 Generics and interfaces | E0400 on a `mut self` call through a bound (`x.bump()` with `T: Bump`), E0230, E0231, E0240, E0250, E0350, E0351 | VIS-1 (type parameters), MB-4, MB-5, MB-10 (ruled: a bare union stays only `Result`'s error argument) |
 | Flow checks (step 4) | E0107, E0108, E0110, E0112, E0410–E0441 (E0410 with a receiver, `v.merge(v)`; E0420 for a captured `var` receiver), E0500, E0501 | CHK-2 (part) |
 | `agl api` (step 8) | `api.agli`, including the `deprecated` line | CHK-2 (part) |
