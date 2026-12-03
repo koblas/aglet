@@ -61,3 +61,49 @@ fn embed_point(p: Point) -> String { f"at {p}" }
 fn lost_ops<T: Nope>(a: T; b: T) -> Bool {
   a < b && a == b && f"{a}" == ""
 }
+
+// A prelude type, a type parameter, a bound written twice.
+fn prim<T: Int>(x: T) -> Int { 0 }
+
+fn param_bound<U, T: U>(x: T) -> Int { 0 }
+
+fn twice<T: Grow + Grow>(x: T) -> Int {
+  x.grow()
+}
+
+// Values that have no `Show`, and a conditional impl that does not hold.
+type Pair<T> = { left: T, right: T }
+
+impl<T: Show> Show for Pair<T> {
+  fn show(self) -> String { "pair" }
+}
+
+fn texts(b: Bytes, o: Ordering, p: Pair<Point>) -> String { f"{b}{o}{p}" }
+
+// `T.f` and `I.f()` on a type parameter.
+interface Bump {
+  fn level(self) -> Int
+
+  fn fresh() -> Self
+}
+
+fn via_type<T: Bump>(x: T) -> Int {
+  T.level(x)
+}
+
+fn none_such<T: Bump>() -> T {
+  T.nope()
+}
+
+fn unbounded<T>() -> T {
+  T.fresh()
+}
+
+fn via_iface<T: Bump>() -> T {
+  let b: T = Bump.fresh()
+  b
+}
+
+fn not_bump<T>() -> T {
+  Bump.fresh()
+}

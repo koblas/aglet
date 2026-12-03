@@ -282,6 +282,12 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0331", "discarded-result", false,
         "`let _ =` discards a `Result`, resource or task",
         "`let _ = expr` discards a value on purpose, but not a `Result` (its error would vanish), a resource (it must be finished) or a task.\n\nExample: `let _ = save(io, doc)`.\n\nFix: `save(io, doc)?`, or `match` on the result.";
+    "E0350", "cause-cannot-occur", false,
+        "`find_cause` looks for a type that cannot occur",
+        "`e.find_cause<T>()` returns the first value of type `T` inside `e`: `e` itself, then the fields of the variant or record it holds, depth first, through `Option` fields but not into collections. When no value of type `T` can occur inside `e`'s declared type, the search could never succeed.\n\nExample: `failure.find_cause<inventory.Error>()` where no variant of `failure`'s type holds an `inventory.Error`.\n\nFix: search for a type the error can carry, or carry the cause in a field of the error type.";
+    "E0351", "union-lacks-interface", false,
+        "a member of the union does not implement the interface",
+        "A method of an interface may be called on a union value only when every member of the union implements that interface: the call is a `match` the compiler writes. A member's inherent method of the same name does not count.\n\nExample: `failure.retry_after()` where `failure: StockError | PriceError` and only `StockError` implements `Retryable`.\n\nFix: write `impl Retryable for PriceError`, or `match` on the union and handle that member yourself.";
     "E0400", "immutable-place", false,
         "assignment to an immutable place",
         "A place that is assigned, or passed as `mut`, starts at a `var`, a `mut` parameter or `mut self`, and may then name fields. `let` bindings, pattern bindings, read parameters and constants never change.\n\nExample: `let n = 0` then `n = 1`.\n\nFix: declare it `var n = 0`, or take the parameter as `mut`.";

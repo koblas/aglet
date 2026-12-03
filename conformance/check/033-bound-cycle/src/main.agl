@@ -1,0 +1,40 @@
+module app
+
+// Blanket impls bounded by each other: a cycle ends undecided, so the
+// call is accepted, and quickly.
+
+interface I0 {
+  fn m0(self) -> Int
+}
+
+interface I1 {
+  fn m1(self) -> Int
+}
+
+interface I2 {
+  fn m2(self) -> Int
+}
+
+interface I3 {
+  fn m3(self) -> Int
+}
+
+impl<T: I1 + I2 + I3> I0 for T {
+  fn m0(self) -> Int { 0 }
+}
+
+impl<T: I0 + I2 + I3> I1 for T {
+  fn m1(self) -> Int { 0 }
+}
+
+impl<T: I0 + I1 + I3> I2 for T {
+  fn m2(self) -> Int { 0 }
+}
+
+impl<T: I0 + I1 + I2> I3 for T {
+  fn m3(self) -> Int { 0 }
+}
+
+fn go(x: Int) -> Int {
+  x.m0()
+}

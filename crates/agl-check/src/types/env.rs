@@ -1140,7 +1140,7 @@ impl<'a> Env<'a> {
             if e.key == ImplKey::Blanket
                 && e.names.iter().any(|n| n == name)
                 && !seen.contains(&e.iface)
-                && self.impl_applies(e, t, 0) != Tri::No
+                && self.impl_applies(e, t) != Tri::No
             {
                 seen.push(e.iface.clone());
                 hits.push(Found::Iface {
@@ -1166,11 +1166,16 @@ impl<'a> Env<'a> {
         let Some(ast) = self.ast(p.unit) else {
             return false;
         };
-        let written = ast
+        let Some(param) = ast
             .node_of(p.owner, SyntaxKind::TypeParams)
             .and_then(|tp| ast.nodes(tp).nth(p.index))
-            .map_or(0, |param| ast.bounds(param).len());
-        written == self.bounds(p).len()
+        else {
+            return false;
+        };
+        ast.bounds(param).into_iter().all(|(q, t)| {
+            self.bound_def(p.unit, q, t)
+                .is_some_and(|d| self.is_iface(&d))
+        })
     }
 
     /// The `impl iface for t` that applies to `t`, or to its base when `t`

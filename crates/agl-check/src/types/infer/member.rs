@@ -154,15 +154,35 @@ impl Walk<'_, '_> {
         }
     }
 
-    /// The type of `x.member(…)` for `x` of a type parameter whose bound
-    /// `d` declares `member` (design 018): `d`'s signature with `Self` read
-    /// as the parameter. The interface's own parameters stay rigid: a type
-    /// meeting `T: Conv` may implement any `Conv<U>` (decision GN-1).
-    fn bound_call(&mut self, n: u32, bt: &Ty, member: &str, d: &Def, span: Span) -> Ty {
+    /// The signature of `member` of interface `d` with `Self` read as `bt`.
+    /// The interface's own parameters stay rigid: a type meeting `T: Conv`
+    /// may implement any `Conv<U>` (decision GN-1). `iface_member` puts
+    /// `Self` last among a signature's type parameters.
+    fn bound_sig(&self, bt: &Ty, member: &str, d: &Def) -> Option<Sig> {
         let IfaceMember::Fn(sig) = self.env.iface_member(d, member) else {
-            return Ty::Unknown;
+            return None;
         };
-        let Some(self_id) = sig.tparams.last() else {
+        let self_id = sig.tparams.last()?;
+        let map = |p: &ParamId| (p == self_id).then(|| bt.clone());
+        Some(Sig {
+            params: sig
+                .params
+                .iter()
+                .map(|p| Param {
+                    ty: subst(&p.ty, &map, 0),
+                    ..p.clone()
+                })
+                .collect(),
+            result: subst(&sig.result, &map, 0),
+            tparams: Vec::new(),
+            receiver: sig.receiver.as_ref().map(|(m, t)| (*m, subst(t, &map, 0))),
+        })
+    }
+
+    /// The type of `x.member(…)` for `x` of a type parameter whose bound
+    /// `d` declares `member` (design 018).
+    fn bound_call(&mut self, n: u32, bt: &Ty, member: &str, d: &Def, span: Span) -> Ty {
+        let Some(sig) = self.bound_sig(bt, member, d) else {
             return Ty::Unknown;
         };
         if sig.receiver.is_none() {
@@ -179,24 +199,58 @@ impl Walk<'_, '_> {
             );
             return Ty::Unknown;
         }
-        let map = |p: &ParamId| (p == self_id).then(|| bt.clone());
-        let sig = Sig {
-            params: sig
-                .params
-                .iter()
-                .map(|p| Param {
-                    ty: subst(&p.ty, &map, 0),
-                    ..p.clone()
-                })
-                .collect(),
-            result: subst(&sig.result, &map, 0),
-            tparams: Vec::new(),
-            receiver: sig.receiver.as_ref().map(|(m, t)| (*m, subst(t, &map, 0))),
-        };
         if matches!(sig.receiver, Some((Mode::Mut, _))) {
             self.mut_receiver(n, member);
         }
         self.sig_value(n, member.to_string(), &sig, Some(bt))
+    }
+
+    /// `T.member` for type parameter `p` (design 018): an associated
+    /// function of a bound, typed with `Self := T`. A method reached this
+    /// way is a second spelling of `x.member(…)` (MB-8), and a name no
+    /// bound declares is E0199: a type parameter's members are closed.
+    pub(super) fn param_member(&mut self, n: u32, p: &ParamId, member: &str, span: Span) -> Ty {
+        if !self.env.bounds_known(p) {
+            return Ty::Unknown;
+        }
+        let t = Ty::Param(p.clone());
+        let tn = p.name.to_string();
+        let d = match self.env.member(&t, member, true) {
+            Found::Bound(d) => d,
+            Found::Iface { iface: Some(d), .. } => d,
+            Found::Ambiguous(ifs) => {
+                self.ambiguous(member, &ifs, span);
+                return Ty::Unknown;
+            }
+            _ => {
+                self.member_error(
+                    &t,
+                    member,
+                    "E0199",
+                    span,
+                    format!(
+                        "type parameter `{tn}` has no associated function `{member}`: it has only what its bounds declare"
+                    ),
+                );
+                return Ty::Unknown;
+            }
+        };
+        let Some(sig) = self.bound_sig(&t, member, &d) else {
+            return Ty::Unknown;
+        };
+        if sig.receiver.is_some() {
+            self.member_error(
+                &t,
+                member,
+                "E0199",
+                span,
+                format!(
+                    "`{member}` is a method of `{tn}`: call it on its receiver, `x.{member}(…)`"
+                ),
+            );
+            return Ty::Unknown;
+        }
+        self.sig_value(n, format!("{tn}.{member}"), &sig, None)
     }
 
     /// Nothing called `member` on `bt`: an idiom code, E0199 on a closed
@@ -972,10 +1026,24 @@ impl Walk<'_, '_> {
                 Found::Iface { iface: Some(d), .. } => d == *iface,
                 _ => false,
             };
-            // `T.f(…)` is the short form of an associated function; only a
-            // method has a second spelling here.
-            if !reached || receiver.is_none() {
+            if !reached {
                 return open(self);
+            }
+            // `I.f()` whose `Self` is `T` is `T.f()` (decision IP-6).
+            if receiver.is_none() {
+                let tn = p.name.to_string();
+                let fix = Some((
+                    format!("write `{tn}.{member}`"),
+                    vec![Edit {
+                        span: self.ast.span(pc.callee),
+                        replace: format!("{tn}.{member}"),
+                    }],
+                ));
+                let msg = format!(
+                    "`{iname}.{member}` here is `{tn}.{member}`: write it through the type parameter"
+                );
+                self.path_error(&r, member, pc.span, msg, fix);
+                return Ty::Unknown;
             }
             let mutable = receiver != &Some(Mode::Mut) || self.receiver_can_change(&pc.args);
             let fix = (pc.shape_ok && mutable)

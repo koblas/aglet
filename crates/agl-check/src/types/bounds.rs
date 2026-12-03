@@ -5,22 +5,48 @@
 
 use super::env::{Env, ImplEntry, ImplKey, fit};
 use super::ty::{Def, ParamId, Prim, Tri, Ty};
+use std::collections::HashMap;
+
+/// One `implements` query: the pairs being decided, so a cycle of blanket
+/// impls bounded by each other ends (`Unknown`), and the pairs decided,
+/// so a diamond of bounds is walked once.
+#[derive(Default)]
+pub(crate) struct Query {
+    open: Vec<(Ty, Def)>,
+    done: HashMap<(Ty, Def), Tri>,
+}
 
 /// The prelude error types, which implement `Show` (DOC-SPEC 3). Sums
 /// such as `Ordering` get no derived `Show` (decision GN-9).
 const SHOWN_PRELUDE: &[&str] = &["Cancelled", "Trap"];
 
+/// The prelude sums, which have no `Show` (DOC-SPEC 4: no derived
+/// `Show`).
+const NO_SHOW_PRELUDE: &[&str] = &["Ordering", "TrapKind"];
+
 impl<'a> Env<'a> {
     /// Whether `t` implements `iface`. `Unknown` when `t` is not decided,
     /// or not modelled (std and foreign types, prelude containers' `Show`).
     pub(crate) fn implements(&self, t: &Ty, iface: &Def) -> Tri {
-        self.implements_at(t, iface, 0)
+        self.implements_at(t, iface, &mut Query::default())
     }
 
-    fn implements_at(&self, t: &Ty, iface: &Def, depth: usize) -> Tri {
-        if depth > 16 {
+    fn implements_at(&self, t: &Ty, iface: &Def, q: &mut Query) -> Tri {
+        let key = (t.clone(), iface.clone());
+        if let Some(r) = q.done.get(&key) {
+            return *r;
+        }
+        if q.open.len() > 16 || q.open.contains(&key) {
             return Tri::Unknown;
         }
+        q.open.push(key.clone());
+        let r = self.implements_uncached(t, iface, q);
+        q.open.pop();
+        q.done.insert(key, r);
+        r
+    }
+
+    fn implements_uncached(&self, t: &Ty, iface: &Def, q: &mut Query) -> Tri {
         if *iface == Def::Prelude("Data") {
             return self.is_data(t);
         }
@@ -30,12 +56,12 @@ impl<'a> Env<'a> {
                 if self.bounds(p).contains(iface) {
                     return Tri::Yes;
                 }
-                return self.by_impl(t, iface, depth);
+                return self.by_impl(t, iface, q);
             }
             Ty::Union(ms) => {
                 let mut acc = Tri::Yes;
                 for m in ms {
-                    match self.implements_at(m, iface, depth + 1) {
+                    match self.implements_at(m, iface, q) {
                         Tri::No => return Tri::No,
                         Tri::Unknown => acc = Tri::Unknown,
                         Tri::Yes => {}
@@ -48,9 +74,9 @@ impl<'a> Env<'a> {
         if let Some(b) = builtin(t, iface) {
             return b;
         }
-        match self.by_impl(t, iface, depth) {
+        match self.by_impl(t, iface, q) {
             Tri::No => match self.refinement_base(t) {
-                Some(b) if b != *t => self.implements_at(&b, iface, depth + 1),
+                Some(b) if b != *t => self.implements_at(&b, iface, q),
                 _ => match t {
                     Ty::Named(Def::Std(..), _) => Tri::Unknown,
                     _ => Tri::No,
@@ -62,14 +88,14 @@ impl<'a> Env<'a> {
 
     /// An `impl iface for …` of the package that fits `t`, its own bounds
     /// judged against what its parameters stand for.
-    fn by_impl(&self, t: &Ty, iface: &Def, depth: usize) -> Tri {
+    fn by_impl(&self, t: &Ty, iface: &Def, q: &mut Query) -> Tri {
         let mut acc = Tri::No;
         for e in self
             .impls
             .iter()
             .filter(|e| e.iface.as_ref() == Some(iface))
         {
-            match self.impl_applies(e, t, depth) {
+            match self.applies_in(e, t, q) {
                 Tri::Yes => return Tri::Yes,
                 Tri::Unknown => acc = Tri::Unknown,
                 Tri::No => {}
@@ -78,10 +104,28 @@ impl<'a> Env<'a> {
         acc
     }
 
+    /// For `t` that does not implement `iface`: the argument and bound of
+    /// an `impl iface` that fits `t` but whose bound fails, as in
+    /// "`Pair<Point>` implements `Show` only where `Point: Show`".
+    pub(crate) fn blocked_by(&self, t: &Ty, iface: &Def) -> Option<(Ty, Def)> {
+        let q = &mut Query::default();
+        self.impls
+            .iter()
+            .filter(|e| e.iface.as_ref() == Some(iface))
+            .find_map(|e| match self.unmet(e, t, q) {
+                Some(Some((arg, b, Tri::No))) => Some((arg, b)),
+                _ => None,
+            })
+    }
+
     /// Whether impl `e` applies to `t`: its target fits, and each of its
     /// parameters' bounds holds for what that parameter stands for.
-    pub(crate) fn impl_applies(&self, e: &ImplEntry<'_>, t: &Ty, depth: usize) -> Tri {
-        match self.unmet(e, t, depth) {
+    pub(crate) fn impl_applies(&self, e: &ImplEntry<'_>, t: &Ty) -> Tri {
+        self.applies_in(e, t, &mut Query::default())
+    }
+
+    fn applies_in(&self, e: &ImplEntry<'_>, t: &Ty, q: &mut Query) -> Tri {
+        match self.unmet(e, t, q) {
             None => Tri::No,
             Some(None) => Tri::Yes,
             Some(Some((_, _, Tri::Unknown))) => Tri::Unknown,
@@ -92,12 +136,7 @@ impl<'a> Env<'a> {
     /// `None` when `e`'s target does not fit `t`; else the first bound of
     /// `e`'s parameters that does not hold (the argument, the bound, and
     /// `No` or `Unknown`), or `None` inside when all hold.
-    pub(crate) fn unmet(
-        &self,
-        e: &ImplEntry<'_>,
-        t: &Ty,
-        depth: usize,
-    ) -> Option<Option<(Ty, Def, Tri)>> {
+    fn unmet(&self, e: &ImplEntry<'_>, t: &Ty, q: &mut Query) -> Option<Option<(Ty, Def, Tri)>> {
         let key_ok = match (&e.key, t) {
             (ImplKey::Blanket, _) => true,
             (ImplKey::Other, _) => false,
@@ -128,7 +167,7 @@ impl<'a> Env<'a> {
                 .find(|(i, _)| *i == index)
                 .map_or(Ty::Unknown, |(_, a)| a.clone());
             for b in self.bounds(&p) {
-                match self.implements_at(&arg, &b, depth + 1) {
+                match self.implements_at(&arg, &b, q) {
                     Tri::No => return Some(Some((arg, b, Tri::No))),
                     Tri::Unknown if unknown.is_none() => {
                         unknown = Some((arg.clone(), b, Tri::Unknown));
@@ -163,12 +202,19 @@ fn builtin(t: &Ty, iface: &Def) -> Option<Tri> {
         },
         Ty::Named(Def::Prelude(n), _) => match *i {
             "Show" if SHOWN_PRELUDE.contains(n) => yes(true),
+            "Show" if NO_SHOW_PRELUDE.contains(n) => yes(false),
             // Prelude containers' `Show` is not modelled.
             "Show" => Some(Tri::Unknown),
             "Ord" | "Add" | "Sub" | "Mul" => yes(false),
             _ => None,
         },
-        Ty::Tuple(_) | Ty::Fn(..) => match *i {
+        // Tuples' `Show` is not modelled (decision GN-9).
+        Ty::Tuple(_) => match *i {
+            "Show" => Some(Tri::Unknown),
+            "Ord" | "Add" | "Sub" | "Mul" => yes(false),
+            _ => None,
+        },
+        Ty::Fn(..) => match *i {
             "Ord" | "Add" | "Sub" | "Mul" => yes(false),
             _ => None,
         },

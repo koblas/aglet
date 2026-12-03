@@ -137,6 +137,9 @@ pub(crate) struct Walk<'e, 'a> {
     statements: HashSet<u32>,
     /// `BinExpr`s that got E0038 or E0042.
     str_ops: HashSet<u32>,
+    /// `BinExpr`s that got an operator error, or hold one: the rest of
+    /// the chain says nothing more.
+    op_errs: HashSet<u32>,
     /// Interface and type paths called as functions, by `CallExpr`,
     /// resolved once their arguments are typed (design 015).
     path_calls: HashMap<u32, member::PathCall>,
@@ -190,6 +193,7 @@ pub(crate) fn check_file(
         of_calls: res.of_fixes.iter().map(|&(_, c)| c).collect(),
         statements: HashSet::new(),
         str_ops: HashSet::new(),
+        op_errs: HashSet::new(),
         path_calls: HashMap::new(),
         deferred_paths: Vec::new(),
         bound_uses: Vec::new(),
@@ -1372,6 +1376,22 @@ impl Walk<'_, '_> {
     }
 
     /// The package type a type path `T` or `m.T` names.
+    /// The type parameter in scope that `NameExpr` `base` names.
+    fn param_path(&self, base: u32) -> Option<ParamId> {
+        if self.ast.kind(base)? != SyntaxKind::NameExpr {
+            return None;
+        }
+        let name = self.ast.text(self.ast.upper(base)?);
+        self.scope.tparams.iter().rev().find_map(|(owner, names)| {
+            names.iter().position(|p| p == name).map(|index| ParamId {
+                unit: self.unit,
+                owner: *owner,
+                index,
+                name: name.into(),
+            })
+        })
+    }
+
     fn type_path(&self, base: u32) -> Option<(usize, String)> {
         match self.ast.kind(base)? {
             SyntaxKind::NameExpr => {
@@ -1458,6 +1478,13 @@ impl Walk<'_, '_> {
                 return self.type_upper_member(m, &ty, &member, span);
             }
             return self.type_member(n, m, &ty, &member, span);
+        }
+        if let Some(p) = self.param_path(base) {
+            return if upper {
+                Ty::Unknown
+            } else {
+                self.param_member(n, &p, &member, span)
+            };
         }
         let bt = self.tab.resolve(&bt);
         let std_origin = matches!(bt, Ty::Unknown) && self.std_origin_of(base);
@@ -1674,6 +1701,37 @@ impl Walk<'_, '_> {
 
     fn bin_type(&mut self, n: u32, op: Option<Punct>, kids: &[(u32, Ty)]) -> Ty {
         let Some(op) = op else { return Ty::Unknown };
+        let (Some((ln, _)), Some((rn, _))) = (kids.first(), kids.get(1)) else {
+            return Ty::Unknown;
+        };
+        let bool_op = matches!(
+            op,
+            Punct::AndAnd
+                | Punct::OrOr
+                | Punct::EqEq
+                | Punct::NotEq
+                | Punct::Lt
+                | Punct::Le
+                | Punct::Gt
+                | Punct::Ge
+        );
+        if self.op_errs.contains(ln) || self.op_errs.contains(rn) {
+            self.op_errs.insert(n);
+            return if bool_op {
+                Ty::Prim(Prim::Bool)
+            } else {
+                Ty::Unknown
+            };
+        }
+        let before = self.out.len();
+        let t = self.bin_type_of(n, op, kids);
+        if self.out.len() > before && !bool_op {
+            self.op_errs.insert(n);
+        }
+        t
+    }
+
+    fn bin_type_of(&mut self, n: u32, op: Punct, kids: &[(u32, Ty)]) -> Ty {
         let (Some((ln, l)), Some((rn, r))) = (kids.first().cloned(), kids.get(1).cloned()) else {
             return Ty::Unknown;
         };
@@ -1796,8 +1854,12 @@ impl Walk<'_, '_> {
             return;
         }
         let tn = self.name_of(t);
-        let why = match t {
-            Ty::Param(_) => format!("add the bound `{tn}: Data`"),
+        let inner = first_param(t, 0)
+            .filter(|p| self.env.is_data(&Ty::Param(p.clone())) == Tri::No)
+            .map(|p| p.name.to_string());
+        let why = match (t, inner) {
+            (Ty::Param(_), _) => format!("add the bound `{tn}: Data`"),
+            (_, Some(p)) => format!("`{p}` inside it is not: add the bound `{p}: Data`"),
             _ => {
                 "it is or holds a function, a `Seq`, a resource or a handle, which have no equality"
                     .to_string()
@@ -1901,9 +1963,18 @@ impl Walk<'_, '_> {
             return;
         }
         let tn = self.name_of(&t);
-        let fix = match t {
+        let show = Def::Prelude("Show");
+        let fix = match &t {
             Ty::Param(_) => format!("add the bound `{tn}: Show`"),
-            _ => format!("write `impl Show for {tn}`, or embed a field that has it"),
+            _ if let Some((arg, b)) = self.env.blocked_by(&t, &show) => {
+                let an = self.name_of(&arg);
+                let bn = self.env.def_name(self.unit, &b);
+                format!("its `impl Show` holds only where `{an}: {bn}`")
+            }
+            Ty::Named(Def::Pkg { .. }, _) => {
+                format!("write `impl Show for {tn}`, or embed a field that has it")
+            }
+            _ => "embed a value that has it".to_string(),
         };
         self.error(
             "E0240",
@@ -2808,4 +2879,22 @@ fn parent_arg_expect(frames: &[Frame], arg: u32) -> Option<Ty> {
         .rev()
         .find(|f| f.kind == Some(SyntaxKind::ArgList))
         .and_then(|f| f.args.get(&arg).cloned())
+}
+
+/// The first type parameter inside `t`.
+fn first_param(t: &Ty, depth: usize) -> Option<ParamId> {
+    if depth > super::ty::MAX_DEPTH {
+        return None;
+    }
+    match t {
+        Ty::Param(p) => Some(p.clone()),
+        Ty::Named(_, args) | Ty::Tuple(args) | Ty::Union(args) => {
+            args.iter().find_map(|a| first_param(a, depth + 1))
+        }
+        Ty::Fn(ps, r) => ps
+            .iter()
+            .find_map(|(_, a)| first_param(a, depth + 1))
+            .or_else(|| first_param(r, depth + 1)),
+        _ => None,
+    }
 }

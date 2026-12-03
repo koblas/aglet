@@ -109,6 +109,8 @@ in 009a). **Status:** reviewed
 | GN-11 | Type arguments written at a call | Not checked yet (count or bounds); deferred, open item |
 | GN-12 | An operand still a variable at the function's end | Silent, as an undecided inferred argument is |
 | GN-13 | `Data` of a generic type whose parameter is unused (`Tag<fn() -> ()>` for `type Tag<T> = { id: Int }`) | Structural: `Tag`'s fields decide, so it is `Data` (IMP-23 read as "when its arguments do, as they appear") |
+| GN-14 | A bound written twice, `T: Ord + Ord` (INV-8: a second spelling of `T: Ord`) | E0196 at the repeat, "write it once" |
+| GN-15 | `T.m(x)` for a method `m` of a bound | E0199 as MB-8, without the safe fix (no impl item to check the rewrite against) |
 | GN-6 | Handles and capabilities in `Data` | Not `Data`: `Io`, `Clock`, `Net`, `Fs`, `Rand`, `Env`, `Proc`, `Console`, `Log`, `Group`, std `Sender`, `Receiver`, `Locked`, `Reply` |
 
 Rows updated in place: MB-2 (type parameters closed), MB-5 (bounds checked), T-15 and T-23
@@ -141,6 +143,17 @@ arity, conditional impls.
   unresolved bound widened; higher-kinded uses in GN-7; call-site type arguments recorded (GN-11,
   deferred); built-in table per section 6 (GN-9). MINORs: GN-3 marked a defect candidate; GN-13;
   `Map`/`Set` keys to STD-1's open item; `Ordered<T>` and #14's inputs added to 176.
+- spec-reviewer (review, 0776bf6): fix-then-ship, 1 BLOCKER and 6 MAJOR, fixed. The BLOCKER was
+  `bounds_known` counting deduplicated bounds, and std types or type parameters as bounds getting
+  no E0199. `T.f` and `T.m` paths and IP-6 on `T` are typed; `Ordering`/`TrapKind` have no `Show`,
+  and tuples' `Show` is `Unknown`. An operator chain gets one E0200, a repeated bound is GN-14,
+  and the missing operator, interpolation and bound cases are added. MINORs: conditional-impl
+  wording fixed; records land in the record step.
+- rust-reviewer (review, 0776bf6): fix-then-ship. The BLOCKER (exponential `implements` on cyclic
+  blanket impls) is fixed with a per-query in-progress stack and memo, pinned by `check/033`.
+  MAJORs fixed: tuples' `Show`; E0250's hint names the `T` inside. MINORs fixed: 177's comment,
+  prelude-type bound case, `Self`-last convention documented. Deferred: memoising `bounds()`
+  across queries.
 
 ## As built
 

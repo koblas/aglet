@@ -57,7 +57,7 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
             written(env, &sc, n, out);
         }
         if kind == SyntaxKind::TypeParam {
-            type_bounds(env, unit, n, out);
+            type_bounds(env, &sc, n, out);
         }
         if kind == SyntaxKind::PathType && Some(n) != slot {
             an_interface(env, &sc, n, out);
@@ -74,31 +74,62 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
     }
 }
 
-/// E0199 for each bound of `TypeParam` `n` that names a type: a bound
-/// is an interface (spec section 6).
-fn type_bounds(env: &Env<'_>, unit: usize, n: u32, out: &mut Vec<Diagnostic>) {
+/// E0199 for each bound of `TypeParam` `n` that names a type, a type
+/// parameter or a std type: a bound is an interface (spec section 6).
+/// E0196 for a bound written twice: `T: Ord + Ord` is `T: Ord` (decision
+/// GN-14).
+fn type_bounds(env: &Env<'_>, sc: &Scope, n: u32, out: &mut Vec<Diagnostic>) {
+    let unit = sc.unit;
     let Some(ast) = env.ast(unit) else { return };
+    let mut seen: Vec<Def> = Vec::new();
     for (q, t) in ast.bounds(n) {
         let name = ast.text(t);
-        let is_type = match env.bound_def(unit, q, t) {
-            Some(d @ super::ty::Def::Pkg { .. }) if !env.is_iface(&d) => {
-                let super::ty::Def::Pkg { module, name } = &d else {
-                    continue;
-                };
-                env.table(*module)
-                    .is_some_and(|tb| tb.types.contains_key(&**name))
+        let def = env.bound_def(unit, q, t);
+        let what = match (&def, q) {
+            (Some(d), _) if env.is_iface(d) => {
+                if seen.contains(d) {
+                    out.push(Diagnostic::error(
+                        "E0196",
+                        ast.token_span(t),
+                        format!(
+                            "`{name}` is already a bound of this type parameter: write it once"
+                        ),
+                    ));
+                } else {
+                    seen.push(d.clone());
+                }
+                continue;
             }
-            Some(_) => false,
-            None => q.is_none() && std_lib::PRELUDE_TYPES.contains(&name),
+            (Some(Def::Pkg { module, name: dn }), _) => {
+                if !env
+                    .table(*module)
+                    .is_some_and(|tb| tb.types.contains_key(&**dn))
+                {
+                    continue;
+                }
+                "a type"
+            }
+            (Some(_), _) => continue,
+            (None, Some(qt)) => match env.import(unit, ast.text(qt)) {
+                Some(crate::imports::Target::Std(_)) => "a std type",
+                _ => continue,
+            },
+            (None, None)
+                if sc
+                    .tparams
+                    .iter()
+                    .any(|(_, ps)| ps.iter().any(|p| p == name)) =>
+            {
+                "a type parameter"
+            }
+            (None, None) if std_lib::PRELUDE_TYPES.contains(&name) => "a type",
+            (None, None) => continue,
         };
-        if !is_type {
-            continue;
-        }
         out.push(Diagnostic::error(
             "E0199",
             ast.token_span(t),
             format!(
-                "`{name}` is a type, not an interface: a bound names an interface the type parameter must implement"
+                "`{name}` is {what}, not an interface: a bound names an interface the type parameter must implement"
             ),
         ));
     }

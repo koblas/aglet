@@ -81,7 +81,8 @@ fn receivers() -> Int {
 }
 
 // A type parameter's members are its bounds' (design 018): with no bound
-// giving `Conv`, E0240; with one, `Rank.cmp(x, y)` is a second spelling.
+// giving `Conv`, E0240; with one, `Rank.cmp(x, y)` is a second spelling of
+// `x.cmp(y)`: E0199 with that fix.
 fn undecided_argument<U>(x: U) -> Int {
   let y = Conv.conv(x)
   match y {

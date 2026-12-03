@@ -155,3 +155,35 @@ type Tag<T> = { id: Int }
 fn tags(a: Tag<fn() -> ()>; b: Tag<fn() -> ()>) -> Bool {
   a == b
 }
+
+// `-` and `*` through `Sub` and `Mul`; `+` on a bounded `T`.
+impl Sub for Money {
+  fn sub(self, other: Money) -> Money {
+    Money(self.cents - other.cents)
+  }
+}
+
+impl Mul for Money {
+  fn mul(self, other: Money) -> Money {
+    Money(self.cents * other.cents)
+  }
+}
+
+fn arith(a: Money; b: Money) -> Money {
+  a - b * a
+}
+
+fn sum<T: Add>(a: T; b: T) -> T {
+  a + b
+}
+
+// Interpolation: a conditional impl that holds, a refinement, a tuple.
+type Pct = Int in 0..=100
+
+fn texts(p: Pair<Int>, q: Pct, t: (Int, Int)) -> String { f"{p}{q}{t}" }
+
+// An associated function through the parameter, annotated.
+fn fresh_one<T: Bump>() -> T {
+  let b: T = T.fresh()
+  b
+}
