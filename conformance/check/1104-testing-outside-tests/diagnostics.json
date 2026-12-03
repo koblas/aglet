@@ -5,7 +5,7 @@
     "fixes": [],
     "message": "`testing.file` scripts the simulated `Io`, which exists only in test files: move this call into a `_test.agl` file",
     "related": [],
-    "rule": "simulated-io-outside-test",
+    "rule": "testing-outside-test-file",
     "severity": "error",
     "span": {
       "end": {
@@ -25,7 +25,7 @@
     "fixes": [],
     "message": "`testing.printed` scripts the simulated `Io`, which exists only in test files: move this call into a `_test.agl` file",
     "related": [],
-    "rule": "simulated-io-outside-test",
+    "rule": "testing-outside-test-file",
     "severity": "error",
     "span": {
       "end": {

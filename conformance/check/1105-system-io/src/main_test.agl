@@ -1,6 +1,6 @@
 module app
 
-// No file under `src/` is an integration test: `t.system()` is E0821, and
+// A test file under `src/` is not an integration test: `t.system()` is E0821, and
 // its result is still an `Io`.
 fn uses_the_real_world(t: Test) {
   let io = now(t.system())

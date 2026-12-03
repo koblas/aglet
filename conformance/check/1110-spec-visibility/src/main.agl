@@ -1,0 +1,26 @@
+module app
+
+// The module a spec file tests may not import it either: E0801, and no
+// E0154 for the cycle through the spec file's `import app`.
+import app.fixtures
+import app.spec
+
+type Hidden = { n: Int, m: Int }
+
+fn secret() -> Int { 1 }
+
+pub fn open() -> Int { 2 }
+
+pub type Pair = { a: Int, b: Int }
+
+pub interface Named {
+  fn name(self) -> String
+}
+
+pub fn seeded() -> Int {
+  fixtures.seed()
+}
+
+pub fn hidden() -> Int {
+  Hidden(n: secret(), m: spec.fixture()).n
+}

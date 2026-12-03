@@ -1,0 +1,3 @@
+module app.quotes
+
+pub fn two() -> Int { 2 }

@@ -1,0 +1,18 @@
+module app.spec
+
+// Integration test files of one module share their helpers, types,
+// methods and impls.
+interface Reaches {
+  fn reach(self, t: Test) -> Io
+}
+
+impl Reaches for Live {
+  fn reach(self, t: Test) -> Io {
+    self.io(t)
+  }
+}
+
+fn reads_the_real_files(t: Test) {
+  let _ = real(t)
+  let _ = Live(1).reach(t)
+}

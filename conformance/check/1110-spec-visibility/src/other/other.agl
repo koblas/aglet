@@ -1,0 +1,9 @@
+module app.other
+
+// Builds leave `spec/` out: no other module may import a module of test
+// files only (E0801 at the import, and none at its uses).
+import app.spec
+
+pub fn leak() -> Int {
+  spec.fixture()
+}

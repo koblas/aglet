@@ -1,0 +1,5 @@
+module app.spec
+
+fn real_io(t: Test) -> Io {
+  t.system()
+}

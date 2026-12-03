@@ -1,0 +1,222 @@
+[
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`app.secret` is private to module `app`; mark the function `pub` there to use it here",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 10
+      },
+      "file": "spec/main.spec.agl",
+      "start": {
+        "col": 11,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`app.Hidden` cannot be used here: module `app` does not export the constructor, because its type is private or `pub opaque`",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 14
+      },
+      "file": "spec/main.spec.agl",
+      "start": {
+        "col": 11,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `open`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 20
+      },
+      "file": "spec/main.spec.agl",
+      "start": {
+        "col": 11,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`impl app.Named for app.Pair` must be in the module that defines `app.Named` or the one that defines `app.Pair`, and this module defines neither",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 25
+      },
+      "file": "spec/main.spec.agl",
+      "start": {
+        "col": 6,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0198",
+    "docs": "agl explain E0198",
+    "fixes": [],
+    "message": "no module `app.spec.nope`: there is no `.agl` file in `spec/nope/`",
+    "related": [],
+    "rule": "unknown-module",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 5
+      },
+      "file": "spec/missing.spec.agl",
+      "start": {
+        "col": 8,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0801",
+    "docs": "agl explain E0801",
+    "fixes": [],
+    "message": "`app.spec` holds only test files, which builds leave out: no other module may import it",
+    "related": [],
+    "rule": "test-item-used",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 4
+      },
+      "file": "spec/quotes/quote.spec.agl",
+      "start": {
+        "col": 8,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0154",
+    "docs": "agl explain E0154",
+    "fixes": [],
+    "message": "module `app.spec` imports itself",
+    "related": [],
+    "rule": "import-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 4
+      },
+      "file": "spec/self.spec.agl",
+      "start": {
+        "col": 1,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0801",
+    "docs": "agl explain E0801",
+    "fixes": [],
+    "message": "`app.fixtures` holds only test files, which builds leave out: no other module may import it",
+    "related": [],
+    "rule": "test-item-used",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0801",
+    "docs": "agl explain E0801",
+    "fixes": [],
+    "message": "`app.spec` holds only test files, which builds leave out: no other module may import it",
+    "related": [],
+    "rule": "test-item-used",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0801",
+    "docs": "agl explain E0801",
+    "fixes": [],
+    "message": "`app.spec` holds only test files, which builds leave out: no other module may import it",
+    "related": [],
+    "rule": "test-item-used",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 5
+      },
+      "file": "src/other/other.agl",
+      "start": {
+        "col": 8,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0801",
+    "docs": "agl explain E0801",
+    "fixes": [],
+    "message": "`app.spec` holds only test files, which builds leave out: no other module may import it",
+    "related": [],
+    "rule": "test-item-used",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 4
+      },
+      "file": "src/other/other_test.agl",
+      "start": {
+        "col": 8,
+        "line": 4
+      }
+    }
+  }
+]

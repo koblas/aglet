@@ -1,0 +1,27 @@
+module app.spec
+
+import app
+
+// Public in its module, but builds leave it out.
+pub fn fixture() -> Int { 1 }
+
+// A spec file sees only the `pub` items of the modules it imports.
+fn uses_a_private_function(t: Test) {
+  t.equal(app.secret(), want: 1)
+}
+
+fn uses_a_private_type(t: Test) {
+  let h = app.Hidden(n: 1, m: 2)
+  t.equal(h.n, want: 1)
+}
+
+// It does not share `app`'s namespace: an unqualified name is unknown.
+fn uses_an_unqualified_name(t: Test) {
+  t.equal(open(), want: 2)
+}
+
+// A spec module cannot declare an `impl` of another module's interface for
+// another module's type: the ordinary E0231, which wins over E0801.
+impl app.Named for app.Pair {
+  fn name(self) -> String { "pair" }
+}

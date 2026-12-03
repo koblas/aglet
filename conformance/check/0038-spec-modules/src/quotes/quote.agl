@@ -1,0 +1,5 @@
+module app.quotes
+
+pub fn price(n: Int) -> Int {
+  n * 2
+}

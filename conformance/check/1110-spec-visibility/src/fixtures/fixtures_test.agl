@@ -1,0 +1,5 @@
+module app.fixtures
+
+// A `src/` module of test files only: importing it from another module is
+// E0801 at the import, not at each use.
+pub fn seed() -> Int { 3 }

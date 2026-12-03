@@ -164,9 +164,8 @@ impl Walk<'_, '_> {
             }
             Found::Bound(b) => self.bound_call(n, bt, member, &b, span),
             Found::Prelude(sig) => {
-                // No file the checker loads is an integration test file
-                // (`spec/*.integration.agl`, decision TS-O2).
-                if member == "system" {
+                // The real `Io` is for integration test files only.
+                if member == "system" && !self.env.pkg.is_integration(self.unit) {
                     self.error(
                         "E0821",
                         span,
@@ -655,17 +654,11 @@ impl Walk<'_, '_> {
         Ty::Unknown
     }
 
-    /// E0801 when method `it` is declared in a test file this file may
-    /// not reach (decision TS-3).
+    /// E0801 or E0821 for a call of method `it`, declared in a test file
+    /// (`Package::test_use`).
     fn test_method(&mut self, it: &Item, member: &str, span: Span) {
-        if !self.env.pkg.may_use(self.unit, it.unit) {
-            self.error(
-                "E0801",
-                span,
-                format!(
-                    "`{member}` is declared in a test file, which builds leave out: only the module's test files may use it"
-                ),
-            );
+        if let Some(code) = self.env.pkg.test_use(self.unit, it.unit) {
+            self.error(code, span, crate::scope::test_use_message(code, member));
         }
     }
 
@@ -728,14 +721,7 @@ impl Walk<'_, '_> {
             return;
         };
         // Test files are exempt (DOC-SPEC 5).
-        if self
-            .env
-            .pkg
-            .test_file
-            .get(self.unit)
-            .copied()
-            .unwrap_or(false)
-        {
+        if self.env.pkg.is_test(self.unit) {
             return;
         }
         // A private method used from another module already has its E0197.

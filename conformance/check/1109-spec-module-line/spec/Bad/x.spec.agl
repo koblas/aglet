@@ -1,0 +1,6 @@
+// `Bad` is not a module name: E0150, no fix.
+module app.spec.bad
+
+fn threes(t: Test) {
+  t.equal(3, want: 3)
+}

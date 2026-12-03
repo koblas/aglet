@@ -19,8 +19,12 @@ mod types;
 
 use agl_syntax::{Diagnostic, Parsed, SourceFile, diag, fmt, load_source, parse_file};
 
-/// One package: `agl.toml` and every `src/**/*.agl` file, each with its
+pub use modules::is_source_path;
+
+/// One package: `agl.toml` and every source file, each with its
 /// package-relative path written with `/`, such as `src/quotes/quote.agl`.
+/// The source files are those [`is_source_path`] accepts: `src/**/*.agl`
+/// and `spec/**/*.agl`.
 #[derive(Clone, Debug, Default)]
 pub struct PackageSource {
     pub manifest: Vec<u8>,
