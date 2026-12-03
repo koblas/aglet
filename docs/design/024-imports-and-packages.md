@@ -143,4 +143,6 @@ E0153, E0155, E0157–E0159, E0198). Issue #56. **Status:** built
   (no E0158 or E0159). MINOR fixed: manifest scan follows multi-line values and one-line strings,
   `needless_alias` is one pass by index, the file's words are read once per file for the alias
   fixes, the parser's E0155 message mentions an alias.
-
+- rust-reviewer (review, 9c60897, E0159 for one alias naming two modules, #63): ship — 3 MINOR
+  fixed: `check/1120` now pins the import that is both forms (second-alias wins, with its fix)
+  and that a reported alias claims no module; closure parameter renamed.

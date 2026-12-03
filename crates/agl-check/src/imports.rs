@@ -521,9 +521,9 @@ fn report_second_aliases(
     let mut first: HashMap<&str, (&str, usize)> = HashMap::new();
     let mut named: HashMap<&str, (&str, usize)> = HashMap::new();
     let mut words: HashMap<usize, FileWords> = HashMap::new();
-    let in_unit = |at: usize| {
+    let in_unit = |unit: usize| {
         units
-            .get(at)
+            .get(unit)
             .map_or_else(String::new, |f| format!(" in `{}`", f.file.name()))
     };
     for &(unit, imp) in aliases {
