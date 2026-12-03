@@ -248,7 +248,13 @@ fn field_shorthand(src: &str, tree: &Tree, tokens: &[Token], n: u32, out: &mut U
             .unwrap_or_default()
     };
     let kind = |t: u32| tokens.get(t as usize).map(|k| k.kind);
-    let [Child::Token(label), Child::Token(colon), Child::Node(bind)] = tree.children(n) else {
+    // Line breaks between the parts are layout, as the self-check reads it.
+    let kids: Vec<&Child> = tree
+        .children(n)
+        .iter()
+        .filter(|c| !matches!(c, Child::Token(t) if kind(*t) == Some(TokenKind::Newline)))
+        .collect();
+    let [Child::Token(label), Child::Token(colon), Child::Node(bind)] = kids.as_slice() else {
         return;
     };
     let [Child::Token(name)] = tree.children(*bind) else {

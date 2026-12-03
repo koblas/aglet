@@ -7,11 +7,11 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "\n  | Priced(total: Int, expires: Int)\n  | Out\n\nfn cost(q: Quote) -> Int {\n  match q {\n    Priced(total, expires) => total + expires,\n    Out => 0,\n  }\n}\n\nfn renamed(q: Quote) -> Int {\n  match q {\n    Priced(total: t, expires) => t + expires,\n    Out => 0,\n  }\n}\n\nfn kept(q: Quote) -> Int {\n  match q {\n    Priced(\n      total: // the price\n        total,\n      ..,",
+            "replace": "\n  | Priced(total: Int, expires: Int)\n  | Out\n\nfn cost(q: Quote) -> Int {\n  match q {\n    Priced(total, expires) => total + expires,\n    Out => 0,\n  }\n}\n\nfn renamed(q: Quote) -> Int {\n  match q {\n    Priced(total: t, expires) => t + expires,\n    Out => 0,\n  }\n}\n\nfn kept(q: Quote) -> Int {\n  match q {\n    Priced(\n      total: // the price\n        total,\n      ..,\n    ) => total,\n    Out => 0,\n  }\n}\n\n// A constructor expression keeps its labels.\nfn made(total: Int) -> Quote {\n  Priced(total: total, expires: 0)\n}\n\n// A line break between the parts is layout.\nfn broken(q: Quote) -> Int {\n  match q {\n    Priced(",
             "span": {
               "end": {
-                "col": 9,
-                "line": 24
+                "col": 7,
+                "line": 39
               },
               "file": "input.agl",
               "start": {

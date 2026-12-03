@@ -477,7 +477,7 @@ impl Walk<'_, '_> {
                     );
                 }
                 Some("Ok") if self.returns_result() => {
-                    let text = self.raw(sub);
+                    let text = self.source(sub);
                     let end = self.ast.span(v).end as usize;
                     let mut edits = vec![Edit {
                         span: self.ast.span(pat),
@@ -509,15 +509,6 @@ impl Walk<'_, '_> {
         self.out.push(d);
     }
 
-    /// The source text of node `n`, as written.
-    fn raw(&self, n: u32) -> String {
-        self.ast
-            .src
-            .get(self.ast.span(n).range())
-            .unwrap_or_default()
-            .to_string()
-    }
-
     /// The edit of a `let`'s `: Result<T, E>` to `: T`, or `None` when the
     /// annotation is not written that way.
     fn ok_annotation(&self, stmt: u32) -> Option<Vec<Edit>> {
@@ -538,7 +529,7 @@ impl Walk<'_, '_> {
         let ok = self.ast.nodes(args).next()?;
         Some(vec![Edit {
             span: self.ast.span(ann),
-            replace: self.raw(ok),
+            replace: self.source(ok),
         }])
     }
 

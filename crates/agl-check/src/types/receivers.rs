@@ -7,7 +7,7 @@
 //! (other than `Task`) built only from non-resources is (MC-12).
 
 use super::env::{Env, IfaceMember};
-use super::ty::{Def, Mode, Tri, Ty};
+use super::ty::{Mode, Tri};
 use agl_syntax::diag::Edit;
 use agl_syntax::{Applicability, Diagnostic, Keyword, Span, SyntaxKind, TokenKind};
 
@@ -24,7 +24,7 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
         let Some(self_ty) = &sc.self_ty else {
             continue;
         };
-        if holds_resource(env, self_ty, 0) != Tri::No {
+        if env.holds_resource(self_ty) != Tri::No {
             continue;
         }
         let name = super::ty::plain(self_ty);
@@ -84,46 +84,5 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
             }
             out.push(d);
         }
-    }
-}
-
-/// Whether a value of `t` is, or holds, a resource or a task.
-fn holds_resource(env: &Env<'_>, t: &Ty, depth: usize) -> Tri {
-    if depth > 8 {
-        return Tri::Unknown;
-    }
-    let any = |ts: &[Ty]| {
-        ts.iter()
-            .map(|x| holds_resource(env, x, depth + 1))
-            .fold(Tri::No, |acc, x| match (acc, x) {
-                (Tri::Yes, _) | (_, Tri::Yes) => Tri::Yes,
-                (Tri::Unknown, _) | (_, Tri::Unknown) => Tri::Unknown,
-                _ => Tri::No,
-            })
-    };
-    match t {
-        Ty::Prim(_) | Ty::Unit => Tri::No,
-        Ty::Tuple(ts) => any(ts),
-        Ty::Named(Def::Prelude("Task"), _) => Tri::Yes,
-        Ty::Named(Def::Prelude(_), args) => any(args),
-        Ty::Named(d @ Def::Std(..), _) => {
-            if env.std_resource(d) {
-                Tri::Yes
-            } else {
-                Tri::Unknown
-            }
-        }
-        Ty::Named(Def::Pkg { module, name }, _) => match env.declared_resource(*module, name) {
-            Some(true) => Tri::Yes,
-            None => Tri::Unknown,
-            Some(false) => match env.fields(t) {
-                Some(fs) => {
-                    let tys: Vec<Ty> = fs.into_iter().map(|(_, x)| x).collect();
-                    any(&tys)
-                }
-                None => Tri::No,
-            },
-        },
-        _ => Tri::Unknown,
     }
 }

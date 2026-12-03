@@ -140,5 +140,87 @@
         "line": 46
       }
     }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 53
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 53
+              }
+            }
+          }
+        ],
+        "title": "write `self`"
+      }
+    ],
+    "message": "`Light` is not a resource type or a task, so `finish` cannot take `take self`: write `self`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 53
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 61
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 61
+              }
+            }
+          }
+        ],
+        "title": "write `self`"
+      }
+    ],
+    "message": "`Tree` is not a resource type or a task, so `finish` cannot take `take self`: write `self`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 61
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 61
+      }
+    }
   }
 ]

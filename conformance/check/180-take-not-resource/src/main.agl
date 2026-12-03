@@ -45,3 +45,20 @@ impl Eat for Int {
 impl Eat for (Int, Int) {
   fn eat(take self) -> Int { 0 }
 }
+
+// A sum whose variants carry nothing, and recursive records, end the walk.
+type Light = | On | Off
+
+impl Light {
+  fn finish(take self) -> Int { 1 }
+}
+
+type Tree = { left: Forest, right: Forest, size: Int }
+
+type Forest = { first: Tree, second: Tree }
+
+impl Tree {
+  fn finish(take self) -> Int {
+    self.size
+  }
+}

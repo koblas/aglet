@@ -33,3 +33,11 @@ fn kept(q: Quote) -> Int {
 fn made(total: Int) -> Quote {
   Priced(total: total, expires: 0)
 }
+
+// A line break between the parts is layout.
+fn broken(q: Quote) -> Int {
+  match q {
+    Priced(total, expires) => total + expires,
+    Out => 0,
+  }
+}

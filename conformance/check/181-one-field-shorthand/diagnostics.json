@@ -7,11 +7,11 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "",
+            "replace": ") => value,\n  }\n}\n\n// Another name keeps E0200 and its fix.\nfn renamed(w: Wrap) -> Int {\n  match w {\n    Wrap(value: v) => v,\n  }\n}\n\n// Across a line break too: `agl fmt` writes it on one line, positionally.\nfn broken(w: Wrap) -> Int {\n  match w {\n    Wrap(",
             "span": {
               "end": {
-                "col": 22,
-                "line": 10
+                "col": 7,
+                "line": 25
               },
               "file": "src/main.agl",
               "start": {

@@ -17,3 +17,11 @@ fn renamed(w: Wrap) -> Int {
     Wrap(value: v) => v,
   }
 }
+
+// Across a line break too: `agl fmt` writes it on one line, positionally.
+fn broken(w: Wrap) -> Int {
+  match w {
+    Wrap(value:
+      value) => value,
+  }
+}

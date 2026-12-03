@@ -103,6 +103,15 @@ pub(crate) struct Sig {
     pub(crate) receiver: Option<(Mode, Ty)>,
 }
 
+/// What [`Env::holds`] looks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Leaf {
+    /// What `let _ =` must not discard: a `Result`, a task or a resource.
+    Discard,
+    /// A resource or a task.
+    Resource,
+}
+
 /// The std types that are resources (spec section 13).
 const STD_RESOURCES: &[(&str, &str)] = &[("fs", "File"), ("net", "Conn"), ("net", "Listener")];
 
@@ -248,19 +257,6 @@ impl<'a> Env<'a> {
     }
 
     /// The display of a definition as `unit` would write it.
-    /// Whether std type `d` is a resource (spec section 13).
-    pub(crate) fn std_resource(&self, d: &Def) -> bool {
-        matches!(d, Def::Std(m, n) if STD_RESOURCES.contains(&(m, n)))
-    }
-
-    /// Whether package type `name` of `module` is declared `resource`;
-    /// `None` when it does not resolve.
-    pub(crate) fn declared_resource(&self, module: usize, name: &str) -> Option<bool> {
-        let it = self.table(module)?.types.get(name)?;
-        let ast = self.ast(it.unit)?;
-        Some(ast.has_keyword(it.node, Keyword::Resource))
-    }
-
     pub(crate) fn def_name(&self, unit: usize, d: &Def) -> String {
         match d {
             Def::Prelude(n) => (*n).to_string(),
@@ -621,6 +617,23 @@ impl<'a> Env<'a> {
 
     /// The fields of a record or newtype value of type `t`, its type
     /// arguments substituted.
+    /// Whether `t` is a package sum none of whose variants carries fields.
+    fn bare_sum(&self, t: &Ty) -> bool {
+        let Ty::Named(Def::Pkg { module, name }, _) = t else {
+            return false;
+        };
+        let Some((unit, decl)) = self.type_decl(*module, name) else {
+            return false;
+        };
+        let Some(ast) = self.ast(unit) else {
+            return false;
+        };
+        ast.node_of(decl, SyntaxKind::SumDef).is_some_and(|sum| {
+            ast.nodes(sum)
+                .all(|v| ast.kind(v) == Some(SyntaxKind::Variant) && ast.nodes(v).next().is_none())
+        })
+    }
+
     pub(crate) fn fields(&self, t: &Ty) -> Option<Vec<(String, Ty)>> {
         let Ty::Named(Def::Pkg { module, name }, args) = t else {
             return None;
@@ -682,34 +695,45 @@ impl<'a> Env<'a> {
     /// Whether binding `t` to `_` would discard what must not be
     /// discarded: a `Result`, a task, or a resource (decision T-8).
     pub(crate) fn risky(&self, t: &Ty) -> Tri {
-        self.risky_at(t, 0)
+        self.holds(t, Leaf::Discard, &mut Vec::new(), 0)
     }
 
-    fn risky_at(&self, t: &Ty, depth: usize) -> Tri {
+    /// Whether `t` is, or holds, what `leaf` asks for. A package type
+    /// already on `path` adds nothing, so recursive types end; the walk
+    /// stops at the first `Yes`.
+    fn holds(&self, t: &Ty, leaf: Leaf, path: &mut Vec<Def>, depth: usize) -> Tri {
         if depth > 8 {
             return Tri::Unknown;
         }
-        // The worst answer over the parts: a tuple or record that holds a
-        // `Result` would discard it too.
-        let worst = |ts: &mut dyn Iterator<Item = Tri>| {
-            ts.fold(Tri::No, |acc, x| match (acc, x) {
-                (Tri::Yes, _) | (_, Tri::Yes) => Tri::Yes,
-                (Tri::Unknown, _) | (_, Tri::Unknown) => Tri::Unknown,
-                _ => Tri::No,
-            })
+        let any = |ts: &[Ty], path: &mut Vec<Def>| {
+            let mut acc = Tri::No;
+            for x in ts {
+                match self.holds(x, leaf, path, depth + 1) {
+                    Tri::Yes => return Tri::Yes,
+                    Tri::Unknown => acc = Tri::Unknown,
+                    Tri::No => {}
+                }
+            }
+            acc
         };
         match t {
-            Ty::Tuple(ts) => worst(&mut ts.iter().map(|x| self.risky_at(x, depth + 1))),
+            Ty::Prim(_) | Ty::Unit => Tri::No,
+            Ty::Tuple(ts) => any(ts, path),
             Ty::Unknown | Ty::Var(_) | Ty::Param(_) => Tri::Unknown,
-            Ty::Named(Def::Prelude("Result" | "Task"), _) => Tri::Yes,
+            Ty::Named(Def::Prelude("Task"), _) => Tri::Yes,
+            Ty::Named(Def::Prelude("Result"), _) if leaf == Leaf::Discard => Tri::Yes,
             // A resource may sit in an `Option` (spec section 10).
             Ty::Named(Def::Prelude("Option"), args) => match args.first() {
-                Some(t) => self.risky_at(t, depth + 1),
+                Some(_) => any(args, path),
                 None => Tri::Unknown,
+            },
+            Ty::Named(Def::Prelude(_), args) => match leaf {
+                Leaf::Discard => Tri::No,
+                Leaf::Resource => any(args, path),
             },
             Ty::Named(Def::Std(m, n), _) if STD_RESOURCES.contains(&(m, n)) => Tri::Yes,
             Ty::Named(Def::Std(..), _) => Tri::Unknown,
-            Ty::Named(Def::Pkg { module, name }, _) => {
+            Ty::Named(d @ Def::Pkg { module, name }, _) => {
                 let Some(it) = self.table(*module).and_then(|tb| tb.types.get(&**name)) else {
                     return Tri::Unknown;
                 };
@@ -719,13 +743,34 @@ impl<'a> Env<'a> {
                 if ast.has_keyword(it.node, Keyword::Resource) {
                     return Tri::Yes;
                 }
-                match self.fields(t) {
-                    Some(fs) => worst(&mut fs.iter().map(|(_, x)| self.risky_at(x, depth + 1))),
-                    None => Tri::No,
+                if path.contains(d) {
+                    return Tri::No;
                 }
+                path.push(d.clone());
+                let out = match self.fields(t) {
+                    Some(fs) => {
+                        let tys: Vec<Ty> = fs.into_iter().map(|(_, x)| x).collect();
+                        any(&tys, path)
+                    }
+                    // A sum whose variants carry fields, or a refinement, is
+                    // not walked: a resource could sit in it (decision MC-11).
+                    None if leaf == Leaf::Resource && !self.bare_sum(t) => Tri::Unknown,
+                    None => Tri::No,
+                };
+                path.pop();
+                out
             }
-            _ => Tri::No,
+            _ => match leaf {
+                Leaf::Discard => Tri::No,
+                Leaf::Resource => Tri::Unknown,
+            },
         }
+    }
+
+    /// Whether a value of `t` is, or holds, a resource or a task (spec
+    /// sections 5 and 10): what `take self` may consume (decision MC-12).
+    pub(crate) fn holds_resource(&self, t: &Ty) -> Tri {
+        self.holds(t, Leaf::Resource, &mut Vec::new(), 0)
     }
 
     /// The inherent method or constant `name` of a package type.

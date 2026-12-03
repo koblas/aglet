@@ -45,3 +45,13 @@ impl Bundle {
     self.size
   }
 }
+
+// A sum whose variant could hold a resource is left to the resource
+// rules too (decision MC-11).
+type Shape =
+  | Held(file: fs.File)
+  | Empty
+
+impl Shape {
+  fn finish(take self) -> Int { 1 }
+}
