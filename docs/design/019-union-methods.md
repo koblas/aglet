@@ -55,7 +55,8 @@
 
 ## Errors and recovery
 
-- E0351 and E0350 change no type: the call keeps the interface's result or `Option<T>`.
+- E0350 changes no type: the call keeps `Option<T>`. An E0351 call is `Unknown`; nothing reads
+  its type to report again.
 - A bare union is still lowered to `Ty::Union`, so a parameter written `A | B` still types its
   uses; only the declaration is reported.
 
@@ -75,6 +76,9 @@
 | UN-11 | Members giving `m` through different interfaces | One E0351, for the first member's interface, naming the first member that lacks it |
 | UN-12 | A union inferred as a value's type (`Some(e)` is `Option<A \| B>`), and one written as a call's type argument | Inferred unions are types of values and stay legal. A written call type argument is not checked yet (GN-11) |
 | UN-13 | Tuples and newtypes in `find_cause`'s walk | A newtype's `.value` is a field, entered. A tuple is not a record or variant, not entered |
+| UN-14 | `find_cause<Int>()` where a field is a refinement of `Int` | Found: a refinement's value is a value of its base (DOC-SPEC 4). The walk stops after 64 expanded types and is then silent |
+| UN-15 | "`T` is a plain data type" in `find_cause<T>` | `T` must be `Data` as well as the receiver: E0250 at the type argument. A bare union argument is E0200 where written and nothing more |
+| UN-16 | `e.m()` on a union where a member reaches `m` through two interfaces | E0220, fixed by `I.m(e)`, which takes the union when every member implements `I` (else E0351) |
 
 Flips (rewritten to `Result<_, A | B>` on purpose): `check/008` `size(v: Int | String)`, `check/014`
 `seen: Missing | Late`, `check/022` `either(v: Pair | Wrapped)` (accepting), `check/121`
@@ -99,6 +103,16 @@ members), MB-12 (`find_cause` typed), EX-4 (checked).
   beyond the receiver (UN-7, reported); std types undecided in `find_cause`; the four flips
   planned; plain data (UN-8); `main`'s code and shape (UN-9); distinct members (UN-10, partly
   deferred); the walk's newtype, tuple and substitution choices (UN-13). MINORs: UN-11, UN-12.
+- spec-reviewer (review, 23b7cc3): fix-then-ship, 5 MAJOR fixed in the next commit: E0220 and
+  the interface path on unions (UN-16), `find_cause<T>`'s `T` must be `Data` (UN-15), a
+  refinement found as its base (UN-14), one diagnostic for `find_cause<A | B>`. MINORs fixed:
+  `{…}` and E0351 name the failing member, a parameter's fix is its bound. MINOR deferred: 195
+  pins only the union form of `main`'s error (open-items). The E0351 result type is now stated
+  as `Unknown` in the note.
+- rust-reviewer (review, 23b7cc3): fix-then-ship, 2 MAJOR fixed in the next commit: the walk's
+  cap answered `No` (false E0350) and now is silent; `find_cause` and union calls cascaded off an
+  unresolved bound. MINORs fixed: bound fixes for parameters, accepting walk cases (a
+  self-referential sum, 70 distinct types, a growing generic) in 032.
 
 ## As built
 

@@ -118,5 +118,105 @@
         "line": 104
       }
     }
+  },
+  {
+    "code": "E0351",
+    "docs": "agl explain E0351",
+    "fixes": [],
+    "message": "`T` does not implement `Walk`, so `walk` cannot be called on a union holding it: add the bound `T: Walk`, or `match` on the union",
+    "related": [],
+    "rule": "union-lacks-interface",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 120
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 120
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `Nope`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 125
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 125
+      }
+    }
+  },
+  {
+    "code": "E0220",
+    "docs": "agl explain E0220",
+    "fixes": [],
+    "message": "`code_both` is a method of both `First` and `Second`: call it as `First.code_both(…)` to choose",
+    "related": [],
+    "rule": "ambiguous-method",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 157
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 157
+      }
+    }
+  },
+  {
+    "code": "E0351",
+    "docs": "agl explain E0351",
+    "fixes": [],
+    "message": "`PriceError` does not implement `Second`, so `code_both` cannot be called on a union holding it: write `impl Second for PriceError`, or `match` on the union",
+    "related": [],
+    "rule": "union-lacks-interface",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 49,
+        "line": 157
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 48,
+        "line": 157
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`PriceError` does not implement `Show`, so `{…}` cannot embed a `PriceError | StockError` holding it: write `impl Show for PriceError`, or `match` on the union",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 165
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 165
+      }
+    }
   }
 ]

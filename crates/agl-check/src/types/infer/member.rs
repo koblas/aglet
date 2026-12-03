@@ -224,16 +224,38 @@ impl Walk<'_, '_> {
             Box::new(Ty::prelude("Option", vec![want.clone()])),
         );
         let e = self.tab.resolve(bt);
+        if self.env.lost_param(&e) {
+            return result;
+        }
         if self.env.is_data(&e) == Tri::No {
             let en = self.name_of(&e);
+            let inner = super::first_param(&e, 0)
+                .filter(|p| self.env.is_data(&Ty::Param(p.clone())) == Tri::No)
+                .map(|p| p.name.to_string());
+            let why = match (&e, inner) {
+                (Ty::Param(_), _) => format!("add the bound `{en}: Data`"),
+                (_, Some(p)) => format!("`{p}` inside it is not: add the bound `{p}: Data`"),
+                _ => "it holds a function, a `Seq`, a resource or a handle".to_string(),
+            };
             self.error(
                 "E0250",
                 span,
-                format!("`find_cause` searches plain data, and `{en}` is not `Data`: it holds a function, a `Seq`, a resource or a handle"),
+                format!("`find_cause` searches plain data, and `{en}` is not `Data`: {why}"),
             );
             return result;
         }
-        if matches!(want, Ty::Unknown) {
+        // A union argument is E0200 where it is written (decision UN-2).
+        if matches!(want, Ty::Unknown | Ty::Union(_)) || self.env.lost_param(&want) {
+            return result;
+        }
+        // The type looked for is plain data too (DOC-SPEC 9).
+        if self.env.is_data(&want) == Tri::No {
+            let wn = self.name_of(&want);
+            self.error(
+                "E0250",
+                self.ast.span(arg),
+                format!("`find_cause` looks for plain data, and `{wn}` is not `Data`: look for a type without functions, `Seq`s, resources or handles"),
+            );
             return result;
         }
         if self.env.cause_occurs(&e, &want) == Tri::No {
@@ -257,6 +279,21 @@ impl Walk<'_, '_> {
             Found::Bound(d) => Some(d),
             _ => None,
         };
+        // A member reaching `member` through two interfaces: E0220, whose
+        // fix is the interface path (DOC-SPEC 5).
+        let ambiguous = ms
+            .iter()
+            .find_map(|m| match self.env.member(m, member, true) {
+                Found::Ambiguous(ifs) => Some(ifs),
+                _ => None,
+            });
+        if let Some(ifs) = ambiguous {
+            self.ambiguous(member, &ifs, span);
+            return Ty::Unknown;
+        }
+        if self.env.lost_param(bt) {
+            return Ty::Unknown;
+        }
         let Some(iface) = ms.iter().find_map(|m| via(self, m)) else {
             let closed = ms
                 .iter()
@@ -275,35 +312,37 @@ impl Walk<'_, '_> {
             }
             return Ty::Unknown;
         };
-        let iname = self.env.def_name(self.unit, &iface);
-        let IfaceMember::Fn(raw) = self.env.iface_member(&iface, member) else {
-            return Ty::Unknown;
-        };
-        if !self_only_receiver(&raw) {
-            self.error(
-                "E0351",
-                span,
-                format!(
-                    "`{iname}.{member}` takes `Self` beyond its receiver, so it cannot be called on a union: `match` on the union and call it on each member"
-                ),
-            );
-            return Ty::Unknown;
-        }
-        if let Some(lacking) = ms
-            .iter()
-            .find(|m| self.env.implements(m, &iface) == Tri::No)
-        {
-            let mn = self.name_of(lacking);
-            self.error(
-                "E0351",
-                span,
-                format!(
-                    "`{mn}` does not implement `{iname}`, so `{member}` cannot be called on a union holding it: write `impl {iname} for {mn}`, or `match` on the union"
-                ),
-            );
+        if let Some(why) = self.union_lacks(ms, &iface, member) {
+            self.error("E0351", span, why);
             return Ty::Unknown;
         }
         self.bound_call(n, bt, member, &iface, span)
+    }
+
+    /// Why a union of members `ms` cannot reach `iface`'s `member`: the
+    /// function takes `Self` beyond its receiver (decision UN-7), or a
+    /// member does not implement `iface` (decision UN-11).
+    fn union_lacks(&self, ms: &[Ty], iface: &Def, member: &str) -> Option<String> {
+        let iname = self.env.def_name(self.unit, iface);
+        if let IfaceMember::Fn(raw) = self.env.iface_member(iface, member)
+            && !self_only_receiver(&raw)
+        {
+            return Some(format!(
+                "`{iname}.{member}` takes `Self` beyond its receiver, so it cannot be called on a union: `match` on the union and call it on each member"
+            ));
+        }
+        let lacking = ms
+            .iter()
+            .find(|m| self.env.implements(m, iface) == Tri::No)?;
+        let mn = self.name_of(lacking);
+        let fix = if matches!(lacking, Ty::Param(_)) {
+            format!("add the bound `{mn}: {iname}`")
+        } else {
+            format!("write `impl {iname} for {mn}`")
+        };
+        Some(format!(
+            "`{mn}` does not implement `{iname}`, so `{member}` cannot be called on a union holding it: {fix}, or `match` on the union"
+        ))
     }
 
     /// The type of `x.member(…)` for `x` of a type parameter whose bound
@@ -1222,6 +1261,22 @@ impl Walk<'_, '_> {
                 return Ty::Unknown;
             }
             _ => {}
+        }
+        // A union takes the interface path when every member implements
+        // the interface (DOC-SPEC 9): the way out of an E0220 on it.
+        if let Ty::Union(ms) = self.tab.shallow(&r) {
+            if self.env.lost_param(&r) {
+                return open(self);
+            }
+            if let Some(why) = self.union_lacks(&ms, iface, member) {
+                let at = match (receiver, &first) {
+                    (Some(_), Some((a, _))) => self.ast.span(*a),
+                    _ => self.ast.span(pc.callee),
+                };
+                self.error("E0351", at, why);
+                return Ty::Unknown;
+            }
+            return open(self);
         }
         let base = self.env.refinement_base(&r).unwrap_or_else(|| r.clone());
         let pkg = |t: &Ty, w: &Self| matches!(t, Ty::Named(Def::Pkg { .. }, _)) && w.env.closed(t);

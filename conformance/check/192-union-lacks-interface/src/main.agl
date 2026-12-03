@@ -104,3 +104,64 @@ fn coded(outcome: Result<Quote, StockError | PriceError>) -> Int {
     Err(failure) => failure.code_of(),
   }
 }
+
+// A type parameter member: the fix is its bound.
+interface Walk {
+  fn walk(self) -> Int
+}
+
+impl Walk for StockError {
+  fn walk(self) -> Int { 0 }
+}
+
+fn stepped<T>(x: T, outcome: Result<Quote, StockError | T>) -> Int {
+  match outcome {
+    Ok(_) => 0,
+    Err(failure) => failure.walk(),
+  }
+}
+
+// An unresolved bound reports once, at the bound.
+fn lost<T: Nope>(x: T, outcome: Result<Quote, StockError | T>) -> Int {
+  match outcome {
+    Ok(_) => 0,
+    Err(failure) => failure.walk(),
+  }
+}
+
+// Two interfaces declaring `code_both`: E0220, fixed by the interface path,
+// which needs every member to implement it.
+interface First {
+  fn code_both(self) -> Int
+}
+
+interface Second {
+  fn code_both(self) -> Int
+}
+
+impl First for StockError {
+  fn code_both(self) -> Int { 1 }
+}
+
+impl Second for StockError {
+  fn code_both(self) -> Int { 2 }
+}
+
+impl First for PriceError {
+  fn code_both(self) -> Int { 3 }
+}
+
+fn both(outcome: Result<Quote, StockError | PriceError>) -> Int {
+  match outcome {
+    Ok(_) => 0,
+    Err(e) => e.code_both() + Second.code_both(e),
+  }
+}
+
+// `{…}` on a union names the member without `Show`.
+fn shown(outcome: Result<Quote, StockError | PriceError>) -> String {
+  match outcome {
+    Ok(_) => "",
+    Err(e) => f"{e}",
+  }
+}

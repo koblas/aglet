@@ -1965,6 +1965,18 @@ impl Walk<'_, '_> {
         }
         let tn = self.name_of(&t);
         let show = Def::Prelude("Show");
+        // A union names its first member without `Show` (decision UN-11).
+        if let Ty::Union(ms) = &t
+            && let Some(m) = ms.iter().find(|m| self.env.implements(m, &show) == Tri::No)
+        {
+            let mn = self.name_of(m);
+            self.error(
+                "E0240",
+                self.ast.span(e),
+                format!("`{mn}` does not implement `Show`, so `{{…}}` cannot embed a `{tn}` holding it: write `impl Show for {mn}`, or `match` on the union"),
+            );
+            return;
+        }
         let fix = match &t {
             Ty::Param(_) => format!("add the bound `{tn}: Show`"),
             _ if let Some((arg, b)) = self.env.blocked_by(&t, &show) => {

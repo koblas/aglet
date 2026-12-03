@@ -121,11 +121,17 @@ impl<'a> Env<'a> {
     }
 
     fn occurs_in(&self, e: &Ty, want: &Ty, seen: &mut Vec<Ty>) -> Tri {
-        if e == want {
+        // A refinement's value is a value of its base (DOC-SPEC 4).
+        if e == want || self.refinement_base(e).as_ref() == Some(want) {
             return Tri::Yes;
         }
-        if seen.contains(e) || seen.len() > 64 {
+        // A revisit adds nothing; a walk past the cap (a type that grows
+        // as it unfolds) stays silent.
+        if seen.contains(e) {
             return Tri::No;
+        }
+        if seen.len() > 64 {
+            return Tri::Unknown;
         }
         let parts: Vec<Ty> = match e {
             Ty::Unknown | Ty::Var(_) | Ty::Param(_) | Ty::Named(Def::Std(..), _) => {
@@ -140,6 +146,9 @@ impl<'a> Env<'a> {
             },
             _ => Vec::new(),
         };
+        if parts.is_empty() {
+            return Tri::No;
+        }
         seen.push(e.clone());
         let mut acc = Tri::No;
         for p in &parts {

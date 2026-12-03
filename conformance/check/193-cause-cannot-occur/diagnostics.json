@@ -118,5 +118,65 @@
         "line": 34
       }
     }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `Nope`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`find_cause` looks for plain data, and `Holder` is not `Data`: look for a type without functions, `Seq`s, resources or handles",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 54
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 54
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "a union `A | B` is a type only as `Result`'s error argument: declare a sum type, or return a `Result`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 55
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 55
+      }
+    }
   }
 ]

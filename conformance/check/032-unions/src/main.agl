@@ -90,3 +90,280 @@ fn deeper(h: Held, w: Wrap<StockError>) -> Int {
     _ => 0,
   }
 }
+
+// A self-referential type ends the walk; past the walk's cap (many
+// distinct types, or a type that grows as it unfolds) the check is silent.
+type Chain =
+  | End
+  | Link(next: Chain, cause: StockError)
+
+type R0 = { v0: Int }
+
+type R1 = { v1: Int }
+
+type R2 = { v2: Int }
+
+type R3 = { v3: Int }
+
+type R4 = { v4: Int }
+
+type R5 = { v5: Int }
+
+type R6 = { v6: Int }
+
+type R7 = { v7: Int }
+
+type R8 = { v8: Int }
+
+type R9 = { v9: Int }
+
+type R10 = { v10: Int }
+
+type R11 = { v11: Int }
+
+type R12 = { v12: Int }
+
+type R13 = { v13: Int }
+
+type R14 = { v14: Int }
+
+type R15 = { v15: Int }
+
+type R16 = { v16: Int }
+
+type R17 = { v17: Int }
+
+type R18 = { v18: Int }
+
+type R19 = { v19: Int }
+
+type R20 = { v20: Int }
+
+type R21 = { v21: Int }
+
+type R22 = { v22: Int }
+
+type R23 = { v23: Int }
+
+type R24 = { v24: Int }
+
+type R25 = { v25: Int }
+
+type R26 = { v26: Int }
+
+type R27 = { v27: Int }
+
+type R28 = { v28: Int }
+
+type R29 = { v29: Int }
+
+type R30 = { v30: Int }
+
+type R31 = { v31: Int }
+
+type R32 = { v32: Int }
+
+type R33 = { v33: Int }
+
+type R34 = { v34: Int }
+
+type R35 = { v35: Int }
+
+type R36 = { v36: Int }
+
+type R37 = { v37: Int }
+
+type R38 = { v38: Int }
+
+type R39 = { v39: Int }
+
+type R40 = { v40: Int }
+
+type R41 = { v41: Int }
+
+type R42 = { v42: Int }
+
+type R43 = { v43: Int }
+
+type R44 = { v44: Int }
+
+type R45 = { v45: Int }
+
+type R46 = { v46: Int }
+
+type R47 = { v47: Int }
+
+type R48 = { v48: Int }
+
+type R49 = { v49: Int }
+
+type R50 = { v50: Int }
+
+type R51 = { v51: Int }
+
+type R52 = { v52: Int }
+
+type R53 = { v53: Int }
+
+type R54 = { v54: Int }
+
+type R55 = { v55: Int }
+
+type R56 = { v56: Int }
+
+type R57 = { v57: Int }
+
+type R58 = { v58: Int }
+
+type R59 = { v59: Int }
+
+type R60 = { v60: Int }
+
+type R61 = { v61: Int }
+
+type R62 = { v62: Int }
+
+type R63 = { v63: Int }
+
+type R64 = { v64: Int }
+
+type R65 = { v65: Int }
+
+type R66 = { v66: Int }
+
+type R67 = { v67: Int }
+
+type R68 = { v68: Int }
+
+type R69 = { v69: Int }
+
+type Top = {
+  f0: R0,
+  f1: R1,
+  f2: R2,
+  f3: R3,
+  f4: R4,
+  f5: R5,
+  f6: R6,
+  f7: R7,
+  f8: R8,
+  f9: R9,
+  f10: R10,
+  f11: R11,
+  f12: R12,
+  f13: R13,
+  f14: R14,
+  f15: R15,
+  f16: R16,
+  f17: R17,
+  f18: R18,
+  f19: R19,
+  f20: R20,
+  f21: R21,
+  f22: R22,
+  f23: R23,
+  f24: R24,
+  f25: R25,
+  f26: R26,
+  f27: R27,
+  f28: R28,
+  f29: R29,
+  f30: R30,
+  f31: R31,
+  f32: R32,
+  f33: R33,
+  f34: R34,
+  f35: R35,
+  f36: R36,
+  f37: R37,
+  f38: R38,
+  f39: R39,
+  f40: R40,
+  f41: R41,
+  f42: R42,
+  f43: R43,
+  f44: R44,
+  f45: R45,
+  f46: R46,
+  f47: R47,
+  f48: R48,
+  f49: R49,
+  f50: R50,
+  f51: R51,
+  f52: R52,
+  f53: R53,
+  f54: R54,
+  f55: R55,
+  f56: R56,
+  f57: R57,
+  f58: R58,
+  f59: R59,
+  f60: R60,
+  f61: R61,
+  f62: R62,
+  f63: R63,
+  f64: R64,
+  f65: R65,
+  f66: R66,
+  f67: R67,
+  f68: R68,
+  f69: R69,
+  last: Held,
+}
+
+type Grows<T> = { next: Option<Grows<List<T>>>, cause: Held }
+
+fn walked(c: Chain, t: Top, g: Grows<Int>) -> Int {
+  let a = c.find_cause<StockError>()
+  let b = t.find_cause<StockError>()
+  let d = g.find_cause<StockError>()
+  match (a, b, d) {
+    _ => 0,
+  }
+}
+
+// Two interfaces declaring `code`: the interface path takes the union
+// (DOC-SPEC 5, 9).
+interface Code1 {
+  fn code(self) -> Int
+}
+
+interface Code2 {
+  fn code(self) -> Int
+}
+
+impl Code1 for StockError {
+  fn code(self) -> Int { 1 }
+}
+
+impl Code2 for StockError {
+  fn code(self) -> Int { 2 }
+}
+
+impl Code1 for PriceError {
+  fn code(self) -> Int { 3 }
+}
+
+impl Code2 for PriceError {
+  fn code(self) -> Int { 4 }
+}
+
+fn coded(outcome: Result<Quote, StockError | PriceError>) -> Int {
+  match outcome {
+    Ok(_) => 0,
+    Err(e) => Code1.code(e) + Code2.code(e),
+  }
+}
+
+// A refinement's value is a value of its base (DOC-SPEC 4).
+type Pct = Int in 0..=100
+
+type Rated = { p: Pct }
+
+fn rated(r: Rated, outcome: Result<Quote, StockError | PriceError>) -> String {
+  let found = r.find_cause<Int>()
+  match (found, outcome) {
+    (_, Err(e)) => f"{e}",
+    _ => "",
+  }
+}
