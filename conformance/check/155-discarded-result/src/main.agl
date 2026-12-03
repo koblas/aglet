@@ -31,3 +31,11 @@ fn statement_result() {
 fn discard_option(file: Option<fs.File>) {
   let _ = file
 }
+
+type Shell<T> = { item: T }
+
+// A `Result` two instantiations deep is still discarded.
+fn nested_shell() -> Int {
+  let _ = Shell(Shell(load()))
+  0
+}

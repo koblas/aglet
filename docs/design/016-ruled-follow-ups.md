@@ -135,3 +135,13 @@ constructor patterns and the formatter ("A field pattern `total: total` becomes 
   `Option<fs.File>` and `pub let`; MC-10's message names the interface; E0502's explain text
   gives one fix.
 - VA-8 ruled at rev 245 during the fix pass; its literal check is added here (172).
+- spec-reviewer (review r2, 4c5fdd9): fix-then-ship. MAJORs fixed: the walk's path compared
+  definitions, not instantiations, so `Box<Box<fs.File>>` got E0502 and `let _ = Shell(Shell(r))`
+  lost E0331 (now keyed on the whole type; pinned in 028 and 155); a refinement judged by its
+  base (MC-12, pinned in 180). Noted, from before: `[1]` at `List<m.Opq>` is E0200 (containers do
+  not relax refinements) beside the literal's E0197.
+- rust-reviewer (review r2, 4c5fdd9): fix-then-ship. BLOCKER fixed: a wide type graph
+  with no cycle still hung the walk; each walk now keeps its answers per type (`Walked`), and the
+  depth cap rose to 32 since it only bounds a type that grows its own arguments (pinned in 180).
+  MINORs: the doc line of `fields` restored; `q == 3` at `q: m.Opq` reads the literal at
+  `m.Opq`, so E0197, as VA-8 says (pinned in 172); the list-literal note as above.

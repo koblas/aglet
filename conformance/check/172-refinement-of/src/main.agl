@@ -31,3 +31,8 @@ fn literal_open() -> m.Open { 3 }
 fn literal_in_call(f: fn(m.Opq) -> Int) -> Int {
   f(4)
 }
+
+// A literal compared with one is read at its type too.
+fn literal_compared(q: m.Opq) -> Bool {
+  q == 3
+}

@@ -323,5 +323,87 @@
         "line": 87
       }
     }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 94
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 94
+              }
+            }
+          }
+        ],
+        "title": "write `self`"
+      }
+    ],
+    "message": "`Small` is not a resource type or a task, so `spend` cannot take `take self`: write `self`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 94
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 94
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 117
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 117
+              }
+            }
+          }
+        ],
+        "title": "write `self`"
+      }
+    ],
+    "message": "`A0` is not a resource type or a task, so `finish` cannot take `take self`: write `self`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 117
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 117
+      }
+    }
   }
 ]

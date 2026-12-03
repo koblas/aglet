@@ -60,3 +60,10 @@ impl Shape {
 impl Closing for Option<fs.File> {
   fn finish(take self) -> Int { 3 }
 }
+
+// Another instantiation of the same generic type is walked too.
+type Box<T> = { item: T }
+
+impl Box<Box<fs.File>> {
+  fn shut(take self) -> Int { 0 }
+}
