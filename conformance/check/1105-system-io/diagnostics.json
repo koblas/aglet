@@ -9,6 +9,166 @@
     "severity": "error",
     "span": {
       "end": {
+        "col": 11,
+        "line": 5
+      },
+      "file": "spec/helpers.agl",
+      "start": {
+        "col": 5,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0821",
+    "docs": "agl explain E0821",
+    "fixes": [],
+    "message": "`t.system()` gives the real `Io`, which only integration tests in `spec/*.integration.agl` may use: use the simulated `t.io`",
+    "related": [],
+    "rule": "system-io-outside-integration",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 5
+      },
+      "file": "spec/main.spec.agl",
+      "start": {
+        "col": 14,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0821",
+    "docs": "agl explain E0821",
+    "fixes": [],
+    "message": "`real_io` is declared in an integration test file, which may use the real `Io`: only integration test files may use it",
+    "related": [],
+    "rule": "system-io-outside-integration",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 12
+      },
+      "file": "spec/main.spec.agl",
+      "start": {
+        "col": 11,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0821",
+    "docs": "agl explain E0821",
+    "fixes": [],
+    "message": "`Real` is declared in an integration test file, which may use the real `Io`: only integration test files may use it",
+    "related": [],
+    "rule": "system-io-outside-integration",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 43,
+        "line": 16
+      },
+      "file": "spec/main.spec.agl",
+      "start": {
+        "col": 39,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0821",
+    "docs": "agl explain E0821",
+    "fixes": [],
+    "message": "`io` is declared in an integration test file, which may use the real `Io`: only integration test files may use it",
+    "related": [],
+    "rule": "system-io-outside-integration",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 17
+      },
+      "file": "spec/main.spec.agl",
+      "start": {
+        "col": 13,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0821",
+    "docs": "agl explain E0821",
+    "fixes": [],
+    "message": "`Fake` is declared in an integration test file, which may use the real `Io`: only integration test files may use it",
+    "related": [],
+    "rule": "system-io-outside-integration",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 22
+      },
+      "file": "spec/main.spec.agl",
+      "start": {
+        "col": 11,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "E0821",
+    "docs": "agl explain E0821",
+    "fixes": [],
+    "message": "this `impl` is in an integration test file, which may use the real `Io`, but `Int` is not: other tests could reach the real `Io` through it; declare the type in an integration test file",
+    "related": [],
+    "rule": "system-io-outside-integration",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 20
+      },
+      "file": "spec/real.integration.agl",
+      "start": {
+        "col": 16,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0821",
+    "docs": "agl explain E0821",
+    "fixes": [],
+    "message": "this `impl` is in an integration test file, which may use the real `Io`, but `W` is not: other tests could reach the real `Io` through it; declare the type in an integration test file",
+    "related": [],
+    "rule": "system-io-outside-integration",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 6
+      },
+      "file": "spec/world.integration.agl",
+      "start": {
+        "col": 16,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0821",
+    "docs": "agl explain E0821",
+    "fixes": [],
+    "message": "`t.system()` gives the real `Io`, which only integration tests in `spec/*.integration.agl` may use: use the simulated `t.io`",
+    "related": [],
+    "rule": "system-io-outside-integration",
+    "severity": "error",
+    "span": {
+      "end": {
         "col": 24,
         "line": 6
       },

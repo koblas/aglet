@@ -1,9 +1,9 @@
 //! Runs `conformance/check/*` (spec section 15, "Conformance suite").
 //!
-//! A case directory is named `XNNN-name` and holds a package: `agl.toml` and
-//! `src/**/*.agl`. A leading `0` makes it accepting: no diagnostics. A leading
-//! `1` makes it rejecting: at least one, recorded in `diagnostics.json` as one
-//! array over every file, in report order.
+//! A case directory is named `XNNN-name` and holds a package: `agl.toml`,
+//! `src/**/*.agl` and `spec/**/*.agl`. A leading `0` makes it accepting: no
+//! diagnostics. A leading `1` makes it rejecting: at least one, recorded in
+//! `diagnostics.json` as one array over every file, in report order.
 //!
 //! Every safe fix is applied on its own and the package re-checked: the fix
 //! must remove its diagnostic and add none.
@@ -37,7 +37,8 @@ fn cases() -> Vec<PathBuf> {
     v
 }
 
-/// Every `.agl` file under `dir/src`, as (package-relative path, bytes).
+/// Every `.agl` file under `dir/src` and `dir/spec`, as (package-relative
+/// path, bytes).
 fn read_package(dir: &Path) -> PackageSource {
     fn walk(base: &Path, dir: &Path, out: &mut Vec<(String, Vec<u8>)>) {
         let Ok(entries) = std::fs::read_dir(dir) else {
@@ -60,6 +61,8 @@ fn read_package(dir: &Path) -> PackageSource {
     }
     let mut files = Vec::new();
     walk(dir, &dir.join("src"), &mut files);
+    walk(dir, &dir.join("spec"), &mut files);
+    files.retain(|(path, _)| agl_check::is_source_path(path));
     files.sort();
     PackageSource {
         manifest: std::fs::read(dir.join("agl.toml")).unwrap_or_default(),

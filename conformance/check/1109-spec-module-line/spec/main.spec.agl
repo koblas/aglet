@@ -1,0 +1,7 @@
+// A file under `spec/` is in module `app.spec`, not the module it tests:
+// E0150, with a safe fix.
+module app
+
+fn ones(t: Test) {
+  t.equal(1, want: 1)
+}

@@ -1,0 +1,104 @@
+[
+  {
+    "code": "E0150",
+    "docs": "agl explain E0150",
+    "fixes": [],
+    "message": "`spec/Bad/` is not a module path: each directory under `spec/` must be a module name (`[a-z_][a-z0-9_]*`, not a reserved word); rename the directory",
+    "related": [],
+    "rule": "module-path",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 2
+      },
+      "file": "spec/Bad/x.spec.agl",
+      "start": {
+        "col": 8,
+        "line": 2
+      }
+    }
+  },
+  {
+    "code": "E0150",
+    "docs": "agl explain E0150",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "app.spec",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 3
+              },
+              "file": "spec/main.spec.agl",
+              "start": {
+                "col": 8,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "write `module app.spec`"
+      }
+    ],
+    "message": "a file in `spec/` belongs to module `app.spec`, not `app`",
+    "related": [],
+    "rule": "module-path",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 3
+      },
+      "file": "spec/main.spec.agl",
+      "start": {
+        "col": 8,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "E0150",
+    "docs": "agl explain E0150",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "app.spec.quotes",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 2
+              },
+              "file": "spec/quotes/quote.spec.agl",
+              "start": {
+                "col": 8,
+                "line": 2
+              }
+            }
+          }
+        ],
+        "title": "write `module app.spec.quotes`"
+      }
+    ],
+    "message": "a file in `spec/quotes/` belongs to module `app.spec.quotes`, not `app.quotes`",
+    "related": [],
+    "rule": "module-path",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 2
+      },
+      "file": "spec/quotes/quote.spec.agl",
+      "start": {
+        "col": 8,
+        "line": 2
+      }
+    }
+  }
+]

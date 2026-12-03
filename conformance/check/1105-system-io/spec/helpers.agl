@@ -1,0 +1,16 @@
+module app.spec
+
+// Nor is a helper file under `spec/`: E0821.
+fn real(t: Test) -> Io {
+  t.system()
+}
+
+type W = { n: Int }
+
+interface World {
+  fn world(self, t: Test) -> Io
+}
+
+fn via_bound<T: World>(t: Test, x: T) -> Io {
+  x.world(t)
+}

@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0150",
+    "docs": "agl explain E0150",
+    "fixes": [],
+    "message": "`src/spec/` cannot hold modules: `app.spec` is the module of the test files in `spec/`; rename the directory",
+    "related": [],
+    "rule": "module-path",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 3
+      },
+      "file": "src/spec/more.agl",
+      "start": {
+        "col": 8,
+        "line": 3
+      }
+    }
+  }
+]

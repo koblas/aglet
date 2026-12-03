@@ -1,0 +1,5 @@
+// `src/spec/` would be module `app.spec`, the module of the files under
+// `spec/`: one E0150 for the directory, at its first file.
+module app.spec
+
+pub fn three() -> Int { 3 }

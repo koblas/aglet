@@ -17,8 +17,8 @@ pub(crate) enum Target {
     Module(usize),
     Std(&'static StdModule),
     Dependency,
-    /// E0198 was reported. The name still binds, so its uses cascade no
-    /// further.
+    /// E0198 was reported, or E0801 for a module of test files only. The
+    /// name still binds, so its uses cascade no further.
     Unknown,
 }
 
@@ -118,28 +118,47 @@ pub(crate) fn resolve(
             } else {
                 Target::Unknown
             };
-            // An import names a module; one that names a module's item is
-            // E0160 and binds nothing (spec section 7).
-            let item_of = matches!(target, Target::Unknown)
-                .then(|| names_item(manifest, pkg, tables, &segs))
-                .flatten();
-            if let Some(parent) = &item_of {
-                let seg = parent.rsplit('.').next().unwrap_or_default();
-                o.push(Diagnostic::error(
-                    "E0160",
-                    ast.span(path_node),
-                    format!(
-                        "`{path}` names the item `{last}` of module `{parent}`, not a module; \
-                         import `{parent}` and write `{seg}.{last}`"
-                    ),
-                ));
-            } else if matches!(target, Target::Unknown) {
-                o.push(Diagnostic::error(
-                    "E0198",
-                    ast.span(path_node),
-                    unknown_module_message(&path, first, &manifest.name),
-                ));
-            }
+            // A module of test files only is left out of builds, and none of
+            // its items may be used from another module: E0801, and the
+            // import binds with no target, so its uses add nothing.
+            let (target, item_of) = match target {
+                Target::Module(m) if pkg.is_test_module(m) && pkg.module_of.get(i) != Some(&m) => {
+                    o.push(Diagnostic::error(
+                        "E0801",
+                        ast.span(path_node),
+                        format!(
+                            "`{path}` holds only test files, which builds leave out: no other \
+                             module may import it"
+                        ),
+                    ));
+                    (Target::Unknown, None)
+                }
+                // An import names a module; one that names a module's item
+                // is E0160 and binds nothing (spec section 7).
+                Target::Unknown => {
+                    let item_of = names_item(manifest, pkg, tables, &segs);
+                    o.push(match &item_of {
+                        Some(parent) => {
+                            let seg = parent.rsplit('.').next().unwrap_or_default();
+                            Diagnostic::error(
+                                "E0160",
+                                ast.span(path_node),
+                                format!(
+                                    "`{path}` names the item `{last}` of module `{parent}`, not \
+                                     a module; import `{parent}` and write `{seg}.{last}`"
+                                ),
+                            )
+                        }
+                        None => Diagnostic::error(
+                            "E0198",
+                            ast.span(path_node),
+                            unknown_module_message(&path, first, &manifest.name),
+                        ),
+                    });
+                    (Target::Unknown, item_of)
+                }
+                t => (t, None),
+            };
             let mut binds = item_of.is_none();
             if !binds {
                 // E0160 above: the import binds nothing.
@@ -242,8 +261,17 @@ fn unknown_module_message(path: &str, first: &str, package: &str) -> String {
                 .join(", ")
         )
     } else if first == package {
-        let dir = path.split('.').skip(1).collect::<Vec<_>>().join("/");
-        format!("no module `{path}`: there is no `.agl` file in `src/{dir}/`")
+        // `src/spec/` is reserved, so `app.spec…` is only ever under `spec/`.
+        let segs: Vec<&str> = path.split('.').skip(1).collect();
+        let root = if segs.first() == Some(&"spec") {
+            ""
+        } else {
+            "src/"
+        };
+        format!(
+            "no module `{path}`: there is no `.agl` file in `{root}{}/`",
+            segs.join("/")
+        )
     } else {
         format!(
             "no module `{path}`: `{first}` is neither this package (`{package}`), `std`, nor a \

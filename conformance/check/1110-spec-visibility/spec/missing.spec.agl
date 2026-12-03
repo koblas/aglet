@@ -1,0 +1,9 @@
+module app.spec
+
+// `app.spec.nope` would be `spec/nope/`, since `src/spec/` is reserved:
+// E0198.
+import app.spec.nope
+
+fn uses_nothing(t: Test) {
+  t.equal(nope.x(), want: 1)
+}

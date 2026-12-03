@@ -1,5 +1,7 @@
 //! Modules (spec section 3): a module is a directory under `src/`, and its
-//! path is the package name followed by that directory path. E0150.
+//! path is the package name followed by that directory path. A directory
+//! under `spec/` is a module too, `<package>.spec…`, of test files only
+//! (spec section 12). E0150.
 
 use crate::Unit;
 use crate::manifest::is_module_name;
@@ -19,32 +21,100 @@ pub(crate) struct Package {
     pub(crate) by_path: HashMap<String, usize>,
     /// E0150, by unit index.
     pub(crate) diagnostics: Vec<(usize, Diagnostic)>,
-    /// For each unit, whether it is a test file (DOC-SPEC 12).
-    pub(crate) test_file: Vec<bool>,
+    /// For each unit, what kind of file it is (DOC-SPEC 12).
+    pub(crate) kind: Vec<FileKind>,
+}
+
+/// What a source file is for (DOC-SPEC 12, decisions TS-1 and TS-12).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum FileKind {
+    /// An ordinary file under `src/`, part of builds.
+    Shipped,
+    /// `src/…/<name>_test.agl`, a sibling of its module's other files.
+    UnitTest,
+    /// Any file under `spec/` but an integration test file.
+    Spec,
+    /// `spec/…/<name>.integration.agl`: may use the real `Io`.
+    Integration,
+}
+
+impl FileKind {
+    pub(crate) fn of(path: &str) -> FileKind {
+        let file = path.rsplit('/').next().unwrap_or_default();
+        let stem_before = |suffix: &str| file.strip_suffix(suffix).is_some_and(|s| !s.is_empty());
+        if path.starts_with("spec/") {
+            if stem_before(".integration.agl") {
+                FileKind::Integration
+            } else {
+                FileKind::Spec
+            }
+        } else if path.starts_with("src/") && stem_before("_test.agl") {
+            FileKind::UnitTest
+        } else {
+            FileKind::Shipped
+        }
+    }
+
+    pub(crate) fn is_test(self) -> bool {
+        self != FileKind::Shipped
+    }
 }
 
 impl Package {
+    /// Whether `unit` is a test file: builds leave it out.
+    pub(crate) fn is_test(&self, unit: usize) -> bool {
+        self.kind.get(unit).is_some_and(|k| k.is_test())
+    }
+
+    /// Whether `unit` is an integration test file.
+    pub(crate) fn is_integration(&self, unit: usize) -> bool {
+        self.kind.get(unit) == Some(&FileKind::Integration)
+    }
+
+    /// Whether every file of module `m` is a test file, so that no other
+    /// module may use any of its items (E0801).
+    pub(crate) fn is_test_module(&self, m: usize) -> bool {
+        self.modules
+            .get(m)
+            .is_some_and(|m| m.files.iter().all(|&f| self.is_test(f)))
+    }
+
+    /// The code for a use, from `unit`, of an item declared in `decl`: E0801
+    /// when `decl` is a test file `unit` may not reach (decision TS-3), and
+    /// E0821 when it is an integration test file and `unit` is not one
+    /// (decision TS-15). Each use is reported, as for any unknown name.
+    pub(crate) fn test_use(&self, unit: usize, decl: usize) -> Option<&'static str> {
+        if !self.may_use(unit, decl) {
+            Some("E0801")
+        } else if self.is_integration(decl) && !self.is_integration(unit) {
+            Some("E0821")
+        } else {
+            None
+        }
+    }
+
     /// Whether code in `unit` may use an item declared in `decl`: anything
     /// may, except an item of a test file, which only the test files of its
     /// own module may use (E0801, decision TS-3).
     pub(crate) fn may_use(&self, unit: usize, decl: usize) -> bool {
-        let test = |u: usize| self.test_file.get(u).copied().unwrap_or(false);
-        !test(decl) || (test(unit) && self.module_of.get(unit) == self.module_of.get(decl))
+        !self.is_test(decl)
+            || (self.is_test(unit) && self.module_of.get(unit) == self.module_of.get(decl))
     }
 }
 
-/// Whether `path` names a test file: `src/…/<name>_test.agl`, a sibling of
-/// its module's other files (DOC-SPEC 12, decision TS-1).
-pub(crate) fn is_test_path(path: &str) -> bool {
-    path.starts_with("src/")
-        && path
-            .rsplit('/')
-            .next()
-            .and_then(|f| f.strip_suffix("_test.agl"))
-            .is_some_and(|stem| !stem.is_empty())
+/// Whether `path` is a source file of a package: `src/**/*.agl`, or
+/// `spec/**/*.agl` (decision TS-12).
+pub fn is_source_path(path: &str) -> bool {
+    (path.starts_with("src/") || path.starts_with("spec/")) && path.ends_with(".agl")
 }
 
-/// The directory segments of `src/a/b/x.agl`: `["a", "b"]`.
+/// The top directory of a package-relative path, `src` or `spec`.
+fn root_of(path: &str) -> &str {
+    path.split_once('/').map_or("src", |(r, _)| r)
+}
+
+/// The module segments of a path: `src/a/b/x.agl` gives `["a", "b"]`, and
+/// `spec/a/x.spec.agl` gives `["spec", "a"]`.
 fn dir_segments(path: &str) -> Vec<&str> {
     let mut parts: Vec<&str> = path.split('/').collect();
     parts.pop();
@@ -54,24 +124,38 @@ fn dir_segments(path: &str) -> Vec<&str> {
     parts
 }
 
-/// Groups the units into modules and checks each `module` line.
+/// Groups the units into modules and checks each `module` line. A directory
+/// under `src/spec/` would share its path with one under `spec/`, so it is
+/// reserved: it gets a module of its own, out of `by_path`, and `src/spec/`
+/// gets one E0150, at its first file with a `module` line (decision TS-14).
 pub(crate) fn build(package: &str, units: &[Unit]) -> Package {
     let mut pkg = Package {
         modules: Vec::new(),
         module_of: Vec::with_capacity(units.len()),
         by_path: HashMap::new(),
         diagnostics: Vec::new(),
-        test_file: Vec::with_capacity(units.len()),
+        kind: units.iter().map(|u| FileKind::of(u.file.name())).collect(),
     };
+    // Reserved `src/spec/…` directories, by module path.
+    let mut reserved: HashMap<String, usize> = HashMap::new();
+    // `src/spec/` is reported once, at the first file under it that has a
+    // `module` line: renaming it clears every directory below.
+    let mut reserved_done = false;
     for (i, u) in units.iter().enumerate() {
-        pkg.test_file.push(is_test_path(u.file.name()));
-        let segs = dir_segments(u.file.name());
+        let name = u.file.name();
+        let segs = dir_segments(name);
         let valid = segs.iter().all(|s| is_module_name(s));
         let path = std::iter::once(package)
             .chain(segs.iter().copied())
             .collect::<Vec<_>>()
             .join(".");
-        let m = *pkg.by_path.entry(path.clone()).or_insert_with(|| {
+        let is_reserved = root_of(name) == "src" && segs.first() == Some(&"spec");
+        let table = if is_reserved {
+            &mut reserved
+        } else {
+            &mut pkg.by_path
+        };
+        let m = *table.entry(path.clone()).or_insert_with(|| {
             pkg.modules.push(Module {
                 path: path.clone(),
                 files: Vec::new(),
@@ -82,11 +166,39 @@ pub(crate) fn build(package: &str, units: &[Unit]) -> Package {
             module.files.push(i);
         }
         pkg.module_of.push(m);
-        if let Some(d) = check_module_line(u, &path, valid) {
+        let d = if is_reserved {
+            if reserved_done {
+                None
+            } else {
+                let d = reserved_dir(u, package);
+                reserved_done = d.is_some();
+                d
+            }
+        } else {
+            check_module_line(u, &path, valid)
+        };
+        if let Some(d) = d {
             pkg.diagnostics.push((i, d));
         }
     }
     pkg
+}
+
+/// E0150 for `src/spec/`, whose module path, `<package>.spec`, is the one
+/// `spec/` has.
+fn reserved_dir(u: &Unit, package: &str) -> Option<Diagnostic> {
+    let ast = u.ast()?;
+    let root = ast.tree().root()?;
+    let decl = ast.node_of(root, SyntaxKind::ModuleDecl)?;
+    let span = ast.span(ast.node_of(decl, SyntaxKind::ModPath)?);
+    Some(Diagnostic::error(
+        "E0150",
+        span,
+        format!(
+            "`src/spec/` cannot hold modules: `{package}.spec` is the module of the test files \
+             in `spec/`; rename the directory"
+        ),
+    ))
 }
 
 fn check_module_line(u: &Unit, expected: &str, valid: bool) -> Option<Diagnostic> {
@@ -109,6 +221,7 @@ fn check_module_line(u: &Unit, expected: &str, valid: bool) -> Option<Diagnostic
         .rsplit_once('/')
         .map_or("src", |(d, _)| d)
         .to_string();
+    let root = root_of(u.file.name());
     if valid {
         Some(
             Diagnostic::error(
@@ -127,7 +240,7 @@ fn check_module_line(u: &Unit, expected: &str, valid: bool) -> Option<Diagnostic
             "E0150",
             span,
             format!(
-                "`{dir}/` is not a module path: each directory under `src/` must be a module \
+                "`{dir}/` is not a module path: each directory under `{root}/` must be a module \
                  name (`[a-z_][a-z0-9_]*`, not a reserved word); rename the directory"
             ),
         ))
@@ -142,17 +255,40 @@ mod tests {
     fn directory_segments() {
         assert_eq!(dir_segments("src/main.agl"), Vec::<&str>::new());
         assert_eq!(dir_segments("src/a/b/x.agl"), vec!["a", "b"]);
+        assert_eq!(dir_segments("spec/x.spec.agl"), vec!["spec"]);
+        assert_eq!(dir_segments("spec/a/x.spec.agl"), vec!["spec", "a"]);
     }
 
     #[test]
-    fn test_paths() {
-        assert!(is_test_path("src/main_test.agl"));
-        assert!(is_test_path("src/a/b/x_test.agl"));
-        assert!(!is_test_path("src/_test.agl"));
-        assert!(!is_test_path("src/test.agl"));
-        assert!(!is_test_path("src/a/_test.agl"));
-        assert!(!is_test_path("main_test.agl"));
-        assert!(!is_test_path("spec/x_test.agl"));
-        assert!(!is_test_path("src/x_test.agl.bak"));
+    fn file_kinds() {
+        use FileKind::*;
+        let cases = [
+            ("src/main.agl", Shipped),
+            ("src/main_test.agl", UnitTest),
+            ("src/a/b/x_test.agl", UnitTest),
+            ("src/_test.agl", Shipped),
+            ("src/test.agl", Shipped),
+            ("src/a/_test.agl", Shipped),
+            ("main_test.agl", Shipped),
+            ("src/x_test.agl.bak", Shipped),
+            ("src/x.integration.agl", Shipped),
+            ("spec/x.spec.agl", Spec),
+            ("spec/helpers.agl", Spec),
+            ("spec/x_test.agl", Spec),
+            ("spec/a/x.integration.agl", Integration),
+            ("spec/.integration.agl", Spec),
+        ];
+        for (path, kind) in cases {
+            assert_eq!(FileKind::of(path), kind, "{path}");
+        }
+    }
+
+    #[test]
+    fn source_paths() {
+        assert!(is_source_path("src/main.agl"));
+        assert!(is_source_path("spec/a/x.spec.agl"));
+        assert!(!is_source_path("main.agl"));
+        assert!(!is_source_path("docs/x.agl"));
+        assert!(!is_source_path("src/api.agli"));
     }
 }

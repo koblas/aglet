@@ -1,0 +1,8 @@
+module app.other
+
+// Nor may the test files of another module (E0801).
+import app.spec
+
+fn uses_a_spec_fixture(t: Test) {
+  t.equal(spec.fixture(), want: 1)
+}

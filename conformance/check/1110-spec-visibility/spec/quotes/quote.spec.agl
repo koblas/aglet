@@ -1,0 +1,8 @@
+module app.spec.quotes
+
+// Nor may another spec module (E0801).
+import app.spec
+
+pub fn quoted() -> Int {
+  spec.fixture()
+}

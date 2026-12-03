@@ -1,0 +1,5 @@
+module app.spec
+
+// Any file under `spec/` loads; its items are shared by the module's
+// other spec files.
+fn one() -> Int { 1 }

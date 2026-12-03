@@ -196,7 +196,7 @@ Fix: join the delimiter onto the last content line (safe).";
         "Values are embedded with an `f` literal and `{expr}` placeholders. There is no `${x}`, `\\(x)`, `format!`, `%` formatting, and there are no backtick strings.\n\nExample: `` `cost ${price}` ``, `\"%d\" % n`, `format!(\"{}\", x)`.\n\nFix: `f\"cost {price}\"`.";
     "E0043", "foreign-test", false,
         "foreign test form",
-        "A test is an ordinary private function whose only parameter is `t: Test`, in a test file: a `*_test.agl` file beside the module's other files. There is no `test` block, no `expect`, no `#[test]` attribute, no `assert_eq!` and no `func TestX(t *testing.T)`.\n\nExample: `test \"adds\" { expect add(1, 2) == 3 }`.\n\nFix: in `src/calc/calc_test.agl`, write `fn adds(t: Test) { t.equal(add(1, 2), want: 3) }`. `t.check(that: c, reason: \"…\")` checks what `equal` cannot say.";
+        "A test is an ordinary private function whose only parameter has type `Test`, conventionally named `t`, in a test file: a `*_test.agl` file beside the module's other files, or a file under `spec/`. There is no `test` block, no `expect`, no `#[test]` attribute, no `assert_eq!` and no `func TestX(t *testing.T)`.\n\nExample: `test \"adds\" { expect add(1, 2) == 3 }`.\n\nFix: in `src/calc/calc_test.agl`, write `fn adds(t: Test) { t.equal(add(1, 2), want: 3) }`. `t.check(that: c, reason: \"…\")` checks what `equal` cannot say.";
     "E0049", "foreign-block-comment", true,
         "block comment",
         "There are no block comments. Comments are `//` to the end of the line; `///` documents the next item.\n\nExample: `/* note */` is written `// note`.";
@@ -205,7 +205,7 @@ Fix: join the delimiter onto the last content line (safe).";
         "There is no null value. A value that may be absent has type `Option<T>`, and is `Some(x)` or `None`.\n\nExample: `return null`.\n\nFix: return `None` from a function whose result is an `Option`.";
     "E0150", "module-path", false,
         "`module` line does not match the file's directory",
-        "A module is a directory under `src/`, and its path is the package name followed by that directory path. Every file in the directory starts with that path.\n\nExample: `src/quotes/quote.agl` in package `shop` starting with `module shop.quote`.\n\nFix: `module shop.quotes` (safe). A directory whose name is not a module name (`[a-z_][a-z0-9_]*`, not a reserved word) must be renamed.";
+        "A module is a directory under `src/`, and its path is the package name followed by that directory path. A directory under `spec/` is a test module of its own, whose path keeps `spec`: `spec/quotes/` in package `shop` is `shop.spec.quotes`, and must not also be a directory under `src/`. Every file in the directory starts with that path.\n\nExample: `src/quotes/quote.agl` in package `shop` starting with `module shop.quote`.\n\nFix: `module shop.quotes` (safe). A directory whose name is not a module name (`[a-z_][a-z0-9_]*`, not a reserved word) must be renamed.";
     "E0152", "duplicate-variant", false,
         "variant name used twice in one module",
         "Variant names are unique within a module, across all of its types and files, so a bare variant always names one constructor.\n\nExample: `type Color = | Red | Blue` and `type Light = | Red | Green` in one module.\n\nFix: rename one of them, or move one type to another module.";
@@ -300,17 +300,17 @@ Fix: join the delimiter onto the last content line (safe).";
         "`take self` on a type that is not a resource or task",
         "A receiver written `take self` consumes the value, which only a resource type or a task needs. Any other value is read with `self` or changed with `mut self`.\n\nExample: `impl Counter { fn finish(take self) -> Int { … } }`, where `Counter` is a plain record.\n\nFix: write `self`. A type implementing an interface whose method takes `take self` must itself be a resource or a task.";
     "E0800", "test-outside-test-file", false,
-        "`Test` outside a test file",
-        "`Test` is a capability that exists only in test files, the `*_test.agl` files beside a module's other files. A test, or a helper that checks something, takes `t: Test` as a parameter; ordinary code never names the type.\n\nExample: `fn check_total(t: Test)` in `src/quotes/quote.agl`.\n\nFix: move the function into `src/quotes/quote_test.agl`.";
+        "`Test` parameter outside a test file",
+        "`Test` is a capability that exists only in test files: the `*_test.agl` files beside a module's other files, and the files under `spec/`. A test, or a helper that checks something, takes `t: Test` as a parameter; ordinary code never names the type.\n\nExample: `fn check_total(t: Test)` in `src/quotes/quote.agl`.\n\nFix: move the function into `src/quotes/quote_test.agl`.";
     "E0801", "test-item-used", false,
-        "test-file item used by other code",
-        "Test files are left out of builds, so nothing outside them may refer to an item a test file declares. The module's test files share its namespace and may use each other's items.\n\nExample: `src/quotes/quote.agl` calls `fake_deps()`, declared in `src/quotes/quote_test.agl`.\n\nFix: move the item into an ordinary file of the module, or stop using it outside the tests.";
-    "E0820", "simulated-io-outside-test", false,
-        "simulated `Io` outside a test",
-        "The simulated `Io` (`t.io`, `t.simulated(seed: n)`) exists only in test files, and every function of `std.testing` takes it. Ordinary code cannot script the simulated world.\n\nExample: `testing.file(io, \"a.txt\", content: \"a\")` in `src/main.agl`.\n\nFix: move the call into a test in a `*_test.agl` file, passing `t.io`.";
+        "test-file item used by other code, or an `impl` in a test file for shipped code",
+        "Test files are left out of builds, so nothing outside them may refer to an item a test file declares. The module's test files share its namespace and may use each other's items. For the same reason an `impl` in a test file must be for a type or an interface declared in a test file: a test must not change which `impl` the shipped code sees.\n\nExample: `src/quotes/quote.agl` calls `fake_deps()`, declared in `src/quotes/quote_test.agl`. Or `impl Show for Quote` in `quote_test.agl`, where `Quote` is declared in `quote.agl`.\n\nFix: move the item into an ordinary file of the module, or stop using it outside the tests. Move such an `impl` beside its type, or wrap the type in one the test file declares.";
+    "E0820", "testing-outside-test-file", false,
+        "`std.testing` used outside a test file",
+        "The functions of `std.testing` set up the simulated world, and may be used only in test files: the `*_test.agl` files beside a module's other files, and the files under `spec/`. Each takes the simulated `Io` a test gets as `t.io`.\n\nExample: `testing.file(io, \"a.txt\", content: \"a\")` in `src/main.agl`.\n\nFix: move the call into a test in a `*_test.agl` file, passing `t.io`.";
     "E0821", "system-io-outside-integration", false,
         "system `Io` outside an integration test",
-        "`t.system()` gives the real `Io`. Only integration tests, in `spec/*.integration.agl` files, may use it; they run only under `agl test --integration`. Every other test runs against the simulated `t.io`.\n\nExample: `let io = t.system()` in `src/quotes/quote_test.agl`.\n\nFix: use `t.io`, or move the test into a `spec/*.integration.agl` file.";
+        "`t.system()` gives the real `Io`. Only integration tests, in `spec/*.integration.agl` files, may use it; they run only under `agl test --integration`. Every other test runs against the simulated `t.io`. For the same reason only an integration test file may use an item declared in one, such as a helper that calls `t.system()`.\n\nExample: `let io = t.system()` in `src/quotes/quote_test.agl`.\n\nFix: use `t.io`, or move the test into a `spec/*.integration.agl` file.";
     "E0910", "sql-not-literal", false,
         "SQL statement is not a plain literal",
         "A SQL statement has type `sql.Statement`, and only a plain string literal (one line or a `\"\"\"` block) becomes one, from context. An `f` literal or any other `String` would let values into the SQL text, which is how injection happens.\n\nExample: `run(f\"select * from users where id = {id}\")`, or `run(query)` with `query: String`.\n\nFix: write the SQL in place as a plain literal and pass the values as parameters; to name a statement, annotate it: `let q: sql.Statement = \"select 1\"`.";

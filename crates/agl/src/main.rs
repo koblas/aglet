@@ -203,7 +203,8 @@ fn check(root: &Path, json: bool) -> u8 {
     status
 }
 
-/// `agl check` on a package: `agl.toml` and every `.agl` file under `src/`.
+/// `agl check` on a package: `agl.toml` and every `.agl` file under `src/`
+/// and `spec/`.
 fn check_package(root: &Path, manifest: &Path, json: bool) -> u8 {
     let manifest = match std::fs::read(manifest) {
         Ok(b) => b,
@@ -213,7 +214,10 @@ fn check_package(root: &Path, manifest: &Path, json: bool) -> u8 {
         }
     };
     let mut files = Vec::new();
-    for path in agl_files(&root.join("src")) {
+    let paths = agl_files(&root.join("src"))
+        .into_iter()
+        .chain(agl_files(&root.join("spec")));
+    for path in paths {
         let Ok(rel) = path.strip_prefix(root) else {
             continue;
         };
@@ -222,6 +226,9 @@ fn check_package(root: &Path, manifest: &Path, json: bool) -> u8 {
             .map(|c| c.as_os_str().to_string_lossy().into_owned())
             .collect::<Vec<_>>()
             .join("/");
+        if !agl_check::is_source_path(&rel) {
+            continue;
+        }
         match std::fs::read(&path) {
             Ok(bytes) => files.push((rel, bytes)),
             Err(e) => {
@@ -231,7 +238,7 @@ fn check_package(root: &Path, manifest: &Path, json: bool) -> u8 {
         }
     }
     if files.is_empty() {
-        eprintln!("agl: no .agl files under {}", root.join("src").display());
+        eprintln!("agl: no .agl files under {}/src or spec", root.display());
         return USAGE;
     }
     let report = agl_check::check_package(agl_check::PackageSource { manifest, files });

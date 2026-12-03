@@ -1,0 +1,16 @@
+module app.spec
+
+import std.testing
+import app
+
+// A file under `spec/` is a module of its own: it imports `app` and sees
+// only its `pub` items.
+fn swaps_twice(t: Test) {
+  let p = app.Pair(a: 1, b: 2)
+  t.equal(app.swap(app.swap(p)), want: p)
+}
+
+fn totals_one(t: Test) {
+  testing.file(t.io, "a.txt", content: "a")
+  t.equal(app.total(1), want: one())
+}

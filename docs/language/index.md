@@ -99,9 +99,15 @@ DOC-SPEC 12. The checker proves what interval arithmetic can prove, and the
 test runner checks the rest; no solver runs in the loop. `requires` and
 `ensures` clauses that are not proved statically are checked at run time.
 
-A test is an ordinary private function whose only parameter is `t: Test`, in a
-test file: `quote_test.agl` beside `quote.agl`, sharing its module's namespace.
-There is no test keyword. Test files are left out of builds.
+A test is an ordinary private function whose only parameter has type `Test`,
+conventionally named `t`, in a test file: `quote_test.agl` beside `quote.agl`,
+sharing its module's namespace. There is no test keyword. Test files are left
+out of builds.
+
+Specification tests live in `spec/*.spec.agl`, and integration tests, which may
+use the real `Io` from `t.system()`, in `spec/*.integration.agl`. A file under
+`spec/` is a module of its own (`module my_service.spec`): it imports the
+modules it tests and sees only their `pub` items.
 
 ```rust
 fn discount_takes_a_quarter_off(t: Test) {

@@ -316,7 +316,7 @@ pub(crate) fn check_file(
         ensures: 0,
         unknown_reported: HashSet::new(),
         tparams: Vec::new(),
-        in_test: cx.pkg.test_file.get(unit).copied().unwrap_or(false),
+        in_test: cx.pkg.is_test(unit),
         unknown_upper: Vec::new(),
         unknown_upper_at: HashMap::new(),
         renamed: Vec::new(),
@@ -898,12 +898,12 @@ impl Walk<'_, '_> {
         self.out.push(d);
     }
 
-    /// E0801 when `it`, used here as `name`, is declared in a test file
-    /// this file may not reach (decision TS-3).
+    /// E0801 or E0821 for a use, written `name`, of a test file's item
+    /// (`Package::test_use`).
     fn test_item(&mut self, it: &Item, name: &str, span: Span) {
-        if !self.pkg.may_use(self.unit, it.unit) {
+        if let Some(code) = self.pkg.test_use(self.unit, it.unit) {
             self.out
-                .push(Diagnostic::error("E0801", span, test_item_message(name)));
+                .push(Diagnostic::error(code, span, test_use_message(code, name)));
         }
     }
 
@@ -2190,6 +2190,17 @@ fn escaped(bytes: &[u8], at: usize) -> bool {
         k -= 1;
     }
     n % 2 == 1
+}
+
+/// The message of `Package::test_use`'s `code` for a use written `name`.
+pub(crate) fn test_use_message(code: &str, name: &str) -> String {
+    if code == "E0821" {
+        format!(
+            "`{name}` is declared in an integration test file, which may use the real `Io`: only integration test files may use it"
+        )
+    } else {
+        test_item_message(name)
+    }
 }
 
 /// E0801's message for a use written `name`.
