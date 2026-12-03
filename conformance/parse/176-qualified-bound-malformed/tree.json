@@ -10,7 +10,11 @@
     "lower show",
     ["TypeParams",
       "punct <",
-      ["TypeParam", "upper T", "punct :", "lower pretty", "punct ."],
+      ["TypeParam",
+        "upper T",
+        "punct :",
+        ["Bound", "lower pretty", "punct ."]
+      ],
       "punct >"
     ],
     ["ParamList",

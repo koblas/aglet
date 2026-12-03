@@ -192,7 +192,13 @@
     "keyword impl",
     ["TypeParams",
       "punct <",
-      ["TypeParam", "upper T", "punct :", "upper Show", "punct +", "upper Ord"],
+      ["TypeParam",
+        "upper T",
+        "punct :",
+        ["Bound", "upper Show"],
+        "punct +",
+        ["Bound", "upper Ord"]
+      ],
       "punct >"
     ],
     ["PathType", "upper Show"],

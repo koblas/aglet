@@ -1,0 +1,18 @@
+module app
+
+// A bound takes type arguments; `>>` closes two lists.
+fn into<T: Into<String>>(x: T) -> String { x.into() }
+
+// Qualified, nested, and with a second bound.
+fn conv<T: conv.Conv<List<Int>> + Show>(x: T) -> Int { 1 }
+
+// Every owner of type parameters.
+type Holder<T: Into<String>> = { item: T }
+
+interface Wrap<T: Into<String>> {
+  fn wrap(self) -> T
+}
+
+impl<T: Into<String>> Show for Holder<T> {
+  fn show(self) -> String { "" }
+}

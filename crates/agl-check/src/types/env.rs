@@ -6,13 +6,13 @@
 //! return links, which the parser bounds (decision P-16), so lowering may
 //! recurse; it also stops at [`MAX_DEPTH`].
 
-use super::ty::{Def, MAX_DEPTH, Mode, ParamId, Prim, Tri, Ty};
+use super::ty::{Bound, Def, MAX_DEPTH, Mode, ParamId, Prim, Tri, Ty};
 use crate::Unit;
 use crate::imports::{FileImports, Target};
 use crate::items::{Item, ItemTable};
 use crate::modules::Package;
 use crate::std_lib;
-use crate::syntax::Ast;
+use crate::syntax::{Ast, BoundRef};
 use agl_syntax::{Keyword, SyntaxKind, TokenKind};
 use std::rc::Rc;
 
@@ -30,6 +30,10 @@ pub(crate) struct Env<'a> {
     /// (E0230), by unit and `FnDecl`: calls to them are not typed, so the
     /// E0230 is their one diagnostic.
     pub(crate) mismatched: std::collections::HashSet<(usize, u32)>,
+    /// Each type parameter's bounds as written, lowered once: the file's
+    /// syntax and the package's items are fixed by the time they are read.
+    pub(crate) bound_memo:
+        std::cell::RefCell<std::collections::HashMap<ParamId, Rc<[Option<Bound>]>>>,
 }
 
 /// What an `impl I for T` applies to.
@@ -221,36 +225,145 @@ impl<'a> Env<'a> {
         })
     }
 
-    /// The interfaces type parameter `p` is bounded by: its declared
-    /// bounds, or for an interface's `Self` that interface. Bounds that do
-    /// not resolve to an interface drop out (they have their E0199).
-    pub(crate) fn bounds(&self, p: &ParamId) -> Vec<Def> {
-        let Some(ast) = self.ast(p.unit) else {
-            return Vec::new();
-        };
-        let module = self.module_of(p.unit);
-        if p.index == usize::MAX {
-            let own = ast.upper(p.owner).zip(module).map(|(t, m)| Def::Pkg {
-                module: m,
-                name: Rc::from(ast.text(t)),
-            });
-            return own.into_iter().collect();
-        }
-        let Some(tp) = ast.node_of(p.owner, SyntaxKind::TypeParams) else {
-            return Vec::new();
-        };
-        let Some(param) = ast.nodes(tp).nth(p.index) else {
-            return Vec::new();
-        };
-        let mut out = Vec::new();
-        for (q, t) in ast.bounds(param) {
-            if let Some(d) = self.bound_def(p.unit, q, t).filter(|d| self.is_iface(d))
-                && !out.contains(&d)
-            {
-                out.push(d);
+    /// The bounds of type parameter `p`: its declared bounds, or for an
+    /// interface's `Self` that interface over its own parameters. A bound
+    /// that does not resolve to an interface, or gives the wrong number of
+    /// type arguments, drops out (it has its E0199 or E0200); of one
+    /// interface named twice the first stays (it has its E0196).
+    pub(crate) fn bounds(&self, p: &ParamId) -> Vec<Bound> {
+        let mut out: Vec<Bound> = Vec::new();
+        for b in self.written_bounds(p).iter().flatten() {
+            if !out.iter().any(|x| x.iface == b.iface) {
+                out.push(b.clone());
             }
         }
         out
+    }
+
+    /// Each bound of `p` as written, `None` where it drops out; memoised.
+    fn written_bounds(&self, p: &ParamId) -> Rc<[Option<Bound>]> {
+        if let Some(r) = self.bound_memo.borrow().get(p) {
+            return Rc::clone(r);
+        }
+        let r: Rc<[Option<Bound>]> = self.lower_written_bounds(p).into();
+        self.bound_memo
+            .borrow_mut()
+            .insert(p.clone(), Rc::clone(&r));
+        r
+    }
+
+    fn lower_written_bounds(&self, p: &ParamId) -> Vec<Option<Bound>> {
+        let Some(ast) = self.ast(p.unit) else {
+            return Vec::new();
+        };
+        if p.index == usize::MAX {
+            let own = ast
+                .upper(p.owner)
+                .zip(self.module_of(p.unit))
+                .map(|(t, m)| {
+                    let names = Self::tparam_names(&ast, p.owner);
+                    Bound {
+                        iface: Def::Pkg {
+                            module: m,
+                            name: Rc::from(ast.text(t)),
+                        },
+                        args: self
+                            .param_ids(p.unit, p.owner, &names)
+                            .into_iter()
+                            .map(Ty::Param)
+                            .collect(),
+                    }
+                });
+            return vec![own];
+        }
+        let Some(param) = ast
+            .node_of(p.owner, SyntaxKind::TypeParams)
+            .and_then(|tp| ast.nodes(tp).nth(p.index))
+        else {
+            return Vec::new();
+        };
+        let sc = self.param_scope(p.unit, p.owner);
+        ast.bounds(param)
+            .into_iter()
+            .map(|b| self.lower_bound(&sc, &ast, b))
+            .collect()
+    }
+
+    /// A written bound: its interface, and its type arguments lowered in
+    /// `sc`. `None` when it names no interface or gives the wrong number of
+    /// arguments (decision GN-22).
+    pub(crate) fn lower_bound(&self, sc: &Scope, ast: &Ast<'_>, b: BoundRef) -> Option<Bound> {
+        let iface = self
+            .bound_def(sc.unit, b.qual, b.name)
+            .filter(|d| self.is_iface(d))?;
+        let args: Vec<Ty> = ast
+            .type_args(b.node)
+            .into_iter()
+            .map(|c| self.lower_at(sc, c, 1))
+            .collect();
+        (args.len() == self.iface_arity(&iface)).then_some(Bound { iface, args })
+    }
+
+    /// The number of type parameters interface `d` declares.
+    pub(crate) fn iface_arity(&self, d: &Def) -> usize {
+        match d {
+            Def::Pkg { module, name } => self
+                .table(*module)
+                .and_then(|tb| tb.types.get(&**name))
+                .and_then(|it| Some(Self::tparam_names(&self.ast(it.unit)?, it.node).len()))
+                .unwrap_or(0),
+            _ => 0,
+        }
+    }
+
+    /// A bound on `iface` with every argument undecided, as an interface
+    /// path `Conv.conv(x)` asks. For an interface with parameters,
+    /// `implements` answers it `No` or `Unknown`, never `Yes`: test it
+    /// with `== No` or `!= No` only.
+    pub(crate) fn any_args(&self, iface: &Def) -> Bound {
+        Bound {
+            iface: iface.clone(),
+            args: vec![Ty::Unknown; self.iface_arity(iface)],
+        }
+    }
+
+    /// The scope a declaration's type parameters and their bounds are
+    /// read in: the enclosing `impl`'s or interface's (the top-level item
+    /// whose preorder range holds `owner`), then `owner`'s own.
+    pub(crate) fn param_scope(&self, unit: usize, owner: u32) -> Scope {
+        let mut sc = Scope {
+            unit,
+            ..Scope::default()
+        };
+        let Some(ast) = self.ast(unit) else {
+            return sc;
+        };
+        let iface_scope = |o: u32| Scope {
+            unit,
+            tparams: vec![(o, Self::tparam_names(&ast, o))],
+            self_ty: Some(Ty::Param(ParamId {
+                unit,
+                owner: o,
+                index: usize::MAX,
+                name: Rc::from("Self"),
+            })),
+        };
+        let outer = ast
+            .tree()
+            .root()
+            .and_then(|r| ast.nodes(r).take_while(|&i| i <= owner).last());
+        for o in outer
+            .into_iter()
+            .chain((outer != Some(owner)).then_some(owner))
+        {
+            match ast.kind(o) {
+                Some(SyntaxKind::ImplDecl) => sc = self.impl_scope(unit, o),
+                Some(SyntaxKind::InterfaceDecl) => sc = iface_scope(o),
+                _ if o == owner => sc.tparams.push((o, Self::tparam_names(&ast, o))),
+                _ => {}
+            }
+        }
+        sc
     }
 
     /// What a bound written `q.t` or `t` in `unit` names: an imported
@@ -921,7 +1034,10 @@ impl<'a> Env<'a> {
                 Ty::Never => return Tri::No,
                 Ty::Union(ms) => return any(ms, w),
                 Ty::Param(p) => {
-                    let data = self.bounds(p).contains(&Def::Prelude("Data"));
+                    let data = self
+                        .bounds(p)
+                        .iter()
+                        .any(|b| b.iface == Def::Prelude("Data"));
                     return if data { Tri::No } else { Tri::Yes };
                 }
                 Ty::Named(Def::Prelude(n), args) => {
@@ -1140,10 +1256,10 @@ impl<'a> Env<'a> {
     fn param_method(&self, p: &ParamId, t: &Ty, name: &str) -> Found {
         let mut hits: Vec<Found> = Vec::new();
         let mut seen: Vec<Option<Def>> = Vec::new();
-        for d in self.bounds(p) {
-            if matches!(self.iface_member(&d, name), IfaceMember::Fn(_)) {
-                seen.push(Some(d.clone()));
-                hits.push(Found::Bound(d));
+        for b in self.bounds(p) {
+            if matches!(self.iface_member(&b.iface, name), IfaceMember::Fn(_)) {
+                seen.push(Some(b.iface.clone()));
+                hits.push(Found::Bound(b));
             }
         }
         for e in &self.impls {
@@ -1167,8 +1283,6 @@ impl<'a> Env<'a> {
         }
     }
 
-    /// Whether every bound of type parameter `p` resolved to an interface,
-    /// so its member set is known (decision GN-4).
     /// Whether a type parameter inside `t` has a bound that did not
     /// resolve: its E0199 is the root, so checks on `t` stay silent.
     pub(crate) fn lost_param(&self, t: &Ty) -> bool {
@@ -1199,23 +1313,11 @@ impl<'a> Env<'a> {
         }
     }
 
+    /// Whether every bound of type parameter `p` resolved to an interface
+    /// with the right number of arguments, so its member set is known
+    /// (decisions GN-4, GN-22).
     pub(crate) fn bounds_known(&self, p: &ParamId) -> bool {
-        if p.index == usize::MAX {
-            return true;
-        }
-        let Some(ast) = self.ast(p.unit) else {
-            return false;
-        };
-        let Some(param) = ast
-            .node_of(p.owner, SyntaxKind::TypeParams)
-            .and_then(|tp| ast.nodes(tp).nth(p.index))
-        else {
-            return false;
-        };
-        ast.bounds(param).into_iter().all(|(q, t)| {
-            self.bound_def(p.unit, q, t)
-                .is_some_and(|d| self.is_iface(&d))
-        })
+        self.written_bounds(p).iter().all(Option::is_some)
     }
 
     /// The `impl iface for t` that applies to `t`, or to its base when `t`
@@ -1375,8 +1477,9 @@ pub(crate) enum Found {
     FieldCall,
     /// Methods of two or more interfaces (E0220).
     Ambiguous(Vec<Option<Def>>),
-    /// A method a type parameter's bound declares (design 018).
-    Bound(Def),
+    /// A method a type parameter's bound declares (design 018), with the
+    /// bound's arguments.
+    Bound(Bound),
     Nothing,
 }
 

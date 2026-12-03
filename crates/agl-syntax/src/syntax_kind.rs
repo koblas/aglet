@@ -38,9 +38,11 @@ syntax_kinds! {
     TypeDecl,
     /// `TypeParams = "<" TypeParam { "," TypeParam } ">"`.
     TypeParams,
-    /// `TypeParam = Upper [ ":" Bound { "+" Bound } ]`, with
-    /// `Bound = [ lower "." ] Upper` (decision N-30).
+    /// `TypeParam = Upper [ ":" Bound { "+" Bound } ]`.
     TypeParam,
+    /// `Bound = [ lower "." ] Upper [ TypeArgs ]`: an interface with its
+    /// type arguments (decision N-30, spec section 2).
+    Bound,
     /// `RecordDef = "{" Fields "}"`.
     RecordDef,
     /// `Field = lower ":" Type`.

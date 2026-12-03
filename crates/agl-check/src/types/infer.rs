@@ -12,7 +12,7 @@
 
 use super::env::{Ctor, Env, Param, Scope, Sig, prelude_ctor, result_type};
 use super::ty::{
-    Def, Lit, LitValue, MAX_DEPTH, Mode, Origin, ParamId, Prim, Table, Tri, Ty, subst,
+    Bound, Def, Lit, LitValue, MAX_DEPTH, Mode, Origin, ParamId, Prim, Table, Tri, Ty, subst,
 };
 use crate::imports::Target;
 use crate::items::Shape;
@@ -23,6 +23,7 @@ use agl_syntax::{
     Applicability, Diagnostic, Keyword, Punct, Span, StrForm, SyntaxKind, TokenKind, WalkEvent,
 };
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 mod member;
 pub(in crate::types) use member::{listed, self_only_receiver};
@@ -146,11 +147,21 @@ pub(crate) struct Walk<'e, 'a> {
     /// Path calls whose `Self` waits for the end of their statement.
     deferred_paths: Vec<(usize, u32, member::PathCall)>,
     /// Type arguments inferred at a call or constructor, judged against
-    /// their parameter's bounds once the file is typed: the variable, the
-    /// parameter, the callee's span and name (design 018).
-    bound_uses: Vec<(Ty, ParamId, Span, String)>,
+    /// their parameter's bounds once the file is typed (design 018).
+    bound_uses: Vec<BoundUse>,
     /// See [`Typed::self_eq`].
     self_eq: HashSet<Def>,
+}
+
+/// One inferred type argument awaiting its bounds: the variable, the
+/// parameter, the callee's span and name, and the whole call's variables,
+/// which a bound's arguments may name (`T: Into<U>`, design 020).
+struct BoundUse {
+    var: Ty,
+    param: ParamId,
+    span: Span,
+    callee: String,
+    vars: Rc<Vec<(ParamId, Ty)>>,
 }
 
 /// Types one file. Returns the settled type of each `let`/`var` value, and
@@ -1276,6 +1287,19 @@ impl Walk<'_, '_> {
         }
     }
 
+    /// Records each of a call's inferred type arguments for its bounds.
+    fn record_bound_uses(&mut self, n: u32, callee: &str, vars: &[(ParamId, Ty)]) {
+        let span = self.ast.span(n);
+        let all = Rc::new(vars.to_vec());
+        self.bound_uses.extend(vars.iter().map(|(p, v)| BoundUse {
+            var: v.clone(),
+            param: p.clone(),
+            span,
+            callee: callee.to_string(),
+            vars: Rc::clone(&all),
+        }));
+    }
+
     /// Instantiates a signature; registers it when `n` is a callee.
     fn sig_value(&mut self, n: u32, name: String, sig: &Sig, receiver: Option<&Ty>) -> Ty {
         let vars: Vec<(ParamId, Ty)> = sig
@@ -1283,11 +1307,7 @@ impl Walk<'_, '_> {
             .iter()
             .map(|p| (p.clone(), self.tab.fresh(Origin::Param)))
             .collect();
-        let span = self.ast.span(n);
-        self.bound_uses.extend(
-            vars.iter()
-                .map(|(p, v)| (v.clone(), p.clone(), span, name.clone())),
-        );
+        self.record_bound_uses(n, &name, &vars);
         let map = |p: &ParamId| vars.iter().find(|(q, _)| q == p).map(|(_, v)| v.clone());
         let params: Vec<Param> = sig
             .params
@@ -1338,11 +1358,7 @@ impl Walk<'_, '_> {
                 (p.clone(), self.tab.fresh(origin))
             })
             .collect();
-        let span = self.ast.span(n);
-        self.bound_uses.extend(
-            vars.iter()
-                .map(|(p, v)| (v.clone(), p.clone(), span, name.to_string())),
-        );
+        self.record_bound_uses(n, name, &vars);
         let map = |p: &ParamId| vars.iter().find(|(q, _)| q == p).map(|(_, v)| v.clone());
         let owner = subst(&c.owner, &map, 0);
         if c.fields.is_empty() {
@@ -1852,7 +1868,7 @@ impl Walk<'_, '_> {
         if self.env.lost_param(t) {
             return true;
         }
-        if self.env.implements(t, &Def::Prelude(iface)) != Tri::No {
+        if self.env.implements(t, &Bound::bare(Def::Prelude(iface))) != Tri::No {
             return true;
         }
         let tn = self.name_of(t);
@@ -1880,7 +1896,8 @@ impl Walk<'_, '_> {
         // `Self` in a law, bare or inside: its implementing types must be
         // `Data` instead (decision GN-10).
         if let Some(p) = iface_self(t) {
-            self.self_eq.extend(self.env.bounds(&p));
+            self.self_eq
+                .extend(self.env.bounds(&p).into_iter().map(|b| b.iface));
             return;
         }
         if self.env.lost_param(t) {
@@ -1957,8 +1974,15 @@ impl Walk<'_, '_> {
     fn check_bound_uses(&mut self) {
         let uses = std::mem::take(&mut self.bound_uses);
         let mut seen: HashSet<(Span, ParamId)> = HashSet::new();
-        for (v, p, span, callee) in uses {
-            let t = self.tab.resolve(&v);
+        for BoundUse {
+            var,
+            param: p,
+            span,
+            callee,
+            vars,
+        } in uses
+        {
+            let t = self.tab.resolve(&var);
             let mut free = Vec::new();
             self.tab.free_vars(&t, &mut free);
             if !free.is_empty() || seen.contains(&(span, p.clone())) {
@@ -1973,7 +1997,13 @@ impl Walk<'_, '_> {
                 }
                 _ => format!("`{callee}`'s parameter `{}` needs", p.name),
             };
+            let map = |q: &ParamId| {
+                vars.iter()
+                    .find(|(x, _)| x == q)
+                    .map(|(_, v)| self.tab.resolve(v))
+            };
             for b in self.env.bounds(&p) {
+                let b = b.subst(&map);
                 if self.env.implements(&t, &b) == Tri::No {
                     seen.insert((span, p.clone()));
                     let d = super::kinds::unmet(self.env, self.unit, span, &t, &b, &who);
@@ -1991,11 +2021,11 @@ impl Walk<'_, '_> {
         if self.env.lost_param(&t) {
             return;
         }
-        if self.env.implements(&t, &Def::Prelude("Show")) != Tri::No {
+        let show = Bound::bare(Def::Prelude("Show"));
+        if self.env.implements(&t, &show) != Tri::No {
             return;
         }
         let tn = self.name_of(&t);
-        let show = Def::Prelude("Show");
         // A union names its first member without `Show` (decision UN-11).
         if let Ty::Union(ms) = &t
             && let Some(m) = ms.iter().find(|m| self.env.implements(m, &show) == Tri::No)
@@ -2015,7 +2045,7 @@ impl Walk<'_, '_> {
             Ty::Param(_) => format!("add the bound `{tn}: Show`"),
             _ if let Some((arg, b)) = self.env.blocked_by(&t, &show) => {
                 let an = self.name_of(&arg);
-                let bn = self.env.def_name(self.unit, &b);
+                let bn = self.env.show_ty(self.unit, &b.as_ty());
                 format!("its `impl Show` holds only where `{an}: {bn}`")
             }
             Ty::Named(Def::Pkg { .. }, _) => {

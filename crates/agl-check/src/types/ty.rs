@@ -176,6 +176,100 @@ impl Ty {
     }
 }
 
+/// A bound on a type parameter: an interface and its type arguments, as
+/// `Into<String>` (spec section 6). The arguments may name the owner's
+/// type parameters until a use substitutes them.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct Bound {
+    pub(crate) iface: Def,
+    pub(crate) args: Vec<Ty>,
+}
+
+impl Bound {
+    /// A bound on an interface that takes no type arguments.
+    pub(crate) fn bare(iface: Def) -> Bound {
+        Bound {
+            iface,
+            args: Vec::new(),
+        }
+    }
+
+    /// The bound as a type, for display: `Into<String>`.
+    pub(crate) fn as_ty(&self) -> Ty {
+        Ty::Named(self.iface.clone(), self.args.clone())
+    }
+
+    /// The bound with its arguments' type parameters substituted.
+    pub(crate) fn subst(&self, map: &dyn Fn(&ParamId) -> Option<Ty>) -> Bound {
+        Bound {
+            iface: self.iface.clone(),
+            args: self.args.iter().map(|a| subst(a, map, 0)).collect(),
+        }
+    }
+}
+
+/// Whether the type arguments `have` of an implementation or a bound are
+/// the arguments `want` a bound asks for: equal, with no subtyping
+/// (decision GN-21). `Unknown` only where an undecided part could still
+/// make them equal: `Option<_>` is never `String`.
+pub(crate) fn args_match(want: &[Ty], have: &[Ty]) -> Tri {
+    if want.len() != have.len() {
+        return Tri::No;
+    }
+    all_match(want.iter().zip(have), 0)
+}
+
+fn all_match<'t>(pairs: impl Iterator<Item = (&'t Ty, &'t Ty)>, depth: usize) -> Tri {
+    let mut acc = Tri::Yes;
+    for (a, b) in pairs {
+        match ty_match(a, b, depth + 1) {
+            Tri::No => return Tri::No,
+            Tri::Unknown => acc = Tri::Unknown,
+            Tri::Yes => {}
+        }
+    }
+    acc
+}
+
+fn ty_match(a: &Ty, b: &Ty, depth: usize) -> Tri {
+    if a == b {
+        return Tri::Yes;
+    }
+    if depth > MAX_DEPTH {
+        return Tri::Unknown;
+    }
+    match (a, b) {
+        (Ty::Unknown | Ty::Var(_), _) | (_, Ty::Unknown | Ty::Var(_)) => Tri::Unknown,
+        (Ty::Named(d, x), Ty::Named(e, y)) if d == e && x.len() == y.len() => {
+            all_match(x.iter().zip(y), depth)
+        }
+        (Ty::Tuple(x), Ty::Tuple(y)) if x.len() == y.len() => all_match(x.iter().zip(y), depth),
+        (Ty::Fn(xp, xr), Ty::Fn(yp, yr)) if xp.len() == yp.len() => {
+            if xp.iter().zip(yp).any(|((m, _), (n, _))| m != n) {
+                return Tri::No;
+            }
+            let params = xp.iter().map(|(_, t)| t).zip(yp.iter().map(|(_, t)| t));
+            all_match(params.chain(std::iter::once((&**xr, &**yr))), depth)
+        }
+        // A union's members are a set: undecided members may still match.
+        (Ty::Union(_), _) | (_, Ty::Union(_)) if undecided(a, 0) || undecided(b, 0) => Tri::Unknown,
+        _ => Tri::No,
+    }
+}
+
+/// Whether `t` holds `Unknown` or an inference variable.
+fn undecided(t: &Ty, depth: usize) -> bool {
+    if depth > MAX_DEPTH {
+        return true;
+    }
+    match t {
+        Ty::Unknown | Ty::Var(_) => true,
+        Ty::Named(_, a) | Ty::Tuple(a) | Ty::Union(a) => a.iter().any(|x| undecided(x, depth + 1)),
+        Ty::Fn(ps, r) => ps.iter().any(|(_, x)| undecided(x, depth + 1)) || undecided(r, depth + 1),
+        _ => false,
+    }
+}
+
 /// A type's display with no inference table: variables print as `_`.
 pub(crate) fn plain(t: &Ty) -> String {
     let mut s = String::new();

@@ -1,0 +1,7 @@
+module app.conv
+
+pub interface Conv<U> {
+  fn conv(self) -> U
+}
+
+pub type Unit = { size: Int }

@@ -6,7 +6,7 @@
 //! bounds, E0240 otherwise (E0250 for `Data`, GN-3).
 
 use super::env::{Env, Scope};
-use super::ty::{Def, ParamId, Tri, Ty};
+use super::ty::{Bound, Def, ParamId, Tri, Ty};
 use crate::std_lib;
 use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind};
 use std::collections::HashSet;
@@ -96,27 +96,32 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
 
 /// E0199 for each bound of `TypeParam` `n` that names a type, a type
 /// parameter or a std type: a bound is an interface (spec section 6).
-/// E0196 for a bound written twice: `T: Ord + Ord` is `T: Ord` (decision
-/// GN-14).
+/// E0196 for an interface named twice, whatever its arguments: a type
+/// implements an interface once (decisions GN-14, GN-23). Each other
+/// bound's type arguments are checked as a written type's.
 fn type_bounds(env: &Env<'_>, sc: &Scope, n: u32, out: &mut Vec<Diagnostic>) {
     let unit = sc.unit;
     let Some(ast) = env.ast(unit) else { return };
     let mut seen: Vec<Def> = Vec::new();
-    for (q, t) in ast.bounds(n) {
+    for bound in ast.bounds(n) {
+        let (q, t) = (bound.qual, bound.name);
         let name = ast.text(t);
         let def = env.bound_def(unit, q, t);
         let what = match (&def, q) {
             (Some(d), _) if env.is_iface(d) => {
                 if seen.contains(d) {
+                    let pn = ast.upper(n).map(|p| ast.text(p)).unwrap_or_default();
+                    let written = env.def_name(unit, d);
                     out.push(Diagnostic::error(
                         "E0196",
-                        ast.token_span(t),
+                        ast.span(bound.node),
                         format!(
-                            "`{name}` is already a bound of this type parameter: write it once"
+                            "`{written}` is already a bound of `{pn}`: a type implements an interface once, so name it once"
                         ),
                     ));
                 } else {
                     seen.push(d.clone());
+                    bound_args(env, sc, bound.node, d, out);
                 }
                 continue;
             }
@@ -201,7 +206,7 @@ fn main_show(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
             continue;
         };
         let et = env.lower(&sc, e);
-        let show = Def::Prelude("Show");
+        let show = Bound::bare(Def::Prelude("Show"));
         let Some(bad) = et
             .members()
             .into_iter()
@@ -273,46 +278,73 @@ fn union_type(env: &Env<'_>, sc: &Scope, n: u32, allowed: bool, out: &mut Vec<Di
     }
 }
 
+/// E0200 for a wrong number of type arguments, at `n`.
+fn arity_error(span: Span, name: &str, taken: usize, given: usize) -> Diagnostic {
+    let what = match taken {
+        0 => format!("`{name}` takes no type arguments"),
+        1 => format!("`{name}` takes 1 type argument"),
+        k => format!("`{name}` takes {k} type arguments"),
+    };
+    Diagnostic::error("E0200", span, format!("{what}, and this gives {given}"))
+}
+
+/// Bound `n` on interface `d`: E0200 when it gives the wrong number of
+/// type arguments (decision GN-22); else each argument against the
+/// interface parameter's bounds, as in a written type.
+fn bound_args(env: &Env<'_>, sc: &Scope, n: u32, d: &Def, out: &mut Vec<Diagnostic>) {
+    let Some(ast) = env.ast(sc.unit) else { return };
+    let nodes = ast.type_args(n);
+    let taken = env.iface_arity(d);
+    if nodes.len() != taken {
+        out.push(arity_error(
+            ast.span(n),
+            &env.def_name(sc.unit, d),
+            taken,
+            nodes.len(),
+        ));
+        return;
+    }
+    let args: Vec<Ty> = nodes.iter().map(|&c| env.lower(sc, c)).collect();
+    args_meet_bounds(env, sc, d, &args, &nodes, out);
+}
+
 /// E0200 when `PathType` `n` gives the wrong number of type arguments;
 /// else E0240 or E0250 for each argument that fails a bound of the
 /// package type's parameter.
 fn written(env: &Env<'_>, sc: &Scope, n: u32, out: &mut Vec<Diagnostic>) {
     let Some(ast) = env.ast(sc.unit) else { return };
     if let Some((name, taken, given)) = env.arity(sc, n) {
-        let what = match taken {
-            0 => format!("`{name}` takes no type arguments"),
-            1 => format!("`{name}` takes 1 type argument"),
-            k => format!("`{name}` takes {k} type arguments"),
-        };
-        out.push(Diagnostic::error(
-            "E0200",
-            ast.span(n),
-            format!("{what}, and this gives {given}"),
-        ));
+        out.push(arity_error(ast.span(n), &name, taken, given));
         return;
     }
     let Ty::Named(d @ Def::Pkg { .. }, args) = env.lower_iface(sc, n) else {
         return;
     };
-    let Def::Pkg { module, name } = &d else {
+    args_meet_bounds(env, sc, &d, &args, &ast.type_args(n), out);
+}
+
+/// E0240 or E0250 for each of `args`, written at `arg_nodes`, that fails a
+/// bound of package type or interface `d`'s parameter.
+fn args_meet_bounds(
+    env: &Env<'_>,
+    sc: &Scope,
+    d: &Def,
+    args: &[Ty],
+    arg_nodes: &[u32],
+    out: &mut Vec<Diagnostic>,
+) {
+    let Some(ast) = env.ast(sc.unit) else { return };
+    let Def::Pkg { module, name } = d else {
         return;
     };
     let Some(it) = env.table(*module).and_then(|tb| tb.types.get(&**name)) else {
         return;
     };
-    let arg_nodes: Vec<u32> = ast
-        .node_of(n, SyntaxKind::TypeArgs)
-        .map(|a| {
-            ast.nodes(a)
-                .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
-                .collect()
-        })
-        .unwrap_or_default();
     let decl_names = env
         .ast(it.unit)
         .map(|a| Env::tparam_names(&a, it.node))
         .unwrap_or_default();
-    for (index, ((arg, node), pname)) in args.iter().zip(&arg_nodes).zip(&decl_names).enumerate() {
+    for (index, ((arg, node), pname)) in args.iter().zip(arg_nodes).zip(&decl_names).enumerate() {
         if env.lost_param(arg) {
             continue;
         }
@@ -322,7 +354,13 @@ fn written(env: &Env<'_>, sc: &Scope, n: u32, out: &mut Vec<Diagnostic>) {
             index,
             name: pname.as_str().into(),
         };
+        // A bound's arguments may name the declaration's other parameters.
+        let map = |q: &ParamId| {
+            (q.unit == it.unit && q.owner == it.node)
+                .then(|| args.get(q.index).cloned().unwrap_or(Ty::Unknown))
+        };
         for b in env.bounds(&p) {
+            let b = b.subst(&map);
             if env.implements(arg, &b) != Tri::No {
                 continue;
             }
@@ -346,16 +384,41 @@ pub(crate) fn unmet(
     unit: usize,
     span: Span,
     arg: &Ty,
-    b: &Def,
+    b: &Bound,
     who: &str,
 ) -> Diagnostic {
     let tn = env.show_ty(unit, arg);
-    let bn = env.def_name(unit, b);
-    let fix = match arg {
-        Ty::Param(_) => format!("add the bound `{tn}: {bn}`"),
-        _ => format!("pass a type that implements `{bn}`"),
+    let bn = env.show_ty(unit, &b.as_ty());
+    // A type implements an interface once (DOC-SPEC 6): name the
+    // arguments it has instead.
+    // A union fails through a member: name it (decision UN-11).
+    let failing = match arg {
+        Ty::Union(ms) => ms.iter().find(|m| env.implements(m, b) == Tri::No),
+        _ => None,
     };
-    let code = if *b == Def::Prelude("Data") {
+    let fix = match (arg, failing) {
+        (_, Some(m)) => {
+            let mn = env.show_ty(unit, m);
+            match env.implemented_as(m, &b.iface) {
+                Some(have) => format!(
+                    "its member `{mn}` implements `{}`, and a type implements an interface once",
+                    env.show_ty(unit, &have.as_ty())
+                ),
+                None => format!(
+                    "its member `{mn}` does not: write `impl {bn} for {mn}`, or `match` on the union"
+                ),
+            }
+        }
+        _ => match (arg, env.implemented_as(arg, &b.iface)) {
+            (_, Some(have)) => format!(
+                "it implements `{}`, and a type implements an interface once",
+                env.show_ty(unit, &have.as_ty())
+            ),
+            (Ty::Param(_), None) => format!("add the bound `{tn}: {bn}`"),
+            _ => format!("pass a type that implements `{bn}`"),
+        },
+    };
+    let code = if b.iface == Def::Prelude("Data") {
         "E0250"
     } else {
         "E0240"

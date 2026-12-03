@@ -559,13 +559,7 @@ fn sig(
     let tparams = bounds
         .iter()
         .map(|bs| {
-            let mut v: Vec<String> = bs
-                .iter()
-                .map(|&(q, b)| match q {
-                    Some(q) => c.qualified(q, b),
-                    None => c.named(ast.text(b)),
-                })
-                .collect::<Option<_>>()?;
+            let mut v: Vec<String> = bs.iter().map(|b| c.ty(b.node)).collect::<Option<_>>()?;
             v.sort();
             Some(v.join("+"))
         })
@@ -674,11 +668,12 @@ impl Canon<'_, '_> {
         }
     }
 
-    /// The resolved form of a type node.
+    /// The resolved form of a type node, or of a bound with its type
+    /// arguments.
     fn ty(&self, n: u32) -> Option<String> {
         let ast = self.ast;
         match ast.kind(n)? {
-            SyntaxKind::PathType => {
+            SyntaxKind::PathType | SyntaxKind::Bound => {
                 let base = match ast.qualifier(n) {
                     Some(q) => self.qualified(q, ast.upper(n)?)?,
                     None if ast.has_keyword(n, Keyword::SelfType) => self.self_ty.clone()?,

@@ -51,3 +51,18 @@ impl Counter {
 
   fn shrink(self, other: Int) -> Counter { self }
 }
+
+// A bound's type arguments are part of the signature.
+interface Into<U> {
+  fn into(self) -> U
+}
+
+fn to_text<T: Into<String>>(x: T) -> Int { 0 }
+
+fn to_int<T: Into<Int>>(x: T) -> Int
+  deprecated use to_text
+{ 0 }
+
+fn to_int_again<T: Into<String>>(x: T) -> Int
+  deprecated use to_text
+{ 0 }

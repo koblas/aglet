@@ -1,0 +1,246 @@
+module app
+
+import app.conv
+
+interface Into<U> {
+  fn into(self) -> U
+}
+
+interface Make<U> {
+  fn make(seed: U) -> Self
+}
+
+type Coin = { cents: Int }
+
+impl Into<String> for Coin {
+  fn into(self) -> String { "coin" }
+}
+
+impl Show for Coin {
+  fn show(self) -> String { "coin" }
+}
+
+impl Make<Int> for Coin {
+  fn make(seed: Int) -> Coin {
+    Coin(seed)
+  }
+}
+
+// The bound's argument types the method: `x.into()` is a `String`.
+fn text<T: Into<String>>(x: T) -> String {
+  x.into()
+}
+
+// An associated function through a bound with an argument.
+fn minted<T: Make<Int>>() -> T {
+  T.make(1)
+}
+
+// A matching impl meets the bound at a call.
+fn call_site(c: Coin) -> String {
+  let m: Coin = minted()
+  f"{text(c)}{text(m)}"
+}
+
+// `T` passed on where another parameter needs the same bound.
+fn pass<T: Into<String>>(x: T) -> String {
+  text(x)
+}
+
+// A bound's argument naming another parameter, fixed by the expected
+// type (decision GN-24).
+fn convert<T: Into<U>, U>(x: T) -> U {
+  x.into()
+}
+
+fn annotated(c: Coin) -> String {
+  let s: String = convert(c)
+  s
+}
+
+// A parameter in its own bound's arguments.
+interface Join<U> {
+  fn join(self, other: U) -> Self
+}
+
+fn doubled<T: Join<T>>(x: T) -> T {
+  x.join(x)
+}
+
+// A written type and a constructor meeting a bound with arguments.
+type Labelled<T: Into<String>> = { item: T }
+
+fn label(l: Labelled<Coin>) -> String {
+  l.item.into()
+}
+
+fn build(c: Coin) -> Labelled<Coin> {
+  Labelled(c)
+}
+
+// A conditional impl whose bound has arguments.
+type Pair<T> = { left: T, right: T }
+
+impl<T: Into<String>> Show for Pair<T> {
+  fn show(self) -> String { f"{self.left.into()}{self.right.into()}" }
+}
+
+fn pair_text(p: Pair<Coin>) -> String {
+  p.show()
+}
+
+// A blanket impl with arguments meets the bound.
+interface Wrap<U> {
+  fn wrap(self) -> U
+}
+
+impl<T: Show> Wrap<String> for T {
+  fn wrap(self) -> String {
+    self.show()
+  }
+}
+
+fn wrapped<T: Wrap<String>>(x: T) -> String {
+  x.wrap()
+}
+
+fn blanket(c: Coin) -> String {
+  wrapped(c)
+}
+
+// The bound wins over a blanket impl of the same interface (decision
+// GN-25): `x.wrap()` is the bound's `Int`.
+fn bound_first<T: Wrap<Int> + Show>(x: T) -> Int {
+  x.wrap()
+}
+
+// An interface parameter's own bound met by the argument.
+interface Shows<U: Show> {
+  fn shown(self) -> U
+}
+
+fn shows_coin<T: Shows<Coin>>(x: T) -> String {
+  x.shown().show()
+}
+
+fn shows_param<T: Shows<V>, V: Show>(x: T) -> String {
+  x.shown().show()
+}
+
+// A union whose members all meet the bound.
+type Bill = { cents: Int }
+
+impl Into<String> for Bill {
+  fn into(self) -> String { "bill" }
+}
+
+fn either(r: Result<Int, Coin | Bill>) -> String {
+  match r {
+    Ok(_) => "",
+    Err(e) => text(e),
+  }
+}
+
+// An error union inside a bound's argument.
+type Lost = { at: Int }
+
+type Late = { by: Int }
+
+interface Attempt<U> {
+  fn attempt(self) -> U
+}
+
+fn tried<T: Attempt<Result<Int, Lost | Late>>>(x: T) -> Result<Int, Lost | Late> {
+  x.attempt()
+}
+
+// Another module's generic interface as a bound.
+impl conv.Conv<Int> for Coin {
+  fn conv(self) -> Int {
+    self.cents
+  }
+}
+
+fn converted<T: conv.Conv<Int>>(x: T) -> Int {
+  x.conv() + 1
+}
+
+fn converted_coin(c: Coin) -> Int {
+  converted(c)
+}
+
+// A method's bound naming its `impl`'s parameter.
+type Box<A> = { item: A }
+
+impl<A> Box<A> {
+  fn put<V: Into<A>>(self, v: V) -> A {
+    v.into()
+  }
+}
+
+fn boxed(b: Box<String>, c: Coin) -> String {
+  b.put(c)
+}
+
+// A law reads the interface's own parameter through `Self`'s bound.
+interface Count<U: Ord> {
+  fn count(self) -> U
+
+  law ordered(a: Self) {
+    a.count() <= a.count()
+  }
+}
+
+// An associated function of a blanket impl, reached through `T`.
+interface Fresh<U> {
+  fn fresh(seed: U) -> Self
+}
+
+impl<T: Show> Fresh<Int> for T {
+  fn fresh(seed: Int) -> T { todo }
+}
+
+fn renewed<T: Show>() -> T {
+  T.fresh(1)
+}
+
+// Another module's type as a bound's argument.
+impl conv.Conv<conv.Unit> for Bill {
+  fn conv(self) -> conv.Unit {
+    conv.Unit(self.cents)
+  }
+}
+
+fn unit_of<T: conv.Conv<conv.Unit>>(x: T) -> Int {
+  x.conv().size
+}
+
+fn bill_unit(b: Bill) -> Int {
+  unit_of(b)
+}
+
+// A `Data` parameter met by its argument.
+interface Keeps<U: Data> {
+  fn kept(self) -> U
+}
+
+fn kept_int<T: Keeps<Int>>(x: T) -> Int {
+  x.kept()
+}
+
+// A union method whose members share the arguments is typed by them.
+fn either_into(r: Result<Int, Coin | Bill>) -> String {
+  match r {
+    Ok(_) => "",
+    Err(e) => e.into(),
+  }
+}
+
+// Where E0220 forces the interface path, the bound types it.
+interface Other {
+  fn into(self) -> Int
+}
+
+fn forced<T: Into<String> + Other>(x: T) -> String {
+  Into.into(x)
+}

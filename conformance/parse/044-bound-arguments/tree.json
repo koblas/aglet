@@ -1,0 +1,233 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower app"]
+  ],
+  "newline \n",
+  "newline \n",
+  "comment // A bound takes type arguments; `>>` closes two lists.",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower into",
+    ["TypeParams",
+      "punct <",
+      ["TypeParam",
+        "upper T",
+        "punct :",
+        ["Bound",
+          "upper Into",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper String"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct >"
+    ],
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower x",
+        "punct :",
+        ["PathType", "upper T"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper String"],
+    ["Block",
+      "punct {",
+      ["ExprStmt",
+        ["CallExpr",
+          ["FieldExpr",
+            ["NameExpr", "lower x"],
+            "punct .",
+            "lower into"
+          ],
+          ["ArgList", "punct (", "punct )"]
+        ]
+      ],
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  "comment // Qualified, nested, and with a second bound.",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower conv",
+    ["TypeParams",
+      "punct <",
+      ["TypeParam",
+        "upper T",
+        "punct :",
+        ["Bound",
+          "lower conv",
+          "punct .",
+          "upper Conv",
+          ["TypeArgs",
+            "punct <",
+            ["PathType",
+              "upper List",
+              ["TypeArgs",
+                "punct <",
+                ["PathType", "upper Int"],
+                "punct >"
+              ]
+            ],
+            "punct >"
+          ]
+        ],
+        "punct +",
+        ["Bound", "upper Show"]
+      ],
+      "punct >"
+    ],
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower x",
+        "punct :",
+        ["PathType", "upper T"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      ["ExprStmt",
+        ["Literal", "int 1"]
+      ],
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  "comment // Every owner of type parameters.",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Holder",
+    ["TypeParams",
+      "punct <",
+      ["TypeParam",
+        "upper T",
+        "punct :",
+        ["Bound",
+          "upper Into",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper String"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct >"
+    ],
+    "punct =",
+    ["RecordDef",
+      "punct {",
+      ["Field",
+        "lower item",
+        "punct :",
+        ["PathType", "upper T"]
+      ],
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["InterfaceDecl",
+    "keyword interface",
+    "upper Wrap",
+    ["TypeParams",
+      "punct <",
+      ["TypeParam",
+        "upper T",
+        "punct :",
+        ["Bound",
+          "upper Into",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper String"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct >"
+    ],
+    "punct {",
+    "newline \n",
+    ["FnSig",
+      "keyword fn",
+      "lower wrap",
+      ["ParamList",
+        "punct (",
+        ["Param", "keyword self"],
+        "punct )"
+      ],
+      "punct ->",
+      ["PathType", "upper T"]
+    ],
+    "newline \n",
+    "punct }"
+  ],
+  "newline \n",
+  "newline \n",
+  ["ImplDecl",
+    "keyword impl",
+    ["TypeParams",
+      "punct <",
+      ["TypeParam",
+        "upper T",
+        "punct :",
+        ["Bound",
+          "upper Into",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper String"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct >"
+    ],
+    ["PathType", "upper Show"],
+    "keyword for",
+    ["PathType",
+      "upper Holder",
+      ["TypeArgs",
+        "punct <",
+        ["PathType", "upper T"],
+        "punct >"
+      ]
+    ],
+    "punct {",
+    "newline \n",
+    ["FnDecl",
+      "keyword fn",
+      "lower show",
+      ["ParamList",
+        "punct (",
+        ["Param", "keyword self"],
+        "punct )"
+      ],
+      "punct ->",
+      ["PathType", "upper String"],
+      ["Block",
+        "punct {",
+        ["ExprStmt",
+          ["StringLit", "string_start \"", "string_end \""]
+        ],
+        "punct }"
+      ]
+    ],
+    "newline \n",
+    "punct }"
+  ],
+  "newline \n"
+]

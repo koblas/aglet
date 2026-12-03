@@ -45,3 +45,18 @@ impl Vault {
 impl Vault {
   pub let empty: Secret = Secret(0)
 }
+
+// A bound's type arguments are part of the signature (decision GN-26),
+// an opaque type's included.
+pub interface Into<U> {
+  fn into(self) -> U
+}
+
+pub fn converted<T: Into<Secret>>(x: T) -> Int { 0 }
+
+pub opaque type Sealed<T: Into<Secret>> = { item: T }
+
+// A `pub` type as a bound's argument is fine.
+pub type Open = { code: Int }
+
+pub fn opened<T: Into<Open>>(x: T) -> Int { 0 }

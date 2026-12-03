@@ -348,5 +348,75 @@
         "line": 46
       }
     }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "type `Secret` is private to this module, but function `converted` is `pub` and shows it to modules that cannot name it: mark `Secret` `pub`, or make function `converted` private",
+    "related": [
+      {
+        "message": "`Secret` is declared here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 3
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 3
+          }
+        }
+      }
+    ],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 55
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 55
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "type `Secret` is private to this module, but type `Sealed` is `pub` and shows it to modules that cannot name it: mark `Secret` `pub`, or make type `Sealed` private",
+    "related": [
+      {
+        "message": "`Secret` is declared here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 3
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 3
+          }
+        }
+      }
+    ],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 57
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 57
+      }
+    }
   }
 ]

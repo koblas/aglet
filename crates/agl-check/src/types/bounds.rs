@@ -4,7 +4,7 @@
 //! implementations, decision MB-5).
 
 use super::env::{Env, ImplEntry, ImplKey, fit};
-use super::ty::{Def, ParamId, Prim, Tri, Ty};
+use super::ty::{Bound, Def, ParamId, Prim, Tri, Ty, args_match, subst};
 use std::collections::HashMap;
 
 /// One `implements` query: the pairs being decided, so a cycle of blanket
@@ -12,8 +12,8 @@ use std::collections::HashMap;
 /// so a diamond of bounds is walked once.
 #[derive(Default)]
 pub(crate) struct Query {
-    open: Vec<(Ty, Def)>,
-    done: HashMap<(Ty, Def), Tri>,
+    open: Vec<(Ty, Bound)>,
+    done: HashMap<(Ty, Bound), Tri>,
 }
 
 /// The prelude error types, which implement `Show` (DOC-SPEC 3). Sums
@@ -25,14 +25,16 @@ const SHOWN_PRELUDE: &[&str] = &["Cancelled", "Trap"];
 const NO_SHOW_PRELUDE: &[&str] = &["Ordering", "TrapKind"];
 
 impl<'a> Env<'a> {
-    /// Whether `t` implements `iface`. `Unknown` when `t` is not decided,
-    /// or not modelled (std and foreign types, prelude containers' `Show`).
-    pub(crate) fn implements(&self, t: &Ty, iface: &Def) -> Tri {
-        self.implements_at(t, iface, &mut Query::default())
+    /// Whether `t` implements bound `b`: its interface, with its type
+    /// arguments exactly (decision GN-21). `Unknown` when `t` is not
+    /// decided, or not modelled (std and foreign types, prelude
+    /// containers' `Show`).
+    pub(crate) fn implements(&self, t: &Ty, b: &Bound) -> Tri {
+        self.implements_at(t, b, &mut Query::default())
     }
 
-    fn implements_at(&self, t: &Ty, iface: &Def, q: &mut Query) -> Tri {
-        let key = (t.clone(), iface.clone());
+    fn implements_at(&self, t: &Ty, b: &Bound, q: &mut Query) -> Tri {
+        let key = (t.clone(), b.clone());
         if let Some(r) = q.done.get(&key) {
             return *r;
         }
@@ -40,23 +42,26 @@ impl<'a> Env<'a> {
             return Tri::Unknown;
         }
         q.open.push(key.clone());
-        let r = self.implements_uncached(t, iface, q);
+        let r = self.implements_uncached(t, b, q);
         q.open.pop();
         q.done.insert(key, r);
         r
     }
 
-    fn implements_uncached(&self, t: &Ty, iface: &Def, q: &mut Query) -> Tri {
+    fn implements_uncached(&self, t: &Ty, b: &Bound, q: &mut Query) -> Tri {
+        let iface = &b.iface;
         if *iface == Def::Prelude("Data") {
             return self.is_data(t);
         }
         match t {
             Ty::Unknown | Ty::Var(_) | Ty::Never => return Tri::Unknown,
             Ty::Param(p) => {
-                if self.bounds(p).contains(iface) {
-                    return Tri::Yes;
+                // An interface is implemented once, whatever the arguments
+                // (DOC-SPEC 6): the bound that names it decides.
+                if let Some(have) = self.bounds(p).into_iter().find(|x| x.iface == *iface) {
+                    return args_match(&b.args, &have.args);
                 }
-                return self.by_impl(t, iface, q);
+                return self.by_impl(t, b, q);
             }
             // A union meets a bound when every member does and the
             // interface takes `Self` only as a receiver (decision UN-7).
@@ -66,7 +71,7 @@ impl<'a> Env<'a> {
                 }
                 let mut acc = Tri::Yes;
                 for m in ms {
-                    match self.implements_at(m, iface, q) {
+                    match self.implements_at(m, b, q) {
                         Tri::No => return Tri::No,
                         Tri::Unknown => acc = Tri::Unknown,
                         Tri::Yes => {}
@@ -79,9 +84,9 @@ impl<'a> Env<'a> {
         if let Some(b) = builtin(t, iface) {
             return b;
         }
-        match self.by_impl(t, iface, q) {
+        match self.by_impl(t, b, q) {
             Tri::No => match self.refinement_base(t) {
-                Some(b) if b != *t => self.implements_at(&b, iface, q),
+                Some(base) if base != *t => self.implements_at(&base, b, q),
                 _ => match t {
                     Ty::Named(Def::Std(..), _) => Tri::Unknown,
                     _ => Tri::No,
@@ -91,16 +96,16 @@ impl<'a> Env<'a> {
         }
     }
 
-    /// An `impl iface for …` of the package that fits `t`, its own bounds
-    /// judged against what its parameters stand for.
-    fn by_impl(&self, t: &Ty, iface: &Def, q: &mut Query) -> Tri {
+    /// An `impl` of `b`'s interface that fits `t` with `b`'s arguments,
+    /// its own bounds judged against what its parameters stand for.
+    fn by_impl(&self, t: &Ty, b: &Bound, q: &mut Query) -> Tri {
         let mut acc = Tri::No;
         for e in self
             .impls
             .iter()
-            .filter(|e| e.iface.as_ref() == Some(iface))
+            .filter(|e| e.iface.as_ref() == Some(&b.iface))
         {
-            match self.applies_in(e, t, q) {
+            match self.applies_in(e, t, Some(&b.args), q) {
                 Tri::Yes => return Tri::Yes,
                 Tri::Unknown => acc = Tri::Unknown,
                 Tri::No => {}
@@ -180,28 +185,53 @@ impl<'a> Env<'a> {
         })
     }
 
-    /// For `t` that does not implement `iface`: the argument and bound of
-    /// an `impl iface` that fits `t` but whose bound fails, as in
+    /// For `t` that does not implement `b`: the argument and bound of an
+    /// `impl` of `b` that fits `t` but whose bound fails, as in
     /// "`Pair<Point>` implements `Show` only where `Point: Show`".
-    pub(crate) fn blocked_by(&self, t: &Ty, iface: &Def) -> Option<(Ty, Def)> {
+    pub(crate) fn blocked_by(&self, t: &Ty, b: &Bound) -> Option<(Ty, Bound)> {
         let q = &mut Query::default();
         self.impls
             .iter()
-            .filter(|e| e.iface.as_ref() == Some(iface))
-            .find_map(|e| match self.unmet(e, t, q) {
+            .filter(|e| e.iface.as_ref() == Some(&b.iface))
+            .find_map(|e| match self.unmet(e, t, Some(&b.args), q) {
                 Some(Some((arg, b, Tri::No))) => Some((arg, b)),
                 _ => None,
+            })
+    }
+
+    /// How `t` implements generic interface `iface`, when it does with
+    /// some arguments: its bound's, or a fitting impl's. For messages: "it
+    /// implements `Into<Int>`".
+    pub(crate) fn implemented_as(&self, t: &Ty, iface: &Def) -> Option<Bound> {
+        if self.iface_arity(iface) == 0 {
+            return None;
+        }
+        if let Ty::Param(p) = t
+            && let Some(b) = self.bounds(p).into_iter().find(|b| b.iface == *iface)
+        {
+            return Some(b);
+        }
+        self.impls
+            .iter()
+            .filter(|e| e.iface.as_ref() == Some(iface))
+            .find_map(|e| {
+                let binds = fit_impl(e, t)?;
+                let map = impl_map(e, &binds);
+                Some(Bound {
+                    iface: iface.clone(),
+                    args: e.iface_args.iter().map(|a| subst(a, &map, 0)).collect(),
+                })
             })
     }
 
     /// Whether impl `e` applies to `t`: its target fits, and each of its
     /// parameters' bounds holds for what that parameter stands for.
     pub(crate) fn impl_applies(&self, e: &ImplEntry<'_>, t: &Ty) -> Tri {
-        self.applies_in(e, t, &mut Query::default())
+        self.applies_in(e, t, None, &mut Query::default())
     }
 
-    fn applies_in(&self, e: &ImplEntry<'_>, t: &Ty, q: &mut Query) -> Tri {
-        match self.unmet(e, t, q) {
+    fn applies_in(&self, e: &ImplEntry<'_>, t: &Ty, args: Option<&[Ty]>, q: &mut Query) -> Tri {
+        match self.unmet(e, t, args, q) {
             None => Tri::No,
             Some(None) => Tri::Yes,
             Some(Some((_, _, Tri::Unknown))) => Tri::Unknown,
@@ -209,28 +239,39 @@ impl<'a> Env<'a> {
         }
     }
 
-    /// `None` when `e`'s target does not fit `t`; else the first bound of
+    /// `None` when `e`'s target does not fit `t`, or its interface's
+    /// arguments are not `args` (when given); else the first bound of
     /// `e`'s parameters that does not hold (the argument, the bound, and
-    /// `No` or `Unknown`), or `None` inside when all hold.
-    fn unmet(&self, e: &ImplEntry<'_>, t: &Ty, q: &mut Query) -> Option<Option<(Ty, Def, Tri)>> {
-        let key_ok = match (&e.key, t) {
-            (ImplKey::Blanket, _) => true,
-            (ImplKey::Other, _) => false,
-            (ImplKey::Named(d), Ty::Named(x, _)) => d == x,
-            (ImplKey::Prim(p), Ty::Prim(q)) => p == q,
-            (ImplKey::Tuple(n), Ty::Tuple(ts)) => *n == ts.len(),
-            (ImplKey::Unit, Ty::Unit) => true,
-            _ => false,
-        };
-        let mut binds = Vec::new();
-        if !key_ok || !fit(&e.target, e.node, t, 0, &mut binds) {
-            return None;
+    /// `No` or `Unknown`), or `None` inside when all hold. Arguments not
+    /// decided count as an `Unknown` bound.
+    fn unmet(
+        &self,
+        e: &ImplEntry<'_>,
+        t: &Ty,
+        args: Option<&[Ty]>,
+        q: &mut Query,
+    ) -> Option<Option<(Ty, Bound, Tri)>> {
+        let binds = fit_impl(e, t)?;
+        let map = impl_map(e, &binds);
+        let mut unknown = None;
+        if let (Some(want), Some(iface)) = (args, &e.iface) {
+            let have: Vec<Ty> = e.iface_args.iter().map(|a| subst(a, &map, 0)).collect();
+            match args_match(want, &have) {
+                Tri::No => return None,
+                Tri::Unknown => {
+                    let b = Bound {
+                        iface: iface.clone(),
+                        args: want.to_vec(),
+                    };
+                    unknown = Some((t.clone(), b, Tri::Unknown));
+                }
+                Tri::Yes => {}
+            }
         }
         let names = self
             .ast(e.unit)
             .map(|a| Env::tparam_names(&a, e.node))
             .unwrap_or_default();
-        let mut unknown = None;
         for (index, name) in names.iter().enumerate() {
             let p = ParamId {
                 unit: e.unit,
@@ -243,6 +284,7 @@ impl<'a> Env<'a> {
                 .find(|(i, _)| *i == index)
                 .map_or(Ty::Unknown, |(_, a)| a.clone());
             for b in self.bounds(&p) {
+                let b = b.subst(&map);
                 match self.implements_at(&arg, &b, q) {
                     Tri::No => return Some(Some((arg, b, Tri::No))),
                     Tri::Unknown if unknown.is_none() => {
@@ -253,6 +295,39 @@ impl<'a> Env<'a> {
             }
         }
         Some(unknown)
+    }
+}
+
+/// What impl `e`'s parameters stand for when its target fits `t`, by
+/// index; `None` when it does not fit.
+fn fit_impl(e: &ImplEntry<'_>, t: &Ty) -> Option<Vec<(usize, Ty)>> {
+    let key_ok = match (&e.key, t) {
+        (ImplKey::Blanket, _) => true,
+        (ImplKey::Other, _) => false,
+        (ImplKey::Named(d), Ty::Named(x, _)) => d == x,
+        (ImplKey::Prim(p), Ty::Prim(q)) => p == q,
+        (ImplKey::Tuple(n), Ty::Tuple(ts)) => *n == ts.len(),
+        (ImplKey::Unit, Ty::Unit) => true,
+        _ => false,
+    };
+    let mut binds = Vec::new();
+    (key_ok && fit(&e.target, e.node, t, 0, &mut binds)).then_some(binds)
+}
+
+/// The substitution of impl `e`'s parameters by `binds`; one the target
+/// leaves open is undecided.
+fn impl_map<'b>(
+    e: &ImplEntry<'_>,
+    binds: &'b [(usize, Ty)],
+) -> impl Fn(&ParamId) -> Option<Ty> + 'b {
+    let node = e.node;
+    move |p: &ParamId| {
+        (p.owner == node).then(|| {
+            binds
+                .iter()
+                .find(|(i, _)| *i == p.index)
+                .map_or(Ty::Unknown, |(_, a)| a.clone())
+        })
     }
 }
 

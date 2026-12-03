@@ -500,8 +500,9 @@ impl Walk<'_, '_> {
                 }
             }
             SyntaxKind::TypeParam => {
-                for (q, t) in self.ast.bounds(n) {
-                    match q {
+                for b in self.ast.bounds(n) {
+                    let t = b.name;
+                    match b.qual {
                         Some(q) => {
                             if self.use_qualifier(q) {
                                 self.member(q, t, Want::Type);

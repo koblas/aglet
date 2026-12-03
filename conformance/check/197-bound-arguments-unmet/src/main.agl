@@ -1,0 +1,194 @@
+module app
+
+import app.conv
+
+interface Into<U> {
+  fn into(self) -> U
+}
+
+type Coin = { cents: Int }
+
+impl Into<Int> for Coin {
+  fn into(self) -> Int {
+    self.cents
+  }
+}
+
+type Name = String in ..
+
+fn text<T: Into<String>>(x: T) -> String {
+  x.into()
+}
+
+// An impl with other arguments does not meet the bound: at a call.
+fn call_site(c: Coin) -> String {
+  text(c)
+}
+
+// At a written type and at a constructor.
+type Labelled<T: Into<String>> = { item: T }
+
+fn label(l: Labelled<Coin>) -> Int { 0 }
+
+fn build(c: Coin) -> Int {
+  match Labelled(c) {
+    _ => 0,
+  }
+}
+
+// At a conditional impl's bound.
+type Pair<T> = { left: T, right: T }
+
+impl<T: Into<String>> Show for Pair<T> {
+  fn show(self) -> String { "" }
+}
+
+fn pair_text(p: Pair<Coin>) -> String {
+  p.show()
+}
+
+// Through a parameter whose bound has other arguments.
+fn pass<T: Into<Int>>(x: T) -> String {
+  text(x)
+}
+
+// At a union member.
+type Bill = { cents: Int }
+
+impl Into<String> for Bill {
+  fn into(self) -> String { "bill" }
+}
+
+fn either(r: Result<Int, Coin | Bill>) -> String {
+  match r {
+    Ok(_) => "",
+    Err(e) => text(e),
+  }
+}
+
+// Exact arguments: a refinement of `String` is not `String` (decision
+// GN-21).
+type Tag = { id: Int }
+
+impl Into<Name> for Tag {
+  fn into(self) -> Name { "tag" }
+}
+
+fn tagged(t: Tag) -> String {
+  text(t)
+}
+
+// The expected type fixes `U`, and `Coin` has `Into<Int>` only (decision
+// GN-24); with nothing to fix it, `U` cannot be inferred.
+fn convert<T: Into<U>, U>(x: T) -> U {
+  x.into()
+}
+
+fn wrong_target(c: Coin) -> String {
+  let s: String = convert(c)
+  s
+}
+
+fn undecided(c: Coin) -> Int {
+  let s = convert(c)
+  match s {
+    _ => 0,
+  }
+}
+
+// The bound's argument is the method's result type.
+fn as_int<T: Into<String>>(x: T) -> Int {
+  x.into()
+}
+
+// Another module's generic interface: other arguments.
+impl conv.Conv<String> for Coin {
+  fn conv(self) -> String { "" }
+}
+
+fn converted<T: conv.Conv<Int>>(x: T) -> Int {
+  x.conv()
+}
+
+fn converted_coin(c: Coin) -> Int {
+  converted(c)
+}
+
+// A method's bound naming its `impl`'s parameter, as the receiver fixes it.
+type Box<A> = { item: A }
+
+impl<A> Box<A> {
+  fn put<V: Into<A>>(self, v: V) -> A {
+    v.into()
+  }
+}
+
+fn boxed(b: Box<String>, c: Coin) -> String {
+  b.put(c)
+}
+
+// A law reads the interface's own parameter: `U`, with no `Ord`.
+interface Count<U> {
+  fn count(self) -> U
+
+  law positive(a: Self) {
+    a.count() > a.count()
+  }
+}
+
+// Another module's interface: a bare bound, and a private type as its
+// argument.
+fn bare_conv<T: conv.Conv>(x: T) -> Int { 0 }
+
+fn hidden<T: conv.Conv<conv.Hidden>>(x: T) -> Int { 0 }
+
+// A union method whose members share the arguments is typed by them.
+impl Into<Int> for Bill2 {
+  fn into(self) -> Int { 0 }
+}
+
+type Bill2 = { cents: Int }
+
+fn either_into(r: Result<Int, Bill2 | Coin>) -> Bool {
+  match r {
+    Ok(_) => true,
+    Err(e) => e.into(),
+  }
+}
+
+// Where E0220 forces the interface path, the bound types it.
+interface Other {
+  fn into(self) -> Int
+}
+
+fn forced<T: Into<String> + Other>(x: T) -> Int {
+  Into.into(x)
+}
+
+// A bound decides over a blanket impl (decision GN-25).
+interface Wrap<U> {
+  fn wrap(self) -> U
+}
+
+impl<T: Show> Wrap<String> for T {
+  fn wrap(self) -> String {
+    self.show()
+  }
+}
+
+impl Show for Coin {
+  fn show(self) -> String { "coin" }
+}
+
+fn wants<T: Wrap<Int>>(x: T) -> Int { 0 }
+
+fn give(c: Coin) -> Int {
+  wants(c)
+}
+
+// Arguments that can never be equal, an undecided part aside.
+fn paired<T: Into<U>, U>(x: T, y: U) -> Int { 0 }
+
+fn pair_none(c: Coin) -> Int {
+  paired(c, None)
+}

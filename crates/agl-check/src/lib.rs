@@ -176,6 +176,7 @@ fn names(manifest: &manifest::Manifest, units: &mut [Unit]) {
         deps: &deps,
         impls: Vec::new(),
         mismatched: Default::default(),
+        bound_memo: Default::default(),
     };
     env.index_impls();
     env.mismatched = types::mismatched(&env);

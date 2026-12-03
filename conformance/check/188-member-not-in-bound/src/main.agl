@@ -44,7 +44,8 @@ fn typed<T: Point>(x: T) -> Int {
   x.x
 }
 
-// The interface's own parameter is not chosen by the caller (GN-1).
+// A generic interface as a bound needs its arguments: E0200 at the bound,
+// and the body says nothing more (decision GN-22).
 interface Conv<U> {
   fn conv(self) -> U
 }
