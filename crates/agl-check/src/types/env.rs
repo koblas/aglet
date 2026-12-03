@@ -375,7 +375,6 @@ impl<'a> Env<'a> {
         imps.list.get(i).map(|imp| imp.target)
     }
 
-    /// The display of a definition as `unit` would write it.
     /// How a message in `unit` writes a type with no variables.
     pub(crate) fn show_ty(&self, unit: usize, t: &Ty) -> String {
         let mut s = String::new();
@@ -383,6 +382,7 @@ impl<'a> Env<'a> {
         s
     }
 
+    /// The display of a definition as `unit` would write it.
     pub(crate) fn def_name(&self, unit: usize, d: &Def) -> String {
         match d {
             Def::Prelude(n) => (*n).to_string(),
@@ -1015,7 +1015,7 @@ impl<'a> Env<'a> {
 
     /// The payload types of every variant of package sum `t`, its type
     /// arguments substituted; `None` when `t` is not a package sum.
-    fn payloads(&self, t: &Ty) -> Option<Vec<Ty>> {
+    pub(crate) fn payloads(&self, t: &Ty) -> Option<Vec<Ty>> {
         let Ty::Named(Def::Pkg { module, name }, args) = t else {
             return None;
         };
@@ -1159,6 +1159,36 @@ impl<'a> Env<'a> {
 
     /// Whether every bound of type parameter `p` resolved to an interface,
     /// so its member set is known (decision GN-4).
+    /// Whether a type parameter inside `t` has a bound that did not
+    /// resolve: its E0199 is the root, so checks on `t` stay silent.
+    pub(crate) fn lost_param(&self, t: &Ty) -> bool {
+        fn walk(env: &Env<'_>, t: &Ty, depth: usize) -> bool {
+            if depth > MAX_DEPTH {
+                return false;
+            }
+            match t {
+                Ty::Param(p) => !env.bounds_known(p),
+                Ty::Named(_, a) | Ty::Tuple(a) | Ty::Union(a) => {
+                    a.iter().any(|x| walk(env, x, depth + 1))
+                }
+                Ty::Fn(ps, r) => {
+                    ps.iter().any(|(_, x)| walk(env, x, depth + 1)) || walk(env, r, depth + 1)
+                }
+                _ => false,
+            }
+        }
+        walk(self, t, 0)
+    }
+
+    /// What `PathType` `n` names, its arguments aside: an interface
+    /// included.
+    pub(crate) fn path_head(&self, sc: &Scope, n: u32) -> Ty {
+        match self.ast(sc.unit) {
+            Some(ast) => self.path_type(sc, &ast, n, Vec::new()),
+            None => Ty::Unknown,
+        }
+    }
+
     pub(crate) fn bounds_known(&self, p: &ParamId) -> bool {
         if p.index == usize::MAX {
             return true;

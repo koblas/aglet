@@ -34,9 +34,10 @@ fn count(pairs: List<(Int, Int)>) -> Int {
   total + b + n
 }
 
-fn size(v: Int | String) -> Int {
-  match v {
-    n is Int => n,
-    s is String => s.len(),
+fn size(r: Result<Int, Int | String>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(n is Int) => n,
+    Err(s is String) => s.len(),
   }
 }

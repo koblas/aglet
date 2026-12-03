@@ -3,7 +3,7 @@
 **Implements:** DOC-SPEC (rev 245) 3 (Entry point: "`E` must implement `Show`"), 4 (Error unions:
 "`A | B` is a type only as the error argument of `Result`"), 9 (Wrapping and finding a cause:
 `find_cause`, E0350; Interface methods on a union, E0351), 13. **Picks up:** MB-10 (ruled at rev
-241), EX-4, MB-12, the union arm of `Env::implements` (018). **Status:** reviewed
+241), EX-4, MB-12, the union arm of `Env::implements` (018). **Status:** built
 
 ## Scope
 
@@ -99,3 +99,9 @@ members), MB-12 (`find_cause` typed), EX-4 (checked).
   beyond the receiver (UN-7, reported); std types undecided in `find_cause`; the four flips
   planned; plain data (UN-8); `main`'s code and shape (UN-9); distinct members (UN-10, partly
   deferred); the walk's newtype, tuple and substitution choices (UN-13). MINORs: UN-11, UN-12.
+
+## As built
+
+- `main`'s check lives in `kinds.rs` (`main_show`); bare unions and repeated members in `kinds.rs`
+  (`union_type`); union calls in `member.rs` (`union_call`); `find_cause` in `member.rs`, its walk
+  in `Env::cause_occurs`. `195` pins the union form only: a package has one `main`.

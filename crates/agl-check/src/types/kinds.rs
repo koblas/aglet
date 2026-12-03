@@ -9,12 +9,14 @@ use super::env::{Env, Scope};
 use super::ty::{Def, ParamId, Tri, Ty};
 use crate::std_lib;
 use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind};
+use std::collections::HashSet;
 
 pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
     let Some(ast) = env.ast(unit) else { return };
     let Some(root) = ast.tree().root() else {
         return;
     };
+    main_show(env, unit, out);
     let mut sc = Scope {
         unit,
         tparams: Vec::new(),
@@ -23,6 +25,8 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
     // (node, entered): a node is visited on entry and again on leaving,
     // so the type parameters it declares are in scope for its subtree.
     let mut stack: Vec<(u32, bool)> = vec![(root, false)];
+    // Union nodes in `Result`'s error slot, where a union is a type.
+    let mut error_slots: HashSet<u32> = HashSet::new();
     while let Some((n, left)) = stack.pop() {
         let Some(kind) = ast.kind(n) else { continue };
         let owns = matches!(
@@ -53,8 +57,24 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
             not_an_interface(env, &sc, s, out);
             written(env, &sc, s, out);
         }
-        if kind == SyntaxKind::PathType {
+        // An interface named as a type has its E0199 alone.
+        let iface_here = kind == SyntaxKind::PathType
+            && Some(n) != slot
+            && matches!(env.path_head(&sc, n), Ty::Named(d, _) if env.is_iface(&d));
+        if kind == SyntaxKind::PathType && !iface_here {
             written(env, &sc, n, out);
+            if let Ty::Named(Def::Prelude("Result"), _) = env.lower(&sc, n)
+                && let Some(e) = ast.node_of(n, SyntaxKind::TypeArgs).and_then(|a| {
+                    ast.nodes(a)
+                        .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+                        .nth(1)
+                })
+            {
+                error_slots.insert(e);
+            }
+        }
+        if kind == SyntaxKind::UnionType {
+            union_type(env, &sc, n, error_slots.contains(&n), out);
         }
         if kind == SyntaxKind::TypeParam {
             type_bounds(env, &sc, n, out);
@@ -111,7 +131,11 @@ fn type_bounds(env: &Env<'_>, sc: &Scope, n: u32, out: &mut Vec<Diagnostic>) {
             }
             (Some(_), _) => continue,
             (None, Some(qt)) => match env.import(unit, ast.text(qt)) {
-                Some(crate::imports::Target::Std(_)) => "a std type",
+                Some(crate::imports::Target::Std(sm))
+                    if sm.types.iter().any(|(x, _)| *x == name) =>
+                {
+                    "a std type"
+                }
                 _ => continue,
             },
             (None, None)
@@ -132,6 +156,101 @@ fn type_bounds(env: &Env<'_>, sc: &Scope, n: u32, out: &mut Vec<Diagnostic>) {
                 "`{name}` is {what}, not an interface: a bound names an interface the type parameter must implement"
             ),
         ));
+    }
+}
+
+/// E0240 when the error type `E` of the root module's `pub fn main`
+/// does not implement `Show`, naming the member that fails when `E` is a
+/// union (spec section 3; decisions EX-4, UN-9).
+fn main_show(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
+    let Some(ast) = env.ast(unit) else { return };
+    let root_module = env
+        .module_of(unit)
+        .and_then(|m| env.pkg.modules.get(m))
+        .is_some_and(|m| !m.path.contains('.'));
+    let Some(root) = ast.tree().root().filter(|_| root_module) else {
+        return;
+    };
+    let sc = Scope {
+        unit,
+        tparams: Vec::new(),
+        self_ty: None,
+    };
+    for f in ast.nodes(root) {
+        if ast.kind(f) != Some(SyntaxKind::FnDecl)
+            || !ast.has_keyword(f, Keyword::Pub)
+            || ast.lower(f).map(|t| ast.text(t)) != Some("main")
+        {
+            continue;
+        }
+        let Some(result) = ast
+            .nodes(f)
+            .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+            .last()
+        else {
+            continue;
+        };
+        if !matches!(env.lower(&sc, result), Ty::Named(Def::Prelude("Result"), _)) {
+            continue;
+        }
+        let Some(e) = ast.node_of(result, SyntaxKind::TypeArgs).and_then(|a| {
+            ast.nodes(a)
+                .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+                .nth(1)
+        }) else {
+            continue;
+        };
+        let et = env.lower(&sc, e);
+        let show = Def::Prelude("Show");
+        let Some(bad) = et
+            .members()
+            .into_iter()
+            .find(|m| env.implements(m, &show) == Tri::No)
+        else {
+            continue;
+        };
+        let bn = env.show_ty(unit, &bad);
+        out.push(Diagnostic::error(
+            "E0240",
+            ast.span(e),
+            format!(
+                "`{bn}` does not implement `Show`, and `main`'s error type must: the runtime shows the error it returns; write `impl Show for {bn}`"
+            ),
+        ));
+    }
+}
+
+/// E0200 for a union written anywhere but `Result`'s error argument
+/// (spec section 4; decisions MB-10, UN-2); E0196 for a member written
+/// twice (UN-10).
+fn union_type(env: &Env<'_>, sc: &Scope, n: u32, allowed: bool, out: &mut Vec<Diagnostic>) {
+    let Some(ast) = env.ast(sc.unit) else { return };
+    if !allowed {
+        out.push(Diagnostic::error(
+            "E0200",
+            ast.span(n),
+            "a union `A | B` is a type only as `Result`'s error argument: declare a sum type, or return a `Result`".to_string(),
+        ));
+    }
+    let mut seen: Vec<Ty> = Vec::new();
+    for m in ast
+        .nodes(n)
+        .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+    {
+        let t = env.lower(sc, m);
+        if matches!(t, Ty::Unknown) {
+            continue;
+        }
+        if seen.contains(&t) {
+            let tn = env.show_ty(sc.unit, &t);
+            out.push(Diagnostic::error(
+                "E0196",
+                ast.span(m),
+                format!("`{tn}` is already a member of this union: write it once"),
+            ));
+        } else {
+            seen.push(t);
+        }
     }
 }
 
@@ -175,9 +294,7 @@ fn written(env: &Env<'_>, sc: &Scope, n: u32, out: &mut Vec<Diagnostic>) {
         .map(|a| Env::tparam_names(&a, it.node))
         .unwrap_or_default();
     for (index, ((arg, node), pname)) in args.iter().zip(&arg_nodes).zip(&decl_names).enumerate() {
-        if let Ty::Param(p) = arg
-            && !env.bounds_known(p)
-        {
+        if env.lost_param(arg) {
             continue;
         }
         let p = ParamId {
@@ -233,7 +350,7 @@ pub(crate) fn unmet(
 
 /// E0199 when `PathType` `n` names an interface.
 fn an_interface(env: &Env<'_>, sc: &Scope, n: u32, out: &mut Vec<Diagnostic>) {
-    let Ty::Named(d, _) = env.lower_iface(sc, n) else {
+    let Ty::Named(d, _) = env.path_head(sc, n) else {
         return;
     };
     if !env.is_iface(&d) {

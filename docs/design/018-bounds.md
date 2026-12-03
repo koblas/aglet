@@ -111,6 +111,8 @@ in 009a). **Status:** reviewed
 | GN-13 | `Data` of a generic type whose parameter is unused (`Tag<fn() -> ()>` for `type Tag<T> = { id: Int }`) | Structural: `Tag`'s fields decide, so it is `Data` (IMP-23 read as "when its arguments do, as they appear") |
 | GN-14 | A bound written twice, `T: Ord + Ord` (INV-8: a second spelling of `T: Ord`) | E0196 at the repeat, "write it once" |
 | GN-15 | `T.m(x)` for a method `m` of a bound | E0199 as MB-8, without the safe fix (no impl item to check the rewrite against) |
+| GN-16 | An annotation and a constructor in one statement naming the same failing argument (`let k: Ranked<Crate> = Ranked(c)`) | Two sites, each reported: the annotation at its argument, the call at its callee (`check/176`) |
+| GN-17 | The number of type arguments of a std type | Not checked: std generics are not modelled (STD-1) |
 | GN-6 | Handles and capabilities in `Data` | Not `Data`: `Io`, `Clock`, `Net`, `Fs`, `Rand`, `Env`, `Proc`, `Console`, `Log`, `Group`, std `Sender`, `Receiver`, `Locked`, `Reply` |
 
 Rows updated in place: MB-2 (type parameters closed), MB-5 (bounds checked), T-15 and T-23
@@ -154,6 +156,13 @@ arity, conditional impls.
   MAJORs fixed: tuples' `Show`; E0250's hint names the `T` inside. MINORs fixed: 177's comment,
   prelude-type bound case, `Self`-last convention documented. Deferred: memoising `bounds()`
   across queries.
+- rust-reviewer (round 2, 15b073e): ship. MINORs fixed: split doc comments; `Group` takes no
+  argument (DOC-SPEC 13). Deferred: `Self<Int>` and a qualified std bound unpinned.
+- spec-reviewer (round 2, 15b073e): fix-then-ship, 4 MAJOR, fixed in the 009c commit: lost bounds
+  inside a type (`Pair<T>` with `T: Nope`) now silence every check (`Env::lost_param`); an
+  interface given arguments is E0199, not E0200; `T: json.Nope` reports once; cases for a met
+  written bound, a written `Data` argument, both sites in one statement (GN-16). MINORs: `T.Level`
+  is E0199; std arity is GN-17; E0350 and E0351 now emitted (019).
 
 ## As built
 

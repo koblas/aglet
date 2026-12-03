@@ -106,10 +106,6 @@ fn own_names(h: Holder<Int>, g: Holder<String>, pct: Pct, w: Wrapped) -> Int {
   h.step() + g.step() + doubled + w.unwrap() + w.collect().len()
 }
 
-fn either(v: Pair | Wrapped) -> Int {
-  v.anything()
-}
-
 fn shapes(t: (Int, Int)) -> Int {
   t.area()
 }

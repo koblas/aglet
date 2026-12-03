@@ -25,7 +25,7 @@ use agl_syntax::{
 use std::collections::{HashMap, HashSet};
 
 mod member;
-pub(in crate::types) use member::listed;
+pub(in crate::types) use member::{listed, self_only_receiver};
 mod pattern;
 
 /// What a node's parent expects of it.
@@ -1375,7 +1375,6 @@ impl Walk<'_, '_> {
         self.env.import(self.unit, name)
     }
 
-    /// The package type a type path `T` or `m.T` names.
     /// The type parameter in scope that `NameExpr` `base` names.
     fn param_path(&self, base: u32) -> Option<ParamId> {
         if self.ast.kind(base)? != SyntaxKind::NameExpr {
@@ -1392,6 +1391,7 @@ impl Walk<'_, '_> {
         })
     }
 
+    /// The package type a type path `T` or `m.T` names.
     fn type_path(&self, base: u32) -> Option<(usize, String)> {
         match self.ast.kind(base)? {
             SyntaxKind::NameExpr => {
@@ -1480,11 +1480,20 @@ impl Walk<'_, '_> {
             return self.type_member(n, m, &ty, &member, span);
         }
         if let Some(p) = self.param_path(base) {
-            return if upper {
-                Ty::Unknown
-            } else {
-                self.param_member(n, &p, &member, span)
-            };
+            if upper {
+                if self.env.bounds_known(&p) {
+                    self.error(
+                        "E0199",
+                        span,
+                        format!(
+                            "type parameter `{}` has no variant or constant `{member}`: it has only what its bounds declare",
+                            p.name
+                        ),
+                    );
+                }
+                return Ty::Unknown;
+            }
+            return self.param_member(n, &p, &member, span);
         }
         let bt = self.tab.resolve(&bt);
         let std_origin = matches!(bt, Ty::Unknown) && self.std_origin_of(base);
@@ -1820,9 +1829,7 @@ impl Walk<'_, '_> {
     /// Reports E0200 when it is not; `true` when the error is someone
     /// else's (an unresolved bound) or undecided.
     fn through_iface(&mut self, span: Span, sym: &str, t: &Ty, iface: &'static str) -> bool {
-        if let Ty::Param(p) = t
-            && !self.env.bounds_known(p)
-        {
+        if self.env.lost_param(t) {
             return true;
         }
         if self.env.implements(t, &Def::Prelude(iface)) != Tri::No {
@@ -1845,9 +1852,7 @@ impl Walk<'_, '_> {
     /// `Data` (spec section 4). An interface's `Self` is left alone: laws
     /// compare it (decision GN-10).
     fn data_operator(&mut self, span: Span, sym: &str, t: &Ty) {
-        if let Ty::Param(p) = t
-            && (p.index == usize::MAX || !self.env.bounds_known(p))
-        {
+        if matches!(t, Ty::Param(p) if p.index == usize::MAX) || self.env.lost_param(t) {
             return;
         }
         if self.env.is_data(t) != Tri::No {
@@ -1928,9 +1933,7 @@ impl Walk<'_, '_> {
             if !free.is_empty() || seen.contains(&(span, p.clone())) {
                 continue;
             }
-            if let Ty::Param(q) = &t
-                && !self.env.bounds_known(q)
-            {
+            if self.env.lost_param(&t) {
                 continue;
             }
             let who = match self.env.ast(p.unit).and_then(|a| a.kind(p.owner)) {
@@ -1954,9 +1957,7 @@ impl Walk<'_, '_> {
     /// implement `Show` (spec section 1; decision GN-8).
     fn interp_show(&mut self, e: u32, t: &Ty) {
         let t = self.tab.resolve(t);
-        if let Ty::Param(p) = &t
-            && !self.env.bounds_known(p)
-        {
+        if self.env.lost_param(&t) {
             return;
         }
         if self.env.implements(&t, &Def::Prelude("Show")) != Tri::No {

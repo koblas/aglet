@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Plain` does not implement `Show`, and `main`'s error type must: the runtime shows the error it returns; write `impl Show for Plain`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 68,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 55,
+        "line": 12
+      }
+    }
+  }
+]

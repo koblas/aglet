@@ -23,6 +23,11 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
             continue;
         }
         let Some(iface) = &e.iface else { continue };
+        // A union target is a bare union: its E0200 is the one report
+        // (decision UN-1).
+        if matches!(e.target, Ty::Union(_)) {
+            continue;
+        }
         let c = Check {
             env,
             unit,

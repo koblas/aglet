@@ -97,3 +97,15 @@ test "a bound in a test body" {
   let r = ranked(c)
   assert r.depth == 1, "depth"
 }
+
+// A written `Data` argument is E0250 (decision GN-3).
+type Kept<T: Data> = { item: T }
+
+fn kept(k: Kept<Holder>) -> Int { 0 }
+
+// An annotation and a constructor in one statement: two sites, each
+// reported (decision GN-16).
+fn both_sites(c: Crate) -> Int {
+  let k: Ranked<Crate> = Ranked(c)
+  k.item.depth
+}

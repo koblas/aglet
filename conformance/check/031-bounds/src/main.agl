@@ -187,3 +187,10 @@ fn fresh_one<T: Bump>() -> T {
   let b: T = T.fresh()
   b
 }
+
+// A written argument and a constructor that meet a declared bound.
+type Ranked<T: Ord> = { item: T }
+
+fn ranks(r: Ranked<Money>, m: Money) -> Ranked<Money> {
+  Ranked(m)
+}

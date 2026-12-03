@@ -1,0 +1,106 @@
+module app
+
+interface Retryable {
+  fn retry_after(self) -> Option<Int>
+}
+
+type Quote = { price: Int }
+
+type StockError = | Gone
+
+type PriceError = | Stale
+
+impl Retryable for StockError {
+  fn retry_after(self) -> Option<Int> { None }
+}
+
+impl PriceError {
+  fn retry_after(self) -> Option<Int> { None }
+}
+
+// `PriceError`'s inherent method does not count (decision UN-4).
+fn delay(outcome: Result<Quote, StockError | PriceError>) -> Option<Int> {
+  match outcome {
+    Ok(_) => None,
+    Err(failure) => failure.retry_after(),
+  }
+}
+
+fn later<T: Retryable>(x: T) -> Option<Int> {
+  x.retry_after()
+}
+
+fn passed(outcome: Result<Quote, StockError | PriceError>) -> Option<Int> {
+  match outcome {
+    Ok(_) => None,
+    Err(failure) => later(failure),
+  }
+}
+
+// A method no member gives.
+fn missing(outcome: Result<Quote, StockError | PriceError>) -> Int {
+  match outcome {
+    Ok(_) => 0,
+    Err(failure) => failure.code(),
+  }
+}
+
+// `Self` beyond the receiver cannot run per member (decision UN-7).
+interface Merge {
+  fn merge(self, other: Self) -> Self
+}
+
+impl Merge for StockError {
+  fn merge(self, other: StockError) -> StockError { self }
+}
+
+impl Merge for PriceError {
+  fn merge(self, other: PriceError) -> PriceError { self }
+}
+
+fn merged(outcome: Result<Quote, StockError | PriceError>) -> Int {
+  match outcome {
+    Ok(_) => 0,
+    Err(failure) => {
+      let _ = failure.merge(failure)
+      0
+    },
+  }
+}
+
+// A union where `T: Ord`: `cmp` takes `other: Self`.
+fn biggest<T: Ord>(a: T) -> T { a }
+
+fn ordered(outcome: Result<Quote, Int | String>) -> Int {
+  match outcome {
+    Ok(_) => 0,
+    Err(failure) => {
+      let _ = biggest(failure)
+      0
+    },
+  }
+}
+
+// Members giving the method through two interfaces: one E0351.
+interface Code {
+  fn code_of(self) -> Int
+}
+
+interface Number {
+  fn code_of(self) -> Int
+}
+
+impl Code for StockError {
+  fn code_of(self) -> Int { 1 }
+}
+
+impl Number for PriceError {
+  fn code_of(self) -> Int { 2 }
+}
+
+fn coded(outcome: Result<Quote, StockError | PriceError>) -> Int {
+  match outcome {
+    Ok(_) => 0,
+    Err(failure) => failure.code_of(),
+  }
+}

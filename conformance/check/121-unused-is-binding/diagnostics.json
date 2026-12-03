@@ -9,13 +9,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 6,
-        "line": 5
+        "col": 10,
+        "line": 6
       },
       "file": "src/main.agl",
       "start": {
-        "col": 5,
-        "line": 5
+        "col": 9,
+        "line": 6
       }
     }
   }

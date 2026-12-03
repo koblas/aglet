@@ -1,0 +1,122 @@
+[
+  {
+    "code": "E0350",
+    "docs": "agl explain E0350",
+    "fixes": [],
+    "message": "no `Cancelled` can occur inside `Outer`, so `find_cause<Cancelled>()` would always be `None`: look for a type the value carries, or carry it in a field",
+    "related": [],
+    "rule": "cause-cannot-occur",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0350",
+    "docs": "agl explain E0350",
+    "fixes": [],
+    "message": "no `Other` can occur inside `Outer`, so `find_cause<Other>()` would always be `None`: look for a type the value carries, or carry it in a field",
+    "related": [],
+    "rule": "cause-cannot-occur",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`find_cause` takes 1 type argument, the type to look for, and this gives 0: write `find_cause<T>()`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0350",
+    "docs": "agl explain E0350",
+    "fixes": [],
+    "message": "no `Inner` can occur inside `Pairs`, so `find_cause<Inner>()` would always be `None`: look for a type the value carries, or carry it in a field",
+    "related": [],
+    "rule": "cause-cannot-occur",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "E0350",
+    "docs": "agl explain E0350",
+    "fixes": [],
+    "message": "no `Inner` can occur inside `Wrap<Int>`, so `find_cause<Inner>()` would always be `None`: look for a type the value carries, or carry it in a field",
+    "related": [],
+    "rule": "cause-cannot-occur",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`find_cause` searches plain data, and `Hooked` is not `Data`: it holds a function, a `Seq`, a resource or a handle",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 34
+      }
+    }
+  }
+]

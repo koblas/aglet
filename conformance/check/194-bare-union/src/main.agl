@@ -1,0 +1,34 @@
+module app
+
+type Low = | Low
+
+type High = | High
+
+// A parameter, a result, a field, an annotation.
+fn param(x: Low | High) -> Int { 0 }
+
+fn result(n: Int) -> Low | High { Low }
+
+type Holder = { level: Low | High }
+
+fn annotated(r: Result<Int, Low | High>) -> Int {
+  let x: Option<Low | High> = None
+  match x {
+    _ => 0,
+  }
+}
+
+// Inside another type, and as `Result`'s value argument.
+fn listed(xs: List<Low | High>) -> Int { 0 }
+
+fn valued(r: Result<Low | High, Low>) -> Int { 0 }
+
+// An impl for a union: the union alone (decision UN-1).
+interface Size {
+  fn size(self) -> Int
+}
+
+impl Size for Low | High {}
+
+// A member written twice.
+fn dup(r: Result<Int, Low | Low>) -> Int { 0 }

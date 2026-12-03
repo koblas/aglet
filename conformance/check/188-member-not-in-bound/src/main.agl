@@ -107,3 +107,13 @@ fn via_iface<T: Bump>() -> T {
 fn not_bump<T>() -> T {
   Bump.fresh()
 }
+
+// A lost bound silences checks on types holding the parameter.
+fn lost_inside<T: Nope>(p: Pair<T>; q: Pair<T>) -> Bool {
+  f"{p}" == "" && p == q
+}
+
+// A type parameter has no variants.
+fn variant<T: Bump>() -> Int {
+  T.Level
+}

@@ -1,8 +1,9 @@
 module app
 
-fn kind(v: Int | String) -> Int {
-  match v {
-    n is Int => 1,
-    s is String => s.len(),
+fn kind(r: Result<Int, Int | String>) -> Int {
+  match r {
+    Ok(_) => 0,
+    Err(n is Int) => 1,
+    Err(s is String) => s.len(),
   }
 }

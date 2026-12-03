@@ -1,0 +1,92 @@
+module app
+
+pub interface Retryable {
+  fn retry_after(self) -> Option<Int>
+}
+
+pub type Quote = { price: Int }
+
+pub type StockError =
+  | RateLimited(wait: Int)
+  | Gone
+
+pub type PriceError = | Stale
+
+impl Retryable for StockError {
+  fn retry_after(self) -> Option<Int> {
+    match self {
+      RateLimited(w) => Some(w),
+      Gone => None,
+    }
+  }
+}
+
+impl Retryable for PriceError {
+  fn retry_after(self) -> Option<Int> { None }
+}
+
+impl Show for StockError {
+  fn show(self) -> String { "stock" }
+}
+
+impl Show for PriceError {
+  fn show(self) -> String { "price" }
+}
+
+// An interface method on a union value (DOC-SPEC 9).
+fn delay(outcome: Result<Quote, StockError | PriceError>) -> Option<Int> {
+  match outcome {
+    Ok(_) => None,
+    Err(failure) => failure.retry_after(),
+  }
+}
+
+// A union meets a bound when every member does.
+fn later<T: Retryable>(x: T) -> Option<Int> {
+  x.retry_after()
+}
+
+fn passed(outcome: Result<Quote, StockError | PriceError>) -> Option<Int> {
+  match outcome {
+    Ok(_) => None,
+    Err(failure) => later(failure),
+  }
+}
+
+// `find_cause` through a payload, an `Option` field, a union member and
+// the value itself.
+pub type Wrapped =
+  | Upstream(cause: StockError)
+  | Maybe(inner: Option<PriceError>)
+  | Plain
+
+fn causes(w: Wrapped, outcome: Result<Quote, Wrapped | Cancelled>) -> Int {
+  let a = w.find_cause<StockError>()
+  let b = w.find_cause<PriceError>()
+  let c = w.find_cause<Wrapped>()
+  let d = match outcome {
+    Ok(_) => None,
+    Err(e) => e.find_cause<StockError>(),
+  }
+  match (a, b, c, d) {
+    _ => 0,
+  }
+}
+
+// `main`'s error type implements `Show`, a union's through its members.
+pub fn main(io: Io, args: List<String>) -> Result<(), StockError | Cancelled> {
+  Ok(())
+}
+
+// Through a newtype's `.value` and a generic record's argument.
+pub type Held = new StockError
+
+pub type Wrap<T> = { item: T }
+
+fn deeper(h: Held, w: Wrap<StockError>) -> Int {
+  let a = h.find_cause<StockError>()
+  let b = w.find_cause<StockError>()
+  match (a, b) {
+    _ => 0,
+  }
+}

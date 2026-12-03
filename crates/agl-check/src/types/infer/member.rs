@@ -7,7 +7,7 @@ use super::{Callee, Walk, arg_label, arg_mode};
 use crate::imports::Target;
 use crate::items::{Item, ItemKind};
 use crate::types::env::{Found, IfaceMember, PRELUDE_IFACE_METHODS, Param, Sig};
-use crate::types::ty::{Def, Mode, Origin, ParamId, Ty, subst};
+use crate::types::ty::{Def, Mode, Origin, ParamId, Tri, Ty, subst};
 use agl_syntax::diag::{Applicability, Edit, Related};
 use agl_syntax::{Diagnostic, Span, SyntaxKind, TokenKind};
 use std::rc::Rc;
@@ -83,6 +83,16 @@ impl Walk<'_, '_> {
             Some(TokenKind::Keyword(_))
         ) {
             return Ty::Unknown;
+        }
+        if member == "find_cause" && self.is_callee(n) {
+            return self.find_cause(bt, span);
+        }
+        // A union has the interface methods its members share; `find_cause`
+        // is built in (spec section 9).
+        if let Ty::Union(ms) = bt
+            && member != "find_cause"
+        {
+            return self.union_call(n, ms, bt, member, span);
         }
         let call = self.is_callee(n);
         match self.env.member(bt, member, call) {
@@ -177,6 +187,123 @@ impl Walk<'_, '_> {
             tparams: Vec::new(),
             receiver: sig.receiver.as_ref().map(|(m, t)| (*m, subst(t, &map, 0))),
         })
+    }
+
+    /// `e.find_cause<T>()` (spec section 9, design 019): typed
+    /// `fn() -> Option<T>`. E0200 without exactly one type argument (UN-6),
+    /// E0250 when `e` is not plain data (UN-8), E0350 when no `T` can
+    /// occur inside `e`'s type.
+    fn find_cause(&mut self, bt: &Ty, span: Span) -> Ty {
+        let Some(call) = self.frames.last().map(|f| f.node) else {
+            return Ty::Unknown;
+        };
+        let args: Vec<u32> = self
+            .ast
+            .node_of(call, SyntaxKind::TypeArgs)
+            .map(|a| {
+                self.ast
+                    .nodes(a)
+                    .filter(|&c| self.ast.kind(c).is_some_and(SyntaxKind::is_type))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let [arg] = args[..] else {
+            self.error(
+                "E0200",
+                span,
+                format!(
+                    "`find_cause` takes 1 type argument, the type to look for, and this gives {}: write `find_cause<T>()`",
+                    args.len()
+                ),
+            );
+            return Ty::Unknown;
+        };
+        let want = self.env.lower(&self.scope, arg);
+        let result = Ty::Fn(
+            Vec::new(),
+            Box::new(Ty::prelude("Option", vec![want.clone()])),
+        );
+        let e = self.tab.resolve(bt);
+        if self.env.is_data(&e) == Tri::No {
+            let en = self.name_of(&e);
+            self.error(
+                "E0250",
+                span,
+                format!("`find_cause` searches plain data, and `{en}` is not `Data`: it holds a function, a `Seq`, a resource or a handle"),
+            );
+            return result;
+        }
+        if matches!(want, Ty::Unknown) {
+            return result;
+        }
+        if self.env.cause_occurs(&e, &want) == Tri::No {
+            let (en, wn) = (self.name_of(&e), self.name_of(&want));
+            self.error(
+                "E0350",
+                self.ast.span(arg),
+                format!("no `{wn}` can occur inside `{en}`, so `find_cause<{wn}>()` would always be `None`: look for a type the value carries, or carry it in a field"),
+            );
+        }
+        result
+    }
+
+    /// `u.member(…)` on a union `u` of members `ms` (spec section 9, design
+    /// 019): the interface method every member implements, called through
+    /// a `match` the compiler writes. A member's inherent method does not
+    /// count (decision UN-4).
+    fn union_call(&mut self, n: u32, ms: &[Ty], bt: &Ty, member: &str, span: Span) -> Ty {
+        let via = |w: &Self, m: &Ty| match w.env.member(m, member, true) {
+            Found::Iface { iface: Some(d), .. } => Some(d),
+            Found::Bound(d) => Some(d),
+            _ => None,
+        };
+        let Some(iface) = ms.iter().find_map(|m| via(self, m)) else {
+            let closed = ms
+                .iter()
+                .all(|m| matches!(m, Ty::Named(Def::Pkg { .. }, _)) && self.env.closed(m));
+            if closed {
+                let tn = self.name_of(bt);
+                self.member_error(
+                    bt,
+                    member,
+                    "E0199",
+                    span,
+                    format!(
+                        "`{tn}` has no method `{member}`: a union has only the interface methods all its members implement"
+                    ),
+                );
+            }
+            return Ty::Unknown;
+        };
+        let iname = self.env.def_name(self.unit, &iface);
+        let IfaceMember::Fn(raw) = self.env.iface_member(&iface, member) else {
+            return Ty::Unknown;
+        };
+        if !self_only_receiver(&raw) {
+            self.error(
+                "E0351",
+                span,
+                format!(
+                    "`{iname}.{member}` takes `Self` beyond its receiver, so it cannot be called on a union: `match` on the union and call it on each member"
+                ),
+            );
+            return Ty::Unknown;
+        }
+        if let Some(lacking) = ms
+            .iter()
+            .find(|m| self.env.implements(m, &iface) == Tri::No)
+        {
+            let mn = self.name_of(lacking);
+            self.error(
+                "E0351",
+                span,
+                format!(
+                    "`{mn}` does not implement `{iname}`, so `{member}` cannot be called on a union holding it: write `impl {iname} for {mn}`, or `match` on the union"
+                ),
+            );
+            return Ty::Unknown;
+        }
+        self.bound_call(n, bt, member, &iface, span)
     }
 
     /// The type of `x.member(…)` for `x` of a type parameter whose bound
@@ -1006,7 +1133,7 @@ impl Walk<'_, '_> {
             if !self.env.bounds_known(&p) {
                 return open(self);
             }
-            if self.env.implements(&r, iface) == crate::types::Tri::No {
+            if self.env.implements(&r, iface) == Tri::No {
                 let rn = self.name_of(&r);
                 let at = match (receiver, &first) {
                     (Some(_), Some((a, _))) => self.ast.span(*a),
@@ -1403,6 +1530,34 @@ fn has_var(t: &Ty, depth: usize) -> bool {
         Ty::Var(_) => true,
         Ty::Named(_, a) | Ty::Tuple(a) | Ty::Union(a) => a.iter().any(|x| has_var(x, depth + 1)),
         Ty::Fn(ps, r) => ps.iter().any(|(_, x)| has_var(x, depth + 1)) || has_var(r, depth + 1),
+        _ => false,
+    }
+}
+
+/// Whether `Self`, the last type parameter of interface signature `sig`,
+/// appears only as its receiver: what a union can be called with, and
+/// what a union meeting the bound needs (decision UN-7).
+pub(in crate::types) fn self_only_receiver(sig: &Sig) -> bool {
+    let Some(id) = sig.tparams.last() else {
+        return false;
+    };
+    sig.receiver.is_some()
+        && !sig.params.iter().any(|p| mentions_id(&p.ty, id, 0))
+        && !mentions_id(&sig.result, id, 0)
+}
+
+fn mentions_id(t: &Ty, id: &ParamId, depth: usize) -> bool {
+    if depth > super::super::ty::MAX_DEPTH {
+        return false;
+    }
+    match t {
+        Ty::Param(p) => p == id,
+        Ty::Named(_, args) | Ty::Tuple(args) | Ty::Union(args) => {
+            args.iter().any(|a| mentions_id(a, id, depth + 1))
+        }
+        Ty::Fn(ps, r) => {
+            ps.iter().any(|(_, a)| mentions_id(a, id, depth + 1)) || mentions_id(r, id, depth + 1)
+        }
         _ => false,
     }
 }

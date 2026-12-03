@@ -118,5 +118,25 @@
         "line": 36
       }
     }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`Show` is an interface, not a type: no value has an interface's type; take a type parameter bounded by it, as `T: Show`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 41
+      }
+    }
   }
 ]

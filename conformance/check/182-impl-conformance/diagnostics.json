@@ -626,21 +626,21 @@
     }
   },
   {
-    "code": "E0230",
-    "docs": "agl explain E0230",
+    "code": "E0200",
+    "docs": "agl explain E0200",
     "fixes": [],
-    "message": "`impl Size for High | Low` lacks `size` that `Size` declares",
+    "message": "a union `A | B` is a type only as `Result`'s error argument: declare a sum type, or return a `Result`",
     "related": [],
-    "rule": "incomplete-impl",
+    "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
-        "col": 10,
+        "col": 25,
         "line": 174
       },
       "file": "src/main.agl",
       "start": {
-        "col": 6,
+        "col": 15,
         "line": 174
       }
     }

@@ -36,3 +36,6 @@ interface Conv<T> {
 impl Conv<Show> for Coin {
   fn conv(self) -> Int { 0 }
 }
+
+// An interface given type arguments is still an interface.
+fn argued(x: Show<Int>) -> Int { 0 }

@@ -1,0 +1,122 @@
+[
+  {
+    "code": "E0351",
+    "docs": "agl explain E0351",
+    "fixes": [],
+    "message": "`PriceError` does not implement `Retryable`, so `retry_after` cannot be called on a union holding it: write `impl Retryable for PriceError`, or `match` on the union",
+    "related": [],
+    "rule": "union-lacks-interface",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`PriceError | StockError` does not implement `Retryable`, which `later`'s parameter `T` needs: pass a type that implements `Retryable`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`PriceError | StockError` has no method `code`: a union has only the interface methods all its members implement",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "E0351",
+    "docs": "agl explain E0351",
+    "fixes": [],
+    "message": "`Merge.merge` takes `Self` beyond its receiver, so it cannot be called on a union: `match` on the union and call it on each member",
+    "related": [],
+    "rule": "union-lacks-interface",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Int | String` does not implement `Ord`, which `biggest`'s parameter `T` needs: pass a type that implements `Ord`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 78
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 78
+      }
+    }
+  },
+  {
+    "code": "E0351",
+    "docs": "agl explain E0351",
+    "fixes": [],
+    "message": "`StockError` does not implement `Number`, so `code_of` cannot be called on a union holding it: write `impl Number for StockError`, or `match` on the union",
+    "related": [],
+    "rule": "union-lacks-interface",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 104
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 104
+      }
+    }
+  }
+]

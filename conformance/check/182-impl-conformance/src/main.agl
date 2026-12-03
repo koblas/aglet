@@ -170,7 +170,7 @@ fn sized(l: Low) -> Int {
   n
 }
 
-// A union as the target: checked for conformance (decision UN-1).
+// A union as the target: a bare union, its E0200 alone (decision UN-1).
 impl Size for Low | High {}
 
 // A `let` where the interface has a function: one E0230, at the `let`.

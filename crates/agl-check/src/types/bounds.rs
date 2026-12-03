@@ -58,7 +58,12 @@ impl<'a> Env<'a> {
                 }
                 return self.by_impl(t, iface, q);
             }
+            // A union meets a bound when every member does and the
+            // interface takes `Self` only as a receiver (decision UN-7).
             Ty::Union(ms) => {
+                if !self.union_callable(iface) {
+                    return Tri::No;
+                }
                 let mut acc = Tri::Yes;
                 for m in ms {
                     match self.implements_at(m, iface, q) {
@@ -102,6 +107,68 @@ impl<'a> Env<'a> {
             }
         }
         acc
+    }
+
+    /// Whether a value of type `want` can occur inside a value of type `e`,
+    /// where `e.find_cause<want>()` looks (spec section 9; decisions UN-5,
+    /// UN-13): `e` itself, a union's members, a record's fields, a sum's
+    /// payloads and a newtype's `.value`, with type arguments substituted,
+    /// and through `Option`. Not collections, functions or tuples. Std
+    /// types are not modelled (STD-1), so they answer `Unknown`.
+    pub(crate) fn cause_occurs(&self, e: &Ty, want: &Ty) -> Tri {
+        let mut seen: Vec<Ty> = Vec::new();
+        self.occurs_in(e, want, &mut seen)
+    }
+
+    fn occurs_in(&self, e: &Ty, want: &Ty, seen: &mut Vec<Ty>) -> Tri {
+        if e == want {
+            return Tri::Yes;
+        }
+        if seen.contains(e) || seen.len() > 64 {
+            return Tri::No;
+        }
+        let parts: Vec<Ty> = match e {
+            Ty::Unknown | Ty::Var(_) | Ty::Param(_) | Ty::Named(Def::Std(..), _) => {
+                return Tri::Unknown;
+            }
+            Ty::Union(ms) => ms.clone(),
+            Ty::Named(Def::Prelude("Option"), args) => args.clone(),
+            Ty::Named(Def::Pkg { .. }, _) => match (self.fields(e), self.payloads(e)) {
+                (Some(fs), _) => fs.into_iter().map(|(_, t)| t).collect(),
+                (None, Some(ps)) => ps,
+                (None, None) => Vec::new(),
+            },
+            _ => Vec::new(),
+        };
+        seen.push(e.clone());
+        let mut acc = Tri::No;
+        for p in &parts {
+            match self.occurs_in(p, want, seen) {
+                Tri::Yes => return Tri::Yes,
+                Tri::Unknown => acc = Tri::Unknown,
+                Tri::No => {}
+            }
+        }
+        acc
+    }
+
+    /// Whether every function of `iface` takes `Self` as its receiver
+    /// alone, so the compiler's per-member `match` can run it on a union
+    /// (decision UN-7). Laws do not count.
+    pub(crate) fn union_callable(&self, iface: &Def) -> bool {
+        let names: Vec<String> = match iface {
+            Def::Prelude(n) => super::env::PRELUDE_IFACE_METHODS
+                .iter()
+                .find(|(i, _)| i == n)
+                .map(|(_, ms)| ms.iter().map(|m| (*m).to_string()).collect())
+                .unwrap_or_default(),
+            Def::Pkg { module, name } => self.iface_methods(*module, name).unwrap_or_default(),
+            Def::Std(..) => return true,
+        };
+        names.iter().all(|m| match self.iface_member(iface, m) {
+            super::env::IfaceMember::Fn(sig) => super::infer::self_only_receiver(&sig),
+            _ => true,
+        })
     }
 
     /// For `t` that does not implement `iface`: the argument and bound of
