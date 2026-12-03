@@ -32,11 +32,21 @@ A slice is one step, or a part of one step, of the DOC-SPEC 15 build order (1 le
 5. **Implement.** Follow `rust-compiler`. Use the narrow loop while working (`cargo test -p <crate> <filter>`). Do not run the full gate after every edit.
 6. **Bless and read.** Run `UPDATE_EXPECT=1 cargo test --test conformance`, then read every new or changed expected file as a reviewer would. A blessed cascade, a wrong span or an unfixable fix is a bug, not a baseline.
 7. **Verify.** Run `.claude/scripts/verify.sh` once and report its `rc=` lines. Every line must be `rc=0`.
-8. **Code review.** Spawn `spec-reviewer` (`mode: diff`) and `rust-reviewer` in parallel on the diff since the slice started. Do one fix pass over their BLOCKER and MAJOR findings, then re-run `verify.sh`. For each MINOR, either fix it or list it in the commit body. A second review round runs only if the fix pass changed the design.
+8. **Code review.** Spawn `spec-reviewer` (`mode: diff`) and `rust-reviewer` in parallel on the diff since the slice started. Do one fix pass over their BLOCKER and MAJOR findings, then re-run `verify.sh`. For each MINOR, either fix it or defer it to a `deferred` issue (see *Tracking work in issues*) and list it in the commit body. A second review round runs only if the fix pass changed the design.
 9. **Record and commit.**
    - Record each choice the spec left open in `docs/decisions.md`, with the case that pins it. These are candidates for DOC-SPEC 16; do not write them into the spec doc.
    - Update the status table in `README.md`.
    - Commit with a Conventional Commit message, for example `feat(lexer): ...` or `fix(parser): ...`.
+
+## Tracking work in issues
+
+Open work lives in GitHub issues on `koblas/aglet`, not in a file. `docs/open-items.md` only says what the labels mean.
+
+- **Pick up.** A slice or a fix starts from an issue when there is one: `slice` for planned checker slices, `deferred` for put-off work. Read the issue and the records it links.
+- **Defer.** Work either lane puts off (a MINOR left unfixed, a case that needs a later slice) gets an issue: `gh issue create --title "<ID>: <summary>" --label deferred --label <area> --body-file <file>`. The body has the full summary, when to do it, and links to the record on `main`. A design note also lists it, with its `#n`. The `handoff` skill has the details.
+- **Rulings.** A spec defect or gap the user must rule on gets a row in `docs/decisions.md` and an issue labelled `ruling`.
+- **Finish.** The PR that completes an issue says `Fixes #n` in its body, one line per issue.
+- Check `gh issue list` before you open an issue, so you do not open a duplicate.
 
 ## Running reviews
 
@@ -86,6 +96,8 @@ A finding raised in both lanes means the lanes in the brief were unclear.
 - spec-reviewer (review, <short sha>): fix-then-ship — 3 MAJOR fixed in <sha>, 1 MINOR deferred (#18)
 - rust-reviewer (review, <short sha>): ship
 ```
+
+`#18` is the GitHub issue the deferred finding went to.
 
 A BLOCKER is fixed before commit, or overruled with a stated reason the user agrees to. A `rethink` verdict goes to the user.
 

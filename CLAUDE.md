@@ -21,7 +21,7 @@ invoke `agl-slice`.
 | `rust-reviewer` agent (Sonnet) | Implementation quality: panics, recovery, boundaries, simplicity, tests |
 | `.claude/scripts/verify.sh` | The gate: fmt, clippy with `-D warnings`, tests. Prints `rc=` per step |
 | `docs/decisions.md` | Choices the spec left open, each pinned by a case. These are candidates for DOC-SPEC 16 |
-| `docs/open-items.md` | Index of every open item: spec rulings for the user, deferred work for a slice. `handoff` keeps it current |
+| GitHub issues | Every open item, labelled `deferred` (put-off work), `ruling` (a spec question for the user) or `slice` (a planned slice), plus an area. A phase that defers work opens an issue; a PR that finishes one says `Fixes #n` in its body. `docs/open-items.md` only points there |
 | `docs/design/` | One design note per slice that needs one |
 
 ## Hard rules
