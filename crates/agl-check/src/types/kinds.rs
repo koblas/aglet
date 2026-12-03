@@ -40,7 +40,10 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
             stack.push((n, true));
         }
         let slot = (kind == SyntaxKind::ImplDecl && ast.has_keyword(n, Keyword::For))
-            .then(|| ast.nodes(n).find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type)))
+            .then(|| {
+                ast.nodes(n)
+                    .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+            })
             .flatten();
         if let Some(s) = slot {
             not_an_interface(env, &sc, s, out);

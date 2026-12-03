@@ -850,7 +850,10 @@ impl Walk<'_, '_> {
     fn type_param_clash(&mut self, t: u32, name: &str, earlier: &[String]) {
         let mut related = None;
         let what = if earlier.iter().any(|p| p == name)
-            || self.tparams.iter().any(|(_, ps)| ps.iter().any(|p| p == name))
+            || self
+                .tparams
+                .iter()
+                .any(|(_, ps)| ps.iter().any(|p| p == name))
         {
             "a type parameter here".to_string()
         } else if let Some(it) = self.table.types.get(name) {

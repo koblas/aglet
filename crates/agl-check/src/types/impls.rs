@@ -18,27 +18,29 @@ use std::collections::HashSet;
 pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
     inherent(env, unit, out);
     let misplaced: Vec<bool> = env.impls.iter().map(|e| is_misplaced(e)).collect();
-    for (i, e) in env.impls.iter().enumerate() {
+    for (i, (e, &here)) in env.impls.iter().zip(&misplaced).enumerate() {
         if e.unit != unit {
             continue;
         }
         let Some(iface) = &e.iface else { continue };
-        let c = Check { env, unit, e, iface };
+        let c = Check {
+            env,
+            unit,
+            e,
+            iface,
+        };
         // `Data` is the compiler's: placement and members are moot.
         if *iface == Def::Prelude("Data") {
             c.data(out);
             continue;
         }
-        if misplaced[i] {
+        if here {
             c.misplaced(out);
         } else {
             c.unconstrained(out);
-            let first = env
-                .impls
-                .iter()
-                .enumerate()
-                .take(i)
-                .find(|(j, f)| !misplaced[*j] && f.iface == e.iface && impls_overlap(f, e));
+            let first = env.impls.iter().enumerate().take(i).find(|(j, f)| {
+                misplaced.get(*j) == Some(&false) && f.iface == e.iface && impls_overlap(f, e)
+            });
             if let Some((_, f)) = first {
                 c.duplicate(f, out);
             }
@@ -77,7 +79,9 @@ pub(crate) fn mismatched(env: &Env<'_>) -> HashSet<(usize, u32)> {
 /// (spec section 5).
 fn inherent(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
     let Some(ast) = env.ast(unit) else { return };
-    let Some(root) = ast.tree().root() else { return };
+    let Some(root) = ast.tree().root() else {
+        return;
+    };
     let module = env.module_of(unit);
     for imp in ast.nodes(root) {
         if ast.kind(imp) != Some(SyntaxKind::ImplDecl) || ast.has_keyword(imp, Keyword::For) {
@@ -139,7 +143,13 @@ struct Check<'c, 'a> {
 impl Check<'_, '_> {
     fn show(&self, t: &Ty) -> String {
         let mut s = String::new();
-        write_ty(&mut s, t, &|_| None, &|d| self.env.def_name(self.unit, d), 0);
+        write_ty(
+            &mut s,
+            t,
+            &|_| None,
+            &|d| self.env.def_name(self.unit, d),
+            0,
+        );
         s
     }
 
@@ -319,7 +329,11 @@ impl Check<'_, '_> {
                 .env
                 .table(*module)
                 .and_then(|tb| tb.types.get(&**name))
-                .and_then(|it| self.env.ast(it.unit).map(|a| Env::tparam_names(&a, it.node).len())),
+                .and_then(|it| {
+                    self.env
+                        .ast(it.unit)
+                        .map(|a| Env::tparam_names(&a, it.node).len())
+                }),
             _ => Some(0),
         };
         declared.is_none_or(|n| n == self.e.iface_args.len())
@@ -375,10 +389,18 @@ impl Check<'_, '_> {
 
     /// The interface's declaration of `name`, as related information.
     fn relate(&self, d: &mut Diagnostic, name: &str) {
-        let Def::Pkg { module, name: iname } = self.iface else {
+        let Def::Pkg {
+            module,
+            name: iname,
+        } = self.iface
+        else {
             return;
         };
-        let Some(it) = self.env.table(*module).and_then(|tb| tb.types.get(&**iname)) else {
+        let Some(it) = self
+            .env
+            .table(*module)
+            .and_then(|tb| tb.types.get(&**iname))
+        else {
             return;
         };
         if it.unit != self.unit {
@@ -404,9 +426,13 @@ impl Check<'_, '_> {
     fn differs(&self, f: u32, want: &Sig) -> Option<String> {
         let ast = self.env.ast(self.unit)?;
         if ast.node_of(f, SyntaxKind::TypeParams).is_some() {
-            return Some("it declares type parameters, and an interface's functions take none".to_string());
+            return Some(
+                "it declares type parameters, and an interface's functions take none".to_string(),
+            );
         }
-        let have = self.env.item_sig(self.e.methods.get(ast.text(ast.lower(f)?))?);
+        let have = self
+            .env
+            .item_sig(self.e.methods.get(ast.text(ast.lower(f)?))?);
         // `Self` is last of the interface's parameters; the others are the
         // interface's own, given by the `impl`'s arguments.
         let (self_id, own) = want.tparams.split_last()?;
@@ -415,7 +441,9 @@ impl Check<'_, '_> {
             if p == self_id {
                 return Some(self.e.target.clone());
             }
-            own.iter().position(|q| q == p).and_then(|i| args.get(i).cloned())
+            own.iter()
+                .position(|q| q == p)
+                .and_then(|i| args.get(i).cloned())
         };
         let want_ty = |t: &Ty| subst(t, &map, 0);
         match (&want.receiver, &have.receiver) {
@@ -430,7 +458,9 @@ impl Check<'_, '_> {
                     wm.marker()
                 ));
             }
-            (Some(_), None) => return Some("it takes no receiver, and `self` is declared".to_string()),
+            (Some(_), None) => {
+                return Some("it takes no receiver, and `self` is declared".to_string());
+            }
             (None, Some(_)) => {
                 return Some("it takes a receiver, and the interface's takes none".to_string());
             }
@@ -520,7 +550,9 @@ fn has_unknown(t: &Ty, depth: usize) -> bool {
     }
     match t {
         Ty::Unknown => true,
-        Ty::Named(_, a) | Ty::Tuple(a) | Ty::Union(a) => a.iter().any(|x| has_unknown(x, depth + 1)),
+        Ty::Named(_, a) | Ty::Tuple(a) | Ty::Union(a) => {
+            a.iter().any(|x| has_unknown(x, depth + 1))
+        }
         Ty::Fn(ps, r) => {
             ps.iter().any(|(_, x)| has_unknown(x, depth + 1)) || has_unknown(r, depth + 1)
         }

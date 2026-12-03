@@ -70,8 +70,8 @@ impl Exposure<'_, '_> {
             .iter()
             .flat_map(|&o| super::env::Env::tparam_names(ast, o))
             .collect();
-        let opaque = ast.kind(item) == Some(SyntaxKind::TypeDecl)
-            && ast.has_keyword(item, Keyword::Opaque);
+        let opaque =
+            ast.kind(item) == Some(SyntaxKind::TypeDecl) && ast.has_keyword(item, Keyword::Opaque);
         let mut seen: HashSet<String> = HashSet::new();
         let mut stack: Vec<u32> = ast.nodes(item).collect();
         stack.reverse();
