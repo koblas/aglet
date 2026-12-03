@@ -11,9 +11,3 @@ fn zeros(xs: List<Int>) -> List<Int> {
 }
 
 foreign fn c_abs(zeros: Int) -> Int = "abs"
-
-test always {
-  forall (n: Int) {
-    expect true
-  }
-}

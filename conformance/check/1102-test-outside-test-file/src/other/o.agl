@@ -1,0 +1,4 @@
+module app.other
+
+// `Test` is a prelude name and cannot be redefined.
+type Test = { n: Int }

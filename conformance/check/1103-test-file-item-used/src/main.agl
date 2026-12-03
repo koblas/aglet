@@ -1,0 +1,39 @@
+module app
+
+import app.quotes
+
+type Order = { n: Int }
+
+fn total() -> Int {
+  let f: Fixture = Fixture(n: helper(), m: 0)
+  let g = quotes.fake_price()
+  let h = quotes.secret()
+  let o = Order(1)
+  return f.n + g + h + o.doubled()
+}
+
+fn described(o: Order) -> String { f"{o}" }
+
+// A test-file interface as a bound, and a static method of a test-file
+// inherent impl.
+fn measured<T: Shape>(a: T) -> Int {
+  a.area()
+}
+
+fn made() -> Order {
+  Order.make()
+}
+
+// A qualified constructor pattern of another module's test file.
+fn side() -> Int {
+  match quotes.toss() {
+    quotes.Heads(n) => n,
+    quotes.Tails => 0,
+  }
+}
+
+// After E0160 the use is the local: no E0801 for the test-file `helper`.
+fn hidden() -> Int {
+  let helper = 1
+  return helper
+}

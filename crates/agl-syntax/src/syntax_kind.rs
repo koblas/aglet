@@ -80,8 +80,6 @@ syntax_kinds! {
     ConstDecl,
     /// `ForeignDecl`.
     ForeignDecl,
-    /// `TestDecl = [ "integration" ] "test" ( lower | StringLit ) Block`.
-    TestDecl,
     /// `BenchDecl`.
     BenchDecl,
     /// `Budget = ( "time" | "allocs" | "bytes" | "copied" ) ":" Expr`.
@@ -128,12 +126,6 @@ syntax_kinds! {
     ContinueStmt,
     /// `"assert" Expr "," StringLit`.
     AssertStmt,
-    /// `"expect" Expr`.
-    ExpectStmt,
-    /// `"forall" "(" Binder { "," Binder } ")" Block`.
-    ForallStmt,
-    /// `Binder = lower ":" Type`.
-    Binder,
     /// `Expr` as a statement, the final expression of a block included.
     ExprStmt,
 

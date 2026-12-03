@@ -18,13 +18,6 @@ fn fizzbuzz(n: Int) -> String {
   }
 }
 
-test fizzbuzz {
-  expect fizzbuzz(3) == "fizz"
-  expect fizzbuzz(10) == "buzz"
-  expect fizzbuzz(30) == "fizzbuzz"
-  expect fizzbuzz(7) == "7"
-}
-
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   var n = 1

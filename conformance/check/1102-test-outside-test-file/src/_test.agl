@@ -1,0 +1,5 @@
+module app
+
+fn in_bare_suffix(t: Test) {
+  t.check(that: true, reason: "never a test")
+}

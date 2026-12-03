@@ -1,6 +1,6 @@
 module m
 
-test sums {
+fn sums() {
   let n = 2
   assert n + n == 4, f"expected {n} + {n} to be 4"
 }

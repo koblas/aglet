@@ -35,11 +35,6 @@ fn functional(upper: Int) -> Int {
     .fold(0, fn(sum, n) { sum + n })
 }
 
-test "both styles agree" {
-  expect imperative(1000) == 256
-  expect functional(1000) == imperative(1000)
-}
-
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   console.print("Find the sum of all the numbers with odd squares under 1000")?

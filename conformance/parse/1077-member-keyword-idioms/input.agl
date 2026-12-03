@@ -1,8 +1,7 @@
 module app
 
-fn idioms(x: Option<Int>, xs: List<Int>) -> Int {
-  let a = x.expect("missing")
+fn idioms(xs: List<Int>) -> Int {
   let b = xs.take(3)
   let c = xs.take(2).to_list()
-  a + b.len() + c.len()
+  return b.len() + c.len()
 }

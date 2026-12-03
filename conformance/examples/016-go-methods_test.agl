@@ -1,0 +1,7 @@
+module methods
+
+fn rect_methods(t: Test) {
+  let r = Rect(width: 10, height: 5)
+  t.equal(r.area(), want: 50)
+  t.equal(r.perim(), want: 30)
+}

@@ -1,0 +1,32 @@
+module m
+
+#[test]
+fn adds() {}
+
+test "adds" {
+  g()
+}
+
+fn h() {}
+
+test adds {
+}
+
+fn i() {}
+
+func TestAdds(t *testing.T) {
+}
+
+fn j() {}
+
+integration test reads {
+}
+
+fn f(x: Int) {
+  expect x > 0
+  expect !ok
+  assert_eq!(x, 1)
+  assert_ne!(x, 2)
+  test inner {
+  }
+}

@@ -1,3 +1,0 @@
-module app.tests
-
-pub fn two() -> Int { 2 }

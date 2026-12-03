@@ -1,0 +1,5 @@
+module app
+
+fn sum_works(t: Test) {
+  t.equal(total(1), want: 1)
+}

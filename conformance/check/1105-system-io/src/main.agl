@@ -1,0 +1,3 @@
+module app
+
+fn now(io: Io) -> Io { io }

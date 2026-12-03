@@ -1,0 +1,26 @@
+module props
+
+// `test`, `integration`, `expect` and `forall` are ordinary names.
+type Run = { test: String, integration: Bool }
+
+fn expect(test: Int; forall: Int) -> Int {
+  test + forall
+}
+
+fn reverse_twice(t: Test) {
+  t.forall<(List<Int>, Natural)>(fn(each, (xs, n)) {
+    each.equal(xs.reverse().reverse(), want: xs)
+    each.check(that: n >= 0, reason: "natural")
+  })
+  let integration = expect(1, forall: 2)
+  t.equal(integration, want: 3)
+}
+
+interface Monoid {
+  fn empty() -> Self
+  fn combine(self, other: Self) -> Self
+
+  law identity(a: Self) {
+    a.combine(a) == a.combine(a)
+  }
+}

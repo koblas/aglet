@@ -1,0 +1,8 @@
+module match_example
+
+fn describe_test(t: Test) {
+  t.equal(describe(1), want: "One!")
+  t.equal(describe(7), want: "This is a prime")
+  t.equal(describe(13), want: "A teen")
+  t.equal(describe(20), want: "Ain't special")
+}

@@ -32,7 +32,9 @@ empty.
 
 Each file is a standalone single-file package; several share a `module` name, so
 the directory is not one package. To check or run one, wrap it as `agl.toml` plus
-`src/main.agl` (decision EX-1).
+`src/main.agl` (decision EX-1). A program's tests live beside it in
+`NNN-name_test.agl`, with the same `module` line; the harnesses parse and
+format-check it and add it to the package as `src/main_test.agl` (design 022).
 
 ## Writing rules
 
@@ -40,7 +42,7 @@ The ports follow the whole spec, not just the grammar, so they stay valid as the
 checker grows: no two positional parameters of one type (E0310), no shadowing
 (E0160), no unused bindings (E0161), every `Result` used (E0330, E0331), closures that
 neither capture a capability (E0441) nor assign to a capture (E0420). Where a test is
-natural, a `test` block pins the computed values. Output that depends on task
+natural, a test function in the companion `_test.agl` file pins the computed values. Output that depends on task
 scheduling is collected and printed afterwards, so `stdout` does not depend on the seed.
 
 ## Open items

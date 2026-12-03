@@ -638,26 +638,6 @@
     "code": "E0200",
     "docs": "agl explain E0200",
     "fixes": [],
-    "message": "expected `Bool`, found `Int`",
-    "related": [],
-    "rule": "type-mismatch",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 23,
-        "line": 165
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 10,
-        "line": 165
-      }
-    }
-  },
-  {
-    "code": "E0200",
-    "docs": "agl explain E0200",
-    "fixes": [],
     "message": "a `String` pattern cannot match a value of type `Int`",
     "related": [],
     "rule": "type-mismatch",
@@ -665,12 +645,12 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 170
+        "line": 166
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 170
+        "line": 166
       }
     }
   },
@@ -685,12 +665,12 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 176
+        "line": 172
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 176
+        "line": 172
       }
     }
   },
@@ -705,12 +685,12 @@
     "span": {
       "end": {
         "col": 17,
-        "line": 176
+        "line": 172
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 176
+        "line": 172
       }
     }
   },
@@ -725,12 +705,32 @@
     "span": {
       "end": {
         "col": 19,
-        "line": 181
+        "line": 177
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 181
+        "line": 177
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Bool`, found `Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 4
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 17,
+        "line": 4
       }
     }
   }

@@ -15,9 +15,10 @@ mod infer;
 mod kinds;
 mod receivers;
 mod sig;
+mod test_impls;
 mod ty;
 
-pub(crate) use env::Env;
+pub(crate) use env::{Env, TEST};
 pub(crate) use impls::{law_data, mismatched};
 pub(crate) use ty::Def;
 pub(crate) use ty::{Prim, Tri};
@@ -44,6 +45,7 @@ pub(crate) fn check_file(
     exposed::check_file(env, unit, out);
     kinds::check_file(env, unit, out);
     receivers::check_file(env, unit, out);
+    test_impls::check_file(env, unit, out);
     let typed = infer::check_file(env, unit, res, out);
     for &(index, value) in &res.wholes {
         let safe = typed

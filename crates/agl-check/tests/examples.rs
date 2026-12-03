@@ -1,5 +1,6 @@
 //! Runs the package check over `conformance/examples/*.agl`, each as the
-//! root module of a one-file package named by its `module` line. The corpus
+//! root module of a package named by its `module` line, with its companion
+//! `<name>_test.agl`, when it has one, as the module's test file. The corpus
 //! is written to be clean, so any name diagnostic here is a false positive or
 //! a defect in an example.
 
@@ -17,6 +18,10 @@ fn examples_have_no_name_diagnostics() {
         .flatten()
         .map(|e| e.path())
         .filter(|p| p.extension().is_some_and(|x| x == "agl"))
+        .filter(|p| {
+            !p.file_stem()
+                .is_some_and(|s| s.to_string_lossy().ends_with("_test"))
+        })
         .collect();
     paths.sort();
     assert!(!paths.is_empty(), "no examples");
@@ -26,14 +31,23 @@ fn examples_have_no_name_diagnostics() {
         let Some(module) = text
             .lines()
             .find_map(|l| l.strip_prefix("module "))
-            .map(str::trim)
+            .map(|m| m.trim().to_string())
         else {
             failures.push(format!("{}: no module line", path.display()));
             continue;
         };
+        let mut files = vec![("src/main.agl".to_string(), text.into_bytes())];
+        // The program's tests, `<name>_test.agl`, sit beside it as a test
+        // file of the same module (DOC-SPEC 12, design 022).
+        if let Ok(tests) = std::fs::read(path.with_file_name(format!(
+            "{}_test.agl",
+            path.file_stem().map(|s| s.to_string_lossy()).unwrap_or_default()
+        ))) {
+            files.push(("src/main_test.agl".to_string(), tests));
+        }
         let reports = check_package(PackageSource {
             manifest: format!("[package]\nname = \"{module}\"\n").into_bytes(),
-            files: vec![("src/main.agl".to_string(), text.into_bytes())],
+            files,
         });
         failures.extend(
             reports

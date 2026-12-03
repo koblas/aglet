@@ -65,11 +65,6 @@ fn detect_circle(shape: Shape) -> Option<Circle> {
   }
 }
 
-test detect_circle {
-  expect detect_circle(Round(Circle(5.0))) == Some(Circle(5.0))
-  expect detect_circle(Boxy(Rect(width: 3.0, height: 4.0))) == None
-}
-
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let r = Rect(width: 3.0, height: 4.0)

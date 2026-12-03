@@ -49,6 +49,7 @@ fn advice(code: &str) -> &'static str {
         "E0040" => "there is no `.take(n)`: use `.limit(n)`",
         "E0042" => "there is no `format!`: embed values with an `f` literal, `f\"total: {n}\"`",
         "E0041" => "there is no `yield`: return a `Seq` built with `Seq.unfold`",
+        "E0043" => crate::codes::TEST_ADVICE,
         _ => "",
     }
 }
@@ -99,14 +100,15 @@ fn classify(p: &Parser<'_>, i: usize) -> Option<(&'static str, usize)> {
     let prev = p.cur.prev_on_line(i);
     let start = p.stmt_start;
 
-    // `expect` and `take` are keywords, so `.expect(` and `.take(` stop the
-    // member name.
-    if prev.map(kind) == Some(TokenKind::Punct(Punct::Dot)) {
-        match k {
-            TokenKind::Keyword(Keyword::Expect) => return Some(("E0028", i)),
-            TokenKind::Keyword(Keyword::Take) => return Some(("E0040", i)),
-            _ => {}
-        }
+    // `take` is a keyword, so `.take(` stops the member name.
+    if prev.map(kind) == Some(TokenKind::Punct(Punct::Dot))
+        && k == TokenKind::Keyword(Keyword::Take)
+    {
+        return Some(("E0040", i));
+    }
+
+    if let Some(at) = foreign_test(p, i) {
+        return Some(("E0043", at));
     }
 
     // The error token is the foreign word itself.
@@ -192,10 +194,10 @@ fn classify(p: &Parser<'_>, i: usize) -> Option<(&'static str, usize)> {
         {
             let w = prev.unwrap_or(i);
             Some((
-                if word(w) == "format" {
-                    "E0042"
-                } else {
-                    "E0029"
+                match word(w) {
+                    "format" => "E0042",
+                    "assert_eq" | "assert_ne" => "E0043",
+                    _ => "E0029",
                 },
                 w,
             ))
@@ -300,6 +302,63 @@ pub(crate) fn string_operator(
             "there is no `%` formatting: embed values with an `f` literal, as in \
              `f\"total: {n}\"`",
         )),
+        _ => None,
+    }
+}
+
+/// A test written in another language's form (E0043), at the raw token the
+/// diagnostic points at: `test name { }` or `test "…" { }` (with or without
+/// `integration`) starting a statement or item, `expect …` starting a
+/// statement, and `func TestX(`. `test`, `expect` and `forall` are names, so
+/// only a word followed by what a test block or `expect` would govern
+/// counts; `expect(x)` and `let test = 1` parse.
+fn foreign_test(p: &Parser<'_>, i: usize) -> Option<usize> {
+    let kind = |j: usize| p.cur.raw_kind(j);
+    let word = |j: usize| {
+        if kind(j) == TokenKind::Lower {
+            p.text_at(j)
+        } else {
+            ""
+        }
+    };
+    let start = p.stmt_start;
+    if i < start || i - start > 2 {
+        return None;
+    }
+    let first = if word(start) == "integration" {
+        p.cur.next_on_line(start).filter(|&j| word(j) == "test")?
+    } else {
+        start
+    };
+    let next = p.cur.next_on_line(first);
+    let operand = |j: usize| {
+        matches!(
+            kind(j),
+            TokenKind::Lower
+                | TokenKind::Upper
+                | TokenKind::Int
+                | TokenKind::Float
+                | TokenKind::StrStart(_)
+                | TokenKind::Keyword(Keyword::True | Keyword::False | Keyword::SelfValue)
+                | TokenKind::Punct(Punct::Bang | Punct::Minus)
+        )
+    };
+    match word(first) {
+        "test"
+            if next
+                .is_some_and(|j| matches!(kind(j), TokenKind::Lower | TokenKind::StrStart(_))) =>
+        {
+            Some(start)
+        }
+        "expect" if first == start && next.is_some_and(operand) => Some(start),
+        "func"
+            if first == start
+                && next.is_some_and(|j| {
+                    kind(j) == TokenKind::Upper && p.text_at(j).starts_with("Test")
+                }) =>
+        {
+            Some(start)
+        }
         _ => None,
     }
 }

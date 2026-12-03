@@ -35,12 +35,6 @@ impl IntList {
   }
 }
 
-test "linked list" {
-  let list = IntList.empty().prepend(1).prepend(2).prepend(3)
-  expect list.len() == 3
-  expect list.stringify() == "3, 2, 1, Nil"
-}
-
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   var list = IntList.empty()

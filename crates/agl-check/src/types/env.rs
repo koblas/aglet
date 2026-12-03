@@ -132,7 +132,8 @@ enum Leaf {
 /// The prelude types that are capabilities or handles, never `Data`
 /// (decision GN-6).
 const NOT_DATA_PRELUDE: &[&str] = &[
-    "Seq", "Task", "Io", "Clock", "Net", "Fs", "Rand", "Env", "Proc", "Console", "Log", "Group",
+    "Seq", "Task", "Io", "Test", "Clock", "Net", "Fs", "Rand", "Env", "Proc", "Console", "Log",
+    "Group",
 ];
 
 /// The std handle types, never `Data` (DOC-SPEC 8, Handles).
@@ -242,6 +243,13 @@ impl<'a> Env<'a> {
 
     /// Each bound of `p` as written, `None` where it drops out; memoised.
     fn written_bounds(&self, p: &ParamId) -> Rc<[Option<Bound>]> {
+        if p.unit == usize::MAX && p.owner == TEST_OWNER {
+            // Every type parameter of a `Test` method is `T: Data`.
+            return Rc::from(vec![Some(Bound {
+                iface: Def::Prelude("Data"),
+                args: Vec::new(),
+            })]);
+        }
         if let Some(r) = self.bound_memo.borrow().get(p) {
             return Rc::clone(r);
         }
@@ -1185,6 +1193,9 @@ impl<'a> Env<'a> {
     /// Outside a call they are fields; a method there, or a field in a
     /// call, is reported as such.
     pub(crate) fn member(&self, t: &Ty, name: &str, call: bool) -> Found {
+        if let Ty::Named(Def::Prelude(TEST), _) = t {
+            return test_member(name, call);
+        }
         if !call {
             if let Some(ft) = self.field(t, name) {
                 return Found::Field(ft);
@@ -1354,7 +1365,10 @@ impl<'a> Env<'a> {
     /// Whether every member of `t` is known: a package record, sum or
     /// newtype, a tuple or `()` (decision MB-2).
     pub(crate) fn closed(&self, t: &Ty) -> bool {
-        if matches!(t, Ty::Tuple(_) | Ty::Unit) {
+        if matches!(
+            t,
+            Ty::Tuple(_) | Ty::Unit | Ty::Named(Def::Prelude(TEST), _)
+        ) {
             return true;
         }
         let Ty::Named(Def::Pkg { module, name }, _) = t else {
@@ -1480,6 +1494,8 @@ pub(crate) enum Found {
     /// A method a type parameter's bound declares (design 018), with the
     /// bound's arguments.
     Bound(Bound),
+    /// A modelled method of a prelude capability: `Test`'s (DOC-SPEC 12).
+    Prelude(Sig),
     Nothing,
 }
 
@@ -1517,6 +1533,96 @@ fn prelude_iface_sig(iface: &str, member: &str) -> Option<Sig> {
     })
 }
 
+/// The prelude capability of test files (DOC-SPEC 12).
+pub(crate) const TEST: &str = "Test";
+
+/// The owner of the prelude constructors' type parameters, under the
+/// prelude's `unit: usize::MAX`. Each synthetic owner there is distinct.
+const PRELUDE_OWNER: u32 = u32::MAX;
+
+/// The owner of `Test`'s methods' type parameters: none is written, so
+/// their `T: Data` bound comes from [`Env::written_bounds`]. Distinct from
+/// [`PRELUDE_OWNER`], so prelude constructors get no such bound.
+const TEST_OWNER: u32 = PRELUDE_OWNER - 1;
+
+/// Member `name` of a `Test` value: the field `io` and the methods of
+/// DOC-SPEC 12. `Test` is closed, so anything else is [`Found::Nothing`].
+fn test_member(name: &str, call: bool) -> Found {
+    match (test_sig(name), call) {
+        (Some(sig), true) => Found::Prelude(sig),
+        (Some(_), false) => Found::MethodValue(None),
+        (None, false) if name == "io" => Found::Field(Ty::prelude("Io", Vec::new())),
+        (None, true) if name == "io" => Found::FieldCall,
+        (None, _) => Found::Nothing,
+    }
+}
+
+/// The signature of method `name` of `Test` (DOC-SPEC 12).
+fn test_sig(name: &str) -> Option<Sig> {
+    let t_id = ParamId {
+        unit: usize::MAX,
+        owner: TEST_OWNER,
+        index: 0,
+        name: Rc::from("T"),
+    };
+    let t = || Ty::Param(t_id.clone());
+    let p = |name: &str, labeled: bool, ty: Ty| Param {
+        node: 0,
+        name: name.to_string(),
+        labeled,
+        mode: Mode::Read,
+        ty,
+    };
+    let test = || Ty::prelude(TEST, Vec::new());
+    let io = || Ty::prelude("Io", Vec::new());
+    let (params, result, generic) = match name {
+        "equal" => (
+            vec![p("got", false, t()), p("want", true, t())],
+            Ty::Unit,
+            true,
+        ),
+        "not_equal" => (
+            vec![p("got", false, t()), p("unwanted", true, t())],
+            Ty::Unit,
+            true,
+        ),
+        "check" => (
+            vec![
+                p("that", true, Ty::Prim(Prim::Bool)),
+                p("reason", true, Ty::Prim(Prim::String)),
+            ],
+            Ty::Unit,
+            false,
+        ),
+        "fail" => (
+            vec![p("reason", false, Ty::Prim(Prim::String))],
+            Ty::Never,
+            false,
+        ),
+        "forall" => (
+            vec![p(
+                "body",
+                false,
+                Ty::Fn(
+                    vec![(Mode::Read, test()), (Mode::Read, t())],
+                    Box::new(Ty::Unit),
+                ),
+            )],
+            Ty::Unit,
+            true,
+        ),
+        "simulated" => (vec![p("seed", true, Ty::Prim(Prim::Int))], io(), false),
+        "system" => (Vec::new(), io(), false),
+        _ => return None,
+    };
+    Some(Sig {
+        params,
+        result,
+        tparams: if generic { vec![t_id] } else { Vec::new() },
+        receiver: Some((Mode::Read, test())),
+    })
+}
+
 /// A constructor: the type it builds (with its own parameters free), those
 /// parameters, and its fields in declaration order.
 #[derive(Clone, Debug)]
@@ -1529,7 +1635,7 @@ pub(crate) struct Ctor {
 fn prelude_param(index: usize, name: &str) -> ParamId {
     ParamId {
         unit: usize::MAX,
-        owner: u32::MAX,
+        owner: PRELUDE_OWNER,
         index,
         name: Rc::from(name),
     }

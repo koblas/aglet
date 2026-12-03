@@ -33,10 +33,6 @@ fn area<T: HasArea>(shape: T) -> Float {
   shape.area()
 }
 
-test area {
-  expect area(Rectangle(length: 3.0, height: 4.0)) == 12.0
-}
-
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let rectangle = Rectangle(length: 3.0, height: 4.0)

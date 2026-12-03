@@ -153,16 +153,16 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   return Ok(())
 }
 
-test "five jobs, three at a time, take two seconds" {
-  let io = Io.simulated(seed: 1)
+// In the module's test file, beside this one:
+fn five_jobs_three_at_a_time_take_two_seconds(t: Test) {
   let results = task.each(
-    io,
+    t.io,
     [1, 2, 3, 4, 5],
-    fn(t, job) { work(t, job) },
+    fn(g, job) { work(g, job) },
     limit: 3,
   )
-  expect results == [Ok(2), Ok(4), Ok(6), Ok(8), Ok(10)]
-  expect io.elapsed().to_ms() == 2000
+  t.equal(results, want: [Ok(2), Ok(4), Ok(6), Ok(8), Ok(10)])
+  t.equal(t.io.elapsed().to_ms(), want: 2000)
 }
 ```
 

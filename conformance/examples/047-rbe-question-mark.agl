@@ -20,11 +20,6 @@ fn multiply(first: String; second: String) -> Result<Int, ParseIntError> {
   return Ok(first_number * second_number)
 }
 
-test multiply {
-  expect multiply("10", second: "2") == Ok(20)
-  expect multiply("t", second: "2") == Err(ParseIntError("t"))
-}
-
 fn report(console: Console, outcome: Result<Int, ParseIntError>) -> Result<(), Cancelled> {
   match outcome {
     Ok(n) => console.print(f"n is {n}"),

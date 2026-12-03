@@ -1,0 +1,10 @@
+module closures
+
+fn int_seq_test(t: Test) {
+  t.equal(int_seq().limit(3).to_list(), want: [1, 2, 3])
+}
+
+fn adder_test(t: Test) {
+  let add_ten = adder(10)
+  t.equal(add_ten(5), want: 15)
+}

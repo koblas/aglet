@@ -23,16 +23,16 @@
     "code": "E0150",
     "docs": "agl explain E0150",
     "fixes": [],
-    "message": "`src/test/` is not a module path: each directory under `src/` must be a module name (`[a-z_][a-z0-9_]*`, not a reserved word); rename the directory",
+    "message": "`src/match/` is not a module path: each directory under `src/` must be a module name (`[a-z_][a-z0-9_]*`, not a reserved word); rename the directory",
     "related": [],
     "rule": "module-path",
     "severity": "error",
     "span": {
       "end": {
-        "col": 17,
+        "col": 19,
         "line": 1
       },
-      "file": "src/test/b.agl",
+      "file": "src/match/b.agl",
       "start": {
         "col": 8,
         "line": 1

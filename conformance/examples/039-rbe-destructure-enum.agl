@@ -31,11 +31,6 @@ fn describe(color: Color) -> String {
   }
 }
 
-test describe {
-  expect describe(Rgb(r: 122, g: 17, b: 40)) == "Red: 122, green: 17, and blue: 40!"
-  expect describe(Blue) == "The color is Blue!"
-}
-
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let color = Rgb(r: 122, g: 17, b: 40)

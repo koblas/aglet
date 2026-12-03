@@ -16,10 +16,6 @@ fn call(number: String) -> String {
   }
 }
 
-test call {
-  expect call("000-0000") == "Hi! Who is this again?"
-}
-
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   var contacts: Map<String, String> = Map.from([])

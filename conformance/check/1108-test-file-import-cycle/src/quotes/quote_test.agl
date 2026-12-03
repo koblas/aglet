@@ -1,0 +1,8 @@
+module app.quotes
+
+// A test file's imports count in the import graph (decision TS-8).
+import app
+
+fn prices(t: Test) {
+  t.equal(price(), want: app.base())
+}

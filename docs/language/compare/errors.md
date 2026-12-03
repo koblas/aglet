@@ -190,9 +190,10 @@ fn load(text: String)
   return f(n)
 }
 
-test load {
-  expect load("7") == Ok(10)
-  expect load("x") == Err(ParseError("x"))
+// In the module's test file, beside this one:
+fn loads(t: Test) {
+  t.equal(load("7"), want: Ok(10))
+  t.equal(load("x"), want: Err(ParseError("x")))
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

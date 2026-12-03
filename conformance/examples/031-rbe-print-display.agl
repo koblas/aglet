@@ -23,11 +23,6 @@ impl Show for Point2D {
   fn show(self) -> String { f"x: {self.x}, y: {self.y}" }
 }
 
-test "show forms" {
-  expect MinMax(low: 0, high: 14).show() == "(0, 14)"
-  expect Point2D(x: 3.3, y: 7.2).show() == "x: 3.3, y: 7.2"
-}
-
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let minmax = MinMax(low: 0, high: 14)

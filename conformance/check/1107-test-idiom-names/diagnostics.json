@@ -1,0 +1,62 @@
+[
+  {
+    "code": "E0043",
+    "docs": "agl explain E0043",
+    "fixes": [],
+    "message": "a test is a function, `fn name(t: Test)`, in a `_test.agl` file beside the module's files; check with `t.equal(got, want: w)`",
+    "related": [],
+    "rule": "foreign-test",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0043",
+    "docs": "agl explain E0043",
+    "fixes": [],
+    "message": "a test is a function, `fn name(t: Test)`, in a `_test.agl` file beside the module's files; check with `t.equal(got, want: w)`",
+    "related": [],
+    "rule": "foreign-test",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0043",
+    "docs": "agl explain E0043",
+    "fixes": [],
+    "message": "a test is a function, `fn name(t: Test)`, in a `_test.agl` file beside the module's files; check with `t.equal(got, want: w)`",
+    "related": [],
+    "rule": "foreign-test",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 8
+      }
+    }
+  }
+]

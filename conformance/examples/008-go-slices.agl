@@ -32,10 +32,6 @@ fn triangle(rows: Natural) -> List<List<Int>> {
   return grid
 }
 
-test triangle {
-  expect triangle(3) == [[0], [1, 2], [2, 3, 4]]
-}
-
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
 

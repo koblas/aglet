@@ -12,16 +12,8 @@ fn plus(a: Int; b: Int) -> Int {
   a + b
 }
 
-test plus {
-  expect plus(1, b: 2) == 3
-}
-
 fn plus_plus(a: Int; b: Int, c: Int) -> Int {
   a + b + c
-}
-
-test plus_plus {
-  expect plus_plus(1, b: 2, c: 3) == 6
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

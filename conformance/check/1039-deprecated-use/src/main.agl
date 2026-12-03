@@ -4,10 +4,6 @@ import app.pricing
 
 fn sum(n: Int) -> Int { n }
 
-test sum {
-  expect total(1) == 1
-}
-
 fn total(n: Int) -> Int
   deprecated use sum
 {

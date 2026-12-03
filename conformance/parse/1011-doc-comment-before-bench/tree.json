@@ -1,0 +1,52 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  "doc_comment /// Measures addition.",
+  "newline \n",
+  ["BenchDecl",
+    "keyword bench",
+    ["StringLit", "string_start \"", "string_part adds", "string_end \""],
+    "keyword budget",
+    "punct (",
+    ["Budget",
+      "lower time",
+      "punct :",
+      ["CallExpr",
+        ["FieldExpr",
+          ["NameExpr", "lower time"],
+          "punct .",
+          "lower ms"
+        ],
+        ["ArgList",
+          "punct (",
+          ["Arg",
+            ["Literal", "int 1"]
+          ],
+          "punct )"
+        ]
+      ]
+    ],
+    "punct )",
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["WildcardPat", "wildcard _"],
+        "punct =",
+        ["BinExpr",
+          ["Literal", "int 1"],
+          "punct +",
+          ["Literal", "int 1"]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

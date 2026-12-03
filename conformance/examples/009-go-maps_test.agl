@@ -1,0 +1,5 @@
+module maps
+
+fn render_test(t: Test) {
+  t.equal(render(Map.from([("b", 2), ("a", 1)])), want: "map[a:1 b:2]")
+}

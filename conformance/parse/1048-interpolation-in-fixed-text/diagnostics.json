@@ -23,26 +23,6 @@
     "code": "E0050",
     "docs": "agl explain E0050",
     "fixes": [],
-    "message": "a test name must be a plain string literal; it cannot embed values",
-    "related": [],
-    "rule": "unexpected-token",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 17,
-        "line": 5
-      },
-      "file": "input.agl",
-      "start": {
-        "col": 6,
-        "line": 5
-      }
-    }
-  },
-  {
-    "code": "E0050",
-    "docs": "agl explain E0050",
-    "fixes": [],
     "message": "a bench name must be a plain string literal; it cannot embed values",
     "related": [],
     "rule": "unexpected-token",
@@ -50,12 +30,12 @@
     "span": {
       "end": {
         "col": 17,
-        "line": 7
+        "line": 5
       },
       "file": "input.agl",
       "start": {
         "col": 7,
-        "line": 7
+        "line": 5
       }
     }
   },
@@ -70,12 +50,12 @@
     "span": {
       "end": {
         "col": 40,
-        "line": 9
+        "line": 7
       },
       "file": "input.agl",
       "start": {
         "col": 29,
-        "line": 9
+        "line": 7
       }
     }
   },
@@ -90,12 +70,12 @@
     "span": {
       "end": {
         "col": 12,
-        "line": 13
+        "line": 11
       },
       "file": "input.agl",
       "start": {
         "col": 5,
-        "line": 13
+        "line": 11
       }
     }
   }

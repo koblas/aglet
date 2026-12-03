@@ -25,7 +25,3 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   }
   return Ok(())
 }
-
-test "constant arithmetic" {
-  expect d.trunc() == Some(600_000_000_000)
-}

@@ -13,11 +13,6 @@ import std.json
 
 type Response = { page: Int, fruits: List<String> }
 
-test "records round-trip" {
-  let original = Response(page: 1, fruits: ["apple", "peach"])
-  expect json.decode<Response>(json.encode(original)) == Ok(original)
-}
-
 fn first_number(fields: Map<String, json.Value>) -> String {
   match fields.get("num") {
     Some(json.Number(n)) => f"{n}",

@@ -16,17 +16,9 @@ fn reverse(pair: (Int, Bool)) -> (Bool, Int) {
   return (bool_param, int_param)
 }
 
-test reverse {
-  expect reverse((1, true)) == (true, 1)
-}
-
 fn transpose(m: (Float, Float, Float, Float)) -> (Float, Float, Float, Float) {
   let (a, b, c, d) = m
   return (a, c, b, d)
-}
-
-test transpose {
-  expect transpose((1.1, 1.2, 2.1, 2.2)) == (1.1, 2.1, 1.2, 2.2)
 }
 
 fn render(m: (Float, Float, Float, Float)) -> String {

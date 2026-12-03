@@ -15,17 +15,8 @@ fn int_seq() -> Seq<Int> {
   Seq.unfold(0, fn(i) { Some((i + 1, i + 1)) })
 }
 
-test int_seq {
-  expect int_seq().limit(3).to_list() == [1, 2, 3]
-}
-
 fn adder(base: Int) -> fn(Int) -> Int {
   fn(x) { base + x }
-}
-
-test adder {
-  let add_ten = adder(10)
-  expect add_ten(5) == 15
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

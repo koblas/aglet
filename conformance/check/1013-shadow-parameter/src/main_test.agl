@@ -1,0 +1,5 @@
+module app
+
+fn totals(t: Test) {
+  t.forall<Int>(fn(each, total) { each.equal(total, want: total) })
+}

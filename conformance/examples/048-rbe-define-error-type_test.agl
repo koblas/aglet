@@ -1,0 +1,7 @@
+module define_error_type
+
+fn double_first_test(t: Test) {
+  t.equal(double_first(["42", "93", "18"]), want: Ok(84))
+  t.equal(double_first([]), want: Err(DoubleError))
+  t.equal(double_first(["tofu", "93", "18"]), want: Err(DoubleError))
+}

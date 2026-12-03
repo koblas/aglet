@@ -1,0 +1,7 @@
+module if_else
+
+fn digits_test(t: Test) {
+  t.equal(digits(-4), want: "is negative")
+  t.equal(digits(9), want: "has 1 digit")
+  t.equal(digits(10), want: "has multiple digits")
+}

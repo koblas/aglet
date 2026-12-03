@@ -1,0 +1,162 @@
+[
+  {
+    "code": "E0800",
+    "docs": "agl explain E0800",
+    "fixes": [],
+    "message": "`Test` exists only in test files: a test, or a helper that checks something, belongs in a `_test.agl` file beside this one",
+    "related": [],
+    "rule": "test-outside-test-file",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 3
+      },
+      "file": "src/_test.agl",
+      "start": {
+        "col": 22,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "E0800",
+    "docs": "agl explain E0800",
+    "fixes": [],
+    "message": "`Test` exists only in test files: a test, or a helper that checks something, belongs in a `_test.agl` file beside this one",
+    "related": [],
+    "rule": "test-outside-test-file",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0800",
+    "docs": "agl explain E0800",
+    "fixes": [],
+    "message": "`Test` exists only in test files: a test, or a helper that checks something, belongs in a `_test.agl` file beside this one",
+    "related": [],
+    "rule": "test-outside-test-file",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0800",
+    "docs": "agl explain E0800",
+    "fixes": [],
+    "message": "`Test` exists only in test files: a test, or a helper that checks something, belongs in a `_test.agl` file beside this one",
+    "related": [],
+    "rule": "test-outside-test-file",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0800",
+    "docs": "agl explain E0800",
+    "fixes": [],
+    "message": "`Test` exists only in test files: a test, or a helper that checks something, belongs in a `_test.agl` file beside this one",
+    "related": [],
+    "rule": "test-outside-test-file",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 37,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0800",
+    "docs": "agl explain E0800",
+    "fixes": [],
+    "message": "`Test` exists only in test files: a test, or a helper that checks something, belongs in a `_test.agl` file beside this one",
+    "related": [],
+    "rule": "test-outside-test-file",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0196",
+    "docs": "agl explain E0196",
+    "fixes": [],
+    "message": "`Test` is a prelude name, which cannot be redefined; choose another name",
+    "related": [],
+    "rule": "duplicate-item",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 4
+      },
+      "file": "src/other/o.agl",
+      "start": {
+        "col": 6,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0800",
+    "docs": "agl explain E0800",
+    "fixes": [],
+    "message": "`Test` exists only in test files: a test, or a helper that checks something, belongs in a `_test.agl` file beside this one",
+    "related": [],
+    "rule": "test-outside-test-file",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 4
+      },
+      "file": "src/test.agl",
+      "start": {
+        "col": 23,
+        "line": 4
+      }
+    }
+  }
+]

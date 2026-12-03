@@ -11,19 +11,6 @@
     ["ParamList",
       "punct (",
       ["Param",
-        "lower x",
-        "punct :",
-        ["PathType",
-          "upper Option",
-          ["TypeArgs",
-            "punct <",
-            ["PathType", "upper Int"],
-            "punct >"
-          ]
-        ]
-      ],
-      "punct ,",
-      ["Param",
         "lower xs",
         "punct :",
         ["PathType",
@@ -41,26 +28,6 @@
     ["PathType", "upper Int"],
     ["Block",
       "punct {",
-      "newline \n",
-      ["LetStmt",
-        "keyword let",
-        ["BindPat", "lower a"],
-        "punct =",
-        ["CallExpr",
-          ["FieldExpr",
-            ["NameExpr", "lower x"],
-            "punct .",
-            "keyword expect"
-          ],
-          ["ArgList",
-            "punct (",
-            ["Arg",
-              ["StringLit", "string_start \"", "string_part missing", "string_end \""]
-            ],
-            "punct )"
-          ]
-        ]
-      ],
       "newline \n",
       ["LetStmt",
         "keyword let",
@@ -109,19 +76,16 @@
         ]
       ],
       "newline \n",
-      ["ExprStmt",
+      ["ReturnStmt",
+        "keyword return",
         ["BinExpr",
-          ["BinExpr",
-            ["NameExpr", "lower a"],
-            "punct +",
-            ["CallExpr",
-              ["FieldExpr",
-                ["NameExpr", "lower b"],
-                "punct .",
-                "lower len"
-              ],
-              ["ArgList", "punct (", "punct )"]
-            ]
+          ["CallExpr",
+            ["FieldExpr",
+              ["NameExpr", "lower b"],
+              "punct .",
+              "lower len"
+            ],
+            ["ArgList", "punct (", "punct )"]
           ],
           "punct +",
           ["CallExpr",

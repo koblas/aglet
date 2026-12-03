@@ -1,0 +1,7 @@
+module multiple_return_values
+
+fn vals_test(t: Test) {
+  let (a, b) = vals()
+  t.equal(a, want: 3)
+  t.equal(b, want: 7)
+}

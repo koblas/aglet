@@ -26,22 +26,6 @@
   ],
   "newline \n",
   "newline \n",
-  ["TestDecl",
-    "keyword test",
-    ["StringLit",
-      "fstring_start f\"",
-      "string_part adds ",
-      ["Interp",
-        "interp_open {",
-        ["NameExpr", "lower n"],
-        "interp_close }"
-      ],
-      "string_end \""
-    ],
-    ["Block", "punct {", "punct }"]
-  ],
-  "newline \n",
-  "newline \n",
   ["BenchDecl",
     "keyword bench",
     ["StringLit",

@@ -14,10 +14,6 @@ pub fn lookup(io: Io, sku: pricing.Sku; currency: String) -> Result<Int, Cancell
   pricing.price_of(io, sku, currency: currency)
 }
 
-test lookup {
-  expect lookup(Io.simulated(seed: 1), pricing.Sku("a"), currency: "usd") == Ok(1)
-}
-
 fn head<T: Ord>(items: List<T>) -> Option<T>
   deprecated use pricing.first
 {

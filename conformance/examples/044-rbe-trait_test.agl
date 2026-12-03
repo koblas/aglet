@@ -1,0 +1,7 @@
+module traits
+
+fn shearing_changes_the_noise(t: Test) {
+  let dolly = Sheep.named("Dolly")
+  t.equal(dolly.noise(), want: "baaaaah!")
+  t.equal(Sheep(naked: true, name: "Dolly").noise(), want: "baaaaah?")
+}

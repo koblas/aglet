@@ -1,0 +1,6 @@
+module generics
+
+fn index_of_test(t: Test) {
+  t.equal(index_of(["foo", "bar", "zoo"], "zoo"), want: Some(2))
+  t.equal(index_of([1, 2], 3), want: None)
+}

@@ -1,20 +1,3 @@
 module app
 
-import std.http
-import std.testing
-import std.time
-
 fn total(n: Int) -> Int { n }
-
-test total {
-  let io = Io.simulated(seed: 1)
-  testing.env(io, "HOME", value: "/tmp")
-  testing.file(io, "a.txt", content: "a")
-  testing.host(io, "example.com", handler: fn(io2, req) { http.text(200, "ok") })
-  testing.stdin(io, ["line"])
-  testing.advance(io, time.ms(5))
-  testing.stand_in(io, total, with: total)
-  expect testing.log_lines(io).is_empty()
-  expect testing.printed(io).is_empty()
-  expect total(1) == 1
-}

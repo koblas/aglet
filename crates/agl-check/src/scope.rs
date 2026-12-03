@@ -82,6 +82,9 @@ const IDIOMS: &[(&str, &str, &str)] = &[
         "E0041",
         "there is no `yield`: return a `Seq` built with `Seq.unfold`",
     ),
+    ("expect", "E0043", agl_syntax::codes::TEST_ADVICE),
+    ("assert_eq", "E0043", agl_syntax::codes::TEST_ADVICE),
+    ("assert_ne", "E0043", agl_syntax::codes::TEST_ADVICE),
 ];
 
 #[derive(Clone, Debug)]
@@ -268,8 +271,8 @@ struct Walk<'a, 'b> {
     unknown_reported: HashSet<String>,
     /// Type parameters of the open items, by owning node.
     tparams: Vec<(u32, Vec<String>)>,
-    /// The function an open `test name { }` names.
-    test_name: Option<String>,
+    /// This file is a test file (DOC-SPEC 12).
+    in_test: bool,
     /// Unresolved upper-case names and every span they were used at.
     unknown_upper: Vec<(String, Vec<(Span, Want)>)>,
     /// Index into `unknown_upper` by name.
@@ -313,7 +316,7 @@ pub(crate) fn check_file(
         ensures: 0,
         unknown_reported: HashSet::new(),
         tparams: Vec::new(),
-        test_name: None,
+        in_test: cx.pkg.test_file.get(unit).copied().unwrap_or(false),
         unknown_upper: Vec::new(),
         unknown_upper_at: HashMap::new(),
         renamed: Vec::new(),
@@ -372,7 +375,6 @@ fn opens_scope(k: SyntaxKind) -> bool {
         SyntaxKind::FnDecl
             | SyntaxKind::LawDecl
             | SyntaxKind::Lambda
-            | SyntaxKind::ForallStmt
             | SyntaxKind::MatchArm
             | SyntaxKind::Block
     )
@@ -430,7 +432,7 @@ impl Walk<'_, '_> {
                     self.declare_param(n, t, mutable);
                 }
             }
-            SyntaxKind::LamParam | SyntaxKind::Binder => {
+            SyntaxKind::LamParam => {
                 if let Some(t) = self.ast.lower(n) {
                     let mutable = self.ast.has_keyword(n, Keyword::Mut);
                     self.declare_param(n, t, mutable);
@@ -463,6 +465,7 @@ impl Walk<'_, '_> {
                     // A name that is a constructor is a value; one that is
                     // only a type is not (decision VA-1).
                     let ctor = self.ctor_known(name);
+                    self.test_upper(t, name, true);
                     if !ctor && !self.type_known(name) {
                         self.unknown_upper(t, Want::CtorOrType);
                     } else if !ctor && !self.is_field_base(n) {
@@ -494,6 +497,8 @@ impl Walk<'_, '_> {
                         };
                         if !known {
                             self.unknown_upper(t, want);
+                        } else {
+                            self.test_upper(t, name, want != Want::Type);
                         }
                     }
                     (None, None) => {}
@@ -513,14 +518,12 @@ impl Walk<'_, '_> {
                         None if !self.type_known(self.ast.text(t)) => {
                             self.unknown_upper(t, Want::Type);
                         }
-                        None => {}
+                        // A test-file interface as a bound (E0801).
+                        None => self.test_upper(t, self.ast.text(t), false),
                     }
                 }
             }
             SyntaxKind::FieldExpr => self.field_expr(n),
-            SyntaxKind::TestDecl => {
-                self.test_name = self.ast.lower(n).map(|t| self.ast.text(t).to_string());
-            }
             SyntaxKind::FnPath => {
                 // The rest of the path is checked with the clause (E0171).
                 if let Some(t) = self.ast.qualifier(n) {
@@ -575,7 +578,6 @@ impl Walk<'_, '_> {
             SyntaxKind::Clause if self.ast.has_keyword(n, Keyword::Ensures) => {
                 self.ensures = self.ensures.saturating_sub(1);
             }
-            SyntaxKind::TestDecl => self.test_name = None,
             _ => {}
         }
         if has_type_params(kind) && self.tparams.last().is_some_and(|(o, _)| *o == n) {
@@ -814,7 +816,10 @@ impl Walk<'_, '_> {
 
     fn use_name(&mut self, n: u32, t: u32) {
         let name = self.ast.text(t);
-        if self.dropped.get(name).is_some_and(|&c| c > 0) {
+        // A binding dropped for E0160 still names a local here: that
+        // diagnostic is the one report.
+        let shadowed = self.dropped.get(name).is_some_and(|&c| c > 0);
+        if shadowed {
             self.res.shadowed.insert(n);
         }
         if !self.resolves(n, name) {
@@ -822,6 +827,12 @@ impl Walk<'_, '_> {
             return;
         }
         let is_local = self.visible.get(name).is_some_and(|v| !v.is_empty());
+        if !is_local
+            && !shadowed
+            && let Some(&it) = self.table.lower.get(name)
+        {
+            self.test_item(&it, name, self.ast.token_span(t));
+        }
         let is_fn = self
             .table
             .lower
@@ -887,6 +898,46 @@ impl Walk<'_, '_> {
         self.out.push(d);
     }
 
+    /// E0801 when `it`, used here as `name`, is declared in a test file
+    /// this file may not reach (decision TS-3).
+    fn test_item(&mut self, it: &Item, name: &str, span: Span) {
+        if !self.pkg.may_use(self.unit, it.unit) {
+            self.out
+                .push(Diagnostic::error("E0801", span, test_item_message(name)));
+        }
+    }
+
+    /// An unqualified upper-case name `t`: E0801 for a type or constructor
+    /// of a test file, E0800 for the prelude `Test` outside test files.
+    /// `ctor`: the name may be a constructor.
+    fn test_upper(&mut self, t: u32, name: &str, ctor: bool) {
+        let span = self.ast.token_span(t);
+        if self
+            .tparams
+            .iter()
+            .any(|(_, ps)| ps.iter().any(|p| p == name))
+        {
+            return;
+        }
+        let found = if ctor {
+            self.table
+                .ctors
+                .get(name)
+                .or_else(|| self.table.types.get(name))
+        } else {
+            self.table.types.get(name)
+        };
+        if let Some(&it) = found {
+            self.test_item(&it, name, span);
+        } else if name == "Test" && !ctor && !self.in_test {
+            self.out.push(Diagnostic::error(
+                "E0800",
+                span,
+                "`Test` exists only in test files: a test, or a helper that checks something, belongs in a `_test.agl` file beside this one",
+            ));
+        }
+    }
+
     /// Whether `name` is a type here: a type parameter in scope, a type of
     /// this module, or a prelude type.
     fn type_known(&self, name: &str) -> bool {
@@ -943,6 +994,20 @@ impl Walk<'_, '_> {
                         _ => return,
                     };
                     self.member(q, member, want);
+                    if let Target::Std(sm) = target
+                        && sm.name == "testing"
+                        && sm.values.contains(&name.as_str())
+                        && !self.in_test
+                    {
+                        self.out.push(Diagnostic::error(
+                            "E0820",
+                            span,
+                            format!(
+                                "`{}.{name}` scripts the simulated `Io`, which exists only in test files: move this call into a `_test.agl` file",
+                                ast.text(q)
+                            ),
+                        ));
+                    }
                     if want == Want::CtorOrType
                         && let Some(what) = self.member_kind(target, &name)
                     {
@@ -960,6 +1025,11 @@ impl Walk<'_, '_> {
                         .any(|(_, ps)| ps.iter().any(|p| p == ty));
                     if member_kind == Some(TokenKind::Lower) && !is_param {
                         self.deprecated_use(&(self.module, Some(ty.to_string()), name), n, span);
+                    }
+                    // `Test.equal` outside a test file (E0800). Other
+                    // test-file types are reported at the member (E0801).
+                    if ty == crate::types::TEST && !is_param {
+                        self.test_upper(t, ty, false);
                     }
                 }
             }
@@ -1278,6 +1348,9 @@ impl Walk<'_, '_> {
                             it.kind.noun()
                         ),
                     )),
+                    Some(it) if !self.pkg.may_use(self.unit, it.unit) => {
+                        Some(("E0801", test_item_message(&format!("{qn}.{name}"))))
+                    }
                     Some(_) => None,
                 }
             }
@@ -1468,10 +1541,9 @@ impl Walk<'_, '_> {
         if self.deps.methods.contains(key) {
             return;
         }
-        let exempt = key.0 == self.module
-            && key.1.is_none()
-            && self.test_name.as_deref() == Some(key.2.as_str());
-        if exempt {
+        // Test files are exempt, so a deprecated function stays tested
+        // until it is removed (DOC-SPEC 5).
+        if self.in_test {
             return;
         }
         let written = self.ast.src.get(span.range()).unwrap_or_default();
@@ -1687,8 +1759,7 @@ impl Walk<'_, '_> {
             .is_some_and(|k| {
                 matches!(
                     k,
-                    SyntaxKind::TestDecl
-                        | SyntaxKind::BenchDecl
+                    SyntaxKind::BenchDecl
                         | SyntaxKind::ForeignDecl
                         | SyntaxKind::RefineDef
                         | SyntaxKind::LiteralPat
@@ -2119,6 +2190,13 @@ fn escaped(bytes: &[u8], at: usize) -> bool {
         k -= 1;
     }
     n % 2 == 1
+}
+
+/// E0801's message for a use written `name`.
+fn test_item_message(name: &str) -> String {
+    format!(
+        "`{name}` is declared in a test file, which builds leave out: only the module's test files may use it"
+    )
 }
 
 #[cfg(test)]

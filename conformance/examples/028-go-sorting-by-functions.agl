@@ -16,10 +16,6 @@ fn by_length(fruits: List<String>) -> List<String> {
   fruits.sort_by(fn(fruit) { fruit.len() })
 }
 
-test by_length {
-  expect by_length(["peach", "banana", "kiwi"]) == ["kiwi", "peach", "banana"]
-}
-
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let fruits = by_length(["peach", "banana", "kiwi"])

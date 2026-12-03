@@ -1,0 +1,41 @@
+module app
+
+import app.quotes
+
+type Fixture = { n: Int, m: Int }
+
+// A helper the other test files may use (decision TS-3), but `main.agl`
+// may not.
+fn helper() -> Int { 2 }
+
+// An inherent method: each use outside the tests is E0801.
+impl Order {
+  fn doubled(self) -> Int {
+    self.n * 2
+  }
+
+  fn make() -> Order {
+    Order(3)
+  }
+}
+
+// An interface impl for a type of an ordinary file: E0801 at the impl,
+// since `described` in `main.agl` would come to rely on it.
+impl Show for Order {
+  fn show(self) -> String { f"order {self.n}" }
+}
+
+interface Shape {
+  fn area(self) -> Int
+}
+
+fn totals(t: Test) {
+  t.equal(helper(), want: 2)
+  // Another module's test file is "another file" too (decision TS-3).
+  t.equal(quotes.fake_price(), want: 2)
+}
+
+// Misplaced in any file: E0231 is the one report, with no E0801.
+impl Show for (Int, Int) {
+  fn show(self) -> String { "pair" }
+}

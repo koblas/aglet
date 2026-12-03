@@ -28,11 +28,6 @@ fn digit_sum(segment: String) -> Int {
     .fold(0, fn(sum, c) { sum + c - 48 })
 }
 
-test digit_sum {
-  expect digit_sum("123") == 6
-  expect digit_sum("") == 0
-}
-
 fn work(io: Io, segment: String) -> Result<Int, Cancelled> {
   io.checkpoint()?
   return Ok(digit_sum(segment))

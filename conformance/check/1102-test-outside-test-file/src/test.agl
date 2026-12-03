@@ -1,0 +1,6 @@
+module app
+
+// Only a name ending in `_test.agl` makes a test file (decision TS-1).
+fn in_test_dot_agl(t: Test) {
+  t.check(that: true, reason: "never a test")
+}

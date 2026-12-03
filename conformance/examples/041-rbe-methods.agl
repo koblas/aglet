@@ -46,12 +46,6 @@ impl Rectangle {
   }
 }
 
-test "rectangle methods" {
-  let r = Rectangle(p1: Point.origin(), p2: Point.at(3.0, y: 4.0))
-  expect r.area() == 12.0
-  expect r.perimeter() == 14.0
-}
-
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   let rectangle = Rectangle(p1: Point.origin(), p2: Point.at(3.0, y: 4.0))

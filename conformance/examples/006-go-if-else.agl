@@ -17,12 +17,6 @@ fn digits(num: Int) -> String {
   }
 }
 
-test digits {
-  expect digits(-4) == "is negative"
-  expect digits(9) == "has 1 digit"
-  expect digits(10) == "has multiple digits"
-}
-
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
 

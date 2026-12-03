@@ -1,0 +1,12 @@
+module app
+
+fn misuses(t: Test) {
+  // `equal` and `forall` need `T: Data`.
+  t.equal(double, want: double)
+  t.forall<Io>(fn(each, io) { each.check(that: true, reason: "never") })
+  // `Test` has exactly the members DOC-SPEC 12 lists.
+  t.assert_equal(double(1), want: 2)
+  t.equal(double(1), want: "two")
+  t.check(true, "unlabeled")
+  let _ = t.simulated(3)
+}

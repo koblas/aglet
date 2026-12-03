@@ -1,0 +1,5 @@
+module app
+
+fn bases(t: Test) {
+  t.equal(base(), want: 1)
+}

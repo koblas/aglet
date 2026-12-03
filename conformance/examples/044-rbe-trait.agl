@@ -58,12 +58,6 @@ impl Animal for Sheep {
   }
 }
 
-test "shearing changes the noise" {
-  let dolly = Sheep.named("Dolly")
-  expect dolly.noise() == "baaaaah!"
-  expect Sheep(naked: true, name: "Dolly").noise() == "baaaaah?"
-}
-
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   var dolly = Sheep.named("Dolly")

@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0821",
+    "docs": "agl explain E0821",
+    "fixes": [],
+    "message": "`t.system()` gives the real `Io`, which only integration tests in `spec/*.integration.agl` may use: use the simulated `t.io`",
+    "related": [],
+    "rule": "system-io-outside-integration",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 6
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 18,
+        "line": 6
+      }
+    }
+  }
+]

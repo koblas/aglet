@@ -1,0 +1,5 @@
+module app
+
+fn conditions_test(t: Test) {
+  t.check(that: conditions(1), reason: "the condition holds")
+}

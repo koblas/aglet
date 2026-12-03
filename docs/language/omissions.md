@@ -23,7 +23,7 @@ grow from what models actually write.
 | E0025 | `class`, `this`, `extends` | `type`, `impl` and `self`. There is no inheritance | Built |
 | E0026 | `c ? a : b` | `if c { a } else { b }` | Built |
 | E0027 | `async`, `await` | A plain call that passes `Io` | Built |
-| E0028 | `.unwrap()`, `.expect("...")` | `match`, `?` or `.or(...)` | Not yet |
+| E0028 | `.unwrap()`, `.expect("...")` | `match`, `?` or `.or(...)` | Built |
 | E0029 | `print(...)`, `println!`, `console.log` | `io.console.print` or `io.log.info` | Built |
 | E0030 | `import x as y`, `from x import y`, `use x::*` | `import x`, then `x.name` | Built |
 | E0031 | `;` at the end of a statement | Remove it | Built |
@@ -35,13 +35,14 @@ grow from what models actually write.
 | E0037 | `&x`, `*p`, `&mut x` | Values are not references. Mark `mut` at the parameter and the call | Partly: `&` |
 | E0038 | `"a" + b` | An `f` literal, `f"{a}{b}"` | Built |
 | E0039 | `if let Some(x) = e` | `guard let` or `match` | Built |
-| E0040 | `.iter()`, `.collect()`, `.take(n)` | `.seq()`, `.to_list()`, `.limit(n)` | Not yet |
+| E0040 | `.iter()`, `.collect()`, `.take(n)` | `.seq()`, `.to_list()`, `.limit(n)` | Built |
 | E0041 | `yield` | Return a `Seq` built with `Seq.unfold` | Built |
 | E0042 | `${x}`, `\(x)`, `format!(...)`, `"%d" % n`, backtick strings | An `f` literal, `f"{x}"` | Built |
+| E0043 | `test name { }`, `expect`, `#[test]`, `assert_eq!`, `func TestX(t *testing.T)` | `fn name(t: Test)` in a `_test.agl` file, with `t.equal(got, want: w)` | Built |
 
 E0042 is foreign string interpolation. Block comments, `/* ... */`, which
-DOC-SPEC 1 rules out, have the provisional code E0049; aglet builds that one. E0021, E0028, E0040
-and the name-based forms of the others need the checker, which is not built yet.
+DOC-SPEC 1 rules out, have the provisional code E0049; aglet builds that one. E0021 is not
+built yet.
 
 ## Absent by design
 

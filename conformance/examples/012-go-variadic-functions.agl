@@ -13,11 +13,6 @@ fn sum(nums: List<Int>) -> Int {
   nums.fold(0, fn(total, num) { total + num })
 }
 
-test sum {
-  expect sum([]) == 0
-  expect sum([1, 2, 3, 4]) == 10
-}
-
 fn render(nums: List<Int>) -> String {
   let inner = string.join(nums.map(fn(n) { f"{n}" }), separator: " ")
   return f"[{inner}]"

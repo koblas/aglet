@@ -43,6 +43,26 @@
     "code": "E0028",
     "docs": "agl explain E0028",
     "fixes": [],
+    "message": "there is no `.expect(…)`: use `match`, `?` or `.or(…)`",
+    "related": [],
+    "rule": "foreign-unwrap",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0028",
+    "docs": "agl explain E0028",
+    "fixes": [],
     "message": "there is no `.unwrap()`: use `match`, `?` or `.or(…)`",
     "related": [],
     "rule": "foreign-unwrap",
@@ -50,12 +70,12 @@
     "span": {
       "end": {
         "col": 19,
-        "line": 20
+        "line": 24
       },
       "file": "src/main.agl",
       "start": {
         "col": 13,
-        "line": 20
+        "line": 24
       }
     }
   },
@@ -70,12 +90,12 @@
     "span": {
       "end": {
         "col": 18,
-        "line": 21
+        "line": 25
       },
       "file": "src/main.agl",
       "start": {
         "col": 14,
-        "line": 21
+        "line": 25
       }
     }
   },
@@ -90,12 +110,12 @@
     "span": {
       "end": {
         "col": 21,
-        "line": 22
+        "line": 26
       },
       "file": "src/main.agl",
       "start": {
         "col": 14,
-        "line": 22
+        "line": 26
       }
     }
   },
@@ -110,12 +130,12 @@
     "span": {
       "end": {
         "col": 19,
-        "line": 23
+        "line": 27
       },
       "file": "src/main.agl",
       "start": {
         "col": 13,
-        "line": 23
+        "line": 27
       }
     }
   },
@@ -130,12 +150,12 @@
     "span": {
       "end": {
         "col": 17,
-        "line": 24
+        "line": 28
       },
       "file": "src/main.agl",
       "start": {
         "col": 13,
-        "line": 24
+        "line": 28
       }
     }
   },
@@ -150,12 +170,12 @@
     "span": {
       "end": {
         "col": 27,
-        "line": 26
+        "line": 30
       },
       "file": "src/main.agl",
       "start": {
         "col": 21,
-        "line": 26
+        "line": 30
       }
     }
   },
@@ -170,12 +190,12 @@
     "span": {
       "end": {
         "col": 21,
-        "line": 27
+        "line": 31
       },
       "file": "src/main.agl",
       "start": {
         "col": 17,
-        "line": 27
+        "line": 31
       }
     }
   },
@@ -190,12 +210,12 @@
     "span": {
       "end": {
         "col": 23,
-        "line": 28
+        "line": 32
       },
       "file": "src/main.agl",
       "start": {
         "col": 17,
-        "line": 28
+        "line": 32
       }
     }
   },
@@ -210,12 +230,12 @@
     "span": {
       "end": {
         "col": 26,
-        "line": 30
+        "line": 34
       },
       "file": "src/main.agl",
       "start": {
         "col": 20,
-        "line": 30
+        "line": 34
       }
     }
   },
@@ -230,12 +250,12 @@
     "span": {
       "end": {
         "col": 33,
-        "line": 31
+        "line": 35
       },
       "file": "src/main.agl",
       "start": {
         "col": 27,
-        "line": 31
+        "line": 35
       }
     }
   },
@@ -250,12 +270,12 @@
     "span": {
       "end": {
         "col": 32,
-        "line": 32
+        "line": 36
       },
       "file": "src/main.agl",
       "start": {
         "col": 26,
-        "line": 32
+        "line": 36
       }
     }
   }

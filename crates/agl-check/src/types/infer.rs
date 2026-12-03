@@ -93,8 +93,8 @@ enum FnCx {
         inferred: bool,
         sites: Vec<(Span, Ty)>,
     },
-    /// A test or bench: `?` may return any error (DOC-SPEC 12).
-    Test,
+    /// A bench: `?` may return any error (DOC-SPEC 12).
+    Bench,
     /// A constant, a contract, a law: `?` has nothing to return from.
     Other,
 }
@@ -535,7 +535,6 @@ impl Walk<'_, '_> {
                 }
                 SyntaxKind::FnDecl
                 | SyntaxKind::ConstDecl
-                | SyntaxKind::TestDecl
                 | SyntaxKind::BenchDecl
                 | SyntaxKind::LawDecl => Expect::None,
                 _ => return None,
@@ -561,7 +560,7 @@ impl Walk<'_, '_> {
                 SyntaxKind::Block => Expect::Ty(Ty::Prim(Prim::Bool)),
                 _ => return None,
             },
-            SyntaxKind::TestDecl | SyntaxKind::BenchDecl => match kind {
+            SyntaxKind::BenchDecl => match kind {
                 SyntaxKind::Block => Expect::Discard,
                 _ => return None,
             },
@@ -655,24 +654,9 @@ impl Walk<'_, '_> {
                 Some(t) => Expect::Ty(t),
                 None => Expect::None,
             },
-            SyntaxKind::AssertStmt | SyntaxKind::ExpectStmt => match kind {
+            SyntaxKind::AssertStmt => match kind {
                 SyntaxKind::StringLit => Expect::None,
                 _ => Expect::Ty(Ty::Prim(Prim::Bool)),
-            },
-            SyntaxKind::ForallStmt => match kind {
-                SyntaxKind::Binder => {
-                    let ty = self
-                        .ast
-                        .nodes(n)
-                        .find(|&c| self.ast.kind(c).is_some_and(SyntaxKind::is_type))
-                        .map(|c| self.env.lower(&self.scope, c))
-                        .unwrap_or(Ty::Unknown);
-                    if let Some(&id) = self.res.binds.get(&n) {
-                        self.bindings.insert(id, ty);
-                    }
-                    return None;
-                }
-                _ => Expect::Discard,
             },
             SyntaxKind::IfExpr => {
                 if index == 0 {
@@ -805,7 +789,7 @@ impl Walk<'_, '_> {
                 }
                 self.fns.push((n, FnCx::Other));
             }
-            SyntaxKind::TestDecl | SyntaxKind::BenchDecl => self.fns.push((n, FnCx::Test)),
+            SyntaxKind::BenchDecl => self.fns.push((n, FnCx::Bench)),
             SyntaxKind::ConstDecl => self.fns.push((n, FnCx::Other)),
             SyntaxKind::Clause => {
                 if self.ast.has_keyword(n, Keyword::Ensures) {
@@ -2281,7 +2265,7 @@ impl Walk<'_, '_> {
         let ctx = self.fns.last().map(|(_, c)| match c {
             FnCx::Fn(r) => Some(r.clone()),
             FnCx::Closure { result, .. } => Some(result.clone()),
-            FnCx::Test => None,
+            FnCx::Bench => None,
             FnCx::Other => Some(Ty::Never),
         });
         let Some(ctx) = ctx else { return inner };

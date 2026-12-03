@@ -86,12 +86,9 @@ fn item_seq(p: &mut Parser<'_>) {
 fn item(p: &mut Parser<'_>) {
     let m = p.start();
     let k = p.current();
-    // Before `test` or `bench` a doc comment has nothing to document (E0060).
-    // Before anything else that is not an item, the item's own error stands.
-    if !matches!(
-        k,
-        TokenKind::Keyword(Keyword::Test | Keyword::Integration | Keyword::Bench)
-    ) {
+    // Before `bench` a doc comment has nothing to document (E0060). Before
+    // anything else that is not an item, the item's own error stands.
+    if k != TokenKind::Keyword(Keyword::Bench) {
         p.bump_docs();
     }
     let k = match k {
@@ -108,7 +105,6 @@ fn item(p: &mut Parser<'_>) {
         TokenKind::Keyword(Keyword::Fn) => fn_decl(p, m),
         TokenKind::Keyword(Keyword::Let) => const_decl(p, m),
         TokenKind::Keyword(Keyword::Foreign) => foreign_decl(p, m),
-        TokenKind::Keyword(Keyword::Test | Keyword::Integration) => test_decl(p, m),
         TokenKind::Keyword(Keyword::Bench) => bench_decl(p, m),
         TokenKind::Keyword(Keyword::Module) => {
             m.abandon(p);
@@ -409,7 +405,7 @@ fn law_decl(p: &mut Parser<'_>, m: Marker) {
     p.bump();
     p.expect(TokenKind::Lower, "a law name");
     param_list(p, true);
-    test_body(p);
+    stmts::block(p);
     m.complete(p, SyntaxKind::LawDecl);
 }
 
@@ -608,26 +604,6 @@ fn foreign_decl(p: &mut Parser<'_>, m: Marker) {
     p.expect_p(Punct::Eq);
     exprs::plain_string(p, "a foreign symbol");
     m.complete(p, SyntaxKind::ForeignDecl);
-}
-
-/// `TestDecl = [ "integration" ] "test" ( lower | StringLit ) Block`.
-fn test_decl(p: &mut Parser<'_>, m: Marker) {
-    p.eat_kw(Keyword::Integration);
-    p.expect_kw(Keyword::Test);
-    if p.at(TokenKind::Lower) {
-        p.bump();
-    } else {
-        exprs::plain_string(p, "a test name");
-    }
-    test_body(p);
-    m.complete(p, SyntaxKind::TestDecl);
-}
-
-/// The block of a `test` or `law`, where `expect` and `forall` are allowed.
-fn test_body(p: &mut Parser<'_>) {
-    p.in_test = p.in_test.saturating_add(1);
-    stmts::block(p);
-    p.in_test = p.in_test.saturating_sub(1);
 }
 
 /// `BenchDecl = "bench" StringLit "budget" "(" Budget { "," Budget } ")" Block`.

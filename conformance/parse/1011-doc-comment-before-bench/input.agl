@@ -1,0 +1,6 @@
+module m
+
+/// Measures addition.
+bench "adds" budget(time: time.ms(1)) {
+  let _ = 1 + 1
+}

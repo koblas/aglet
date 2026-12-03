@@ -300,26 +300,6 @@
     }
   },
   {
-    "code": "E0240",
-    "docs": "agl explain E0240",
-    "fixes": [],
-    "message": "`Crate` does not implement `Rank`, which `ranked`'s parameter `T` needs: pass a type that implements `Rank`",
-    "related": [],
-    "rule": "bound-not-met",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 17,
-        "line": 97
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 11,
-        "line": 97
-      }
-    }
-  },
-  {
     "code": "E0250",
     "docs": "agl explain E0250",
     "fixes": [],
@@ -330,12 +310,12 @@
     "span": {
       "end": {
         "col": 23,
-        "line": 104
+        "line": 98
       },
       "file": "src/main.agl",
       "start": {
         "col": 17,
-        "line": 104
+        "line": 98
       }
     }
   },
@@ -350,12 +330,12 @@
     "span": {
       "end": {
         "col": 22,
-        "line": 109
+        "line": 103
       },
       "file": "src/main.agl",
       "start": {
         "col": 17,
-        "line": 109
+        "line": 103
       }
     }
   },
@@ -370,12 +350,32 @@
     "span": {
       "end": {
         "col": 32,
-        "line": 109
+        "line": 103
       },
       "file": "src/main.agl",
       "start": {
         "col": 26,
-        "line": 109
+        "line": 103
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Crate` does not implement `Rank`, which `ranked`'s parameter `T` needs: pass a type that implements `Rank`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 5
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 11,
+        "line": 5
       }
     }
   }

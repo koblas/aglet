@@ -63,26 +63,6 @@
     "code": "E0050",
     "docs": "agl explain E0050",
     "fixes": [],
-    "message": "expected a binder `name: Type`, found `)`",
-    "related": [],
-    "rule": "unexpected-token",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 12,
-        "line": 12
-      },
-      "file": "input.agl",
-      "start": {
-        "col": 11,
-        "line": 12
-      }
-    }
-  },
-  {
-    "code": "E0050",
-    "docs": "agl explain E0050",
-    "fixes": [],
     "message": "`..` stands for the remaining fields, so at least one field pattern comes before it",
     "related": [],
     "rule": "unexpected-token",
@@ -90,12 +70,12 @@
     "span": {
       "end": {
         "col": 9,
-        "line": 17
+        "line": 13
       },
       "file": "input.agl",
       "start": {
         "col": 7,
-        "line": 17
+        "line": 13
       }
     }
   }

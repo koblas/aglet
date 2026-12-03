@@ -1,0 +1,9 @@
+module app
+
+// `expect`, `assert_eq` and `assert_ne` are names, so these parse; as
+// unknown names they are E0043.
+fn checks(; ok: Bool) {
+  expect(ok)
+  assert_eq(ok, true)
+  assert_ne(ok, false)
+}

@@ -807,7 +807,6 @@ impl<'a> Builder<'a> {
             | K::TupleType
             | K::Variant
             | K::FnType
-            | K::ForallStmt
             | K::BenchDecl => paren,
             K::TypeParams | K::TypeArgs => Layout::List {
                 open: Punct::Lt,
@@ -866,7 +865,7 @@ impl<'a> Builder<'a> {
                 },
             },
             K::Block => match parent {
-                Some((K::FnDecl | K::LawDecl | K::TestDecl | K::BenchDecl, _)) => Layout::Block {
+                Some((K::FnDecl | K::LawDecl | K::BenchDecl, _)) => Layout::Block {
                     flat: self.atom_body(n),
                     group: true,
                     head: false,

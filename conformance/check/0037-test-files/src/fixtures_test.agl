@@ -1,0 +1,20 @@
+module app
+
+import std.time
+
+// Test files share the module's namespace: `swaps_twice` above uses `Pair`,
+// and this helper serves `main_test.agl`.
+fn time_step() -> time.Duration {
+  time.ms(5)
+}
+
+// An interface impl in a test file is fine for a test-file type.
+type Probe = { hits: Int }
+
+impl Show for Probe {
+  fn show(self) -> String { f"probe {self.hits}" }
+}
+
+fn shows_a_probe(t: Test) {
+  t.equal(Probe(3).show(), want: "probe 3")
+}

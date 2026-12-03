@@ -1,0 +1,6 @@
+module print_display
+
+fn show_forms(t: Test) {
+  t.equal(MinMax(low: 0, high: 14).show(), want: "(0, 14)")
+  t.equal(Point2D(x: 3.3, y: 7.2).show(), want: "x: 3.3, y: 7.2")
+}

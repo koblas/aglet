@@ -1,0 +1,302 @@
+[
+  {
+    "code": "E0801",
+    "docs": "agl explain E0801",
+    "fixes": [],
+    "message": "`Fixture` is declared in a test file, which builds leave out: only the module's test files may use it",
+    "related": [],
+    "rule": "test-item-used",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0801",
+    "docs": "agl explain E0801",
+    "fixes": [],
+    "message": "`Fixture` is declared in a test file, which builds leave out: only the module's test files may use it",
+    "related": [],
+    "rule": "test-item-used",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0801",
+    "docs": "agl explain E0801",
+    "fixes": [],
+    "message": "`helper` is declared in a test file, which builds leave out: only the module's test files may use it",
+    "related": [],
+    "rule": "test-item-used",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0801",
+    "docs": "agl explain E0801",
+    "fixes": [],
+    "message": "`quotes.fake_price` is declared in a test file, which builds leave out: only the module's test files may use it",
+    "related": [],
+    "rule": "test-item-used",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`quotes.secret` is private to module `app.quotes`; mark the function `pub` there to use it here",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0801",
+    "docs": "agl explain E0801",
+    "fixes": [],
+    "message": "`doubled` is declared in a test file, which builds leave out: only the module's test files may use it",
+    "related": [],
+    "rule": "test-item-used",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0801",
+    "docs": "agl explain E0801",
+    "fixes": [],
+    "message": "`Shape` is declared in a test file, which builds leave out: only the module's test files may use it",
+    "related": [],
+    "rule": "test-item-used",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0801",
+    "docs": "agl explain E0801",
+    "fixes": [],
+    "message": "`make` is declared in a test file, which builds leave out: only the module's test files may use it",
+    "related": [],
+    "rule": "test-item-used",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0801",
+    "docs": "agl explain E0801",
+    "fixes": [],
+    "message": "`quotes.toss` is declared in a test file, which builds leave out: only the module's test files may use it",
+    "related": [],
+    "rule": "test-item-used",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "E0801",
+    "docs": "agl explain E0801",
+    "fixes": [],
+    "message": "`quotes.Heads` is declared in a test file, which builds leave out: only the module's test files may use it",
+    "related": [],
+    "rule": "test-item-used",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "E0801",
+    "docs": "agl explain E0801",
+    "fixes": [],
+    "message": "`quotes.Tails` is declared in a test file, which builds leave out: only the module's test files may use it",
+    "related": [],
+    "rule": "test-item-used",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "E0160",
+    "docs": "agl explain E0160",
+    "fixes": [],
+    "message": "`helper` is already a function of this module; there is no shadowing",
+    "related": [],
+    "rule": "shadowing",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "E0801",
+    "docs": "agl explain E0801",
+    "fixes": [],
+    "message": "this `impl` is in a test file, which builds leave out, but `Order` and its interface are not: other code could come to rely on it; move the `impl` into an ordinary file of the module",
+    "related": [],
+    "rule": "test-item-used",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 24
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 15,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0801",
+    "docs": "agl explain E0801",
+    "fixes": [],
+    "message": "`quotes.fake_price` is declared in a test file, which builds leave out: only the module's test files may use it",
+    "related": [],
+    "rule": "test-item-used",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 35
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 11,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`impl Show for (Int, Int)` must be in the module that defines `Show` or the one that defines `(Int, Int)`, and this module defines neither",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 39
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 6,
+        "line": 39
+      }
+    }
+  }
+]

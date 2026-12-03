@@ -79,6 +79,28 @@ fn provenance_problems(name: &str, text: &str, info: &Value) -> Vec<String> {
     problems
 }
 
+/// Problems with program `name`'s companion test file, `<name>_test.agl`,
+/// when it has one: the program's tests (DOC-SPEC 12, design 022). It must
+/// parse and be canonical.
+fn companion_problems(name: &str) -> Vec<String> {
+    let Ok(text) = std::fs::read_to_string(dir().join(format!("{name}_test.agl"))) else {
+        return Vec::new();
+    };
+    let file = SourceFile::new(format!("{name}_test.agl"), text);
+    let parsed = parse_file(file.text());
+    if !parsed.diagnostics.is_empty() {
+        let msgs: Vec<_> = parsed.diagnostics.iter().map(|d| d.render(&file)).collect();
+        return vec![format!("{name}_test:\n{}", msgs.join(""))];
+    }
+    match format(file.text()) {
+        Ok(out) if out == file.text() => Vec::new(),
+        Ok(_) => vec![format!(
+            "{name}_test: not in canonical form; run `agl fmt conformance/examples`"
+        )],
+        Err(e) => vec![format!("{name}_test: formatter failed: {e:?}")],
+    }
+}
+
 #[test]
 fn examples_parse_and_cite_their_origin() {
     let manifest = read_json("manifest.json");
@@ -96,7 +118,9 @@ fn examples_parse_and_cite_their_origin() {
         let path = entry.expect("directory entry").path();
         if path.extension().is_some_and(|e| e == "agl") {
             let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
-            if !manifest.contains_key(stem) {
+            // A companion test file belongs to the program it is named for.
+            let program = stem.strip_suffix("_test").unwrap_or(stem);
+            if !manifest.contains_key(program) {
                 failures.push(format!("{stem}.agl: not in manifest.json"));
             }
         }
@@ -129,6 +153,7 @@ fn examples_parse_and_cite_their_origin() {
             }
         }
     }
+    failures.extend(manifest.keys().flat_map(|name| companion_problems(name)));
     failures.sort();
     assert!(
         failures.is_empty(),

@@ -5,9 +5,30 @@
   ],
   "newline \n",
   "newline \n",
-  ["TestDecl",
-    "keyword test",
+  ["BenchDecl",
+    "keyword bench",
     ["StringLit", "fstring_start f\"", "string_part adds", "string_end \""],
+    "keyword budget",
+    "punct (",
+    ["Budget",
+      "lower time",
+      "punct :",
+      ["CallExpr",
+        ["FieldExpr",
+          ["NameExpr", "lower time"],
+          "punct .",
+          "lower ms"
+        ],
+        ["ArgList",
+          "punct (",
+          ["Arg",
+            ["Literal", "int 1"]
+          ],
+          "punct )"
+        ]
+      ]
+    ],
+    "punct )",
     ["Block", "punct {", "punct }"]
   ],
   "newline \n",
