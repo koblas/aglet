@@ -138,3 +138,29 @@ type Trio<T> = { a: T }
 impl<T: Add> Twice for Trio<T> {
   fn twice(self) -> Trio<T> { self }
 }
+
+// A blanket impl in the interface's own package covers every type: its
+// parameter needs `Data` (decision GN-10).
+interface Direct {
+  fn again(self) -> Self
+
+  law idem(a: Self) {
+    a.again() == a
+  }
+}
+
+impl<T> Direct for T {
+  fn again(self) -> T { self }
+}
+
+interface Kept {
+  fn kept(self) -> Self
+
+  law idem(a: Self) {
+    a.kept() == a
+  }
+}
+
+impl<T: Data> Kept for T {
+  fn kept(self) -> T { self }
+}

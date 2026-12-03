@@ -66,10 +66,10 @@ pub(crate) fn law_data(env: &Env<'_>, self_eq: &HashSet<Def>, extra: &mut [Vec<D
         let Some(iface) = e.iface.as_ref().filter(|d| self_eq.contains(*d)) else {
             continue;
         };
-        // A bare union and a blanket target have their own report (UN-1,
+        // A bare union and a misplaced impl have their own report (UN-1,
         // E0231); an unresolved bound has its E0199.
         if matches!(e.target, Ty::Union(_))
-            || matches!(e.key, super::env::ImplKey::Blanket)
+            || is_misplaced(e)
             || env.lost_param(&e.target)
             || env.is_data(&e.target) != super::Tri::No
         {
@@ -88,6 +88,9 @@ pub(crate) fn law_data(env: &Env<'_>, self_eq: &HashSet<Def>, extra: &mut [Vec<D
             env.is_data(&Ty::Param(p.clone())) == super::Tri::No
         });
         let why = match inner {
+            Some(p) if e.target == Ty::Param(p.clone()) => {
+                format!("add the bound `{}: Data`", p.name)
+            }
             Some(p) => format!(
                 "`{}` inside it is not: add the bound `{}: Data`",
                 p.name, p.name

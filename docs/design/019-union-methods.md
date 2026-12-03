@@ -144,3 +144,8 @@ cascades), a refinement judged by its base. `check/008` and `check/121` moved of
 - rust-reviewer (review, 6ce0a1f): fix-then-ship, 1 MAJOR fixed in the next commit (`law_data`
   skipped a lost bound); MINORs fixed: blanket targets skipped, GN-18 cases for `Mul`, a
   refinement, an unbounded and a lost parameter, `T: Add` without `Data`.
+- spec-reviewer (review, 38d0f56): fix-then-ship, round-5 findings confirmed fixed; 1 MAJOR fixed in
+  the next commit: a blanket `impl<T> I for T` of an interface with a `Self`-comparing law is E0250
+  again (only a misplaced one is skipped, GN-20).
+- rust-reviewer (review, 38d0f56): ship. MINOR deferred: `union_ifaces` scans every impl per call
+  (GEN-1).

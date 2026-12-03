@@ -218,5 +218,25 @@
         "line": 138
       }
     }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Direct`'s laws compare `Self` values, so a type implementing it must be `Data`, and `T` is not: add the bound `T: Data`",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 152
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 152
+      }
+    }
   }
 ]
