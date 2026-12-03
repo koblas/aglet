@@ -4,6 +4,7 @@
 
 use super::env::{Env, Scope};
 use super::ty::Ty;
+use crate::std_lib;
 use agl_syntax::{Diagnostic, Keyword, SyntaxKind};
 
 pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
@@ -48,6 +49,9 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
         if let Some(s) = slot {
             not_an_interface(env, &sc, s, out);
         }
+        if kind == SyntaxKind::TypeParam {
+            type_bounds(env, unit, n, out);
+        }
         if kind == SyntaxKind::PathType && Some(n) != slot {
             an_interface(env, &sc, n, out);
         }
@@ -60,6 +64,36 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
             .collect();
         kids.reverse();
         stack.extend(kids.into_iter().map(|c| (c, false)));
+    }
+}
+
+/// E0199 for each bound of `TypeParam` `n` that names a type: a bound
+/// is an interface (spec section 6).
+fn type_bounds(env: &Env<'_>, unit: usize, n: u32, out: &mut Vec<Diagnostic>) {
+    let Some(ast) = env.ast(unit) else { return };
+    for (q, t) in ast.bounds(n) {
+        let name = ast.text(t);
+        let is_type = match env.bound_def(unit, q, t) {
+            Some(d @ super::ty::Def::Pkg { .. }) if !env.is_iface(&d) => {
+                let super::ty::Def::Pkg { module, name } = &d else {
+                    continue;
+                };
+                env.table(*module)
+                    .is_some_and(|tb| tb.types.contains_key(&**name))
+            }
+            Some(_) => false,
+            None => q.is_none() && std_lib::PRELUDE_TYPES.contains(&name),
+        };
+        if !is_type {
+            continue;
+        }
+        out.push(Diagnostic::error(
+            "E0199",
+            ast.token_span(t),
+            format!(
+                "`{name}` is a type, not an interface: a bound names an interface the type parameter must implement"
+            ),
+        ));
     }
 }
 

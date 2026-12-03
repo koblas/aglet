@@ -148,5 +148,80 @@
         "line": 79
       }
     }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`U` does not implement `Conv`, so `Conv.conv` cannot take it: add the bound `U: Conv`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 86
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 86
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "x.cmp",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 97
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 97
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 97
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 97
+              }
+            }
+          }
+        ],
+        "title": "call `cmp` on its receiver"
+      }
+    ],
+    "message": "`cmp` is a method of `T` through its bound `Rank`: call it on its receiver, `x.cmp(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 97
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 97
+      }
+    }
   }
 ]

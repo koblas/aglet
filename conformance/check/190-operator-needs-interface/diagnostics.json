@@ -1,0 +1,122 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`<` is not defined for `Money`: it needs `impl Ord for Money`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`+` is not defined for `Money`: it needs `impl Add for Money`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`<` is not defined for `T`: add the bound `T: Ord`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`==` needs a `Data` type, and `Holder` is not `Data`: it is or holds a function, a `Seq`, a resource or a handle, which have no equality",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`!=` needs a `Data` type, and `Seq<Int>` is not `Data`: it is or holds a function, a `Seq`, a resource or a handle, which have no equality",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`==` needs a `Data` type, and `T` is not `Data`: add the bound `T: Data`",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 31
+      }
+    }
+  }
+]

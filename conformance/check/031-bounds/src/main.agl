@@ -1,0 +1,157 @@
+module app
+
+// `>` through `Ord`, a method through `Show`, two bounds at once.
+fn largest<T: Ord>(a: T; b: T) -> T {
+  if a > b {
+    a
+  } else {
+    b
+  }
+}
+
+fn shown<T: Show>(x: T) -> String {
+  x.show()
+}
+
+fn both<T: Ord + Show>(a: T; b: T) -> String {
+  largest(a, b: b).show()
+}
+
+// `T` passed on where another parameter needs the same bound.
+fn again<U: Ord>(a: U; b: U) -> U {
+  largest(a, b: b)
+}
+
+// A `mut self` method through a bound, on a `mut` parameter.
+interface Bump {
+  fn bump(mut self)
+
+  fn level(self) -> Int
+
+  fn fresh() -> Self
+
+  law grows(a: Self) {
+    a.level() >= 0
+  }
+}
+
+fn raise<T: Bump>(x: mut T) -> Int {
+  x.bump()
+  x.level()
+}
+
+// An associated function through the parameter.
+fn made<T: Bump>() -> T {
+  T.fresh()
+}
+
+// A blanket impl's method on an unbounded `T`.
+interface Describe {
+  fn describe(self) -> String
+}
+
+impl<T> Describe for T {
+  fn describe(self) -> String { "a value" }
+}
+
+fn described<T>(x: T) -> String {
+  x.describe()
+}
+
+// `==` where `Data` holds.
+type Point = { x: Int, y: Int }
+
+type Light =
+  | Red
+  | Green(level: Int)
+
+fn same<T: Data>(a: T; b: T) -> Bool {
+  a == b
+}
+
+fn equal(p: Point, l: Light, ps: List<Point>; q: Point, m: Light, qs: List<Point>) -> Bool {
+  p == q && l != m && ps == qs && () == () && same(p, b: q)
+}
+
+// A conditional impl used where its bound holds.
+type Pair<T> = { left: T, right: T }
+
+impl<T: Show> Show for Pair<T> {
+  fn show(self) -> String { f"{self.left.show()}{self.right.show()}" }
+}
+
+fn pair_text(p: Pair<Int>) -> String { f"{p.show()}{shown(p)}" }
+
+// `+` and `<` on a package type that implements them.
+type Money = { cents: Int }
+
+impl Add for Money {
+  fn add(self, other: Money) -> Money {
+    Money(self.cents + other.cents)
+  }
+}
+
+impl Ord for Money {
+  fn cmp(self, other: Money) -> Ordering {
+    self.cents.cmp(other.cents)
+  }
+}
+
+fn total(a: Money; b: Money) -> Bool {
+  a + b < a
+}
+
+impl Bump for Money {
+  fn bump(mut self) {
+    self.cents = self.cents + 1
+  }
+
+  fn level(self) -> Int {
+    self.cents
+  }
+
+  fn fresh() -> Money {
+    Money(0)
+  }
+}
+
+fn uses(a: Money, p: Point) -> Int {
+  var n = a
+  let m: Money = made()
+  raise(mut n) +
+    largest(1, b: 2) +
+    both("a", b: "b").len() +
+    again(m, b: a).cents +
+    described(p).len()
+}
+
+// An interface path where E0220 forces it.
+interface Grow {
+  fn grow(self) -> Int
+}
+
+interface Rise {
+  fn grow(self) -> Int
+}
+
+fn forced<T: Grow + Rise>(x: T) -> Int {
+  Grow.grow(x) + Rise.grow(x)
+}
+
+// Interpolation under `Show`; a law comparing `Self` (decision GN-10).
+fn embed<T: Show>(x: T) -> String { f"<{x}>" }
+
+interface Twice {
+  fn twice(self) -> Self
+
+  law stable(a: Self) {
+    a.twice() == a.twice()
+  }
+}
+
+// `Data` is structural: `Tag` holds no `T` (decision GN-13).
+type Tag<T> = { id: Int }
+
+fn tags(a: Tag<fn() -> ()>; b: Tag<fn() -> ()>) -> Bool {
+  a == b
+}

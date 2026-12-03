@@ -1,0 +1,63 @@
+module app
+
+type Point = { x: Int, y: Int }
+
+interface Grow {
+  fn grow(self) -> Int
+
+  law big(a: Self) {
+    a.grow() > 0
+  }
+}
+
+interface Rise {
+  fn grow(self) -> Int
+}
+
+// No bound: nothing to call.
+fn bare<T>(x: T) -> String {
+  x.show()
+}
+
+// A field: a type parameter has none.
+fn field<T: Grow>(x: T) -> Int {
+  x.size
+}
+
+// A law is not a method.
+fn law_call<T: Grow>(x: T) -> Bool {
+  x.big()
+}
+
+// Two bounds declare `grow`.
+fn two<T: Grow + Rise>(x: T) -> Int {
+  x.grow()
+}
+
+// A bound that does not resolve: its E0199 is the root.
+fn lost<T: Nope>(x: T) -> Int {
+  x.grow()
+}
+
+// A type as a bound.
+fn typed<T: Point>(x: T) -> Int {
+  x.x
+}
+
+// The interface's own parameter is not chosen by the caller (GN-1).
+interface Conv<U> {
+  fn conv(self) -> U
+}
+
+fn conv_int<T: Conv>(x: T) -> Int {
+  x.conv()
+}
+
+// Interpolation needs `Show`; silent when the bound is lost.
+fn embed<T>(x: T) -> String { f"{x}" }
+
+fn embed_point(p: Point) -> String { f"at {p}" }
+
+fn lost_ops<T: Nope>(a: T; b: T) -> Bool {
+  a < b && a == b && f"{a}" == ""
+}

@@ -6,16 +6,13 @@
 use super::env::{Env, ImplEntry, ImplKey, fit};
 use super::ty::{Def, ParamId, Prim, Tri, Ty};
 
-/// The prelude error types, which implement `Show` (DOC-SPEC 3).
-const SHOWN_PRELUDE: &[&str] = &["Cancelled", "Trap", "TrapKind", "Ordering"];
+/// The prelude error types, which implement `Show` (DOC-SPEC 3). Sums
+/// such as `Ordering` get no derived `Show` (decision GN-9).
+const SHOWN_PRELUDE: &[&str] = &["Cancelled", "Trap"];
 
 impl<'a> Env<'a> {
     /// Whether `t` implements `iface`. `Unknown` when `t` is not decided,
     /// or not modelled (std and foreign types, prelude containers' `Show`).
-    #[expect(
-        dead_code,
-        reason = "the operator and E0240 checks of design 018 call it; they land next"
-    )]
     pub(crate) fn implements(&self, t: &Ty, iface: &Def) -> Tri {
         self.implements_at(t, iface, 0)
     }
@@ -152,7 +149,9 @@ fn builtin(t: &Ty, iface: &Def) -> Option<Tri> {
     let yes = |b: bool| Some(if b { Tri::Yes } else { Tri::No });
     match t {
         Ty::Prim(p) => match *i {
-            "Show" => yes(true),
+            // Every width of `Int` and `Float`, `Bool` and `String`
+            // (decision GN-9).
+            "Show" => yes(*p != Prim::Bytes),
             "Ord" => yes(*p != Prim::Bool),
             "Add" | "Sub" | "Mul" => yes(p.is_int() || p.is_float()),
             _ => None,

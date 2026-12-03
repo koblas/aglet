@@ -1,0 +1,16 @@
+module app
+
+interface Bump {
+  fn bump(mut self)
+}
+
+// A read parameter.
+fn read<T: Bump>(x: T) {
+  x.bump()
+}
+
+// A `let` binding.
+fn kept<T: Bump>(x: T) {
+  let y = x
+  y.bump()
+}

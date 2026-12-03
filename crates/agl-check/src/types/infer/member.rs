@@ -156,12 +156,13 @@ impl Walk<'_, '_> {
 
     /// The type of `x.member(…)` for `x` of a type parameter whose bound
     /// `d` declares `member` (design 018): `d`'s signature with `Self` read
-    /// as the parameter, its own parameters fresh (decision GN-1).
+    /// as the parameter. The interface's own parameters stay rigid: a type
+    /// meeting `T: Conv` may implement any `Conv<U>` (decision GN-1).
     fn bound_call(&mut self, n: u32, bt: &Ty, member: &str, d: &Def, span: Span) -> Ty {
         let IfaceMember::Fn(sig) = self.env.iface_member(d, member) else {
             return Ty::Unknown;
         };
-        let Some((self_id, own)) = sig.tparams.split_last() else {
+        let Some(self_id) = sig.tparams.last() else {
             return Ty::Unknown;
         };
         if sig.receiver.is_none() {
@@ -189,7 +190,7 @@ impl Walk<'_, '_> {
                 })
                 .collect(),
             result: subst(&sig.result, &map, 0),
-            tparams: own.to_vec(),
+            tparams: Vec::new(),
             receiver: sig.receiver.as_ref().map(|(m, t)| (*m, subst(t, &map, 0))),
         };
         if matches!(sig.receiver, Some((Mode::Mut, _))) {
@@ -945,8 +946,54 @@ impl Walk<'_, '_> {
             let t = w.tab.resolve(result);
             if has_var(&t, 0) { Ty::Unknown } else { t }
         };
+        // A type parameter's members are closed: its bounds and the
+        // blanket impls that apply (decisions MB-2, GN-4).
+        if let Ty::Param(p) = self.tab.shallow(&r) {
+            if !self.env.bounds_known(&p) {
+                return open(self);
+            }
+            if self.env.implements(&r, iface) == crate::types::Tri::No {
+                let rn = self.name_of(&r);
+                let at = match (receiver, &first) {
+                    (Some(_), Some((a, _))) => self.ast.span(*a),
+                    _ => self.ast.span(pc.callee),
+                };
+                self.error(
+                    "E0240",
+                    at,
+                    format!(
+                        "`{rn}` does not implement `{iname}`, so `{iname}.{member}` cannot take it: add the bound `{rn}: {iname}`"
+                    ),
+                );
+                return Ty::Unknown;
+            }
+            let reached = match self.env.member(&r, member, true) {
+                Found::Bound(d) => d == *iface,
+                Found::Iface { iface: Some(d), .. } => d == *iface,
+                _ => false,
+            };
+            // `T.f(…)` is the short form of an associated function; only a
+            // method has a second spelling here.
+            if !reached || receiver.is_none() {
+                return open(self);
+            }
+            let mutable = receiver != &Some(Mode::Mut) || self.receiver_can_change(&pc.args);
+            let fix = (pc.shape_ok && mutable)
+                .then(|| self.positional_first(&pc.args))
+                .flatten()
+                .and_then(|(a, _)| {
+                    self.receiver_fix(call, pc.callee, a, member, &pc.args)
+                        .map(|e| (format!("call `{member}` on its receiver"), e))
+                });
+            let rn = self.name_of(&r);
+            let msg = format!(
+                "`{member}` is a method of `{rn}` through its bound `{iname}`: call it on its receiver, `x.{member}(…)`"
+            );
+            self.path_error(&r, member, pc.span, msg, fix);
+            return Ty::Unknown;
+        }
         match self.tab.shallow(&r) {
-            Ty::Unknown | Ty::Param(_) | Ty::Never => return open(self),
+            Ty::Unknown | Ty::Never => return open(self),
             Ty::Var(_) => {
                 // A later argument of an enclosing call may still decide an
                 // associated function's `Self`.

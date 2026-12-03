@@ -935,6 +935,12 @@ impl Walk<'_, '_> {
         let ty = match kind {
             SyntaxKind::Literal => self.literal(n),
             SyntaxKind::StringLit => self.string_lit(n, &expect),
+            SyntaxKind::Interp => {
+                if let Some((e, t)) = f.kids.first() {
+                    self.interp_show(*e, t);
+                }
+                Ty::Unknown
+            }
             SyntaxKind::NameExpr => self.name_expr(n),
             SyntaxKind::FieldExpr => self.field_expr(n, &f.kids),
             SyntaxKind::TodoExpr => Ty::Never,
@@ -1681,15 +1687,24 @@ impl Walk<'_, '_> {
             x => x,
         };
         match op {
-            Punct::AndAnd | Punct::OrOr | Punct::EqEq | Punct::NotEq => Ty::Prim(Prim::Bool),
+            Punct::AndAnd | Punct::OrOr => Ty::Prim(Prim::Bool),
+            Punct::EqEq | Punct::NotEq => {
+                self.data_operator(span, sym, &t);
+                Ty::Prim(Prim::Bool)
+            }
             Punct::Lt | Punct::Le | Punct::Gt | Punct::Ge => {
                 // Built in for numbers, `String` and `Bytes`; through `Ord`
-                // for package types and type parameters (slice 009). No
-                // other built-in type is ordered (decision T-23).
+                // for package types and type parameters. No other built-in
+                // type is ordered (decision T-23).
                 let ordered = match &t {
                     Ty::Prim(p) => *p != Prim::Bool,
-                    Ty::Unknown | Ty::Var(_) | Ty::Param(_) | Ty::Never => true,
-                    Ty::Named(Def::Pkg { .. }, _) | Ty::Named(Def::Std(..), _) => true,
+                    Ty::Unknown | Ty::Var(_) | Ty::Never => true,
+                    Ty::Named(Def::Std(..), _) => true,
+                    // `through_iface` reports its own E0200.
+                    Ty::Named(Def::Pkg { .. }, _) | Ty::Param(_) => {
+                        self.through_iface(span, sym, &t, "Ord");
+                        true
+                    }
                     _ => false,
                 };
                 if !ordered {
@@ -1699,19 +1714,84 @@ impl Walk<'_, '_> {
                 Ty::Prim(Prim::Bool)
             }
             _ => {
-                let user = matches!(t, Ty::Named(Def::Pkg { .. }, _) | Ty::Param(_))
-                    && matches!(op, Punct::Plus | Punct::Minus | Punct::Star);
-                match t {
-                    Ty::Unknown | Ty::Var(_) => t,
-                    _ if self.is_numeric(&t) || user => t,
-                    other => {
-                        let tn = self.name_of(&other);
+                let iface = match op {
+                    Punct::Plus => Some("Add"),
+                    Punct::Minus => Some("Sub"),
+                    Punct::Star => Some("Mul"),
+                    _ => None,
+                };
+                let user = matches!(t, Ty::Named(Def::Pkg { .. }, _) | Ty::Param(_));
+                match (&t, iface) {
+                    (Ty::Unknown | Ty::Var(_), _) => t,
+                    _ if self.is_numeric(&t) => t,
+                    (_, Some(i)) if user => {
+                        if self.through_iface(span, sym, &t, i) {
+                            t
+                        } else {
+                            Ty::Unknown
+                        }
+                    }
+                    _ => {
+                        let tn = self.name_of(&t);
                         self.error("E0200", span, format!("`{sym}` is not defined for `{tn}`"));
                         Ty::Unknown
                     }
                 }
             }
         }
+    }
+
+    /// Whether operator `sym` is defined for package type or type
+    /// parameter `t` through interface `iface` (decisions T-23, GN-2).
+    /// Reports E0200 when it is not; `true` when the error is someone
+    /// else's (an unresolved bound) or undecided.
+    fn through_iface(&mut self, span: Span, sym: &str, t: &Ty, iface: &'static str) -> bool {
+        if let Ty::Param(p) = t
+            && !self.env.bounds_known(p)
+        {
+            return true;
+        }
+        if self.env.implements(t, &Def::Prelude(iface)) != Tri::No {
+            return true;
+        }
+        let tn = self.name_of(t);
+        let fix = match t {
+            Ty::Param(_) => format!("add the bound `{tn}: {iface}`"),
+            _ => format!("it needs `impl {iface} for {tn}`"),
+        };
+        self.error(
+            "E0200",
+            span,
+            format!("`{sym}` is not defined for `{tn}`: {fix}"),
+        );
+        false
+    }
+
+    /// E0250 when `==` or `!=` compares values of a type that is not
+    /// `Data` (spec section 4). An interface's `Self` is left alone: laws
+    /// compare it (decision GN-10).
+    fn data_operator(&mut self, span: Span, sym: &str, t: &Ty) {
+        if let Ty::Param(p) = t
+            && (p.index == usize::MAX || !self.env.bounds_known(p))
+        {
+            return;
+        }
+        if self.env.is_data(t) != Tri::No {
+            return;
+        }
+        let tn = self.name_of(t);
+        let why = match t {
+            Ty::Param(_) => format!("add the bound `{tn}: Data`"),
+            _ => {
+                "it is or holds a function, a `Seq`, a resource or a handle, which have no equality"
+                    .to_string()
+            }
+        };
+        self.error(
+            "E0250",
+            span,
+            format!("`{sym}` needs a `Data` type, and `{tn}` is not `Data`: {why}"),
+        );
     }
 
     /// E0038 or E0042 on a typed `String` operand, worded as the parser
@@ -1755,6 +1835,30 @@ impl Walk<'_, '_> {
             return statement();
         }
         Ty::Prim(Prim::String)
+    }
+
+    /// E0240 when `{e}` in an `f` literal has a type that does not
+    /// implement `Show` (spec section 1; decision GN-8).
+    fn interp_show(&mut self, e: u32, t: &Ty) {
+        let t = self.tab.resolve(t);
+        if let Ty::Param(p) = &t
+            && !self.env.bounds_known(p)
+        {
+            return;
+        }
+        if self.env.implements(&t, &Def::Prelude("Show")) != Tri::No {
+            return;
+        }
+        let tn = self.name_of(&t);
+        let fix = match t {
+            Ty::Param(_) => format!("add the bound `{tn}: Show`"),
+            _ => format!("write `impl Show for {tn}`, or embed a field that has it"),
+        };
+        self.error(
+            "E0240",
+            self.ast.span(e),
+            format!("`{tn}` does not implement `Show`, so `{{…}}` cannot embed it: {fix}"),
+        );
     }
 
     /// Whether the expression being typed is an operator operand, looking

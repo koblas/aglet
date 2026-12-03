@@ -231,35 +231,42 @@ impl<'a> Env<'a> {
         };
         let mut out = Vec::new();
         for (q, t) in ast.bounds(param) {
-            let name = ast.text(t);
-            let d = match q {
-                Some(q) => match self.import(p.unit, ast.text(q)) {
-                    Some(Target::Module(m)) => Some(Def::Pkg {
-                        module: m,
-                        name: Rc::from(name),
-                    }),
-                    _ => None,
-                },
-                None => match module {
-                    Some(m) if self.table(m).is_some_and(|tb| tb.types.contains_key(name)) => {
-                        Some(Def::Pkg {
-                            module: m,
-                            name: Rc::from(name),
-                        })
-                    }
-                    _ => PRELUDE_IFACE_METHODS
-                        .iter()
-                        .find(|(i, _)| *i == name)
-                        .map(|(i, _)| Def::Prelude(i)),
-                },
-            };
-            if let Some(d) = d.filter(|d| self.is_iface(d))
+            if let Some(d) = self.bound_def(p.unit, q, t).filter(|d| self.is_iface(d))
                 && !out.contains(&d)
             {
                 out.push(d);
             }
         }
         out
+    }
+
+    /// What a bound written `q.t` or `t` in `unit` names: an imported
+    /// module's item, this module's type or interface, or a prelude
+    /// interface. Whether it is an interface is the caller's question.
+    pub(crate) fn bound_def(&self, unit: usize, q: Option<u32>, t: u32) -> Option<Def> {
+        let ast = self.ast(unit)?;
+        let name = ast.text(t);
+        match q {
+            Some(q) => match self.import(unit, ast.text(q)) {
+                Some(Target::Module(m)) => Some(Def::Pkg {
+                    module: m,
+                    name: Rc::from(name),
+                }),
+                _ => None,
+            },
+            None => match self.module_of(unit) {
+                Some(m) if self.table(m).is_some_and(|tb| tb.types.contains_key(name)) => {
+                    Some(Def::Pkg {
+                        module: m,
+                        name: Rc::from(name),
+                    })
+                }
+                _ => PRELUDE_IFACE_METHODS
+                    .iter()
+                    .find(|(i, _)| *i == name)
+                    .map(|(i, _)| Def::Prelude(i)),
+            },
+        }
     }
 
     /// Whether `d` names an interface.
