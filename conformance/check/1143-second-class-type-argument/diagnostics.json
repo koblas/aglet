@@ -1,0 +1,242 @@
+[
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Clock` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Clock` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Group` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 39
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Clock` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Clock` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 59
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 59
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 60
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 60
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`pick`'s type argument `B` would be `Clock`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 60
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 60
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`keep`'s type argument `U` would be `Clock`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 65
+      }
+    }
+  }
+]

@@ -1,0 +1,167 @@
+[
+  {
+    "code": "E0420",
+    "docs": "agl explain E0420",
+    "fixes": [],
+    "message": "`self` is captured by this closure, which works on its own copy, so it cannot be assigned: return the new value from the closure instead",
+    "related": [],
+    "rule": "captured-assignment",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0420",
+    "docs": "agl explain E0420",
+    "fixes": [],
+    "message": "`seen` is captured by this closure, which works on its own copy, so it cannot be assigned: return the new value from the closure instead",
+    "related": [
+      {
+        "message": "`seen` is bound here",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 27
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 27
+          }
+        }
+      }
+    ],
+    "rule": "captured-assignment",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "E0420",
+    "docs": "agl explain E0420",
+    "fixes": [],
+    "message": "`seen` is captured by this closure, which works on its own copy, so it cannot be passed as `mut`: return the new value from the closure instead",
+    "related": [
+      {
+        "message": "`seen` is bound here",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 27
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 27
+          }
+        }
+      }
+    ],
+    "rule": "captured-assignment",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "E0420",
+    "docs": "agl explain E0420",
+    "fixes": [],
+    "message": "`c` is captured by this closure, which works on its own copy, so `add`, which takes `mut self`, cannot change it: return the new value from the closure instead",
+    "related": [],
+    "rule": "captured-assignment",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "E0420",
+    "docs": "agl explain E0420",
+    "fixes": [],
+    "message": "`total` is captured by this closure, which works on its own copy, so it cannot be assigned: return the new value from the closure instead",
+    "related": [
+      {
+        "message": "`total` is bound here",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 26
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 26
+          }
+        }
+      }
+    ],
+    "rule": "captured-assignment",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "E0420",
+    "docs": "agl explain E0420",
+    "fixes": [],
+    "message": "`self` is captured by this closure, which works on its own copy, so `add`, which takes `mut self`, cannot change it: return the new value from the closure instead",
+    "related": [],
+    "rule": "captured-assignment",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 47
+      }
+    }
+  }
+]

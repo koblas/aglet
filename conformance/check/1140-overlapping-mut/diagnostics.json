@@ -1,0 +1,302 @@
+[
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`x` is passed as `mut` here and as `mut` earlier in the same call: a call may change a variable only through one argument, and read it through no other",
+    "related": [
+      {
+        "message": "`x` is passed as `mut` here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 28
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 28
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`x` is passed by read here and as `mut` earlier in the same call: a call may change a variable only through one argument, and read it through no other",
+    "related": [
+      {
+        "message": "`x` is passed as `mut` here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 29
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 29
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`p` is passed by read here and as `mut` earlier in the same call: a call may change a variable only through one argument, and read it through no other",
+    "related": [
+      {
+        "message": "`p` is passed as `mut` here",
+        "span": {
+          "end": {
+            "col": 15,
+            "line": 30
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 30
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`p` is passed by read here and as `mut` earlier in the same call: a call may change a variable only through one argument, and read it through no other",
+    "related": [
+      {
+        "message": "`p` is passed as `mut` here",
+        "span": {
+          "end": {
+            "col": 4,
+            "line": 31
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 31
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`p` is passed as `mut` here and by read earlier in the same call: a call may change a variable only through one argument, and read it through no other",
+    "related": [
+      {
+        "message": "`p` is passed by read here",
+        "span": {
+          "end": {
+            "col": 4,
+            "line": 32
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 32
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`p` cannot be changed by `merge`, which takes `mut self`: `p` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`p` is bound here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 44
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 44
+          }
+        }
+      }
+    ],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`p` is passed by read here and as `mut` earlier in the same call: a call may change a variable only through one argument, and read it through no other",
+    "related": [
+      {
+        "message": "`p` is passed as `mut` here",
+        "span": {
+          "end": {
+            "col": 4,
+            "line": 46
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 46
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "E0420",
+    "docs": "agl explain E0420",
+    "fixes": [],
+    "message": "`c` is captured by this closure, which works on its own copy, so `merge`, which takes `mut self`, cannot change it: return the new value from the closure instead",
+    "related": [],
+    "rule": "captured-assignment",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 48
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 48
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`x` is passed by read here and as `mut` earlier in the same call: a call may change a variable only through one argument, and read it through no other",
+    "related": [
+      {
+        "message": "`x` is passed as `mut` here",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 64
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 22,
+            "line": 64
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 64
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 64
+      }
+    }
+  }
+]

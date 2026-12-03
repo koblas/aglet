@@ -1,0 +1,34 @@
+module app
+
+fn pair(p: (Io, Int)) -> Int { 0 }
+
+fn build(io: Io) -> Int {
+  let t = (io, 1)
+  let (_, n) = t
+  return n
+}
+
+fn identity<T>(x: T) -> T { x }
+
+// A tuple is reported where it is built, whatever its expected type is
+// inferred from: a type argument, `Some`, a closure's result.
+fn keep<T>(x: T) -> Int { 0 }
+
+fn inferred(io: Io, xs: List<Int>) -> Int {
+  let a = keep(identity((io, 1)))
+  let b = keep(Some((io, 2)))
+  let c = xs.map(fn(i) -> Int { keep((io, i)) })
+  return a + b + c.len()
+}
+
+// A written tuple type is reported where written, not again at the value.
+fn written(io: Io) -> Int {
+  let t: (Io, Int) = (io, 1)
+  let (_, n) = t
+  return n
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert build(io) + args.len() >= 0, "used"
+  return Ok(())
+}

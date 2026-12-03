@@ -118,12 +118,14 @@ such as `xs.len()` is not the variable. A root that is `mut` in one position and
 another is E0410 at the later one, naming the earlier. Judged by root, so `f(mut p.a, mut p.b)` is
 E0410: DOC-SPEC 5 says "the same variable" (a `ruling` issue asks about disjoint fields).
 
-Not in B: rule 2 (finishing methods and an abandon action, no code), the channel-message site of
-E0440 beyond a written `Sender<Io>`, a closure returning a capability, and derived capabilities:
-`let c = io.clock` types `Unknown` today, so a closure capturing `c` gets no E0441 (`deferred`).
-Cascades to pin in B: a nested closure reports E0441 once, at the outer closure's capture; `let
-xs: List<Io> = [io]` is E0440 at the annotation only; `f(mut x, mut x)` with `let x` is E0400
-alone.
+Not in B: rule 2 (finishing methods and an abandon action, no code); the channel-message site of
+E0440 beyond a written `Sender<Io>` and a closure returning a capability (FL-11, `ruling` #70);
+derived capabilities (`let c = io.clock` types `Unknown`, so a closure capturing `c` gets no
+E0441) and a captured `var` changed through a std method (`xs.push(k)`, no E0420), both waiting
+on std signatures (#50). Cascades pinned in B: a nested closure reports E0441 once, at the outer
+closure's capture; `let xs: List<Io> = [io]` is E0440 at the annotation only; `f(mut x, mut x)`
+with `let x` is E0400 and E0410 (FL-4); a captured `var` holding a capability is E0440 and E0441
+(FL-7).
 
 ## Design: PR C
 
@@ -172,6 +174,7 @@ of introduction only; E0441 and E0421 once per binding per closure; E0500 once p
 | FL-5 | A resource in a `var`, a collection or a message | DOC-SPEC 10 rule 5 forbids it but gives no code (only capture, E0421). Not reported; `ruling` issue |
 | FL-6 | Unused resource binding: E0161 or E0500 | E0161 |
 | FL-7 | `Test` as second-class | Yes: DOC-SPEC 14/E0800 call it a capability |
+| FL-11 | A closure returning a capability; a capability as a message | Not reported until ruled (#70) |
 | FL-8 | E0107 when the scrutinee's type is unknown | The arms' constructors decide, as E0109's refutability does |
 | FL-9 | A match too large to check | 50 000 steps and 256 columns per match, then E0107 "too large to check", no fix (ruled in #68, rev 293); past 32 uncovered cases the diagnostic has no fix |
 | FL-10 | Values that do not exist | A constructor with a `Never` field holds no value; an arm matching no value of the type is E0108; strings compare by value |
@@ -216,3 +219,17 @@ E0500).
   MINOR fixed: no fix after the budget, empty match lists variants, one `keys` helper, `Some`
   resolved in `while let`. Not pinned: no fix offered on a one-line match (`agl fmt` never
   writes one).
+- spec-reviewer (review B, 34df628): fix-then-ship — 6 MAJOR fixed (a nested generic call is
+  judged; a written result or argument type suppresses the call's E0440; E0440 no longer hides
+  E0441, nor E0400 E0410; the receiver path agrees with the arguments; FL-5 pinned; FL-11 to
+  `ruling` #70); MINOR fixed: a local type named like a capability, E0410's title; the std
+  `xs.push` gap noted on #50.
+- rust-reviewer (review B, 34df628): fix-then-ship — 5 MAJOR fixed (elements under an inferred
+  expected type, `self` captures, the `Ok(io)` double report, the E0800 scan, the untested
+  branches pinned); MINOR fixed: dead map and receiver check, lazy capture name, the closure's
+  first token, one closure stack in the scope walk. Kept: E0440 and E0441 at one `io` stored in a
+  tuple inside a closure are two mistakes.
+- spec-reviewer (review B r2, 73ca592): fix-then-ship — 2 MAJOR fixed (E0410 skips only a
+  captured or closure `self` root, not the whole call; E0440 suppression is per type parameter,
+  not per call or statement); MINOR fixed: FL-7 reworded, both pinned in `check/1140` and
+  `check/1143`.

@@ -320,6 +320,21 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0400", "immutable-place", false,
         "assignment to an immutable place",
         "A place that is assigned, or passed as `mut`, starts at a `var`, a `mut` parameter or `mut self`, and may then name fields. `let` bindings, pattern bindings, read parameters and constants never change.\n\nExample: `let n = 0` then `n = 1`.\n\nFix: declare it `var n = 0`, or take the parameter as `mut`.";
+    "E0410", "overlapping-mut", false,
+        "overlapping `mut` arguments",
+        "A call may change a variable through one argument only, and must not read it through another at the same time: the callee would see two names for one place. The receiver of a `mut self` method counts as a `mut` argument.\n\nExample: `swap(mut x, y: mut x)`, `bump(mut p.a, by: p.b)`, or `v.merge(v)` where `merge` takes `mut self`.\n\nFix: copy the value first, `let old = v` then `v.merge(old)`.";
+    "E0420", "captured-assignment", false,
+        "closure assigns to a captured variable",
+        "A closure captures by value and works on its own copy, so assigning to a captured `var` or `mut` parameter, passing it as `mut`, or calling a `mut self` method on it would change nothing outside the closure.\n\nExample: `apply(fn(k) { seen = seen + k })`.\n\nFix: return the new value from the closure and assign it outside: `seen = seen + apply(fn(k) { k })`.";
+    "E0421", "closure-captures-resource", false,
+        "closure captures a resource",
+        "A resource is linear: it is never copied, and a closure captures by value. A closure that needs a resource takes it as a parameter.\n\nExample: `apply(fn(k) { file.size() })` where `file: fs.File`.\n\nFix: `with_file(file, fn(f) { f.size() })`.";
+    "E0440", "second-class-stored", false,
+        "capability or task stored",
+        "Capabilities (`Io`, `Clock`, `Fs`, …, `Test`) and tasks are second-class: they may be a parameter, a `let` binding, an argument, or the direct result of a named function, but not a field, a tuple element, a collection element, a type argument, a `var`, or a channel message. This keeps every capability on the stack of the scope that created it.\n\nExample: `type Service = { io: Io }`, `List<Clock>`, `var c = clock`, `Some(io)`.\n\nFix: pass the capability as a parameter where it is needed.";
+    "E0441", "second-class-captured", false,
+        "closure captures a capability or task",
+        "A closure must not capture a capability or a task: it could carry the authority out of the scope that owns it. A closure that needs authority declares a parameter for it.\n\nExample: `apply(fn(k) { tick(io.clock) })`.\n\nFix: `g.spawn(fn(t) { fetch(t, url) })`, taking the capability as the closure's parameter.";
     "E0502", "take-not-resource", false,
         "`take self` on a type that is not a resource or task",
         "A receiver written `take self` consumes the value, which only a resource type or a task needs. Any other value is read with `self` or changed with `mut self`.\n\nExample: `impl Counter { fn finish(take self) -> Int { … } }`, where `Counter` is a plain record.\n\nFix: write `self`. A type implementing an interface whose method takes `take self` must itself be a resource or a task.";

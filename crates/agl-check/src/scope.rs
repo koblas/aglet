@@ -111,6 +111,9 @@ struct Binding {
     /// Dropped by E0160: in its scope only to hide its name's other
     /// meanings from the type pass.
     dropped: bool,
+    /// How many closures were open where it was bound: a use inside more
+    /// is a capture.
+    depth: usize,
 }
 
 /// What the scope walk resolved in one file, for the type pass.
@@ -144,6 +147,13 @@ pub(crate) struct Resolved {
     /// The nodes of each dotted qualifier reported E0155 (`a.b` in
     /// `a.b.f()`, and its base `a`): the type pass leaves them `Unknown`.
     pub(crate) dotted: HashSet<u32>,
+    /// Each `NameExpr` that a closure captures: the binding's id and the
+    /// outermost closure that captures it (design 025).
+    pub(crate) captures: HashMap<u32, (usize, u32)>,
+    /// The root `NameExpr` of each method call's receiver that is a
+    /// captured `var`, `mut` parameter or `mut self`, with its name: the
+    /// type pass reports E0420 when the method takes `mut self`.
+    pub(crate) captured_mut: HashMap<u32, String>,
 }
 
 /// The title of E0163's add-`f` fix, which `types::check_file` removes
@@ -286,8 +296,8 @@ struct Walk<'a, 'b> {
     /// E0170 diagnostics whose fix is settled after the walk.
     renamed: Vec<Rename>,
     res: Resolved,
-    /// Open closures.
-    lambdas: u32,
+    /// The open closures' nodes, outermost first.
+    lambda_nodes: Vec<u32>,
     /// Names of dropped bindings still in scope, with their counts.
     dropped: HashMap<String, u32>,
     /// The most segments in any module path this file can name: a package
@@ -340,7 +350,7 @@ pub(crate) fn check_file(
         unknown_upper_at: HashMap::new(),
         renamed: Vec::new(),
         res: Resolved::default(),
-        lambdas: 0,
+        lambda_nodes: Vec::new(),
         dropped: HashMap::new(),
         max_depth,
     };
@@ -458,7 +468,9 @@ impl Walk<'_, '_> {
                     self.declare_param(n, t, mutable);
                 }
             }
-            SyntaxKind::Lambda => self.lambdas += 1,
+            SyntaxKind::Lambda => {
+                self.lambda_nodes.push(n);
+            }
             SyntaxKind::BindPat => {
                 if let Some(t) = self.ast.lower(n) {
                     let fix = self.pattern_fix(t);
@@ -585,7 +597,9 @@ impl Walk<'_, '_> {
                     self.activate(id);
                 }
             }
-            SyntaxKind::Lambda => self.lambdas = self.lambdas.saturating_sub(1),
+            SyntaxKind::Lambda => {
+                self.lambda_nodes.pop();
+            }
             SyntaxKind::CallExpr => self.method_receiver(n),
             SyntaxKind::AssignStmt => {
                 if let Some(place) = self.ast.nodes(n).next() {
@@ -624,6 +638,7 @@ impl Walk<'_, '_> {
             mutable: false,
             whole: None,
             dropped: false,
+            depth: self.lambda_nodes.len(),
         });
         let id = self.bindings.len() - 1;
         self.res.binds.insert(node, id);
@@ -833,6 +848,9 @@ impl Walk<'_, '_> {
         if let Some(&id) = self.visible.get(name).and_then(|v| v.last()) {
             if let Some(b) = self.bindings.get_mut(id) {
                 b.used = true;
+                if let Some(&lam) = self.lambda_nodes.get(b.depth) {
+                    self.res.captures.insert(n, (id, lam));
+                }
             }
             self.res.locals.insert(n, id);
             return true;
@@ -2085,6 +2103,23 @@ impl Walk<'_, '_> {
                 return;
             }
         }
+        if let Some((name, related)) = self.captured_mutable(root) {
+            let mut d = Diagnostic::error(
+                "E0420",
+                span,
+                format!(
+                    "`{name}` is captured by this closure, which works on its own copy, so it cannot be {verb}: return the new value from the closure instead"
+                ),
+            );
+            if let Some(r) = related {
+                d.related.push(Related {
+                    span: r,
+                    message: format!("`{name}` is bound here"),
+                });
+            }
+            self.out.push(d);
+            return;
+        }
         let Some(Frozen { name, why, related }) = self.frozen(root) else {
             return;
         };
@@ -2113,6 +2148,22 @@ impl Walk<'_, '_> {
             root = self.ast.nodes(root).next()?;
         }
         Some(root)
+    }
+
+    /// The name and binding span of `root` when it is a `var`, a `mut`
+    /// parameter or `mut self` that an enclosing closure captures (E0420,
+    /// DOC-SPEC 5): a closure works on its own copy.
+    fn captured_mutable(&self, root: u32) -> Option<(String, Option<Span>)> {
+        if self.ast.kind(root) != Some(SyntaxKind::NameExpr) {
+            return None;
+        }
+        if self.ast.has_keyword(root, Keyword::SelfValue) {
+            return (!self.lambda_nodes.is_empty() && self.receiver_is_mut() == Some(true))
+                .then(|| ("self".to_string(), None));
+        }
+        let (id, _) = self.res.captures.get(&root)?;
+        let b = self.bindings.get(*id)?;
+        b.mutable.then(|| (b.name.clone(), Some(b.span)))
     }
 
     /// Why the name `root` cannot change, or `None` when it can (or when
@@ -2218,9 +2269,12 @@ impl Walk<'_, '_> {
             .and_then(|a| self.ast.nodes(a).next())
             .filter(|_| path);
         for r in std::iter::once(base).chain(first) {
-            if let Some(root) = self.place_root(r)
-                && let Some(f) = self.frozen(root)
-            {
+            let Some(root) = self.place_root(r) else {
+                continue;
+            };
+            if let Some((name, _)) = self.captured_mutable(root) {
+                self.res.captured_mut.insert(root, name);
+            } else if let Some(f) = self.frozen(root) {
                 self.res.frozen.insert(root, f);
             }
         }

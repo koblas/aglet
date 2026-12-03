@@ -673,6 +673,7 @@ impl Walk<'_, '_> {
 
     /// [`Self::mut_receiver`] for receiver expression `receiver`.
     fn mut_receiver_at(&mut self, receiver: u32, member: &str) {
+        self.mut_receivers.insert(receiver);
         let mut root = receiver;
         while matches!(
             self.ast.kind(root),
@@ -684,6 +685,16 @@ impl Walk<'_, '_> {
             root = c;
         }
         if self.ast.kind(root) == Some(SyntaxKind::NameExpr) {
+            if let Some(name) = self.res.captured_mut.get(&root) {
+                self.error(
+                    "E0420",
+                    self.ast.span(root),
+                    format!(
+                        "`{name}` is captured by this closure, which works on its own copy, so `{member}`, which takes `mut self`, cannot change it: return the new value from the closure instead"
+                    ),
+                );
+                return;
+            }
             let Some(f) = self.res.frozen.get(&root) else {
                 return;
             };
