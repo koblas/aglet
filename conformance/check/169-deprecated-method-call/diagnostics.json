@@ -226,7 +226,7 @@
     "code": "E0199",
     "docs": "agl explain E0199",
     "fixes": [],
-    "message": "`size` is a method of `Box`: call it on a value, `x.size(…)`",
+    "message": "`size` is a method of `Box`: call it on its receiver, `x.size(…)`",
     "related": [],
     "rule": "unknown-name",
     "severity": "error",

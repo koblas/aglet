@@ -53,9 +53,9 @@ A refinement counts as its base throughout (MB-2: its member set is open; DOC-SP
 | `R` / lookup | Result |
 | --- | --- |
 | `Unknown`, a type parameter | Silent; result from the interface signature |
-| Undecided (a variable that is not a literal's; a literal's takes its default first) | E0210 "cannot infer which type's `m` this calls: write it through the type, as `T.m(…)`" (associated function) or "…call it on its receiver" (method); `Unknown` |
+| Undecided (a variable that is not a literal's; a literal's takes its default first) | An associated function inside another call's arguments waits for the end of its statement, where a later argument may have decided it (`Rank.cmp(Rank.zero(), a)`); then, or at once otherwise, E0210 "cannot infer which type's `m` this calls: write it through the type, as `T.m(…)`" (associated function) or "…call it on its receiver" (method); `Unknown` |
 | No impl of `I` for `R` (blanket impls count until slice 009), where the index is complete (below) | E0240 "`R` does not implement `I`", no fix; `Unknown` |
-| `R` not closed (a prelude, std or foreign type, a refinement; a tuple or `()`, whose prelude impls are not modelled), whatever else holds | Silent; result from the interface signature. Its own and prelude members are not modelled, so whether `a.m(…)` reaches the same function cannot be told (IP-4) |
+| `R` not closed (a prelude, std or foreign type, a refinement; a tuple or `()` when `m` is a prelude interface method, whose impls there are not modelled), whatever else holds | Silent; result from the interface signature. Its own and prelude members are not modelled, so whether `a.m(…)` reaches the same function cannot be told (IP-4) |
 | `R` closed, lookup `Ambiguous` and includes `I` | Accepted (E0220 forces it). Typed from the impl |
 | `R` closed, lookup `Iface` from `I` | E0199 "`m` is a method of `R`: call it on its receiver, `a.m(…)`" with the safe fix; `Unknown` |
 | `R` closed, lookup `Own`: an inherent `m` shadows `I`'s (MB-7) | E0199 "`m` of `I` cannot be called on `R` here: `R`'s own `m` takes its place (MB-7)", no fix, no suggestion (IP-3, for the user); `Unknown` |
@@ -82,9 +82,22 @@ key would drop the second site's fix, so a fix-bearing E0199 bypasses it (MB-15 
   lexes as `5`, `.`, `walk`.
 - `I.f(args)` → `R.f(args)`: the path is rewritten to `R` as this file writes it, when `R` is a
   package type of this module or of a module this file imports; else no fix.
-- Withheld when the first argument is labeled or missing, or (type path) its type does not fit
-  `T`; or when the lookup on the rewritten form would not reach the same item; or when the
-  method is deprecated, since the rewritten call would be E0170 (MD-4 stands).
+- Offered only where the rewritten call checks, since a safe fix brings no new diagnostic:
+  - the first argument is positional, and the arguments match the parameters in number and
+    label (an interface path's E0200 shape error, or a type path's own check);
+  - a type path's other arguments fit the method's parameters (checked by trial unification,
+    which binds nothing), and the receiver's lookup reaches the same item;
+  - a `mut self` receiver is a place that can change (a name not frozen, or a field of one);
+  - the method is not deprecated (MD-4: `b.size()` would be E0170);
+  - `R.f` reaches the same impl through the type without its arguments (not for
+    `impl Walk for Wrap<String>`);
+  - the call is on one line with nothing but `,` and spaces after the receiver: a comment would
+    be lost, and a receiver copied from a multi-line call keeps its old indentation;
+  - no path call waiting for its `Self` sits inside the receiver: `Rank.zero().cmp(b)` would
+    lose the argument that decides it.
+- A receiver fix spans two edits, so fixes must be applied whole: `diag::apply_fixes` skips a
+  fix any of whose edits overlaps one already taken (`Walk.walk(id(Walk.named(2)))` carries two
+  fixes). `agl fix` must use it (FIX-1).
 
 **`I.m` not called** (r1 #5): E0199 "`m` is a method of interface `I`, and a method is not a
 value: call it on a value, or wrap the call in `fn(…) { … }`"; an associated function: "…needs
@@ -148,6 +161,21 @@ a new diagnostic, and `b.size()` would be E0170.
 
 ## Review
 
+- spec-reviewer (review, f864c8b): fix-then-ship. MAJORs fixed: no receiver fix where the
+  rewritten call would be E0400 (`mut self` on a frozen receiver) or E0200 (a type path's
+  other arguments), nor an `R.f` fix the type cannot reach (`Wrap<String>`); tuples judged for
+  a package interface (`Walk.walk((1, 2))` is E0199 with its fix). MINORs fixed: no fix for a
+  multi-line call; MB-9's pin cited as 164; the labeled pin no longer deduplicated; E0240's
+  wording for an associated function; "call it on its receiver".
+- rust-reviewer (review, f864c8b): fix-then-ship. BLOCKER fixed: a fix dropped a comment
+  after the receiver. MAJORs fixed: two-edit fixes applied whole (`diag::apply_fixes`, unit
+  test); an associated function's E0210 waits for its statement, so it no longer depends on
+  argument order. MINORs fixed: no fix on an arity or label error; the prelude interface names
+  come from one table; pins for a comment, a nested path, a closure, a labeled first argument
+  and an unimportable type. The deprecated branch through an interface path was dropped as
+  unreachable (MD-1).
+- MB-9, ruled mid-review at rev 243, added in 9b81142 (`types/clash.rs`); not re-reviewed
+  beyond this fix pass's diff review.
 - spec-reviewer (design, 12fc9ba): fix-then-ship. MAJORs fixed: the second-spelling rows only
   for a closed `R`, never for an open member set (`Sized.len(s)` on `String`); a refinement
   judged by its base for E0240; IP-6 named for associated functions; rejecting pins for a type

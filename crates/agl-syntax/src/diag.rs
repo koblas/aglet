@@ -215,6 +215,30 @@ pub fn apply_edits(src: &str, edits: &[Edit]) -> String {
     out
 }
 
+/// Applies several fixes, each one whole or not at all: a fix with an edit
+/// that overlaps an edit of a fix applied before it is skipped. A fix of
+/// two edits (design 015's receiver fix) is wrong when only half of it
+/// lands.
+pub fn apply_fixes(src: &str, fixes: &[&[Edit]]) -> String {
+    let mut taken: Vec<(u32, u32)> = Vec::new();
+    let mut edits: Vec<Edit> = Vec::new();
+    for fix in fixes {
+        let clash = fix.iter().any(|e| {
+            taken.iter().any(|&(s, t)| {
+                e.span.start < t && s < e.span.end || (e.span.start == s && e.span.end == t)
+            })
+        });
+        if clash {
+            continue;
+        }
+        for e in *fix {
+            taken.push((e.span.start, e.span.end));
+            edits.push(e.clone());
+        }
+    }
+    apply_edits(src, &edits)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -236,6 +260,17 @@ mod tests {
     fn apply_edits_makes_a_repeated_edit_once() {
         let got = apply_edits("ab", &[edit(1, 1, "X"), edit(0, 0, "Y"), edit(1, 1, "X")]);
         assert_eq!(got, "YaXb");
+    }
+
+    #[test]
+    fn apply_fixes_skips_a_whole_fix_that_overlaps() {
+        // `R.m(id(R.n(a)), a)`: the outer fix rewrites the callee and deletes
+        // the receiver; the inner one sits inside that receiver.
+        let src = "R.m(id(R.n(a)), a)";
+        let outer = [edit(0, 3, "id(R.n(a)).m"), edit(4, 16, "")];
+        let inner = [edit(7, 10, "a.n"), edit(11, 12, "")];
+        assert_eq!(apply_fixes(src, &[&outer, &inner]), "id(R.n(a)).m(a)");
+        assert_eq!(apply_fixes(src, &[&inner, &outer]), "R.m(id(a.n()), a)");
     }
 
     #[test]

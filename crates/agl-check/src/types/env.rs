@@ -63,7 +63,7 @@ pub(crate) struct ImplEntry<'a> {
 }
 
 /// The methods of the prelude interfaces (spec sections 6 and 13).
-const PRELUDE_IFACE_METHODS: &[(&str, &[&str])] = &[
+pub(crate) const PRELUDE_IFACE_METHODS: &[(&str, &[&str])] = &[
     ("Ord", &["cmp"]),
     ("Show", &["show"]),
     ("Add", &["add"]),

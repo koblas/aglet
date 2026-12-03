@@ -138,6 +138,8 @@ pub(crate) struct Walk<'e, 'a> {
     /// Interface and type paths called as functions, by `CallExpr`,
     /// resolved once their arguments are typed (design 015).
     path_calls: HashMap<u32, member::PathCall>,
+    /// Path calls whose `Self` waits for the end of their statement.
+    deferred_paths: Vec<(u32, member::PathCall)>,
 }
 
 /// Types one file. Returns the settled type of each `let`/`var` value, and
@@ -183,6 +185,7 @@ pub(crate) fn check_file(
         statements: HashSet::new(),
         str_ops: HashSet::new(),
         path_calls: HashMap::new(),
+        deferred_paths: Vec::new(),
     };
     for ev in ast.tree().preorder() {
         match ev {
@@ -1462,6 +1465,7 @@ impl Walk<'_, '_> {
             return;
         };
         let call_expect = call.expect.clone();
+        let call_node = call.node;
         let Some((callee_node, callee_ty)) = call.kids.first().cloned() else {
             return;
         };
@@ -1542,6 +1546,9 @@ impl Walk<'_, '_> {
                 expects.insert(a, p.ty.clone());
             }
         } else {
+            if let Some(pc) = self.path_calls.get_mut(&call_node) {
+                pc.shape_ok = false;
+            }
             let shape = shape_text(&callee, |t| self.name_of(t));
             self.error(
                 "E0200",
@@ -2500,6 +2507,9 @@ impl Walk<'_, '_> {
             {
                 self.fits(&Ty::Var(w), &def);
             }
+        }
+        for (call, pc) in std::mem::take(&mut self.deferred_paths) {
+            self.resolve_path(call, pc);
         }
     }
 }

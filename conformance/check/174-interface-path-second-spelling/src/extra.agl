@@ -1,0 +1,8 @@
+module app
+
+// This file does not import `app.money`, so `money.Coin.copied` cannot be
+// written here: no fix.
+fn copies() -> Int {
+  let c = Dup.copied(make_coin())
+  c.cents
+}

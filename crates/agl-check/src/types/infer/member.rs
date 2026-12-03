@@ -6,14 +6,11 @@
 use super::{Callee, Walk, arg_label, arg_mode};
 use crate::imports::Target;
 use crate::items::{Item, ItemKind, Shape};
-use crate::types::env::{Found, IfaceMember, Param, Sig};
+use crate::types::env::{Found, IfaceMember, PRELUDE_IFACE_METHODS, Param, Sig};
 use crate::types::ty::{Def, Mode, Origin, ParamId, Ty, subst};
 use agl_syntax::diag::{Applicability, Edit, Related};
 use agl_syntax::{Diagnostic, Span, SyntaxKind, TokenKind};
 use std::rc::Rc;
-
-/// The prelude interfaces (spec sections 6 and 13).
-const PRELUDE_IFACES: &[&str] = &["Ord", "Show", "Add", "Sub", "Mul", "Data"];
 
 /// A path called as a function, `I.m(…)` or `T.m(…)` for a method `m`,
 /// waiting for its arguments' types (design 015).
@@ -25,6 +22,11 @@ pub(in crate::types) struct PathCall {
     callee: u32,
     /// The typed `Arg`s.
     args: Vec<(u32, Ty)>,
+    /// The arguments match the interface's parameters in number and label.
+    pub(super) shape_ok: bool,
+    /// Resolved at the end of its statement, where a later argument of an
+    /// enclosing call may have decided `Self` (decision IP-1).
+    deferred: bool,
     kind: PathKind,
 }
 
@@ -383,6 +385,8 @@ impl Walk<'_, '_> {
                     span,
                     callee: n,
                     args: Vec::new(),
+                    shape_ok: true,
+                    deferred: false,
                     kind: PathKind::Type { t, item: it },
                 },
             );
@@ -612,7 +616,7 @@ impl Walk<'_, '_> {
                 if param {
                     return None;
                 }
-                let i = PRELUDE_IFACES.iter().find(|i| **i == name)?;
+                let (i, _) = PRELUDE_IFACE_METHODS.iter().find(|(i, _)| *i == name)?;
                 Some(Some(Def::Prelude(i)))
             }
             SyntaxKind::FieldExpr => {
@@ -722,6 +726,8 @@ impl Walk<'_, '_> {
                 span,
                 callee: n,
                 args: Vec::new(),
+                shape_ok: true,
+                deferred: false,
                 kind: PathKind::Iface {
                     iface: d.clone(),
                     self_ty,
@@ -750,13 +756,14 @@ impl Walk<'_, '_> {
                 let fix = self.positional_first(&pc.args).and_then(|(a, at)| {
                     let at = self.tab.resolve(&at);
                     let same = same_item(&self.env.member(&at, &pc.member, true), &item)
-                        && !self.deprecated(&item);
+                        && !self.deprecated(&item)
+                        && self.args_fit(&item, &at, &pc.args);
                     same.then(|| self.receiver_fix(call, pc.callee, a, &pc.member, &pc.args))
                         .flatten()
                 });
                 let tn = self.head_name(t);
                 let msg = format!(
-                    "`{}` is a method of `{tn}`: call it on a value, `x.{}(…)`",
+                    "`{}` is a method of `{tn}`: call it on its receiver, `x.{}(…)`",
                     pc.member, pc.member
                 );
                 let label = format!("call `{}` on its receiver", pc.member);
@@ -765,6 +772,72 @@ impl Walk<'_, '_> {
             }
             PathKind::Iface { .. } => self.resolve_iface(call, pc),
         }
+    }
+
+    /// Whether `x.m(rest…)`, for method `it` and a receiver of type `r`,
+    /// would type-check: the arguments match its parameters in number,
+    /// label and type, and a `mut self` receiver can change. Binds nothing.
+    fn args_fit(&mut self, it: &Item, r: &Ty, args: &[(u32, Ty)]) -> bool {
+        let sig = self.env.item_sig(it);
+        let Some((mode, rt)) = sig.receiver.clone() else {
+            return false;
+        };
+        if mode == Mode::Mut && !self.receiver_can_change(args) {
+            return false;
+        }
+        let mark = self.tab.mark();
+        let errs = self.lit_errs.len();
+        let vars: Vec<(ParamId, Ty)> = sig
+            .tparams
+            .iter()
+            .map(|p| (p.clone(), self.tab.fresh(Origin::Param)))
+            .collect();
+        let map = |p: &ParamId| vars.iter().find(|(q, _)| q == p).map(|(_, v)| v.clone());
+        let self_ty = subst(&rt, &map, 0);
+        let mut params = vec![Param {
+            node: 0,
+            name: "self".to_string(),
+            labeled: false,
+            mode: Mode::Read,
+            ty: self_ty.clone(),
+        }];
+        params.extend(sig.params.iter().map(|p| Param {
+            ty: subst(&p.ty, &map, 0),
+            ..p.clone()
+        }));
+        let callee = Callee {
+            name: String::new(),
+            params,
+            result: Ty::Unknown,
+            targs: Vec::new(),
+        };
+        let nodes: Vec<u32> = args.iter().map(|(a, _)| *a).collect();
+        let mut ok = self.shape_fits(&callee, &nodes) && self.unify(r, &self_ty, 0);
+        let rest = callee.params.iter().skip(1);
+        for ((a, at), p) in args.iter().skip(1).zip(rest) {
+            ok = ok && arg_mode(&self.ast, *a) == p.mode && self.unify_top(at, &p.ty);
+        }
+        self.tab.rollback(mark);
+        self.lit_errs.truncate(errs);
+        ok
+    }
+
+    /// Whether the receiver argument of a path call is a place a `mut self`
+    /// method may change: a name that is not frozen, or a field of one.
+    fn receiver_can_change(&self, args: &[(u32, Ty)]) -> bool {
+        let Some(mut root) = args.first().and_then(|(a, _)| self.ast.nodes(*a).next()) else {
+            return false;
+        };
+        while matches!(
+            self.ast.kind(root),
+            Some(SyntaxKind::FieldExpr | SyntaxKind::ParenExpr)
+        ) {
+            match self.ast.nodes(root).next() {
+                Some(c) => root = c,
+                None => return false,
+            }
+        }
+        self.ast.kind(root) == Some(SyntaxKind::NameExpr) && !self.res.frozen.contains_key(&root)
     }
 
     /// The first argument, when it is positional, and its type.
@@ -809,6 +882,23 @@ impl Walk<'_, '_> {
         match self.tab.shallow(&r) {
             Ty::Unknown | Ty::Param(_) | Ty::Never => return open(self),
             Ty::Var(_) => {
+                // A later argument of an enclosing call may still decide an
+                // associated function's `Self`.
+                let nested = self
+                    .frames
+                    .iter()
+                    .any(|f| f.kind == Some(SyntaxKind::ArgList));
+                if receiver.is_none() && nested && !pc.deferred {
+                    let t = self.tab.resolve(result);
+                    self.deferred_paths.push((
+                        call,
+                        PathCall {
+                            deferred: true,
+                            ..pc
+                        },
+                    ));
+                    return t;
+                }
                 let msg = if receiver.is_some() {
                     format!(
                         "cannot infer which type's `{member}` this calls: the receiver's type is undecided"
@@ -832,18 +922,24 @@ impl Walk<'_, '_> {
                 (Some(_), Some((a, _))) => self.ast.span(*a),
                 _ => self.ast.span(pc.callee),
             };
-            self.error(
-                "E0240",
-                at,
+            let msg = if receiver.is_some() {
+                format!("`{rn}` does not implement `{iname}`, so `{iname}.{member}` cannot take it")
+            } else {
                 format!(
-                    "`{rn}` does not implement `{iname}`, so `{iname}.{member}` cannot take it"
-                ),
-            );
+                    "`{rn}` does not implement `{iname}`, so `{iname}.{member}` cannot make one"
+                )
+            };
+            self.error("E0240", at, msg);
             return Ty::Unknown;
         }
         // An open member set: whether `a.m(…)` reaches the same function
-        // cannot be told (decision IP-4).
-        if !pkg(&r, self) {
+        // cannot be told (decision IP-4). A tuple and `()` have no members
+        // of their own, but maybe unmodelled prelude impls.
+        let prelude_name = PRELUDE_IFACE_METHODS
+            .iter()
+            .any(|(_, ms)| ms.contains(&member));
+        let closed = pkg(&r, self) || (matches!(r, Ty::Tuple(_) | Ty::Unit) && !prelude_name);
+        if !closed {
             return open(self);
         }
         let rn = self.head_name(&r);
@@ -860,17 +956,23 @@ impl Walk<'_, '_> {
                 item,
                 ..
             } if d == *iface => {
-                // The rewritten call would be E0170 (decision MD-4).
+                // The fix only where the rewritten call checks: an impl
+                // method cannot be deprecated (MD-1), so only the shape and
+                // a `mut self` receiver can stop it.
+                let mutable = receiver != &Some(Mode::Mut) || self.receiver_can_change(&pc.args);
                 let fix = match receiver {
-                    _ if item.is_some_and(|it| self.deprecated(&it)) => None,
+                    _ if !pc.shape_ok || item.is_none() => None,
+                    Some(_) if !mutable => None,
                     Some(_) => self.positional_first(&pc.args).and_then(|(a, _)| {
                         self.receiver_fix(call, pc.callee, a, member, &pc.args)
                             .map(|e| (format!("call `{member}` on its receiver"), e))
                     }),
-                    None => self.type_fix(pc.callee, &r, member),
+                    None => self.type_fix(pc.callee, &r, iface, member),
                 };
                 let msg = if receiver.is_some() {
-                    format!("`{member}` is a method of `{rn}`: call it on a value, `x.{member}(…)`")
+                    format!(
+                        "`{member}` is a method of `{rn}`: call it on its receiver, `x.{member}(…)`"
+                    )
                 } else {
                     format!("`{iname}.{member}` here is `{rn}.{member}`: write it through the type")
                 };
@@ -965,6 +1067,16 @@ impl Walk<'_, '_> {
         args: &[(u32, Ty)],
     ) -> Option<Vec<Edit>> {
         let expr = self.ast.nodes(a).next()?;
+        // A path call inside the receiver whose `Self` this call's other
+        // arguments decide would lose it: `Rank.zero().cmp(b)`.
+        let inside = self.ast.span(expr);
+        let waiting = self.deferred_paths.iter().any(|(c, _)| {
+            let s = self.ast.span(*c);
+            inside.start <= s.start && s.end <= inside.end
+        });
+        if waiting {
+            return None;
+        }
         let text = self.ast.src.get(self.ast.span(expr).range())?;
         // What `agl fmt` keeps: a postfix binds tighter than an operator,
         // and applies to a whole `if`, `match` or closure.
@@ -974,6 +1086,7 @@ impl Walk<'_, '_> {
             _ => text.to_string(),
         };
         let start = self.ast.span(a).start;
+        let expr_end = self.ast.span(expr).end;
         let end = match args.get(1) {
             Some((b, _)) => self.ast.span(*b).start,
             None => {
@@ -986,6 +1099,17 @@ impl Walk<'_, '_> {
                 close
             }
         };
+        // Only on one line, with nothing but `,` and spaces after the
+        // receiver: a comment there would be lost, and a receiver copied
+        // from a multi-line call would keep its old indentation.
+        let whole = self
+            .ast
+            .src
+            .get(self.ast.span(callee).start as usize..end as usize)?;
+        let gap = self.ast.src.get(expr_end as usize..end as usize)?;
+        if whole.contains('\n') || !gap.chars().all(|c| c == ',' || c == ' ') {
+            return None;
+        }
         Some(vec![
             Edit {
                 span: self.ast.span(callee),
@@ -1004,10 +1128,26 @@ impl Walk<'_, '_> {
     }
 
     /// The fix of `I.f(…)` → `R.f(…)`, when this file can name `R`.
-    fn type_fix(&self, callee: u32, r: &Ty, member: &str) -> Option<(String, Vec<Edit>)> {
-        let Ty::Named(Def::Pkg { module, name }, _) = r else {
+    fn type_fix(
+        &self,
+        callee: u32,
+        r: &Ty,
+        iface: &Def,
+        member: &str,
+    ) -> Option<(String, Vec<Edit>)> {
+        let Ty::Named(d @ Def::Pkg { module, name }, _) = r else {
             return None;
         };
+        // `R.f` names the type without its arguments: it must reach the
+        // same impl that way.
+        let head = Ty::Named(d.clone(), Vec::new());
+        let reaches = matches!(
+            self.env.member(&head, member, true),
+            Found::Iface { iface: Some(e), .. } if e == *iface
+        );
+        if !reaches {
+            return None;
+        }
         let shown = if *module == self.module {
             name.to_string()
         } else {

@@ -218,7 +218,7 @@
         "title": "call `len` on its receiver"
       }
     ],
-    "message": "`len` is a method of `Sized`: call it on a value, `x.len(…)`",
+    "message": "`len` is a method of `Sized`: call it on its receiver, `x.len(…)`",
     "related": [],
     "rule": "unknown-name",
     "severity": "error",
