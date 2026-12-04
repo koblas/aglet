@@ -1,0 +1,6 @@
+module app.stock
+
+pub type Level =
+  | Empty
+  | Low(count: Int)
+  | Full

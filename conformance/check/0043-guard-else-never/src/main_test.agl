@@ -1,0 +1,9 @@
+module app
+
+fn guard_fails_the_test(t: Test) {
+  let o: Option<Int> = Some(by_return(Some(1)))
+  guard let Some(n) = o else {
+    t.fail("no value")
+  }
+  t.equal(n, want: 1)
+}

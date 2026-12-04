@@ -1,0 +1,81 @@
+module app
+
+type Percent = Int in 0..=100
+
+fn percent(p: Percent) -> Int {
+  match p {
+    0..=50 => 0,
+  }
+}
+
+fn nested(o: Option<Bool>) -> Int {
+  match o {
+    Some(true) => 1,
+    None => 0,
+  }
+}
+
+fn tuple(p: (Bool, Bool)) -> Int {
+  match p {
+    (true, _) => 1,
+    (_, true) => 2,
+  }
+}
+
+fn interval(n: Int8) -> Int {
+  match n {
+    -128..=-1 => 0,
+    1..=127 => 1,
+  }
+}
+
+fn int(n: Int) -> Int {
+  match n {
+    0 => 0,
+    1..=9 => 1,
+  }
+}
+
+fn text(s: String) -> Int {
+  match s {
+    "a" => 1,
+    "b" => 2,
+  }
+}
+
+fn flag(n: Int) -> Int {
+  match n > 0 {
+    true => 1,
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let a = nested(None) +
+    tuple((true, true)) +
+    interval(1) +
+    int(0) +
+    text("a") +
+    flag(1) +
+    percent(1)
+  assert a + args.len() >= 0, "used"
+  return Ok(())
+}
+
+type Level = | Low | High
+
+// A sum under `Some` is spelled out even when no arm names its variants.
+fn level(o: Option<Level>) -> Int {
+  match o {
+    None => 0,
+  }
+}
+
+type Flags = { a: Bool, b: Bool, c: Bool, d: Bool, e: Bool, f: Bool }
+
+// A one-constructor type no arm splits is missing as `_`, not as every
+// combination of its fields.
+fn flags(o: Option<Flags>) -> Int {
+  match o {
+    None => 0,
+  }
+}

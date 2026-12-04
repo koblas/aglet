@@ -1,0 +1,494 @@
+[
+  {
+    "code": "E0108",
+    "docs": "agl explain E0108",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 11
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 10
+              }
+            }
+          }
+        ],
+        "title": "remove the arm"
+      }
+    ],
+    "message": "this arm is never reached: the arms above it match every value it matches",
+    "related": [],
+    "rule": "unreachable-arm",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0108",
+    "docs": "agl explain E0108",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 19
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 18
+              }
+            }
+          }
+        ],
+        "title": "remove the arm"
+      }
+    ],
+    "message": "this arm is never reached: the arms above it match every value it matches",
+    "related": [],
+    "rule": "unreachable-arm",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0108",
+    "docs": "agl explain E0108",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 27
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 26
+              }
+            }
+          }
+        ],
+        "title": "remove the arm"
+      }
+    ],
+    "message": "this arm is never reached: the arms above it match every value it matches",
+    "related": [],
+    "rule": "unreachable-arm",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "E0108",
+    "docs": "agl explain E0108",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 34
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 33
+              }
+            }
+          }
+        ],
+        "title": "remove the arm"
+      }
+    ],
+    "message": "this arm is never reached: the arms above it match every value it matches",
+    "related": [],
+    "rule": "unreachable-arm",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "E0108",
+    "docs": "agl explain E0108",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 42
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 41
+              }
+            }
+          }
+        ],
+        "title": "remove the arm"
+      }
+    ],
+    "message": "this arm is never reached: the arms above it match every value it matches",
+    "related": [],
+    "rule": "unreachable-arm",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "E0108",
+    "docs": "agl explain E0108",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 55
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 54
+              }
+            }
+          }
+        ],
+        "title": "remove the arm"
+      }
+    ],
+    "message": "this arm is never reached: the arms above it match every value it matches",
+    "related": [],
+    "rule": "unreachable-arm",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 54
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 54
+      }
+    }
+  },
+  {
+    "code": "E0108",
+    "docs": "agl explain E0108",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 73
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 72
+              }
+            }
+          }
+        ],
+        "title": "remove the arm"
+      }
+    ],
+    "message": "this arm is never reached: its pattern matches no value of the type matched",
+    "related": [],
+    "rule": "unreachable-arm",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 72
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 72
+      }
+    }
+  },
+  {
+    "code": "E0108",
+    "docs": "agl explain E0108",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 76
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 75
+              }
+            }
+          }
+        ],
+        "title": "remove the arm"
+      }
+    ],
+    "message": "this arm is never reached: its pattern matches no value of the type matched",
+    "related": [],
+    "rule": "unreachable-arm",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 75
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 75
+      }
+    }
+  },
+  {
+    "code": "E0108",
+    "docs": "agl explain E0108",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 80
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 79
+              }
+            }
+          }
+        ],
+        "title": "remove the arm"
+      }
+    ],
+    "message": "this arm is never reached: its pattern matches no value of the type matched",
+    "related": [],
+    "rule": "unreachable-arm",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 79
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 79
+      }
+    }
+  },
+  {
+    "code": "E0108",
+    "docs": "agl explain E0108",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 90
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 89
+              }
+            }
+          }
+        ],
+        "title": "remove the arm"
+      }
+    ],
+    "message": "this arm is never reached: the arms above it match every value it matches",
+    "related": [],
+    "rule": "unreachable-arm",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 89
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 89
+      }
+    }
+  },
+  {
+    "code": "E0108",
+    "docs": "agl explain E0108",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 101
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 100
+              }
+            }
+          }
+        ],
+        "title": "remove the arm"
+      }
+    ],
+    "message": "this arm is never reached: the arms above it match every value it matches",
+    "related": [],
+    "rule": "unreachable-arm",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 100
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 100
+      }
+    }
+  },
+  {
+    "code": "E0108",
+    "docs": "agl explain E0108",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 114
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 113
+              }
+            }
+          }
+        ],
+        "title": "remove the arm"
+      }
+    ],
+    "message": "this arm is never reached: its pattern matches no value of the type matched",
+    "related": [],
+    "rule": "unreachable-arm",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 113
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 113
+      }
+    }
+  }
+]

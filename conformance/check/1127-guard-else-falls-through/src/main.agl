@@ -1,0 +1,56 @@
+module app
+
+type Fault = | Fault
+
+fn empty(o: Option<Int>) -> Int {
+  guard let Some(n) = o else {}
+  return n
+}
+
+fn logs(io: Io, r: Result<Int, Fault>) -> Int {
+  guard let Ok(n) = r else _ {
+    io.log.warn("failed")
+  }
+  return n
+}
+
+fn one_branch(o: Option<Int>; strict: Bool) -> Int {
+  guard let Some(n) = o else {
+    if strict {
+      return 0
+    }
+  }
+  return n
+}
+
+fn while_true(o: Option<Int>) -> Int {
+  guard let Some(n) = o else {
+    while true {}
+  }
+  return n
+}
+
+fn unknown_name(o: Option<Int>) -> Int {
+  guard let Some(n) = o else {
+    nope(1)
+  }
+  return n
+}
+
+fn forgotten_return(r: Result<Int, Fault>) -> Result<Int, Fault> {
+  guard let Ok(n) = r else problem {
+    Err(problem)
+  }
+  return Ok(n)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let a = empty(None) +
+    logs(io, Ok(1)) +
+    one_branch(None, strict: true) +
+    while_true(None) +
+    unknown_name(None)
+  assert forgotten_return(Ok(1)) == Ok(1), "used"
+  assert a + args.len() >= 0, "used"
+  return Ok(())
+}

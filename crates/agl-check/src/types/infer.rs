@@ -27,6 +27,7 @@ use std::rc::Rc;
 
 mod member;
 pub(in crate::types) use member::{listed, self_only_receiver};
+mod exhaust;
 mod pattern;
 
 /// What a node's parent expects of it.
@@ -81,6 +82,9 @@ struct Frame {
     args: HashMap<u32, Ty>,
     /// A lambda's parameter types.
     params: Vec<Ty>,
+    /// A `match` one of whose patterns got a diagnostic: no E0107 or
+    /// E0108 for it.
+    pat_errs: bool,
 }
 
 /// The function a `?` or `return` acts on.
@@ -135,6 +139,8 @@ pub(crate) struct Walk<'e, 'a> {
     std_bindings: std::collections::HashSet<usize>,
     /// Spans of bare sub-pattern names that are not fields (PAT-1).
     pub(crate) stray_names: Vec<Span>,
+    /// Spans of the patterns of arms reported unreachable (E0108).
+    pub(crate) dead_patterns: Vec<Span>,
     /// See [`Typed::of_drops`].
     of_drops: HashSet<u32>,
     /// The `CallExpr`s of `Resolved::of_fixes`.
@@ -210,6 +216,7 @@ pub(crate) fn check_file(
         std_unknown: std::collections::HashSet::new(),
         std_bindings: std::collections::HashSet::new(),
         stray_names: Vec::new(),
+        dead_patterns: Vec::new(),
         of_drops: HashSet::new(),
         of_calls: res.of_fixes.iter().map(|&(_, c)| c).collect(),
         statements: HashSet::new(),
@@ -232,6 +239,7 @@ pub(crate) fn check_file(
     Typed {
         values: w.values,
         stray: w.stray_names,
+        dead: w.dead_patterns,
         of_drops: w.of_drops,
         statements: w.statements,
         self_eq: w.self_eq,
@@ -245,6 +253,9 @@ pub(crate) struct Typed {
     pub(crate) values: HashMap<u32, Ty>,
     /// PAT-1: names whose E0161 an E0200 replaces.
     pub(crate) stray: Vec<Span>,
+    /// Patterns of unreachable arms: E0108's removal fix also clears the
+    /// E0161 of each binding in them.
+    pub(crate) dead: Vec<Span>,
     /// `CallExpr`s of `Pct(3)` whose expected type takes no `Option`, so
     /// the `.of` fix would only trade E0199 for E0200 (design 013).
     pub(crate) of_drops: HashSet<u32>,
@@ -518,7 +529,13 @@ impl Walk<'_, '_> {
                         .and_then(|m| m.kids.first())
                         .map(|(_, t)| t.clone())
                         .unwrap_or(Ty::Unknown);
+                    let before = self.out.len();
                     self.bind_pattern(n, scrut);
+                    if self.out.len() > before
+                        && let Some(m) = self.frames.iter_mut().rev().nth(1)
+                    {
+                        m.pat_errs = true;
+                    }
                 }
                 _ => {
                     if let Some(f) = self.frames.last_mut() {
@@ -616,6 +633,7 @@ impl Walk<'_, '_> {
             SyntaxKind::WhileLetStmt => match kind {
                 SyntaxKind::Block => {
                     if let (Some(p), Some(v)) = (p_pattern, p_kid0) {
+                        let v = if self.loop_pattern(p) { Ty::Unknown } else { v };
                         self.bind_pattern(p, v);
                     }
                     Expect::Discard
@@ -1015,20 +1033,32 @@ impl Walk<'_, '_> {
                 }
             },
             SyntaxKind::IfExpr => self.if_type(&f, &expect),
-            SyntaxKind::MatchExpr => match &expect {
-                Expect::Discard => Ty::Unit,
-                // Every arm leaves: `Never`, as for an `if`.
-                Expect::Ty(_) if f.first.is_none() && f.kids.len() > 1 => Ty::Never,
-                Expect::Ty(e) => e.clone(),
-                Expect::None => {
-                    let arms: Vec<Ty> = f.kids.iter().skip(1).map(|(_, t)| t.clone()).collect();
-                    match &f.first {
-                        Some(t) => t.clone(),
-                        None if arms.is_empty() => Ty::Unknown,
-                        None => Ty::Never,
+            SyntaxKind::MatchExpr => {
+                let scrut = kid(0);
+                self.check_match(n, &scrut, f.pat_errs);
+                let leaves = f.kids.len() > 1
+                    && f.kids
+                        .iter()
+                        .skip(1)
+                        .all(|(_, t)| matches!(self.tab.shallow(t), Ty::Never));
+                match &expect {
+                    // Every arm leaves: `Never` in a statement too, so a block
+                    // that ends in it cannot fall through (E0112).
+                    Expect::Discard if leaves => Ty::Never,
+                    Expect::Discard => Ty::Unit,
+                    // Every arm leaves: `Never`, as for an `if`.
+                    Expect::Ty(_) if f.first.is_none() && f.kids.len() > 1 => Ty::Never,
+                    Expect::Ty(e) => e.clone(),
+                    Expect::None => {
+                        let arms: Vec<Ty> = f.kids.iter().skip(1).map(|(_, t)| t.clone()).collect();
+                        match &f.first {
+                            Some(t) => t.clone(),
+                            None if arms.is_empty() => Ty::Unknown,
+                            None => Ty::Never,
+                        }
                     }
                 }
-            },
+            }
             SyntaxKind::Block => self.block_type(&f, &expect),
             SyntaxKind::ExprStmt => self.expr_stmt(&f, &expect),
             SyntaxKind::CallExpr => self.call_type(&f),
@@ -1043,6 +1073,10 @@ impl Walk<'_, '_> {
             }
             SyntaxKind::LetStmt | SyntaxKind::VarStmt => {
                 self.binding(&f);
+                Ty::Unit
+            }
+            SyntaxKind::GuardStmt => {
+                self.guard_else(&f);
                 Ty::Unit
             }
             SyntaxKind::ReturnStmt => {
@@ -1115,7 +1149,15 @@ impl Walk<'_, '_> {
     }
 
     fn if_type(&mut self, f: &Frame, expect: &Expect) -> Ty {
+        let leaves = f.has_else
+            && f.kids
+                .iter()
+                .skip(1)
+                .all(|(_, t)| matches!(self.tab.shallow(t), Ty::Never));
         match expect {
+            // Every branch leaves: `Never` in a statement too, so a block
+            // that ends in it cannot fall through (E0112).
+            Expect::Discard if leaves => Ty::Never,
             Expect::Discard => Ty::Unit,
             _ if !f.has_else => Ty::Unit,
             // Every branch leaves: the `if` is `Never`, so a function body
@@ -1139,6 +1181,43 @@ impl Walk<'_, '_> {
                 }
             }
         }
+    }
+
+    /// E0112: a guard's `else` block whose type is not `Never` can fall
+    /// through (spec section 7). Reported at `else`.
+    fn guard_else(&mut self, f: &Frame) {
+        let Some((block, t)) = f.kids.last() else {
+            return;
+        };
+        if self.ast.kind(*block) != Some(SyntaxKind::Block) {
+            return;
+        }
+        match self.tab.shallow(&self.tab.resolve(t)) {
+            Ty::Never => return,
+            // An unknown tail is judged only when a std value made it so
+            // (decision FL-2): otherwise it may be an error's recovery.
+            Ty::Unknown | Ty::Var(_) => {
+                let tail = self.ast.nodes(*block).last();
+                if self.out.len() > f.errs_at || !tail.is_some_and(|n| self.std_value_in(n)) {
+                    return;
+                }
+            }
+            _ => {}
+        }
+        let Some(at) = self
+            .ast
+            .node_of(f.node, SyntaxKind::GuardElse)
+            .and_then(|e| self.ast.tokens(e).next())
+        else {
+            return;
+        };
+        self.error(
+            "E0112",
+            self.ast.token_span(at),
+            "this `else` block can fall through: it must leave with `return`, `break` or \
+             `continue`, or trap with `todo` or `assert false`"
+                .to_string(),
+        );
     }
 
     fn block_type(&mut self, f: &Frame, expect: &Expect) -> Ty {

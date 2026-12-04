@@ -370,7 +370,7 @@ impl Walk<'_, '_> {
     }
 
     /// The one positional sub-pattern of `Some(p)` or `Ok(p)`.
-    fn only_sub(&self, p: u32) -> Option<u32> {
+    pub(super) fn only_sub(&self, p: u32) -> Option<u32> {
         let list = self.ast.node_of(p, SyntaxKind::SubPatList)?;
         let mut subs = self.ast.nodes(list);
         let s = subs.next()?;
@@ -573,6 +573,45 @@ impl Walk<'_, '_> {
                 replace: format!(" else {{\n{pad}  todo\n{pad}}}"),
             },
         ]
+    }
+
+    /// E0110 when a `while let` pattern is not `Some(p)` with an `p` that
+    /// cannot fail (spec section 7, IMP-22). Returns whether the pattern
+    /// is to be bound against an unknown value: when its head is not
+    /// `Some`, matching it against the value would only repeat the mistake
+    /// as an E0200.
+    pub(super) fn loop_pattern(&mut self, pat: u32) -> bool {
+        let is_some = self.ast.kind(pat) == Some(SyntaxKind::CtorPat)
+            && self.pattern_ctor(pat).is_some_and(|(n, c)| {
+                n == "Some" && matches!(c.owner, Ty::Named(Def::Prelude("Option"), _))
+            });
+        if !is_some {
+            if self.ast.kind(pat) == Some(SyntaxKind::CtorPat) && self.pattern_ctor(pat).is_none() {
+                return false;
+            }
+            let what = self.source(pat);
+            self.error(
+                "E0110",
+                self.ast.span(pat),
+                format!(
+                    "`while let` takes only `Some(p)`, not `{what}`: it loops while an `Option` is `Some`; use `while` with a `match` in the body"
+                ),
+            );
+            return true;
+        }
+        if let Some(inner) = self.only_sub(pat)
+            && let Refut::Yes(at) = self.refutable(inner)
+        {
+            let what = self.source(at);
+            self.error(
+                "E0110",
+                self.ast.span(inner),
+                format!(
+                    "the pattern inside `Some(…)` of a `while let` must match every value, but `{what}` can fail; bind a name and use `match` in the body"
+                ),
+            );
+        }
+        false
     }
 
     /// E0111 when the pattern inside a guard's `Some(…)` or `Ok(…)` can fail.

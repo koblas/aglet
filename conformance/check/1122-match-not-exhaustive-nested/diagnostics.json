@@ -1,0 +1,386 @@
+[
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "    _ => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 8
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 8
+              }
+            }
+          }
+        ],
+        "title": "add arm _ => todo"
+      }
+    ],
+    "message": "match does not cover `51..=100`",
+    "related": [],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "    Some(false) => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 15
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 15
+              }
+            }
+          }
+        ],
+        "title": "add arm Some(false) => todo"
+      }
+    ],
+    "message": "match does not cover `Some(false)`",
+    "related": [],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "    (false, false) => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 22
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 22
+              }
+            }
+          }
+        ],
+        "title": "add arm (false, false) => todo"
+      }
+    ],
+    "message": "match does not cover `(false, false)`",
+    "related": [],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "    _ => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 29
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 29
+              }
+            }
+          }
+        ],
+        "title": "add arm _ => todo"
+      }
+    ],
+    "message": "match does not cover `0`",
+    "related": [],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "    _ => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 36
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 36
+              }
+            }
+          }
+        ],
+        "title": "add arm _ => todo"
+      }
+    ],
+    "message": "match does not cover `-9223372036854775808..=-1` or `10..=9223372036854775807`",
+    "related": [],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "    _ => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 43
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 43
+              }
+            }
+          }
+        ],
+        "title": "add arm _ => todo"
+      }
+    ],
+    "message": "match does not cover `_`",
+    "related": [],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "    false => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 49
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 49
+              }
+            }
+          }
+        ],
+        "title": "add arm false => todo"
+      }
+    ],
+    "message": "match does not cover `false`",
+    "related": [],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 49
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "    Some(Low) => todo,\n    Some(High) => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 70
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 70
+              }
+            }
+          }
+        ],
+        "title": "add arms Some(Low) => todo, Some(High) => todo"
+      }
+    ],
+    "message": "match does not cover `Some(Low)` or `Some(High)`",
+    "related": [
+      {
+        "message": "variant declared here",
+        "span": {
+          "end": {
+            "col": 19,
+            "line": 64
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 64
+          }
+        }
+      }
+    ],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 70
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 68
+      }
+    }
+  },
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "    Some(_) => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 80
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 80
+              }
+            }
+          }
+        ],
+        "title": "add arm Some(_) => todo"
+      }
+    ],
+    "message": "match does not cover `Some(_)`",
+    "related": [],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 80
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 78
+      }
+    }
+  }
+]

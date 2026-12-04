@@ -1,0 +1,83 @@
+module app
+
+type Fault = | Fault
+
+fn by_return(o: Option<Int>) -> Int {
+  guard let Some(n) = o else {
+    return 0
+  }
+  return n
+}
+
+fn by_todo(o: Option<Int>) -> Int {
+  guard let Some(n) = o else {
+    todo
+  }
+  return n
+}
+
+fn by_assert(o: Option<Int>) -> Int {
+  guard let Some(n) = o else {
+    assert false, "checked by the caller"
+  }
+  return n
+}
+
+fn by_loop(xs: List<Option<Int>>) -> Int {
+  var total = 0
+  for x in xs {
+    guard let Some(n) = x else {
+      continue
+    }
+    guard let Some(m) = x else {
+      break
+    }
+    total = total + n + m
+  }
+  return total
+}
+
+fn by_if(o: Option<Int>; strict: Bool) -> Int {
+  guard let Some(n) = o else {
+    if strict {
+      return 1
+    } else {
+      return 2
+    }
+  }
+  return n
+}
+
+fn by_match(r: Result<Int, Fault>, fallback: Option<Int>) -> Result<Int, Fault> {
+  guard let Ok(n) = r else problem {
+    match fallback {
+      Some(f) => {
+        return Ok(f)
+      },
+      None => {
+        return Err(problem)
+      },
+    }
+  }
+  return Ok(n)
+}
+
+fn stop() -> Never { todo }
+
+fn by_never_call(o: Option<Int>) -> Int {
+  guard let Some(n) = o else {
+    stop()
+  }
+  return n
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let a = by_return(Some(1)) + by_todo(Some(1)) + by_assert(Some(1)) + by_loop([Some(1)])
+  let b = by_if(None, strict: true) + by_never_call(Some(1))
+  let c = match by_match(Ok(1), None) {
+    Ok(c) => c,
+    Err(_) => 0,
+  }
+  assert a + b + c > 0 && args.len() >= 0, "used"
+  return Ok(())
+}

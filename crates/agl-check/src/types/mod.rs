@@ -80,8 +80,14 @@ pub(crate) fn check_file(
     // scope walk's E0161 on it (fix `t: _`) would leave that standing.
     // Removed last, since `wholes`, `of_fixes` and `plain_fixes` hold
     // indices into `out`.
-    if !typed.stray.is_empty() {
-        out.retain(|d| !(d.code == "E0161" && typed.stray.contains(&d.span)));
+    if !typed.stray.is_empty() || !typed.dead.is_empty() {
+        let dead = |s: &agl_syntax::Span| {
+            typed
+                .dead
+                .iter()
+                .any(|p| p.start <= s.start && s.end <= p.end)
+        };
+        out.retain(|d| !(d.code == "E0161" && (typed.stray.contains(&d.span) || dead(&d.span))));
     }
     typed.self_eq
 }

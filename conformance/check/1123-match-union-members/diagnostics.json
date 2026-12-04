@@ -1,0 +1,84 @@
+[
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "    Err(_) => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 13
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 13
+              }
+            }
+          }
+        ],
+        "title": "add arm Err(_) => todo"
+      }
+    ],
+    "message": "match does not cover `Err(e is Gone)` or `Err(e is Note)`",
+    "related": [],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "    Err(_) => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 20
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 20
+              }
+            }
+          }
+        ],
+        "title": "add arm Err(_) => todo"
+      }
+    ],
+    "message": "match does not cover `Err(e is Code)`",
+    "related": [],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 17
+      }
+    }
+  }
+]

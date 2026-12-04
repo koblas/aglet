@@ -1,0 +1,17 @@
+module app
+
+type Shade = | Red | Green | Blue
+
+// An empty match lists the type's variants; with no arm there is no place
+// to insert one, so no fix is offered.
+fn name(s: Shade) -> Int {
+  match s {}
+}
+
+// More uncovered cases than one arm each should add: the message names
+// three and "others", and no fix is offered.
+fn flags(t: (Bool, Bool, Bool, Bool, Bool, Bool)) -> Int {
+  match t {
+    (true, true, true, true, true, true) => 1,
+  }
+}

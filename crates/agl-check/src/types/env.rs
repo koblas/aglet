@@ -705,6 +705,11 @@ impl<'a> Env<'a> {
         if let Some(p) = Prim::from_name(name) {
             return Ty::Prim(p);
         }
+        // A written `Never`, as a function's result, is the type of a
+        // `return` or `todo` (spec section 7).
+        if name == "Never" {
+            return Ty::Never;
+        }
         match std_lib::PRELUDE_TYPES.iter().find(|x| **x == name) {
             Some(x) => Ty::prelude(x, args),
             None => Ty::Unknown,
