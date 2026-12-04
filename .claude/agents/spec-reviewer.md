@@ -36,6 +36,10 @@ sections 2 (invariants) and 8 (pitfalls). Read `docs/decisions.md`. Use Bash onl
 - Look in the blessed expected files for behaviour that is wrong but was recorded as expected.
 - Build adversarial inputs from the spec's own edge cases: empty input, end of file mid-construct, nesting, Unicode, maximal values. Report each one that produces a wrong result, a panic or a cascade.
 
+**Running inputs.** Write every adversarial input to `$TMPDIR` first, then run them all in
+one Bash call (`for f in $TMPDIR/review-*/*.agl; do echo "== $f"; target/debug/agl check "$f"; done`),
+not one call per input. Each call re-sends your whole context.
+
 ## Report
 
 Return at most 15 findings, ranked by severity:

@@ -26,7 +26,7 @@ step() {
 	run "$@" >"$log" 2>&1
 	rc=$?
 	if [ "$rc" -ne 0 ]; then
-		grep -E '^(error|warning|test .* FAILED|---- |thread .* panicked|Diff in)' "$log" | head -40
+		grep -E '^(error|warning|test .* FAILED|---- |thread .* panicked|Diff in| +FAIL )' "$log" | head -40
 	fi
 	echo "$name rc=$rc (log: $log)"
 	return "$rc"
@@ -37,10 +37,12 @@ step rustc rustc --version || failed=1
 echo "rustc: $(grep '^rustc ' "$dir/rustc.log" | tail -1); pinned: $(grep -o 'version = "[0-9.]*"' devenv.nix | head -1)"
 step fmt cargo fmt --all --check || failed=1
 step clippy cargo clippy --workspace --all-targets -- -D warnings || failed=1
-step test cargo test --workspace --no-fail-fast || failed=1
+# nextest runs each test in its own process, in parallel. It does not run
+# doctests; the workspace has none.
+step test cargo nextest run --workspace --no-fail-fast || failed=1
 
 if [ -f "$dir/test.log" ]; then
-	grep -E '^test result:' "$dir/test.log" | awk '{p+=$4; f+=$6} END {print "tests: " p " passed, " f " failed"}'
+	grep -E '^ +Summary ' "$dir/test.log" | tail -1 | sed 's/^ *Summary \[[^]]*\] */tests: /'
 fi
 accept=$(find conformance -mindepth 2 -maxdepth 2 -type d -name '0*' | wc -l | tr -d ' ')
 reject=$(find conformance -mindepth 2 -maxdepth 2 -type d -name '1*' | wc -l | tr -d ' ')

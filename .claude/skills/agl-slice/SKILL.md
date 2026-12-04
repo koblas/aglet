@@ -1,6 +1,6 @@
 ---
 name: agl-slice
-description: The aglet workflow. Covers how a piece of the AGL bootstrap compiler goes from spec to merged code, through the Direct lane and the Slice lane (orient, design note, design review, conformance cases first, implement, verify, code review, one fix pass, record, commit). Invoke before starting any change to the compiler, the conformance suite or the toolchain, and whenever you are unsure how much process a change needs.
+description: The aglet workflow. Covers how a piece of the AGL bootstrap compiler goes from spec to merged code, through the Direct lane and the Slice lane (orient, design note, design review, conformance cases first, implement, verify, code review, one fix pass, record and commit, open the PR). Invoke before starting any change to the compiler, the conformance suite or the toolchain, and whenever you are unsure how much process a change needs.
 ---
 
 aglet is a **spike**: a Rust bootstrap of AGL that has to reach gate G1 (DOC-SPEC 15, and
@@ -14,12 +14,19 @@ Choose the lane yourself, say it in one line, and start.
 
 | Lane | When | Steps |
 | --- | --- | --- |
-| **Direct** | Tooling, devenv, CI, docs, renames, refactors with no behaviour change, a bug with a known fix | Do it → `verify.sh` → `rust-reviewer` if Rust changed → commit. A bug fix starts with a failing test (`pipeline:tdd` describes the cycle). Put its red output in the commit body: a regression test that was never seen failing may not test the bug |
-| **Slice** | Anything that adds or changes language behaviour: a spec rule, a diagnostic, a CLI command | The nine steps below |
+| **Direct** | Tooling, devenv, CI, docs, renames, refactors with no behaviour change, a bug with a known fix | Do it → `verify.sh` → `rust-reviewer` if Rust changed → commit → PR (step 10). A bug fix starts with a failing test (`pipeline:tdd` describes the cycle). Put its red output in the commit body: a regression test that was never seen failing may not test the bug |
+| **Slice** | Anything that adds or changes language behaviour: a spec rule, a diagnostic, a CLI command | The ten steps below |
 
 There are no user pauses in either lane, with two exceptions:
 - **Editing the spec doc.** Ask first.
 - **Breaking an invariant.** If a change would break any of INV-1 to INV-12, stop and ask. A change like that is a redesign, not a fix (handoff notes, section 2).
+
+## One session per slice
+
+A session does one slice and ends when its PR is open and green. Context grows with every
+call, and a session that carries one slice's history into the next pays for it on every
+later call. Rulings that come back after the PR opens are applied in the same session only
+when they touch that PR; the next slice starts in a fresh session from the `handoff` prompt.
 
 ## The Slice lane
 
@@ -32,11 +39,12 @@ A slice is one step, or a part of one step, of the DOC-SPEC 15 build order (1 le
 5. **Implement.** Follow `rust-compiler`. Use the narrow loop while working (`cargo test -p <crate> <filter>`). Do not run the full gate after every edit.
 6. **Bless and read.** Run `UPDATE_EXPECT=1 cargo test --test conformance`, then read every new or changed expected file as a reviewer would. A blessed cascade, a wrong span or an unfixable fix is a bug, not a baseline.
 7. **Verify.** Run `.claude/scripts/verify.sh` once and report its `rc=` lines. Every line must be `rc=0`.
-8. **Code review.** Spawn `spec-reviewer` (`mode: diff`) and `rust-reviewer` in parallel on the diff since the slice started. Do one fix pass over their BLOCKER and MAJOR findings, then re-run `verify.sh`. For each MINOR, either fix it or defer it to a `deferred` issue (see *Tracking work in issues*) and list it in the commit body. A second review round runs only if the fix pass changed the design.
+8. **Code review.** Spawn `spec-reviewer` (`mode: diff`) and `rust-reviewer` in parallel on the diff since the slice started. Do one fix pass over their BLOCKER and MAJOR findings, then re-run `verify.sh`. For each MINOR, either fix it or defer it to a `deferred` issue (see *Tracking work in issues*) and list it in the commit body. At most two rounds: a second runs only if the fix pass changed the design or a ruling changed the code, covers only the fix commits, and reports only BLOCKER and MAJOR. Anything still open after round two is a `deferred` issue, or goes to the user if it is a BLOCKER.
 9. **Record and commit.**
    - Record each choice the spec left open in `docs/decisions.md`, with the case that pins it. These are candidates for DOC-SPEC 16; do not write them into the spec doc.
    - Update the status table in `README.md`.
    - Commit with a Conventional Commit message, for example `feat(lexer): ...` or `fix(parser): ...`.
+10. **Open the PR.** One PR per slice, based on `main`. Never stack PRs: a squash-merge into a stack branch never reaches `main`. A slice too big for one PR splits into sequential PRs, each opened after the one before it has merged. Squash to one commit whose subject matches the PR title (`.claude/rules/git.md`), put `Fixes #n` lines in the body, then read `gh pr checks <n>` once and report every check. A check that fails or never starts (`startup_failure`) is reported, not ignored. Never merge.
 
 ## Tracking work in issues
 
@@ -87,7 +95,7 @@ A finding raised in both lanes means the lanes in the brief were unclear.
 
 **Run.**
 - Spawn both reviewers in one message so they run in parallel.
-- For a second round on the same slice, `SendMessage` the reviewer from round one with the delta and the new head. Do not spawn a fresh one.
+- For a second round on the same slice, `SendMessage` the reviewer from round one with the delta and the new head. Do not spawn a fresh one. There is no third round (step 8).
 - While they run, fix only what neither reviewer covers.
 
 **Record.** Append the verdicts to the design note's `## Review` section (create it if missing), one line per reviewer:
@@ -117,6 +125,6 @@ Keep Opus for design and for spec interpretation.
 - Every rule and every code in the slice has an accepting and a rejecting case.
 - No reviewer BLOCKER or MAJOR is open.
 - Each choice the spec left open is recorded.
-- The work is committed.
+- The work is committed, and its PR against `main` is open with its checks reported.
 
 "Tests pass" alone is not done. To end a session at a phase boundary, use `handoff`.

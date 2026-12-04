@@ -6,15 +6,16 @@ description: Rust conventions for the aglet bootstrap compiler. Covers the crate
 ## Layout
 
 ```
-crates/agl-syntax   source text → tokens → (next) lossless syntax tree, formatter
+crates/agl-syntax   source text → tokens → lossless syntax tree, formatter
+crates/agl-check    names, types, generics, imports and the flow checks
 crates/agl          the `agl` binary: argument parsing, file I/O, output, exit codes
 conformance/        the conformance suite (DOC-SPEC 15), one directory per case
 docs/decisions.md   choices the spec left open
 docs/design/        design notes, one per slice that needs one
 ```
 
-Add a crate when a phase earns one, following the DOC-SPEC 15 pipeline: `agl-syntax`, then
-`agl-check` (names, types and the flow checks), `agl-ir`, `agl-interp`, and later `agl-rust`.
+Add a crate when a phase earns one, following the DOC-SPEC 15 pipeline: `agl-ir`, `agl-interp`,
+and later `agl-rust`.
 The dependency rule is that the arrows point toward syntax:
 - `agl` may depend on every crate.
 - `agl-syntax` depends on no compiler crate.
@@ -56,7 +57,7 @@ The dependency rule is that the arrows point toward syntax:
 - **Case names.** `0NNN` cases are accepting and `1NNN` cases are rejecting (decision C-4). A case name describes the rule, not the bug that motivated it.
 - **Blessing.** `UPDATE_EXPECT=1 cargo test --test conformance` rewrites the expected files. Then read every changed file: blessing records whatever the code does, bugs included. Check that diagnostics are not cascades, that spans sit on the offending text, and that a fix applied by hand really clears its diagnostic.
 - **Test-first** for bug fixes: write the case that reproduces the bug, watch it fail, then fix it.
-- **Narrow loop while working**, for example `cargo test -p agl-syntax lexer::`. Run the full `.claude/scripts/verify.sh` once, at the end.
+- **Narrow loop while working**, for example `cargo nextest run -p agl-syntax lexer::` (or `cargo test`). Run the full `.claude/scripts/verify.sh` once, at the end.
 - **The edit loop is clippy, not `check`:** `cargo clippy -p <every crate you touched> --all-targets --keep-going -- -D warnings`. `check` hides lints until the gate runs, and without `--keep-going` a signature change reports one crate per round. (From heph.)
 - **Wrap anything that can hang in `timeout`**, for example `timeout 120 cargo test -p agl-syntax <name>`. A lexer or parser loop that makes no progress looks like a slow test until a timeout gives it an exit code.
 - **Before changing a signature,** run `rg -n '\.name\('` to find every caller, tests included. The caller list is the size of the change.

@@ -39,6 +39,10 @@ Your brief gives the commit the slice started from. Read
 - A bug fix comes with a test that failed before the fix.
 - No test depends on wall-clock time, the network, or the order of a `HashMap`.
 
+**Running inputs.** Write every adversarial input to `$TMPDIR` first, then run them all in
+one Bash call (`for f in $TMPDIR/review-*/*.agl; do echo "== $f"; target/debug/agl check "$f"; done`),
+not one call per input. Each call re-sends your whole context.
+
 ## Report
 
 Return at most 15 findings, ranked by severity:
