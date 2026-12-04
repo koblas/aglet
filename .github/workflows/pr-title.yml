@@ -4,11 +4,12 @@ name: pr-title
 # title must be a Conventional Commit. The rules are in .claude/rules/git.md;
 # keep the type list in step with release-please-config.json.
 #
-# pull_request_target lets the check run on PRs from forks. It is safe here
-# because no job checks out or runs the PR's code.
+# It runs on pull_request, not pull_request_target: GitHub blocks
+# pull_request_target on public repositories by default, and every PR here
+# comes from a branch in this repository.
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, synchronize, reopened]
 
 permissions:
