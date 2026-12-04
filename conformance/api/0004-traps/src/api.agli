@@ -1,0 +1,62 @@
+module app
+
+pub type Ops = { run: fn(Int) -> Int }
+
+pub type Rank = { n: Int }
+
+impl Ord for Rank {
+  fn cmp(self, other: Rank) -> Ordering
+    traps Assertion
+}
+
+pub fn apply(f: fn(Int) -> Int; x: Int) -> Int
+  traps Assertion, Contract, Todo
+
+pub fn caller(n: Int) -> Int
+  traps Assertion
+
+pub fn checked(n: Int) -> Int
+  traps Assertion
+
+pub fn clean(n: Int) -> Int
+
+pub fn even(n: Int) -> Bool
+  traps Todo
+
+pub fn exec(o: Ops) -> Int
+  traps Assertion, Contract, Todo
+
+pub fn first_of(fs: List<fn(Int) -> Int>) -> Int
+  traps Assertion, Contract, Todo
+
+pub fn make() -> Ops
+  traps Todo
+
+pub fn make_assoc() -> Ops
+  traps Contract
+
+pub fn needs(n: Int) -> Int
+  requires n > 0
+  traps Contract
+
+pub fn odd(n: Int) -> Bool
+  traps Todo
+
+pub fn promises(n: Int) -> Int
+  ensures result == n
+  traps Contract
+
+pub fn through_bound<T: Ord>(a: T; than: T) -> Bool
+  traps Assertion
+
+pub fn through_lambda(xs: List<Int>) -> List<Int>
+  traps Assertion
+
+pub fn through_operator(a: Rank; than: Rank) -> Bool
+  traps Assertion
+
+pub fn through_value(xs: List<Int>) -> List<Int>
+  traps Assertion
+
+pub fn unfinished() -> Int
+  traps Todo

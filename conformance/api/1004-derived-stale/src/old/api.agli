@@ -1,0 +1,5 @@
+module app.old
+
+pub fn cost(n: Int) -> Int
+
+pub fn price(n: Int) -> Int

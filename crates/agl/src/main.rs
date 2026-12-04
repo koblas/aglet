@@ -53,8 +53,18 @@ enum Command {
         #[arg(long)]
         release: bool,
     },
-    /// Write or verify api.agli files.
-    Api,
+    /// Write the api.agli files, verify them, or label the change since a
+    /// revision as patch, minor or major.
+    Api {
+        /// The package directory.
+        path: Option<PathBuf>,
+        /// Fail when a committed api.agli file is stale.
+        #[arg(long, conflicts_with = "diff")]
+        check: bool,
+        /// Label the change since a git revision.
+        #[arg(long, value_name = "REV")]
+        diff: Option<String>,
+    },
     /// Print a compact language reference.
     Guide,
 }
@@ -71,11 +81,16 @@ fn main() -> ExitCode {
         Command::Parse { file } => parse_cmd(&file, cli.json),
         Command::Explain { code } => explain(&code, cli.json),
         Command::Fmt { paths } => fmt_cmd(&paths, cli.json),
+        Command::Api { path, check, diff } => api_cmd(
+            path.as_deref().unwrap_or(Path::new(".")),
+            check,
+            diff.as_deref(),
+            cli.json,
+        ),
         Command::Fix { .. }
         | Command::Test { .. }
         | Command::Run { .. }
         | Command::Build { .. }
-        | Command::Api
         | Command::Guide => {
             eprintln!("agl: this command is not implemented yet in the bootstrap compiler");
             USAGE
@@ -139,7 +154,21 @@ fn print_diags(file: &SourceFile, diags: &[Diagnostic], json: bool, to_stderr: b
 /// Every `.agl` file under `root`, sorted. Symlinked directories are not
 /// followed, so a link cycle cannot repeat files.
 fn agl_files(root: &Path) -> Vec<PathBuf> {
-    fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+    files_where(root, &|name| name.ends_with(".agl"))
+}
+
+/// Every file called `file` under `root`, sorted.
+fn files_named(root: &Path, file: &str) -> Vec<PathBuf> {
+    if root.is_file() {
+        return Vec::new();
+    }
+    files_where(root, &|name| name == file)
+}
+
+/// Every file under `root` whose name passes `keep`, sorted, skipping
+/// hidden directories and `target`. `root` itself when it is a file.
+fn files_where(root: &Path, keep: &dyn Fn(&str) -> bool) -> Vec<PathBuf> {
+    fn walk(dir: &Path, keep: &dyn Fn(&str) -> bool, out: &mut Vec<PathBuf>) {
         let Ok(entries) = std::fs::read_dir(dir) else {
             return;
         };
@@ -149,9 +178,9 @@ fn agl_files(root: &Path) -> Vec<PathBuf> {
             let name = name.to_string_lossy();
             if kind.is_dir() {
                 if !name.starts_with('.') && name != "target" {
-                    walk(&e.path(), out);
+                    walk(&e.path(), keep, out);
                 }
-            } else if name.ends_with(".agl") {
+            } else if keep(&name) {
                 out.push(e.path());
             }
         }
@@ -160,7 +189,7 @@ fn agl_files(root: &Path) -> Vec<PathBuf> {
     if root.is_file() {
         out.push(root.to_path_buf());
     } else {
-        walk(root, &mut out);
+        walk(root, keep, &mut out);
     }
     out.sort();
     out
@@ -206,42 +235,58 @@ fn check(root: &Path, json: bool) -> u8 {
 /// `agl check` on a package: `agl.toml` and every `.agl` file under `src/`
 /// and `spec/`.
 fn check_package(root: &Path, manifest: &Path, json: bool) -> u8 {
-    let manifest = match std::fs::read(manifest) {
-        Ok(b) => b,
-        Err(e) => {
-            eprintln!("agl: {}: {e}", manifest.display());
-            return USAGE;
-        }
+    let src = match read_package(root, manifest) {
+        Ok(src) => src,
+        Err(status) => return status,
     };
+    let report = agl_check::check_package(src);
+    print_report(&report, json)
+}
+
+/// Reads a package: `agl.toml` and every source file under `src/` and
+/// `spec/`. `Err` is a reported failure's exit status.
+fn read_package(root: &Path, manifest: &Path) -> Result<agl_check::PackageSource, u8> {
+    let manifest = std::fs::read(manifest).map_err(|e| {
+        eprintln!("agl: {}: {e}", manifest.display());
+        USAGE
+    })?;
     let mut files = Vec::new();
     let paths = agl_files(&root.join("src"))
         .into_iter()
         .chain(agl_files(&root.join("spec")));
     for path in paths {
-        let Ok(rel) = path.strip_prefix(root) else {
+        let Some(rel) = relative(root, &path) else {
             continue;
         };
-        let rel = rel
-            .components()
-            .map(|c| c.as_os_str().to_string_lossy().into_owned())
-            .collect::<Vec<_>>()
-            .join("/");
         if !agl_check::is_source_path(&rel) {
             continue;
         }
-        match std::fs::read(&path) {
-            Ok(bytes) => files.push((rel, bytes)),
-            Err(e) => {
-                eprintln!("agl: {}: {e}", path.display());
-                return USAGE;
-            }
-        }
+        let bytes = std::fs::read(&path).map_err(|e| {
+            eprintln!("agl: {}: {e}", path.display());
+            USAGE
+        })?;
+        files.push((rel, bytes));
     }
     if files.is_empty() {
         eprintln!("agl: no .agl files under {}/src or spec", root.display());
-        return USAGE;
+        return Err(USAGE);
     }
-    let report = agl_check::check_package(agl_check::PackageSource { manifest, files });
+    Ok(agl_check::PackageSource { manifest, files })
+}
+
+/// `path` relative to `root`, written with `/`.
+fn relative(root: &Path, path: &Path) -> Option<String> {
+    let rel = path.strip_prefix(root).ok()?;
+    Some(
+        rel.components()
+            .map(|c| c.as_os_str().to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
+            .join("/"),
+    )
+}
+
+/// Prints a package report; its exit status.
+fn print_report(report: &agl_check::Report, json: bool) -> u8 {
     let mut status = OK;
     for r in &report.files {
         if !r.diagnostics.is_empty() {
@@ -254,6 +299,164 @@ fn check_package(root: &Path, manifest: &Path, json: bool) -> u8 {
         status = USAGE;
     }
     status
+}
+
+/// `agl api` (spec section 3): writes each module's `api.agli` and removes
+/// one left where no module is; with `--check`, writes nothing and reports
+/// E0930 for each stale, missing or orphaned file; with `--diff <rev>`, labels the change since `rev`. A
+/// package that does not check gets its diagnostics and no files.
+fn api_cmd(root: &Path, check: bool, diff: Option<&str>, json: bool) -> u8 {
+    let manifest = root.join("agl.toml");
+    if !manifest.is_file() {
+        eprintln!("agl: {}: not a package (no agl.toml)", root.display());
+        return USAGE;
+    }
+    let src = match read_package(root, &manifest) {
+        Ok(src) => src,
+        Err(status) => return status,
+    };
+    let (report, files) = agl_check::api_package(src);
+    let status = print_report(&report, json);
+    // Any diagnostic, a warning included, means no files: never treat that
+    // as "no modules" and remove every committed file.
+    let Some(files) = files else {
+        return if status == OK { REPORTED } else { status };
+    };
+    if status != OK {
+        return status;
+    }
+    if let Some(rev) = diff {
+        return api_diff(root, rev, &files, json);
+    }
+    let existing = match committed_api(root) {
+        Ok(f) => f,
+        Err(status) => return status,
+    };
+    if check {
+        let reports = agl_check::api::check(&files, &existing);
+        for r in &reports {
+            print_diags(&r.file, &r.diagnostics, json, false);
+        }
+        return if reports.is_empty() { OK } else { REPORTED };
+    }
+    let stale = agl_check::api::stale(&files, &existing);
+    for (path, why) in &stale {
+        let full = root.join(path);
+        let done = match why {
+            agl_check::api::Stale::Orphan => std::fs::remove_file(&full).map(|()| "removed"),
+            _ => match files.iter().find(|f| &f.path == path) {
+                Some(f) => std::fs::write(&full, &f.text).map(|()| "wrote"),
+                None => continue,
+            },
+        };
+        match done {
+            Ok(what) if json => println!("{}", serde_json::json!({ "file": path, "action": what })),
+            Ok(what) => println!("{what} {path}"),
+            Err(e) => {
+                eprintln!("agl: {}: {e}", full.display());
+                return USAGE;
+            }
+        }
+    }
+    OK
+}
+
+/// Every `api.agli` under `root/src`, as committed.
+fn committed_api(root: &Path) -> Result<Vec<agl_check::api::ApiFile>, u8> {
+    let mut out = Vec::new();
+    for path in files_named(&root.join("src"), "api.agli") {
+        let Some(rel) = relative(root, &path) else {
+            continue;
+        };
+        let text = std::fs::read_to_string(&path).map_err(|e| {
+            eprintln!("agl: {}: {e}", path.display());
+            USAGE
+        })?;
+        out.push(agl_check::api::ApiFile { path: rel, text });
+    }
+    Ok(out)
+}
+
+/// `agl api --diff <rev>`: the interface files committed at `rev`, read
+/// with git, against `files`; prints the label, then each change.
+fn api_diff(root: &Path, rev: &str, files: &[agl_check::api::ApiFile], json: bool) -> u8 {
+    let git = |args: &[&str]| -> Result<String, u8> {
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(root)
+            .args(args)
+            .output()
+            .map_err(|e| {
+                eprintln!("agl: git: {e}");
+                USAGE
+            })?;
+        if !out.status.success() {
+            let why = String::from_utf8_lossy(&out.stderr);
+            if args.first() == Some(&"rev-parse") && why.trim().is_empty() {
+                eprintln!("agl: unknown revision `{rev}`");
+            } else {
+                eprintln!("agl: git {}: {}", args.join(" "), why.trim());
+            }
+            return Err(USAGE);
+        }
+        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+    };
+    let run = || -> Result<Vec<agl_check::api::ApiFile>, u8> {
+        let commit = format!("{rev}^{{commit}}");
+        git(&["rev-parse", "--verify", "--quiet", &commit])?;
+        // `-z`: names unquoted, so a non-ASCII path is not dropped.
+        let listed = git(&[
+            "ls-tree",
+            "-r",
+            "-z",
+            "--name-only",
+            "--full-name",
+            rev,
+            "--",
+            "src",
+        ])?;
+        // Paths relative to the package, which may sit below the repository root.
+        let prefix = git(&["rev-parse", "--show-prefix"])?.trim().to_string();
+        let mut old = Vec::new();
+        for full in listed.split('\0').filter(|p| p.ends_with("/api.agli")) {
+            let Some(path) = full.strip_prefix(&prefix) else {
+                continue;
+            };
+            let text = git(&["show", &format!("{rev}:{full}")])?;
+            old.push(agl_check::api::ApiFile {
+                path: path.to_string(),
+                text,
+            });
+        }
+        Ok(old)
+    };
+    let old = match run() {
+        Ok(o) => o,
+        Err(status) => return status,
+    };
+    // With nothing to compare, every item would read as added, and a
+    // removal as minor.
+    if old.is_empty() {
+        eprintln!("agl: {rev} has no api.agli files under src/ to compare with");
+        return USAGE;
+    }
+    let (label, changes) = agl_check::api::diff::classify(&old, files);
+    if json {
+        let list: Vec<_> = changes
+            .iter()
+            .map(|c| serde_json::json!({ "module": c.module, "item": c.key, "change": c.kind.as_str() }))
+            .collect();
+        println!(
+            "{}",
+            serde_json::json!({ "label": label.as_str(), "changes": list })
+        );
+    } else {
+        println!("{}", label.as_str());
+        for c in &changes {
+            println!("  {} {}.{}", c.kind.as_str(), c.module, c.key);
+        }
+    }
+    OK
 }
 
 /// Reports a formatter failure that is not the input's fault.

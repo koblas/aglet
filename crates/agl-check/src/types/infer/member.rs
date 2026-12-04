@@ -67,6 +67,10 @@ const METHOD_IDIOMS: &[(&str, &str, &str)] = &[
     ),
 ];
 
+/// The std and prelude functions whose DOC-SPEC 13 signature carries a
+/// contract, so a call can trap with `Contract` (design 026).
+const STD_CONTRACTS: &[&str] = &["Rand.int"];
+
 impl Walk<'_, '_> {
     /// The type of `base.member` for a value `base` of type `bt`.
     /// `std_origin`: `bt` is an `Unknown` that came from an unmodelled
@@ -100,6 +104,10 @@ impl Walk<'_, '_> {
             return self.union_call(n, ms, bt, member, span);
         }
         let call = self.is_callee(n);
+        if STD_CONTRACTS.contains(&format!("{}.{member}", self.head_name(bt)).as_str()) {
+            let at = self.ast.span(n);
+            self.reach.push((at, super::Reach::StdContract));
+        }
         match self.env.member(bt, member, call) {
             Found::Own(it) => {
                 self.private_member(bt, member, &it, span);
@@ -164,6 +172,8 @@ impl Walk<'_, '_> {
             }
             Found::Bound(b) => self.bound_call(n, bt, member, &b, span),
             Found::Prelude(sig) => {
+                let at = self.ast.span(n);
+                self.implicit_reach(at, bt);
                 // The real `Io` is for integration test files only.
                 if member == "system" && !self.env.pkg.is_integration(self.unit) {
                     self.error(
@@ -176,6 +186,8 @@ impl Walk<'_, '_> {
                 self.sig_value(n, name, &sig, Some(bt))
             }
             Found::Nothing => {
+                let at = self.ast.span(n);
+                self.implicit_reach(at, bt);
                 self.no_member(n, bt, member, span, std_origin);
                 Ty::Unknown
             }
@@ -327,6 +339,7 @@ impl Walk<'_, '_> {
             }
             return Ty::Unknown;
         };
+        self.reaches_method(n, &iface, member);
         if let Some(why) = self.union_lacks(ms, &iface, member) {
             self.error("E0351", span, why);
             return Ty::Unknown;
@@ -485,6 +498,7 @@ impl Walk<'_, '_> {
     /// The type of `x.member(…)` for `x` of a type parameter whose bound
     /// `b` declares `member` (design 018).
     fn bound_call(&mut self, n: u32, bt: &Ty, member: &str, b: &Bound, span: Span) -> Ty {
+        self.reaches_bound(n, &b.iface, member);
         let Some(sig) = self.bound_sig(bt, member, b) else {
             return Ty::Unknown;
         };
@@ -543,6 +557,7 @@ impl Walk<'_, '_> {
                 return Ty::Unknown;
             }
         };
+        self.reaches_bound(n, &b.iface, member);
         let Some(sig) = self.bound_sig(&t, member, &b) else {
             return Ty::Unknown;
         };
@@ -631,6 +646,7 @@ impl Walk<'_, '_> {
         if self.env.mismatched.contains(&(it.unit, it.node)) {
             return Ty::Unknown;
         }
+        self.record_reach(n, it);
         let sig = self.env.item_sig(it);
         if it.kind == ItemKind::Fn && sig.receiver.is_some() {
             if let Some(receiver) = self.ast.nodes(n).next() {
@@ -838,11 +854,13 @@ impl Walk<'_, '_> {
             }
         };
         if it.kind == ItemKind::Const {
+            self.record_reach(n, &it);
             return self.env.const_type(&it);
         }
         if self.env.mismatched.contains(&(it.unit, it.node)) {
             return Ty::Unknown;
         }
+        self.record_reach(n, &it);
         let sig = self.env.item_sig(&it);
         if sig.receiver.is_none() {
             return self.sig_value(n, format!("{ty}.{member}"), &sig, None);
@@ -1327,6 +1345,7 @@ impl Walk<'_, '_> {
             return Ty::Unknown;
         };
         let member = pc.member.as_str();
+        self.reaches_method(call, iface, member);
         let iname = self.env.def_name(self.unit, iface);
         // A method's `Self` is its receiver's own type: unifying it with
         // the parameter may have stripped a refinement.

@@ -1,0 +1,870 @@
+//! Interface files (spec sections 3 and 14; design 026): `agl api` writes
+//! one `api.agli` per module under `src/`, listing every `pub` item as a
+//! declaration with no body, in sorted order, with its contracts, its
+//! `deprecated use` clause and the derived `reaches`, `traps` and
+//! `foreign` lines.
+//!
+//! Layout comes from the formatter, run on a synthetic declaration whose
+//! body is empty, so a body never moves an interface file's text.
+
+pub mod diff;
+pub(crate) mod graph;
+
+use crate::Unit;
+use crate::imports::FileImports;
+use crate::modules::Package;
+use crate::syntax::Ast;
+use crate::types::Env;
+use agl_syntax::diag::Edit;
+use agl_syntax::{
+    Applicability, Diagnostic, Keyword, Punct, SourceFile, Span, SyntaxKind, TokenKind, WalkEvent,
+    fmt,
+};
+use graph::Graph;
+use std::collections::{HashMap, HashSet};
+
+/// One interface file: its package-relative path and its text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ApiFile {
+    /// `src/api.agli` for the root module, `src/quotes/api.agli` below it.
+    pub path: String,
+    pub text: String,
+}
+
+/// The capability types of spec section 8, the ones a `reaches` line lists.
+const CAPABILITIES: &[&str] = &[
+    "Io", "Clock", "Net", "Fs", "Rand", "Env", "Proc", "Console", "Log", "Group",
+];
+
+/// One entry and where it sorts: by type (or item) name, then by rank
+/// within a type's group, then by member name.
+struct Entry {
+    group: String,
+    rank: u8,
+    name: String,
+    text: String,
+}
+
+/// The interface file of every module under `src/`, in module order.
+pub(crate) fn render(
+    pkg: &Package,
+    units: &[Unit],
+    imports: &[FileImports],
+    graph: &Graph,
+) -> Vec<ApiFile> {
+    // A module's canonical qualifier: its package-wide alias, which E0159
+    // makes unique, or else its last segment.
+    let mut canon: HashMap<&str, &str> = HashMap::new();
+    for imp in imports.iter().flat_map(|f| &f.list) {
+        if imp.alias.is_some() {
+            canon.insert(&imp.path, &imp.name);
+        }
+    }
+    let mut out = Vec::new();
+    for module in &pkg.modules {
+        let Some(dir) = module
+            .files
+            .iter()
+            .filter_map(|&f| units.get(f))
+            .map(|u| u.file.name())
+            .find(|p| p.starts_with("src/"))
+            .and_then(|p| p.rsplit_once('/').map(|(d, _)| d.to_string()))
+        else {
+            continue;
+        };
+        let mut entries = Vec::new();
+        for &f in &module.files {
+            if pkg.is_test(f) {
+                continue;
+            }
+            let Some(ast) = units.get(f).and_then(Unit::ast) else {
+                continue;
+            };
+            let mut quals = HashMap::new();
+            for imp in imports
+                .get(f)
+                .map(|i| i.list.as_slice())
+                .unwrap_or_default()
+            {
+                if imp.binds {
+                    let c = canon.get(imp.path.as_str()).copied().unwrap_or(&imp.last);
+                    quals.insert(imp.name.clone(), (imp.path.clone(), c.to_string()));
+                }
+            }
+            let r = Renderer {
+                ast,
+                unit: f,
+                graph,
+                module: &module.path,
+                local_types: local_types(module.files.iter().filter_map(|&u| units.get(u))),
+                quals,
+                qual_tokens: qualifier_tokens(ast),
+            };
+            r.items(&mut entries);
+        }
+        entries.sort_by(|a, b| (&a.group, a.rank, &a.name).cmp(&(&b.group, b.rank, &b.name)));
+        let mut text = format!("module {}\n", module.path);
+        for e in entries {
+            text.push('\n');
+            text.push_str(&e.text);
+            text.push('\n');
+        }
+        out.push(ApiFile {
+            path: format!("{dir}/api.agli"),
+            text,
+        });
+    }
+    out
+}
+
+/// One significant token, and whether the source had a gap before it.
+#[derive(Clone)]
+struct Piece {
+    text: String,
+    gap: bool,
+}
+
+struct Renderer<'a, 'g> {
+    ast: Ast<'a>,
+    unit: usize,
+    graph: &'g Graph,
+    /// The module's path.
+    module: &'g str,
+    /// The types and interfaces the module declares.
+    /// The module's types and interfaces, each with whether it is `pub`.
+    local_types: HashMap<String, bool>,
+    /// Each qualifier the file binds: the module path and the canonical
+    /// qualifier for it.
+    quals: HashMap<String, (String, String)>,
+    /// The qualifier tokens of the file's written types, bounds and
+    /// replacement paths, which print canonically.
+    qual_tokens: HashSet<u32>,
+}
+
+/// The types and interfaces the files declare, each with whether it is
+/// `pub`.
+fn local_types<'u>(units: impl Iterator<Item = &'u Unit>) -> HashMap<String, bool> {
+    let mut out = HashMap::new();
+    for ast in units.filter_map(Unit::ast) {
+        let Some(root) = ast.tree().root() else {
+            continue;
+        };
+        for d in ast.nodes(root) {
+            if matches!(
+                ast.kind(d),
+                Some(SyntaxKind::TypeDecl | SyntaxKind::InterfaceDecl | SyntaxKind::ForeignDecl)
+            ) && let Some(u) = ast.upper(d)
+            {
+                out.insert(ast.text(u).to_string(), ast.has_keyword(d, Keyword::Pub));
+            }
+        }
+    }
+    out
+}
+
+/// The module qualifier tokens of every written type, bound and
+/// `deprecated use` path of a file.
+fn qualifier_tokens(ast: Ast<'_>) -> HashSet<u32> {
+    ast.tree()
+        .preorder()
+        .filter_map(|ev| match ev {
+            WalkEvent::Enter(n)
+                if matches!(
+                    ast.kind(n),
+                    Some(SyntaxKind::PathType | SyntaxKind::Bound | SyntaxKind::FnPath)
+                ) =>
+            {
+                ast.qualifier(n)
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+impl Renderer<'_, '_> {
+    fn items(&self, out: &mut Vec<Entry>) {
+        let ast = self.ast;
+        let Some(root) = ast.tree().root() else {
+            return;
+        };
+        for n in ast.nodes(root) {
+            let public = ast.has_keyword(n, Keyword::Pub);
+            match ast.kind(n) {
+                Some(SyntaxKind::FnDecl) if public => {
+                    let name = self.lower_name(n);
+                    let text = self.function(n, None);
+                    out.push(self.documented(n, entry(&name, 0, "", text)));
+                }
+                Some(SyntaxKind::ForeignDecl) if public => {
+                    let is_fn = ast.has_keyword(n, Keyword::Fn);
+                    let name = if is_fn {
+                        self.lower_name(n)
+                    } else {
+                        self.upper_name(n)
+                    };
+                    let mut text = format_decl(&join(&self.pieces(n, &[])), "");
+                    if is_fn {
+                        text.push_str(&self.derived(n, "  ", None));
+                    }
+                    out.push(self.documented(n, entry(&name, 0, "", text)));
+                }
+                Some(SyntaxKind::ConstDecl) if public => {
+                    let name = self.lower_name(n);
+                    let head = self.until(n, Punct::Eq);
+                    out.push(
+                        self.documented(n, entry(&name, 0, "", format_decl(&join(&head), " = 0"))),
+                    );
+                }
+                Some(SyntaxKind::TypeDecl) if public => {
+                    let name = self.upper_name(n);
+                    let text = if ast.has_keyword(n, Keyword::Opaque) {
+                        join(&self.until(n, Punct::Eq))
+                    } else {
+                        format_decl(&join(&self.pieces(n, &[])), "")
+                    };
+                    out.push(self.documented(n, entry(&name, 0, "", text)));
+                }
+                Some(SyntaxKind::InterfaceDecl) if public => {
+                    out.push(
+                        self.documented(n, entry(&self.upper_name(n), 0, "", self.interface(n))),
+                    );
+                }
+                Some(SyntaxKind::ImplDecl) => self.impl_entries(n, out),
+                _ => {}
+            }
+        }
+    }
+
+    /// A function's header and clauses, then its derived lines. With
+    /// `owner`, an associated function is written `Owner.name(…)` and a
+    /// method `fn name(self…)` (spec section 13's notation).
+    fn function(&self, n: u32, owner: Option<&str>) -> String {
+        let ast = self.ast;
+        let mut ps = self.header(n);
+        let mut rename = None;
+        if let Some(owner) = owner {
+            ps.retain(|p| p.text != "pub");
+            if let Some(first) = ps.first_mut() {
+                first.gap = false;
+            }
+            let method = ast
+                .node_of(n, SyntaxKind::ParamList)
+                .and_then(|l| ast.nodes(l).next())
+                .is_some_and(|p| ast.has_keyword(p, Keyword::SelfValue));
+            if !method {
+                // Padded so the header is as wide as `Owner.name`.
+                let name = self.lower_name(n);
+                let pad = "x".repeat((owner.len() + 1).saturating_sub(3));
+                if let Some(p) = ps.iter_mut().find(|p| p.text == name) {
+                    p.text = format!("{pad}{name}");
+                }
+                rename = Some((format!("fn {pad}{name}"), format!("{owner}.{name}")));
+            }
+        }
+        let mut text = format_decl(&format!("{} {{}}", join(&ps)), " {}");
+        if let Some((from, to)) = rename
+            && let Some(rest) = text.strip_prefix(&from)
+        {
+            text = format!("{to}{rest}");
+        }
+        text.push_str(&self.derived(n, "  ", None));
+        text
+    }
+
+    /// The `reaches`, `traps` and `foreign` lines of function `n`, each
+    /// on its own line after a newline.
+    /// `receiver` is the type `self` has, when the function is in an impl.
+    fn derived(&self, n: u32, indent: &str, receiver: Option<&str>) -> String {
+        let ast = self.ast;
+        let mut caps: Vec<&str> = Vec::new();
+        if let Some(list) = ast.node_of(n, SyntaxKind::ParamList) {
+            for p in ast.nodes(list) {
+                if ast.has_keyword(p, Keyword::SelfValue)
+                    && let Some(c) = receiver.and_then(|r| CAPABILITIES.iter().find(|c| **c == r))
+                {
+                    caps.push(c);
+                }
+                let ty = ast
+                    .nodes(p)
+                    .find(|&t| ast.kind(t) == Some(SyntaxKind::PathType));
+                let name = ty
+                    .filter(|&t| ast.qualifier(t).is_none())
+                    .and_then(|t| ast.upper(t))
+                    .map(|t| ast.text(t));
+                if let Some(c) = name.and_then(|x| CAPABILITIES.iter().find(|c| **c == x)) {
+                    caps.push(c);
+                }
+            }
+        }
+        caps.sort_unstable();
+        caps.dedup();
+        let mut s = String::new();
+        if !caps.is_empty() {
+            s.push_str(&format!("\n{indent}reaches {}", caps.join(", ")));
+        }
+        let facts = self.graph.of((self.unit, n));
+        let traps = facts.traps();
+        if !traps.is_empty() {
+            s.push_str(&format!("\n{indent}traps {}", traps.join(", ")));
+        }
+        if facts.foreign {
+            s.push_str(&format!("\n{indent}foreign"));
+        }
+        s
+    }
+
+    fn interface(&self, n: u32) -> String {
+        let ast = self.ast;
+        let head = self.until(n, Punct::LBrace);
+        let mut members = Vec::new();
+        for m in ast.nodes(n) {
+            match ast.kind(m) {
+                Some(SyntaxKind::FnSig) => {
+                    members.push(format!(
+                        "{}{}",
+                        self.docs(m, ""),
+                        join(&self.pieces(m, &[]))
+                    ));
+                }
+                Some(SyntaxKind::LawDecl) => {
+                    members.push(format!(
+                        "{}{} {{}}",
+                        self.docs(m, ""),
+                        join(&self.header(m))
+                    ));
+                }
+                _ => {}
+            }
+        }
+        let src = format!("{} {{\n{}\n}}", join(&head), members.join("\n"));
+        format_decl(&src, "")
+            .lines()
+            .map(|l| l.strip_suffix(" {}").unwrap_or(l))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    /// The entries an `impl` contributes: the `pub` members of an inherent
+    /// impl of a `pub` type, or one line for `impl I for T` when the
+    /// interface and the type are both visible outside the module.
+    fn impl_entries(&self, n: u32, out: &mut Vec<Entry>) {
+        let ast = self.ast;
+        let types: Vec<u32> = ast
+            .nodes(n)
+            .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+            .collect();
+        let has_for = ast.has_keyword(n, Keyword::For);
+        let target = if has_for { types.get(1) } else { types.first() };
+        let Some(&target) = target else { return };
+        let Some(tname) = self.type_name(target) else {
+            return;
+        };
+        let head = self.until(n, Punct::LBrace);
+        if has_for {
+            let Some(&iface) = types.first() else { return };
+            if !self.visible_type(iface) {
+                return;
+            }
+            // A blanket impl (`impl<T: Show> Describe for T`) sorts with its
+            // interface; any other with its type, when that is visible.
+            let blanket = Env::tparam_names(&ast, n).contains(&tname);
+            // A method's receiver is of the impl's type: `impl Fetch for Net`.
+            let receiver = (!blanket).then_some(tname.as_str());
+            let group = if blanket {
+                self.type_name(iface).unwrap_or_default()
+            } else if self.visible_type(target) {
+                tname.clone()
+            } else {
+                return;
+            };
+            out.push(self.documented(
+                n,
+                entry(&group, 3, &join(&head), self.impl_block(n, &head, receiver)),
+            ));
+            return;
+        }
+        if !self.visible_type(target) {
+            return;
+        }
+        if ast.node_of(n, SyntaxKind::TypeParams).is_some() {
+            out.push(self.documented(n, entry(&tname, 1, &join(&head), join(&head))));
+        }
+        for m in ast.nodes(n) {
+            if !ast.has_keyword(m, Keyword::Pub) {
+                continue;
+            }
+            match ast.kind(m) {
+                Some(SyntaxKind::FnDecl) => {
+                    let name = self.lower_name(m);
+                    out.push(
+                        self.documented(m, entry(&tname, 2, &name, self.function(m, Some(&tname)))),
+                    );
+                }
+                Some(SyntaxKind::ConstDecl) => {
+                    let name = self.lower_name(m);
+                    let mut ps = self.until(m, Punct::Eq);
+                    ps.retain(|p| p.text != "pub" && p.text != "let");
+                    let text = format!("{tname}.{}", join(&ps).trim_start());
+                    out.push(self.documented(m, entry(&tname, 2, &name, text)));
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// An `impl I for T` as a block: its header, then each function with
+    /// its clauses and derived lines, sorted by name.
+    fn impl_block(&self, n: u32, head: &[Piece], receiver: Option<&str>) -> String {
+        let ast = self.ast;
+        let mut fns: Vec<(String, u32)> = ast
+            .nodes(n)
+            .filter(|&m| ast.kind(m) == Some(SyntaxKind::FnDecl))
+            .map(|m| (self.lower_name(m), m))
+            .collect();
+        fns.sort();
+        let header = join(head);
+        // The formatted header, which may wrap over several lines.
+        let head_text = format_decl(&format!("{header} {{}}"), " {}");
+        let head_lines = head_text.lines().count();
+        let mut text = format!("{head_text} {{");
+        for (_, m) in fns {
+            let sig = join(&self.header(m));
+            let src = format!("{header} {{\n{sig} {{}}\n}}");
+            let formatted = format_decl(&src, "");
+            let inner: Vec<&str> = formatted
+                .lines()
+                .skip(head_lines)
+                .filter(|l| *l != "}" && l.trim() != "{}")
+                .map(|l| l.strip_suffix(" {}").unwrap_or(l))
+                .collect();
+            text.push('\n');
+            text.push_str(&self.docs(m, "  "));
+            text.push_str(&inner.join("\n"));
+            text.push_str(&self.derived(m, "    ", receiver));
+        }
+        text.push_str("\n}");
+        text
+    }
+
+    /// The `///` lines that lead declaration `n`, each indented and ended
+    /// by a newline (spec section 3: interface files keep doc comments).
+    fn docs(&self, n: u32, indent: &str) -> String {
+        let ast = self.ast;
+        let mut s = String::new();
+        for c in ast.tree().children(n) {
+            let agl_syntax::Child::Token(t) = c else {
+                break;
+            };
+            match ast.token(*t).map(|k| k.kind) {
+                Some(TokenKind::DocComment) => {
+                    s.push_str(indent);
+                    s.push_str(ast.text(*t).trim_end());
+                    s.push('\n');
+                }
+                Some(TokenKind::Newline | TokenKind::Comment) => {}
+                _ => break,
+            }
+        }
+        s
+    }
+
+    /// `e` with the doc comments of declaration `n` before its text.
+    fn documented(&self, n: u32, mut e: Entry) -> Entry {
+        e.text = format!("{}{}", self.docs(n, ""), e.text);
+        e
+    }
+
+    /// The bare name of a written type, as `Money` for `Money<T>`.
+    fn type_name(&self, t: u32) -> Option<String> {
+        let ast = self.ast;
+        if ast.kind(t) != Some(SyntaxKind::PathType) {
+            return None;
+        }
+        ast.upper(t).map(|u| ast.text(u).to_string())
+    }
+
+    /// Whether a written type is visible outside this module: qualified
+    /// (another module's, which exports it), a prelude type, or a `pub`
+    /// type of this file's module.
+    fn visible_type(&self, t: u32) -> bool {
+        if self.ast.qualifier(t).is_some() {
+            return true;
+        }
+        let Some(name) = self.type_name(t) else {
+            return false;
+        };
+        // A type of any file of the module by whether it is `pub`; any
+        // other (prelude, imported, a type parameter) is visible.
+        self.local_types.get(&name).copied().unwrap_or(true)
+    }
+
+    fn lower_name(&self, n: u32) -> String {
+        self.ast
+            .lower(n)
+            .map(|t| self.ast.text(t).to_string())
+            .unwrap_or_default()
+    }
+
+    fn upper_name(&self, n: u32) -> String {
+        self.ast
+            .upper(n)
+            .map(|t| self.ast.text(t).to_string())
+            .unwrap_or_default()
+    }
+
+    /// The significant tokens of `n` before its first direct `stop` token.
+    fn until(&self, n: u32, stop: Punct) -> Vec<Piece> {
+        let ast = self.ast;
+        let stop_at = ast
+            .tokens(n)
+            .find(|&t| ast.token(t).map(|k| k.kind) == Some(TokenKind::Punct(stop)));
+        self.walk(n, &[], stop_at)
+    }
+
+    /// The significant tokens of declaration `n` before its own body. A
+    /// block inside a clause (`requires if a { b } else { c }`) is kept.
+    fn header(&self, n: u32) -> Vec<Piece> {
+        let ast = self.ast;
+        let open = ast
+            .node_of(n, SyntaxKind::Block)
+            .and_then(|b| ast.tokens(b).next());
+        self.walk(n, &[], open)
+    }
+
+    /// The significant tokens of `n`, leaving out the subtrees of the
+    /// given kinds, with every union's members sorted (IMP-10).
+    fn pieces(&self, n: u32, skip: &[SyntaxKind]) -> Vec<Piece> {
+        self.walk(n, skip, None)
+    }
+
+    /// [`Renderer::pieces`], ending before token `stop` when given.
+    fn walk(&self, n: u32, skip: &[SyntaxKind], stop: Option<u32>) -> Vec<Piece> {
+        let ast = self.ast;
+        let mut ps: Vec<Piece> = Vec::new();
+        let mut prev = None;
+        let mut skipping: Option<u32> = None;
+        // Each open union: where it starts and its members' ranges. A
+        // union is sorted when it is left, after the unions inside it.
+        let mut unions: HashMap<u32, (usize, Vec<(usize, usize)>)> = HashMap::new();
+        let mut member_of: HashMap<u32, u32> = HashMap::new();
+        let mut member_start: HashMap<u32, usize> = HashMap::new();
+        for ev in ast.tree().preorder_from(n) {
+            match ev {
+                WalkEvent::Enter(m) => {
+                    if skipping.is_some() {
+                        continue;
+                    }
+                    if m != n && ast.kind(m).is_some_and(|k| skip.contains(&k)) {
+                        skipping = Some(m);
+                        continue;
+                    }
+                    if member_of.contains_key(&m) {
+                        member_start.insert(m, ps.len());
+                    }
+                    if ast.kind(m) == Some(SyntaxKind::UnionType) {
+                        unions.insert(m, (ps.len(), Vec::new()));
+                        member_of.extend(ast.nodes(m).map(|c| (c, m)));
+                    }
+                }
+                WalkEvent::Leave(m) => {
+                    if skipping.is_some() {
+                        if skipping == Some(m) {
+                            skipping = None;
+                        }
+                        continue;
+                    }
+                    if let Some((start, members)) = unions.remove(&m) {
+                        sort_union(&mut ps, start, &members, &|m| self.qualified(m));
+                    }
+                    if let (Some(u), Some(start)) = (member_of.get(&m), member_start.remove(&m))
+                        && let Some((_, members)) = unions.get_mut(u)
+                    {
+                        members.push((start, ps.len()));
+                    }
+                }
+                WalkEvent::Token(t) => {
+                    if Some(t) == stop {
+                        break;
+                    }
+                    if skipping.is_some() {
+                        continue;
+                    }
+                    if let Some(p) = self.piece(t, prev) {
+                        ps.push(p);
+                        prev = Some(t);
+                    }
+                }
+            }
+        }
+        ps
+    }
+
+    /// A union member's sort key (IMP-10): its qualified name, as
+    /// `app.billing.Error`; a type of this module under the module's path;
+    /// a prelude type by its bare name.
+    fn qualified(&self, member: &[Piece]) -> String {
+        let text = join(member);
+        if let (Some(q), Some(dot)) = (member.first(), member.get(1))
+            && dot.text == "."
+            && let Some((path, _)) = self.quals.values().find(|(_, c)| *c == q.text)
+        {
+            return format!("{path}{}", text.get(q.text.len()..).unwrap_or_default());
+        }
+        let head: String = text
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect();
+        if self.local_types.contains_key(&head) {
+            return format!("{}.{text}", self.module);
+        }
+        text
+    }
+
+    /// Token `t` as a piece, or `None` for trivia. `prev` is the token
+    /// before it, for the gap.
+    fn piece(&self, t: u32, prev: Option<u32>) -> Option<Piece> {
+        let ast = self.ast;
+        let tok = ast.token(t)?;
+        if matches!(
+            tok.kind,
+            TokenKind::Newline | TokenKind::Comment | TokenKind::DocComment
+        ) {
+            return None;
+        }
+        let gap = prev
+            .and_then(|p| ast.token(p))
+            .is_some_and(|p| p.span.end < tok.span.start);
+        let mut text = ast
+            .src
+            .get(tok.span.range())
+            .unwrap_or_default()
+            .to_string();
+        if self.qual_tokens.contains(&t)
+            && let Some((_, c)) = self.quals.get(&text)
+        {
+            text.clone_from(c);
+        }
+        Some(Piece { text, gap })
+    }
+}
+
+/// Rewrites the union that starts at `ps[start]` and ends at the end of
+/// `ps`, whose members span `members`, with the members sorted by text
+/// and joined by ` | `.
+fn sort_union(
+    ps: &mut Vec<Piece>,
+    start: usize,
+    members: &[(usize, usize)],
+    key: &dyn Fn(&[Piece]) -> String,
+) {
+    let end = ps.len();
+    let mut ms: Vec<Vec<Piece>> = members
+        .iter()
+        .filter_map(|&(a, b)| ps.get(a..b).map(<[Piece]>::to_vec))
+        .collect();
+    if ms.len() < 2 || end > ps.len() || start > end {
+        return;
+    }
+    ms.sort_by_cached_key(|m| key(m));
+    let lead = ps.get(start).is_some_and(|p| p.gap);
+    let mut out: Vec<Piece> = Vec::new();
+    for (i, mut m) in ms.into_iter().enumerate() {
+        if i > 0 {
+            out.push(Piece {
+                text: "|".to_string(),
+                gap: true,
+            });
+        }
+        if let Some(first) = m.first_mut() {
+            first.gap = if i == 0 { lead } else { true };
+        }
+        out.extend(m);
+    }
+    ps.splice(start..end, out);
+}
+
+/// The pieces as source text.
+fn join(ps: &[Piece]) -> String {
+    let mut s = String::new();
+    for (i, p) in ps.iter().enumerate() {
+        if i > 0 && p.gap {
+            s.push(' ');
+        }
+        s.push_str(&p.text);
+    }
+    s
+}
+
+/// Formats one synthetic declaration `src` (completed by `tail`, a
+/// placeholder the declaration needs to parse) and removes the
+/// placeholder again. A declaration the formatter refuses is kept as
+/// written on one line.
+fn format_decl(src: &str, tail: &str) -> String {
+    let with_tail = if tail.is_empty() || src.ends_with(tail) {
+        src.to_string()
+    } else {
+        format!("{src}{tail}")
+    };
+    let file = format!("module m\n\n{with_tail}\n");
+    let formatted = fmt::format(&file).ok();
+    let body = formatted
+        .as_deref()
+        .and_then(|f| f.strip_prefix("module m\n\n"))
+        .map(|s| s.trim_end().to_string())
+        .unwrap_or_else(|| with_tail.clone());
+    let trimmed = tail.trim_start();
+    if trimmed.is_empty() {
+        return body;
+    }
+    if let Some(b) = body.strip_suffix(&format!("\n{trimmed}")) {
+        return b.to_string();
+    }
+    body.strip_suffix(tail).map(str::to_string).unwrap_or(body)
+}
+
+fn entry(group: &str, rank: u8, name: &str, text: String) -> Entry {
+    Entry {
+        group: group.to_string(),
+        rank,
+        name: name.to_string(),
+        text,
+    }
+}
+
+/// Why a committed interface file fails `agl api --check`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Stale {
+    /// It differs from what `agl api` would write.
+    Changed,
+    /// A module has no interface file.
+    Missing,
+    /// No module is in its directory.
+    Orphan,
+}
+
+impl Stale {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Stale::Changed => "stale",
+            Stale::Missing => "missing",
+            Stale::Orphan => "not a module",
+        }
+    }
+}
+
+/// `agl api --check` (spec section 3): one E0930 for each committed file
+/// in `existing` that is stale, missing or not in a module, as one report
+/// per such file, by path. The fix of a stale or missing file writes what
+/// `agl api` would; a file in no module has none that an edit can express,
+/// and its message says that `agl api` removes it.
+pub fn check(expected: &[ApiFile], existing: &[ApiFile]) -> Vec<crate::FileReport> {
+    let mut out = Vec::new();
+    for (path, why) in stale(expected, existing) {
+        let old = existing
+            .iter()
+            .find(|f| f.path == path)
+            .map(|f| f.text.clone())
+            .unwrap_or_default();
+        let new = expected
+            .iter()
+            .find(|f| f.path == path)
+            .map(|f| f.text.as_str());
+        let file = SourceFile::new(&path, old.clone());
+        let whole = Span::new(0, old.len());
+        let d = match (why, new) {
+            (Stale::Changed, Some(new)) => {
+                let at = first_difference(&old, new);
+                Diagnostic::error(
+                    "E0930",
+                    at,
+                    format!(
+                        "`{path}` is stale: it no longer matches the module's public interface"
+                    ),
+                )
+                .with_fix(
+                    RUN_API,
+                    Applicability::Safe,
+                    vec![Edit {
+                        span: whole,
+                        replace: new.to_string(),
+                    }],
+                )
+            }
+            (Stale::Missing, Some(new)) => Diagnostic::error(
+                "E0930",
+                whole,
+                format!("`{path}` is missing: every module under `src/` has an interface file"),
+            )
+            .with_fix(
+                RUN_API,
+                Applicability::Safe,
+                vec![Edit {
+                    span: whole,
+                    replace: new.to_string(),
+                }],
+            ),
+            _ => Diagnostic::error(
+                "E0930",
+                first_line(&old),
+                format!(
+                    "`{path}` is not in a module: no `.agl` file is in its directory; run `agl api`, which removes it"
+                ),
+            ),
+        };
+        out.push(crate::FileReport {
+            file,
+            diagnostics: vec![d],
+        });
+    }
+    out
+}
+
+/// The title of E0930's fix.
+const RUN_API: &str = "run `agl api`";
+
+/// The span of the first line of `old` that differs from `new`.
+fn first_difference(old: &str, new: &str) -> Span {
+    let mut start = 0usize;
+    let mut olds = old.split_inclusive('\n');
+    let mut news = new.split_inclusive('\n');
+    loop {
+        match (olds.next(), news.next()) {
+            (Some(a), Some(b)) if a == b => start += a.len(),
+            (Some(a), _) => {
+                let end = start + a.trim_end_matches('\n').len();
+                return span_of(start, end);
+            }
+            (None, _) => return span_of(start, start),
+        }
+    }
+}
+
+/// The span of the first line of `text`.
+fn first_line(text: &str) -> Span {
+    span_of(0, text.lines().next().map_or(0, str::len))
+}
+
+fn span_of(start: usize, end: usize) -> Span {
+    Span::new(start, end)
+}
+
+/// The committed files `existing` that do not match `expected`, by path,
+/// sorted: a changed file, a missing one, and one left in a directory that
+/// holds no module.
+pub fn stale(expected: &[ApiFile], existing: &[ApiFile]) -> Vec<(String, Stale)> {
+    let mut out = Vec::new();
+    for e in expected {
+        match existing.iter().find(|f| f.path == e.path) {
+            None => out.push((e.path.clone(), Stale::Missing)),
+            Some(f) if f.text != e.text => out.push((e.path.clone(), Stale::Changed)),
+            Some(_) => {}
+        }
+    }
+    for f in existing {
+        if !expected.iter().any(|e| e.path == f.path) {
+            out.push((f.path.clone(), Stale::Orphan));
+        }
+    }
+    out.sort();
+    out
+}

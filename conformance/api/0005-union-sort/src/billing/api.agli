@@ -1,0 +1,7 @@
+module app.billing
+
+pub type Error = | Declined | Expired
+
+impl Show for Error {
+  fn show(self) -> String
+}

@@ -1,0 +1,24 @@
+module app
+
+pub interface Fetch {
+  fn get(self) -> Int
+}
+
+impl Fetch for Net {
+  fn get(self) -> Int
+    reaches Net
+}
+
+pub fn group(g: Group) -> Int
+  reaches Group
+
+pub fn modes(con: mut Console; take_log: Log) -> Int
+  reaches Console, Log
+
+pub fn pure(n: Int, s: String) -> Int
+
+pub fn several(net: Net, clock: Clock; more: Net) -> Int
+  reaches Clock, Net
+
+pub fn whole(io: Io) -> Int
+  reaches Io

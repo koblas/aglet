@@ -84,6 +84,19 @@ impl Tree {
             tree: self,
             stack: Vec::new(),
             started: false,
+            first: None,
+        }
+    }
+
+    /// Every node and token of the subtree at `n`, `n` included, in
+    /// source order, with an explicit stack. Empty when `n` does not exist.
+    pub fn preorder_from(&self, n: u32) -> Preorder<'_> {
+        let exists = self.node(n).is_some();
+        Preorder {
+            tree: self,
+            stack: Vec::new(),
+            started: !exists,
+            first: exists.then_some(n),
         }
     }
 
@@ -200,6 +213,8 @@ pub struct Preorder<'a> {
     /// Open nodes, each with the position of its next child.
     stack: Vec<(u32, usize)>,
     started: bool,
+    /// The subtree root, when not the tree's.
+    first: Option<u32>,
 }
 
 impl Iterator for Preorder<'_> {
@@ -208,7 +223,10 @@ impl Iterator for Preorder<'_> {
     fn next(&mut self) -> Option<WalkEvent> {
         if !self.started {
             self.started = true;
-            let root = self.tree.root()?;
+            let root = match self.first {
+                Some(n) => n,
+                None => self.tree.root()?,
+            };
             self.stack.push((root, 0));
             return Some(WalkEvent::Enter(root));
         }

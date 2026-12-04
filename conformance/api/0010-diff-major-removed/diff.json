@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "change": "removed",
+      "item": "Money.zero",
+      "module": "app"
+    }
+  ],
+  "label": "major"
+}

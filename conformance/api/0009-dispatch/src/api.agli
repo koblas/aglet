@@ -1,0 +1,62 @@
+module app
+
+pub type Label = { text: String }
+
+Label.make(text: String) -> Label
+  requires text.len() > 0
+  traps Contract
+
+fn shout(self) -> String
+  traps Todo
+
+impl Show for Label {
+  fn show(self) -> String
+    traps Assertion
+}
+
+pub type Late = { by: Int }
+
+impl Retry for Late {
+  fn retry_after(self) -> Int
+    traps Todo
+}
+
+impl Show for Late {
+  fn show(self) -> String
+}
+
+pub type Lost = { id: Int }
+
+impl Retry for Lost {
+  fn retry_after(self) -> Int
+}
+
+impl Show for Lost {
+  fn show(self) -> String
+}
+
+pub interface Retry {
+  fn retry_after(self) -> Int
+}
+
+pub let boom_ops: List<fn(Int) -> Int>
+
+pub fn first_op(n: Int) -> Int
+  traps Todo
+
+pub fn greet(l: Label) -> String
+  traps Assertion
+
+pub fn guarded(n: Int) -> Int
+  requires valid(n)
+  traps Assertion, Contract
+
+pub fn posted(n: Int) -> Int
+  traps Assertion
+
+pub fn roll(r: Rand; low: Int, high: Int) -> Int
+  reaches Rand
+  traps Contract
+
+pub fn wait(failure: Result<Int, Late | Lost>) -> Int
+  traps Todo

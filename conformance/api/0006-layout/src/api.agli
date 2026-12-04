@@ -1,0 +1,44 @@
+module app
+
+pub type AnotherRatherLongTypeArgument = { n: Int }
+
+pub type Deps = { n: Int }
+
+pub interface DescribeWithAnUnusuallyLongInterfaceName {
+  fn describe(self) -> String
+}
+
+pub type PairOfThingsWithLongName<A, B> = { first: A, second: B }
+
+impl DescribeWithAnUnusuallyLongInterfaceName for PairOfThingsWithLongName<
+  AnotherRatherLongTypeArgument,
+  YetAnotherRatherLongTypeArgument,
+> {
+  fn describe(self) -> String
+}
+
+pub type Quote = { total: Int }
+
+pub type YetAnotherRatherLongTypeArgument = { n: Int }
+
+pub fn checked(x: Int) -> Int
+  requires if x > 0 { true } else { false }
+  traps Contract
+
+pub fn quote_for_a_customer_with_options(
+  io: Io,
+  deps: Deps,
+  sku_text: String;
+  quantity: Int,
+  rush: Bool,
+)
+  -> Quote
+  reaches Io
+
+pub fn quote_for_customer(io: Io, deps: Deps, sku_text: String, quantity: Int) -> Quote
+  reaches Io
+
+pub fn quote_with_a_long_body(io: Io, deps: Deps, sku_text: String, count: Int) -> Quote
+  reaches Io
+
+pub fn short(n: Int) -> Int

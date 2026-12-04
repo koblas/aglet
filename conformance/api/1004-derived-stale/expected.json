@@ -1,0 +1,125 @@
+[
+  {
+    "code": "E0930",
+    "docs": "agl explain E0930",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "module app\n\npub foreign fn tick() -> Int = \"tick\"\n  foreign\n\npub fn ticks() -> Int\n  foreign\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 7
+              },
+              "file": "src/api.agli",
+              "start": {
+                "col": 1,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "run `agl api`"
+      }
+    ],
+    "message": "`src/api.agli` is stale: it no longer matches the module's public interface",
+    "related": [],
+    "rule": "api-stale",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 1,
+        "line": 7
+      },
+      "file": "src/api.agli",
+      "start": {
+        "col": 1,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0930",
+    "docs": "agl explain E0930",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "module app.clock\n\npub fn wall(clock: Clock) -> Int\n  reaches Clock\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 4
+              },
+              "file": "src/clock/api.agli",
+              "start": {
+                "col": 1,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "run `agl api`"
+      }
+    ],
+    "message": "`src/clock/api.agli` is stale: it no longer matches the module's public interface",
+    "related": [],
+    "rule": "api-stale",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 1,
+        "line": 4
+      },
+      "file": "src/clock/api.agli",
+      "start": {
+        "col": 1,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0930",
+    "docs": "agl explain E0930",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "module app.old\n\npub fn cost(n: Int) -> Int\n\npub fn price(n: Int) -> Int\n  deprecated use cost\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 6
+              },
+              "file": "src/old/api.agli",
+              "start": {
+                "col": 1,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "run `agl api`"
+      }
+    ],
+    "message": "`src/old/api.agli` is stale: it no longer matches the module's public interface",
+    "related": [],
+    "rule": "api-stale",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 1,
+        "line": 6
+      },
+      "file": "src/old/api.agli",
+      "start": {
+        "col": 1,
+        "line": 6
+      }
+    }
+  }
+]

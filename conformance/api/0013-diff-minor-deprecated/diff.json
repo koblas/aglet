@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "change": "deprecated",
+      "item": "cost",
+      "module": "app"
+    }
+  ],
+  "label": "minor"
+}

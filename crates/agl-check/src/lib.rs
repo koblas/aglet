@@ -7,6 +7,7 @@
 //! The names pass runs only when the manifest is valid and every file
 //! parses, so it never reports on a broken tree.
 
+pub mod api;
 mod deprecate;
 mod imports;
 mod items;
@@ -65,6 +66,21 @@ impl Unit {
 
 /// Checks one package. Total: every input gives a report.
 pub fn check_package(src: PackageSource) -> Report {
+    run(src, false).0
+}
+
+/// Checks one package and renders its interface files (design 026). The
+/// files are `None` when the check reports any diagnostic or an internal
+/// error: an interface of code that does not check is no oracle.
+pub fn api_package(src: PackageSource) -> (Report, Option<Vec<api::ApiFile>>) {
+    let (report, files) = run(src, true);
+    let clean = report.internal.is_empty() && report.files.iter().all(|f| f.diagnostics.is_empty());
+    (report, clean.then_some(files))
+}
+
+/// The check, and the interface files when `api` asks for them and the
+/// names pass ran.
+fn run(src: PackageSource, api: bool) -> (Report, Vec<api::ApiFile>) {
     let mut report = Report::default();
     let (manifest_file, load_error) = load_source("agl.toml", src.manifest);
     let mut manifest_diags = Vec::new();
@@ -120,8 +136,9 @@ pub fn check_package(src: PackageSource) -> Report {
         });
     }
 
+    let mut files = Vec::new();
     if let (Some(manifest), false) = (&manifest, broken) {
-        names(manifest, &mut units);
+        files = names(manifest, &mut units, api);
     }
 
     diag::sort(&mut manifest_diags);
@@ -136,11 +153,12 @@ pub fn check_package(src: PackageSource) -> Report {
             diagnostics: u.diagnostics,
         });
     }
-    report
+    (report, files)
 }
 
 /// The names pass over a package whose files all parse.
-fn names(manifest: &manifest::Manifest, units: &mut [Unit]) {
+/// The names and type passes. With `api`, also the interface files.
+fn names(manifest: &manifest::Manifest, units: &mut [Unit], api: bool) -> Vec<api::ApiFile> {
     let mut pkg = modules::build(&manifest.name, units);
     let mut extra: Vec<Vec<Diagnostic>> = units.iter().map(|_| Vec::new()).collect();
     for (i, d) in std::mem::take(&mut pkg.diagnostics) {
@@ -187,16 +205,33 @@ fn names(manifest: &manifest::Manifest, units: &mut [Unit]) {
     // Only written `law` blocks ask for `Data`: the operator table's prose
     // laws put no bound on an implementing type (decision GN-18).
     let mut self_eq = std::collections::HashSet::new();
+    let mut reach = vec![Vec::new(); units.len()];
     for (i, res) in resolved.iter().enumerate() {
         if let (Some(res), Some(out)) = (res, extra.get_mut(i)) {
-            self_eq.extend(types::check_file(&env, i, res, out));
+            let (eq, r) = types::check_file(&env, i, res, out);
+            self_eq.extend(eq);
+            if let Some(slot) = reach.get_mut(i) {
+                *slot = r;
+            }
         }
     }
+    let graph = api.then(|| {
+        api::graph::build(
+            &env,
+            env.units,
+            &reach,
+            !manifest.dependencies.is_empty(),
+            manifest.foreign.iter().any(|g| *g != manifest.name),
+        )
+    });
     types::law_data(&env, &self_eq, &mut extra);
     imports::finish(&pkg, &item_tables, units, &file_imports, &mut extra);
     for (u, d) in units.iter_mut().zip(extra) {
         u.diagnostics.extend(d);
     }
+    graph
+        .map(|g| api::render(&pkg, units, &file_imports, &g))
+        .unwrap_or_default()
 }
 
 #[cfg(test)]

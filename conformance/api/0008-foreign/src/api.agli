@@ -1,0 +1,49 @@
+module app
+
+pub type Ops = { run: fn(String) -> String }
+
+pub foreign resource type Stream = "ZSTD_freeCStream"
+
+pub fn bound_of(size: Int) -> Int
+  foreign
+
+pub foreign fn compress_bound(size: Int) -> Int = "ZSTD_compressBound"
+  foreign
+
+pub fn exec(o: Ops) -> String
+  traps Assertion, Contract, Todo
+  foreign
+
+pub fn less(a: text.Doc; b: text.Doc) -> Bool
+  traps Assertion, Contract, Todo
+  foreign
+
+pub fn local(n: Int) -> Int
+
+pub fn make_dep() -> Ops
+  traps Assertion, Contract, Todo
+  foreign
+
+pub fn order<T: Ord>(a: T; b: T) -> Ordering
+  traps Assertion, Contract, Todo
+  foreign
+
+pub fn packed(size: Int) -> Int
+  traps Assertion, Contract, Todo
+  foreign
+
+pub fn shown(a: text.Doc) -> String
+  traps Assertion, Contract, Todo
+  foreign
+
+pub fn sorted(xs: List<text.Doc>) -> List<text.Doc>
+  traps Assertion, Contract, Todo
+  foreign
+
+pub fn trimmed(s: String) -> String
+  traps Assertion, Contract, Todo
+  foreign
+
+pub fn width(a: text.Doc) -> Int
+  traps Assertion, Contract, Todo
+  foreign

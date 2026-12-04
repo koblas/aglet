@@ -1,0 +1,7 @@
+module app
+
+pub foreign fn tick() -> Int = "tick"
+
+pub fn ticks() -> Int {
+  tick()
+}

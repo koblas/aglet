@@ -1,0 +1,104 @@
+[
+  {
+    "code": "E0930",
+    "docs": "agl explain E0930",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "module app\n\npub fn total(n: Int; extra: Int) -> Int\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 4
+              },
+              "file": "src/api.agli",
+              "start": {
+                "col": 1,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "run `agl api`"
+      }
+    ],
+    "message": "`src/api.agli` is stale: it no longer matches the module's public interface",
+    "related": [],
+    "rule": "api-stale",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 3
+      },
+      "file": "src/api.agli",
+      "start": {
+        "col": 1,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "E0930",
+    "docs": "agl explain E0930",
+    "fixes": [],
+    "message": "`src/gone/api.agli` is not in a module: no `.agl` file is in its directory; run `agl api`, which removes it",
+    "related": [],
+    "rule": "api-stale",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 1
+      },
+      "file": "src/gone/api.agli",
+      "start": {
+        "col": 1,
+        "line": 1
+      }
+    }
+  },
+  {
+    "code": "E0930",
+    "docs": "agl explain E0930",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "module app.ledger\n\npub fn balance() -> Int\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 1
+              },
+              "file": "src/ledger/api.agli",
+              "start": {
+                "col": 1,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "run `agl api`"
+      }
+    ],
+    "message": "`src/ledger/api.agli` is missing: every module under `src/` has an interface file",
+    "related": [],
+    "rule": "api-stale",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 1,
+        "line": 1
+      },
+      "file": "src/ledger/api.agli",
+      "start": {
+        "col": 1,
+        "line": 1
+      }
+    }
+  }
+]

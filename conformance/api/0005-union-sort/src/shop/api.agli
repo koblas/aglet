@@ -1,0 +1,3 @@
+module app.shop
+
+pub fn refund(amount: Int) -> Result<Int, bill.Error | billing.Fee>

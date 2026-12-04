@@ -1,0 +1,7 @@
+module app
+
+import app.ledger
+
+pub fn total() -> Int {
+  ledger.balance()
+}

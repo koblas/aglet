@@ -1,0 +1,10 @@
+module app
+
+pub fn post(n: Int) -> Int {
+  check(n)
+}
+
+fn check(n: Int) -> Int {
+  assert n > 0, "positive"
+  return n
+}

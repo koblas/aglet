@@ -1,0 +1,3 @@
+module app.shop.billing
+
+pub type Fee = | Flat | Rush
