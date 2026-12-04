@@ -75,7 +75,9 @@ fn after_tuple(a: take Handle; b: take Handle) -> (Handle, Handle) {
 // A field finished twice.
 fn field_twice(t: take Two) -> Int {
   let n = t.a.close()
-  return n + t.a.close() + t.b.close()
+  let m = t.a.close()
+  let k = t.b.close()
+  return n + m + k
 }
 
 resource type Three = { a: Handle, b: Handle, c: Handle, n: Int }
@@ -93,6 +95,17 @@ fn moved(p: take Three) -> Int {
   let q = p
   let k = p.n
   return k + eat(take q)
+}
+
+// FL-23 (#116): a give-away at the top level of a constructor's or a
+// tuple's arguments is no change while one is evaluated: giving one
+// resource twice there is E0501, as `take h` twice is.
+fn ctor_twice(h: take Handle) -> Two {
+  Two(a: h, b: h)
+}
+
+fn tuple_twice(h: take Handle) -> (Handle, Handle) {
+  (h, h)
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

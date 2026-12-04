@@ -610,8 +610,9 @@ impl Walk<'_, '_> {
     pub(super) fn overlapping_mut(&mut self, call: u32) {
         let mut seen: Vec<(Root, Pass, u32)> = Vec::new();
         let mut positions: Vec<(u32, Pass)> = Vec::new();
-        let mut has_receiver = false;
-        if let Some(callee) = self.ast.nodes(call).next()
+        let mut first: Option<First> = None;
+        let callee = self.ast.nodes(call).next();
+        if let Some(callee) = callee
             && self.ast.kind(callee) == Some(SyntaxKind::FieldExpr)
             && let Some(base) = self.ast.nodes(callee).next()
         {
@@ -623,7 +624,17 @@ impl Walk<'_, '_> {
                 Pass::Read
             };
             positions.push((base, pass));
-            has_receiver = true;
+            first = Some(First::Receiver);
+        } else if let Some(callee) = callee
+            && self.ast.kind(callee) != Some(SyntaxKind::ArgList)
+            && (self.ast.kind(given_place(self.ast, callee)) != Some(SyntaxKind::NameExpr)
+                || self.place_root_of(callee).is_some())
+        {
+            // A computed callee (`adder(mut c)(c.n)`) or a local one
+            // (`k(reset(mut k))`) is evaluated before the arguments, in
+            // the same sequence; a function's name is not (decision FL-24).
+            positions.push((callee, Pass::Read));
+            first = Some(First::Callee);
         }
         if let Some(list) = self.ast.node_of(call, SyntaxKind::ArgList) {
             for a in self.ast.nodes(list) {
@@ -683,12 +694,13 @@ impl Walk<'_, '_> {
                 });
                 self.out.push(d);
                 self.lin.overlaps.insert(call);
+                self.reported_roots.entry(call).or_default().push(root);
                 reported = true;
             }
             seen.push((root, m, e));
         }
         if !reported {
-            self.nested_overlap(call, &positions, has_receiver);
+            self.nested_overlap(call, &positions, Seq::Call { first }, &[]);
         }
         // This call's own `mut` and `take` positions are change sites for
         // the calls around it, which are judged after it.
@@ -701,6 +713,75 @@ impl Walk<'_, '_> {
                     _ => "passed as `mut`",
                 };
                 self.add_change_site(root, e, how);
+            }
+        }
+    }
+
+    /// E0410 among an operator's operands, a list's or tuple's elements,
+    /// an f-literal's placeholders or a `for` range's bounds
+    /// (spec section 5, #113): as among a call's arguments, a sub-expression
+    /// that changes a variable while it is evaluated must be the only one
+    /// to use it.
+    pub(super) fn sequence_overlap(&mut self, n: u32, seq: Seq) {
+        let mut kids: Vec<u32> = self.ast.nodes(n).collect();
+        if matches!(seq, Seq::Range) {
+            // A `for` range's bounds follow its pattern; its body is no
+            // bound.
+            kids.retain(|&e| self.ast.kind(e) != Some(SyntaxKind::Block));
+            kids.drain(..kids.len().min(1));
+        }
+        // A root a part has its E0410 for already (`c` of `c.n + bump(mut c)`
+        // inside `c.n + bump(mut c) + bump(mut c)`) is not judged again in
+        // the sequence around it, or above: one report per chain and root.
+        // Other roots still are.
+        let mut done: Vec<Root> = kids
+            .iter()
+            .filter_map(|&e| self.reported_roots.get(&given_place(self.ast, e)))
+            .flatten()
+            .copied()
+            .collect();
+        done.sort();
+        done.dedup();
+        let positions: Vec<(u32, Pass)> = kids.into_iter().map(|e| (e, Pass::Read)).collect();
+        self.nested_overlap(n, &positions, seq, &done);
+        if !done.is_empty() {
+            self.reported_roots.entry(n).or_default().extend(done);
+        }
+    }
+
+    /// Records a resource place given away without `take` (into a
+    /// constructor or a tuple, or by a `let` of one name; decision FL-14)
+    /// as a change site: it changes its root while it is evaluated
+    /// (spec section 5, ruling #116).
+    pub(super) fn implicit_give(&mut self, e: u32, t: &Ty) {
+        let t = self.tab.resolve(t);
+        if self.env.holds_resource(&t) != Tri::Yes {
+            return;
+        }
+        // An `if` or `match` gives away the place its taken arm ends in
+        // (FL-14's valued tail): every arm's place is a site.
+        let mut work = vec![e];
+        while let Some(v) = work.pop() {
+            let v = given_place(self.ast, v);
+            match self.ast.kind(v) {
+                Some(SyntaxKind::NameExpr | SyntaxKind::FieldExpr) => {
+                    if let Some((root, ..)) = self.place_root_of(v) {
+                        self.add_change_site(root, v, "given away");
+                    }
+                }
+                Some(SyntaxKind::ExprStmt) => work.extend(self.ast.nodes(v).next()),
+                Some(SyntaxKind::Block) => work.extend(self.ast.nodes(v).last()),
+                Some(SyntaxKind::IfExpr) => work.extend(self.ast.nodes(v).skip(1)),
+                Some(SyntaxKind::MatchExpr) => {
+                    let arms: Vec<u32> = self
+                        .ast
+                        .nodes(v)
+                        .skip(1)
+                        .filter_map(|arm| self.ast.nodes(arm).nth(1))
+                        .collect();
+                    work.extend(arms);
+                }
+                _ => {}
             }
         }
     }
@@ -742,10 +823,11 @@ impl Walk<'_, '_> {
     /// closure is E0420's and is not counted (decision FL-18); a read
     /// inside one is (FL-20). One report per call, at the node in the
     /// later of the two positions (FL-17).
-    fn nested_overlap(&mut self, call: u32, positions: &[(u32, Pass)], has_receiver: bool) {
+    fn nested_overlap(&mut self, call: u32, positions: &[(u32, Pass)], seq: Seq, done: &[Root]) {
         if positions.len() < 2 {
             return;
         }
+        let first = seq.first();
         // A conflict needs two positions, so at least one of them is not
         // the widest, and that one names the root: only the narrower
         // positions are walked, which keeps chains and deep nests cheap.
@@ -768,12 +850,46 @@ impl Walk<'_, '_> {
             .frames
             .iter()
             .any(|f| f.kind == Some(SyntaxKind::Lambda));
+        // Positions are in source order: a site or a name maps to the one
+        // holding it by its start, so each root looks only at the
+        // positions that change or name it, not at every pair.
+        let spans: Vec<Span> = positions.iter().map(|&(e, _)| self.ast.span(e)).collect();
+        let lo = spans.first().map_or(0, |s| s.start);
+        let hi = spans.iter().map(|s| s.end).max().unwrap_or(0);
+        let holder = |at: u32| -> Option<usize> {
+            let i = spans.partition_point(|s| s.start <= at).checked_sub(1)?;
+            spans.get(i).is_some_and(|s| at < s.end).then_some(i)
+        };
         let mut best: Option<Conflict> = None;
         for root in roots {
-            if root == Root::SelfValue && in_closure {
+            if (root == Root::SelfValue && in_closure) || done.contains(&root) {
                 continue;
             }
-            for (ai, &(a, _)) in positions.iter().enumerate() {
+            let mut changers: Vec<usize> = self
+                .change_sites
+                .range((root, lo, 0)..(root, hi, 0))
+                .filter_map(|(&(_, at, _), _)| holder(at))
+                .collect();
+            changers.dedup();
+            if changers.is_empty() {
+                continue;
+            }
+            let mut named: Vec<usize> = self
+                .name_sites
+                .range((root, lo, 0)..(root, hi, 0))
+                .filter_map(|&(_, at, _)| holder(at))
+                .collect();
+            named.dedup();
+            for ai in changers {
+                // The report goes to the earliest later position: a pair
+                // whose later position is past the best one found cannot
+                // win.
+                if best.as_ref().is_some_and(|x| ai > x.later.0) {
+                    break;
+                }
+                let Some(&(a, _)) = positions.get(ai) else {
+                    continue;
+                };
                 let Some(site) = self.change_inside(a, root) else {
                     continue;
                 };
@@ -784,11 +900,18 @@ impl Walk<'_, '_> {
                 {
                     break;
                 }
-                for (bi, &(b, pass)) in positions.iter().enumerate() {
+                for &bi in &named {
+                    if best.as_ref().is_some_and(|x| bi.max(ai) > x.later.0) {
+                        break;
+                    }
                     if bi == ai {
                         continue;
                     }
-                    let Some(touch) = self.touch_in(b, pass, root, has_receiver && bi == 0) else {
+                    let Some(&(b, pass)) = positions.get(bi) else {
+                        continue;
+                    };
+                    let Some(touch) = self.touch_in(b, pass, root, seq, first.filter(|_| bi == 0))
+                    else {
                         continue;
                     };
                     let change = Use {
@@ -803,7 +926,7 @@ impl Walk<'_, '_> {
                             changer: ai,
                             later: (bi, touch),
                             earlier: (ai, change),
-                            has_receiver,
+                            first,
                         }
                     } else {
                         Conflict {
@@ -811,7 +934,7 @@ impl Walk<'_, '_> {
                             changer: ai,
                             later: (ai, change),
                             earlier: (bi, touch),
-                            has_receiver,
+                            first,
                         }
                     };
                     if best.as_ref().is_none_or(|x| c.key(self) < x.key(self)) {
@@ -821,11 +944,11 @@ impl Walk<'_, '_> {
             }
         }
         if let Some(c) = best {
-            self.report_nested(call, positions, c);
+            self.report_nested(call, positions, seq, c);
         }
     }
 
-    fn report_nested(&mut self, call: u32, positions: &[(u32, Pass)], c: Conflict) {
+    fn report_nested(&mut self, call: u32, positions: &[(u32, Pass)], seq: Seq, c: Conflict) {
         let (li, later) = c.later;
         let (ei, earlier) = c.earlier;
         let name = self
@@ -833,24 +956,29 @@ impl Walk<'_, '_> {
             .map(|(_, n, _)| n)
             .unwrap_or_default();
         let place = |i: usize| {
-            if c.has_receiver && i == 0 {
-                "the receiver"
+            if let (Some(f), 0) = (c.first, i) {
+                f.name()
             } else {
-                "an argument"
+                seq.part()
             }
         };
         let now = later.describe(place(li));
         let before = earlier.describe(place(ei));
         let fix = if [later.how, earlier.how].contains(&Some("assigned")) {
-            "make the assignment before the call"
+            format!("make the assignment before the {}", seq.whole())
         } else {
-            "bind the inner call with `let` first"
+            "bind the inner call with `let` first".to_string()
+        };
+        let a_part = match (c.first, c.changer) {
+            (Some(f), 0) => f.name(),
+            _ => seq.part(),
         };
         let mut d = Diagnostic::error(
             "E0410",
             self.ast.span(later.node),
             format!(
-                "`{name}` is {now} here, and {before} earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; {fix}"
+                "`{name}` is {now} here, and {before} earlier in the same {whole}: {a_part} that changes a variable must be the only one in its {whole} to use it, so that the order they run in cannot matter; {fix}",
+                whole = seq.whole(),
             ),
         );
         d.related.push(Related {
@@ -859,6 +987,7 @@ impl Walk<'_, '_> {
         });
         self.out.push(d);
         self.lin.overlaps.insert(call);
+        self.reported_roots.entry(call).or_default().push(c.root);
         // A change site this report names is one root cause: it leaves
         // the index, so no call around this one names it again, and the
         // lookups that pass over it stay cheap.
@@ -897,17 +1026,27 @@ impl Walk<'_, '_> {
     /// Whether position `b` (passed `pass`) names `root`, and where: the
     /// position itself, a change inside it, or else its first name of
     /// `root`, closures included.
-    fn touch_in(&self, b: u32, pass: Pass, root: Root, receiver: bool) -> Option<Use> {
+    fn touch_in(
+        &self,
+        b: u32,
+        pass: Pass,
+        root: Root,
+        seq: Seq,
+        first: Option<First>,
+    ) -> Option<Use> {
         if let Some((r, _, _)) = self.place_root_of(b)
             && r == root
         {
-            let how = match (pass, receiver) {
-                (Pass::Read, true) => "read as the receiver",
-                (Pass::Read, false) => "passed by read",
-                (Pass::Mut, true) => "passed as `mut self`",
-                (Pass::Mut, false) => "passed as `mut`",
-                (Pass::Take, true) => "passed with `take self`",
-                (Pass::Take, false) => "passed with `take`",
+            let receiver = first.is_some();
+            let how = match (pass, first) {
+                (Pass::Read, Some(First::Receiver)) => "read as the receiver",
+                (Pass::Read, Some(First::Callee)) => "called",
+                (Pass::Read, None) if matches!(seq, Seq::Call { .. }) => "passed by read",
+                (Pass::Read, None) => "read",
+                (Pass::Mut, _) if receiver => "passed as `mut self`",
+                (Pass::Mut, _) => "passed as `mut`",
+                (Pass::Take, _) if receiver => "passed with `take self`",
+                (Pass::Take, _) => "passed with `take`",
             };
             return Some(Use {
                 node: b,
@@ -1080,6 +1219,70 @@ impl QuietSpans {
 /// Names of locals and `self` by root, then position (design 030).
 pub(super) type NameSites = std::collections::BTreeSet<(Root, u32, u32)>;
 
+/// Where sub-expressions run in sequence (spec section 5): a call's
+/// receiver and arguments, an operator's operands, a list's or a tuple's
+/// elements.
+#[derive(Clone, Copy)]
+pub(super) enum Seq {
+    Call {
+        first: Option<First>,
+    },
+    Operator,
+    List,
+    Tuple,
+    /// An f-literal's placeholders.
+    Text,
+    /// A `for` range's two bounds.
+    Range,
+}
+
+impl Seq {
+    /// What position 0 is when it is not an argument.
+    fn first(self) -> Option<First> {
+        match self {
+            Seq::Call { first } => first,
+            _ => None,
+        }
+    }
+
+    fn part(self) -> &'static str {
+        match self {
+            Seq::Call { .. } => "an argument",
+            Seq::Operator => "an operand",
+            Seq::List | Seq::Tuple => "an element",
+            Seq::Text => "a placeholder",
+            Seq::Range => "a bound",
+        }
+    }
+
+    fn whole(self) -> &'static str {
+        match self {
+            Seq::Call { .. } => "call",
+            Seq::Operator => "operation",
+            Seq::List => "list",
+            Seq::Tuple => "tuple",
+            Seq::Text => "text literal",
+            Seq::Range => "range",
+        }
+    }
+}
+
+/// What a call's position 0 is when it is not an argument.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum First {
+    Receiver,
+    Callee,
+}
+
+impl First {
+    fn name(self) -> &'static str {
+        match self {
+            First::Receiver => "the receiver",
+            First::Callee => "the callee",
+        }
+    }
+}
+
 /// A change site found inside a position.
 struct Site {
     node: u32,
@@ -1125,7 +1328,7 @@ struct Conflict {
     changer: usize,
     later: (usize, Use),
     earlier: (usize, Use),
-    has_receiver: bool,
+    first: Option<First>,
 }
 
 impl Conflict {

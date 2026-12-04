@@ -36,7 +36,8 @@ fn finished(h: Handle) -> Int {
 
 // Given away with `take`; reported once per binding.
 fn passed(h: Handle) -> Int {
-  consume(take h) + consume(take h)
+  let n = consume(take h)
+  return n + consume(take h)
 }
 
 // Bound: reported at the `let`, and not again where `g` is finished.
