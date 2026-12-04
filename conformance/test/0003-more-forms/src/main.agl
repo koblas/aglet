@@ -1,0 +1,93 @@
+module app
+
+type Light =
+  | Red
+  | Green(seconds: Int)
+
+fn greeting(name: String) -> String {
+  match name {
+    "ann" => "hi ann",
+    _ => "who?",
+  }
+}
+
+fn flag(; b: Bool) -> Int {
+  match b {
+    true => 1,
+    false => 0,
+  }
+}
+
+fn nothing(u: ()) -> Int {
+  match u {
+    () => 7,
+  }
+}
+
+fn digit(n: Int) -> Bool {
+  match n {
+    0..10 => true,
+    _ => false,
+  }
+}
+
+fn stopped(light: Light) -> Bool {
+  match light {
+    Green(0) => true,
+    Green(_) => false,
+    Red => true,
+  }
+}
+
+fn odd_sum(n: Int) -> Int {
+  var total = 0
+  for i in 0..n {
+    if i % 2 == 0 {
+      continue
+    }
+    total = total + i
+  }
+  return total
+}
+
+fn first_plus_one(xs: Option<Int>) -> Option<Int> {
+  let x = xs?
+  return Some(x + 1)
+}
+
+fn parse(n: Int) -> Result<Int, String> {
+  if n < 0 {
+    Err("negative")
+  } else {
+    Ok(n)
+  }
+}
+
+fn explain(n: Int) -> String {
+  guard let Ok(v) = parse(n) else e {
+    return e
+  }
+  assert v >= 0, "parse keeps the sign"
+  return "fine"
+}
+
+type Tally = { n: Int }
+
+impl Tally {
+  fn add(mut self, by: Int) {
+    self.n = self.n + by
+  }
+}
+
+fn bump(tally: mut Tally) -> Int {
+  tally.n = tally.n + 100
+  return 1
+}
+
+fn add_to(tally: mut Tally, by: Int) {
+  tally.n = tally.n + by
+}
+
+type Pct = Int in 0..=100
+
+fn to_pct(x: Int) -> Pct { x }

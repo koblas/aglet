@@ -135,7 +135,7 @@ pub fn describe(quote: Quote) -> String {
 | `agl lex <file>` | Prints the token stream (a bootstrap aid) | Built |
 | `agl fmt` | Rewrites into canonical form | Built |
 | `agl fix` | Applies fixes | Not yet |
-| `agl test`, `agl run` | Runs tests and programs in the interpreter | Not yet |
+| `agl test`, `agl run` | Runs tests and programs in the interpreter | `agl test`: the core language. `agl run`: not yet |
 | `agl build` | Compiles through the Rust backend | Phase 2 |
 
 ```text

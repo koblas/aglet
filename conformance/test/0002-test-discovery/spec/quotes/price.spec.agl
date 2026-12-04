@@ -1,0 +1,7 @@
+module app.spec.quotes
+
+import app.quotes
+
+fn price_is_public(t: Test) {
+  t.equal(quotes.price(2), want: 3)
+}

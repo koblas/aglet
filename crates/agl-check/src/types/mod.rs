@@ -21,8 +21,8 @@ mod ty;
 
 pub(crate) use env::{Env, TEST};
 pub(crate) use impls::{law_data, mismatched};
-pub(crate) use infer::Reach;
-pub(crate) use ty::Def;
+pub(crate) use infer::{Facts, Reach};
+pub(crate) use ty::{Def, Ty};
 pub(crate) use ty::{Prim, Tri};
 
 /// The prelude interfaces' names (spec sections 6 and 13).
@@ -43,6 +43,7 @@ pub(crate) fn check_file(
 ) -> (
     std::collections::HashSet<Def>,
     Vec<(agl_syntax::Span, Reach)>,
+    Facts,
 ) {
     sig::check_file(env, unit, out);
     clash::check_file(env, unit, out);
@@ -94,5 +95,5 @@ pub(crate) fn check_file(
         };
         out.retain(|d| !(d.code == "E0161" && (typed.stray.contains(&d.span) || dead(&d.span))));
     }
-    (typed.self_eq, typed.reach)
+    (typed.self_eq, typed.reach, typed.facts)
 }

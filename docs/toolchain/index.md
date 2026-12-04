@@ -14,7 +14,7 @@ what aglet builds today.
 | `agl lex <file>` | Prints the token stream of one file. A bootstrap aid, not in the specification | Built |
 | `agl fix [--review]` | Applies every `safe` fix; with `--review`, also every `review` fix | Not yet |
 | `agl fmt` | Rewrites files into canonical form | Built |
-| `agl test [filter]` | Runs the tests whose cache key changed | Not yet |
+| `agl test [filter]` | Runs the tests whose cache key changed | Runs every test (no cache yet) over the core language; no flags yet |
 | `agl run [-- args]` | Runs `main` in the interpreter with the real `Io` | Not yet |
 | `agl build [--release]` | Compiles through the Rust backend | Phase 2 |
 | `agl api [--check] [--diff <rev>]` | Writes or verifies the `api.agli` interface files, or labels a change as patch, minor or major | Not yet |

@@ -1,6 +1,7 @@
 //! `agl`: the AGL toolchain (spec section 14).
 //!
-//! Bootstrap state: `lex`, `parse`, `check`, `fmt` and `explain` work.
+//! Bootstrap state: `lex`, `parse`, `check`, `fmt`, `explain`, `api` and
+//! `test` (the core language, design 028) work.
 //! `check` on a package (a directory with `agl.toml`) also runs the names
 //! checks; on anything else it runs the lexer, the parser and formatting.
 //! Every other spec command is present and reports that it is not built yet,
@@ -11,6 +12,7 @@ use agl_syntax::{
     Diagnostic, Parsed, SourceFile, Token, codes, diag, lex, load_source, parse_file, tokens_json,
 };
 use clap::{Parser, Subcommand};
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -41,8 +43,26 @@ enum Command {
     },
     /// Rewrite files into canonical form.
     Fmt { paths: Vec<PathBuf> },
-    /// Run tests.
-    Test { filter: Option<String> },
+    /// Run the tests of the package in the current directory.
+    Test {
+        /// Run only the tests whose qualified name contains this.
+        filter: Option<String>,
+        /// Not built yet: the test cache (step 8).
+        #[arg(long)]
+        all: bool,
+        /// Not built yet: generators (step 6).
+        #[arg(long, value_name = "N")]
+        seed: Option<u64>,
+        /// Not built yet: the seeded scheduler (step 5).
+        #[arg(long, value_name = "N")]
+        explore: Option<u64>,
+        /// Not built yet: integration tests (step 5).
+        #[arg(long)]
+        integration: bool,
+        /// Not built yet: copy counts (step 8).
+        #[arg(long)]
+        copies: bool,
+    },
     /// Run `main` in the interpreter.
     Run {
         #[arg(last = true)]
@@ -87,11 +107,25 @@ fn main() -> ExitCode {
             diff.as_deref(),
             cli.json,
         ),
-        Command::Fix { .. }
-        | Command::Test { .. }
-        | Command::Run { .. }
-        | Command::Build { .. }
-        | Command::Guide => {
+        Command::Test {
+            filter,
+            all,
+            seed,
+            explore,
+            integration,
+            copies,
+        } => {
+            let later = all || seed.is_some() || explore.is_some() || integration || copies;
+            if cli.json || later {
+                eprintln!(
+                    "agl: `agl test` takes no --json, --all, --seed, --explore, --integration or --copies yet in the bootstrap compiler"
+                );
+                USAGE
+            } else {
+                test_cmd(Path::new("."), filter)
+            }
+        }
+        Command::Fix { .. } | Command::Run { .. } | Command::Build { .. } | Command::Guide => {
             eprintln!("agl: this command is not implemented yet in the bootstrap compiler");
             USAGE
         }
@@ -299,6 +333,49 @@ fn print_report(report: &agl_check::Report, json: bool) -> u8 {
         status = USAGE;
     }
     status
+}
+
+/// `agl test` (spec sections 12 and 14, design 028): checks the package,
+/// lowers it and runs its tests in the interpreter. A package that does
+/// not check prints its diagnostics and runs nothing.
+fn test_cmd(root: &Path, filter: Option<String>) -> u8 {
+    let manifest = root.join("agl.toml");
+    if !manifest.is_file() {
+        eprintln!("agl: {}: not a package (no agl.toml)", root.display());
+        return USAGE;
+    }
+    let src = match read_package(root, &manifest) {
+        Ok(src) => src,
+        Err(status) => return status,
+    };
+    // Lowering and the evaluator recurse over the program's tree: give them
+    // the stack their depth limits are sized for.
+    let run = std::thread::Builder::new()
+        .stack_size(agl_interp::STACK_SIZE)
+        .spawn(move || {
+            let (report, program) = agl_check::lower_package(src);
+            let Some(program) = program else {
+                let status = print_report(&report, false);
+                return if status == OK { REPORTED } else { status };
+            };
+            // Each result prints as its test ends. A closed pipe (`| head`)
+            // is not an error: the run still decides the status.
+            let mut out = std::io::stdout().lock();
+            let run = agl_interp::run_tests_with(&program, filter.as_deref(), |r| {
+                let _ = out.write_all(r.render().as_bytes());
+                let _ = out.flush();
+            });
+            let _ = out.write_all(run.summary().as_bytes());
+            let _ = out.flush();
+            if run.failed() == 0 { OK } else { REPORTED }
+        });
+    match run.map(std::thread::JoinHandle::join) {
+        Ok(Ok(status)) => status,
+        _ => {
+            eprintln!("agl: internal error: the test runner stopped");
+            USAGE
+        }
+    }
 }
 
 /// `agl api` (spec section 3): writes each module's `api.agli` and removes

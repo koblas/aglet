@@ -116,6 +116,7 @@ impl Walk<'_, '_> {
             Found::Own(it) => {
                 self.private_member(bt, member, &it, span);
                 self.test_method(&it, member, span);
+                self.facts.receivers.insert(n);
                 self.receiver_call(n, bt, member, &it, span)
             }
             Found::Iface {
@@ -125,11 +126,23 @@ impl Walk<'_, '_> {
             } => {
                 self.iface_private(bt, member, iface.as_ref(), module, span);
                 match item {
-                    Some(it) => self.receiver_call(n, bt, member, &it, span),
+                    Some(it) => {
+                        self.facts.receivers.insert(n);
+                        self.receiver_call(n, bt, member, &it, span)
+                    }
                     None => Ty::Unknown,
                 }
             }
             Found::Field(t) => {
+                match self.tab.shallow(bt) {
+                    Ty::Named(Def::Pkg { .. }, _) => {
+                        self.facts.fields.insert(n);
+                    }
+                    Ty::Named(Def::Prelude("Test"), _) => {
+                        self.facts.test_methods.insert(n, member.to_string());
+                    }
+                    _ => {}
+                }
                 if self.env.opaque(bt) && self.owner_module(bt) != Some(self.module) {
                     let tn = self.head_name(bt);
                     self.member_error(
@@ -187,6 +200,9 @@ impl Walk<'_, '_> {
                     );
                 }
                 let name = format!("{}.{member}", self.head_name(bt));
+                if matches!(self.tab.shallow(bt), Ty::Named(Def::Prelude("Test"), _)) {
+                    self.facts.test_methods.insert(n, member.to_string());
+                }
                 self.sig_value(n, name, &sig, Some(bt))
             }
             Found::Std(sig) => self.std_call(n, bt, member, &sig, span),
@@ -687,6 +703,7 @@ impl Walk<'_, '_> {
                 self.lin.known_receivers.insert(receiver);
             }
             if matches!(sig.receiver, Some((Mode::Mut, _))) {
+                self.facts.mut_receivers.insert(n);
                 self.mut_receiver(n, member);
             }
             self.take_receiver(n, &sig);

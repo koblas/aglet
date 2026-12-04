@@ -1,0 +1,378 @@
+//! The typed, desugared intermediate form of an AGL package (DOC-SPEC 15,
+//! "Pipeline"; design note 028). The checker lowers a package that checks
+//! clean into a [`Program`]; the interpreter, and later the Rust emitter,
+//! read it.
+//!
+//! The form is a tree per function. Names are gone: a local is a slot of its
+//! function's frame, a function, constant or type is an index into the
+//! program's tables. Types appear where running needs them: the width of
+//! every integer and float literal, and the declared type of every built
+//! value. Whatever the lowering does not handle yet is an
+//! [`Expr::Unsupported`] node, which fails the test that reaches it.
+
+/// Index of a function in [`Program::funcs`].
+pub type FuncId = u32;
+/// Index of a constant in [`Program::consts`].
+pub type ConstId = u32;
+/// Index of a type in [`Program::types`].
+pub type TypeId = u32;
+/// Index of a local in its function's frame.
+pub type Slot = u32;
+
+/// How deep lowering and the evaluator each recurse over one tree before
+/// they stop with a message. Their caller runs them on a stack sized for it
+/// (`agl_interp::STACK_SIZE`).
+pub const MAX_DEPTH: u32 = 100_000;
+
+/// A lowered package.
+#[derive(Clone, Debug, Default)]
+pub struct Program {
+    /// Package-relative source paths; [`Loc::file`] indexes them.
+    pub files: Vec<String>,
+    pub types: Vec<TypeInfo>,
+    pub funcs: Vec<Func>,
+    pub consts: Vec<Const>,
+    /// The test functions (TS-6), by path and then source order.
+    pub tests: Vec<TestFn>,
+    /// The prelude types the interpreter builds itself.
+    pub prelude: PreludeTypes,
+}
+
+/// Where the prelude's sums are in [`Program::types`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct PreludeTypes {
+    /// `Some` is variant 0, `None` variant 1.
+    pub option: TypeId,
+    /// `Ok` is variant 0, `Err` variant 1.
+    pub result: TypeId,
+}
+
+/// A source position: file index, 1-based line and column.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Loc {
+    pub file: u32,
+    pub line: u32,
+    pub col: u32,
+}
+
+/// A nominal type: a record, a newtype or a sum.
+#[derive(Clone, Debug)]
+pub struct TypeInfo {
+    /// The name as written, `Cart`; values print with it.
+    pub name: String,
+    pub shape: Shape,
+}
+
+#[derive(Clone, Debug)]
+pub enum Shape {
+    /// The field names, in declaration order.
+    Record(Vec<String>),
+    /// One field, `value`.
+    Newtype,
+    Sum(Vec<Variant>),
+}
+
+#[derive(Clone, Debug)]
+pub struct Variant {
+    pub name: String,
+    /// The field names, in declaration order.
+    pub fields: Vec<String>,
+}
+
+/// A function or method. A method's receiver is its first parameter.
+#[derive(Clone, Debug)]
+pub struct Func {
+    /// The qualified name, `app.quotes.total` or `app.Cart.add`.
+    pub name: String,
+    pub loc: Loc,
+    pub params: Vec<Param>,
+    /// Frame size: parameters first, then every other binding.
+    pub slots: u32,
+    pub body: Expr,
+    /// Set when calling the function cannot run yet (a contract clause):
+    /// the call fails the test with this text.
+    pub unsupported: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Param {
+    pub slot: Slot,
+    pub mode: Mode,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mode {
+    Read,
+    Mut,
+    Take,
+}
+
+/// A module or `impl` constant: evaluated on first use, then kept.
+#[derive(Clone, Debug)]
+pub struct Const {
+    pub name: String,
+    pub loc: Loc,
+    pub slots: u32,
+    pub body: Expr,
+}
+
+/// A test function.
+#[derive(Clone, Debug)]
+pub struct TestFn {
+    /// The qualified name the runner prints, `app.quotes.prices_one_more`.
+    pub name: String,
+    pub func: FuncId,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IntTy {
+    Int8,
+    Int16,
+    Int32,
+    Int,
+    UInt8,
+    UInt16,
+    UInt32,
+    UInt64,
+}
+
+impl IntTy {
+    /// The smallest and largest value of the type.
+    pub fn range(self) -> (i128, i128) {
+        match self {
+            IntTy::Int8 => (i8::MIN.into(), i8::MAX.into()),
+            IntTy::Int16 => (i16::MIN.into(), i16::MAX.into()),
+            IntTy::Int32 => (i32::MIN.into(), i32::MAX.into()),
+            IntTy::Int => (i64::MIN.into(), i64::MAX.into()),
+            IntTy::UInt8 => (0, u8::MAX.into()),
+            IntTy::UInt16 => (0, u16::MAX.into()),
+            IntTy::UInt32 => (0, u32::MAX.into()),
+            IntTy::UInt64 => (0, u64::MAX.into()),
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            IntTy::Int8 => "Int8",
+            IntTy::Int16 => "Int16",
+            IntTy::Int32 => "Int32",
+            IntTy::Int => "Int",
+            IntTy::UInt8 => "UInt8",
+            IntTy::UInt16 => "UInt16",
+            IntTy::UInt32 => "UInt32",
+            IntTy::UInt64 => "UInt64",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FloatTy {
+    Float32,
+    Float,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BinOp {
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Rem,
+    Eq,
+    Ne,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnOp {
+    Neg,
+    Not,
+}
+
+/// The `Test` methods the runner provides (DOC-SPEC 12).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TestOp {
+    /// `t.equal(got, want: w)`
+    Equal,
+    /// `t.not_equal(got, unwanted: u)`
+    NotEqual,
+    /// `t.check(that: c, reason: r)`
+    Check,
+    /// `t.fail(reason)`
+    Fail,
+}
+
+/// A place a `mut` argument or an assignment writes: a local, then fields.
+#[derive(Clone, Debug)]
+pub struct Place {
+    pub root: Slot,
+    pub fields: Vec<String>,
+}
+
+/// One argument of a call.
+#[derive(Clone, Debug)]
+pub enum Arg {
+    Value(Expr),
+    /// A `mut` argument or receiver: copied in, and the callee's final
+    /// value written back when the call returns.
+    Mut(Place),
+}
+
+#[derive(Clone, Debug)]
+pub enum Expr {
+    Unit,
+    Bool(bool),
+    Int(i128, IntTy),
+    Float(f64, FloatTy),
+    Str(String),
+    Local(Slot),
+    Const(ConstId),
+    Call {
+        func: FuncId,
+        args: Vec<Arg>,
+        loc: Loc,
+    },
+    /// A record, newtype or variant value; `args` in declaration order.
+    Construct {
+        ty: TypeId,
+        variant: Option<u32>,
+        args: Vec<Expr>,
+    },
+    Field {
+        base: Box<Expr>,
+        name: String,
+        loc: Loc,
+    },
+    Tuple(Vec<Expr>),
+    List(Vec<Expr>),
+    Unary {
+        op: UnOp,
+        expr: Box<Expr>,
+        loc: Loc,
+    },
+    Binary {
+        op: BinOp,
+        lhs: Box<Expr>,
+        rhs: Box<Expr>,
+        loc: Loc,
+    },
+    And(Box<Expr>, Box<Expr>),
+    Or(Box<Expr>, Box<Expr>),
+    If {
+        cond: Box<Expr>,
+        then: Box<Expr>,
+        els: Option<Box<Expr>>,
+    },
+    Match {
+        scrutinee: Box<Expr>,
+        arms: Vec<(Pat, Expr)>,
+        loc: Loc,
+    },
+    Block {
+        stmts: Vec<Stmt>,
+        tail: Option<Box<Expr>>,
+    },
+    Return(Option<Box<Expr>>),
+    Break,
+    Continue,
+    /// `e?` on a `Result` or an `Option`.
+    Try(Box<Expr>),
+    Todo(Loc),
+    /// A `Test` method; `test` is the handle.
+    Test {
+        op: TestOp,
+        test: Box<Expr>,
+        args: Vec<Expr>,
+        loc: Loc,
+    },
+    /// What the interpreter does not run yet: reaching it fails the test.
+    Unsupported {
+        what: String,
+        loc: Loc,
+    },
+}
+
+#[derive(Clone, Debug)]
+pub enum Stmt {
+    /// `let p = e` and `var x = e`.
+    Let(Pat, Expr),
+    Assign(Place, Expr),
+    While {
+        cond: Expr,
+        body: Expr,
+    },
+    /// `while let Some(p) = e`.
+    WhileSome {
+        pat: Pat,
+        value: Expr,
+        body: Expr,
+    },
+    /// `for p in low..high` or `low..=high`, over `Int`.
+    ForRange {
+        pat: Pat,
+        low: Expr,
+        high: Expr,
+        inclusive: bool,
+        body: Expr,
+    },
+    /// `for p in list`.
+    ForEach {
+        pat: Pat,
+        items: Expr,
+        body: Expr,
+    },
+    /// `guard let Some(p) = e else { }` or `guard let Ok(p) = e else x { }`.
+    Guard {
+        pat: Pat,
+        value: Expr,
+        /// Where the error goes, for `Ok`; `None` for `else _` and `Some`.
+        error: Option<Slot>,
+        els: Expr,
+    },
+    Assert {
+        cond: Expr,
+        message: String,
+        loc: Loc,
+    },
+    Expr(Expr),
+}
+
+/// A field of a constructor pattern: by name, or the one positional field.
+#[derive(Clone, Debug)]
+pub enum FieldKey {
+    Name(String),
+    /// The one positional sub-pattern of a one-field constructor.
+    Only,
+    /// A bare name: the one field of a one-field constructor, or the field
+    /// of that name of one with several.
+    Bare(String),
+}
+
+#[derive(Clone, Debug)]
+pub enum Pat {
+    Wild,
+    Bind(Slot),
+    Int(i128),
+    Str(String),
+    Bool(bool),
+    Range {
+        low: i128,
+        high: i128,
+        inclusive: bool,
+    },
+    Unit,
+    Tuple(Vec<Pat>),
+    /// A variant, or a record or newtype by its type name. The checker has
+    /// typed the value, so the name decides.
+    Ctor {
+        name: String,
+        fields: Vec<(FieldKey, Pat)>,
+    },
+    Unsupported {
+        what: String,
+        loc: Loc,
+    },
+}

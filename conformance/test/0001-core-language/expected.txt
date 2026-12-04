@@ -1,0 +1,13 @@
+ok    app.literals_and_arithmetic
+ok    app.floats_compare_by_total_order
+ok    app.records_and_copies
+ok    app.methods_and_constants
+ok    app.sums_and_match
+ok    app.loops_and_recursion
+ok    app.results_and_tuples
+ok    app.float_order
+ok    app.integer_division_truncates
+ok    app.evaluation_order
+ok    app.mut_arguments_come_back_on_err
+
+11 tests: 11 passed, 0 failed

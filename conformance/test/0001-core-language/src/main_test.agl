@@ -1,0 +1,113 @@
+module app
+
+import app.shapes
+
+fn literals_and_arithmetic(t: Test) {
+  let small: Int8 = 100
+  let byte: UInt8 = 255
+  let f: Float = 1.5
+  let g: Float32 = 0.25
+  t.equal(small - 1, want: 99)
+  t.equal(byte, want: 255)
+  t.equal(f * 2.0, want: 3.0)
+  t.equal(g + g, want: 0.5)
+  t.equal(7 / 2, want: 3)
+  t.equal(-7 % 3, want: -1)
+  t.equal(-(2 + 3), want: -5)
+  t.equal(!(1 < 2), want: false)
+  t.equal("a" < "b", want: true)
+  t.check(that: 1 < 2 && 2 <= 2 || 1 > 2, reason: "comparisons combine")
+}
+
+fn floats_compare_by_total_order(t: Test) {
+  let zero = 0.0
+  let nan = zero / zero
+  t.equal(nan, want: nan)
+  t.equal(-0.0, want: 0.0)
+}
+
+fn records_and_copies(t: Test) {
+  let a = Cart(items: [1, 2], owner: "ann")
+  var c = a
+  c.owner = "bob"
+  t.equal(a.owner, want: "ann")
+  t.equal(c, want: Cart(items: [1, 2], owner: "bob"))
+  t.not_equal(a, unwanted: c)
+  add_item(mut c, 3)
+  t.equal(c.items, want: [3])
+}
+
+fn methods_and_constants(t: Test) {
+  var counter = Counter.fresh()
+  counter.bump(2)
+  t.equal(counter.count, want: 7)
+  t.equal(counter.doubled(), want: 14)
+  t.equal(limit, want: 10)
+  t.equal(UserId(3).value, want: 3)
+}
+
+fn sums_and_match(t: Test) {
+  t.equal(next(Red), want: Green(10))
+  t.equal(next(Green(0)), want: Amber)
+  t.equal(next(Green(2)), want: Green(1))
+  t.equal(classify(0), want: "zero")
+  t.equal(classify(5), want: "small")
+  t.equal(classify(-3), want: "negative")
+  t.equal(classify(50), want: "large")
+  t.equal(area(shapes.Rect(width: 2, height: 3)), want: 6)
+  t.equal(area(shapes.Square(4)), want: 16)
+}
+
+fn loops_and_recursion(t: Test) {
+  t.equal(fact(10), want: 3628800)
+  t.equal(sum_to(5), want: 9)
+  t.equal(sum_range(1, UserId(4)), want: 10)
+  t.equal(sum_list([1, 2, 3]), want: 6)
+  t.equal(first_even([1, 3, 4, 6]), want: Some(4))
+  t.equal(first_even([1]), want: None)
+}
+
+fn results_and_tuples(t: Test) -> Result<(), String> {
+  t.equal(quarter(8), want: Ok(2))
+  t.equal(quarter(6), want: Err("odd"))
+  t.equal(halves(3), want: None)
+  t.equal(swap((1, "x")), want: ("x", 1))
+  let q = quarter(4)?
+  t.equal(q, want: 1)
+  t.equal((), want: ())
+  return Ok(())
+}
+
+fn float_order(t: Test) {
+  let zero = 0.0
+  let nan = zero / zero
+  t.check(that: nan > 1.0, reason: "NaN sorts above every number")
+  t.check(that: -nan == nan, reason: "every NaN is one value")
+  t.check(that: !(-0.0 < 0.0), reason: "-0.0 equals 0.0")
+  t.check(that: 1.0 / zero > 1.0e300, reason: "dividing by zero gives an infinity")
+}
+
+fn integer_division_truncates(t: Test) {
+  let min = -9223372036854775807 - 1
+  t.equal(-7 / 2, want: -3)
+  t.equal(-7 % 2, want: -1)
+  t.equal(min % -1, want: 0)
+  t.equal(last_two(), want: 2)
+}
+
+fn evaluation_order(t: Test) {
+  t.check(that: !(false && boom(1)), reason: "`&&` skips its right side")
+  t.check(that: true || boom(1), reason: "`||` skips its right side")
+  t.equal(drain(3), want: 6)
+  t.equal(walk_original([1, 2, 3]), want: 6)
+  t.equal(band(7), want: "low")
+  t.equal(band(12), want: "mid")
+}
+
+fn mut_arguments_come_back_on_err(t: Test) {
+  var c = Counter(0)
+  t.equal(count_then_fail(mut c), want: Err("failed after counting"))
+  t.equal(c.count, want: 1)
+  t.equal(count_then_try(mut c), want: Err("odd"))
+  t.equal(c.count, want: 11)
+}

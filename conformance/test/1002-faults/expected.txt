@@ -1,0 +1,31 @@
+FAIL  app.int_overflow
+      src/main.agl:4:3: trap Overflow: the result does not fit `Int`
+FAIL  app.int8_overflow
+      src/main.agl:8:3: trap Overflow: the result does not fit `Int8`
+FAIL  app.runaway_recursion
+      src/main.agl:12:3: trap StackOverflow: more than 10000 calls deep
+FAIL  app.reaches_todo
+      src/main.agl:15:21: trap Todo: reached `todo`
+FAIL  app.false_assert
+      src/main.agl:18:3: trap Assertion: n must be positive
+FAIL  app.unsigned_below_zero
+      src/main.agl:23:3: trap Overflow: the result does not fit `UInt8`
+FAIL  app.negating_the_minimum
+      src/main.agl:27:3: trap Overflow: the result does not fit `Int`
+FAIL  app.minimum_over_minus_one
+      src/main.agl:31:3: trap Overflow: the result does not fit `Int`
+FAIL  app.widest_product
+      src/main.agl:35:3: trap Overflow: the result does not fit `UInt64`
+FAIL  app.arguments_left_to_right
+      src/main.agl:43:3: trap Assertion: the first argument ran first
+FAIL  app.cyclic_constant
+      src/main.agl:48:1: the constant `app.ping` needs its own value
+ok    app.still_runs
+FAIL  app.failed_constant_first_read
+      src/main.agl:52:22: trap Overflow: the result does not fit `UInt8`
+FAIL  app.failed_constant_read_again
+      src/main.agl:52:22: trap Overflow: the result does not fit `UInt8`
+FAIL  app.receiver_before_arguments
+      src/main.agl:63:3: trap Assertion: the receiver ran first
+
+15 tests: 1 passed, 14 failed

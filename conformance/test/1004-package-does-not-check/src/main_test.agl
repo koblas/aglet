@@ -1,0 +1,5 @@
+module app
+
+fn never_runs(t: Test) {
+  t.equal(one(), want: 1)
+}
