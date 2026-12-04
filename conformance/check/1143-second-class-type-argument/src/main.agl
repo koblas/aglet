@@ -1,0 +1,71 @@
+module app
+
+type Fault = | Fault
+
+fn clocks(cs: List<Clock>) -> Int {
+  cs.len()
+}
+
+fn open(io: Io) -> Result<Io, Fault> {
+  Ok(io)
+}
+
+fn maybe(c: Option<Clock>) -> Int { 0 }
+
+interface Conv<T> {
+  fn conv(self) -> T
+}
+
+// A bound's type argument is storage too (GN-27).
+fn convert<T: Conv<Io>>(x: T) -> Int { 0 }
+
+type Wrap<T> = { item: T }
+
+impl<T> Wrap<T> {
+  fn size(self) -> Int { 1 }
+}
+
+// The `impl`'s parameter is the written `Io`, reported once where written.
+fn wrapped(w: Wrap<Io>) -> Int {
+  w.size()
+}
+
+fn groups(gs: List<Group>) -> Int {
+  gs.len()
+}
+
+// A written result type is reported once, not again at the call that
+// builds it.
+fn wrap(io: Io) -> Option<Io> {
+  Some(io)
+}
+
+fn first<T>(xs: List<T>) -> Option<T> { None }
+
+// A type argument decided by an argument whose written type was reported.
+fn caps(cs: List<Clock>) -> Int {
+  match first(cs) {
+    Some(_) => 1,
+    None => 0,
+  }
+}
+
+fn keep<T, U>(xs: List<T>, u: U) -> Int { 0 }
+
+fn pick<A, B>(a: A, b: B) -> Option<A> { None }
+
+// Only the type arguments the written types decide go unjudged: `U` and
+// `B` are still second-class type arguments.
+fn mixed(cs: List<Clock>, clock: Clock, io: Io) -> Int {
+  let o: Option<Io> = pick(io, clock)
+  let n = match o {
+    Some(_) => 1,
+    None => 0,
+  }
+  return keep(cs, clock) + n
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert args.len() >= 0, "used"
+  return Ok(())
+}

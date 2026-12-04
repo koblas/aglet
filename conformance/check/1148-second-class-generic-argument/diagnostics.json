@@ -1,0 +1,82 @@
+[
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Some`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`identity`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`identity`'s type argument `T` would be `Clock`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Some`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 20
+      }
+    }
+  }
+]

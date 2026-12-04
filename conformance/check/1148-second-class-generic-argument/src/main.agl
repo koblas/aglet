@@ -1,0 +1,31 @@
+module app
+
+fn identity<T>(x: T) -> T { x }
+
+fn wrap(io: Io) -> Int {
+  let o = Some(io)
+  let same = identity(io)
+  let _ = same
+  return match o {
+    Some(_) => 1,
+    None => 0,
+  }
+}
+
+fn tick(c: Clock) -> Int { 1 }
+
+// A generic call nested as an argument is judged too.
+fn nested(io: Io, clock: Clock) -> Int {
+  let n = tick(identity(clock))
+  let o = identity(Some(io))
+  return n +
+    match o {
+      Some(_) => 1,
+      None => 0,
+    }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert wrap(io) + nested(io, io.clock) + args.len() >= 0, "used"
+  return Ok(())
+}

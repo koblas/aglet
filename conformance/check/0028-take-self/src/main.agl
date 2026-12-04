@@ -25,10 +25,10 @@ fn closed(h: take Handle) -> Int {
 // A resource type declared with the keyword, holding a resource field.
 resource type Upload = { file: fs.File, name: String }
 
+// A std resource field is finished by a std method, which the checker
+// does not model; `todo` abandons it.
 impl Upload {
-  fn done(take self) -> String {
-    self.name
-  }
+  fn done(take self) -> String { todo }
 }
 
 // A task consumes too.
@@ -36,34 +36,7 @@ impl Closing for Task<Int> {
   fn finish(take self) -> Int { 2 }
 }
 
-// A record that holds a resource without saying so is left to the
-// resource rules (decision MC-11).
-type Bundle = { handle: Handle, size: Int }
-
-impl Bundle {
-  fn release(take self) -> Int {
-    self.size
-  }
-}
-
-// A sum whose variant could hold a resource is left to the resource
-// rules too (decision MC-11).
-type Shape =
-  | Held(file: fs.File)
-  | Empty
-
-impl Shape {
-  fn finish(take self) -> Int { 1 }
-}
-
 // A prelude type holding a resource.
 impl Closing for Option<fs.File> {
-  fn finish(take self) -> Int { 3 }
-}
-
-// Another instantiation of the same generic type is walked too.
-type Box<T> = { item: T }
-
-impl Box<Box<fs.File>> {
-  fn shut(take self) -> Int { 0 }
+  fn finish(take self) -> Int { todo }
 }

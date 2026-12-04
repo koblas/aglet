@@ -1,0 +1,124 @@
+module app
+
+foreign resource type Handle = "handle"
+
+impl Handle {
+  fn size(self) -> Int { 0 }
+
+  fn close(take self) -> Int { 1 }
+}
+
+resource type Upload = { file: Handle, name: String }
+
+impl Upload {
+  // A read `self`: its resource field is lent too.
+  fn shut(self) -> Int {
+    self.file.close()
+  }
+
+  fn grow(mut self) -> Int {
+    self.file.close()
+  }
+
+  fn peek(self) -> Int {
+    self.file.size()
+  }
+}
+
+fn consume(h: take Handle) -> Int {
+  h.close()
+}
+
+// Finished: the fix takes it with `take`.
+fn finished(h: Handle) -> Int {
+  h.close()
+}
+
+// Given away with `take`; reported once per binding.
+fn passed(h: Handle) -> Int {
+  consume(take h) + consume(take h)
+}
+
+// Bound: reported at the `let`, and not again where `g` is finished.
+fn bound(h: Handle) -> Int {
+  let g = h
+  return g.close()
+}
+
+// Returned.
+fn returned(h: Handle) -> Handle { h }
+
+// Stored in a constructor.
+fn stored(h: Handle) -> Option<Handle> {
+  Some(h)
+}
+
+// A `mut` parameter is lent.
+fn changed(h: mut Handle) -> Int {
+  h.close()
+}
+
+// A field reached through a lent parameter.
+fn field(u: Upload) -> Int {
+  u.file.close()
+}
+
+// A part a pattern binds of a lent value.
+fn part(o: Option<Handle>) -> Int {
+  match o {
+    Some(h) => h.close(),
+    None => 0,
+  }
+}
+
+// A closure's parameter is lent, with no fix.
+fn apply(f: fn(Handle) -> Int, h: Handle) -> Int {
+  f(h)
+}
+
+fn closure(h: Handle) -> Int {
+  apply(fn(x) { x.close() }, h)
+}
+
+// A value chosen from lent ones and bound is given away: each is
+// reported.
+fn pick(a: Handle; b: Handle, first: Bool) -> Int {
+  let h = if first { a } else { b }
+  return h.size()
+}
+
+// A destructuring `let` binds the parts of a lent value, which are lent.
+fn parts(p: (Handle, Int)) -> Int {
+  let (h, n) = p
+  return n + h.close()
+}
+
+// Stored into a field: given away.
+fn put(u: mut Upload, h: Handle) -> Int {
+  u.file = h
+  return 0
+}
+
+impl Upload {
+  fn replace(mut self, h: Handle) -> Int {
+    self.file = h
+    return 0
+  }
+}
+
+// A receiver in parentheses is the same place.
+fn paren(h: Handle) -> Int {
+  h.close()
+}
+
+// A call with E0410 that is not the give-away: both are reported.
+fn both(h: Handle; k: mut Handle) -> Int {
+  consume(take h) + read_twice(k, b: mut k)
+}
+
+fn read_twice(a: Handle; b: mut Handle) -> Int { 0 }
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert args.len() >= 0, "used"
+  return Ok(())
+}

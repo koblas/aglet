@@ -1,0 +1,107 @@
+[
+  {
+    "code": "E0421",
+    "docs": "agl explain E0421",
+    "fixes": [],
+    "message": "this closure captures `h`, a resource (`Handle`), which is never copied: pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 16
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 16
+          }
+        }
+      }
+    ],
+    "rule": "closure-captures-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0421",
+    "docs": "agl explain E0421",
+    "fixes": [],
+    "message": "this closure captures `u`, a resource (`Upload`), which is never copied: pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 16
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 16
+          }
+        }
+      }
+    ],
+    "rule": "closure-captures-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0421",
+    "docs": "agl explain E0421",
+    "fixes": [],
+    "message": "this closure captures `self`, a resource (`Handle`), which is never copied: pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 23
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 23
+          }
+        }
+      }
+    ],
+    "rule": "closure-captures-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 23
+      }
+    }
+  }
+]

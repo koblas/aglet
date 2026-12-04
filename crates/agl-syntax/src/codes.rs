@@ -320,9 +320,36 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0400", "immutable-place", false,
         "assignment to an immutable place",
         "A place that is assigned, or passed as `mut`, starts at a `var`, a `mut` parameter or `mut self`, and may then name fields. `let` bindings, pattern bindings, read parameters and constants never change.\n\nExample: `let n = 0` then `n = 1`.\n\nFix: declare it `var n = 0`, or take the parameter as `mut`.";
+    "E0410", "overlapping-mut", false,
+        "overlapping `mut` or `take` arguments",
+        "A call may change or give away a variable through one argument only, and must not read it through another at the same time: the callee would see two names for one place. Overlap is judged by the root variable, so two fields of one variable overlap. A read argument counts only when it is itself a place: `f(mut xs, xs.len())` reads before the call. The receiver of a `mut self` or `take self` method counts as a `mut` or `take` argument.\n\nExample: `swap(mut x, y: mut x)`, `bump(mut p.a, by: p.b)`, `v.merge(v)` where `merge` takes `mut self`, or `pair(h, b: take h)`.\n\nFix: copy the value first, `let old = v` then `v.merge(old)`. A resource cannot be copied: pass it once.";
+    "E0420", "captured-assignment", false,
+        "closure assigns to a captured variable",
+        "A closure captures by value and works on its own copy, so assigning to a captured `var` or `mut` parameter, passing it as `mut`, or calling a `mut self` method on it would change nothing outside the closure.\n\nExample: `apply(fn(k) { seen = seen + k })`.\n\nFix: return the new value from the closure and assign it outside: `seen = seen + apply(fn(k) { k })`.";
+    "E0421", "closure-captures-resource", false,
+        "closure captures a resource",
+        "A resource is linear: it is never copied, and a closure captures by value. A closure that needs a resource takes it as a parameter.\n\nExample: `apply(fn(k) { file.size() })` where `file: fs.File`.\n\nFix: `with_file(file, fn(f) { f.size() })`.";
+    "E0422", "resource-stored", false,
+        "resource in a `var`, a collection, a message, a plain record field or a type argument",
+        "A resource is linear: it has one owner, which is a parameter, a `let` binding, a function's result (alone or inside `Result` or `Option`), a tuple element, or a field of another resource type. A `var`, a collection element, a channel message, a field of a type that is not a resource type, and a type argument other than `Option` and `Result` would let it be copied or lost.\n\nExample: `var h = open(path)`, `[h]`, a parameter `files: List<fs.File>`, `type Bag = { file: fs.File }`, or `dup(h)` where `fn dup<T>(x: T) -> (T, T)`.\n\nFix: bind it with `let`, declare the holding type `resource type`, and handle each resource on its own.";
+    "E0440", "second-class-stored", false,
+        "capability or task stored",
+        "Capabilities (`Io`, `Clock`, `Fs`, …, `Test`) and tasks are second-class: they may be a parameter, a `let` binding, an argument, or the direct result of a named function, but not a field, a tuple element, a collection element, a type argument, a `var`, a closure's result, or a channel message. This keeps every capability on the stack of the scope that created it; a closure outlives the call that made it.\n\nExample: `type Service = { io: Io }`, `List<Clock>`, `var c = clock`, `Some(io)`, `fn(i: Io) -> Io { i }`.\n\nFix: pass the capability as a parameter where it is needed.";
+    "E0441", "second-class-captured", false,
+        "closure captures a capability or task",
+        "A closure must not capture a capability or a task: it could carry the authority out of the scope that owns it. A closure that needs authority declares a parameter for it.\n\nExample: `apply(fn(k) { tick(io.clock) })`.\n\nFix: `g.spawn(fn(t) { fetch(t, url) })`, taking the capability as the closure's parameter.";
+    "E0500", "resource-not-finished", false,
+        "resource not finished",
+        "A resource owns something outside the heap, so it must be finished on every path that falls off the end of its scope or returns: by a finishing method (one that takes `take self`), by returning it, or by giving it away with `take`. A path that leaves through `?`, a trap or `todo` abandons it instead. A `_` pattern that matches a resource drops it unfinished.\n\nExample: `let h = open(path)` on a path that returns without `h.close()`.\n\nFix: finish it on that path (`h.close()`), or return it or pass it on with `take h`.";
+    "E0501", "used-after-take", false,
+        "resource used after it was given away",
+        "Passing a resource with `take`, calling a `take self` method on it, returning it, binding it or storing it gives it away: the old name is dead, and a resource has one owner.\n\nExample: `close(take h)` followed by `h.size()`.\n\nFix: use the value before giving it away, or keep it and pass it by read.";
     "E0502", "take-not-resource", false,
         "`take self` on a type that is not a resource or task",
         "A receiver written `take self` consumes the value, which only a resource type or a task needs. Any other value is read with `self` or changed with `mut self`.\n\nExample: `impl Counter { fn finish(take self) -> Int { … } }`, where `Counter` is a plain record.\n\nFix: write `self`. A type implementing an interface whose method takes `take self` must itself be a resource or a task.";
+    "E0503", "lent-resource-given-away", false,
+        "lent resource finished or given away",
+        "A resource passed by read is lent: the caller still owns it, and finishes it. The callee may use it, but must not finish it (a `take self` method), give it away with `take`, bind it with `let` or return it. This holds for a read or `mut` parameter, a read or `mut` `self`, a part a pattern binds of one, and any resource field reached through one.\n\nExample: `fn shut(h: Handle) { h.close() }`, or `self.file.close()` in a method that takes `self`.\n\nFix: take the parameter with `take` (`h: take Handle`, `take self`), and pass it with `take` at each call.";
     "E0800", "test-outside-test-file", false,
         "`Test` parameter outside a test file",
         "`Test` is a capability that exists only in test files: the `*_test.agl` files beside a module's other files, and the files under `spec/`. A test, or a helper that checks something, takes `t: Test` as a parameter; ordinary code never names the type.\n\nExample: `fn check_total(t: Test)` in `src/quotes/quote.agl`.\n\nFix: move the function into `src/quotes/quote_test.agl`.";

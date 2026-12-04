@@ -1,7 +1,8 @@
 module app
 
 fn misuses(t: Test) {
-  // `equal` and `forall` need `T: Data`.
+  // `equal` needs `T: Data`; `Io` is second-class, so it is no type
+  // argument at all (E0440, not E0250).
   t.equal(double, want: double)
   t.forall<Io>(fn(each, io) { each.check(that: true, reason: "never") })
   // `Test` has exactly the members DOC-SPEC 12 lists.

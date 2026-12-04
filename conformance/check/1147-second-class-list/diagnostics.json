@@ -1,0 +1,62 @@
+[
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class value: it cannot be stored in a list; pass it on its own",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class value: it cannot be stored in a list; pass it on its own",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Task<Int>` is a task, a second-class value: it cannot be stored in a list; pass it on its own",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 12
+      }
+    }
+  }
+]

@@ -291,6 +291,16 @@ impl Walk<'_, '_> {
             .filter(|(_, s)| !**s)
             .map(|((f, _), _)| format!("`{f}`"))
             .collect();
+        // A `..` drops the fields it skips, as `_` would (linearity).
+        if let Some((r, _)) = rest {
+            let skipped: Vec<Ty> = fields
+                .iter()
+                .zip(&seen)
+                .filter(|(_, s)| !**s)
+                .map(|((_, t), _)| t.clone())
+                .collect();
+            self.lin.wilds.insert(r, Ty::Tuple(skipped));
+        }
         match rest {
             None if !missing.is_empty() => note(Diagnostic::error(
                 "E0200",

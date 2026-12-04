@@ -261,6 +261,26 @@
     }
   },
   {
+    "code": "E0420",
+    "docs": "agl explain E0420",
+    "fixes": [],
+    "message": "`v` is captured by this closure, which works on its own copy, so `bump`, which takes `mut self`, cannot change it: return the new value from the closure instead",
+    "related": [],
+    "rule": "captured-assignment",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 47
+      }
+    }
+  },
+  {
     "code": "E0400",
     "docs": "agl explain E0400",
     "fixes": [],

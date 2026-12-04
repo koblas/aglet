@@ -2,7 +2,7 @@
 
 **Implements:** DOC-SPEC 5 (E0410, closures: E0420, E0441), 7 (E0107, E0108, E0110, E0112),
 8 (second-class values: E0440, E0441), 10 (resources: E0421, E0500, E0501), 15 build step 4.
-**Pitfalls:** IMP-8, IMP-12, IMP-13, IMP-22. **Picks up:** #54, #41 (CHK-2: E0112). **Status:** A built; B and C designed
+**Pitfalls:** IMP-8, IMP-12, IMP-13, IMP-22. **Picks up:** #54, #41 (CHK-2: E0112). **Status:** A, B and C built
 
 ## Scope
 
@@ -19,9 +19,9 @@ B and C are stacked on A's branch. **Not taken: #46** (UN-9, `main`'s shape). DO
 shape but assigns no code to a wrong one, so it needs a ruling, not a flow check.
 
 Left to later work (`deferred` issues): E0500/E0501 on std resources (`fs.File`, `net.Conn`:
-their methods are not modelled, so every use is an unknown callee and the walk stays silent);
-E0440 on a type argument inferred at a generic call other than a parameter typed by a bare type
-parameter (below).
+their methods are not modelled, so every use is an unknown callee and the walk stays silent, #50);
+Task's `join` and `cancel` (#74); resource fields of nested records (#75). E0440 on every
+inferred type argument is in B (FL-7), so nothing is left of it.
 
 ## Design: PR A
 
@@ -111,49 +111,76 @@ second-class; and an argument typed second-class whose parameter's declared type
 parameter (`Some(io)`, `Ok(io)`, `identity(io)`). A closure capture of a binding that got E0440
 gets no E0441.
 
-**E0410.** For each call: the receiver (as `mut` when the method takes `mut self`, else read) and
-each argument. A `mut` argument contributes its place's root binding; a read argument contributes
+**E0410.** For each call: the receiver (as `mut` when the method takes `mut self`, `take` when it
+takes `take self`, else read) and each argument. A `mut` argument contributes its place's root binding; a read argument contributes
 its root only when the argument is itself a place (a name or field path), since a computed value
 such as `xs.len()` is not the variable. A root that is `mut` in one position and present in
 another is E0410 at the later one, naming the earlier. Judged by root, so `f(mut p.a, mut p.b)` is
-E0410: DOC-SPEC 5 says "the same variable" (a `ruling` issue asks about disjoint fields).
+E0410: DOC-SPEC 5 says "the same variable" (ruled in #66). A `take` position overlaps a read or a
+`mut` one, but not another `take`, which is E0501's (ruled in #73, FL-4).
 
-Not in B: rule 2 (finishing methods and an abandon action, no code), the channel-message site of
-E0440 beyond a written `Sender<Io>`, a closure returning a capability, and derived capabilities:
-`let c = io.clock` types `Unknown` today, so a closure capturing `c` gets no E0441 (`deferred`).
-Cascades to pin in B: a nested closure reports E0441 once, at the outer closure's capture; `let
-xs: List<Io> = [io]` is E0440 at the annotation only; `f(mut x, mut x)` with `let x` is E0400
-alone.
+**E0422** (ruled in #67 and #78, spec revs 293 and 295). At a written generic type other than
+`Option` and `Result` whose type arguments hold a resource (lowered in the scope of its item, the
+outer one when nested), at a field holding one in a type not declared `resource`, at a call's
+inferred type argument holding one (not `Some`, `Ok`, `Err`, nor one a reported type decides),
+at a `var` whose value holds one, and at a list literal's element unless the written expected
+type was reported. A value that holds a second-class one is E0440's. A tuple may hold one.
+
+**E0440 at a closure's result** (ruled in #70). Each closure's result type is kept and judged
+after the walk; a second-class one is E0440 at the closure's `fn`.
+
+Not in B: rule 2 (finishing methods and an abandon action, no code); the channel-message sites of
+E0440 beyond a written `Sender<Io>` and of E0422, which wait on the channel methods (#50);
+derived capabilities (`let c = io.clock` types `Unknown`, so a closure capturing `c` gets no
+E0441) and a captured `var` changed through a std method (`xs.push(k)`, no E0420), both waiting
+on std signatures (#50). Cascades pinned in B: a nested closure reports E0441 once, at the outer
+closure's capture; `let xs: List<Io> = [io]` is E0440 at the annotation only; `f(mut x, mut x)`
+with `let x` is E0400 and E0410 (FL-4); a captured `var` holding a capability is E0440 and E0441
+(FL-7).
 
 ## Design: PR C
 
-**E0500 / E0501, linearity** (IMP-12). A new `types/flow.rs` walks each function and closure
-body after typing, with an explicit work stack, so it needs no depth cap; it never gives up
-silently, which would accept a program unchecked (as FL-9 rules for E0107). It reads
-binding types and, per call, the callee's receiver and parameter modes, which the type pass
-records.
+**E0500 / E0501, linearity** (IMP-12). `types/infer/linear.rs` walks each function and closure
+body once the file is typed (`Walk::linearity`). The type pass records what it needs in
+`linear::Facts`: each function's receiver and whether its result is not `()`, the receivers of
+method calls with a known signature and those taking `take self`, the calls with a known
+callee, those returning `Never`, the constructor callees, and each wildcard pattern's type.
 
-- **Owned:** a `let` or pattern binding whose type holds a resource (`holds_resource == Yes`), a
-  `take` parameter and a `take self` receiver. A read parameter or `self` is **lent** (rule 1): never
-  E0500, and `take x` of a lent `x` is E0501's sibling, not a move (it is a type error of the
-  call, left to the mode check). `Task` follows rule 1 only: E0501, no E0500.
-- **State** per owned binding is a pair of flags, *may be live* and *may be gone* (with the span
-  of a take), joined over paths; `Lost` when passed to a callee whose modes are unknown (never
-  reported). E0500 when a path leaves with *may be live*; E0501 at a use with *may be gone*.
-- **Gone by:** `take x`; a `take self` call on `x`; `return` or a function's tail naming `x` as a
-  value (`fn pass(r: take R) -> R { r }`); binding or storing it by value (`let y = x`, a field
-  of a resource constructor); a `match` on it, whose arms own what they bind
-  (`match r { Ok(f) => …, Err(e) => … }`). In a `take self` method, finishing each resource field
-  of `self` (`self.file.close(fs)?`) finishes `self` (DOC-SPEC 10).
-- `f(r, take r)`: the take is evaluated after the lend, left to right; accepted.
-- **Leaving:** falling off a scope's end, `return`, and `break`/`continue` out of a loop body that
-  owns a binding check it; `?`, a trap and `todo` abandon (rule 4). A loop body is walked twice,
-  but only paths that reach the end of the body or `continue` feed the second pass, so a body
-  that always `break`s gives no false E0501.
-- `let (a, _) = two_resources()` drops a resource through `_`: E0500 at the `_` (decision N-15
-  left it here).
-- Cascades: an unused resource binding is E0161 only. `let _ = r` is E0331 only. A binding that
-  got E0501 gets no E0500.
+- **Owned** (FL-13): a `let`, pattern or guard-`else` binding of an owned value (an owned
+  binding, or a new value such as a call) whose type holds a resource or a task, a `take`
+  parameter, and `self` in a `take self` method. A record is owned by its resource fields
+  (`t.a`, `self.file`), each a slot of its own; a sum, `Option` or tuple whole. A lent value (a
+  parameter without `take`, a read or `mut` `self`, a part a pattern binds of one) is recorded
+  as lent, not owned: giving it away is E0503 (FL-14, ruled in #72). A foreign
+  resource's own `take self` method finishes it. `Task` follows rule 1 only (`holds_linear`, a
+  new `Leaf::Linear`, excludes it): E0501, no E0500.
+- **State** per owned binding and path: *live*, *gone* (with the span of the give-away) and
+  *lost*, joined where paths meet. E0500 when a path leaves with *live*; E0501 at a use with
+  *gone*.
+- **Gone by:** `take x`; a `take self` call on `x`; `x` as a value that is returned, a block's
+  value where that value is used, bound (`let y = x`), assigned, stored in a tuple, list or
+  constructor (`Some(x)`, `Upload(file: x, …)`), or matched (the arms own what they bind).
+- **Lost** (FL-13) only where modes are unknown: a std method on it (`f.flush()`, #50), an
+  argument of a call whose callee is unknown, a field of it given away. A package callee is
+  always known, so a lend leaves it held.
+- **A call's give-aways** (`take` places, constructor arguments, a `take self` receiver) happen
+  after all its arguments are read: `f(take h, h.size())` is accepted, `f(r, b: take r)` is
+  B's E0410 (ruled in #73), and a call with E0410 reports no E0501 or E0503 (FL-15).
+- **E0503** (ruled in #72): a give-away of a place rooted at a lent binding whose type holds a
+  resource; once per binding, with a `review` fix that takes the parameter with `take`. A
+  scrutinee, `let _ =`, a destructuring `let`, a `var` and a list element unpack instead
+  (E0331 and E0422 own the last three). A collection binding is E0422's and is not owned.
+- **Leaving:** a block's end, `return`, and `break`/`continue` for the loop's own bindings
+  check what is held; `?`, `todo`, `assert false` and a call returning `Never` abandon (rule 4).
+- **Loops** (FL-12): the body is walked once silently to find what it gives away on paths that
+  reach its end or `continue`, then again from the joined state, reporting. Control flow never
+  depends on the state, so one silent pass suffices, and nested loops cost one extra pass per
+  level, not one per path.
+- **Never gives up:** expressions are walked with an explicit stack, an `else if` chain as a
+  loop; only constructs that open a block recurse, and the parser bounds their nesting (E0059).
+- `let (a, _) = two()` and `Some(_) =>` drop a resource through `_`: E0500 at the `_`.
+- Cascades (FL-6): an unused resource binding is E0161 only, its fix to `_` `review`; `let _ = r` is E0331 only; a
+  binding that got E0501 gets no E0500; E0500 once per binding.
 
 ## Errors and recovery
 
@@ -168,10 +195,13 @@ of introduction only; E0441 and E0421 once per binding per closure; E0500 once p
 | FL-1 | E0107 over a refinement | Its declared integer range; silent for any other refinement |
 | FL-2 | What ends a guard's `else` | Its type: `Never` from `return`, `break`, `continue`, `todo`, `assert false`, a call of a function whose result is `Never` (`t.fail`), and an `if`/`match` whose branches all are. `while true` is not `Never`. An `Unknown` tail is judged only when it comes from a std value |
 | FL-3 | The E0107 fix's arm text, and its span | Arms bind nothing (`_`, `todo`), so no E0161; the span is the whole match. DOC-SPEC 14's own fix `Backordered(eta) => todo` leaves `eta` unused (E0161): ruled in #65, spec rev 293 now writes `Backordered(_) => todo` |
-| FL-4 | E0410: disjoint fields; computed read arguments | By root; only place arguments count (`ruling` issue for the first) |
-| FL-5 | A resource in a `var`, a collection or a message | DOC-SPEC 10 rule 5 forbids it but gives no code (only capture, E0421). Not reported; `ruling` issue |
-| FL-6 | Unused resource binding: E0161 or E0500 | E0161 |
+| FL-4 | E0410: disjoint fields; computed read arguments; `take` | By root; only place arguments count; `take` overlaps a read or a `mut` (ruled in #66 and #73) |
+| FL-5 | A resource in a `var`, a collection or a message | E0422 (ruled in #67); messages wait on #50 |
+| FL-6 | Unused resource binding: E0161 or E0500 | E0161; `let _ = r` E0331; E0501 hides E0500 |
+| FL-12 | E0500/E0501 across a loop | One silent pass, then a reporting pass from the joined state |
+| FL-13 | Where a resource's fate is unknown | Only an unmodelled (std) callee or method; a package callee never loses it |
 | FL-7 | `Test` as second-class | Yes: DOC-SPEC 14/E0800 call it a capability |
+| FL-11 | A closure returning a capability; a capability as a message | E0440 at the closure (ruled in #70); messages wait on #50 |
 | FL-8 | E0107 when the scrutinee's type is unknown | The arms' constructors decide, as E0109's refutability does |
 | FL-9 | A match too large to check | 50 000 steps and 256 columns per match, then E0107 "too large to check", no fix (ruled in #68, rev 293); past 32 uncovered cases the diagnostic has no fix |
 | FL-10 | Values that do not exist | A constructor with a `Never` field holds no value; an arm matching no value of the type is E0108; strings compare by value |
@@ -216,3 +246,55 @@ E0500).
   MINOR fixed: no fix after the budget, empty match lists variants, one `keys` helper, `Some`
   resolved in `while let`. Not pinned: no fix offered on a one-line match (`agl fmt` never
   writes one).
+- spec-reviewer (review B, 34df628): fix-then-ship — 6 MAJOR fixed (a nested generic call is
+  judged; a written result or argument type suppresses the call's E0440; E0440 no longer hides
+  E0441, nor E0400 E0410; the receiver path agrees with the arguments; FL-5 pinned; FL-11 to
+  `ruling` #70); MINOR fixed: a local type named like a capability, E0410's title; the std
+  `xs.push` gap noted on #50.
+- rust-reviewer (review B, 34df628): fix-then-ship — 5 MAJOR fixed (elements under an inferred
+  expected type, `self` captures, the `Ok(io)` double report, the E0800 scan, the untested
+  branches pinned); MINOR fixed: dead map and receiver check, lazy capture name, the closure's
+  first token, one closure stack in the scope walk. Kept: E0440 and E0441 at one `io` stored in a
+  tuple inside a closure are two mistakes.
+- spec-reviewer (review B r2, 73ca592): fix-then-ship — 2 MAJOR fixed (E0410 skips only a
+  captured or closure `self` root, not the whole call; E0440 suppression is per type parameter,
+  not per call or statement); MINOR fixed: FL-7 reworded, both pinned in `check/1140` and
+  `check/1143`.
+- spec-reviewer (review C, 543e3ed): fix-then-ship — 7 MAJOR fixed (a lent scrutinee's parts
+  are lent; a record is owned field by field; a sum's `take self` owns `self` whole; a guard's
+  `else` binding is owned; `assert false` abandons; E0161's fix to `_` on a resource is
+  `review`); 2 MAJOR to `ruling` (finishing a lent resource #72, lend and take in one call #73);
+  MINOR fixed: the loop's repeated give-away labelled, coverage cases; Task methods deferred
+  (#74).
+- rust-reviewer (review C, 543e3ed): fix-then-ship — 2 MAJOR fixed (`_` on a lent value; cases
+  for `else if`, `guard`, `continue`, `while let`, stores, `Never` calls); MINOR fixed: the dead
+  arm-guard branch, one closing-brace helper, no state clone at jumps, E0161 spans built once,
+  one `place` lookup, the `let _` side effect. Kept: one report per binding across E0500 and
+  E0501 (FL-6).
+- spec-reviewer (review C r2, c847715): fix-then-ship — 3 MAJOR fixed (a record with no
+  resource field finishes on entry; `..` skipping a resource field is E0500; a branch value of
+  lent parts is lent); MINOR: nested record fields deferred (#75), cases added.
+- rust-reviewer (review C r2, c847715): fix-then-ship — 1 MAJOR fixed (a record owned by its
+  fields reports once per binding, naming its fields); MINOR fixed: a plain field read after the
+  whole record was given away is E0501, the empty `for` arm, cases for a sum `self` and
+  three-field records.
+- spec-reviewer (review rulings, a323e7c; A 7d9c4f4, B df5b52b, C a323e7c): fix-then-ship — 4
+  MAJOR fixed in fcea027 and 51643c5 (a `var` resource is also judged as a `let`; `take` twice
+  pinned in `check/1157`; tasks left out of E0503, recorded in FL-14; E0422 through a type
+  parameter recorded in FL-5 and deferred, #77); MINOR fixed: a pattern part's fix takes its
+  parameter, `check/0051` accepts a written `fn(Io) -> Io`; MINOR recorded: `take` on a
+  non-resource beside #51 (FL-4); spec gaps to `ruling` #78; FL-7 closure result deferred, #79.
+- rust-reviewer (review rulings, a323e7c): fix-then-ship — 2 MAJOR fixed in fcea027 (a lent
+  value stored into a field is E0503, cases `put`, `replace`, `paren`, `both` in `check/1158`);
+  MINOR fixed: give-aways queued in one pass (no quadratic insert), a parenthesised receiver,
+  one `take_receivers` set, 1158's comments. Kept: `place_tys` for every name and field, the
+  E0200 beside E0503 for a closure under `fn(take T)`.
+- spec-reviewer (review #78, abb892a): fix-then-ship — 1 MAJOR fixed (an unused binding of a
+  type that is E0422's keeps a `review` E0161 fix; `risky` now walks collections' arguments and
+  sums' payloads); MINOR fixed: a constructor's own E0422 advice, nested `Result<Option<…>>`
+  pinned in `check/0053`; recorded in FL-5: E0500 beside E0422 for a resource lent to a generic,
+  an explicit type argument reported at the callee. #77 fixed by this change.
+- rust-reviewer (review #78, abb892a): fix-then-ship — 1 MAJOR fixed (constructor message;
+  `Task<Handle>` and a generic pass-through are E0422 as rev 295 reads, recorded in FL-5);
+  MINOR pinned: one report each for a written and an inferred `Box`, a `var` of one, a tuple
+  field. Kept: lowering each written generic type (linear, bounded by E0059).

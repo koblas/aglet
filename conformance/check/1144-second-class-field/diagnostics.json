@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 3
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 36,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Task` is a task, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 7
+      }
+    }
+  }
+]
