@@ -11,7 +11,11 @@ use agl_ir::{
 };
 use agl_syntax::{Child, Keyword, Punct, SourceFile, Span, SyntaxKind, TokenKind};
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
+
+/// The issues that own what this slice leaves out (design note 032).
+const DISPATCH: &str = "#127";
+const MUT_THROUGH_VALUE: &str = "#130";
 
 /// What every body of one file reads.
 pub(super) struct Cx<'a> {
@@ -24,6 +28,15 @@ pub(super) struct Cx<'a> {
     pub(super) prog_types: &'a [TypeInfo],
     /// The std members called so far, `Program::std`.
     pub(super) std: &'a RefCell<Vec<ir::StdRef>>,
+    /// The lambdas lowered so far, `Program::lambdas`.
+    pub(super) lambdas: &'a RefCell<Vec<ir::Lambda>>,
+}
+
+/// The slots a lambda being lowered reads, and those bound inside it.
+#[derive(Default)]
+struct Open {
+    used: BTreeSet<u32>,
+    bound: BTreeSet<u32>,
 }
 
 /// The state of one body: its frame's slots.
@@ -37,6 +50,10 @@ struct Body<'c, 'a> {
     depth: u32,
     /// A binding the name walk did not record was met: see `lost_binding`.
     lost: bool,
+    /// The lambdas open around the node being lowered, innermost last.
+    open: Vec<Open>,
+    /// The lambdas of this body, whose frame size is known at its end.
+    own_lambdas: Vec<usize>,
 }
 
 fn not_built(what: &str, issue: &str) -> String {
@@ -82,6 +99,7 @@ pub(super) fn function(cx: &Cx<'_>, f: u32, name: String) -> ir::Func {
         .any(|c| cx.ast.kind(c) == Some(SyntaxKind::Clause) && is_contract(&cx.ast, c))
         .then(|| not_built("contract checks (`requires`, `ensures`)", "step 6"))
         .or_else(|| b.lost.then(lost_binding));
+    b.finish_lambdas();
     ir::Func {
         name,
         loc,
@@ -127,6 +145,7 @@ pub(super) fn constant(cx: &Cx<'_>, c: u32, name: String) -> ir::Const {
             loc,
         },
     };
+    b.finish_lambdas();
     ir::Const {
         name,
         loc,
@@ -144,7 +163,33 @@ impl<'c, 'a> Body<'c, 'a> {
             self_slot: None,
             depth: 0,
             lost: false,
+            open: Vec::new(),
+            own_lambdas: Vec::new(),
         }
+    }
+
+    /// Gives each lambda of this body the body's frame size.
+    fn finish_lambdas(&self) {
+        let mut all = self.cx.lambdas.borrow_mut();
+        for &i in &self.own_lambdas {
+            if let Some(l) = all.get_mut(i) {
+                l.slots = self.next;
+            }
+        }
+    }
+
+    /// Records a read of slot `s` in every open lambda.
+    fn read_slot(&mut self, s: u32) -> u32 {
+        for o in &mut self.open {
+            o.used.insert(s);
+        }
+        s
+    }
+
+    /// The slot of local binding `id`, read here.
+    fn local(&mut self, id: usize) -> u32 {
+        let s = self.slot_of(id);
+        self.read_slot(s)
     }
 
     fn ast(&self) -> &Ast<'a> {
@@ -188,14 +233,18 @@ impl<'c, 'a> Body<'c, 'a> {
 
     /// The slot of binding node `n` (a `BindPat`, `VarStmt`, `Param`, …).
     fn binding(&mut self, n: u32) -> u32 {
-        match self.cx.res.and_then(|r| r.binds.get(&n)).copied() {
+        let s = match self.cx.res.and_then(|r| r.binds.get(&n)).copied() {
             Some(id) => self.slot_of(id),
             // A binding the walk did not record: the body cannot run.
             None => {
                 self.lost = true;
                 self.fresh()
             }
+        };
+        for o in &mut self.open {
+            o.bound.insert(s);
         }
+        s
     }
 
     fn facts(&self) -> Option<&'a Facts> {
@@ -263,7 +312,7 @@ impl<'c, 'a> Body<'c, 'a> {
                 Some(&e) => Expr::Try(Box::new(self.expr(e))),
                 None => self.unsupported(n, "internal error: `?` with no operand".into()),
             },
-            SyntaxKind::Lambda => self.unsupported(n, not_built("a closure", "#95")),
+            SyntaxKind::Lambda => self.lambda(n),
             _ => self.unsupported(
                 n,
                 format!("internal error: no lowering for {}", kind.name()),
@@ -367,10 +416,12 @@ impl<'c, 'a> Body<'c, 'a> {
             Some(ShowFact::Other(name)) => {
                 let head = name.split('<').next().unwrap_or_default();
                 let issue = match head {
-                    "Option" | "Result" => "#121",
+                    "Option" | "Result" | "Seq" => "#121",
+                    // A type the checker could not settle (TY-2).
+                    "_" => "#49",
                     "Trap" => "#96",
                     "Cancelled" => "step 5",
-                    _ => "#95",
+                    _ => DISPATCH,
                 };
                 self.unsupported(e, not_built(&format!("`Show` of `{name}`"), issue))
             }
@@ -417,12 +468,12 @@ impl<'c, 'a> Body<'c, 'a> {
     fn name(&mut self, n: u32) -> Expr {
         if self.ast().has_keyword(n, Keyword::SelfValue) {
             return match self.self_slot {
-                Some(s) => Expr::Local(s),
+                Some(s) => Expr::Local(self.read_slot(s)),
                 None => self.unsupported(n, "internal error: `self` outside a method".into()),
             };
         }
         if let Some(id) = self.cx.res.and_then(|r| r.locals.get(&n)).copied() {
-            return Expr::Local(self.slot_of(id));
+            return Expr::Local(self.local(id));
         }
         self.item_or_ctor(n)
     }
@@ -444,13 +495,29 @@ impl<'c, 'a> Body<'c, 'a> {
                         not_built("a foreign function as a value", "foreign code"),
                     ),
                 },
-                _ => self.unsupported(n, not_built("this item used as a value", "#95")),
+                _ => self.unsupported(n, "internal error: an item used as a value".into()),
             };
         }
         if let Some(owner) = facts.and_then(|f| f.ctors.get(&n)) {
-            return self.construct(n, owner, Vec::new());
+            return match self.construct(n, owner, Vec::new()) {
+                Expr::Construct { ty, variant, .. } => match self.field_count(ty, variant) {
+                    0 => Expr::Construct {
+                        ty,
+                        variant,
+                        args: Vec::new(),
+                    },
+                    1 => Expr::CtorFunc { ty, variant },
+                    // Positional arguments would bind fields the spec says
+                    // are labeled (DOC-SPEC 4; ruling #131, decision CL-4).
+                    _ => self.unsupported(
+                        n,
+                        not_built("a constructor of two or more fields as a value", "#131"),
+                    ),
+                },
+                e => e,
+            };
         }
-        self.unsupported(n, not_built("this name", "#95"))
+        self.unsupported(n, "internal error: a name with no fact".into())
     }
 
     fn field(&mut self, n: u32) -> Expr {
@@ -477,7 +544,10 @@ impl<'c, 'a> Body<'c, 'a> {
                     loc: self.loc(n),
                 };
             }
-            return self.unsupported(n, not_built("a std function used as a value", "#95"));
+            if s.method {
+                return self.unsupported(n, "internal error: a std method used as a value".into());
+            }
+            return Expr::StdFunc(self.std_op(s.owner, &s.name));
         }
         let m = self.member_name(n);
         if facts.is_some_and(|f| f.test_methods.contains_key(&n)) {
@@ -521,7 +591,7 @@ impl<'c, 'a> Body<'c, 'a> {
             _ => None,
         };
         let Some(ty) = ty else {
-            return self.unsupported(n, not_built(&format!("the constructor `{name}`"), "#95"));
+            return self.unsupported(n, format!("internal error: the constructor `{name}`"));
         };
         let variant = match self.cx.prog_types.get(ty as usize).map(|t| &t.shape) {
             Some(Shape::Sum(vs)) => match vs.iter().position(|v| v.name == name) {
@@ -533,6 +603,22 @@ impl<'c, 'a> Body<'c, 'a> {
             _ => None,
         };
         Expr::Construct { ty, variant, args }
+    }
+
+    /// Not built: a `mut` argument in call `n` through a function value
+    /// (decision CL-3).
+    fn mut_through_value(&mut self, n: u32, args: &[u32]) -> Option<Expr> {
+        args.iter()
+            .any(|&a| self.ast().has_keyword(a, Keyword::Mut))
+            .then(|| {
+                self.unsupported(
+                    n,
+                    not_built(
+                        "a `mut` argument through a function value",
+                        MUT_THROUGH_VALUE,
+                    ),
+                )
+            })
     }
 
     fn call(&mut self, n: u32) -> Expr {
@@ -565,9 +651,29 @@ impl<'c, 'a> Body<'c, 'a> {
             return self.refine_of(n, r, &args);
         }
         if let Some(id) = self.cx.res.and_then(|r| r.locals.get(&callee)).copied() {
+            if let Some(e) = self.mut_through_value(n, &args) {
+                return e;
+            }
             let values = args.iter().map(|&a| self.arg_value(a)).collect();
             return Expr::CallValue {
-                callee: Box::new(Expr::Local(self.slot_of(id))),
+                callee: Box::new(Expr::Local(self.local(id))),
+                args: values,
+                loc,
+            };
+        }
+        // Any other callee that is no name or member (a call's result, a
+        // lambda, an index) is a function value.
+        if !matches!(
+            self.ast().kind(callee),
+            Some(SyntaxKind::NameExpr | SyntaxKind::FieldExpr)
+        ) {
+            if let Some(e) = self.mut_through_value(n, &args) {
+                return e;
+            }
+            let f = self.expr(callee);
+            let values = args.iter().map(|&a| self.arg_value(a)).collect();
+            return Expr::CallValue {
+                callee: Box::new(f),
                 args: values,
                 loc,
             };
@@ -579,17 +685,30 @@ impl<'c, 'a> Body<'c, 'a> {
             };
             // A method found through an interface or bound, or one of the
             // compiler-provided interfaces (`cmp`, `show`, …), is dispatch
-            // (#95); any other is a member the std listing leaves open
+            // (#127); any other is a member the std listing leaves open
             // (#100).
             let dispatch = facts.is_some_and(|f| f.receivers.contains(&callee))
                 || ["cmp", "show", "eq", "hash"].contains(&self.member_name(callee).as_str());
             let issue = if what.starts_with('`') && !dispatch {
                 "#100"
             } else {
-                "#95"
+                DISPATCH
             };
             return self.unsupported(callee, not_built(&what, issue));
         };
+        if it.kind == ItemKind::Const {
+            // A constant of function type is called as a function value.
+            if let Some(e) = self.mut_through_value(n, &args) {
+                return e;
+            }
+            let f = self.expr(callee);
+            let values = args.iter().map(|&a| self.arg_value(a)).collect();
+            return Expr::CallValue {
+                callee: Box::new(f),
+                args: values,
+                loc,
+            };
+        }
         let Some(&func) = self.cx.ids.funcs.get(&(it.unit, it.node)) else {
             return self.unsupported(
                 callee,
@@ -722,6 +841,66 @@ impl<'c, 'a> Body<'c, 'a> {
         }
     }
 
+    /// Whether constructor `variant` of type `ty` takes fields, so that
+    /// named alone it is a function.
+    fn field_count(&self, ty: ir::TypeId, variant: Option<u32>) -> usize {
+        match (
+            self.cx.prog_types.get(ty as usize).map(|t| &t.shape),
+            variant,
+        ) {
+            (Some(Shape::Record(fs)), _) => fs.len(),
+            (Some(Shape::Newtype), _) => 1,
+            (Some(Shape::Sum(vs)), Some(v)) => vs.get(v as usize).map_or(0, |v| v.fields.len()),
+            _ => 0,
+        }
+    }
+
+    /// A lambda: its parameters and body lower in this body's frame
+    /// numbering, and it captures the slots it reads that are bound
+    /// outside it (DOC-SPEC 5; decision CL-1).
+    fn lambda(&mut self, n: u32) -> Expr {
+        let loc = self.loc(n);
+        self.open.push(Open::default());
+        let mut params = Vec::new();
+        let mut mut_param = false;
+        if let Some(list) = self.ast().node_of(n, SyntaxKind::LamParamList) {
+            for p in self.ast().nodes(list).collect::<Vec<_>>() {
+                if self.ast().has_keyword(p, Keyword::Mut) {
+                    mut_param = true;
+                }
+                let pat = match self.ast().node_of(p, SyntaxKind::TuplePat) {
+                    Some(tp) => self.pattern(tp),
+                    None => Pat::Bind(self.binding(p)),
+                };
+                params.push(pat);
+            }
+        }
+        let body = match self.ast().node_of(n, SyntaxKind::Block) {
+            Some(b) => self.expr(b),
+            None => self.unsupported(n, "internal error: a lambda with no body".into()),
+        };
+        let open = self.open.pop().unwrap_or_default();
+        if mut_param {
+            return self.unsupported(
+                n,
+                not_built("a lambda with a `mut` parameter", MUT_THROUGH_VALUE),
+            );
+        }
+        let captures = open.used.difference(&open.bound).copied().collect();
+        let mut all = self.cx.lambdas.borrow_mut();
+        let id = all.len();
+        all.push(ir::Lambda {
+            loc,
+            params,
+            captures,
+            slots: 0,
+            body,
+        });
+        drop(all);
+        self.own_lambdas.push(id);
+        Expr::Closure(u32::try_from(id).unwrap_or(u32::MAX))
+    }
+
     fn arg_value(&mut self, a: u32) -> Expr {
         match self.exprs(a).first() {
             Some(&e) => self.expr(e),
@@ -764,10 +943,11 @@ impl<'c, 'a> Body<'c, 'a> {
                 SyntaxKind::ParenExpr => cur = self.exprs(cur).first().copied()?,
                 SyntaxKind::NameExpr => {
                     let root = if self.ast().has_keyword(cur, Keyword::SelfValue) {
-                        self.self_slot?
+                        let s = self.self_slot?;
+                        self.read_slot(s)
                     } else {
                         let id = self.cx.res?.locals.get(&cur).copied()?;
-                        self.slot_of(id)
+                        self.local(id)
                     };
                     fields.reverse();
                     return Some(Place { root, fields });
@@ -1065,7 +1245,7 @@ impl<'c, 'a> Body<'c, 'a> {
             }
             SyntaxKind::CtorPat => self.ctor_pattern(p),
             SyntaxKind::IsPat => Pat::Unsupported {
-                what: not_built("an `is` pattern", "#95"),
+                what: not_built("an `is` pattern", DISPATCH),
                 loc,
             },
             _ => Pat::Unsupported {

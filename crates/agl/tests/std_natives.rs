@@ -1,15 +1,8 @@
 //! The checker's std listing and the interpreter's natives are one
-//! listing (design note 031): every member the checker types runs, or is
-//! on the short list of members that wait for closures and `Seq` (#95),
-//! and every native names a member the checker types.
+//! listing (design note 031): every member the checker types runs, and
+//! every native names a member the checker types.
 
 use std::collections::BTreeSet;
-
-/// Members the checker types that need closures, `Seq` or interface
-/// dispatch, all #95.
-fn waits_for_95(owner: &str, name: &str) -> bool {
-    owner == "Seq" || name == "seq"
-}
 
 #[test]
 fn every_std_member_has_a_native() {
@@ -21,7 +14,7 @@ fn every_std_member_has_a_native() {
 
     let missing: Vec<_> = listed
         .iter()
-        .filter(|(o, n)| !natives.contains(&(o.clone(), n.clone())) && !waits_for_95(o, n))
+        .filter(|(o, n)| !natives.contains(&(o.clone(), n.clone())))
         .collect();
     assert!(missing.is_empty(), "members with no native: {missing:?}");
 

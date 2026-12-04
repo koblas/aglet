@@ -1,0 +1,61 @@
+module app
+
+import std.bytes
+
+pub type Counter = { step: Int, name: String }
+
+impl Counter {
+  pub fn adder(self) -> fn(Int) -> Int {
+    fn(n) { n + self.step }
+  }
+}
+
+pub type Wrapped = new Int
+
+pub let double: fn(Int) -> Int = fn(n) { n * 2 }
+
+pub fn make_adder(k: Int) -> fn(Int) -> Int {
+  fn(n) { n + k }
+}
+
+pub fn compose(f: fn(Int) -> Int; then: fn(Int) -> Int) -> fn(Int) -> Int {
+  fn(n) { then(f(n)) }
+}
+
+pub fn apply_twice(f: fn(Int) -> Int, n: Int) -> Int {
+  f(f(n))
+}
+
+pub fn first_negative(xs: List<Int>) -> Option<Int> {
+  let found = xs.fold(None, fn(acc: Option<Int>, x: Int) {
+    match acc {
+      Some(_) => return acc,
+      None => {},
+    }
+    if x < 0 {
+      return Some(x)
+    }
+    return None
+  })
+  return found
+}
+
+pub fn parse_all(texts: List<String>) -> Option<List<Int>> {
+  let parse = fn(s: String) -> Option<Int> {
+    let n = Int.parse(s)?
+    return Some(n * 10)
+  }
+  let parsed = texts.map(parse)
+  var out: List<Int> = []
+  for p in parsed {
+    match p {
+      Some(n) => out.push(n),
+      None => return None,
+    }
+  }
+  return Some(out)
+}
+
+pub fn hexes(xs: List<Bytes>) -> List<String> {
+  xs.map(bytes.to_hex)
+}

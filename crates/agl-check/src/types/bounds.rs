@@ -372,8 +372,8 @@ fn builtin(t: &Ty, iface: &Def) -> Option<Tri> {
             "Show" if SHOWN_PRELUDE.contains(n) => yes(true),
             "Show" if NO_SHOW_PRELUDE.contains(n) => yes(false),
             // `List`, `Map` and `Set` have no `Show` (DOC-SPEC 6): their
-            // text is `string.debug`'s. `Option` and `Result` wait for
-            // #121, `Seq` for #95.
+            // text is `string.debug`'s. `Option`, `Result` and `Seq` wait
+            // for #121.
             "Show" if NO_SHOW_CONTAINERS.contains(n) => yes(false),
             "Show" => Some(Tri::Unknown),
             "Ord" | "Add" | "Sub" | "Mul" => yes(false),

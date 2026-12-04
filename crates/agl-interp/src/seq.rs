@@ -1,0 +1,573 @@
+//! Lazy sequences (DOC-SPEC 7, "Iteration"; DOC-SPEC 15, "Sequences";
+//! design note 032).
+//!
+//! A `Seq` is a reference-counted tree of source and adapter nodes,
+//! never changed once built: an adapter makes a new node over the old
+//! one and runs nothing. A traversal builds one [`Cursor`] from the tree
+//! and pulls items from it one at a time, so it starts at the beginning
+//! every time (rule 4) and pulls only as many items as its consumer asks
+//! for. Building a cursor and pulling an item both count in the
+//! evaluator's depth, so a very long chain of adapters ends its test
+//! rather than the host stack.
+
+use crate::eval::{Eval, Interp, internal, trap};
+use crate::value::Value;
+use agl_ir::{IntTy, Loc};
+use std::rc::Rc;
+
+/// A node of a sequence's tree. Each `src`, `more` and `other` is a
+/// [`Value::Seq`]; each `f` is a function value.
+#[derive(Debug)]
+pub(crate) enum SeqNode {
+    Empty,
+    /// `from, from + 1, …, to - 1`.
+    Range {
+        from: i128,
+        to: i128,
+    },
+    /// `start, start + 1, …`, unbounded.
+    CountFrom(i128),
+    /// `item, item, …`, unbounded.
+    Repeat(Value),
+    Unfold {
+        start: Value,
+        step: Value,
+    },
+    /// The items of a `List` or `Set`, or the `(key, value)` pairs of a
+    /// `Map`, as the value was when `seq()` was called.
+    Items(Value),
+    Map {
+        src: Value,
+        f: Value,
+    },
+    Filter {
+        src: Value,
+        f: Value,
+    },
+    FilterMap {
+        src: Value,
+        f: Value,
+    },
+    FlatMap {
+        src: Value,
+        f: Value,
+    },
+    Limit {
+        src: Value,
+        count: usize,
+    },
+    Skip {
+        src: Value,
+        count: usize,
+    },
+    KeepWhile {
+        src: Value,
+        f: Value,
+    },
+    SkipWhile {
+        src: Value,
+        f: Value,
+    },
+    Chain {
+        src: Value,
+        more: Value,
+    },
+    Zip {
+        src: Value,
+        other: Value,
+    },
+    Enumerate {
+        src: Value,
+    },
+    Chunks {
+        src: Value,
+        size: usize,
+    },
+    /// The rest of a sequence after `split_first`: a snapshot of the
+    /// cursor, copied by every traversal.
+    Resume(Box<Cursor>),
+}
+
+impl SeqNode {
+    /// Moves the values this node holds onto `work`, for a drop that does
+    /// not recurse.
+    pub(crate) fn take_values(&mut self, work: &mut Vec<Value>) {
+        let node = std::mem::replace(self, SeqNode::Empty);
+        match node {
+            SeqNode::Empty | SeqNode::Range { .. } | SeqNode::CountFrom(_) => {}
+            SeqNode::Resume(c) => c.take_values(work),
+            SeqNode::Repeat(v) | SeqNode::Items(v) => work.push(v),
+            SeqNode::Unfold { start: a, step: b }
+            | SeqNode::Map { src: a, f: b }
+            | SeqNode::Filter { src: a, f: b }
+            | SeqNode::FilterMap { src: a, f: b }
+            | SeqNode::FlatMap { src: a, f: b }
+            | SeqNode::KeepWhile { src: a, f: b }
+            | SeqNode::SkipWhile { src: a, f: b }
+            | SeqNode::Chain { src: a, more: b }
+            | SeqNode::Zip { src: a, other: b } => {
+                work.push(a);
+                work.push(b);
+            }
+            SeqNode::Limit { src, .. }
+            | SeqNode::Skip { src, .. }
+            | SeqNode::Enumerate { src }
+            | SeqNode::Chunks { src, .. } => work.push(src),
+        }
+    }
+}
+
+/// The state of one traversal: a tree that mirrors the nodes it reads.
+#[derive(Clone, Debug)]
+pub(crate) enum Cursor {
+    Done,
+    Range {
+        next: i128,
+        to: i128,
+    },
+    Count(i128),
+    Repeat(Value),
+    Unfold {
+        state: Value,
+        step: Value,
+    },
+    Items {
+        items: Rc<Vec<Value>>,
+        at: usize,
+    },
+    Entries {
+        entries: Rc<Vec<(Value, Value)>>,
+        at: usize,
+    },
+    Map {
+        src: Box<Cursor>,
+        f: Value,
+    },
+    Filter {
+        src: Box<Cursor>,
+        f: Value,
+    },
+    FilterMap {
+        src: Box<Cursor>,
+        f: Value,
+    },
+    FlatMap {
+        src: Box<Cursor>,
+        f: Value,
+        inner: Option<Box<Cursor>>,
+    },
+    Limit {
+        src: Box<Cursor>,
+        left: usize,
+    },
+    Skip {
+        src: Box<Cursor>,
+        left: usize,
+    },
+    KeepWhile {
+        src: Box<Cursor>,
+        f: Value,
+    },
+    SkipWhile {
+        src: Box<Cursor>,
+        f: Value,
+        skipping: bool,
+    },
+    /// `more` is built into a cursor only once `src` ends.
+    Chain {
+        src: Box<Cursor>,
+        more: Option<Value>,
+    },
+    Zip {
+        src: Box<Cursor>,
+        other: Box<Cursor>,
+    },
+    Enumerate {
+        src: Box<Cursor>,
+        index: usize,
+    },
+    Chunks {
+        src: Box<Cursor>,
+        size: usize,
+    },
+}
+
+impl Cursor {
+    /// Moves the values this cursor and every cursor under it hold onto
+    /// `work`, walking the boxes with a stack, so a deep snapshot (a
+    /// `Resume` inside a `Resume`, …) drops without recursion.
+    pub(crate) fn take_values(self: Box<Self>, work: &mut Vec<Value>) {
+        let mut stack = vec![self];
+        while let Some(mut c) = stack.pop() {
+            match std::mem::replace(&mut *c, Cursor::Done) {
+                Cursor::Done | Cursor::Range { .. } | Cursor::Count(_) => {}
+                Cursor::Repeat(v) => work.push(v),
+                Cursor::Unfold { state, step } => {
+                    work.push(state);
+                    work.push(step);
+                }
+                Cursor::Items { items, .. } => work.push(Value::List(items)),
+                Cursor::Entries { entries, .. } => work.push(Value::Map(entries)),
+                Cursor::Map { src, f }
+                | Cursor::Filter { src, f }
+                | Cursor::FilterMap { src, f }
+                | Cursor::KeepWhile { src, f }
+                | Cursor::SkipWhile { src, f, .. } => {
+                    work.push(f);
+                    stack.push(src);
+                }
+                Cursor::FlatMap { src, f, inner } => {
+                    work.push(f);
+                    stack.push(src);
+                    stack.extend(inner);
+                }
+                Cursor::Limit { src, .. }
+                | Cursor::Skip { src, .. }
+                | Cursor::Enumerate { src, .. }
+                | Cursor::Chunks { src, .. } => stack.push(src),
+                Cursor::Chain { src, more } => {
+                    work.extend(more);
+                    stack.push(src);
+                }
+                Cursor::Zip { src, other } => {
+                    stack.push(src);
+                    stack.push(other);
+                }
+            }
+        }
+    }
+}
+
+impl Interp<'_> {
+    /// A new traversal of sequence `seq` from its start.
+    pub(crate) fn cursor(&mut self, seq: &Value, loc: Loc) -> Eval<Cursor> {
+        let Value::Seq(node) = seq else {
+            return internal("a sequence that is no Seq");
+        };
+        self.enter(loc)?;
+        let c = self.cursor_of(node, loc);
+        self.leave();
+        c
+    }
+
+    fn cursor_of(&mut self, node: &SeqNode, loc: Loc) -> Eval<Cursor> {
+        let sub = |i: &mut Self, v: &Value| i.cursor(v, loc).map(Box::new);
+        Ok(match node {
+            SeqNode::Empty => Cursor::Done,
+            SeqNode::Range { from, to } => Cursor::Range {
+                next: *from,
+                to: *to,
+            },
+            SeqNode::CountFrom(n) => Cursor::Count(*n),
+            SeqNode::Repeat(v) => Cursor::Repeat(v.clone()),
+            SeqNode::Unfold { start, step } => Cursor::Unfold {
+                state: start.clone(),
+                step: step.clone(),
+            },
+            SeqNode::Items(v) => match v {
+                Value::List(xs) | Value::Set(xs) => Cursor::Items {
+                    items: Rc::clone(xs),
+                    at: 0,
+                },
+                Value::Map(es) => Cursor::Entries {
+                    entries: Rc::clone(es),
+                    at: 0,
+                },
+                _ => return internal("`seq()` of a value that is no collection"),
+            },
+            SeqNode::Map { src, f } => Cursor::Map {
+                src: sub(self, src)?,
+                f: f.clone(),
+            },
+            SeqNode::Filter { src, f } => Cursor::Filter {
+                src: sub(self, src)?,
+                f: f.clone(),
+            },
+            SeqNode::FilterMap { src, f } => Cursor::FilterMap {
+                src: sub(self, src)?,
+                f: f.clone(),
+            },
+            SeqNode::FlatMap { src, f } => Cursor::FlatMap {
+                src: sub(self, src)?,
+                f: f.clone(),
+                inner: None,
+            },
+            SeqNode::Limit { src, count } => Cursor::Limit {
+                src: sub(self, src)?,
+                left: *count,
+            },
+            SeqNode::Skip { src, count } => Cursor::Skip {
+                src: sub(self, src)?,
+                left: *count,
+            },
+            SeqNode::KeepWhile { src, f } => Cursor::KeepWhile {
+                src: sub(self, src)?,
+                f: f.clone(),
+            },
+            SeqNode::SkipWhile { src, f } => Cursor::SkipWhile {
+                src: sub(self, src)?,
+                f: f.clone(),
+                skipping: true,
+            },
+            SeqNode::Chain { src, more } => Cursor::Chain {
+                src: sub(self, src)?,
+                more: Some(more.clone()),
+            },
+            SeqNode::Zip { src, other } => Cursor::Zip {
+                src: sub(self, src)?,
+                other: sub(self, other)?,
+            },
+            SeqNode::Enumerate { src } => Cursor::Enumerate {
+                src: sub(self, src)?,
+                index: 0,
+            },
+            SeqNode::Chunks { src, size } => Cursor::Chunks {
+                src: sub(self, src)?,
+                size: *size,
+            },
+            SeqNode::Resume(c) => (**c).clone(),
+        })
+    }
+
+    /// The next item of a traversal, or `None` at its end. It pulls from
+    /// the cursor's sources only what that item needs (decision SE-1):
+    /// `limit` never pulls past its count, `keep_while` past its first
+    /// false, `chain` from `more` before `src` ends; `zip` pulls `src`
+    /// then `other`.
+    pub(crate) fn next(&mut self, c: &mut Cursor, loc: Loc) -> Eval<Option<Value>> {
+        self.enter(loc)?;
+        let r = self.step(c, loc);
+        self.leave();
+        if r.is_err() {
+            *c = Cursor::Done;
+        }
+        r
+    }
+
+    fn step(&mut self, c: &mut Cursor, loc: Loc) -> Eval<Option<Value>> {
+        match c {
+            Cursor::Done => Ok(None),
+            Cursor::Range { next, to } => {
+                if *next >= *to {
+                    return Ok(None);
+                }
+                let v = Value::Int(*next, IntTy::Int);
+                *next += 1;
+                Ok(Some(v))
+            }
+            Cursor::Count(n) => {
+                let (_, max) = IntTy::Int.range();
+                if *n > max {
+                    return trap("Overflow", "the result does not fit `Int`", loc);
+                }
+                let v = Value::Int(*n, IntTy::Int);
+                *n += 1;
+                Ok(Some(v))
+            }
+            Cursor::Repeat(v) => Ok(Some(v.clone())),
+            Cursor::Unfold { state, step } => {
+                let (state, step) = (state, step.clone());
+                let out = self.call_value(&step, vec![state.clone()], loc)?;
+                let Some(pair) = self.unwrap_option(&out)? else {
+                    *c = Cursor::Done;
+                    return Ok(None);
+                };
+                let (item, next) = unpair(&pair)?;
+                *state = next;
+                Ok(Some(item))
+            }
+            Cursor::Items { items, at } => {
+                let v = items.get(*at).cloned();
+                *at += 1;
+                Ok(v)
+            }
+            Cursor::Entries { entries, at } => {
+                let v = entries
+                    .get(*at)
+                    .map(|(k, v)| Value::Tuple(Rc::new(vec![k.clone(), v.clone()])));
+                *at += 1;
+                Ok(v)
+            }
+            Cursor::Map { src, f } => {
+                let f = f.clone();
+                match self.next(src, loc)? {
+                    Some(x) => Ok(Some(self.call_value(&f, vec![x], loc)?)),
+                    None => Ok(None),
+                }
+            }
+            Cursor::Filter { src, f } => {
+                let f = f.clone();
+                while let Some(x) = self.next(src, loc)? {
+                    if self.truth_of(&f, &x, loc)? {
+                        return Ok(Some(x));
+                    }
+                }
+                Ok(None)
+            }
+            Cursor::FilterMap { src, f } => {
+                let f = f.clone();
+                while let Some(x) = self.next(src, loc)? {
+                    let out = self.call_value(&f, vec![x], loc)?;
+                    if let Some(y) = self.unwrap_option(&out)? {
+                        return Ok(Some(y));
+                    }
+                }
+                Ok(None)
+            }
+            Cursor::FlatMap { src, f, inner } => loop {
+                if let Some(cur) = inner {
+                    if let Some(y) = self.next(cur, loc)? {
+                        return Ok(Some(y));
+                    }
+                    *inner = None;
+                }
+                let f = f.clone();
+                let Some(x) = self.next(src, loc)? else {
+                    return Ok(None);
+                };
+                let seq = self.call_value(&f, vec![x], loc)?;
+                *inner = Some(Box::new(self.cursor(&seq, loc)?));
+            },
+            Cursor::Limit { src, left } => {
+                if *left == 0 {
+                    return Ok(None);
+                }
+                *left -= 1;
+                self.next(src, loc)
+            }
+            Cursor::Skip { src, left } => {
+                while *left > 0 {
+                    *left -= 1;
+                    if self.next(src, loc)?.is_none() {
+                        *left = 0;
+                        return Ok(None);
+                    }
+                }
+                self.next(src, loc)
+            }
+            Cursor::KeepWhile { src, f } => {
+                let f = f.clone();
+                let Some(x) = self.next(src, loc)? else {
+                    return Ok(None);
+                };
+                if self.truth_of(&f, &x, loc)? {
+                    Ok(Some(x))
+                } else {
+                    *c = Cursor::Done;
+                    Ok(None)
+                }
+            }
+            Cursor::SkipWhile { src, f, skipping } => {
+                let f = f.clone();
+                while let Some(x) = self.next(src, loc)? {
+                    if *skipping && self.truth_of(&f, &x, loc)? {
+                        continue;
+                    }
+                    *skipping = false;
+                    return Ok(Some(x));
+                }
+                Ok(None)
+            }
+            Cursor::Chain { src, more } => loop {
+                if let Some(x) = self.next(src, loc)? {
+                    return Ok(Some(x));
+                }
+                let Some(m) = more.take() else {
+                    return Ok(None);
+                };
+                **src = self.cursor(&m, loc)?;
+            },
+            Cursor::Zip { src, other } => {
+                let Some(x) = self.next(src, loc)? else {
+                    return Ok(None);
+                };
+                let Some(y) = self.next(other, loc)? else {
+                    *c = Cursor::Done;
+                    return Ok(None);
+                };
+                Ok(Some(Value::Tuple(Rc::new(vec![x, y]))))
+            }
+            Cursor::Enumerate { src, index } => match self.next(src, loc)? {
+                Some(x) => {
+                    let i = Value::int(*index);
+                    *index += 1;
+                    Ok(Some(Value::Tuple(Rc::new(vec![i, x]))))
+                }
+                None => Ok(None),
+            },
+            Cursor::Chunks { src, size } => {
+                let size = *size;
+                let mut chunk = Vec::new();
+                while chunk.len() < size {
+                    match self.next(src, loc)? {
+                        Some(x) => chunk.push(x),
+                        None => break,
+                    }
+                    crate::natives::fits(chunk.len(), loc)?;
+                }
+                if chunk.is_empty() {
+                    *c = Cursor::Done;
+                    return Ok(None);
+                }
+                Ok(Some(Value::list(chunk)))
+            }
+        }
+    }
+
+    /// Calls predicate `f` on `x`.
+    pub(crate) fn truth_of(&mut self, f: &Value, x: &Value, loc: Loc) -> Eval<bool> {
+        match self.call_value(f, vec![x.clone()], loc)? {
+            Value::Bool(b) => Ok(b),
+            _ => internal("a predicate that returned no Bool"),
+        }
+    }
+
+    /// The value inside a `Some`, or `None` for `None`.
+    pub(crate) fn unwrap_option(&self, v: &Value) -> Eval<Option<Value>> {
+        match v {
+            Value::Data(d) if d.ty == self.program().prelude.option => {
+                Ok(if d.variant == Some(0) {
+                    d.fields.first().cloned()
+                } else {
+                    None
+                })
+            }
+            _ => internal("an `Option` that is no Option"),
+        }
+    }
+}
+
+fn unpair(p: &Value) -> Eval<(Value, Value)> {
+    match p {
+        Value::Tuple(xs) => match (xs.first(), xs.get(1)) {
+            (Some(a), Some(b)) => Ok((a.clone(), b.clone())),
+            _ => internal("a pair with fewer than two items"),
+        },
+        _ => internal("a pair that is no tuple"),
+    }
+}
+
+/// A new sequence of node `n`.
+pub(crate) fn seq(n: SeqNode) -> Value {
+    Value::Seq(Rc::new(n))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn deep_resume_snapshots_drop() {
+        // `split_first` of a `chain` whose `more` is the rest of the last
+        // one, a million times: each snapshot holds the one before.
+        let mut v = seq(SeqNode::Empty);
+        for _ in 0..1_000_000 {
+            let c = Cursor::Chain {
+                src: Box::new(Cursor::Done),
+                more: Some(v),
+            };
+            v = seq(SeqNode::Resume(Box::new(c)));
+        }
+        drop(v);
+    }
+}

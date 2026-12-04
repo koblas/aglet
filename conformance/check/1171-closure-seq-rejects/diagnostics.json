@@ -1,0 +1,57 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `fn(Int) -> Option<Int>`, found `Option<_>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0441",
+    "docs": "agl explain E0441",
+    "fixes": [],
+    "message": "this closure captures `io`, a capability (`Io`): a closure that needs it takes it as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 13
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 13
+          }
+        }
+      }
+    ],
+    "rule": "second-class-captured",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 13
+      }
+    }
+  }
+]

@@ -1,22 +1,26 @@
-FAIL  app.closure
-      src/main_test.agl:6:17: not built yet in the bootstrap interpreter: a closure (#95)
-FAIL  app.seq
-      src/main_test.agl:10:11: not built yet in the bootstrap interpreter: `List.seq` (#95)
-FAIL  app.std_function_as_value
-      src/main_test.agl:14:33: not built yet in the bootstrap interpreter: a std function used as a value (#95)
+FAIL  app.mut_argument_through_a_function_value
+      src/main_test.agl:6:3: not built yet in the bootstrap interpreter: a `mut` argument through a function value (#130)
+FAIL  app.mut_argument_through_a_returned_function
+      src/main_test.agl:12:3: not built yet in the bootstrap interpreter: a `mut` argument through a function value (#130)
 FAIL  app.generated_values
-      src/main_test.agl:18:3: not built yet in the bootstrap interpreter: `t.forall` (step 6)
+      src/main_test.agl:17:3: not built yet in the bootstrap interpreter: `t.forall` (step 6)
 FAIL  app.simulated_io
-      src/main_test.agl:22:11: not built yet in the bootstrap interpreter: `t.io` (step 5)
+      src/main_test.agl:21:11: not built yet in the bootstrap interpreter: `t.io` (step 5)
 FAIL  app.contract
-      src/main_test.agl:26:11: not built yet in the bootstrap interpreter: contract checks (`requires`, `ensures`) (step 6)
+      src/main_test.agl:25:11: not built yet in the bootstrap interpreter: contract checks (`requires`, `ensures`) (step 6)
 FAIL  app.associated_constant
-      src/main_test.agl:30:11: not built yet in the bootstrap interpreter: `.max_value` (#98)
+      src/main_test.agl:29:11: not built yet in the bootstrap interpreter: `.max_value` (#98)
 FAIL  app.compiler_provided_method
-      src/main_test.agl:34:11: not built yet in the bootstrap interpreter: `.cmp` (#95)
+      src/main_test.agl:33:11: not built yet in the bootstrap interpreter: `.cmp` (#127)
 FAIL  app.ord_through_an_impl
-      src/main_test.agl:38:11: not built yet in the bootstrap interpreter: `Ord` through an `impl` (#95)
+      src/main_test.agl:37:11: not built yet in the bootstrap interpreter: `Ord` through an `impl` (#127)
 FAIL  app.show_through_a_bound
-      src/main.agl:19:41: not built yet in the bootstrap interpreter: `Show` of `T` (#95)
+      src/main.agl:23:41: not built yet in the bootstrap interpreter: `Show` of `T` (#127)
+FAIL  app.a_long_adapter_chain
+      src/main_test.agl:49:11: not built yet in the bootstrap interpreter: evaluation nested more than 100000 deep (#96)
+FAIL  app.constructor_of_two_fields_as_a_value
+      src/main_test.agl:53:14: not built yet in the bootstrap interpreter: a constructor of two or more fields as a value (#131)
+FAIL  app.break_inside_a_closure
+      src/main_test.agl:60:5: not built yet in the bootstrap interpreter: `break` or `continue` outside a loop (#132)
 
-10 tests: 0 passed, 10 failed
+12 tests: 0 passed, 12 failed

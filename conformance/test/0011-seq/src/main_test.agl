@@ -1,0 +1,206 @@
+module app
+
+fn builders(t: Test) {
+  t.equal(Seq.empty().to_list(), want: [])
+  t.equal(Seq.range(from: 2, to: 5).to_list(), want: [2, 3, 4])
+  t.equal(Seq.range(from: 5, to: 5).to_list(), want: [])
+  t.equal(Seq.range(from: 5, to: 2).to_list(), want: [])
+  t.equal(Seq.count_from(7).limit(3).to_list(), want: [7, 8, 9])
+  t.equal(Seq.repeat("a").limit(2).to_list(), want: ["a", "a"])
+  t.equal(powers_of_two(20).to_list(), want: [1, 2, 4, 8, 16])
+  t.equal([3, 1].seq().to_list(), want: [3, 1])
+  t.equal(Set.from([3, 1]).seq().to_list(), want: [1, 3])
+  t.equal(Map.from([("b", 2), ("a", 1)]).seq().to_list(), want: [("a", 1), ("b", 2)])
+  let counts = Map.from([("x", 1), ("y", 9), ("z", 0)])
+  t.equal(low_stock(counts, 5).to_list(), want: ["x", "z"])
+}
+
+fn adapters(t: Test) {
+  let xs = [1, 2, 3, 4, 5].seq()
+  t.equal(
+    xs.map(fn(x) { x * 10 })
+      .to_list(),
+    want: [10, 20, 30, 40, 50],
+  )
+  t.equal(
+    xs.filter(fn(x) { x % 2 == 1 })
+      .to_list(),
+    want: [1, 3, 5],
+  )
+  t.equal(
+    xs.filter_map(fn(x) {
+        if x > 3 {
+          Some(x * x)
+        } else {
+          None
+        }
+      })
+      .to_list(),
+    want: [16, 25],
+  )
+  t.equal(
+    xs.flat_map(fn(x) { Seq.repeat(x).limit(x % 3) })
+      .to_list(),
+    want: [1, 2, 2, 4, 5, 5],
+  )
+  t.equal(xs.limit(2).to_list(), want: [1, 2])
+  t.equal(xs.limit(0).to_list(), want: [])
+  t.equal(xs.limit(9).to_list(), want: [1, 2, 3, 4, 5])
+  t.equal(xs.skip(3).to_list(), want: [4, 5])
+  t.equal(xs.skip(9).to_list(), want: [])
+  t.equal(
+    xs.keep_while(fn(x) { x < 3 })
+      .to_list(),
+    want: [1, 2],
+  )
+  t.equal(
+    xs.skip_while(fn(x) { x < 3 })
+      .to_list(),
+    want: [3, 4, 5],
+  )
+  t.equal(
+    [5, 1, 9].seq()
+      .skip_while(fn(x) { x > 3 })
+      .to_list(),
+    want: [1, 9],
+  )
+  t.equal(xs.limit(2).chain([9].seq()).to_list(), want: [1, 2, 9])
+  t.equal(xs.zip(["a", "b"].seq()).to_list(), want: [(1, "a"), (2, "b")])
+  t.equal(
+    ["a", "b"].seq()
+      .enumerate()
+      .map(fn((i, s)) { f"{i}{s}" })
+      .to_list(),
+    want: ["0a", "1b"],
+  )
+  t.equal(xs.chunks(2).to_list(), want: [[1, 2], [3, 4], [5]])
+  t.equal(xs.chunks(5).to_list(), want: [[1, 2, 3, 4, 5]])
+  t.equal(Seq.empty().chunks(2).to_list(), want: [])
+}
+
+fn consumers(t: Test) {
+  let xs = [3, 1, 4, 1, 5].seq()
+  t.equal(xs.to_set(), want: Set.from([1, 3, 4, 5]))
+  t.equal(xs.fold(0, fn(acc, x) { acc + x }), want: 14)
+  t.equal(xs.count(), want: 5)
+  t.equal(xs.first(), want: Some(3))
+  t.equal(xs.last(), want: Some(5))
+  t.equal(Seq.empty().first(), want: None)
+  t.equal(Seq.empty().last(), want: None)
+  t.equal(xs.find(fn(x) { x > 3 }), want: Some(4))
+  t.equal(xs.find(fn(x) { x > 9 }), want: None)
+  t.equal(xs.any(fn(x) { x == 4 }), want: true)
+  t.equal(xs.all(fn(x) { x > 0 }), want: true)
+  t.equal(xs.all(fn(x) { x > 1 }), want: false)
+  t.equal(xs.min(), want: Some(1))
+  t.equal(xs.max(), want: Some(5))
+  t.equal(Seq.empty().min(), want: None)
+  t.equal(["b", "a"].seq().max(), want: Some("b"))
+}
+
+fn split_first_steps_by_hand(t: Test) {
+  let xs = [1, 2, 3].seq()
+    .map(fn(x) { x * 2 })
+  guard let Some(first) = xs.split_first() else {
+    t.fail("empty")
+  }
+  let (head, rest) = first
+  t.equal(head, want: 2)
+  t.equal(rest.to_list(), want: [4, 6])
+  t.equal(rest.to_list(), want: [4, 6])
+  guard let Some((_, more)) = rest.split_first() else {
+    t.fail("empty")
+  }
+  t.equal(more.to_list(), want: [6])
+  t.equal(Seq.empty().split_first(), want: None)
+  t.equal(
+    Seq.count_from(0)
+      .split_first()
+      .map(fn((n, _)) { n }),
+    want: Some(0),
+  )
+}
+
+fn bounded_consumers_on_unbounded_sources(t: Test) {
+  t.equal(Seq.count_from(1).first(), want: Some(1))
+  t.equal(
+    Seq.count_from(1)
+      .find(fn(n) { n * n > 50 }),
+    want: Some(8),
+  )
+  t.equal(
+    Seq.count_from(1)
+      .any(fn(n) { n == 1000 }),
+    want: true,
+  )
+  t.equal(
+    Seq.count_from(1)
+      .all(fn(n) { n < 10 }),
+    want: false,
+  )
+  t.equal(evens().limit(3).to_list(), want: [0, 2, 4])
+  t.equal(
+    Seq.count_from(0)
+      .keep_while(fn(n) { n < 3 })
+      .count(),
+    want: 3,
+  )
+  t.equal(Seq.count_from(0).zip(["a", "b"].seq()).to_list(), want: [(0, "a"), (1, "b")])
+  t.equal(["a"].seq().zip(Seq.repeat(0)).to_list(), want: [("a", 0)])
+  t.equal(Seq.repeat(1).chunks(2).limit(2).to_list(), want: [[1, 1], [1, 1]])
+  t.equal(Seq.count_from(0).skip(5).first(), want: Some(5))
+  t.equal(
+    Seq.count_from(0)
+      .flat_map(fn(n) { Seq.repeat(n).limit(2) })
+      .limit(5)
+      .to_list(),
+    want: [0, 0, 1, 1, 2],
+  )
+  t.equal(
+    Seq.count_from(0)
+      .enumerate()
+      .map(fn((i, n)) { i + n })
+      .limit(3)
+      .to_list(),
+    want: [0, 2, 4],
+  )
+  t.equal(
+    evens().split_first()
+      .map(fn((n, _)) { n }),
+    want: Some(0),
+  )
+}
+
+fn for_over_a_seq(t: Test) {
+  var total = 0
+  for n in Seq.count_from(1) {
+    if n > 4 {
+      break
+    }
+    total = total + n
+  }
+  t.equal(total, want: 10)
+  var seen: List<Int> = []
+  for (i, x) in [10, 20].seq().enumerate() {
+    seen.push(i + x)
+  }
+  t.equal(seen, want: [10, 21])
+}
+
+fn a_seq_traverses_again_from_the_start(t: Test) {
+  let xs = Seq.range(from: 0, to: 3)
+    .map(fn(n) { n * n })
+  t.equal(xs.to_list(), want: [0, 1, 4])
+  t.equal(xs.to_list(), want: [0, 1, 4])
+  t.equal(xs.count(), want: 3)
+  let ys = [1, 2].seq()
+  t.equal(ys.chain(ys).to_list(), want: [1, 2, 1, 2])
+  t.equal(ys.zip(ys).to_list(), want: [(1, 1), (2, 2)])
+}
+
+fn a_list_changed_later_does_not_change_its_seq(t: Test) {
+  var xs = [1, 2]
+  let s = xs.seq()
+  xs.push(3)
+  t.equal(s.to_list(), want: [1, 2])
+}

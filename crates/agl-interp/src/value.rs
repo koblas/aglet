@@ -3,7 +3,8 @@
 //! so a copy never sees a change made through another, and a value with
 //! one owner is updated in place (DOC-SPEC 15).
 
-use agl_ir::{FloatTy, FuncId, IntTy, Program, Shape, TypeId};
+use crate::seq::SeqNode;
+use agl_ir::{FloatTy, FuncId, IntTy, Program, Shape, Slot, TypeId};
 use std::cmp::Ordering;
 use std::fmt::Write;
 use std::rc::Rc;
@@ -26,14 +27,33 @@ pub(crate) enum Value {
     Set(Rc<Vec<Value>>),
     Data(Rc<Data>),
     Func(Callable),
+    /// A lazy sequence: a node of the tree its adapters build (DOC-SPEC
+    /// 15, "Sequences"), never changed once built.
+    Seq(Rc<SeqNode>),
     /// The test handle `t`.
     Test,
 }
 
-/// What a function value calls. Closures join it with #95.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// What a function value calls.
+#[derive(Clone, Debug)]
 pub(crate) enum Callable {
+    /// A package function.
     Named(FuncId),
+    /// A constructor with fields: builds the value.
+    Ctor {
+        ty: TypeId,
+        variant: Option<u32>,
+    },
+    /// A std function; indexes `Program::std`.
+    Std(u32),
+    Closure(Rc<Closure>),
+}
+
+/// A closure: its lambda and the values it captured when it was made.
+#[derive(Debug)]
+pub(crate) struct Closure {
+    pub(crate) lambda: u32,
+    pub(crate) captured: Vec<(Slot, Value)>,
 }
 
 /// The storage of a `String` or `Bytes` value: a counted buffer and the
@@ -156,6 +176,16 @@ fn take_children(v: &mut Value, work: &mut Vec<Value>) {
                 work.append(&mut d.fields);
             }
         }
+        Value::Func(Callable::Closure(c)) => {
+            if let Some(c) = Rc::get_mut(c) {
+                work.extend(c.captured.drain(..).map(|(_, v)| v));
+            }
+        }
+        Value::Seq(node) => {
+            if let Some(node) = Rc::get_mut(node) {
+                node.take_values(work);
+            }
+        }
         _ => {}
     }
 }
@@ -270,7 +300,7 @@ pub(crate) fn equal(a: &Value, b: &Value) -> bool {
                     false
                 }
             }
-            (Value::Func(x), Value::Func(y)) => x == y,
+            // Function values and sequences are not `Data`: never compared.
             _ => false,
         };
         if !same {
@@ -293,7 +323,7 @@ pub(crate) fn float_cmp(x: f64, y: f64) -> Ordering {
 
 /// The built-in `Ord` (DOC-SPEC 6): every integer type, both float types
 /// by the total order, `String` by scalar values and `Bytes` by bytes.
-/// `None` for any other value: its `Ord` is a package `impl` (#95).
+/// `None` for any other value: its `Ord` is a package `impl` (#127).
 pub(crate) fn compare(a: &Value, b: &Value) -> Option<Ordering> {
     Some(match (a, b) {
         (Value::Int(x, _), Value::Int(y, _)) => x.cmp(y),
@@ -436,6 +466,8 @@ fn write_debug(prog: &Program, v: &Value, cap: Option<usize>, out: &mut String) 
                 let name = prog.funcs.get(*f as usize).map_or("?", |f| f.name.as_str());
                 let _ = write!(out, "<fn {name}>");
             }
+            Value::Func(_) => out.push_str("<fn>"),
+            Value::Seq(_) => out.push_str("<seq>"),
             Value::Test => out.push_str("Test"),
         }
     }
