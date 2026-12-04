@@ -75,7 +75,9 @@ fn after_tuple(a: take Handle; b: take Handle) -> (Handle, Handle) {
 // A field finished twice.
 fn field_twice(t: take Two) -> Int {
   let n = t.a.close()
-  return n + t.a.close() + t.b.close()
+  let m = t.a.close()
+  let k = t.b.close()
+  return n + m + k
 }
 
 resource type Three = { a: Handle, b: Handle, c: Handle, n: Int }

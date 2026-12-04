@@ -415,6 +415,37 @@ mod tests {
     }
 
     #[test]
+    fn call_chains_with_nested_changes_check_without_quadratic_cost() {
+        // E0410 walks only the narrower positions of each call, a change
+        // site it reports leaves the index, and the uses it quiets are kept
+        // as merged spans (design 030). A 16,000-level receiver chain
+        // changing a new variable at every level, the same chain on one
+        // variable (an E0410 per level), and a nest with two arguments per
+        // level must all check without error. The size is held down by the
+        // checker's own superlinear cost on long chains (#114); at 64,000
+        // levels the E0410 work adds a fifth to it.
+        let n = 16_000;
+        let vars: String = (0..n).map(|i| format!("  var a{i} = T(0)\n")).collect();
+        let distinct: String = (0..n).map(|i| format!(".f(bump(mut a{i}))")).collect();
+        let same = ".f(bump(mut a0))".repeat(n);
+        // The parser caps nesting at 256 levels (E0059).
+        let nest = (1..200).fold("bump(mut a0)".to_string(), |acc, i| {
+            format!("g({acc}, b: bump(mut a{i}))")
+        });
+        let src = format!(
+            "module app\n\ntype T = {{ n: Int }}\n\nimpl T {{\n  fn f(self, k: Int) -> T {{\n    T(self.n + k)\n  }}\n}}\n\nfn bump(t: mut T) -> Int {{\n  t.n = t.n + 1\n  return t.n\n}}\n\nfn g(a: Int; b: Int) -> Int {{\n  a + b\n}}\n\nfn h() -> Int {{\n  let t = T(0)\n{vars}  let u = t{distinct}\n  let w = t{same}\n  return u.n + w.n + {nest}\n}}\n"
+        );
+        let got = one(MANIFEST, &[("src/main.agl", src.as_bytes())]);
+        let overlaps = got.iter().filter(|(_, c)| *c == "E0410").count();
+        // E0010: the generated source is not formatted.
+        assert!(
+            got.iter().all(|(_, c)| *c == "E0010" || *c == "E0410"),
+            "{got:?}"
+        );
+        assert_eq!(overlaps, n - 1);
+    }
+
+    #[test]
     fn a_long_chain_on_an_import_checks_in_linear_time() {
         // The dotted-qualifier search stops at the deepest module path, so
         // a 20,000-member chain on a qualifier is one pass, not quadratic.

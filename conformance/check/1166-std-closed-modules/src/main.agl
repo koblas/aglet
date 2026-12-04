@@ -15,16 +15,20 @@ fn unknown(x: Float, data: Bytes) -> Float {
 
 // A listed function is typed: one E0200 per bad call.
 fn typed(x: Float) -> Natural {
-  let g = math.gcd(x, 2)
+  let g = math.gcd(x, b: 2)
   let s: String = bytes.to_hex("text")
   let xs: List<Int> = list.repeat(1, 3)
   return g + s.len() + xs.len()
 }
 
-// SL-14 (#110): the listing's parameters are positional, so labels are
-// E0200.
+// #110: the second parameter is labeled, so a call without the label
+// is E0200, and so is a label on the first.
 fn labelled() -> Float {
-  math.atan2(y: 1.0, x: 2.0)
+  let a = math.atan2(y: 1.0, x: 2.0)
+  let b = math.atan2(1.0, 2.0)
+  let h = math.hypot(1.0, 2.0)
+  let g = math.gcd(4, 6) + math.lcm(4, 6)
+  return a + b + h + g.to_float()
 }
 
 // A constant is a `Float`, not a function, and cannot be changed.

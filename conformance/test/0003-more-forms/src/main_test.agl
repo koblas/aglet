@@ -45,14 +45,6 @@ fn mut_beside_nested_mut(t: Test) {
   t.equal(b.n, want: 200)
 }
 
-// Evaluation is left to right (DOC-SPEC 7): a read argument is read
-// before a later argument changes it (FL-19, #108's follow-up ruling).
-fn read_argument_is_read_first(t: Test) {
-  var c = Tally(0)
-  t.equal(plus(c, bump(mut c)), want: 1)
-  t.equal(c.n, want: 100)
-}
-
 // IN-13 (#106): a value that leaves its refinement's range is not caught
 // yet. This test passes now; it must fail once the range is checked.
 fn refinement_ranges_are_not_checked_yet(t: Test) {

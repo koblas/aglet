@@ -180,6 +180,8 @@ pub(crate) struct Walk<'e, 'a> {
     take_receivers: HashSet<u32>,
     /// Places changed inside calls, for E0410 through nesting.
     change_sites: capture::ChangeSites,
+    /// Every name of a local or `self`, by root and position (E0410).
+    name_sites: capture::NameSites,
     /// Each closure with its result type, judged after the walk (E0440).
     closures: Vec<(u32, Ty)>,
     /// Type variables of calls decided by a type that already stores a
@@ -294,6 +296,7 @@ pub(crate) fn check_file(
         mut_receivers: HashSet::new(),
         take_receivers: HashSet::new(),
         change_sites: Default::default(),
+        name_sites: Default::default(),
         closures: Vec::new(),
         sc_vars: HashSet::new(),
         lin: linear::Facts::default(),
@@ -723,6 +726,10 @@ impl Walk<'_, '_> {
             },
             SyntaxKind::ForStmt => {
                 if kind == SyntaxKind::Block {
+                    // Both bounds are typed by now.
+                    if p_range && let Some(fs) = self.frames.last().map(|f| f.node) {
+                        self.sequence_overlap(fs, capture::Seq::Range);
+                    }
                     let elem = self.loop_element();
                     if let Some(p) = self.frames.last().and_then(|f| f.pattern) {
                         let before = self.out.len();
@@ -1126,7 +1133,10 @@ impl Walk<'_, '_> {
         }
         let ty = match kind {
             SyntaxKind::Literal => self.literal(n),
-            SyntaxKind::StringLit => self.string_lit(n, &expect),
+            SyntaxKind::StringLit => {
+                self.sequence_overlap(n, capture::Seq::Text);
+                self.string_lit(n, &expect)
+            }
             SyntaxKind::Interp => {
                 if let Some((e, t)) = f.kids.first() {
                     self.interp_show(*e, t);
@@ -1145,10 +1155,12 @@ impl Walk<'_, '_> {
             }
             SyntaxKind::ParenExpr | SyntaxKind::MatchArm => kid(0),
             SyntaxKind::TupleExpr => {
+                self.sequence_overlap(n, capture::Seq::Tuple);
                 self.element_second_class(kind, &f.kids, &expect);
                 Ty::Tuple(f.kids.iter().map(|(_, t)| t.clone()).collect())
             }
             SyntaxKind::ListExpr => {
+                self.sequence_overlap(n, capture::Seq::List);
                 self.element_second_class(kind, &f.kids, &expect);
                 match (&expect, f.kids.first()) {
                     (_, Some((_, t))) => Ty::prelude("List", vec![t.clone()]),
@@ -1207,7 +1219,10 @@ impl Walk<'_, '_> {
             }
             SyntaxKind::TryExpr => self.try_type(n, kid(0)),
             SyntaxKind::PrefixExpr => self.prefix_type(n, f.op, kid(0)),
-            SyntaxKind::BinExpr => self.bin_type(n, f.op, &f.kids),
+            SyntaxKind::BinExpr => {
+                self.sequence_overlap(n, capture::Seq::Operator);
+                self.bin_type(n, f.op, &f.kids)
+            }
             SyntaxKind::Lambda => {
                 let declared = f.ann.clone().unwrap_or(Ty::Unknown);
                 let result = self.finish_closure(n).unwrap_or(declared);
@@ -1596,6 +1611,8 @@ impl Walk<'_, '_> {
 
     fn name_expr(&mut self, n: u32) -> Ty {
         if self.ast.has_keyword(n, Keyword::SelfValue) {
+            self.name_sites
+                .insert((capture::Root::SelfValue, self.ast.span(n).start, n));
             let t = self.scope.self_ty.clone().unwrap_or(Ty::Unknown);
             self.check_self_capture(n, &t);
             return t;
@@ -1604,8 +1621,10 @@ impl Walk<'_, '_> {
             if self.res.shadowed.contains(&n) {
                 return Ty::Unknown;
             }
-            if let Some(id) = self.res.locals.get(&n) {
-                let t = self.bindings.get(id).cloned().unwrap_or(Ty::Unknown);
+            if let Some(&id) = self.res.locals.get(&n) {
+                self.name_sites
+                    .insert((capture::Root::Local(id), self.ast.span(n).start, n));
+                let t = self.bindings.get(&id).cloned().unwrap_or(Ty::Unknown);
                 self.check_capture(n, &t);
                 return t;
             }

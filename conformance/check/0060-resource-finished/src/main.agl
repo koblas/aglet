@@ -143,7 +143,8 @@ fn apply(f: fn(Int) -> Int) -> Int {
 // A record is finished field by field; its plain fields are data.
 fn by_fields(t: take Two) -> Int {
   let n = t.a.close()
-  return n + t.b.close() + t.size
+  let m = t.b.close()
+  return n + m + t.size
 }
 
 // A lent value's parts are lent too.

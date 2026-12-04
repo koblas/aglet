@@ -44,5 +44,6 @@ fn local() -> Int {
   h.counter.bump()
   c.bump()
   let r = Counter(2)
-  return c.read() + h.counter.read() + r.read() + r.size() + grow(mut c)
+  let g = grow(mut c)
+  return c.read() + h.counter.read() + r.read() + r.size() + g
 }

@@ -12,9 +12,19 @@ impl Tally {
     return t.n
   }
 
+  fn plus(self, extra: Int) -> Int {
+    self.n + extra
+  }
+
   fn next(mut self) -> Int {
     self.n = self.n + 1
     return self.n
+  }
+
+  // `self` in a closure cannot change (E0420): no E0410 beside it.
+  fn in_closure(mut self) -> Int {
+    let f = fn(k: Int) -> Int { g(self.next(), b: self.n + k) }
+    return f(1)
   }
 }
 
@@ -79,7 +89,7 @@ fn inner_overlap() -> Int {
   return a.n + c.n
 }
 
-// The hit may sit in the receiver.
+// The hit may sit in the receiver; the report is at the argument.
 fn in_receiver() -> Int {
   var c = Tally(0)
   return fresh(mut c).absorb(mut c)
@@ -111,7 +121,8 @@ fn put(by: Int, t: mut Tally) {
   t.n = by
 }
 
-// The hit may come before the `mut` position; it is reported at the hit.
+// The hit may come before the `mut` position; the report is at the
+// later of the two (FL-17).
 fn hit_first() -> Int {
   var c = Tally(0)
   put(bump(mut c), mut c)
@@ -178,9 +189,200 @@ fn take_then_mut(h: mut Handle) {
   both(take h, b: lend(mut h))
 }
 
+fn plus(t: Tally, extra: Int) -> Int {
+  t.n + extra
+}
+
+fn g(a: Int; b: Int) -> Int {
+  a + b
+}
+
+// #111: the spec's other three examples. An argument that changes `c`
+// while it is evaluated may not sit beside a read of `c`, or beside
+// another change of it.
+fn read_beside_change() -> Int {
+  var c = Tally(0)
+  let a = plus(c, bump(mut c))
+  let b = c.plus(bump(mut c))
+  let d = g(bump(mut c), b: bump(mut c))
+  return a + b + d
+}
+
+// The change may come first: the report is at the later argument.
+fn change_then_read() -> Int {
+  var c = Tally(0)
+  return g(bump(mut c), b: c.n)
+}
+
+// FL-20: a read at any depth counts, and so does a closure's capture,
+// which copies `c` when the closure is made.
+fn deep_read() -> Int {
+  var c = Tally(0)
+  let a = g(c.n + 1, b: bump(mut c))
+  let b = apply_to(fn(k) { k + c.n }, bump(mut c))
+  return a + b
+}
+
+fn apply_to(f: fn(Int) -> Int, n: Int) -> Int {
+  f(n)
+}
+
+// One root cause, one E0410: `plus` reports it, and `set` does not
+// report the same change again.
+fn reported_once() -> Int {
+  var c = Tally(0)
+  set(mut c, plus(c, bump(mut c)))
+  return c.n
+}
+
+fn after(n: Int, h: Handle) { todo }
+
+// A give-away beside a use of the same resource is one E0410, with no
+// E0501 at the use, while another resource used there keeps its E0501.
+fn after_both(n: Int, h: Handle; r: Handle) { todo }
+
+fn given_beside_use(h: take Handle; r: take Handle) {
+  let _ = give(take r)
+  after_both(give(take h), h, r: r)
+}
+
+fn given_beside_read(h: take Handle) {
+  after(give(take h), h)
+}
+
+fn given_twice(h: take Handle) -> Int {
+  g(give(take h), b: give(take h))
+}
+
+// Formerly FL-19's accepted shapes (#111): a lent resource given away
+// in another argument.
+fn lend_h(a: Handle; b: Int) { todo }
+
+fn lent_then_given(h: take Handle) {
+  lend_h(h, b: give(take h))
+}
+
+// Every kind of change the ruling names, beside a read: an assignment,
+// a `mut self` receiver (a std one too), and a `take self` receiver.
+fn kinds_beside_read(k: Bool, xs: mut List<Int>) -> Int {
+  var c = Tally(0)
+  let a = plus(
+    c,
+    if k {
+      c.n = 1
+      1
+    } else {
+      0
+    },
+  )
+  let b = c.next().max(c.n)
+  let d = c.plus(twice(c.next()))
+  let e = g(xs.len(), b: xs.pop().unwrap_or(0))
+  return a + b + d + e
+}
+
+fn counted(h: take Handle) {
+  after(h.count(), h)
+}
+
+fn pick(f: fn() -> Int, n: Int) -> Int {
+  f() + n
+}
+
+// FL-20 in both width orders: the closure that reads `c` may be the
+// narrower position or the wider one.
+fn closure_widths() -> Int {
+  var c = Tally(0)
+  let a = pick(fn() { c.n }, twice(twice(twice(bump(mut c)))))
+  let b = pick(fn() { c.n + c.n + c.n + c.n + c.n + c.n }, bump(mut c))
+  return a + b
+}
+
+// A lent resource given away inside an argument beside a read of it:
+// one E0410, no E0503 as well.
+fn lent_beside(h: Handle) {
+  after(give(take h), h)
+}
+
+fn g3(n: Int, h: Handle; c: Handle) { todo }
+
+fn gg(a: Int; b: Int, c: Int) -> Int { todo }
+
+// A third position that uses the root gets no E0501 either: one root
+// cause, one E0410.
+fn three_uses(h: take Handle) {
+  g3(give(take h), h, c: h)
+}
+
+fn three_gives(h: take Handle) -> Int {
+  gg(give(take h), b: give(take h), c: give(take h))
+}
+
+type Pair = { a: Int, b: Int }
+
+// A record constructor is a call (FL-22).
+fn constructed() -> Int {
+  var c = Tally(0)
+  let p = Pair(a: c.n, b: bump(mut c))
+  return p.a
+}
+
+impl Add for Tally {
+  fn add(self, other: Self) -> Self {
+    Tally(self.n + other.n)
+  }
+}
+
+fn bumped(t: mut Tally) -> Tally {
+  t.n = t.n + 1
+  return Tally(t.n)
+}
+
+// #113 (FL-22): an operator's operands and a list's or tuple's elements
+// run in sequence too, so the spec's examples are E0410.
+fn operands_and_elements() -> Int {
+  var c = Tally(0)
+  let s = c + bumped(mut c)
+  let k = c.n + bump(mut c)
+  let xs = [c.n, bump(mut c)]
+  let (a, b) = (c.n, bump(mut c))
+  return s.n + k + xs.len() + a + b
+}
+
+// Operands nest: the change in the right operand meets the read in the
+// left one, which is itself an operation.
+fn chained_operands() -> Int {
+  var c = Tally(0)
+  return c.n * 2 + bump(mut c)
+}
+
+// An f-literal's placeholders, a `for` range's bounds and a computed
+// callee run in sequence too (FL-22, FL-24).
+fn other_sequences() -> Int {
+  var c = Tally(0)
+  let s = f"{c.n}{bump(mut c)}"
+  var k = 0
+  for i in c.n..bump(mut c) {
+    k = k + i
+  }
+  return s.len() + k + adder(mut c)(c.n)
+}
+
+fn adder(t: mut Tally) -> fn(Int) -> Int {
+  t.n = t.n + 1
+  return fn(k) { k + 1 }
+}
+
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let a = spec_examples() + deep() + nested_receiver() + receiver_then_nested()
   let b = assigned() + several() + hit_first() + captured() + in_receiver() + inner_overlap()
-  assert a + b + args.len() > 0, "used"
+  let d = read_beside_change() +
+    change_then_read() +
+    deep_read() +
+    reported_once() +
+    closure_widths() +
+    constructed()
+  let e = operands_and_elements() + chained_operands() + other_sequences()
+  assert a + b + d + e + args.len() > 0, "used"
   return Ok(())
 }
