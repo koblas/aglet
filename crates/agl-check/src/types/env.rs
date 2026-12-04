@@ -75,6 +75,10 @@ pub(crate) struct ImplEntry<'a> {
     /// The method names the interface declares; the impl's own when the
     /// interface's are not known.
     pub(crate) names: Vec<String>,
+    /// The base, when the target is a refinement whose base already
+    /// implements the interface (E0231): the entry takes no part in
+    /// lookup, so the refinement is judged by its base everywhere.
+    pub(crate) over_base: Option<Ty>,
 }
 
 /// The methods of the prelude interfaces (spec sections 6 and 13).
@@ -181,6 +185,49 @@ impl<'a> Env<'a> {
             }
         }
         self.impls = out;
+        // A refinement's impl never applies to its base, so judging every
+        // entry with no flag set yet is exact.
+        let flags: Vec<Option<Ty>> = self.impls.iter().map(|e| self.refined_base_of(e)).collect();
+        for (e, f) in self.impls.iter_mut().zip(flags) {
+            e.over_base = f;
+        }
+    }
+
+    /// The base of `e`'s target when `e` implements, for a refinement, an
+    /// interface its base already implements, built in or by an `impl`
+    /// (spec section 6, Coherence): a refinement is its base with a
+    /// constraint, and there is no specialization.
+    fn refined_base_of(&self, e: &ImplEntry<'_>) -> Option<Ty> {
+        let iface = e.iface.as_ref()?;
+        if *iface == Def::Prelude("Data") || super::impls::is_misplaced(e) {
+            return None;
+        }
+        let base = self.refinement_base(&e.target).filter(|b| *b != e.target)?;
+        if self.iface_arity(iface) == 0 {
+            let b = Bound {
+                iface: iface.clone(),
+                args: Vec::new(),
+            };
+            return (self.implements(&base, &b) == Tri::Yes).then_some(base);
+        }
+        // A type implements an interface once, whatever its arguments
+        // (decision IM-1): any arguments the base has count.
+        let mut t = base.clone();
+        for _ in 0..MAX_DEPTH {
+            if self.implemented_as(&t, iface).is_some() {
+                return Some(base);
+            }
+            match self.refinement_base(&t) {
+                Some(next) if next != t => t = next,
+                _ => return None,
+            }
+        }
+        None
+    }
+
+    /// The entries that take part in lookup: all but those [`ImplEntry::over_base`].
+    pub(crate) fn live_impls(&self) -> impl Iterator<Item = &ImplEntry<'a>> {
+        self.impls.iter().filter(|e| e.over_base.is_none())
     }
 
     fn impl_entry(&self, module: usize, imp: &'a crate::items::ImplFor) -> Option<ImplEntry<'a>> {
@@ -228,6 +275,7 @@ impl<'a> Env<'a> {
             module,
             methods: &imp.methods,
             names,
+            over_base: None,
         })
     }
 
@@ -1292,7 +1340,7 @@ impl<'a> Env<'a> {
         // A second impl of one interface for one type breaks coherence
         // (DOC-SPEC 6, slice 009): the first in package order serves.
         let mut hits: Vec<&ImplEntry<'a>> = Vec::new();
-        for e in &self.impls {
+        for e in self.live_impls() {
             let applies = e.key == ImplKey::Blanket
                 || (key.as_ref() == Some(&e.key) && target_fits(&e.target, e.node, t, 0));
             if applies
@@ -1324,7 +1372,7 @@ impl<'a> Env<'a> {
                 hits.push(Found::Bound(b));
             }
         }
-        for e in &self.impls {
+        for e in self.live_impls() {
             if e.key == ImplKey::Blanket
                 && e.names.iter().any(|n| n == name)
                 && !seen.contains(&e.iface)
@@ -1394,7 +1442,7 @@ impl<'a> Env<'a> {
                 Ty::Unit => Some(ImplKey::Unit),
                 _ => None,
             };
-            self.impls.iter().find(|e| {
+            self.live_impls().find(|e| {
                 e.iface.as_ref() == Some(iface)
                     && (e.key == ImplKey::Blanket
                         || (key.as_ref() == Some(&e.key) && target_fits(&e.target, e.node, t, 0)))

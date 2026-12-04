@@ -15,12 +15,8 @@ FAIL  app.compiler_provided_method
 FAIL  app.ord_through_an_impl
       src/main_test.agl:37:11: not built yet in the bootstrap interpreter: `Ord` through an `impl` (#127)
 FAIL  app.show_through_a_bound
-      src/main.agl:23:41: not built yet in the bootstrap interpreter: `Show` of `T` (#127)
+      src/main.agl:21:41: not built yet in the bootstrap interpreter: `Show` of `T` (#127)
 FAIL  app.a_long_adapter_chain
       src/main_test.agl:49:11: not built yet in the bootstrap interpreter: evaluation nested more than 100000 deep (#96)
-FAIL  app.constructor_of_two_fields_as_a_value
-      src/main_test.agl:53:14: not built yet in the bootstrap interpreter: a constructor of two or more fields as a value (#131)
-FAIL  app.break_inside_a_closure
-      src/main_test.agl:60:5: not built yet in the bootstrap interpreter: `break` or `continue` outside a loop (#132)
 
-12 tests: 0 passed, 12 failed
+10 tests: 0 passed, 10 failed

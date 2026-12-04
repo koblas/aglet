@@ -1,0 +1,287 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "fn(width: Int, height: Int) -> Size { Size(width: width, height: height) }",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "write a lambda"
+      }
+    ],
+    "message": "the constructor `Size` has 2 fields, so it is not a value: its fields are labeled, and a function value's arguments are not; write a lambda, such as `fn(width, height) { Size(width: width, height: height) }`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "fn(w: Int, h: Int) -> Shape { Rect(w: w, h: h) }",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 22
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 22
+              }
+            }
+          }
+        ],
+        "title": "write a lambda"
+      }
+    ],
+    "message": "the constructor `Rect` has 2 fields, so it is not a value: its fields are labeled, and a function value's arguments are not; write a lambda, such as `fn(w, h) { Rect(w: w, h: h) }`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "the constructor `Pair` has 2 fields, so it is not a value: its fields are labeled, and a function value's arguments are not; write a lambda, such as `fn(left, right) { Pair(left: left, right: right) }`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "fn(width: Int, height: Int) -> geo.Size { geo.Size(width: width, height: height) }",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 32
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 32
+              }
+            }
+          }
+        ],
+        "title": "write a lambda"
+      }
+    ],
+    "message": "the constructor `geo.Size` has 2 fields, so it is not a value: its fields are labeled, and a function value's arguments are not; write a lambda, such as `fn(width, height) { geo.Size(width: width, height: height) }`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "fn(w: Int, h: Int) -> geo.Shape { geo.Rect(w: w, h: h) }",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 34
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 34
+              }
+            }
+          }
+        ],
+        "title": "write a lambda"
+      }
+    ],
+    "message": "the constructor `geo.Rect` has 2 fields, so it is not a value: its fields are labeled, and a function value's arguments are not; write a lambda, such as `fn(w, h) { geo.Rect(w: w, h: h) }`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "fn(w: Int, h: Int) -> Shape { Rect(w: w, h: h) }",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 40
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 40
+              }
+            }
+          }
+        ],
+        "title": "write a lambda"
+      }
+    ],
+    "message": "the constructor `Rect` has 2 fields, so it is not a value: its fields are labeled, and a function value's arguments are not; write a lambda, such as `fn(w, h) { Rect(w: w, h: h) }`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "a variant is not a member of its type: write `Rect`, not `Shape.Rect`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 45
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `Nope`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "the constructor `Broken` has 2 fields, so it is not a value: its fields are labeled, and a function value's arguments are not; write a lambda, such as `fn(a, b) { Broken(a: a, b: b) }`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 54
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 54
+      }
+    }
+  }
+]

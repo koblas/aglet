@@ -507,11 +507,11 @@ impl<'c, 'a> Body<'c, 'a> {
                         args: Vec::new(),
                     },
                     1 => Expr::CtorFunc { ty, variant },
-                    // Positional arguments would bind fields the spec says
-                    // are labeled (DOC-SPEC 4; ruling #131, decision CL-4).
+                    // The checker rejects one with two or more fields
+                    // (E0199), so this is never reached.
                     _ => self.unsupported(
                         n,
-                        not_built("a constructor of two or more fields as a value", "#131"),
+                        "internal error: a constructor of two or more fields as a value".into(),
                     ),
                 },
                 e => e,

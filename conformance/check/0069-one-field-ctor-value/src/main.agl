@@ -1,0 +1,39 @@
+module app
+
+// A constructor with one field may be a function value (DOC-SPEC 4;
+// ruling #131, CL-4).
+type Meters = { amount: Int }
+
+type Token =
+  | Word(text: String)
+  | End
+
+type Rank = new Int
+
+fn values(ns: List<Int>, ws: List<String>) -> Int {
+  let ms = ns.map(Meters)
+  let ts = ws.map(Word)
+  let rs = ns.map(Rank)
+  let os = ns.map(Some)
+  let make: fn(Int) -> Meters = Meters
+  return ms.len() + ts.len() + rs.len() + os.len() + make(1).amount
+}
+
+// A constructor with two fields is called with its labels.
+type Size = { width: Int, height: Int }
+
+fn sized() -> Size {
+  Size(width: 1, height: 2)
+}
+
+// A type path through a two-field type names an associated function, not
+// the constructor.
+impl Size {
+  fn square(n: Int) -> Size {
+    Size(width: n, height: n)
+  }
+}
+
+fn squared() -> Size {
+  Size.square(2)
+}

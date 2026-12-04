@@ -1676,6 +1676,14 @@ impl Walk<'_, '_> {
         })
     }
 
+    /// Whether `n` is the base of a member access: a type path such as
+    /// `Money.usd`, where the type's name is not a constructor value.
+    fn is_member_base(&self, n: u32) -> bool {
+        self.frames.last().is_some_and(|p| {
+            p.kind == Some(SyntaxKind::FieldExpr) && p.kids.is_empty() && p.node != n
+        })
+    }
+
     fn name_expr(&mut self, n: u32) -> Ty {
         if self.ast.has_keyword(n, Keyword::SelfValue) {
             self.name_sites
@@ -1941,6 +1949,10 @@ impl Walk<'_, '_> {
             return owner;
         }
         let labeled = c.fields.len() > 1;
+        if labeled && !self.is_callee(n) && !self.is_member_base(n) {
+            self.ctor_not_value(n, &c);
+            return Ty::Unknown;
+        }
         let params: Vec<Param> = c
             .fields
             .iter()
@@ -1969,6 +1981,52 @@ impl Walk<'_, '_> {
             );
         }
         ty
+    }
+
+    /// E0199 at `n`, a constructor of two or more fields used as a value
+    /// (spec section 4): its fields are labeled, and a function value's
+    /// arguments are not, so `make(h, w)` could swap them. The fix writes
+    /// a lambda; it needs review, since a parameter named after a field
+    /// may shadow a name in scope. A generic constructor's field types are
+    /// not known at the use, so it gets the lambda in the message only.
+    fn ctor_not_value(&mut self, n: u32, c: &Ctor) {
+        let path = self.source(n);
+        let labels: Vec<&str> = c.fields.iter().map(|(l, _)| l.as_str()).collect();
+        let args: Vec<String> = labels.iter().map(|l| format!("{l}: {l}")).collect();
+        let body = format!("{path}({})", args.join(", "));
+        let lambda = format!("fn({}) {{ {body} }}", labels.join(", "));
+        let span = self.ast.span(n);
+        let mut d = Diagnostic::error(
+            "E0199",
+            span,
+            format!(
+                "the constructor `{path}` has {} fields, so it is not a value: its fields are labeled, and a function value's arguments are not; write a lambda, such as `{lambda}`",
+                c.fields.len()
+            ),
+        );
+        // An unresolved field type has its own E0199 and cannot be written.
+        let unknown = c.fields.iter().any(|(_, t)| super::ty::has_unknown(t, 0));
+        if c.tparams.is_empty() && !unknown {
+            let params: Vec<String> = c
+                .fields
+                .iter()
+                .map(|(l, t)| format!("{l}: {}", self.name_of(t)))
+                .collect();
+            let typed = format!(
+                "fn({}) -> {} {{ {body} }}",
+                params.join(", "),
+                self.name_of(&c.owner)
+            );
+            d = d.with_fix(
+                "write a lambda",
+                Applicability::Review,
+                vec![Edit {
+                    span,
+                    replace: typed,
+                }],
+            );
+        }
+        self.out.push(d);
     }
 
     /// The import a base `NameExpr` names, when it is not a local or item.

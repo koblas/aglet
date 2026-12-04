@@ -48,15 +48,3 @@ fn a_long_adapter_chain(t: Test) {
   }
   t.equal(s.first(), want: Some(100000))
 }
-
-fn constructor_of_two_fields_as_a_value(t: Test) {
-  let make = Size
-  t.equal(make(1, 2), want: Size(width: 1, height: 2))
-}
-
-fn break_inside_a_closure(t: Test) {
-  for _ in [1] {
-    let g: fn() -> () = fn() { break }
-    g()
-  }
-}

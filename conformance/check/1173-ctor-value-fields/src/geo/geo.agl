@@ -1,0 +1,7 @@
+module app.geo
+
+pub type Size = { width: Int, height: Int }
+
+pub type Shape =
+  | Rect(w: Int, h: Int)
+  | Dot

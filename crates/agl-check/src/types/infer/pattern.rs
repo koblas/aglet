@@ -411,7 +411,7 @@ impl Walk<'_, '_> {
     }
 
     /// The source text of `n` on one line, for a message.
-    fn source(&self, n: u32) -> String {
+    pub(super) fn source(&self, n: u32) -> String {
         let text = self
             .ast
             .src

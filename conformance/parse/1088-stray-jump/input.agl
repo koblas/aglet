@@ -1,0 +1,50 @@
+module jumps
+
+// `break` or `continue` outside a loop, or in a lambda nested inside one,
+// is E0061 (DOC-SPEC 7; ruling #132, CL-5).
+fn top() {
+  break
+}
+
+fn top_continue(c: Bool) {
+  if c {
+    continue
+  }
+}
+
+fn in_lambda(xs: List<Int>) {
+  for x in xs {
+    let g = fn() { break }
+  }
+}
+
+fn in_lambda_while(c: Bool) {
+  while c {
+    let g = fn() {
+      continue
+    }
+  }
+}
+
+// A jump in a loop's header is outside that loop (CL-7).
+fn in_header(xs: List<Int>, c: Bool) {
+  while (if c { break } else { true }) {
+  }
+}
+
+fn in_for_header(xs: List<Int>, c: Bool) {
+  for x in (if c { break } else { xs }) {
+  }
+}
+
+fn in_while_let_value(xs: List<Int>) {
+  while let Some(x) = (if xs.is_empty() { continue } else { xs.first() }) {
+  }
+}
+
+fn in_match(n: Int) -> Int {
+  match n {
+    0 => break,
+    _ => n,
+  }
+}

@@ -1,0 +1,317 @@
+[
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Pct` is a refinement of `Int`, which already implements `Ord`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Pct = new Int`",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Pct` is a refinement of `Int`, which already implements `Add`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Pct = new Int`",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Pct` is a refinement of `Int`, which already implements `Show`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Pct = new Int`",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Pct` is a refinement of `Int`, which already implements `Walk`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Pct = new Int`",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Small` is a refinement of `Pct`, which already implements `Ord`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Small = new Pct`",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 39
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Pct` is a refinement of `Int`, which already implements `Conv`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Pct = new Int`",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 55
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 55
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Small` is a refinement of `Pct`, which already implements `Conv`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Small = new Pct`",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 60
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 60
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Pct` is a refinement of `Int`, which already implements `Sub`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Pct = new Int`",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Pct` is a refinement of `Int`, which already implements `Make`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Pct = new Int`",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 83
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 83
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`impl Every for Pct` overlaps the earlier `impl Every for T`: a type implements an interface at most once, whatever the interface's arguments",
+    "related": [
+      {
+        "message": "`Every` is implemented here",
+        "span": {
+          "end": {
+            "col": 2,
+            "line": 99
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 97
+          }
+        }
+      }
+    ],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 101
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 101
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Pct` is a refinement of `Int`, which already implements `Show`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Pct = new Int`",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 106
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 106
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Pct` is a refinement of `Int`, which already implements `meter.Gauge`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Pct = new Int`",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 111
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 111
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Pct` is a refinement of `Int`, which already implements `Late`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Pct = new Int`",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 120
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 120
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Small` is a refinement of `Pct`, which already implements `Label`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Small = new Pct`",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 137
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 137
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Natural` is a refinement of `Int`, which already implements `Walk`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Natural = new Int`",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 142
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 142
+      }
+    }
+  }
+]

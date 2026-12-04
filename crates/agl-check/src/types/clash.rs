@@ -16,7 +16,8 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
         )
     };
     for (i, e) in env.impls.iter().enumerate() {
-        if e.unit != unit {
+        // A refinement's impl of its base's interface has its E0231.
+        if e.unit != unit || e.over_base.is_some() {
             continue;
         }
         let mut seen = HashSet::new();
@@ -25,7 +26,8 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
                 continue;
             }
             let earlier = env.impls.iter().take(i).find(|f| {
-                f.iface != e.iface
+                f.over_base.is_none()
+                    && f.iface != e.iface
                     && impls_overlap(f, e)
                     && f.names.contains(name)
                     && assoc(f, name)

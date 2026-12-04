@@ -1,0 +1,9 @@
+module app.meter
+
+pub interface Gauge {
+  fn level(self) -> Int
+}
+
+impl Gauge for Int {
+  fn level(self) -> Int { self }
+}

@@ -140,6 +140,9 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0060", "stray-doc-comment", true,
         "doc comment with nothing to document",
         "A `///` line documents the item, member, variant or field that follows it. Before a `bench`, inside a block, or at the end of a file it documents nothing.\n\nExample: `/// measures parsing` above `bench \"parse\" budget(time: 1ms) { … }`.\n\nFix: make it a plain comment, `//`.";
+    "E0061", "stray-jump", false,
+        "`break` or `continue` outside a loop",
+        "`break` and `continue` act on the innermost loop around them, within their own function or lambda. A lambda is a function, so a `break` inside one cannot leave a loop around it, and a loop's header is not inside the loop.\n\nExample: `for x in xs { let stop = fn() { break } }`, or `break` in a function body with no loop.\n\nFix: move the jump into the loop body, or return a value that tells the loop to stop.";
     "E0020", "foreign-exceptions", false,
         "exceptions",
         "There are no exceptions: no `try`, `catch` or `throw`.\n\nExample: `try { f() } catch (e) { … }`.\n\nFix: return a `Result` and propagate errors with `?`.";
@@ -271,7 +274,7 @@ Fix: join the delimiter onto the last content line (safe).";
         "The first segment of an import decides where it comes from: `std` is the standard library, the package's own name is this package (then its directory under `src/`), and any other first segment must be a handle declared under `[dependencies]` in `agl.toml`. The message lists the declared handles.\n\nExample: `import app.qoutes` where the directory is `src/quotes/`; `import ledgr.accounts` where the handle is `ledger`.\n\nFix: correct the path, or add the module or the dependency.";
     "E0199", "unknown-name", false,
         "unknown name",
-        "A name must resolve: a lower-case name to a local, a parameter, an item of this module, or an imported module; an upper-case name to a type, variant or interface of this module, a type parameter, or a prelude name; `m.x` to an item that module `m` declares. A name from another module is written through that module, as `quotes.Priced`, and the module is imported in the same file.\n\nExample: `string.join(xs, separator: \",\")` in a file with no `import std.string`.\n\nFix: correct the spelling, declare the name, or add the import.";
+        "A name must resolve: a lower-case name to a local, a parameter, an item of this module, or an imported module; an upper-case name to a type, variant or interface of this module, a type parameter, or a prelude name; `m.x` to an item that module `m` declares. A name from another module is written through that module, as `quotes.Priced`, and the module is imported in the same file. A constructor with two or more fields is not a value, since its fields are labeled: `let make = Size` is this error, and a lambda takes its place.\n\nExample: `string.join(xs, separator: \",\")` in a file with no `import std.string`.\n\nFix: correct the spelling, declare the name, or add the import; for a constructor, write `fn(w, h) { Size(width: w, height: h) }`.";
     "E0200", "type-mismatch", false,
         "type mismatch",
         "A value has one static type, and it must be the type its place expects: an annotation, a parameter, a field, a function's result, a `Bool` condition. Nothing converts implicitly; a refinement and its base are interchangeable here (its range is E0700's), and `Never` fits anywhere. A call must match its function's parameters in number, label and mode.\n\nExample: `let s: String = 1`, `takes(\"one\")` where `takes(n: Int)`, `if n { … }` with `n: Int`.\n\nFix: convert by name (`x.to_float()`, `n.to_int()`), or change the annotation.";
