@@ -371,8 +371,29 @@
   {
     "code": "E0503",
     "docs": "agl explain E0503",
-    "fixes": [],
-    "message": "`h` (`Handle`) is lent to this function, so it may be used but not finished or given away: the caller still owns it and finishes it",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "take ",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 67
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 67
+              }
+            }
+          }
+        ],
+        "title": "take `o` with `take`"
+      }
+    ],
+    "message": "`h` (`Handle`) is lent to this function, so it may be used but not finished or given away: take `o` with `take` to own it",
     "related": [],
     "rule": "lent-resource-given-away",
     "severity": "error",
@@ -493,8 +514,29 @@
   {
     "code": "E0503",
     "docs": "agl explain E0503",
-    "fixes": [],
-    "message": "`h` (`Handle`) is lent to this function, so it may be used but not finished or given away: the caller still owns it and finishes it",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "take ",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 91
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 91
+              }
+            }
+          }
+        ],
+        "title": "take `p` with `take`"
+      }
+    ],
+    "message": "`h` (`Handle`) is lent to this function, so it may be used but not finished or given away: take `p` with `take` to own it",
     "related": [],
     "rule": "lent-resource-given-away",
     "severity": "error",
@@ -507,6 +549,205 @@
       "start": {
         "col": 14,
         "line": 93
+      }
+    }
+  },
+  {
+    "code": "E0503",
+    "docs": "agl explain E0503",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "take ",
+            "span": {
+              "end": {
+                "col": 26,
+                "line": 97
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 26,
+                "line": 97
+              }
+            }
+          }
+        ],
+        "title": "take `h` with `take`"
+      }
+    ],
+    "message": "`h` (`Handle`) is lent to this function, so it may be used but not finished or given away: take `h` with `take` to own it",
+    "related": [],
+    "rule": "lent-resource-given-away",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 98
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 98
+      }
+    }
+  },
+  {
+    "code": "E0503",
+    "docs": "agl explain E0503",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "take ",
+            "span": {
+              "end": {
+                "col": 27,
+                "line": 103
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 27,
+                "line": 103
+              }
+            }
+          }
+        ],
+        "title": "take `h` with `take`"
+      }
+    ],
+    "message": "`h` (`Handle`) is lent to this function, so it may be used but not finished or given away: take `h` with `take` to own it",
+    "related": [],
+    "rule": "lent-resource-given-away",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 104
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 104
+      }
+    }
+  },
+  {
+    "code": "E0503",
+    "docs": "agl explain E0503",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "take ",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 110
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 110
+              }
+            }
+          }
+        ],
+        "title": "take `h` with `take`"
+      }
+    ],
+    "message": "`h` (`Handle`) is lent to this function, so it may be used but not finished or given away: take `h` with `take` to own it",
+    "related": [],
+    "rule": "lent-resource-given-away",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 111
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 111
+      }
+    }
+  },
+  {
+    "code": "E0503",
+    "docs": "agl explain E0503",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "take ",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 115
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 115
+              }
+            }
+          }
+        ],
+        "title": "take `h` with `take`"
+      }
+    ],
+    "message": "`h` (`Handle`) is lent to this function, so it may be used but not finished or given away: take `h` with `take` to own it",
+    "related": [],
+    "rule": "lent-resource-given-away",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 116
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 116
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`k` is passed as `mut` here and by read earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
+    "related": [
+      {
+        "message": "`k` is passed by read here",
+        "span": {
+          "end": {
+            "col": 33,
+            "line": 116
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 32,
+            "line": 116
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 43,
+        "line": 116
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 42,
+        "line": 116
       }
     }
   }

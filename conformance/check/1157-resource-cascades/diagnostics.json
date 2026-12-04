@@ -147,12 +147,47 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 50
+        "line": 51
       },
       "file": "src/main.agl",
       "start": {
         "col": 7,
-        "line": 50
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`v` holds a resource (`Handle`) that is not finished, returned or given away on every path: finish it with a `take self` method, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`v` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 52
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 52
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 51
       }
     }
   },
@@ -167,12 +202,12 @@
     "span": {
       "end": {
         "col": 19,
-        "line": 55
+        "line": 56
       },
       "file": "src/main.agl",
       "start": {
         "col": 13,
-        "line": 55
+        "line": 56
       }
     }
   },
@@ -187,12 +222,12 @@
     "span": {
       "end": {
         "col": 14,
-        "line": 56
+        "line": 57
       },
       "file": "src/main.agl",
       "start": {
         "col": 13,
-        "line": 56
+        "line": 57
       }
     }
   },
@@ -207,12 +242,12 @@
     "span": {
       "end": {
         "col": 38,
-        "line": 60
+        "line": 61
       },
       "file": "src/main.agl",
       "start": {
         "col": 26,
-        "line": 60
+        "line": 61
       }
     }
   },
@@ -227,12 +262,53 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 65
+        "line": 66
       },
       "file": "src/main.agl",
       "start": {
         "col": 7,
-        "line": 65
+        "line": 66
+      }
+    }
+  },
+  {
+    "code": "E0503",
+    "docs": "agl explain E0503",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "take ",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 65
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 65
+              }
+            }
+          }
+        ],
+        "title": "take `h` with `take`"
+      }
+    ],
+    "message": "`h` (`Handle`) is lent to this function, so it may be used but not finished or given away: take `h` with `take` to own it",
+    "related": [],
+    "rule": "lent-resource-given-away",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 66
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 66
       }
     }
   },
@@ -247,12 +323,12 @@
         "span": {
           "end": {
             "col": 14,
-            "line": 80
+            "line": 81
           },
           "file": "src/main.agl",
           "start": {
             "col": 13,
-            "line": 80
+            "line": 81
           }
         }
       }
@@ -262,12 +338,12 @@
     "span": {
       "end": {
         "col": 20,
-        "line": 80
+        "line": 81
       },
       "file": "src/main.agl",
       "start": {
         "col": 19,
-        "line": 80
+        "line": 81
       }
     }
   },
@@ -282,12 +358,12 @@
         "span": {
           "end": {
             "col": 13,
-            "line": 84
+            "line": 85
           },
           "file": "src/main.agl",
           "start": {
             "col": 12,
-            "line": 84
+            "line": 85
           }
         }
       }
@@ -297,12 +373,47 @@
     "span": {
       "end": {
         "col": 24,
-        "line": 84
+        "line": 85
       },
       "file": "src/main.agl",
       "start": {
         "col": 23,
-        "line": 84
+        "line": 85
+      }
+    }
+  },
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`h` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`h` is given away here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 94
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 94
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 94
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 94
       }
     }
   }

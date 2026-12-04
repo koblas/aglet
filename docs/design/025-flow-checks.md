@@ -277,3 +277,14 @@ E0500).
   fields reports once per binding, naming its fields); MINOR fixed: a plain field read after the
   whole record was given away is E0501, the empty `for` arm, cases for a sum `self` and
   three-field records.
+- spec-reviewer (review rulings, a323e7c; A 7d9c4f4, B df5b52b, C a323e7c): fix-then-ship — 4
+  MAJOR fixed in fcea027 and 51643c5 (a `var` resource is also judged as a `let`; `take` twice
+  pinned in `check/1157`; tasks left out of E0503, recorded in FL-14; E0422 through a type
+  parameter recorded in FL-5 and deferred, #77); MINOR fixed: a pattern part's fix takes its
+  parameter, `check/0051` accepts a written `fn(Io) -> Io`; MINOR recorded: `take` on a
+  non-resource beside #51 (FL-4); spec gaps to `ruling` #78; FL-7 closure result deferred, #79.
+- rust-reviewer (review rulings, a323e7c): fix-then-ship — 2 MAJOR fixed in fcea027 (a lent
+  value stored into a field is E0503, cases `put`, `replace`, `paren`, `both` in `check/1158`);
+  MINOR fixed: give-aways queued in one pass (no quadratic insert), a parenthesised receiver,
+  one `take_receivers` set, 1158's comments. Kept: `place_tys` for every name and field, the
+  E0200 beside E0503 for a closure under `fn(take T)`.

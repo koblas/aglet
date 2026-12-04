@@ -44,8 +44,9 @@ fn after(h: take Handle; c: Bool) -> Int {
   return n
 }
 
-// A resource stored where it must not be is E0422 alone: no E0500 for
-// the `var` or the list, no E0503 for the lent value stored.
+// A `var` holding a resource is E0422, and its binding is judged as a
+// `let` one would be: binding it with `let` leaves the E0500 or E0503
+// standing. A list is E0422 alone.
 fn stored_var() -> Int {
   var v = make()
   return v.size()
@@ -82,6 +83,15 @@ fn overlap(h: take Handle) -> Int {
 
 fn overlap_lent(h: mut Handle) -> Int {
   fill(mut h, b: take h)
+}
+
+fn two(a: take Handle; b: take Handle) -> Int {
+  a.close() + b.close()
+}
+
+// The same name with `take` twice is a use after `take`: E0501 alone.
+fn twice(h: take Handle) -> Int {
+  two(take h, b: take h)
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

@@ -16,6 +16,7 @@
 //! parser bounds their nesting (E0059), so the walk never gives up.
 
 use super::Walk;
+use crate::syntax::Ast;
 use crate::types::ty::{Def, Mode, Tri, Ty};
 use agl_syntax::diag::{Applicability, Edit, Fix, Related};
 use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind, WalkEvent};
@@ -28,8 +29,6 @@ pub(super) struct Facts {
     pub(super) fns: HashMap<u32, (Option<(Mode, Ty)>, bool)>,
     /// Receiver expressions of method calls whose signature is known.
     pub(super) known_receivers: HashSet<u32>,
-    /// Receiver expressions of `take self` method calls.
-    pub(super) take_receivers: HashSet<u32>,
     /// `CallExpr`s whose callee is known.
     pub(super) known_calls: HashSet<u32>,
     /// `CallExpr`s whose result is `Never`.
@@ -142,8 +141,9 @@ enum Use {
 /// `take`, a read or `mut` `self`, or a part a pattern binds of one.
 struct Lent {
     name: String,
-    /// The fix that takes it instead (`take`), for a parameter.
-    fix: Option<Edit>,
+    /// The parameter its fix takes with `take` instead, and the edit: its
+    /// own, or the one of the lent value a pattern part came from.
+    fix: Option<(String, Edit)>,
 }
 
 /// A loop being walked: the scope depth of its body and the paths that
@@ -260,7 +260,7 @@ impl Flow<'_, '_, '_> {
                             SELF,
                             Lent {
                                 name: "self".to_string(),
-                                fix: Some(fix),
+                                fix: Some(("self".to_string(), fix)),
                             },
                         );
                     }
@@ -379,13 +379,15 @@ impl Flow<'_, '_, '_> {
         } else {
             None
         };
+        let fix = fix.map(|f| (name.clone(), f));
         self.lent.insert(id, Lent { name, fix });
     }
 
     /// Records the bindings pattern `p` introduces as lent: the parts of a
     /// lent value (`match m { Some(h) => … }` with `m` lent).
-    fn lend_pattern(&mut self, p: u32) {
+    fn lend_pattern(&mut self, p: u32, from: usize) {
         let ast = self.w.ast;
+        let fix = self.lent.get(&from).and_then(|l| l.fix.clone());
         let mut work = vec![p];
         while let Some(q) = work.pop() {
             match ast.kind(q) {
@@ -394,7 +396,8 @@ impl Flow<'_, '_, '_> {
                         && let Some(tok) = ast.lower(q)
                     {
                         let name = ast.text(tok).to_string();
-                        self.lent.insert(id, Lent { name, fix: None });
+                        let fix = fix.clone();
+                        self.lent.insert(id, Lent { name, fix });
                     }
                 }
                 Some(k) if k.is_type() => {}
@@ -461,8 +464,8 @@ impl Flow<'_, '_, '_> {
         } else {
             format!("`{}` (`{tn}`) is lent", l.name)
         };
-        let how = match l.fix {
-            Some(_) => format!("take `{}` with `take` to own it", l.name),
+        let how = match &l.fix {
+            Some((owner, _)) => format!("take `{owner}` with `take` to own it"),
             None => "the caller still owns it and finishes it".to_string(),
         };
         let mut d = Diagnostic::error(
@@ -472,9 +475,9 @@ impl Flow<'_, '_, '_> {
                 "{what} to this function, so it may be used but not finished or given away: {how}"
             ),
         );
-        if let Some(fix) = &l.fix {
+        if let Some((owner, fix)) = &l.fix {
             d.fixes.push(Fix {
-                title: format!("take `{}` with `take`", l.name),
+                title: format!("take `{owner}` with `take`"),
                 applicability: Applicability::Review,
                 edits: vec![fix.clone()],
             });
@@ -848,10 +851,10 @@ impl Flow<'_, '_, '_> {
                     && !ast.kind(v).is_some_and(SyntaxKind::is_type)
                 {
                     if !whole
-                        && self.lent_root(v).is_some()
+                        && let Some(k) = self.lent_root(v)
                         && let Some(p) = pat
                     {
-                        self.lend_pattern(p);
+                        self.lend_pattern(p, k);
                     }
                     self.expr(v, st, if whole { Use::Move } else { Use::Unpack });
                 }
@@ -864,10 +867,25 @@ impl Flow<'_, '_, '_> {
                     self.declare_pattern(p, owned, st);
                 }
             }
-            // A `var` holding a resource is E0422's.
-            Some(SyntaxKind::VarStmt | SyntaxKind::AssignStmt) => {
+            // A `var` holding a resource is E0422, and binding it with
+            // `let` leaves its fate to judge: it is a binding like a `let`
+            // one (FL-6). An assignment to a `var` is E0422's; a store into
+            // a field gives the value away.
+            Some(SyntaxKind::VarStmt) => {
+                let value = kids.last().copied();
+                if let Some(v) = value {
+                    self.expr(v, st, Use::Move);
+                }
+                if self.owned_value(value) {
+                    self.declare(s, st);
+                }
+            }
+            Some(SyntaxKind::AssignStmt) => {
+                let field = kids
+                    .first()
+                    .is_some_and(|&t| ast.kind(t) == Some(SyntaxKind::FieldExpr));
                 if let Some(&v) = kids.last() {
-                    self.expr(v, st, Use::Unpack);
+                    self.expr(v, st, if field { Use::Move } else { Use::Unpack });
                 }
             }
             Some(SyntaxKind::ExprStmt) => {
@@ -893,9 +911,10 @@ impl Flow<'_, '_, '_> {
             self.expr(v, st, Use::Unpack);
         }
         let owned = self.owned_value(value);
-        let lent = value.and_then(|v| self.lent_root(v)).is_some();
-        if lent && let Some(p) = pat {
-            self.lend_pattern(p);
+        if let Some(k) = value.and_then(|v| self.lent_root(v))
+            && let Some(p) = pat
+        {
+            self.lend_pattern(p, k);
         }
         if let Some(b) = kids
             .iter()
@@ -983,8 +1002,8 @@ impl Flow<'_, '_, '_> {
                 }
                 if let Some(&p) = kids.first() {
                     let owned = self.owned_value(kids.get(1).copied());
-                    if kids.get(1).and_then(|&v| self.lent_root(v)).is_some() {
-                        self.lend_pattern(p);
+                    if let Some(k) = kids.get(1).and_then(|&v| self.lent_root(v)) {
+                        self.lend_pattern(p, k);
                     }
                     self.declare_pattern(p, owned, st);
                 }
@@ -1058,7 +1077,7 @@ impl Flow<'_, '_, '_> {
         };
         // The arms own what they bind, when the value is owned.
         let owned = self.owned_value(Some(scrut));
-        let lent = self.lent_root(scrut).is_some();
+        let lent = self.lent_root(scrut);
         self.expr(scrut, st, Use::Unpack);
         let mut out: State = None;
         let mut any = false;
@@ -1072,8 +1091,8 @@ impl Flow<'_, '_, '_> {
             self.scopes.push(Vec::new());
             // An arm is a pattern and a body: there is no guard form.
             if let Some(&p) = parts.first() {
-                if lent {
-                    self.lend_pattern(p);
+                if let Some(k) = lent {
+                    self.lend_pattern(p, k);
                 }
                 self.declare_pattern(p, owned, &mut b);
             }
@@ -1109,18 +1128,10 @@ impl Flow<'_, '_, '_> {
                     else {
                         continue;
                     };
-                    let callee = ast.nodes(call).next();
-                    if ast.has_keyword(a, Keyword::Take)
-                        || callee.is_some_and(|c| self.w.lin.ctor_callees.contains(&c))
-                    {
-                        // A place is given away once every argument is
-                        // read: `f(take h, h.size())` reads first.
-                        if matches!(
-                            ast.kind(v),
-                            Some(SyntaxKind::NameExpr | SyntaxKind::FieldExpr)
-                        ) {
-                            give_after(&mut work, v, call);
-                        } else {
+                    if self.gives(a, call) {
+                        // A place is given away by its `Give`, queued by
+                        // `call`; any other value here.
+                        if given_place(ast, v).is_none() {
                             work.push(Item::Expr(v, Use::Move));
                         }
                     } else if !self.w.lin.known_calls.contains(&call)
@@ -1256,51 +1267,77 @@ impl Flow<'_, '_, '_> {
         }
     }
 
+    /// Whether argument `a` of `call` gives its value away: `take`, or a
+    /// constructor's argument.
+    fn gives(&self, a: u32, call: u32) -> bool {
+        let ast = self.w.ast;
+        ast.has_keyword(a, Keyword::Take)
+            || ast
+                .nodes(call)
+                .next()
+                .is_some_and(|c| self.w.lin.ctor_callees.contains(&c))
+    }
+
     /// A call: its receiver or callee, then its arguments left to right.
+    ///
+    /// The places it gives away (`take` arguments, a constructor's
+    /// arguments, a `take self` receiver) are given away after every
+    /// argument is read, receiver first: `f(take h, h.size())` reads first,
+    /// and `h.swap_into(h)` has its E0410.
     fn call(&mut self, call: u32, st: &mut State, work: &mut Vec<Item>) {
         let ast = self.w.ast;
         work.push(Item::Done(call));
-        if let Some(list) = ast.node_of(call, SyntaxKind::ArgList) {
-            for a in ast.nodes(list).collect::<Vec<_>>().into_iter().rev() {
-                work.push(Item::Arg(a, call));
+        let args: Vec<u32> = ast
+            .node_of(call, SyntaxKind::ArgList)
+            .map(|l| ast.nodes(l).collect())
+            .unwrap_or_default();
+        for &a in args.iter().rev() {
+            if self.gives(a, call)
+                && let Some(v) = ast
+                    .nodes(a)
+                    .find(|&k| !ast.kind(k).is_some_and(SyntaxKind::is_type))
+                && let Some(p) = given_place(ast, v)
+            {
+                work.push(Item::Give(p, call));
             }
         }
-        let Some(callee) = ast.nodes(call).next() else {
+        let callee = ast.nodes(call).next();
+        let recv = callee
+            .filter(|&c| ast.kind(c) == Some(SyntaxKind::FieldExpr))
+            .and_then(|c| ast.nodes(c).next());
+        let given = recv
+            .filter(|r| self.w.take_receivers.contains(r))
+            .and_then(|r| {
+                given_place(ast, r)
+                    .filter(|&p| self.place(p).is_some() || self.lent_root(p).is_some())
+            });
+        if let Some(p) = given {
+            work.push(Item::Give(p, call));
+        }
+        for &a in args.iter().rev() {
+            work.push(Item::Arg(a, call));
+        }
+        let Some(callee) = callee else {
             return;
         };
-        let recv = (ast.kind(callee) == Some(SyntaxKind::FieldExpr))
-            .then(|| ast.nodes(callee).next())
-            .flatten();
         let Some(r) = recv else {
             work.push(Item::Expr(callee, Use::Read));
             return;
         };
+        if given.is_some() {
+            // Given away by its queued `Give`.
+            return;
+        }
         let span = ast.span(r);
-        let take = self.w.lin.take_receivers.contains(&r);
-        if take
-            && (self.place(r).is_some() || self.lent_root(r).is_some())
-            && matches!(
-                ast.kind(r),
-                Some(SyntaxKind::NameExpr | SyntaxKind::FieldExpr)
-            )
-        {
-            // Given away once the arguments are read: `h.swap_into(h)`
-            // has its E0410.
-            give_after(work, r, call);
-        } else if let Some(ids) = self.place(r) {
-            if take {
-                self.touch(&ids, Use::Move, span, st);
-                if ast.kind(r) == Some(SyntaxKind::NameExpr) {
-                    mark_whole(&ids, st);
-                }
-            } else if self.w.lin.known_receivers.contains(&r) {
+        if let Some(ids) = self.place(r) {
+            if self.w.lin.known_receivers.contains(&r) {
                 self.touch(&ids, Use::Read, span, st);
             } else {
                 // A method whose receiver mode is unknown (a std type's).
                 self.touch(&ids, Use::Read, span, st);
                 self.lose(&ids, st);
             }
-        } else if self.w.lin.take_receivers.contains(&r)
+        } else if self.w.take_receivers.contains(&r)
             && let Some(ids) = self.root_of_path(r)
         {
             self.lose(&ids, st);
@@ -1310,12 +1347,16 @@ impl Flow<'_, '_, '_> {
     }
 }
 
-/// Schedules place `v` of call `call` to be given away after the call's
-/// arguments are read, just before the call's `Done`.
-fn give_after(work: &mut Vec<Item>, v: u32, call: u32) {
-    let at = work
-        .iter()
-        .rposition(|i| matches!(i, Item::Done(c) if *c == call))
-        .map_or(work.len(), |i| i + 1);
-    work.insert(at, Item::Give(v, call));
+/// The place a given-away value `v` names, through parentheses: a name or
+/// a field path. Anything else is walked as a value.
+fn given_place(ast: Ast<'_>, v: u32) -> Option<u32> {
+    let mut v = v;
+    while ast.kind(v) == Some(SyntaxKind::ParenExpr) {
+        v = ast.nodes(v).next()?;
+    }
+    matches!(
+        ast.kind(v),
+        Some(SyntaxKind::NameExpr | SyntaxKind::FieldExpr)
+    )
+    .then_some(v)
 }

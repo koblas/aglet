@@ -100,6 +100,41 @@
     }
   },
   {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`v` holds a resource (`Handle`) that is not finished, returned or given away on every path: finish it with a `take self` method, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`v` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 23
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 23
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 22
+      }
+    }
+  },
+  {
     "code": "E0422",
     "docs": "agl explain E0422",
     "fixes": [],
@@ -116,6 +151,41 @@
       "start": {
         "col": 7,
         "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`h` holds a resource (`Handle`) that is not finished, returned or given away on every path: finish it with a `take self` method, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`h` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 25,
+            "line": 29
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 5,
+            "line": 29
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 29
       }
     }
   },
