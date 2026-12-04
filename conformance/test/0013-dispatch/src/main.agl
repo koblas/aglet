@@ -1,0 +1,179 @@
+module app
+
+pub interface Describe {
+  fn describe(self) -> String
+}
+
+pub interface Rank {
+  fn cmp(self, other: Self) -> Ordering
+}
+
+pub interface Grow {
+  fn grow(mut self)
+}
+
+pub type Money = { cents: Int, currency: String }
+
+impl Add for Money {
+  fn add(self, other: Money) -> Money {
+    Money(cents: self.cents + other.cents, currency: self.currency)
+  }
+}
+
+impl Sub for Money {
+  fn sub(self, other: Money) -> Money {
+    Money(cents: self.cents - other.cents, currency: self.currency)
+  }
+}
+
+impl Mul for Money {
+  fn mul(self, other: Money) -> Money {
+    Money(cents: self.cents * other.cents, currency: self.currency)
+  }
+}
+
+impl Ord for Money {
+  fn cmp(self, other: Money) -> Ordering {
+    self.cents.cmp(other.cents)
+  }
+}
+
+impl Show for Money {
+  fn show(self) -> String { f"{self.cents}c" }
+}
+
+impl Describe for Money {
+  fn describe(self) -> String { f"money {self.cents}" }
+}
+
+/// Ordered backwards, so `Ord` and `Rank` give different answers.
+impl Rank for Money {
+  fn cmp(self, other: Money) -> Ordering {
+    other.cents.cmp(self.cents)
+  }
+}
+
+impl Grow for Money {
+  fn grow(mut self) {
+    self.cents = self.cents + 1
+  }
+}
+
+impl Describe for Int {
+  fn describe(self) -> String { f"int {self}" }
+}
+
+pub type Pair<T> = { left: T, right: T }
+
+impl<T: Describe> Describe for Pair<T> {
+  fn describe(self) -> String { f"({self.left.describe()}, {self.right.describe()})" }
+}
+
+/// A `cmp` that is not a total order: sorting by it must not crash.
+pub type Chaos = new Int
+
+impl Ord for Chaos {
+  fn cmp(self, other: Chaos) -> Ordering { Less }
+}
+
+pub type StockError =
+  | RateLimited(wait: Int)
+  | Gone
+
+pub type PriceError = | Stale
+
+impl Describe for StockError {
+  fn describe(self) -> String {
+    match self {
+      RateLimited(w) => f"limited {w}",
+      Gone => "gone",
+    }
+  }
+}
+
+impl Describe for PriceError {
+  fn describe(self) -> String { "stale" }
+}
+
+impl Show for StockError {
+  fn show(self) -> String { "stock" }
+}
+
+impl Show for PriceError {
+  fn show(self) -> String { "price" }
+}
+
+pub type Wrapped =
+  | Upstream(cause: StockError)
+  | Maybe(inner: Option<PriceError>)
+  | Nested(outer: Wrapped)
+  | Plain
+
+/// Two fields that can each hold a `StockError`: depth first finds the
+/// first field's deep one before the second's.
+pub type Two = { first: Wrapped, second: StockError }
+
+pub fn tell<T: Describe>(x: T) -> String {
+  x.describe()
+}
+
+pub fn rank_both<T: Ord + Rank>(a: T; b: T) -> (Ordering, Ordering) {
+  (Ord.cmp(a, b), Rank.cmp(a, b))
+}
+
+pub fn label<T: Show>(x: T) -> String { f"<{x}>" }
+
+pub fn largest<T: Ord>(items: List<T>) -> Option<T> {
+  items.fold(None, fn(best, item) {
+    match best {
+      None => Some(item),
+      Some(b) => if item > b { Some(item) } else { Some(b) },
+    }
+  })
+}
+
+pub fn total<T: Add>(items: List<T>; start: T) -> T {
+  items.fold(start, fn(acc, x) { acc + x })
+}
+
+pub fn grown<T: Grow>(x: T) -> T {
+  var y = x
+  y.grow()
+  return y
+}
+
+pub fn explain(r: Result<(), StockError | PriceError>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(e) => e.describe(),
+  }
+}
+
+pub fn shown(r: Result<(), StockError | PriceError>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(e) => f"[{e}]",
+  }
+}
+
+pub fn passed(r: Result<(), StockError | PriceError>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(e) => tell(e),
+  }
+}
+
+pub fn which(r: Result<(), StockError | PriceError>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(s is StockError) => f"stock {s.describe()}",
+    Err(p is PriceError) => f"price {p.describe()}",
+  }
+}
+
+pub fn cause_in(r: Result<(), StockError | PriceError>) -> Option<PriceError> {
+  match r {
+    Ok(_) => None,
+    Err(e) => e.find_cause<PriceError>(),
+  }
+}

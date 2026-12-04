@@ -1,0 +1,50 @@
+module app
+
+pub type Wrap<T> = { inner: T }
+
+impl<T: Show> Show for Wrap<T> {
+  fn show(self) -> String { f"({self.inner})" }
+}
+
+/// Recursion at the same type needs one copy per call from outside.
+pub fn count<T>(xs: List<T>; n: Int) -> Int {
+  if n == 0 {
+    return xs.len()
+  }
+  return count(xs, n: n - 1)
+}
+
+/// The parameters trade places: still a finite set of copies.
+pub fn swap<T, U>(a: T, b: U; n: Int) -> Int {
+  if n == 0 {
+    return 0
+  }
+  return swap(b, a, n: n - 1)
+}
+
+/// `U` grows from `T`, but nothing leads back from `U` to `T`.
+pub fn grow<T, U>(x: T, y: U; n: Int) -> Int {
+  if n == 0 {
+    return 0
+  }
+  return grow(x, [x], n: n - 1)
+}
+
+/// Mutual recursion at the same type.
+pub fn even<T>(x: T; n: Int) -> Bool {
+  if n == 0 {
+    return true
+  }
+  return odd(x, n: n - 1)
+}
+
+pub fn odd<U>(y: U; n: Int) -> Bool {
+  if n == 0 {
+    return false
+  }
+  return even(y, n: n - 1)
+}
+
+/// A `Show` through a bound on the impl's own parameter: the type it
+/// shows is a part of `Wrap<T>`.
+pub fn shown<T: Show>(x: T) -> String { f"{Wrap(Wrap(x))}" }

@@ -29,18 +29,6 @@ fn associated_constant(t: Test) {
   t.equal(Int.max_value, want: 0)
 }
 
-fn compiler_provided_method(t: Test) {
-  t.equal(1.cmp(2), want: Ordering.Less)
-}
-
-fn ord_through_an_impl(t: Test) {
-  t.equal([Rank(2), Rank(1)].sort(), want: [Rank(1), Rank(2)])
-}
-
-fn show_through_a_bound(t: Test) {
-  t.equal(label(1), want: "<1>")
-}
-
 fn a_long_adapter_chain(t: Test) {
   var s = Seq.count_from(0)
   for _ in Seq.range(from: 0, to: 100000) {

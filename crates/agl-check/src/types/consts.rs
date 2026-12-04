@@ -221,7 +221,7 @@ fn report(
 
 /// The strongly connected component of each node, by Tarjan's algorithm
 /// with an explicit stack: `comp[i]` is the lowest-numbered root found.
-fn components(edges: &[Vec<(usize, Span)>]) -> Vec<usize> {
+pub(crate) fn components<T>(edges: &[Vec<(usize, T)>]) -> Vec<usize> {
     let n = edges.len();
     let mut index = vec![usize::MAX; n];
     let mut low = vec![0; n];

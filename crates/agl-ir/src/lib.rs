@@ -41,7 +41,17 @@ pub struct Program {
     pub std: Vec<StdRef>,
     /// The lambdas of every body; [`Expr::Closure`] indexes them.
     pub lambdas: Vec<Lambda>,
+    /// The concrete type arguments of package generic types that values
+    /// were built with, each once; [`TypeArgs`] indexes them, and index 0
+    /// is "none" (design 034).
+    pub type_args: Vec<String>,
 }
+
+/// Which set of type arguments a package value was built with: an index
+/// into [`Program::type_args`]. With the type, it names the member of an
+/// error union a value is (design 034). 0 when the type takes none, or
+/// when an argument was not known.
+pub type TypeArgs = u32;
 
 /// Index of a lambda in [`Program::lambdas`].
 pub type LambdaId = u32;
@@ -76,6 +86,8 @@ pub struct PreludeTypes {
     pub option: TypeId,
     /// `Ok` is variant 0, `Err` variant 1.
     pub result: TypeId,
+    /// `Less`, `Equal`, `Greater` are variants 0, 1, 2.
+    pub ordering: TypeId,
 }
 
 /// A source position: file index, 1-based line and column.
@@ -267,11 +279,13 @@ pub enum Expr {
         loc: Loc,
     },
     /// A call of a std member, receiver first, or a std constant (no
-    /// arguments); `op` indexes [`Program::std`].
+    /// arguments); `op` indexes [`Program::std`]. `ord` is the order the
+    /// member sorts and searches by, when it uses one (design 034).
     Std {
         op: u32,
         args: Vec<Arg>,
         loc: Loc,
+        ord: Option<OrdBy>,
     },
     /// A named function used as a value.
     Func(FuncId),
@@ -279,10 +293,14 @@ pub enum Expr {
     /// value, its arguments in declaration order.
     CtorFunc {
         ty: TypeId,
+        targs: TypeArgs,
         variant: Option<u32>,
     },
     /// A std function used as a value; `op` indexes [`Program::std`].
-    StdFunc(u32),
+    StdFunc {
+        op: u32,
+        ord: Option<OrdBy>,
+    },
     /// A lambda: evaluating it makes a closure holding its captures.
     Closure(LambdaId),
     /// A call through a function value.
@@ -304,8 +322,23 @@ pub enum Expr {
     /// A record, newtype or variant value; `args` in declaration order.
     Construct {
         ty: TypeId,
+        targs: TypeArgs,
         variant: Option<u32>,
         args: Vec<Expr>,
+    },
+    /// The built-in `cmp` of two integers, floats, strings or byte
+    /// strings: an `Ordering`.
+    Cmp {
+        lhs: Box<Expr>,
+        rhs: Box<Expr>,
+        loc: Loc,
+    },
+    /// `<`, `<=`, `>` or `>=` read from `ord`, an `Ordering` a package
+    /// `cmp` gave.
+    OrdTest {
+        op: BinOp,
+        ord: Box<Expr>,
+        loc: Loc,
     },
     Field {
         base: Box<Expr>,
@@ -359,6 +392,15 @@ pub enum Expr {
         what: String,
         loc: Loc,
     },
+}
+
+/// The order a std member sorts and searches by (design 034).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OrdBy {
+    /// The built-in order of numbers, `String` and `Bytes`.
+    Builtin,
+    /// A package `cmp`, called with two values, giving an `Ordering`.
+    Func(FuncId),
 }
 
 /// What a refinement's `.of` checks (DOC-SPEC 12). Every bound is
@@ -455,6 +497,13 @@ pub enum Pat {
     },
     Unit,
     Tuple(Vec<Pat>),
+    /// `p is T`: the value is the member `T` of an error union, named by
+    /// its type and type arguments; `pat` then matches it.
+    Is {
+        ty: TypeId,
+        targs: TypeArgs,
+        pat: Box<Pat>,
+    },
     /// A variant, or a record or newtype by its type name. The checker has
     /// typed the value, so the name decides.
     Ctor {

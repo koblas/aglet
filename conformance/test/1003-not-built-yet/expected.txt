@@ -10,13 +10,7 @@ FAIL  app.contract
       src/main_test.agl:25:11: not built yet in the bootstrap interpreter: contract checks (`requires`, `ensures`) (step 6)
 FAIL  app.associated_constant
       src/main_test.agl:29:11: not built yet in the bootstrap interpreter: `.max_value` (#98)
-FAIL  app.compiler_provided_method
-      src/main_test.agl:33:11: not built yet in the bootstrap interpreter: `.cmp` (#127)
-FAIL  app.ord_through_an_impl
-      src/main_test.agl:37:11: not built yet in the bootstrap interpreter: `Ord` through an `impl` (#127)
-FAIL  app.show_through_a_bound
-      src/main.agl:21:41: not built yet in the bootstrap interpreter: `Show` of `T` (#127)
 FAIL  app.a_long_adapter_chain
-      src/main_test.agl:49:11: not built yet in the bootstrap interpreter: evaluation nested more than 100000 deep (#96)
+      src/main_test.agl:37:11: not built yet in the bootstrap interpreter: evaluation nested more than 100000 deep (#96)
 
-10 tests: 0 passed, 10 failed
+7 tests: 0 passed, 7 failed

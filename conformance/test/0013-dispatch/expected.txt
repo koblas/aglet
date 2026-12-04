@@ -1,0 +1,12 @@
+ok    app.calls_through_a_bound
+ok    app.interface_paths_pick_the_interface
+ok    app.conditional_impls
+ok    app.show_through_a_bound
+ok    app.user_operators
+ok    app.ord_in_collections
+ok    app.union_methods
+ok    app.is_patterns
+ok    app.find_cause_searches_depth_first
+ok    app.compiler_provided_methods
+
+10 tests: 10 passed, 0 failed

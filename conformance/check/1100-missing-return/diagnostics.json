@@ -358,7 +358,7 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 11,
+        "col": 14,
         "line": 79
       },
       "file": "src/main.agl",

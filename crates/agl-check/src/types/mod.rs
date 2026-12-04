@@ -13,6 +13,7 @@ mod env;
 mod exposed;
 mod impls;
 mod infer;
+pub(crate) mod inst_cycle;
 mod kinds;
 mod receivers;
 mod sig;
@@ -20,11 +21,11 @@ pub(crate) mod std_sigs;
 mod test_impls;
 mod ty;
 
-pub(crate) use env::{Env, TEST};
+pub(crate) use env::{Env, ImplKey, TEST, fit};
 pub(crate) use impls::{law_data, mismatched};
-pub(crate) use infer::{Facts, Reach, RefineOf, ShowFact};
+pub(crate) use infer::{Dispatch, Facts, Reach, RefineOf};
 pub(crate) use std_sigs::StdSigs;
-pub(crate) use ty::{Def, Ty};
+pub(crate) use ty::{Def, ParamId, Ty, subst};
 pub(crate) use ty::{Prim, Tri};
 
 /// The prelude interfaces' names (spec sections 6 and 13).

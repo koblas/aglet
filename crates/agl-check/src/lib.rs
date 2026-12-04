@@ -255,6 +255,7 @@ fn names(
         }
     }
     types::consts::check(env.units, &reach, &mut extra);
+    types::inst_cycle::check(&env, env.units, &facts, &mut extra);
     let graph = api.then(|| {
         api::graph::build(
             &env,
@@ -273,6 +274,7 @@ fn names(
             units,
             resolved: &resolved,
             facts: &facts,
+            env: &env,
         })
     });
     for (u, d) in units.iter_mut().zip(extra) {

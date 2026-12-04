@@ -1,0 +1,54 @@
+module app
+
+pub type Wrap<T> = { inner: T }
+
+impl<T: Show> Show for Wrap<T> {
+  fn show(self) -> String { f"({self.inner})" }
+}
+
+/// Each round needs `Wrap<T>`, `Wrap<Wrap<T>>`, …
+pub fn nest<T: Show>(x: T; depth: Int) -> String {
+  if depth == 0 {
+    return f"{x}"
+  }
+  return nest(Wrap(x), depth: depth - 1)
+}
+
+/// Each round doubles its argument's type.
+pub fn doubled<T>(x: T; n: Int) -> Int {
+  if n == 0 {
+    return 0
+  }
+  return doubled((x, x), n: n - 1)
+}
+
+/// Three growing calls close one cycle: one error, at the first.
+pub fn spread<T>(x: T; n: Int) -> Int {
+  if n == 0 {
+    return 0
+  }
+  return spread((x, 1), n: n - 1) + spread([x], n: n - 1) + spread(Some(x), n: n - 1)
+}
+
+/// The cycle runs through two functions; only `pong`'s call grows.
+pub fn ping<T>(x: T; n: Int) -> Int {
+  if n == 0 {
+    return 0
+  }
+  return pong(x, n: n - 1)
+}
+
+pub fn pong<U>(y: U; n: Int) -> Int {
+  if n == 0 {
+    return 0
+  }
+  return ping(Some(y), n: n - 1)
+}
+
+pub type Deep<T> = { v: T }
+
+/// The cycle runs through an `impl`: showing a `Deep<T>` shows a
+/// `Deep<Deep<T>>`.
+impl<T: Show> Show for Deep<T> {
+  fn show(self) -> String { f"{Deep(self)}" }
+}

@@ -4,7 +4,7 @@
 //! one owner is updated in place (DOC-SPEC 15).
 
 use crate::seq::SeqNode;
-use agl_ir::{FloatTy, FuncId, IntTy, Program, Shape, Slot, TypeId};
+use agl_ir::{FloatTy, FuncId, IntTy, OrdBy, Program, Shape, Slot, TypeArgs, TypeId};
 use std::cmp::Ordering;
 use std::fmt::Write;
 use std::rc::Rc;
@@ -42,10 +42,15 @@ pub(crate) enum Callable {
     /// A constructor with fields: builds the value.
     Ctor {
         ty: TypeId,
+        targs: TypeArgs,
         variant: Option<u32>,
     },
-    /// A std function; indexes `Program::std`.
-    Std(u32),
+    /// A std function, indexing `Program::std`, and the order it sorts
+    /// and searches by (design 034).
+    Std {
+        op: u32,
+        ord: Option<OrdBy>,
+    },
     Closure(Rc<Closure>),
 }
 
@@ -138,6 +143,9 @@ impl Text {
 #[derive(Clone, Debug)]
 pub(crate) struct Data {
     pub(crate) ty: TypeId,
+    /// The type arguments it was built with: with `ty`, the member of an
+    /// error union it is (design 034). 0 for none, or not known.
+    pub(crate) targs: TypeArgs,
     pub(crate) variant: Option<u32>,
     pub(crate) fields: Vec<Value>,
 }
@@ -192,8 +200,19 @@ fn take_children(v: &mut Value, work: &mut Vec<Value>) {
 
 impl Value {
     pub(crate) fn data(ty: TypeId, variant: Option<u32>, fields: Vec<Value>) -> Value {
+        Value::built(ty, 0, variant, fields)
+    }
+
+    /// A value of `ty` built with type arguments `targs`.
+    pub(crate) fn built(
+        ty: TypeId,
+        targs: TypeArgs,
+        variant: Option<u32>,
+        fields: Vec<Value>,
+    ) -> Value {
         Value::Data(Rc::new(Data {
             ty,
+            targs,
             variant,
             fields,
         }))
@@ -292,7 +311,10 @@ pub(crate) fn equal(a: &Value, b: &Value) -> bool {
             (Value::Data(x), Value::Data(y)) => {
                 if Rc::ptr_eq(x, y) {
                     true
-                } else if x.ty == y.ty && x.variant == y.variant && x.fields.len() == y.fields.len()
+                } else if x.ty == y.ty
+                    && same_args(x.targs, y.targs)
+                    && x.variant == y.variant
+                    && x.fields.len() == y.fields.len()
                 {
                     work.extend(x.fields.iter().zip(&y.fields));
                     true
@@ -310,6 +332,13 @@ pub(crate) fn equal(a: &Value, b: &Value) -> bool {
     true
 }
 
+/// Whether two values of one type were built with the same type
+/// arguments: they differ only when both are known (design 034, DI-1), as
+/// `Box<Int>([])` and `Box<String>([])` held in one error union.
+pub(crate) fn same_args(a: TypeArgs, b: TypeArgs) -> bool {
+    a == 0 || b == 0 || a == b
+}
+
 /// The total order on floats (DOC-SPEC 4): NaN equals itself and sorts
 /// last, and `-0.0` equals `0.0`.
 pub(crate) fn float_cmp(x: f64, y: f64) -> Ordering {
@@ -323,7 +352,8 @@ pub(crate) fn float_cmp(x: f64, y: f64) -> Ordering {
 
 /// The built-in `Ord` (DOC-SPEC 6): every integer type, both float types
 /// by the total order, `String` by scalar values and `Bytes` by bytes.
-/// `None` for any other value: its `Ord` is a package `impl` (#127).
+/// `None` for any other value: its `Ord` is a package `impl`, which
+/// lowering calls instead (design 034).
 pub(crate) fn compare(a: &Value, b: &Value) -> Option<Ordering> {
     Some(match (a, b) {
         (Value::Int(x, _), Value::Int(y, _)) => x.cmp(y),

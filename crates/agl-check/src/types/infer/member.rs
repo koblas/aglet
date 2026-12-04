@@ -6,9 +6,10 @@
 use super::{Callee, Walk, arg_label, arg_mode};
 use crate::imports::Target;
 use crate::items::{Item, ItemKind};
+use crate::types::env::ImplKey;
 use crate::types::env::{Found, IfaceMember, PRELUDE_IFACE_METHODS, Param, Sig};
 use crate::types::std_sigs::Owner;
-use crate::types::ty::{Bound, Def, Mode, Origin, ParamId, Tri, Ty, args_match, subst};
+use crate::types::ty::{Bound, Def, Mode, Origin, ParamId, Prim, Tri, Ty, args_match, subst};
 use agl_syntax::diag::{Applicability, Edit, Related};
 use agl_syntax::{Diagnostic, Span, SyntaxKind, TokenKind};
 use std::rc::Rc;
@@ -98,7 +99,7 @@ impl Walk<'_, '_> {
             return Ty::Unknown;
         }
         if member == "find_cause" && self.is_callee(n) {
-            return self.find_cause(bt, span);
+            return self.find_cause(n, bt, span);
         }
         // A union has the interface methods its members share; `find_cause`
         // is built in (spec section 9).
@@ -207,12 +208,86 @@ impl Walk<'_, '_> {
             }
             Found::Std(sig) => self.std_call(n, bt, member, &sig, span),
             Found::Nothing => {
+                if let Some(it) = self.fn_impl_method(bt, member) {
+                    self.facts.receivers.insert(n);
+                    return self.receiver_call(n, bt, member, &it, span);
+                }
+                if let Some(t) = self.builtin_method(n, bt, member) {
+                    return t;
+                }
                 let at = self.ast.span(n);
                 self.implicit_reach(at, bt);
                 self.no_member(n, bt, member, span, std_origin);
                 Ty::Unknown
             }
         }
+    }
+
+    /// Records that callee `n` runs `member` of `iface` for `self_ty`
+    /// (design 034). `receiver`: the callee's base is the receiver.
+    fn dispatch_fact(&mut self, n: u32, iface: &Def, member: &str, self_ty: &Ty, receiver: bool) {
+        self.facts.dispatch.insert(
+            n,
+            super::Dispatch {
+                iface: iface.clone(),
+                member: member.to_string(),
+                self_ty: self_ty.clone(),
+                receiver,
+            },
+        );
+    }
+
+    /// `x.cmp(y)`, `x.show()`, `x.add(y)`… on a type whose implementation
+    /// of the prelude interface is built in (DOC-SPEC 6): typed from the
+    /// interface's signature with `Self` read as `bt`. `None` when no
+    /// built-in implementation declares `member`.
+    fn builtin_method(&mut self, n: u32, bt: &Ty, member: &str) -> Option<Ty> {
+        let iface = match member {
+            "cmp" => "Ord",
+            "show" => "Show",
+            "add" => "Add",
+            "sub" => "Sub",
+            "mul" => "Mul",
+            _ => return None,
+        };
+        if !self.is_callee(n) {
+            return None;
+        }
+        let iface = Def::Prelude(iface);
+        // A literal's type is settled later, always to a number.
+        let root = match self.tab.shallow(bt) {
+            Ty::Var(v) if self.tab.origin(v) == Some(Origin::IntLit) => Ty::Prim(Prim::Int),
+            Ty::Var(v) if self.tab.origin(v) == Some(Origin::FloatLit) => Ty::Prim(Prim::Float),
+            _ => self.env.root(&self.tab.resolve(bt)),
+        };
+        if !matches!(root, Ty::Prim(_) | Ty::Unit) {
+            return None;
+        }
+        if self.env.implements(&root, &Bound::bare(iface.clone())) != Tri::Yes {
+            return None;
+        }
+        let b = Bound::bare(iface);
+        let sig = self.bound_sig(bt, member, &b)?;
+        self.dispatch_fact(n, &b.iface, member, bt, true);
+        if let Some(receiver) = self.ast.nodes(n).next() {
+            self.lin.known_receivers.insert(receiver);
+        }
+        Some(self.sig_value(n, member.to_string(), &sig, Some(bt)))
+    }
+
+    /// The method `member` of an `impl I for` a function type that `bt`
+    /// is (DOC-SPEC 6): member lookup does not index those impls by key,
+    /// so they are matched here by their target.
+    fn fn_impl_method(&self, bt: &Ty, member: &str) -> Option<Item> {
+        let t = self.tab.resolve(bt);
+        if !matches!(t, Ty::Fn(..)) {
+            return None;
+        }
+        self.env
+            .impls
+            .iter()
+            .filter(|e| e.key == ImplKey::Other && e.target == t)
+            .find_map(|e| e.methods.get(member).cloned())
     }
 
     /// `x.member(…)` for a std member `sig` of `bt`'s type (design 027): a
@@ -287,7 +362,7 @@ impl Walk<'_, '_> {
     /// `fn() -> Option<T>`. E0200 without exactly one type argument (UN-6),
     /// E0250 when `e` is not plain data (UN-8), E0350 when no `T` can
     /// occur inside `e`'s type.
-    fn find_cause(&mut self, bt: &Ty, span: Span) -> Ty {
+    fn find_cause(&mut self, n: u32, bt: &Ty, span: Span) -> Ty {
         let Some(call) = self.frames.last().map(|f| f.node) else {
             return Ty::Unknown;
         };
@@ -318,6 +393,7 @@ impl Walk<'_, '_> {
             Box::new(Ty::prelude("Option", vec![want.clone()])),
         );
         let e = self.tab.resolve(bt);
+        self.facts.causes.insert(n, (bt.clone(), want.clone()));
         if self.env.lost_param(&e) {
             return result;
         }
@@ -559,6 +635,7 @@ impl Walk<'_, '_> {
         let Some(sig) = self.bound_sig(bt, member, b) else {
             return Ty::Unknown;
         };
+        self.dispatch_fact(n, &b.iface, member, bt, sig.receiver.is_some());
         if sig.receiver.is_none() {
             let tn = self.name_of(bt);
             self.member_error(
@@ -574,6 +651,7 @@ impl Walk<'_, '_> {
             return Ty::Unknown;
         }
         if matches!(sig.receiver, Some((Mode::Mut, _))) {
+            self.facts.mut_receivers.insert(n);
             self.mut_receiver(n, member);
         }
         self.take_receiver(n, &sig);
@@ -618,6 +696,7 @@ impl Walk<'_, '_> {
         let Some(sig) = self.bound_sig(&t, member, &b) else {
             return Ty::Unknown;
         };
+        self.dispatch_fact(n, &b.iface, member, &t, sig.receiver.is_some());
         if sig.receiver.is_some() {
             self.member_error(
                 &t,
@@ -1231,6 +1310,8 @@ impl Walk<'_, '_> {
             .collect();
         let map = |p: &ParamId| vars.iter().find(|(q, _)| q == p).map(|(_, v)| v.clone());
         let self_ty = vars.last().map_or(Ty::Unknown, |(_, v)| v.clone());
+        self.dispatch_fact(n, d, member, &self_ty, false);
+        self.facts.targs.insert(n, vars.clone());
         let mut params: Vec<Param> = Vec::new();
         if let Some((mode, rt)) = &sig.receiver {
             params.push(Param {

@@ -1,0 +1,10 @@
+FAIL  app.a_trapping_cmp_from_sort
+      src/main.agl:8:6: trap Overflow: the result does not fit `Int`
+FAIL  app.a_trapping_cmp_from_a_map_key
+      src/main.agl:8:6: trap Overflow: the result does not fit `Int`
+FAIL  app.overflow_in_a_user_add
+      src/main.agl:16:9: trap Overflow: the result does not fit `Int`
+ok    app.an_inconsistent_cmp_gives_a_permutation
+ok    app.find_cause_in_a_type_that_does_not_close
+
+5 tests: 2 passed, 3 failed

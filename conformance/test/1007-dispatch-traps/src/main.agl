@@ -1,0 +1,45 @@
+module app
+
+/// A `cmp` that overflows on any call but `Hot(1)`'s.
+pub type Hot = new Int
+
+impl Ord for Hot {
+  fn cmp(self, other: Hot) -> Ordering {
+    (self.value * 9223372036854775807).cmp(other.value)
+  }
+}
+
+pub type Big = new Int
+
+impl Add for Big {
+  fn add(self, other: Big) -> Big {
+    Big(self.value + other.value)
+  }
+}
+
+/// A `cmp` that is not a total order: every pair is `Less`.
+pub type Chaos = new Int
+
+impl Ord for Chaos {
+  fn cmp(self, other: Chaos) -> Ordering { Less }
+}
+
+pub fn sum<T: Add>(a: T; b: T) -> T {
+  a + b
+}
+
+pub fn values(xs: List<Chaos>) -> List<Int> {
+  xs.map(fn(c) { c.value })
+}
+
+pub type Lost = new Int
+
+/// Each `More` holds a deeper type: `Nest<T>`, `Nest<Option<T>>`, …, so
+/// a search for a `Lost` never runs out of types to visit.
+pub type Nest<T> =
+  | Leaf(v: T)
+  | More(next: Nest<Option<T>>)
+
+pub fn deepest(n: Nest<Lost>) -> Option<Lost> {
+  n.find_cause<Lost>()
+}

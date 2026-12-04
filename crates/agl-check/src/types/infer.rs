@@ -205,7 +205,7 @@ pub(crate) struct Walk<'e, 'a> {
     fn_sites: Vec<(u32, Option<crate::items::Item>)>,
     /// What lowering reads (design 028).
     facts: Facts,
-    /// Each `f` literal placeholder and its type, for `facts.shows`.
+    /// Each `f` literal placeholder and its type, for `facts.show_tys`.
     placeholders: Vec<(u32, Ty)>,
     /// The callee node of every call.
     called: HashSet<u32>,
@@ -336,9 +336,11 @@ pub(crate) fn check_file(
         .collect();
     for (n, t) in std::mem::take(&mut w.placeholders) {
         let t = w.tab.settle(&t);
-        let show = w.show_fact(&t);
-        w.facts.shows.insert(n, show);
+        let name = w.name_of(&w.env.root(&t));
+        w.facts.show_names.insert(n, name);
+        w.facts.show_tys.insert(n, t);
     }
+    w.settle_dispatch_facts();
     Typed {
         facts: w.facts,
         values: w.values,
@@ -399,10 +401,41 @@ pub(crate) struct Facts {
     /// a method's callee, an associated function, a std module's function
     /// or constant. The owner is its `impl` header's type, or its module.
     pub(crate) std: HashMap<u32, StdFact>,
-    /// How each `f` literal placeholder shows, settled after the file.
-    pub(crate) shows: HashMap<u32, ShowFact>,
+    /// Each `f` literal placeholder's type as a message names it, for
+    /// what lowering does not build.
+    pub(crate) show_names: HashMap<u32, String>,
     /// Each `R.of` callee: the refinement it checks.
     pub(crate) refine_of: HashMap<u32, RefineOf>,
+    /// Each node that names a generic item (a function, method,
+    /// associated function, constructor, std member, or a function used
+    /// as a value): what each of its type parameters stands for, the
+    /// enclosing `impl`'s included (design 034). Settled after the file;
+    /// may name the body's own type parameters.
+    pub(crate) targs: HashMap<u32, Vec<(ParamId, Ty)>>,
+    /// Each callee the checker resolved through an interface rather than
+    /// to one function: a bound, a union, an interface path, `T.f()`, or
+    /// a built-in implementation (design 034).
+    pub(crate) dispatch: HashMap<u32, Dispatch>,
+    /// Each `+ - * < <= > >=` expression: its operands' type, a
+    /// refinement as its base.
+    pub(crate) ops: HashMap<u32, Ty>,
+    /// Each `f` literal placeholder: its type.
+    pub(crate) show_tys: HashMap<u32, Ty>,
+    /// Each `is` pattern: the member type it names.
+    pub(crate) is_pats: HashMap<u32, Ty>,
+    /// Each `find_cause` callee: the type searched, and the one sought.
+    pub(crate) causes: HashMap<u32, (Ty, Ty)>,
+}
+
+/// A call resolved through an interface (design 034): which impl runs is
+/// decided once `self_ty` is known, per instance.
+#[derive(Clone, Debug)]
+pub(crate) struct Dispatch {
+    pub(crate) iface: Def,
+    pub(crate) member: String,
+    pub(crate) self_ty: Ty,
+    /// The member takes `self`, and the callee's base is the receiver.
+    pub(crate) receiver: bool,
 }
 
 /// A std member, as its signature line names it.
@@ -414,18 +447,6 @@ pub(crate) struct StdFact {
     pub(crate) constant: bool,
     /// A method: the callee's base is its receiver.
     pub(crate) method: bool,
-}
-
-/// How a placeholder's value becomes text.
-#[derive(Clone, Debug)]
-pub(crate) enum ShowFact {
-    /// The built-in `Show` of a primitive or `()`, a refinement's through
-    /// its base.
-    Builtin,
-    /// The `show` of the type's `impl Show`.
-    Item(crate::items::Item),
-    /// Anything else, by its type's name.
-    Other(String),
 }
 
 /// The refinement an `R.of` checks.
@@ -1870,8 +1891,32 @@ impl Walk<'_, '_> {
             .push((span, Reach::Method(iface.clone(), member.to_string())));
     }
 
+    /// Settles the types of design 034's facts once the file is walked.
+    fn settle_dispatch_facts(&mut self) {
+        let tab = &self.tab;
+        let f = &mut self.facts;
+        for vs in f.targs.values_mut() {
+            for (_, t) in vs.iter_mut() {
+                *t = tab.settle(t);
+            }
+        }
+        for d in f.dispatch.values_mut() {
+            d.self_ty = tab.settle(&d.self_ty);
+        }
+        for t in f.ops.values_mut().chain(f.is_pats.values_mut()) {
+            *t = tab.settle(t);
+        }
+        for (e, want) in f.causes.values_mut() {
+            *e = tab.settle(e);
+            *want = tab.settle(want);
+        }
+    }
+
     /// Records each of a call's inferred type arguments for its bounds.
     fn record_bound_uses(&mut self, n: u32, callee: &str, vars: &[(ParamId, Ty)]) {
+        if !vars.is_empty() {
+            self.facts.targs.insert(n, vars.to_vec());
+        }
         let span = self.ast.span(n);
         let all = Rc::new(vars.to_vec());
         self.bound_uses.extend(vars.iter().map(|(p, v)| BoundUse {
@@ -2549,6 +2594,18 @@ impl Walk<'_, '_> {
             Ty::Unknown => self.tab.shallow(&r),
             x => x,
         };
+        if matches!(
+            op,
+            Punct::Lt
+                | Punct::Le
+                | Punct::Gt
+                | Punct::Ge
+                | Punct::Plus
+                | Punct::Minus
+                | Punct::Star
+        ) {
+            self.facts.ops.insert(n, t.clone());
+        }
         // Both operands have one type, so a built-in one on either side
         // rules out a package impl.
         if matches!(
@@ -2797,23 +2854,6 @@ impl Walk<'_, '_> {
         );
     }
 
-    /// How a placeholder of settled type `t` shows: built in for a
-    /// primitive or `()` (a refinement through its base), else through the
-    /// type's `impl Show` entry, never an inherent `show` (spec section 1).
-    fn show_fact(&self, t: &Ty) -> ShowFact {
-        let root = self.env.root(t);
-        if matches!(root, Ty::Unit) || matches!(root, Ty::Prim(p) if p != Prim::Bytes) {
-            return ShowFact::Builtin;
-        }
-        if let Ty::Named(Def::Pkg { .. }, _) = &root
-            && let Some(e) = self.env.impl_for(&root, &Def::Prelude("Show"))
-            && let Some(it) = e.methods.get("show")
-        {
-            return ShowFact::Item(*it);
-        }
-        ShowFact::Other(self.name_of(&root))
-    }
-
     /// E0240 when `{e}` in an `f` literal has a type that does not
     /// implement `Show` (spec section 1; decision GN-8).
     fn interp_show(&mut self, e: u32, t: &Ty) {
@@ -3045,10 +3085,7 @@ impl Walk<'_, '_> {
             if matches!(m, Ty::Unknown | Ty::Var(_) | Ty::Never) {
                 continue;
             }
-            let ok = set
-                .members()
-                .iter()
-                .any(|s| matches!(s, Ty::Unknown) || *s == m);
+            let ok = self.member_fit(&m, &set.members());
             if !ok {
                 out.push(self.name_of(&m));
             }
@@ -3317,6 +3354,7 @@ impl Walk<'_, '_> {
                         .find(|&c| self.ast.kind(c).is_some_and(SyntaxKind::is_type))
                         .map(|c| self.env.lower(&self.scope, c))
                         .unwrap_or(Ty::Unknown);
+                    self.facts.is_pats.insert(p, t.clone());
                     if let Some(&id) = self.res.binds.get(&p) {
                         self.bindings.insert(id, t);
                     }
@@ -3491,6 +3529,44 @@ impl Walk<'_, '_> {
         }
     }
 
+    /// Whether `f` succeeds without adding a literal error, undone either
+    /// way.
+    fn trial(&mut self, f: impl FnOnce(&mut Self) -> bool) -> bool {
+        let mark = self.tab.mark();
+        let errs = self.lit_errs.len();
+        let ok = f(self) && self.lit_errs.len() == errs;
+        self.tab.rollback(mark);
+        self.lit_errs.truncate(errs);
+        ok
+    }
+
+    /// Whether error type `m` is one of union members `ms` (DOC-SPEC 9),
+    /// binding what it leaves open. A member of a generic type is matched
+    /// with its arguments resolved: `Box(v: "s")` is `Box<String>` once
+    /// its field is typed. Arguments still open, as an integer literal's,
+    /// must fit exactly one member of that head; two that fit is no match
+    /// (decision DI-5), so `Err(Bag([]))` needs a written type. A literal's
+    /// range is checked after the file, so it does not narrow the choice
+    /// (#143).
+    fn member_fit(&mut self, m: &Ty, ms: &[Ty]) -> bool {
+        let full = self.tab.resolve(m);
+        if ms.iter().any(|x| *x == full || matches!(x, Ty::Unknown)) {
+            return true;
+        }
+        let Ty::Named(head, _) = &full else {
+            return false;
+        };
+        let fitting: Vec<&Ty> = ms
+            .iter()
+            .filter(|x| matches!(x, Ty::Named(d, _) if d == head))
+            .filter(|x| self.trial(|w| w.unify(m, x, 0)))
+            .collect();
+        match fitting.as_slice() {
+            [x] => self.unify(m, x, 0),
+            _ => false,
+        }
+    }
+
     /// The top level, where `Never`, refinements and union members relax
     /// the match (DOC-SPEC 4, subtyping).
     fn unify_top(&mut self, a: &Ty, e: &Ty) -> bool {
@@ -3502,7 +3578,7 @@ impl Walk<'_, '_> {
         if let Ty::Union(ms) = &e
             && !matches!(a, Ty::Union(_) | Ty::Var(_) | Ty::Unknown)
         {
-            return ms.contains(&a);
+            return self.member_fit(&a, ms);
         }
         // A `pub opaque` refinement of another module takes no literal:
         // only its module makes its values (decision VA-8).
@@ -3556,7 +3632,10 @@ impl Walk<'_, '_> {
                 if da != de || aa.len() != ae.len() {
                     return false;
                 }
-                if *da == Def::Prelude("Result") && aa.len() == 2 {
+                // DOC-SPEC 4, subtyping rule 3: an error set widens only
+                // where the `Result` itself is the type compared, never
+                // inside another type's arguments (decision DI-1).
+                if *da == Def::Prelude("Result") && aa.len() == 2 && depth == 0 {
                     return match (aa.first(), ae.first(), aa.get(1), ae.get(1)) {
                         (Some(ta), Some(te), Some(ea), Some(ee)) => {
                             self.unify(ta, te, depth + 1) && self.errors_fit(ea, ee, depth + 1)
@@ -3590,9 +3669,9 @@ impl Walk<'_, '_> {
             return self.unify(&a, &e, depth);
         }
         let em = e.members();
-        a.members().iter().all(|m| {
-            matches!(m, Ty::Unknown) || em.iter().any(|x| x == m || matches!(x, Ty::Unknown))
-        })
+        a.members()
+            .iter()
+            .all(|m| matches!(m, Ty::Unknown) || self.member_fit(m, &em))
     }
 
     fn bind_var(&mut self, v: u32, t: &Ty) -> bool {

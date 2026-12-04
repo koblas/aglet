@@ -11,6 +11,7 @@
 mod coll;
 mod num;
 mod opt;
+mod order;
 mod seq;
 mod text;
 
@@ -147,20 +148,6 @@ pub(crate) fn fits(n: usize, loc: Loc) -> Eval<()> {
         );
     }
     Ok(())
-}
-
-/// Whether `v` has the built-in `Ord`; a value whose `Ord` is a package
-/// `impl` ends the test as not built yet.
-pub(crate) fn need_ord(v: &Value, loc: Loc) -> Eval<()> {
-    if crate::value::compare(v, v).is_some() {
-        return Ok(());
-    }
-    fail(
-        Stop::Unsupported(
-            "not built yet in the bootstrap interpreter: `Ord` through an `impl` (#127)".into(),
-        ),
-        loc,
-    )
 }
 
 /// The receiver a `mut self` native changes.

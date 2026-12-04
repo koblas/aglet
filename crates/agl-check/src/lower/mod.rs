@@ -8,16 +8,17 @@
 //! that fails the test reaching it. It never guesses.
 
 mod body;
+mod mono;
 
 use crate::Unit;
 use crate::modules::{FileKind, Package};
 use crate::scope::Resolved;
 use crate::syntax::Ast;
-use crate::types::{Facts, TEST};
+use crate::types::{Env, Facts, TEST};
 use agl_ir::{self as ir, FuncId, Program, Shape, TypeId, TypeInfo};
 use agl_syntax::{Child, Keyword, Punct, SyntaxKind, TokenKind};
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// What lowering reads, per package.
 pub(crate) struct Input<'a> {
@@ -25,6 +26,7 @@ pub(crate) struct Input<'a> {
     pub(crate) units: &'a [Unit],
     pub(crate) resolved: &'a [Option<Resolved>],
     pub(crate) facts: &'a [Facts],
+    pub(crate) env: &'a Env<'a>,
 }
 
 /// The ids lowering gives the package's items.
@@ -32,6 +34,11 @@ pub(crate) struct Input<'a> {
 struct Ids {
     /// Functions and methods by (unit, `FnDecl` node).
     funcs: HashMap<(usize, u32), FuncId>,
+    /// The functions and methods with type parameters, their `impl`'s
+    /// included: lowered once per instance (design 034), never as written.
+    generic: HashSet<(usize, u32)>,
+    /// Each function's and method's name, for its instances.
+    names: HashMap<(usize, u32), String>,
     /// Constants by (unit, `ConstDecl` node).
     consts: HashMap<(usize, u32), u32>,
     /// Package types by (module, name).
@@ -60,27 +67,35 @@ pub(crate) fn program(input: &Input<'_>) -> Program {
     let decls = collect(input, &mut prog, &mut ids);
     let std_refs = RefCell::new(Vec::new());
     let lambdas = RefCell::new(Vec::new());
-    for d in &decls {
-        let (Some(u), Some(ast)) = (
-            input.units.get(d.unit),
-            input.units.get(d.unit).and_then(Unit::ast),
-        ) else {
-            continue;
-        };
-        let cx = body::Cx {
-            ast,
-            file: u32::try_from(d.unit).unwrap_or(u32::MAX),
+    let mono = RefCell::new(mono::Mono::new(
+        u32::try_from(prog.funcs.len()).unwrap_or(u32::MAX),
+    ));
+    let types = prog.types.clone();
+    let cx_for = |unit: usize| -> Option<body::Cx<'_>> {
+        let u = input.units.get(unit)?;
+        Some(body::Cx {
+            ast: u.ast()?,
+            file: u32::try_from(unit).unwrap_or(u32::MAX),
             source: &u.file,
-            res: input.resolved.get(d.unit).and_then(Option::as_ref),
-            facts: input.facts.get(d.unit),
+            res: input.resolved.get(unit).and_then(Option::as_ref),
+            facts: input.facts.get(unit),
             ids: &ids,
-            prog_types: &prog.types,
+            prog_types: &types,
             std: &std_refs,
             lambdas: &lambdas,
+            env: input.env,
+            mono: &mono,
+        })
+    };
+    for d in &decls {
+        let Some(cx) = cx_for(d.unit) else {
+            continue;
         };
         match d.kind {
+            // A generic one runs only as its instances.
+            DeclKind::Fn(_) if ids.generic.contains(&(d.unit, d.node)) => {}
             DeclKind::Fn(id) => {
-                let f = body::function(&cx, d.node, d.name.clone());
+                let f = body::function(&cx, d.node, d.name.clone(), Vec::new());
                 if let Some(slot) = prog.funcs.get_mut(id as usize) {
                     *slot = f;
                 }
@@ -93,6 +108,21 @@ pub(crate) fn program(input: &Input<'_>) -> Program {
             }
         }
     }
+    // Each instance a lowered body reached, until none is new.
+    loop {
+        let next = mono.borrow_mut().queue.pop();
+        let Some(p) = next else {
+            break;
+        };
+        let Some(cx) = cx_for(p.unit) else {
+            continue;
+        };
+        let f = body::function(&cx, p.node, p.name, p.map);
+        mono.borrow_mut().set(p.id, f);
+    }
+    let mono = mono.into_inner();
+    prog.funcs.extend(mono.funcs);
+    prog.type_args = mono.type_args;
     prog.tests = tests(input, &ids);
     prog.std = std_refs.into_inner();
     prog.lambdas = lambdas.into_inner();
@@ -125,6 +155,7 @@ fn prelude_types(prog: &mut Program, ids: &mut Ids) {
     }
     prog.prelude.option = ids.prelude.get("Option").copied().unwrap_or_default();
     prog.prelude.result = ids.prelude.get("Result").copied().unwrap_or_default();
+    prog.prelude.ordering = ids.prelude.get("Ordering").copied().unwrap_or_default();
 }
 
 fn push_type(prog: &mut Program, name: String, shape: Shape) -> TypeId {
@@ -179,6 +210,9 @@ fn collect(input: &Input<'_>, prog: &mut Program, ids: &mut Ids) -> Vec<Decl> {
                 }
                 Some(SyntaxKind::FnDecl) => {
                     let name = fn_name(&ast, item);
+                    if ast.node_of(item, SyntaxKind::TypeParams).is_some() {
+                        ids.generic.insert((unit, item));
+                    }
                     decls.push(new_fn(prog, ids, unit, item, format!("{mpath}.{name}")));
                 }
                 Some(SyntaxKind::ConstDecl) => {
@@ -187,10 +221,15 @@ fn collect(input: &Input<'_>, prog: &mut Program, ids: &mut Ids) -> Vec<Decl> {
                 }
                 Some(SyntaxKind::ImplDecl) => {
                     let owner = impl_owner(&ast, item);
+                    let generic_impl = ast.node_of(item, SyntaxKind::TypeParams).is_some();
                     for m in ast.nodes(item) {
                         let name = format!("{mpath}.{owner}.{}", fn_name(&ast, m));
                         match ast.kind(m) {
                             Some(SyntaxKind::FnDecl) => {
+                                if generic_impl || ast.node_of(m, SyntaxKind::TypeParams).is_some()
+                                {
+                                    ids.generic.insert((unit, m));
+                                }
                                 decls.push(new_fn(prog, ids, unit, m, name));
                             }
                             Some(SyntaxKind::ConstDecl) => {
@@ -218,6 +257,7 @@ fn new_fn(prog: &mut Program, ids: &mut Ids, unit: usize, node: u32, name: Strin
         unsupported: Some("internal error: a function that was not lowered".into()),
     });
     ids.funcs.insert((unit, node), id);
+    ids.names.insert((unit, node), name.clone());
     Decl {
         unit,
         node,

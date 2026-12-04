@@ -1,0 +1,587 @@
+//! Monomorphization and dispatch (DOC-SPEC 6, "Generics": "compiled once
+//! for each set of type arguments", "Compilation"; design note 034).
+//!
+//! A generic function or method is lowered once per instance: its
+//! declaration and a concrete type for each of its type parameters, the
+//! enclosing `impl`'s included. Each call through an interface is resolved
+//! here, once per instance, from the checker's facts: the run-time value
+//! never chooses an impl. The one piece of type information a value keeps
+//! is the type arguments it was built with, which name the member of an
+//! error union it is.
+
+use super::body::Cx;
+use crate::items::Item;
+use crate::types::{Def, ImplKey, ParamId, Prim, Ty, fit, subst};
+use agl_ir::{self as ir, BinOp, Expr, FieldKey, FuncId, Loc, Pat, Shape, Stmt, TypeArgs, TypeId};
+use std::collections::HashMap;
+
+/// The most instances, `find_cause` traversals included, one package may
+/// need (decision DI-3).
+const MAX_INSTANCES: usize = 2_000;
+/// The most instances of one declaration, so one generic whose instances
+/// do not close leaves room for the rest (decision DI-3).
+const MAX_PER_DECL: usize = 500;
+/// The deepest type argument an instance may have (decision DI-3).
+const MAX_TYPE_DEPTH: usize = 64;
+/// The most parts a type argument of an instance may have (decision
+/// DI-3): `f((x, x))` doubles its argument with each call.
+const MAX_TYPE_NODES: usize = 256;
+
+/// A function body still to lower for an instance.
+pub(super) struct Pending {
+    pub(super) id: FuncId,
+    pub(super) unit: usize,
+    pub(super) node: u32,
+    pub(super) name: String,
+    pub(super) map: Vec<(ParamId, Ty)>,
+}
+
+/// What monomorphization has made so far.
+#[derive(Default)]
+pub(super) struct Mono {
+    /// The id of the first function made here: they follow the package's.
+    pub(super) base: u32,
+    /// The functions made here, in id order.
+    pub(super) funcs: Vec<ir::Func>,
+    instances: HashMap<(usize, u32, Vec<Ty>), FuncId>,
+    /// How many instances each declaration has.
+    per_decl: HashMap<(usize, u32), usize>,
+    pub(super) queue: Vec<Pending>,
+    /// `Program::type_args`; index 0 is "none".
+    pub(super) type_args: Vec<String>,
+    type_arg_ids: HashMap<String, TypeArgs>,
+    causes: HashMap<(Ty, Ty), FuncId>,
+}
+
+impl Mono {
+    pub(super) fn new(base: u32) -> Mono {
+        Mono {
+            base,
+            type_args: vec![String::new()],
+            ..Mono::default()
+        }
+    }
+
+    /// A new function id, holding `f` until its body is lowered.
+    fn alloc(&mut self, f: ir::Func) -> Result<FuncId, String> {
+        if self.funcs.len() >= MAX_INSTANCES {
+            return Err(too_many());
+        }
+        let id = self
+            .base
+            .saturating_add(u32::try_from(self.funcs.len()).unwrap_or(u32::MAX));
+        self.funcs.push(f);
+        Ok(id)
+    }
+
+    pub(super) fn set(&mut self, id: FuncId, f: ir::Func) {
+        let at = id.saturating_sub(self.base) as usize;
+        if let Some(slot) = self.funcs.get_mut(at) {
+            *slot = f;
+        }
+    }
+}
+
+fn too_many() -> String {
+    "not built yet in the bootstrap interpreter: more generic instances than the bootstrap holds (decision DI-3, #96)".into()
+}
+
+pub(super) fn not_built(what: &str, issue: &str) -> String {
+    format!("not built yet in the bootstrap interpreter: {what} ({issue})")
+}
+
+fn placeholder(name: String) -> ir::Func {
+    ir::Func {
+        name,
+        loc: Loc::default(),
+        params: Vec::new(),
+        slots: 0,
+        body: Expr::Unit,
+        unsupported: Some("internal error: an instance that was not lowered".into()),
+    }
+}
+
+/// What one walk of a type finds (design 034).
+#[derive(Default)]
+struct Measure {
+    nodes: usize,
+    /// Past [`MAX_TYPE_NODES`] or [`MAX_TYPE_DEPTH`]: the walk stopped.
+    over: bool,
+    param: bool,
+    /// A part the checker could not settle.
+    open: bool,
+}
+
+fn measure(t: &Ty) -> Measure {
+    fn walk(t: &Ty, d: usize, m: &mut Measure) {
+        if m.over {
+            return;
+        }
+        m.nodes += 1;
+        if m.nodes > MAX_TYPE_NODES || d > MAX_TYPE_DEPTH {
+            m.over = true;
+            return;
+        }
+        match t {
+            Ty::Param(_) => m.param = true,
+            Ty::Var(_) | Ty::Unknown => m.open = true,
+            Ty::Named(_, a) | Ty::Tuple(a) | Ty::Union(a) => {
+                a.iter().for_each(|x| walk(x, d + 1, m));
+            }
+            Ty::Fn(ps, r) => {
+                ps.iter().for_each(|(_, p)| walk(p, d + 1, m));
+                walk(r, d + 1, m);
+            }
+            Ty::Never | Ty::Unit | Ty::Prim(_) => {}
+        }
+    }
+    let mut m = Measure::default();
+    walk(t, 0, &mut m);
+    m
+}
+
+/// Whether `t` is past the size an instance's type may have: too deep,
+/// or too many parts (a type that doubles with each call).
+fn too_big(t: &Ty) -> bool {
+    measure(t).over
+}
+
+/// Whether `t` names no type parameter and nothing undecided.
+pub(super) fn concrete(t: &Ty) -> bool {
+    let m = measure(t);
+    !(m.over || m.param || m.open)
+}
+
+/// Whether `t` has a part the checker could not settle, and no type
+/// parameter.
+pub(super) fn undecided(t: &Ty) -> bool {
+    let m = measure(t);
+    !m.over && m.open && !m.param
+}
+
+/// `t` with the type parameters of `map` replaced.
+pub(super) fn apply(map: &[(ParamId, Ty)], t: &Ty) -> Ty {
+    if map.is_empty() {
+        return t.clone();
+    }
+    subst(
+        t,
+        &|p| map.iter().find(|(q, _)| q == p).map(|(_, x)| x.clone()),
+        0,
+    )
+}
+
+/// The function that runs `(unit, node)` with type arguments `pairs`:
+/// the one lowering of a declaration that has none, else its instance.
+pub(super) fn instance(
+    cx: &Cx<'_>,
+    unit: usize,
+    node: u32,
+    pairs: Vec<(ParamId, Ty)>,
+) -> Result<FuncId, String> {
+    if !cx.ids.generic.contains(&(unit, node)) {
+        return cx
+            .ids
+            .funcs
+            .get(&(unit, node))
+            .copied()
+            .ok_or_else(|| not_built("a call of a foreign function", "foreign code"));
+    }
+    let tys: Vec<Ty> = pairs.iter().map(|(_, t)| t.clone()).collect();
+    if tys.iter().any(too_big) {
+        return Err(too_many());
+    }
+    if !tys.iter().all(concrete) {
+        return Err("internal error: a generic call whose type arguments are not known".into());
+    }
+    let key = (unit, node, tys);
+    let mut m = cx.mono.borrow_mut();
+    if let Some(&id) = m.instances.get(&key) {
+        return Ok(id);
+    }
+    let made = m.per_decl.entry((unit, node)).or_default();
+    if *made >= MAX_PER_DECL {
+        return Err(too_many());
+    }
+    *made += 1;
+    let base = cx.ids.names.get(&(unit, node)).cloned().unwrap_or_default();
+    let shown: Vec<String> = key.2.iter().map(|t| cx.env.show_ty(unit, t)).collect();
+    let name = format!("{base}<{}>", shown.join(", "));
+    let id = m.alloc(placeholder(name.clone()))?;
+    m.instances.insert(key, id);
+    m.queue.push(Pending {
+        id,
+        unit,
+        node,
+        name,
+        map: pairs,
+    });
+    Ok(id)
+}
+
+/// A built-in implementation of a prelude interface (DOC-SPEC 6).
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Builtin {
+    Cmp,
+    Show,
+    Arith(BinOp),
+}
+
+/// What a call through an interface runs for one `Self`.
+#[derive(Clone, Debug)]
+pub(super) enum Target {
+    Func(FuncId),
+    Builtin(Builtin),
+    /// An error union: the member's, chosen by the member held.
+    Union(Vec<(TypeId, TypeArgs, Target)>),
+    /// What cannot run, with its message.
+    Fail(String),
+}
+
+/// The implementation of `iface.member` for concrete `t`.
+pub(super) fn resolve(cx: &Cx<'_>, iface: &Def, member: &str, t: &Ty) -> Target {
+    if !concrete(t) {
+        return Target::Fail(format!(
+            "internal error: `{member}` through an interface on a type not known here"
+        ));
+    }
+    if let Ty::Union(ms) = t {
+        let mut arms = Vec::new();
+        for m in ms {
+            let Some((ty, targs)) = member_key(cx, m) else {
+                return Target::Fail(not_built(
+                    &format!("a union member `{}`", cx.env.show_ty(0, m)),
+                    "step 5",
+                ));
+            };
+            arms.push((ty, targs, resolve(cx, iface, member, m)));
+        }
+        return Target::Union(arms);
+    }
+    if let Some(e) = cx.env.impl_for(t, iface) {
+        return through_impl(cx, e.unit, e.node, &e.target, e.methods.get(member), t);
+    }
+    if matches!(t, Ty::Fn(..)) {
+        let hit =
+            cx.env.impls.iter().find(|e| {
+                e.key == ImplKey::Other && e.iface.as_ref() == Some(iface) && e.target == *t
+            });
+        if let Some(e) = hit {
+            return through_impl(cx, e.unit, e.node, &e.target, e.methods.get(member), t);
+        }
+    }
+    match builtin(cx, iface, member, t) {
+        Some(b) => Target::Builtin(b),
+        None => Target::Fail(format!(
+            "internal error: no implementation of `{member}` for `{}`",
+            cx.env.show_ty(0, t)
+        )),
+    }
+}
+
+/// The instance of an impl's method for `t`: the impl's parameters bound
+/// by matching its target against `t`, or against `t`'s base when the
+/// impl is the base's.
+fn through_impl(
+    cx: &Cx<'_>,
+    unit: usize,
+    imp: u32,
+    target: &Ty,
+    method: Option<&Item>,
+    t: &Ty,
+) -> Target {
+    let Some(it) = method else {
+        return Target::Fail("internal error: an impl that lacks the method".into());
+    };
+    let mut binds = Vec::new();
+    if !fit(target, imp, t, 0, &mut binds) {
+        binds.clear();
+        let base = cx.env.root(t);
+        if !fit(target, imp, &base, 0, &mut binds) {
+            return Target::Fail("internal error: an impl that does not fit".into());
+        }
+    }
+    let sig = cx.env.item_sig(it);
+    let mut pairs = Vec::new();
+    for p in &sig.tparams {
+        if p.owner != imp || p.unit != unit {
+            // An interface's methods have none (DOC-SPEC 6, `FnSig`), and
+            // an impl method that differs from its interface is E0230.
+            return Target::Fail(
+                "internal error: an impl method with type parameters of its own".into(),
+            );
+        }
+        match binds.iter().find(|(i, _)| *i == p.index) {
+            Some((_, b)) => pairs.push((p.clone(), b.clone())),
+            None => return Target::Fail("internal error: an impl parameter not bound".into()),
+        }
+    }
+    match instance(cx, it.unit, it.node, pairs) {
+        Ok(id) => Target::Func(id),
+        Err(why) => Target::Fail(why),
+    }
+}
+
+/// The built-in implementation of `iface.member` for `t` (a refinement
+/// through its base), if there is one.
+fn builtin(cx: &Cx<'_>, iface: &Def, member: &str, t: &Ty) -> Option<Builtin> {
+    let Def::Prelude(i) = iface else {
+        return None;
+    };
+    let root = cx.env.root(t);
+    let num = |p: &Prim| p.is_int() || p.is_float();
+    match (*i, member, &root) {
+        ("Ord", "cmp", Ty::Prim(p)) if *p != Prim::Bool => Some(Builtin::Cmp),
+        ("Show", "show", Ty::Prim(p)) if *p != Prim::Bytes => Some(Builtin::Show),
+        ("Show", "show", Ty::Unit) => Some(Builtin::Show),
+        ("Add", "add", Ty::Prim(p)) if num(p) => Some(Builtin::Arith(BinOp::Add)),
+        ("Sub", "sub", Ty::Prim(p)) if num(p) => Some(Builtin::Arith(BinOp::Sub)),
+        ("Mul", "mul", Ty::Prim(p)) if num(p) => Some(Builtin::Arith(BinOp::Mul)),
+        _ => None,
+    }
+}
+
+/// The interned id of a package generic type's arguments. Type arguments
+/// are invariant (DOC-SPEC 4), so `Box<Pct>` and `Box<Int>` are two
+/// members and keep two ids; the text names definitions, so one type has
+/// one id in every file (design 034).
+pub(super) fn type_args(cx: &Cx<'_>, args: &[Ty]) -> TypeArgs {
+    if args.is_empty() || !args.iter().all(concrete) {
+        return 0;
+    }
+    let key = format!("{args:?}");
+    let mut m = cx.mono.borrow_mut();
+    if let Some(&id) = m.type_arg_ids.get(&key) {
+        return id;
+    }
+    let id = u32::try_from(m.type_args.len()).unwrap_or(0);
+    m.type_args.push(key.clone());
+    m.type_arg_ids.insert(key, id);
+    id
+}
+
+/// The type and type arguments that name union member `t`.
+pub(super) fn member_key(cx: &Cx<'_>, t: &Ty) -> Option<(TypeId, TypeArgs)> {
+    let Ty::Named(Def::Pkg { module, name }, args) = t else {
+        return None;
+    };
+    let ty = cx.ids.types.get(&(*module, name.to_string())).copied()?;
+    Some((ty, type_args(cx, args)))
+}
+
+// ---- find_cause ----
+
+/// The function that searches a value of type `e` for a `want`
+/// (DOC-SPEC 9): a fixed traversal from the declared type, made once per
+/// pair, so a recursive type gives a recursive function.
+pub(super) fn cause_fn(cx: &Cx<'_>, e: &Ty, want: &Ty) -> Result<FuncId, String> {
+    if too_big(e) || too_big(want) {
+        return Err(too_many());
+    }
+    if !concrete(e) || !concrete(want) {
+        return Err("internal error: `find_cause` on a type not known here".into());
+    }
+    let key = (e.clone(), want.clone());
+    if let Some(&id) = cx.mono.borrow().causes.get(&key) {
+        return Ok(id);
+    }
+    let name = format!(
+        "find_cause<{}> in {}",
+        cx.env.show_ty(0, want),
+        cx.env.show_ty(0, e)
+    );
+    let id = {
+        let mut m = cx.mono.borrow_mut();
+        let id = m.alloc(placeholder(name.clone()))?;
+        m.causes.insert(key, id);
+        id
+    };
+    let mut slots = 1;
+    let body = match cause_body(cx, e, want, &mut slots) {
+        Ok(b) => b,
+        Err(why) => Expr::Unsupported {
+            what: why,
+            loc: Loc::default(),
+        },
+    };
+    cx.mono.borrow_mut().set(
+        id,
+        ir::Func {
+            name,
+            loc: Loc::default(),
+            params: vec![ir::Param {
+                slot: 0,
+                mode: ir::Mode::Read,
+            }],
+            slots,
+            body,
+            unsupported: None,
+        },
+    );
+    Ok(id)
+}
+
+fn some(cx: &Cx<'_>, v: Expr) -> Expr {
+    let ty = cx.ids.prelude.get("Option").copied().unwrap_or_default();
+    Expr::Construct {
+        ty,
+        targs: 0,
+        variant: Some(0),
+        args: vec![v],
+    }
+}
+
+fn none(cx: &Cx<'_>) -> Expr {
+    let ty = cx.ids.prelude.get("Option").copied().unwrap_or_default();
+    Expr::Construct {
+        ty,
+        targs: 0,
+        variant: Some(1),
+        args: Vec::new(),
+    }
+}
+
+fn ctor_pat(name: &str, fields: Vec<(FieldKey, Pat)>) -> Pat {
+    Pat::Ctor {
+        name: name.to_string(),
+        fields,
+    }
+}
+
+fn call(func: FuncId, arg: Expr) -> Expr {
+    Expr::Call {
+        func,
+        args: vec![ir::Arg::Value(arg)],
+        loc: Loc::default(),
+    }
+}
+
+/// The traversal of a value in slot 0 of type `e`.
+fn cause_body(cx: &Cx<'_>, e: &Ty, want: &Ty, slots: &mut u32) -> Result<Expr, String> {
+    let env = cx.env;
+    if e == want || env.refinement_base(e).as_ref() == Some(want) {
+        return Ok(some(cx, Expr::Local(0)));
+    }
+    let can = |t: &Ty| env.cause_occurs(t, want) != crate::types::Tri::No;
+    match e {
+        Ty::Union(ms) => {
+            let mut arms = Vec::new();
+            for m in ms.iter().filter(|m| can(m)) {
+                let Some((ty, targs)) = member_key(cx, m) else {
+                    return Err(not_built(
+                        "a union member that is no package type",
+                        "step 5",
+                    ));
+                };
+                let f = cause_fn(cx, m, want)?;
+                let pat = Pat::Is {
+                    ty,
+                    targs,
+                    pat: Box::new(Pat::Wild),
+                };
+                arms.push((pat, call(f, Expr::Local(0))));
+            }
+            arms.push((Pat::Wild, none(cx)));
+            Ok(Expr::Match {
+                scrutinee: Box::new(Expr::Local(0)),
+                arms,
+                loc: Loc::default(),
+            })
+        }
+        Ty::Named(Def::Prelude("Option"), args) => {
+            let Some(x) = args.first().filter(|x| can(x)) else {
+                return Ok(none(cx));
+            };
+            let f = cause_fn(cx, x, want)?;
+            let s = *slots;
+            *slots += 1;
+            Ok(Expr::Match {
+                scrutinee: Box::new(Expr::Local(0)),
+                arms: vec![
+                    (
+                        ctor_pat("Some", vec![(FieldKey::Only, Pat::Bind(s))]),
+                        call(f, Expr::Local(s)),
+                    ),
+                    (Pat::Wild, none(cx)),
+                ],
+                loc: Loc::default(),
+            })
+        }
+        Ty::Named(Def::Pkg { module, name }, args) => {
+            let Some(&ty) = cx.ids.types.get(&(*module, name.to_string())) else {
+                return Ok(none(cx));
+            };
+            match cx.prog_types.get(ty as usize).map(|t| &t.shape) {
+                Some(Shape::Sum(vs)) => {
+                    let mut arms = Vec::new();
+                    for v in vs {
+                        let Some(c) = env.pkg_ctor(*module, &v.name) else {
+                            continue;
+                        };
+                        let map: Vec<(ParamId, Ty)> = c
+                            .tparams
+                            .iter()
+                            .cloned()
+                            .zip(args.iter().cloned())
+                            .collect();
+                        let fields: Vec<(String, Ty)> = c
+                            .fields
+                            .iter()
+                            .map(|(l, t)| (l.clone(), apply(&map, t)))
+                            .collect();
+                        let body = cause_fields(cx, &fields, want, slots)?;
+                        arms.push((ctor_pat(&v.name, Vec::new()), body));
+                    }
+                    arms.push((Pat::Wild, none(cx)));
+                    Ok(Expr::Match {
+                        scrutinee: Box::new(Expr::Local(0)),
+                        arms,
+                        loc: Loc::default(),
+                    })
+                }
+                Some(Shape::Record(_) | Shape::Newtype) => {
+                    let fields = env.fields(e).unwrap_or_default();
+                    cause_fields(cx, &fields, want, slots)
+                }
+                None => Ok(none(cx)),
+            }
+        }
+        _ => Ok(none(cx)),
+    }
+}
+
+/// Each field of the value in slot 0 that may hold a `want`, in order,
+/// depth first: the first found, else `None`.
+fn cause_fields(
+    cx: &Cx<'_>,
+    fields: &[(String, Ty)],
+    want: &Ty,
+    slots: &mut u32,
+) -> Result<Expr, String> {
+    let mut acc = none(cx);
+    for (name, t) in fields.iter().rev() {
+        if cx.env.cause_occurs(t, want) == crate::types::Tri::No {
+            continue;
+        }
+        let f = cause_fn(cx, t, want)?;
+        let s = *slots;
+        *slots += 1;
+        let field = Expr::Field {
+            base: Box::new(Expr::Local(0)),
+            name: name.clone(),
+            loc: Loc::default(),
+        };
+        acc = Expr::Block {
+            stmts: vec![Stmt::Let(Pat::Bind(s), call(f, field))],
+            tail: Some(Box::new(Expr::Match {
+                scrutinee: Box::new(Expr::Local(s)),
+                arms: vec![
+                    (ctor_pat("None", Vec::new()), acc),
+                    (Pat::Wild, Expr::Local(s)),
+                ],
+                loc: Loc::default(),
+            })),
+        };
+    }
+    Ok(acc)
+}
