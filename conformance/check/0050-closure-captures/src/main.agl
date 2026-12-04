@@ -36,15 +36,6 @@ fn authority(io: Io, h: Handle) -> Int {
   return a + with_handle(h, fn(x) { x.size() })
 }
 
-// Not reported until ruled: a resource in a `var` or a list (FL-5, #67),
-// and a closure returning a capability (FL-11, #70).
-fn pending(handle: Handle, io: Io) -> Int {
-  var h = handle
-  let hs = [handle]
-  let pass = fn(i: Io) -> Io { i }
-  return h.size() + hs.len() + with_io(pass(io), fn(j) { 0 })
-}
-
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   assert plain(Point(x: 1, y: 2), args) + with_io(io, fn(i) { 1 }) > 0, "used"
   return Ok(())

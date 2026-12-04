@@ -34,6 +34,23 @@ fn run() -> Int {
   return x + y + p.total() + xs.len()
 }
 
+foreign resource type Handle = "handle"
+
+impl Handle {
+  fn size(self) -> Int { 0 }
+
+  fn close(take self) { todo }
+}
+
+fn consume(h: take Handle, n: Int) {
+  h.close()
+}
+
+// A computed read finishes before the call: `h.size()` is no overlap.
+fn sized(h: take Handle) {
+  consume(take h, h.size())
+}
+
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   assert run() + args.len() > 0, "used"
   return Ok(())

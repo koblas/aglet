@@ -505,6 +505,7 @@ impl Walk<'_, '_> {
         if matches!(sig.receiver, Some((Mode::Mut, _))) {
             self.mut_receiver(n, member);
         }
+        self.take_receiver(n, &sig);
         self.sig_value(n, member.to_string(), &sig, Some(bt))
     }
 
@@ -635,6 +636,7 @@ impl Walk<'_, '_> {
             if matches!(sig.receiver, Some((Mode::Mut, _))) {
                 self.mut_receiver(n, member);
             }
+            self.take_receiver(n, &sig);
             self.deprecated_method(bt, it, member, span);
             return self.sig_value(n, member.to_string(), &sig, Some(bt));
         }
@@ -668,6 +670,16 @@ impl Walk<'_, '_> {
     fn mut_receiver(&mut self, n: u32, member: &str) {
         if let Some(receiver) = self.ast.nodes(n).next() {
             self.mut_receiver_at(receiver, member);
+        }
+    }
+
+    /// Records the receiver of `….member(…)` when the method takes
+    /// `take self` (for E0410).
+    fn take_receiver(&mut self, n: u32, sig: &Sig) {
+        if matches!(sig.receiver, Some((Mode::Take, _)))
+            && let Some(receiver) = self.ast.nodes(n).next()
+        {
+            self.take_receivers.insert(receiver);
         }
     }
 

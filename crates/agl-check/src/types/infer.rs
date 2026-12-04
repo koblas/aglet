@@ -173,6 +173,10 @@ pub(crate) struct Walk<'e, 'a> {
     capture_seen: HashSet<(usize, u32)>,
     /// Receiver expressions passed as `mut self` (for E0410).
     mut_receivers: HashSet<u32>,
+    /// Receiver expressions passed as `take self` (for E0410).
+    take_receivers: HashSet<u32>,
+    /// Each closure with its result type, judged after the walk (E0440).
+    closures: Vec<(u32, Ty)>,
     /// Type variables of calls decided by a type that already stores a
     /// second-class type, reported where it is written: no E0440 for them.
     sc_vars: HashSet<u32>,
@@ -241,6 +245,8 @@ pub(crate) fn check_file(
         sc_written: Vec::new(),
         capture_seen: HashSet::new(),
         mut_receivers: HashSet::new(),
+        take_receivers: HashSet::new(),
+        closures: Vec::new(),
         sc_vars: HashSet::new(),
     };
     w.sc_written = w.written_second_class();
@@ -252,6 +258,7 @@ pub(crate) fn check_file(
         }
     }
     w.check_bound_uses();
+    w.closure_results();
     Typed {
         values: w.values,
         stray: w.stray_names,
@@ -1097,6 +1104,7 @@ impl Walk<'_, '_> {
             SyntaxKind::Lambda => {
                 let declared = f.ann.clone().unwrap_or(Ty::Unknown);
                 let result = self.finish_closure(n).unwrap_or(declared);
+                self.closures.push((n, result.clone()));
                 let params = f.params.iter().map(|t| (Mode::Read, t.clone())).collect();
                 Ty::Fn(params, Box::new(result))
             }

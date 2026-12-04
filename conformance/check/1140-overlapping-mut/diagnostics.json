@@ -3,7 +3,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`x` is passed as `mut` here and as `mut` earlier in the same call: a call may change a variable only through one argument, and read it through no other",
+    "message": "`x` is passed as `mut` here and as `mut` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
     "related": [
       {
         "message": "`x` is passed as `mut` here",
@@ -38,7 +38,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`x` is passed by read here and as `mut` earlier in the same call: a call may change a variable only through one argument, and read it through no other",
+    "message": "`x` is passed by read here and as `mut` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
     "related": [
       {
         "message": "`x` is passed as `mut` here",
@@ -73,7 +73,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`p` is passed by read here and as `mut` earlier in the same call: a call may change a variable only through one argument, and read it through no other",
+    "message": "`p` is passed by read here and as `mut` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
     "related": [
       {
         "message": "`p` is passed as `mut` here",
@@ -108,7 +108,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`p` is passed by read here and as `mut` earlier in the same call: a call may change a variable only through one argument, and read it through no other",
+    "message": "`p` is passed by read here and as `mut` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
     "related": [
       {
         "message": "`p` is passed as `mut` here",
@@ -143,7 +143,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`p` is passed as `mut` here and by read earlier in the same call: a call may change a variable only through one argument, and read it through no other",
+    "message": "`p` is passed as `mut` here and by read earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
     "related": [
       {
         "message": "`p` is passed by read here",
@@ -213,7 +213,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`p` is passed by read here and as `mut` earlier in the same call: a call may change a variable only through one argument, and read it through no other",
+    "message": "`p` is passed by read here and as `mut` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
     "related": [
       {
         "message": "`p` is passed as `mut` here",
@@ -268,7 +268,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`x` is passed by read here and as `mut` earlier in the same call: a call may change a variable only through one argument, and read it through no other",
+    "message": "`x` is passed by read here and as `mut` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
     "related": [
       {
         "message": "`x` is passed as `mut` here",
@@ -296,6 +296,146 @@
       "start": {
         "col": 29,
         "line": 64
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`h` is passed with `take` here and by read earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
+    "related": [
+      {
+        "message": "`h` is passed by read here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 88
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 8,
+            "line": 88
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 88
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 88
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`h` is passed by read here and with `take` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
+    "related": [
+      {
+        "message": "`h` is passed with `take` here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 92
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 92
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 92
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 92
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`h` is passed with `take` here and as `mut` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
+    "related": [
+      {
+        "message": "`h` is passed as `mut` here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 96
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 96
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 96
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 96
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`h` is passed by read here and with `take` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
+    "related": [
+      {
+        "message": "`h` is passed with `take` here",
+        "span": {
+          "end": {
+            "col": 4,
+            "line": 100
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 100
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 100
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 100
       }
     }
   }

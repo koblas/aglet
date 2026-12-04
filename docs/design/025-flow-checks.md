@@ -111,15 +111,25 @@ second-class; and an argument typed second-class whose parameter's declared type
 parameter (`Some(io)`, `Ok(io)`, `identity(io)`). A closure capture of a binding that got E0440
 gets no E0441.
 
-**E0410.** For each call: the receiver (as `mut` when the method takes `mut self`, else read) and
-each argument. A `mut` argument contributes its place's root binding; a read argument contributes
+**E0410.** For each call: the receiver (as `mut` when the method takes `mut self`, `take` when it
+takes `take self`, else read) and each argument. A `mut` argument contributes its place's root binding; a read argument contributes
 its root only when the argument is itself a place (a name or field path), since a computed value
 such as `xs.len()` is not the variable. A root that is `mut` in one position and present in
 another is E0410 at the later one, naming the earlier. Judged by root, so `f(mut p.a, mut p.b)` is
-E0410: DOC-SPEC 5 says "the same variable" (a `ruling` issue asks about disjoint fields).
+E0410: DOC-SPEC 5 says "the same variable" (ruled in #66). A `take` position overlaps a read or a
+`mut` one, but not another `take`, which is E0501's (ruled in #73, FL-4).
 
-Not in B: rule 2 (finishing methods and an abandon action, no code); the channel-message site of
-E0440 beyond a written `Sender<Io>` and a closure returning a capability (FL-11, `ruling` #70);
+**E0422** (ruled in #67, spec rev 293). At a written `List`, `Map` or `Set` whose arguments hold
+a resource (lowered in the scope of its item, the outer one when nested), at a `var` whose value
+holds one, and at a list literal's element that holds one unless the written expected type was
+reported. A collection value is reported where it is formed or written, never again. A value
+that holds a second-class one is E0440's.
+
+**E0440 at a closure's result** (ruled in #70). Each closure's result type is kept and judged
+after the walk; a second-class one is E0440 at the closure's `fn`.
+
+Not in B: rule 2 (finishing methods and an abandon action, no code); the channel-message sites of
+E0440 beyond a written `Sender<Io>` and of E0422, which wait on the channel methods (#50);
 derived capabilities (`let c = io.clock` types `Unknown`, so a closure capturing `c` gets no
 E0441) and a captured `var` changed through a std method (`xs.push(k)`, no E0420), both waiting
 on std signatures (#50). Cascades pinned in B: a nested closure reports E0441 once, at the outer
@@ -170,11 +180,11 @@ of introduction only; E0441 and E0421 once per binding per closure; E0500 once p
 | FL-1 | E0107 over a refinement | Its declared integer range; silent for any other refinement |
 | FL-2 | What ends a guard's `else` | Its type: `Never` from `return`, `break`, `continue`, `todo`, `assert false`, a call of a function whose result is `Never` (`t.fail`), and an `if`/`match` whose branches all are. `while true` is not `Never`. An `Unknown` tail is judged only when it comes from a std value |
 | FL-3 | The E0107 fix's arm text, and its span | Arms bind nothing (`_`, `todo`), so no E0161; the span is the whole match. DOC-SPEC 14's own fix `Backordered(eta) => todo` leaves `eta` unused (E0161): ruled in #65, spec rev 293 now writes `Backordered(_) => todo` |
-| FL-4 | E0410: disjoint fields; computed read arguments | By root; only place arguments count (`ruling` issue for the first) |
-| FL-5 | A resource in a `var`, a collection or a message | DOC-SPEC 10 rule 5 forbids it but gives no code (only capture, E0421). Not reported; `ruling` issue |
+| FL-4 | E0410: disjoint fields; computed read arguments; `take` | By root; only place arguments count; `take` overlaps a read or a `mut` (ruled in #66 and #73) |
+| FL-5 | A resource in a `var`, a collection or a message | E0422 (ruled in #67); messages wait on #50 |
 | FL-6 | Unused resource binding: E0161 or E0500 | E0161 |
 | FL-7 | `Test` as second-class | Yes: DOC-SPEC 14/E0800 call it a capability |
-| FL-11 | A closure returning a capability; a capability as a message | Not reported until ruled (#70) |
+| FL-11 | A closure returning a capability; a capability as a message | E0440 at the closure (ruled in #70); messages wait on #50 |
 | FL-8 | E0107 when the scrutinee's type is unknown | The arms' constructors decide, as E0109's refutability does |
 | FL-9 | A match too large to check | 50 000 steps and 256 columns per match, then E0107 "too large to check", no fix (ruled in #68, rev 293); past 32 uncovered cases the diagnostic has no fix |
 | FL-10 | Values that do not exist | A constructor with a `Never` field holds no value; an arm matching no value of the type is E0108; strings compare by value |

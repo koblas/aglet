@@ -1,10 +1,11 @@
-//! Captures, second-class storage and overlapping `mut` arguments (spec
-//! sections 5, 8 and 10): E0410, E0421, E0440 and E0441. E0420 is the
+//! Captures, second-class storage, resource storage and overlapping `mut`
+//! or `take` arguments (spec sections 5, 8 and 10): E0410, E0421, E0422,
+//! E0440 and E0441. E0420 is the
 //! scope walk's, and the method-call half of it is in `member.rs`. Design
 //! note 025.
 
 use super::{Expect, Walk, has_type_params};
-use crate::types::env::Env;
+use crate::types::env::{Env, Scope};
 use crate::types::ty::{Def, MAX_DEPTH, Tri, Ty};
 use agl_syntax::diag::Related;
 use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind, WalkEvent};
@@ -68,6 +69,15 @@ fn var_ids(t: &Ty, out: &mut Vec<u32>, depth: usize) {
     }
 }
 
+/// The prelude collection types: a resource must not be an element of one
+/// (spec section 10, rule 5).
+const COLLECTIONS: &[&str] = &["List", "Map", "Set"];
+
+/// Whether `t` is a prelude collection type.
+fn collection(t: &Ty) -> bool {
+    matches!(t, Ty::Named(Def::Prelude(n), _) if COLLECTIONS.contains(n))
+}
+
 /// What a second-class value is, for a message.
 fn what(t: &Ty) -> &'static str {
     match t {
@@ -111,6 +121,9 @@ impl Walk<'_, '_> {
             .collect();
         // Type parameters in scope: `fn f<Group>(x: List<Group>)` names one.
         let mut tparams: Vec<(u32, Vec<String>)> = Vec::new();
+        // The collection type already reported E0422: its inner ones are
+        // the same mistake.
+        let mut stored_resource: Option<u32> = None;
         for ev in self.ast.tree().preorder() {
             match ev {
                 WalkEvent::Enter(n) => {
@@ -122,6 +135,18 @@ impl Walk<'_, '_> {
                     if self.ast.kind(n) == Some(SyntaxKind::PathType) {
                         let Some(t) = self.ast.upper(n) else { continue };
                         let name = self.ast.text(t);
+                        if stored_resource.is_none()
+                            && self.ast.qualifier(n).is_none()
+                            && COLLECTIONS.contains(&name)
+                            && !declared.contains(name)
+                            && !tparams.iter().any(|(_, ps)| ps.iter().any(|p| p == name))
+                        {
+                            let owner = tparams.last().map_or(n, |(o, _)| *o);
+                            let sc = self.env.param_scope(self.unit, owner);
+                            if self.written_resource(n, &sc) {
+                                stored_resource = Some(n);
+                            }
+                        }
                         let stored = matches!(
                             parent.and_then(|p| self.ast.kind(p)),
                             Some(SyntaxKind::TypeArgs | SyntaxKind::TupleType | SyntaxKind::Field)
@@ -160,6 +185,9 @@ impl Walk<'_, '_> {
                 }
                 WalkEvent::Leave(n) => {
                     open.pop();
+                    if stored_resource == Some(n) {
+                        stored_resource = None;
+                    }
                     if tparams.last().is_some_and(|(o, _)| *o == n) {
                         tparams.pop();
                     }
@@ -170,17 +198,29 @@ impl Walk<'_, '_> {
         hit
     }
 
-    /// E0440 at a `var` whose value is second-class (spec section 8).
+    /// E0440 at a `var` whose value is second-class (spec section 8), or
+    /// E0422 at one that holds a resource (spec section 10). A collection
+    /// of resources is reported where it is formed or written.
     pub(super) fn var_second_class(&mut self, stmt: u32, t: &Ty) {
         let t = self.tab.resolve(t);
-        if !second_class(&t) {
-            return;
-        }
         let span = self
             .ast
             .lower(stmt)
             .map(|t| self.ast.token_span(t))
             .unwrap_or_else(|| self.ast.span(stmt));
+        if !second_class(&t) {
+            if self.resource_value(&t) {
+                let tn = self.name_of(&t);
+                self.error(
+                    "E0422",
+                    span,
+                    format!(
+                        "`{tn}` holds a resource, which has one owner: it cannot be held in a `var`; bind it with `let`"
+                    ),
+                );
+            }
+            return;
+        }
         let kind = what(&t);
         let tn = self.name_of(&t);
         self.error(
@@ -205,6 +245,52 @@ impl Walk<'_, '_> {
     /// nothing reported it yet.
     fn reported(&self, e: &Expect) -> bool {
         matches!(e, Expect::Ty(t) if !has_var(t, 0) && self.stores(t))
+    }
+
+    /// Whether a value of `t` holds a resource and is not itself a
+    /// collection (one of those is reported where it is formed or
+    /// written). One holding a second-class value is E0440's.
+    fn resource_value(&self, t: &Ty) -> bool {
+        !collection(t) && !holds_second_class(t, 0) && self.env.holds_resource(t) == Tri::Yes
+    }
+
+    /// Whether expectation `e` is a written collection of resources,
+    /// reported E0422 where it is written.
+    fn reported_resource(&self, e: &Expect) -> bool {
+        match e {
+            Expect::Ty(t) if !has_var(t, 0) => match self.tab.resolve(t) {
+                Ty::Named(Def::Prelude(n), a) if COLLECTIONS.contains(&n) => a
+                    .iter()
+                    .any(|x| !holds_second_class(x, 0) && self.env.holds_resource(x) == Tri::Yes),
+                _ => false,
+            },
+            _ => false,
+        }
+    }
+
+    /// E0422 when written collection type `n`, read in scope `sc`, holds
+    /// a resource as an element, key or value (spec section 10, rule 5).
+    fn written_resource(&mut self, n: u32, sc: &Scope) -> bool {
+        let t = self.env.lower(sc, n);
+        let Ty::Named(Def::Prelude(c), args) = &t else {
+            return false;
+        };
+        if !COLLECTIONS.contains(c)
+            || !args
+                .iter()
+                .any(|a| !holds_second_class(a, 0) && self.env.holds_resource(a) == Tri::Yes)
+        {
+            return false;
+        }
+        let tn = self.env.show_ty(self.unit, &t);
+        self.error(
+            "E0422",
+            self.ast.span(n),
+            format!(
+                "`{tn}` is a collection of resources: a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of another resource type"
+            ),
+        );
+        true
     }
 
     /// Records the type variables of call `call` that a type already
@@ -243,8 +329,20 @@ impl Walk<'_, '_> {
         } else {
             "a list"
         };
+        let list = kind == SyntaxKind::ListExpr && !self.reported_resource(e);
         for (e, t) in kids {
             let t = self.tab.resolve(t);
+            if list && self.resource_value(&t) {
+                let tn = self.name_of(&t);
+                self.error(
+                    "E0422",
+                    self.ast.span(*e),
+                    format!(
+                        "`{tn}` holds a resource, which has one owner: it cannot be an element of a list; pass it on its own"
+                    ),
+                );
+                return;
+            }
             if second_class(&t) {
                 let tn = self.name_of(&t);
                 self.error(
@@ -291,6 +389,33 @@ impl Walk<'_, '_> {
             ),
         );
         true
+    }
+
+    /// E0440 at each closure whose result is second-class: a closure
+    /// outlives the call that made it, so returning one from it stores it
+    /// (spec section 8). Judged after the walk, once its result is known.
+    pub(super) fn closure_results(&mut self) {
+        for (lambda, t) in std::mem::take(&mut self.closures) {
+            let t = self.tab.resolve(&t);
+            if !second_class(&t) {
+                continue;
+            }
+            let at = self
+                .ast
+                .tokens(lambda)
+                .next()
+                .map(|k| self.ast.token_span(k))
+                .unwrap_or_else(|| self.ast.span(lambda));
+            let tn = self.name_of(&t);
+            self.error(
+                "E0440",
+                at,
+                format!(
+                    "this closure returns `{tn}`, {}, a second-class value: a closure outlives the call that made it, so it cannot return one; pass it where it is needed",
+                    what(&t)
+                ),
+            );
+        }
     }
 
     /// E0441 or E0421 when name `n`, of type `t`, is a binding an
@@ -372,23 +497,39 @@ impl Walk<'_, '_> {
     }
 
     /// E0410: one call passes the same variable as `mut` twice, or as
-    /// `mut` and by read (spec section 5). Judged by the root variable; a
-    /// read argument counts only when it is a place (decision FL-4).
+    /// `mut` or `take` and by read (spec section 5). Judged by the root
+    /// variable; a read argument counts only when it is a place (decision
+    /// FL-4). `mut` beside `take` overlaps too; `take` twice is E0501's
+    /// (decision FL-15).
     pub(super) fn overlapping_mut(&mut self, call: u32) {
-        let mut seen: Vec<(Root, bool, u32)> = Vec::new();
-        let mut positions: Vec<(u32, bool)> = Vec::new();
+        let mut seen: Vec<(Root, Pass, u32)> = Vec::new();
+        let mut positions: Vec<(u32, Pass)> = Vec::new();
         if let Some(callee) = self.ast.nodes(call).next()
             && self.ast.kind(callee) == Some(SyntaxKind::FieldExpr)
             && let Some(base) = self.ast.nodes(callee).next()
         {
-            positions.push((base, self.mut_receivers.contains(&base)));
+            let pass = if self.mut_receivers.contains(&base) {
+                Pass::Mut
+            } else if self.take_receivers.contains(&base) {
+                Pass::Take
+            } else {
+                Pass::Read
+            };
+            positions.push((base, pass));
         }
         if let Some(list) = self.ast.node_of(call, SyntaxKind::ArgList) {
             for a in self.ast.nodes(list) {
                 let Some(e) = self.ast.nodes(a).next() else {
                     continue;
                 };
-                positions.push((e, self.ast.has_keyword(a, Keyword::Mut)));
+                let pass = if self.ast.has_keyword(a, Keyword::Mut) {
+                    Pass::Mut
+                } else if self.ast.has_keyword(a, Keyword::Take) {
+                    Pass::Take
+                } else {
+                    Pass::Read
+                };
+                positions.push((e, pass));
             }
         }
         let in_closure = self
@@ -406,14 +547,15 @@ impl Walk<'_, '_> {
             if self.res.captures.contains_key(&node) || (root == Root::SelfValue && in_closure) {
                 continue;
             }
-            if let Some(&(_, pm, at)) = seen.iter().find(|(r, pm, _)| *r == root && (m || *pm)) {
-                let first = if pm { "as `mut`" } else { "by read" };
-                let now = if m { "as `mut`" } else { "by read" };
+            if let Some(&(_, pm, at)) = seen.iter().find(|(r, pm, _)| *r == root && pm.overlaps(m))
+            {
+                let first = pm.how();
+                let now = m.how();
                 let mut d = Diagnostic::error(
                     "E0410",
                     self.ast.span(e),
                     format!(
-                        "`{name}` is passed {now} here and {first} earlier in the same call: a call may change a variable only through one argument, and read it through no other"
+                        "`{name}` is passed {now} here and {first} earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other"
                     ),
                 );
                 d.related.push(Related {
@@ -446,6 +588,33 @@ impl Walk<'_, '_> {
         let id = *self.res.locals.get(&root)?;
         let name = self.ast.text(self.ast.lower(root)?).to_string();
         Some((Root::Local(id), name, root))
+    }
+}
+
+/// How a call passes one of its positions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Pass {
+    Read,
+    Mut,
+    Take,
+}
+
+impl Pass {
+    /// Whether two positions on one variable overlap: any pair but two
+    /// reads, and two `take`s (the second is a use after `take`, E0501).
+    fn overlaps(self, other: Pass) -> bool {
+        !matches!(
+            (self, other),
+            (Pass::Read, Pass::Read) | (Pass::Take, Pass::Take)
+        )
+    }
+
+    fn how(self) -> &'static str {
+        match self {
+            Pass::Read => "by read",
+            Pass::Mut => "as `mut`",
+            Pass::Take => "with `take`",
+        }
     }
 }
 

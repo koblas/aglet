@@ -1,0 +1,182 @@
+[
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`List<Handle>` is a collection of resources: a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of another resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`List<Handle>` is a collection of resources: a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of another resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Map<String, List<Handle>>` is a collection of resources: a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of another resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 56,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Set<Option<Handle>>` is a collection of resources: a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of another resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 80,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 61,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Handle` holds a resource, which has one owner: it cannot be held in a `var`; bind it with `let`",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Option<Handle>` holds a resource, which has one owner: it cannot be held in a `var`; bind it with `let`",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Handle` holds a resource, which has one owner: it cannot be an element of a list; pass it on its own",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`List<Handle>` is a collection of resources: a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of another resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Task` is a task, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 46
+      }
+    }
+  }
+]

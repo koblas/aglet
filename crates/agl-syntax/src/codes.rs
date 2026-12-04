@@ -321,17 +321,20 @@ Fix: join the delimiter onto the last content line (safe).";
         "assignment to an immutable place",
         "A place that is assigned, or passed as `mut`, starts at a `var`, a `mut` parameter or `mut self`, and may then name fields. `let` bindings, pattern bindings, read parameters and constants never change.\n\nExample: `let n = 0` then `n = 1`.\n\nFix: declare it `var n = 0`, or take the parameter as `mut`.";
     "E0410", "overlapping-mut", false,
-        "overlapping `mut` arguments",
-        "A call may change a variable through one argument only, and must not read it through another at the same time: the callee would see two names for one place. The receiver of a `mut self` method counts as a `mut` argument.\n\nExample: `swap(mut x, y: mut x)`, `bump(mut p.a, by: p.b)`, or `v.merge(v)` where `merge` takes `mut self`.\n\nFix: copy the value first, `let old = v` then `v.merge(old)`.";
+        "overlapping `mut` or `take` arguments",
+        "A call may change or give away a variable through one argument only, and must not read it through another at the same time: the callee would see two names for one place. Overlap is judged by the root variable, so two fields of one variable overlap. A read argument counts only when it is itself a place: `f(mut xs, xs.len())` reads before the call. The receiver of a `mut self` or `take self` method counts as a `mut` or `take` argument.\n\nExample: `swap(mut x, y: mut x)`, `bump(mut p.a, by: p.b)`, `v.merge(v)` where `merge` takes `mut self`, or `pair(h, b: take h)`.\n\nFix: copy the value first, `let old = v` then `v.merge(old)`. A resource cannot be copied: pass it once.";
     "E0420", "captured-assignment", false,
         "closure assigns to a captured variable",
         "A closure captures by value and works on its own copy, so assigning to a captured `var` or `mut` parameter, passing it as `mut`, or calling a `mut self` method on it would change nothing outside the closure.\n\nExample: `apply(fn(k) { seen = seen + k })`.\n\nFix: return the new value from the closure and assign it outside: `seen = seen + apply(fn(k) { k })`.";
     "E0421", "closure-captures-resource", false,
         "closure captures a resource",
         "A resource is linear: it is never copied, and a closure captures by value. A closure that needs a resource takes it as a parameter.\n\nExample: `apply(fn(k) { file.size() })` where `file: fs.File`.\n\nFix: `with_file(file, fn(f) { f.size() })`.";
+    "E0422", "resource-stored", false,
+        "resource in a `var`, a collection or a message",
+        "A resource is linear: it has one owner, which is a parameter, a `let` binding, a function's result (alone or inside `Result` or `Option`) or a field of another resource type. A `var`, a collection element and a channel message would let it be copied or lost.\n\nExample: `var h = open(path)`, `[h]`, or a parameter `files: List<fs.File>`.\n\nFix: bind it with `let`, and handle each resource on its own; a resource type with the resource as a field can group them.";
     "E0440", "second-class-stored", false,
         "capability or task stored",
-        "Capabilities (`Io`, `Clock`, `Fs`, …, `Test`) and tasks are second-class: they may be a parameter, a `let` binding, an argument, or the direct result of a named function, but not a field, a tuple element, a collection element, a type argument, a `var`, or a channel message. This keeps every capability on the stack of the scope that created it.\n\nExample: `type Service = { io: Io }`, `List<Clock>`, `var c = clock`, `Some(io)`.\n\nFix: pass the capability as a parameter where it is needed.";
+        "Capabilities (`Io`, `Clock`, `Fs`, …, `Test`) and tasks are second-class: they may be a parameter, a `let` binding, an argument, or the direct result of a named function, but not a field, a tuple element, a collection element, a type argument, a `var`, a closure's result, or a channel message. This keeps every capability on the stack of the scope that created it; a closure outlives the call that made it.\n\nExample: `type Service = { io: Io }`, `List<Clock>`, `var c = clock`, `Some(io)`, `fn(i: Io) -> Io { i }`.\n\nFix: pass the capability as a parameter where it is needed.";
     "E0441", "second-class-captured", false,
         "closure captures a capability or task",
         "A closure must not capture a capability or a task: it could carry the authority out of the scope that owns it. A closure that needs authority declares a parameter for it.\n\nExample: `apply(fn(k) { tick(io.clock) })`.\n\nFix: `g.spawn(fn(t) { fetch(t, url) })`, taking the capability as the closure's parameter.";

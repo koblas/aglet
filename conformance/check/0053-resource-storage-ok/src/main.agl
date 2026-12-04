@@ -1,0 +1,31 @@
+module app
+
+foreign resource type Handle = "handle"
+
+impl Handle {
+  fn size(self) -> Int { 0 }
+}
+
+// A resource may be a parameter, a `let` binding, a function's result
+// (alone or inside `Option` or `Result`), or a field of another resource
+// type. Collections and `var`s of other values are fine.
+resource type Pair = { a: Handle, b: Handle }
+
+fn find(name: String) -> Option<Handle> { todo }
+
+fn tally(p: Pair, counts: List<Int>, names: Map<String, Int>) -> Int {
+  let h = p.a
+  var n = counts.len() + h.size()
+  n = n + p.b.size()
+  let sizes = [p.a.size(), p.b.size()]
+  return n + names.len() + sizes.len()
+}
+
+fn apply(f: fn(Handle) -> Int, h: Handle) -> Int {
+  f(h)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert args.len() >= 0, "used"
+  return Ok(())
+}

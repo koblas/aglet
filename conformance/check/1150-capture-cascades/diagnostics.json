@@ -128,7 +128,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`x` is passed as `mut` here and as `mut` earlier in the same call: a call may change a variable only through one argument, and read it through no other",
+    "message": "`x` is passed as `mut` here and as `mut` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
     "related": [
       {
         "message": "`x` is passed as `mut` here",
