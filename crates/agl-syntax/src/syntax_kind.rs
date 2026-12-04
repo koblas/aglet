@@ -63,6 +63,10 @@ syntax_kinds! {
     FnSig,
     /// `LawDecl = "law" lower "(" Params ")" Block`.
     LawDecl,
+    /// `AssocSig = Upper "." lower [ TypeParams ] "(" [ Params ] ")"
+    /// [ "->" Type ]`: an associated function's line in an interface file
+    /// (`Int.parse(text: String) -> Option<Int>`, DOC-SPEC 13 notation).
+    AssocSig,
     /// `ImplDecl`.
     ImplDecl,
     /// `FnDecl`.

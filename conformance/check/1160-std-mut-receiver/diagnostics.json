@@ -1,0 +1,127 @@
+[
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`self` cannot be changed by `push`, which takes `mut self`: the method takes `self`, not `mut self`; only a `var` or a `mut` parameter can",
+    "related": [],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`xs` cannot be changed by `push`, which takes `mut self`: `xs` is a parameter without `mut`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`xs` is bound here",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 11
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 11
+          }
+        }
+      }
+    ],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 5,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`m` cannot be changed by `insert`, which takes `mut self`: `m` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`m` is bound here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 16
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 16
+          }
+        }
+      }
+    ],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`xs` is passed by read here and as `mut` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
+    "related": [
+      {
+        "message": "`xs` is passed as `mut` here",
+        "span": {
+          "end": {
+            "col": 5,
+            "line": 22
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 22
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 22
+      }
+    }
+  }
+]

@@ -199,6 +199,7 @@ fn names(manifest: &manifest::Manifest, units: &mut [Unit], api: bool) -> Vec<ap
         impls: Vec::new(),
         mismatched: Default::default(),
         bound_memo: Default::default(),
+        std: types::std_sigs::StdSigs::load(),
     };
     env.index_impls();
     env.mismatched = types::mismatched(&env);

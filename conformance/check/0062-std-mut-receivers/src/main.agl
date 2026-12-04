@@ -1,0 +1,24 @@
+module app
+
+type Bag = { items: List<Int> }
+
+impl Bag {
+  fn add(mut self, x: Int) {
+    self.items.push(x)
+  }
+}
+
+fn grow(xs: mut List<Int>) {
+  xs.push(1)
+  xs.push(xs.len())
+}
+
+fn main() {
+  var ys: List<Int> = []
+  ys.push(2)
+  grow(mut ys)
+  var b = Bag([])
+  b.add(1)
+  var m: Map<String, Int> = Map.from([])
+  m.insert("k", ys.len())
+}

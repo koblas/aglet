@@ -32,7 +32,7 @@ fn grow(c: mut Counter) -> Int {
   return c.read()
 }
 
-fn std_unmodelled(xs: List<Int>) -> Int {
+fn std_push(xs: mut List<Int>) -> Int {
   xs.push(1)
   return xs.len()
 }

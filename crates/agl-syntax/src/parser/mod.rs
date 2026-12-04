@@ -42,6 +42,7 @@ pub(crate) enum Entry {
     File,
     Items,
     Stmts,
+    Interface,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -83,6 +84,9 @@ pub(crate) struct Parser<'t> {
     text_errors: Vec<u32>,
     rest_is_string: bool,
     recog: Recogniser,
+    /// Parsing an interface file (`Entry::Interface`): a `fn` may have no
+    /// body, an `impl` header no members, and `Owner.name(…)` is an item.
+    pub(crate) interface: bool,
 }
 
 /// A started node, not yet completed.
@@ -166,6 +170,7 @@ impl<'t> Parser<'t> {
             text_errors,
             rest_is_string,
             recog: Recogniser::default(),
+            interface: false,
         }
     }
 
@@ -175,6 +180,10 @@ impl<'t> Parser<'t> {
             Entry::File => items::file(&mut self),
             Entry::Items => items::item_list(&mut self, SyntaxKind::ItemList),
             Entry::Stmts => stmts::stmt_list(&mut self),
+            Entry::Interface => {
+                self.interface = true;
+                items::interface_file(&mut self);
+            }
         }
         if !self.cur.is_stopped() {
             recover::stray_docs(&mut self);

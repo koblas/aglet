@@ -91,6 +91,10 @@ pub enum Root {
     Items,
     /// A list of statements, as in a block body.
     Stmts,
+    /// An interface file in the `api.agli` notation (DOC-SPEC 13, 14): an
+    /// optional `module` line, then items whose functions have no body,
+    /// `impl` header lines, and `Owner.name(…)` lines.
+    Interface,
 }
 
 /// Parses `src` as `root`. Total: every input gives a tree and diagnostics.
@@ -99,6 +103,7 @@ pub fn parse_root(src: &str, root: Root) -> Parsed {
         Root::File => parser::Entry::File,
         Root::Items => parser::Entry::Items,
         Root::Stmts => parser::Entry::Stmts,
+        Root::Interface => parser::Entry::Interface,
     };
     let lexed = lex(src);
     let view = parser::view(src, &lexed.tokens);
@@ -134,4 +139,9 @@ pub fn parse_items(src: &str) -> Parsed {
 /// Parses a list of statements, as in a block body.
 pub fn parse_stmts(src: &str) -> Parsed {
     parse_root(src, Root::Stmts)
+}
+
+/// Parses an interface file, as the std signatures are written.
+pub fn parse_interface(src: &str) -> Parsed {
+    parse_root(src, Root::Interface)
 }

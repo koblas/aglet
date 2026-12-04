@@ -1,0 +1,18 @@
+module app
+
+import std.string
+
+fn sorted<T: Ord>(xs: List<T>) -> List<T> {
+  xs.sort()
+}
+
+fn main() {
+  let _ = sorted([3, 1])
+  let _ = [1, 2].contains(2)
+  let _ = Map.from([(1, "a")])
+  let _ = Set.from(["a"]).seq().to_set()
+  let _ = string.debug([1])
+  let _ = [2, 1].seq().min()
+  let _ = ["bb", "a"].sort_by(fn(s) { s.len() })
+  let _ = ["bb".len()].sort()
+}

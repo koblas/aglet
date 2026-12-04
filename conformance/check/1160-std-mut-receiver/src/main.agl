@@ -1,0 +1,30 @@
+module app
+
+type Bag = { items: List<Int> }
+
+impl Bag {
+  fn add(self, x: Int) {
+    self.items.push(x)
+  }
+}
+
+fn push_read(xs: List<Int>) {
+  xs.push(1)
+}
+
+fn insert_let() {
+  let m: Map<String, Int> = Map.from([])
+  m.insert("k", 1)
+}
+
+fn twice() {
+  var xs: List<Int> = [1]
+  xs.append(xs)
+}
+
+fn main() {
+  Bag([]).add(1)
+  push_read([1])
+  insert_let()
+  twice()
+}

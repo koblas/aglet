@@ -22,7 +22,7 @@ fn area(side: b.Size) -> Int {
 fn label() -> String { f"count {c.count()}" }
 
 fn joined() -> String {
-  string.join(["a", "b"], sep: ",")
+  string.join(["a", "b"], separator: ",")
 }
 
 fn billed() -> Int {

@@ -1,0 +1,182 @@
+[
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`T` does not implement `Ord`, which the `impl` behind `sort` needs of its `T`: add the bound `T: Ord`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Bool` does not implement `Ord`, which the `impl` behind `sort` needs of its `T`: pass a type that implements `Ord`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`fn() -> Int` does not implement `Data`, which the `impl` behind `contains` needs of its `T`: pass a type that implements `Data`",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Seq<Int>` does not implement `Data`, which `string.debug`'s parameter `T` needs: pass a type that implements `Data`",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Bool` does not implement `Ord`, which the `impl` behind `Set.from` needs of its `T`: pass a type that implements `Ord`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`(Int, Int)` does not implement `Ord`, which the `impl` behind `Map.from` needs of its `K`: pass a type that implements `Ord`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Bool` does not implement `Ord`, which `sort_by`'s parameter `K` needs: pass a type that implements `Ord`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Bool` does not implement `Ord`, which the `impl` behind `to_set` needs of its `T`: pass a type that implements `Ord`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Bool` does not implement `Ord`, which the `impl` behind `min` needs of its `T`: pass a type that implements `Ord`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 18
+      }
+    }
+  }
+]

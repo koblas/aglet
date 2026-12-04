@@ -59,6 +59,21 @@ fn missing_module(p: &mut Parser<'_>) {
     p.report(d);
 }
 
+/// The root of `parse_interface`: an optional `module` line, then items.
+pub(crate) fn interface_file(p: &mut Parser<'_>) {
+    let m = p.start();
+    while p.at(TokenKind::Newline) {
+        p.bump();
+    }
+    if p.at_kw(Keyword::Module) {
+        p.release();
+        path_decl(p, SyntaxKind::ModuleDecl);
+        recover::end_of_line(p, "the end of the line");
+    }
+    item_seq(p);
+    m.complete(p, SyntaxKind::File);
+}
+
 /// The root of `parse_items`.
 pub(crate) fn item_list(p: &mut Parser<'_>, kind: SyntaxKind) {
     let m = p.start();
@@ -112,6 +127,7 @@ fn item(p: &mut Parser<'_>) {
         TokenKind::Keyword(Keyword::Let) => const_decl(p, m),
         TokenKind::Keyword(Keyword::Foreign) => foreign_decl(p, m),
         TokenKind::Keyword(Keyword::Bench) => bench_decl(p, m),
+        TokenKind::Upper if p.interface => assoc_sig(p, m),
         TokenKind::Keyword(Keyword::Module) => {
             m.abandon(p);
             missing_module(p);
@@ -343,6 +359,8 @@ fn interface_decl(p: &mut Parser<'_>, m: Marker) {
 }
 
 /// `"impl" [ TypeParams ] [ TypePath [ TypeArgs ] "for" ] Type "{" … "}"`.
+/// In an interface file the members may be omitted: the header line then
+/// owns the member lines after it.
 fn impl_decl(p: &mut Parser<'_>, m: Marker) {
     p.bump();
     if p.at_p(Punct::Lt) {
@@ -351,6 +369,10 @@ fn impl_decl(p: &mut Parser<'_>, m: Marker) {
     types::type_(p);
     if p.eat_kw(Keyword::For) {
         types::type_(p);
+    }
+    if p.interface && !p.at_p(Punct::LBrace) {
+        m.complete(p, SyntaxKind::ImplDecl);
+        return;
     }
     members(p, false);
     m.complete(p, SyntaxKind::ImplDecl);
@@ -419,6 +441,9 @@ fn law_decl(p: &mut Parser<'_>, m: Marker) {
 /// [ "->" Type ] { Clause } Block`. The header, from `fn` to the body's
 /// `{`, is an Insensitive region.
 fn fn_decl(p: &mut Parser<'_>, m: Marker) {
+    if p.interface {
+        return fn_line(p, m);
+    }
     p.eat_kw(Keyword::Pub);
     let opener = p.cur.current_index();
     let body = p.with_region(
@@ -476,6 +501,38 @@ fn fn_decl(p: &mut Parser<'_>, m: Marker) {
         stmts::block_rest(p, b);
     }
     m.complete(p, SyntaxKind::FnDecl);
+}
+
+/// A function in an interface file: `[ "pub" ] "fn" lower [ TypeParams ]
+/// "(" [ Params ] ")" [ "->" Type ]` on one line, with no body.
+fn fn_line(p: &mut Parser<'_>, m: Marker) {
+    p.eat_kw(Keyword::Pub);
+    p.expect_kw(Keyword::Fn);
+    p.expect(TokenKind::Lower, "a function name");
+    if p.at_p(Punct::Lt) {
+        types::type_params(p);
+    }
+    param_list(p, false);
+    if p.eat_p(Punct::Arrow) {
+        types::type_(p);
+    }
+    m.complete(p, SyntaxKind::FnDecl);
+}
+
+/// `AssocSig = Upper "." lower [ TypeParams ] "(" [ Params ] ")"
+/// [ "->" Type ]`, in an interface file.
+fn assoc_sig(p: &mut Parser<'_>, m: Marker) {
+    p.bump();
+    p.expect_p(Punct::Dot);
+    p.expect(TokenKind::Lower, "a function name");
+    if p.at_p(Punct::Lt) {
+        types::type_params(p);
+    }
+    param_list(p, false);
+    if p.eat_p(Punct::Arrow) {
+        types::type_(p);
+    }
+    m.complete(p, SyntaxKind::AssocSig);
 }
 
 /// `FnPath = [ lower "." ] [ Upper "." ] lower`: `f`, `m.f`, `T.f` or

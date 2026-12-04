@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer the type of this binding: `Seq<_>` is not decided by its value; annotate it, as in `let xs: List<Int> = []`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 4
+      }
+    }
+  }
+]

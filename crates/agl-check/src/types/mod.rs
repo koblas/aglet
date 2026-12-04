@@ -15,6 +15,7 @@ mod infer;
 mod kinds;
 mod receivers;
 mod sig;
+pub(crate) mod std_sigs;
 mod test_impls;
 mod ty;
 

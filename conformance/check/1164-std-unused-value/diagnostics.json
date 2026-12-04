@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "let _ = ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 5
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 5
+              }
+            }
+          }
+        ],
+        "title": "discard it with `let _ =`"
+      }
+    ],
+    "message": "the value of this `Option<Int>` expression is never used",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 5
+      }
+    }
+  }
+]

@@ -393,6 +393,47 @@
         "title": "return it"
       }
     ],
+    "message": "this `String` is never used: a body with statements returns its result with `return`",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 85
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 85
+      }
+    }
+  },
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "return ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 91
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 91
+              }
+            }
+          }
+        ],
+        "title": "return it"
+      }
+    ],
     "message": "this `Result<Int, String>` is never used: a body with statements returns its result with `return`",
     "related": [],
     "rule": "unused-value",
@@ -400,12 +441,12 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 85
+        "line": 91
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 85
+        "line": 91
       }
     }
   }
