@@ -93,8 +93,8 @@ Fix: join the delimiter onto the last content line (safe).";
         "malformed number literal",
         "Int literals have no leading zeros and no octal. The only radix prefixes are `0x` and `0b`. `_` separates digits but cannot lead, trail or double. Float literals need digits on both sides of the dot.\n\nExample: `1e9` is written `1.0e9`; `0755` is written `755`.";
     "E0107", "match-not-exhaustive", false,
-        "`match` does not cover every value",
-        "The arms of a `match` together cover every value of the scrutinee's type: every variant of a sum, `true` and `false`, every member of an error union, the whole range of an integer type. There are no guards. A `String` or a `Float` needs a `_` or name arm.\n\nExample: `match status { Pending => 0, Shipped(eta) => eta }` where `Status` also has `Lost`.\n\nFix: add an arm for each missing case; the safe fix adds `Lost => todo,` for you to fill in.";
+        "`match` does not cover every value, or is too large to check",
+        "The arms of a `match` together cover every value of the scrutinee's type: every variant of a sum, `true` and `false`, every member of an error union, the whole range of an integer type. There are no guards. A `String` or a `Float` needs a `_` or name arm. A match too large to check is reported too, never accepted unchecked: split it.\n\nExample: `match status { Pending => 0, Shipped(eta) => eta }` where `Status` also has `Lost`.\n\nFix: add an arm for each missing case; the safe fix adds `Lost => todo,` for you to fill in.";
     "E0108", "unreachable-arm", false,
         "`match` arm is never reached",
         "Arms are tried in order, so an arm whose values the arms above it already match never runs.\n\nExample: `match o { Some(n) => n, None => 0, Some(1) => 1 }`.\n\nFix: remove the arm, or move it above the arm that covers it.";

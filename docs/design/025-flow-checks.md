@@ -167,13 +167,13 @@ of introduction only; E0441 and E0421 once per binding per closure; E0500 once p
 | --- | --- | --- |
 | FL-1 | E0107 over a refinement | Its declared integer range; silent for any other refinement |
 | FL-2 | What ends a guard's `else` | Its type: `Never` from `return`, `break`, `continue`, `todo`, `assert false`, a call of a function whose result is `Never` (`t.fail`), and an `if`/`match` whose branches all are. `while true` is not `Never`. An `Unknown` tail is judged only when it comes from a std value |
-| FL-3 | The E0107 fix's arm text, and its span | Arms bind nothing (`_`, `todo`), so no E0161; the span is the whole match. DOC-SPEC 14's own fix `Backordered(eta) => todo` leaves `eta` unused (E0161): a spec defect, `ruling` issue |
+| FL-3 | The E0107 fix's arm text, and its span | Arms bind nothing (`_`, `todo`), so no E0161; the span is the whole match. DOC-SPEC 14's own fix `Backordered(eta) => todo` leaves `eta` unused (E0161): ruled in #65, spec rev 293 now writes `Backordered(_) => todo` |
 | FL-4 | E0410: disjoint fields; computed read arguments | By root; only place arguments count (`ruling` issue for the first) |
 | FL-5 | A resource in a `var`, a collection or a message | DOC-SPEC 10 rule 5 forbids it but gives no code (only capture, E0421). Not reported; `ruling` issue |
 | FL-6 | Unused resource binding: E0161 or E0500 | E0161 |
 | FL-7 | `Test` as second-class | Yes: DOC-SPEC 14/E0800 call it a capability |
 | FL-8 | E0107 when the scrutinee's type is unknown | The arms' constructors decide, as E0109's refutability does |
-| FL-9 | A match too large to check | 50 000 steps and 256 columns per match, then E0107 "too large to check", no fix (#68); past 32 uncovered cases the diagnostic has no fix |
+| FL-9 | A match too large to check | 50 000 steps and 256 columns per match, then E0107 "too large to check", no fix (ruled in #68, rev 293); past 32 uncovered cases the diagnostic has no fix |
 | FL-10 | Values that do not exist | A constructor with a `Never` field holds no value; an arm matching no value of the type is E0108; strings compare by value |
 
 ## Conformance plan
