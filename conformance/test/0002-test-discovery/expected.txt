@@ -1,0 +1,8 @@
+ok    app.spec.quotes.price_of_zero
+ok    app.spec.quotes.price_is_public
+ok    app.doubles_small_numbers
+ok    app.doubles_zero
+ok    app.returns_ok
+ok    app.quotes.prices_one_more
+
+6 tests: 6 passed, 0 failed

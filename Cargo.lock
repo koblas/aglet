@@ -7,6 +7,7 @@ name = "agl"
 version = "0.1.0"
 dependencies = [
  "agl-check",
+ "agl-interp",
  "agl-syntax",
  "clap",
  "serde_json",
@@ -16,11 +17,23 @@ dependencies = [
 name = "agl-check"
 version = "0.1.0"
 dependencies = [
+ "agl-ir",
  "agl-syntax",
  "serde",
  "serde_json",
  "toml",
 ]
+
+[[package]]
+name = "agl-interp"
+version = "0.1.0"
+dependencies = [
+ "agl-ir",
+]
+
+[[package]]
+name = "agl-ir"
+version = "0.1.0"
 
 [[package]]
 name = "agl-syntax"

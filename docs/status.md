@@ -13,7 +13,7 @@ slice at a time.
 | 1 | Parser: a lossless syntax tree that keeps comments | Done, with error recovery and the syntax-level foreign idioms; includes `guard let` and `deprecated use`. Cases in `conformance/parse` |
 | 1 | Formatter, tested for idempotence | Done (`agl fmt`, E0010). Cases in `conformance/fmt` |
 | 2 | Name resolution and modules; types, then generics and interfaces | Modules, imports, local names, items, visibility and deprecation done (`agl check` on a package; cases in `conformance/check`). Types, generics and interfaces not started |
-| 3 | An interpreter for pure code, and `agl test` running test functions | Not started |
+| 3 | An interpreter for pure code, and `agl test` running test functions | In progress: the core language and `t.equal`; the std runtime, closures and traps to come |
 | 4 | Flow checks: exhaustiveness, second-class values, exclusivity, linearity, intervals | Not started |
 | 5 | The simulated `Io`, tasks, channels and the seeded scheduler | Not started |
 | 6 | Intervals, refinements, contracts, generators, `t.forall` and laws | Not started |

@@ -11,6 +11,7 @@ pub mod api;
 mod deprecate;
 mod imports;
 mod items;
+mod lower;
 mod manifest;
 mod modules;
 mod scope;
@@ -64,23 +65,42 @@ impl Unit {
     }
 }
 
+/// What a run produces beside the report.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Want {
+    Check,
+    Api,
+    Lower,
+}
+
 /// Checks one package. Total: every input gives a report.
 pub fn check_package(src: PackageSource) -> Report {
-    run(src, false).0
+    run(src, Want::Check).0
+}
+
+/// Checks one package and lowers it to the intermediate form (design
+/// 028). The program is `None` when the check reports any diagnostic or an
+/// internal error: only a package that checks clean runs. Lowering recurses
+/// over the syntax, so call this on a large stack (`agl-interp`'s
+/// `STACK_SIZE`).
+pub fn lower_package(src: PackageSource) -> (Report, Option<agl_ir::Program>) {
+    let (report, _, program) = run(src, Want::Lower);
+    let clean = report.internal.is_empty() && report.files.iter().all(|f| f.diagnostics.is_empty());
+    (report, program.filter(|_| clean))
 }
 
 /// Checks one package and renders its interface files (design 026). The
 /// files are `None` when the check reports any diagnostic or an internal
 /// error: an interface of code that does not check is no oracle.
 pub fn api_package(src: PackageSource) -> (Report, Option<Vec<api::ApiFile>>) {
-    let (report, files) = run(src, true);
+    let (report, files, _) = run(src, Want::Api);
     let clean = report.internal.is_empty() && report.files.iter().all(|f| f.diagnostics.is_empty());
     (report, clean.then_some(files))
 }
 
-/// The check, and the interface files when `api` asks for them and the
-/// names pass ran.
-fn run(src: PackageSource, api: bool) -> (Report, Vec<api::ApiFile>) {
+/// The check, and the interface files or the program when `want` asks
+/// for them and the names pass ran.
+fn run(src: PackageSource, want: Want) -> (Report, Vec<api::ApiFile>, Option<agl_ir::Program>) {
     let mut report = Report::default();
     let (manifest_file, load_error) = load_source("agl.toml", src.manifest);
     let mut manifest_diags = Vec::new();
@@ -137,8 +157,9 @@ fn run(src: PackageSource, api: bool) -> (Report, Vec<api::ApiFile>) {
     }
 
     let mut files = Vec::new();
+    let mut program = None;
     if let (Some(manifest), false) = (&manifest, broken) {
-        files = names(manifest, &mut units, api);
+        (files, program) = names(manifest, &mut units, want);
     }
 
     diag::sort(&mut manifest_diags);
@@ -153,12 +174,18 @@ fn run(src: PackageSource, api: bool) -> (Report, Vec<api::ApiFile>) {
             diagnostics: u.diagnostics,
         });
     }
-    (report, files)
+    (report, files, program)
 }
 
-/// The names pass over a package whose files all parse.
-/// The names and type passes. With `api`, also the interface files.
-fn names(manifest: &manifest::Manifest, units: &mut [Unit], api: bool) -> Vec<api::ApiFile> {
+/// The names and type passes over a package whose files all parse. With
+/// `Want::Api`, also the interface files; with `Want::Lower`, the program
+/// when nothing was reported.
+fn names(
+    manifest: &manifest::Manifest,
+    units: &mut [Unit],
+    want: Want,
+) -> (Vec<api::ApiFile>, Option<agl_ir::Program>) {
+    let api = want == Want::Api;
     let mut pkg = modules::build(&manifest.name, units);
     let mut extra: Vec<Vec<Diagnostic>> = units.iter().map(|_| Vec::new()).collect();
     for (i, d) in std::mem::take(&mut pkg.diagnostics) {
@@ -207,12 +234,16 @@ fn names(manifest: &manifest::Manifest, units: &mut [Unit], api: bool) -> Vec<ap
     // laws put no bound on an implementing type (decision GN-18).
     let mut self_eq = std::collections::HashSet::new();
     let mut reach = vec![Vec::new(); units.len()];
+    let mut facts: Vec<types::Facts> = units.iter().map(|_| types::Facts::default()).collect();
     for (i, res) in resolved.iter().enumerate() {
         if let (Some(res), Some(out)) = (res, extra.get_mut(i)) {
-            let (eq, r) = types::check_file(&env, i, res, out);
+            let (eq, r, f) = types::check_file(&env, i, res, out);
             self_eq.extend(eq);
             if let Some(slot) = reach.get_mut(i) {
                 *slot = r;
+            }
+            if let Some(slot) = facts.get_mut(i) {
+                *slot = f;
             }
         }
     }
@@ -227,12 +258,22 @@ fn names(manifest: &manifest::Manifest, units: &mut [Unit], api: bool) -> Vec<ap
     });
     types::law_data(&env, &self_eq, &mut extra);
     imports::finish(&pkg, &item_tables, units, &file_imports, &mut extra);
+    let clean = units.iter().all(|u| u.diagnostics.is_empty()) && extra.iter().all(Vec::is_empty);
+    let program = (want == Want::Lower && clean).then(|| {
+        lower::program(&lower::Input {
+            pkg: &pkg,
+            units,
+            resolved: &resolved,
+            facts: &facts,
+        })
+    });
     for (u, d) in units.iter_mut().zip(extra) {
         u.diagnostics.extend(d);
     }
-    graph
+    let files = graph
         .map(|g| api::render(&pkg, units, &file_imports, &g))
-        .unwrap_or_default()
+        .unwrap_or_default();
+    (files, program)
 }
 
 #[cfg(test)]

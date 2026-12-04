@@ -1,0 +1,194 @@
+module app
+
+import app.shapes
+
+type Cart = { items: List<Int>, owner: String }
+
+type Counter = { count: Int }
+
+type UserId = new Int
+
+type Light =
+  | Red
+  | Amber
+  | Green(seconds: Int)
+
+let limit: Int = 10
+
+impl Counter {
+  let start: Int = 5
+
+  fn fresh() -> Counter {
+    Counter(Counter.start)
+  }
+
+  fn bump(mut self, by: Int) {
+    self.count = self.count + by
+  }
+
+  fn doubled(self) -> Int {
+    self.count * 2
+  }
+}
+
+fn add_item(cart: mut Cart, item: Int) {
+  cart.items = [item]
+}
+
+fn next(light: Light) -> Light {
+  match light {
+    Red => Green(limit),
+    Green(seconds) => if seconds > 0 { Green(seconds - 1) } else { Amber },
+    Amber => Red,
+  }
+}
+
+fn classify(n: Int) -> String {
+  match n {
+    0 => "zero",
+    1..=9 => "small",
+    -9..=-1 => "negative",
+    _ => "large",
+  }
+}
+
+fn fact(n: Int) -> Int {
+  if n <= 1 {
+    1
+  } else {
+    n * fact(n - 1)
+  }
+}
+
+fn sum_to(n: Int) -> Int {
+  var total = 0
+  var i = 0
+  while true {
+    i = i + 1
+    if i > n {
+      break
+    }
+    if i % 2 == 0 {
+      continue
+    }
+    total = total + i
+  }
+  return total
+}
+
+fn sum_range(low: Int, high: UserId) -> Int {
+  var total = 0
+  for i in low..=high.value {
+    total = total + i
+  }
+  return total
+}
+
+fn sum_list(xs: List<Int>) -> Int {
+  var total = 0
+  for x in xs {
+    total = total + x
+  }
+  return total
+}
+
+fn first_even(xs: List<Int>) -> Option<Int> {
+  for x in xs {
+    if x % 2 == 0 {
+      return Some(x)
+    }
+  }
+  return None
+}
+
+fn half(n: Int) -> Result<Int, String> {
+  if n % 2 == 0 {
+    Ok(n / 2)
+  } else {
+    Err("odd")
+  }
+}
+
+fn quarter(n: Int) -> Result<Int, String> {
+  let h = half(n)?
+  return half(h)
+}
+
+fn halves(n: Int) -> Option<Int> {
+  guard let Ok(h) = half(n) else _ {
+    return None
+  }
+  return Some(h)
+}
+
+fn swap(pair: (Int, String)) -> (String, Int) {
+  let (n, s) = pair
+  return (s, n)
+}
+
+fn area(s: shapes.Shape) -> Int {
+  match s {
+    shapes.Square(side) => side * side,
+    shapes.Rect(width, height: h) => width * h,
+  }
+}
+
+fn boom(n: Int) -> Bool {
+  assert n < 0, "boom ran"
+  return false
+}
+
+fn countdown(n: Int) -> Option<Int> {
+  if n > 0 {
+    Some(n)
+  } else {
+    None
+  }
+}
+
+fn drain(n: Int) -> Int {
+  var left = n
+  var seen = 0
+  while let Some(k) = countdown(left) {
+    seen = seen + k
+    left = left - 1
+  }
+  return seen
+}
+
+fn walk_original(xs: List<Int>) -> Int {
+  var items = xs
+  var total = 0
+  for x in items {
+    items = []
+    total = total + x
+  }
+  return total
+}
+
+fn band(n: Int) -> String {
+  match n {
+    0..=9 => "low",
+    5..=19 => "mid",
+    _ => "high",
+  }
+}
+
+fn count_then_fail(c: mut Counter) -> Result<Int, String> {
+  c.count = c.count + 1
+  return Err("failed after counting")
+}
+
+fn count_then_try(c: mut Counter) -> Result<Int, String> {
+  c.count = c.count + 10
+  let n = half(1)?
+  return Ok(n)
+}
+
+fn last_two() -> Int {
+  var seen = 0
+  for _ in 9223372036854775806..=9223372036854775807 {
+    seen = seen + 1
+  }
+  return seen
+}

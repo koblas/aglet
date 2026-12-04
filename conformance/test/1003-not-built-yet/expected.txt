@@ -1,0 +1,14 @@
+FAIL  app.closure
+      src/main_test.agl:4:17: not built yet in the bootstrap interpreter: a closure (#95)
+FAIL  app.interpolation
+      src/main_test.agl:9:11: not built yet in the bootstrap interpreter: an `f` literal (#94)
+FAIL  app.std_method
+      src/main_test.agl:13:11: not built yet in the bootstrap interpreter: `.len` (#94)
+FAIL  app.generated_values
+      src/main_test.agl:17:3: not built yet in the bootstrap interpreter: `t.forall` (step 6)
+FAIL  app.simulated_io
+      src/main_test.agl:21:11: not built yet in the bootstrap interpreter: `t.io` (step 5)
+FAIL  app.contract
+      src/main_test.agl:25:11: not built yet in the bootstrap interpreter: contract checks (`requires`, `ensures`) (step 6)
+
+6 tests: 0 passed, 6 failed

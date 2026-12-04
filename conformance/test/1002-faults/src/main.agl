@@ -1,0 +1,70 @@
+module app
+
+fn grow(n: Int) -> Int {
+  n * 4
+}
+
+fn shrink(n: Int8) -> Int8 {
+  n - 100
+}
+
+fn forever(n: Int) -> Int {
+  forever(n + 1)
+}
+
+fn later() -> Int { todo }
+
+fn checked(n: Int) -> Int {
+  assert n > 0, "n must be positive"
+  return n
+}
+
+fn below_zero(n: UInt8) -> UInt8 {
+  n - 1
+}
+
+fn negate(n: Int) -> Int {
+  -n
+}
+
+fn divide(a: Int, b: Positive) -> Int {
+  a / -b
+}
+
+fn square(n: UInt64) -> UInt64 {
+  n * n
+}
+
+fn first(; a: Bool, b: Bool) -> Bool {
+  a && b
+}
+
+fn boom(n: Int) -> Bool {
+  assert n == 0, "the first argument ran first"
+  assert n == 1, "the second argument ran first"
+  return true
+}
+
+let ping: Int = pong
+
+let pong: Int = ping + 1
+
+let too_big: UInt8 = 200 + 100
+
+type Probe = { n: Int }
+
+impl Probe {
+  fn plus(self, n: Int) -> Int {
+    self.n + n
+  }
+}
+
+fn probe(n: Int) -> Probe {
+  assert n == 0, "the receiver ran first"
+  return Probe(n)
+}
+
+fn argument(n: Int) -> Int {
+  assert n == 0, "the argument ran first"
+  return n
+}

@@ -1,0 +1,11 @@
+[package]
+name = "agl-ir"
+description = "The typed intermediate form of AGL that the interpreter and the emitter read"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

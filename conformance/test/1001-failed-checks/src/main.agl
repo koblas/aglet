@@ -1,0 +1,16 @@
+module app
+
+type Cart = { items: List<Int>, owner: String }
+
+type Quote =
+  | Priced(total: Int, note: String)
+  | OutOfStock(sku: String)
+  | Unavailable
+
+fn parse(text: String) -> Result<Int, String> {
+  if text == "1" {
+    Ok(1)
+  } else {
+    Err("not a number")
+  }
+}

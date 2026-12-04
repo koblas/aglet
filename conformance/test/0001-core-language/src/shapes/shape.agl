@@ -1,0 +1,5 @@
+module app.shapes
+
+pub type Shape =
+  | Square(side: Int)
+  | Rect(width: Int, height: Int)

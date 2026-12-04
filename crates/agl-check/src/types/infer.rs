@@ -193,6 +193,8 @@ pub(crate) struct Walk<'e, 'a> {
     /// Every node naming a package function, with the function.
     /// A dependency member is `None`: unchecked, so anything.
     fn_sites: Vec<(u32, Option<crate::items::Item>)>,
+    /// What lowering reads (design 028).
+    facts: Facts,
     /// The callee node of every call.
     called: HashSet<u32>,
 }
@@ -296,6 +298,7 @@ pub(crate) fn check_file(
         item_reached: HashSet::new(),
         fn_sites: Vec::new(),
         called: HashSet::new(),
+        facts: Facts::default(),
     };
     w.sc_written = w.written_second_class();
     for ev in ast.tree().preorder() {
@@ -309,7 +312,13 @@ pub(crate) fn check_file(
     w.closure_results();
     w.linearity();
     w.taken_functions();
+    let lits = std::mem::take(&mut w.facts.lits);
+    w.facts.lits = lits
+        .into_iter()
+        .map(|(n, t)| (n, w.tab.settle(&t)))
+        .collect();
     Typed {
+        facts: w.facts,
         values: w.values,
         stray: w.stray_names,
         dead: w.dead_patterns,
@@ -340,6 +349,30 @@ pub(crate) struct Typed {
     pub(crate) self_eq: HashSet<Def>,
     /// The package functions each body reaches (design 026).
     pub(crate) reach: Vec<(Span, Reach)>,
+    /// What lowering reads (design 028).
+    pub(crate) facts: Facts,
+}
+
+/// What the type pass resolved, for lowering (design 028). Lowering reads
+/// only these and the syntax: a node with no fact lowers to an unsupported
+/// node, so a fact the pass does not record never runs the wrong code.
+#[derive(Default)]
+pub(crate) struct Facts {
+    /// Each node that names a package function or constant: a callee, a
+    /// method, an associated function or constant, a qualified name.
+    pub(crate) items: HashMap<u32, crate::items::Item>,
+    /// Each `FieldExpr` that is a method call's callee on a value.
+    pub(crate) receivers: HashSet<u32>,
+    /// Each method callee whose method takes `mut self`.
+    pub(crate) mut_receivers: HashSet<u32>,
+    /// Each `FieldExpr` that reads a field of a package type.
+    pub(crate) fields: HashSet<u32>,
+    /// Each `FieldExpr` that names a method of the prelude `Test`.
+    pub(crate) test_methods: HashMap<u32, String>,
+    /// Each node that names a constructor: the type it builds.
+    pub(crate) ctors: HashMap<u32, Ty>,
+    /// Each integer and float literal's type, settled after the file.
+    pub(crate) lits: HashMap<u32, Ty>,
 }
 
 fn is_expr(k: SyntaxKind) -> bool {
@@ -1525,6 +1558,7 @@ impl Walk<'_, '_> {
                     span: self.ast.span(n),
                 });
                 self.lits.push(v);
+                self.facts.lits.insert(n, Ty::Var(v));
                 Ty::Var(v)
             }
             TokenKind::Float => {
@@ -1539,6 +1573,7 @@ impl Walk<'_, '_> {
                     span: self.ast.span(n),
                 });
                 self.lits.push(v);
+                self.facts.lits.insert(n, Ty::Var(v));
                 Ty::Var(v)
             }
             _ => Ty::Unknown,
@@ -1626,6 +1661,7 @@ impl Walk<'_, '_> {
 
     /// Records that the body holding node `n` reaches function `it`.
     fn record_reach(&mut self, n: u32, it: &crate::items::Item) {
+        self.facts.items.insert(n, *it);
         let span = self.ast.span(n);
         self.reach.push((span, Reach::Item(*it)));
         self.item_reached.insert(n);
@@ -1785,6 +1821,7 @@ impl Walk<'_, '_> {
         self.record_bound_uses(n, name, &vars);
         let map = |p: &ParamId| vars.iter().find(|(q, _)| q == p).map(|(_, v)| v.clone());
         let owner = subst(&c.owner, &map, 0);
+        self.facts.ctors.insert(n, c.owner.clone());
         if c.fields.is_empty() {
             return owner;
         }

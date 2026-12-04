@@ -1,0 +1,7 @@
+module app.spec.quotes
+
+// Integration tests run only under `agl test --integration`.
+fn reaches_the_real_world(t: Test) {
+  let _ = t.system()
+  t.fail("an integration test ran")
+}

@@ -1,0 +1,9 @@
+ok    app.literal_patterns
+ok    app.exclusive_ranges
+ok    app.positional_sub_patterns
+ok    app.options_and_guards
+ok    app.floats_and_inequality
+ok    app.mut_places_read_after_arguments
+ok    app.refinement_ranges_are_not_checked_yet
+
+7 tests: 7 passed, 0 failed

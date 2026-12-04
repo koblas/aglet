@@ -1,0 +1,8 @@
+module app.spec.quotes
+
+import app.quotes
+
+// A test-shaped function in a plain spec file runs too (IN-4).
+fn price_of_zero(t: Test) {
+  t.equal(quotes.price(0), want: 1)
+}

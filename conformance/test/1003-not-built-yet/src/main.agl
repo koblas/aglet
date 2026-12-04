@@ -1,0 +1,9 @@
+module app
+
+fn apply(f: fn(Int) -> Int, n: Int) -> Int {
+  f(n)
+}
+
+fn positive(n: Int) -> Int
+  requires n > 0
+{ n }

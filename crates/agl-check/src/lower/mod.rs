@@ -1,0 +1,369 @@
+//! Lowering a package that checks clean to the intermediate form (DOC-SPEC
+//! 15, "Pipeline"; design note 028).
+//!
+//! Lowering reads the syntax, the scope walk's [`Resolved`] (which binding
+//! each local name is) and the type pass's [`Facts`] (what each name,
+//! member and constructor is, and each literal's type). It is total: what
+//! it does not handle, or a node with no fact, becomes an unsupported node
+//! that fails the test reaching it. It never guesses.
+
+mod body;
+
+use crate::Unit;
+use crate::modules::{FileKind, Package};
+use crate::scope::Resolved;
+use crate::syntax::Ast;
+use crate::types::{Facts, TEST};
+use agl_ir::{self as ir, FuncId, Program, Shape, TypeId, TypeInfo};
+use agl_syntax::{Keyword, SyntaxKind};
+use std::collections::HashMap;
+
+/// What lowering reads, per package.
+pub(crate) struct Input<'a> {
+    pub(crate) pkg: &'a Package,
+    pub(crate) units: &'a [Unit],
+    pub(crate) resolved: &'a [Option<Resolved>],
+    pub(crate) facts: &'a [Facts],
+}
+
+/// The ids lowering gives the package's items.
+#[derive(Default)]
+struct Ids {
+    /// Functions and methods by (unit, `FnDecl` node).
+    funcs: HashMap<(usize, u32), FuncId>,
+    /// Constants by (unit, `ConstDecl` node).
+    consts: HashMap<(usize, u32), u32>,
+    /// Package types by (module, name).
+    types: HashMap<(usize, String), TypeId>,
+    /// Prelude types by name.
+    prelude: HashMap<&'static str, TypeId>,
+}
+
+/// Lowers every function, constant and type of the package, and lists its
+/// tests (TS-6).
+pub(crate) fn program(input: &Input<'_>) -> Program {
+    let mut prog = Program {
+        files: input
+            .units
+            .iter()
+            .map(|u| u.file.name().to_string())
+            .collect(),
+        ..Program::default()
+    };
+    let mut ids = Ids::default();
+    prelude_types(&mut prog, &mut ids);
+    let decls = collect(input, &mut prog, &mut ids);
+    for d in &decls {
+        let (Some(u), Some(ast)) = (
+            input.units.get(d.unit),
+            input.units.get(d.unit).and_then(Unit::ast),
+        ) else {
+            continue;
+        };
+        let cx = body::Cx {
+            ast,
+            file: u32::try_from(d.unit).unwrap_or(u32::MAX),
+            source: &u.file,
+            res: input.resolved.get(d.unit).and_then(Option::as_ref),
+            facts: input.facts.get(d.unit),
+            ids: &ids,
+            prog_types: &prog.types,
+        };
+        match d.kind {
+            DeclKind::Fn(id) => {
+                let f = body::function(&cx, d.node, d.name.clone());
+                if let Some(slot) = prog.funcs.get_mut(id as usize) {
+                    *slot = f;
+                }
+            }
+            DeclKind::Const(id) => {
+                let c = body::constant(&cx, d.node, d.name.clone());
+                if let Some(slot) = prog.consts.get_mut(id as usize) {
+                    *slot = c;
+                }
+            }
+        }
+    }
+    prog.tests = tests(input, &ids);
+    prog
+}
+
+/// `Option`, `Result` and `Ordering`, which the interpreter builds itself.
+fn prelude_types(prog: &mut Program, ids: &mut Ids) {
+    let sum = |vs: &[(&str, &[&str])]| {
+        Shape::Sum(
+            vs.iter()
+                .map(|(n, fs)| ir::Variant {
+                    name: (*n).to_string(),
+                    fields: fs.iter().map(|f| (*f).to_string()).collect(),
+                })
+                .collect(),
+        )
+    };
+    let all: [(&'static str, Shape); 3] = [
+        ("Option", sum(&[("Some", &["value"]), ("None", &[])])),
+        ("Result", sum(&[("Ok", &["value"]), ("Err", &["error"])])),
+        (
+            "Ordering",
+            sum(&[("Less", &[]), ("Equal", &[]), ("Greater", &[])]),
+        ),
+    ];
+    for (name, shape) in all {
+        let id = push_type(prog, name.to_string(), shape);
+        ids.prelude.insert(name, id);
+    }
+    prog.prelude.option = ids.prelude.get("Option").copied().unwrap_or_default();
+    prog.prelude.result = ids.prelude.get("Result").copied().unwrap_or_default();
+}
+
+fn push_type(prog: &mut Program, name: String, shape: Shape) -> TypeId {
+    let id = u32::try_from(prog.types.len()).unwrap_or(u32::MAX);
+    prog.types.push(TypeInfo { name, shape });
+    id
+}
+
+enum DeclKind {
+    Fn(FuncId),
+    Const(u32),
+}
+
+/// A function or constant to lower once every id is known.
+struct Decl {
+    unit: usize,
+    node: u32,
+    name: String,
+    kind: DeclKind,
+}
+
+/// Gives every type, function and constant its id; fills `prog.types` and
+/// placeholder functions and constants.
+fn collect(input: &Input<'_>, prog: &mut Program, ids: &mut Ids) -> Vec<Decl> {
+    let mut decls = Vec::new();
+    for (unit, u) in input.units.iter().enumerate() {
+        let (Some(ast), Some(&module)) = (u.ast(), input.pkg.module_of.get(unit)) else {
+            continue;
+        };
+        let Some(root) = ast.tree().root() else {
+            continue;
+        };
+        let mpath = input
+            .pkg
+            .modules
+            .get(module)
+            .map_or("", |m| m.path.as_str());
+        for item in ast.nodes(root) {
+            match ast.kind(item) {
+                Some(SyntaxKind::TypeDecl) => {
+                    let Some(name) = ast.upper(item).map(|t| ast.text(t).to_string()) else {
+                        continue;
+                    };
+                    let Some(shape) = type_shape(&ast, item) else {
+                        continue;
+                    };
+                    let id = push_type(prog, name.clone(), shape);
+                    ids.types.insert((module, name), id);
+                }
+                Some(SyntaxKind::FnDecl) => {
+                    let name = fn_name(&ast, item);
+                    decls.push(new_fn(prog, ids, unit, item, format!("{mpath}.{name}")));
+                }
+                Some(SyntaxKind::ConstDecl) => {
+                    let name = fn_name(&ast, item);
+                    decls.push(new_const(prog, ids, unit, item, format!("{mpath}.{name}")));
+                }
+                Some(SyntaxKind::ImplDecl) => {
+                    let owner = impl_owner(&ast, item);
+                    for m in ast.nodes(item) {
+                        let name = format!("{mpath}.{owner}.{}", fn_name(&ast, m));
+                        match ast.kind(m) {
+                            Some(SyntaxKind::FnDecl) => {
+                                decls.push(new_fn(prog, ids, unit, m, name));
+                            }
+                            Some(SyntaxKind::ConstDecl) => {
+                                decls.push(new_const(prog, ids, unit, m, name));
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    decls
+}
+
+fn new_fn(prog: &mut Program, ids: &mut Ids, unit: usize, node: u32, name: String) -> Decl {
+    let id = u32::try_from(prog.funcs.len()).unwrap_or(u32::MAX);
+    prog.funcs.push(ir::Func {
+        name: name.clone(),
+        loc: ir::Loc::default(),
+        params: Vec::new(),
+        slots: 0,
+        body: ir::Expr::Unit,
+        unsupported: Some("internal error: a function that was not lowered".into()),
+    });
+    ids.funcs.insert((unit, node), id);
+    Decl {
+        unit,
+        node,
+        name,
+        kind: DeclKind::Fn(id),
+    }
+}
+
+fn new_const(prog: &mut Program, ids: &mut Ids, unit: usize, node: u32, name: String) -> Decl {
+    let id = u32::try_from(prog.consts.len()).unwrap_or(u32::MAX);
+    prog.consts.push(ir::Const {
+        name: name.clone(),
+        loc: ir::Loc::default(),
+        slots: 0,
+        body: ir::Expr::Unsupported {
+            what: "internal error: a constant that was not lowered".into(),
+            loc: ir::Loc::default(),
+        },
+    });
+    ids.consts.insert((unit, node), id);
+    Decl {
+        unit,
+        node,
+        name,
+        kind: DeclKind::Const(id),
+    }
+}
+
+fn fn_name(ast: &Ast<'_>, n: u32) -> String {
+    ast.lower(n)
+        .map(|t| ast.text(t).to_string())
+        .unwrap_or_default()
+}
+
+/// The written target of an `impl`: `Cart` in `impl Cart` and in
+/// `impl Show for Cart`.
+fn impl_owner(ast: &Ast<'_>, n: u32) -> String {
+    ast.nodes(n)
+        .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+        .last()
+        .and_then(|t| ast.upper(t))
+        .map(|t| ast.text(t).to_string())
+        .unwrap_or_default()
+}
+
+/// A record's, newtype's or sum's shape. A refinement has no constructor
+/// of its own (its values are its base type's), so it has none.
+fn type_shape(ast: &Ast<'_>, decl: u32) -> Option<Shape> {
+    let fields = |n: u32| -> Vec<String> {
+        ast.nodes(n)
+            .filter(|&f| ast.kind(f) == Some(SyntaxKind::Field))
+            .map(|f| fn_name(ast, f))
+            .collect()
+    };
+    if let Some(r) = ast.node_of(decl, SyntaxKind::RecordDef) {
+        return Some(Shape::Record(fields(r)));
+    }
+    if ast.node_of(decl, SyntaxKind::NewtypeDef).is_some() {
+        return Some(Shape::Newtype);
+    }
+    let sum = ast.node_of(decl, SyntaxKind::SumDef)?;
+    Some(Shape::Sum(
+        ast.nodes(sum)
+            .filter(|&v| ast.kind(v) == Some(SyntaxKind::Variant))
+            .map(|v| ir::Variant {
+                name: ast
+                    .upper(v)
+                    .map(|t| ast.text(t).to_string())
+                    .unwrap_or_default(),
+                fields: fields(v),
+            })
+            .collect(),
+    ))
+}
+
+/// The test functions (TS-6): in a unit test or spec file, never an
+/// integration one; top-level, not `pub`, no type parameters, exactly one
+/// parameter, positional, of type `Test`; returning `()` or a
+/// `Result<(), E>`. By path, then source order.
+fn tests(input: &Input<'_>, ids: &Ids) -> Vec<ir::TestFn> {
+    let mut out = Vec::new();
+    for (unit, u) in input.units.iter().enumerate() {
+        let kind = input.pkg.kind.get(unit).copied();
+        if !matches!(kind, Some(FileKind::UnitTest | FileKind::Spec)) {
+            continue;
+        }
+        let (Some(ast), Some(&module)) = (u.ast(), input.pkg.module_of.get(unit)) else {
+            continue;
+        };
+        let Some(root) = ast.tree().root() else {
+            continue;
+        };
+        let mpath = input
+            .pkg
+            .modules
+            .get(module)
+            .map_or("", |m| m.path.as_str());
+        for f in ast.nodes(root) {
+            if ast.kind(f) != Some(SyntaxKind::FnDecl) || !is_test(&ast, f) {
+                continue;
+            }
+            if let Some(&func) = ids.funcs.get(&(unit, f)) {
+                out.push(ir::TestFn {
+                    name: format!("{mpath}.{}", fn_name(&ast, f)),
+                    func,
+                });
+            }
+        }
+    }
+    out
+}
+
+fn is_test(ast: &Ast<'_>, f: u32) -> bool {
+    if ast.has_keyword(f, Keyword::Pub) || ast.node_of(f, SyntaxKind::TypeParams).is_some() {
+        return false;
+    }
+    let Some(list) = ast.node_of(f, SyntaxKind::ParamList) else {
+        return false;
+    };
+    let labeled = ast.tokens(list).any(|t| {
+        ast.token(t)
+            .is_some_and(|k| k.kind == agl_syntax::TokenKind::Punct(agl_syntax::Punct::Semi))
+    });
+    let params: Vec<u32> = ast
+        .nodes(list)
+        .filter(|&p| ast.kind(p) == Some(SyntaxKind::Param))
+        .collect();
+    let [p] = params.as_slice() else {
+        return false;
+    };
+    if labeled || ast.has_keyword(*p, Keyword::Mut) || ast.has_keyword(*p, Keyword::Take) {
+        return false;
+    }
+    let is_test_type = ast
+        .node_of(*p, SyntaxKind::PathType)
+        .is_some_and(|t| plain_type(ast, t, TEST));
+    if !is_test_type {
+        return false;
+    }
+    // The result: none, or `Result<(), E>`.
+    let result = ast
+        .nodes(f)
+        .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+        .last();
+    match result {
+        None => true,
+        Some(r) => {
+            plain_type(ast, r, "Result")
+                && ast
+                    .type_args(r)
+                    .first()
+                    .is_some_and(|&a| ast.kind(a) == Some(SyntaxKind::UnitType))
+        }
+    }
+}
+
+/// Whether type node `t` is the unqualified prelude type `name`. The
+/// prelude names cannot be declared again (E0196), so the name decides.
+fn plain_type(ast: &Ast<'_>, t: u32, name: &str) -> bool {
+    ast.kind(t) == Some(SyntaxKind::PathType)
+        && ast.qualifier(t).is_none()
+        && ast.upper(t).is_some_and(|u| ast.text(u) == name)
+}

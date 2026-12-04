@@ -1,0 +1,63 @@
+module app
+
+fn int_overflow(t: Test) {
+  t.equal(grow(4611686018427387904), want: 0)
+}
+
+fn int8_overflow(t: Test) {
+  t.equal(shrink(-100), want: 0)
+}
+
+fn runaway_recursion(t: Test) {
+  t.equal(forever(0), want: 0)
+}
+
+fn reaches_todo(t: Test) {
+  t.equal(later(), want: 0)
+}
+
+fn false_assert(t: Test) {
+  t.equal(checked(-1), want: 0)
+}
+
+fn unsigned_below_zero(t: Test) {
+  t.equal(below_zero(0), want: 0)
+}
+
+fn negating_the_minimum(t: Test) {
+  t.equal(negate(-9223372036854775807 - 1), want: 0)
+}
+
+fn minimum_over_minus_one(t: Test) {
+  t.equal(divide(-9223372036854775807 - 1, 1), want: 0)
+}
+
+fn widest_product(t: Test) {
+  t.equal(square(18446744073709551615), want: 0)
+}
+
+// Arguments run left to right: the first fault is the one reported.
+fn arguments_left_to_right(t: Test) {
+  t.check(that: first(a: boom(1), b: boom(0)), reason: "unreachable")
+}
+
+fn cyclic_constant(t: Test) {
+  t.equal(ping, want: 0)
+}
+
+// Each fault ends only its own test.
+fn still_runs(t: Test) {
+  t.equal(grow(1), want: 4)
+}
+
+fn failed_constant_first_read(t: Test) {
+  t.equal(too_big, want: 0)
+}
+
+fn failed_constant_read_again(t: Test) {
+  t.equal(too_big, want: 0)
+}
+
+fn receiver_before_arguments(t: Test) {
+  t.equal(probe(1).plus(argument(1)), want: 0)
+}

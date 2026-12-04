@@ -1,0 +1,26 @@
+module app
+
+fn closure(t: Test) {
+  t.equal(apply(fn(x) { x + 1 }, 1), want: 2)
+}
+
+fn interpolation(t: Test) {
+  let n = 1
+  t.equal(f"n = {n}", want: "n = 1")
+}
+
+fn std_method(t: Test) {
+  t.equal("abc".len(), want: 3)
+}
+
+fn generated_values(t: Test) {
+  t.forall<Int>(fn(each, n) { each.equal(n, want: n) })
+}
+
+fn simulated_io(t: Test) {
+  let _ = t.io
+}
+
+fn contract(t: Test) {
+  t.equal(positive(1), want: 1)
+}

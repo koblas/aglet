@@ -259,3 +259,139 @@ fn api_diff_needs_interface_files_at_the_revision() {
     // `--check` and `--diff` are exclusive.
     assert_eq!(code(&agl(&["api", "--check", "--diff", "HEAD"], &d)), 2);
 }
+
+/// A package in a fresh directory: `agl.toml` and the given source files.
+fn package(name: &str, files: &[(&str, &str)]) -> PathBuf {
+    let d = dir(name);
+    std::fs::write(d.join("agl.toml"), "[package]\nname = \"app\"\n").expect("write");
+    for (path, text) in files {
+        let p = d.join(path);
+        std::fs::create_dir_all(p.parent().expect("parent")).expect("mkdir");
+        std::fs::write(p, text).expect("write");
+    }
+    d
+}
+
+fn agl_test(args: &[&str], at: &Path) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_agl"))
+        .arg("test")
+        .args(args)
+        .current_dir(at)
+        .output()
+        .expect("run agl")
+}
+
+const TWO_TESTS: &str = "module app\n\nfn adds(t: Test) {\n  t.equal(1 + 1, want: 2)\n}\n\nfn subtracts(t: Test) {\n  t.equal(2 - 1, want: 0)\n}\n";
+
+#[test]
+fn test_filter_keeps_matching_names() {
+    let d = package(
+        "test-filter",
+        &[
+            ("src/main.agl", "module app\n"),
+            ("src/main_test.agl", TWO_TESTS),
+        ],
+    );
+    let all = agl_test(&[], &d);
+    assert_eq!(code(&all), 1);
+    let only = agl_test(&["adds"], &d);
+    assert_eq!(code(&only), 0, "{only:?}");
+    let text = String::from_utf8_lossy(&only.stdout);
+    assert_eq!(text, "ok    app.adds\n\n1 test: 1 passed, 0 failed\n");
+    let none = agl_test(&["nothing"], &d);
+    assert_eq!(code(&none), 0);
+    assert_eq!(
+        String::from_utf8_lossy(&none.stdout),
+        "0 tests: 0 passed, 0 failed\n"
+    );
+}
+
+#[test]
+fn test_outside_a_package_is_a_usage_error() {
+    let d = dir("test-no-package");
+    let o = agl_test(&[], &d);
+    assert_eq!(code(&o), 2);
+    assert!(String::from_utf8_lossy(&o.stderr).contains("no agl.toml"));
+}
+
+#[test]
+fn test_flags_not_built_yet_exit_2() {
+    let d = package(
+        "test-flags",
+        &[
+            ("src/main.agl", "module app\n"),
+            ("src/main_test.agl", TWO_TESTS),
+        ],
+    );
+    for flags in [
+        &["--json"][..],
+        &["--all"],
+        &["--seed", "1"],
+        &["--explore", "2"],
+        &["--integration"],
+        &["--copies"],
+    ] {
+        let o = agl_test(flags, &d);
+        assert_eq!(code(&o), 2, "{flags:?}");
+        assert!(o.stdout.is_empty(), "{flags:?}");
+    }
+}
+
+/// The checker accepts a 20,000-term chain; lowering and running it must
+/// not overflow the host stack (design 028, "Stack safety").
+#[test]
+fn test_runs_a_long_operator_chain() {
+    let chain = vec!["1"; 20_000].join(" + ");
+    let test = format!("module app\n\nfn sums(t: Test) {{\n  t.equal({chain}, want: 20000)\n}}\n");
+    let d = package(
+        "test-long-chain",
+        &[
+            ("src/main.agl", "module app\n"),
+            ("src/main_test.agl", &test),
+        ],
+    );
+    assert_eq!(code(&agl(&["fmt"], &d.join("src"))), 0);
+    let o = agl_test(&[], &d);
+    let text = String::from_utf8_lossy(&o.stdout);
+    assert_eq!(code(&o), 0, "{}", text.get(..2000).unwrap_or(&text));
+}
+
+/// A chain past the nesting limit fails its test with a message, not an
+/// abort, and the next test still runs.
+#[test]
+fn test_too_deep_a_chain_fails_cleanly() {
+    let chain = vec!["1"; 150_000].join(" + ");
+    let test = format!(
+        "module app\n\nfn sums(t: Test) {{\n  t.equal({chain}, want: 150000)\n}}\n\nfn after(t: Test) {{\n  t.equal(1, want: 1)\n}}\n"
+    );
+    let d = package(
+        "test-too-deep",
+        &[
+            ("src/main.agl", "module app\n"),
+            ("src/main_test.agl", &test),
+        ],
+    );
+    assert_eq!(code(&agl(&["fmt"], &d.join("src"))), 0);
+    let o = agl_test(&[], &d);
+    let text = String::from_utf8_lossy(&o.stdout);
+    let shown = text.get(..2000).unwrap_or(&text);
+    assert_eq!(code(&o), 1, "{shown}");
+    assert!(text.contains("nests too deeply"), "{shown}");
+    assert!(text.contains("ok    app.after"), "{shown}");
+}
+
+/// Unbounded recursion fails its test cleanly; the next test still runs.
+#[test]
+fn test_runaway_recursion_fails_cleanly() {
+    let src = "module app\n\nfn down(n: Int) -> Int {\n  1 + down(n - 1)\n}\n";
+    let tests = "module app\n\nfn deep(t: Test) {\n  t.equal(down(0), want: 0)\n}\n\nfn after(t: Test) {\n  t.equal(1, want: 1)\n}\n";
+    let d = package(
+        "test-runaway",
+        &[("src/main.agl", src), ("src/main_test.agl", tests)],
+    );
+    let o = agl_test(&[], &d);
+    assert_eq!(code(&o), 1);
+    let text = String::from_utf8_lossy(&o.stdout);
+    assert!(text.contains("trap StackOverflow"), "{text}");
+    assert!(text.contains("ok    app.after"), "{text}");
+}
