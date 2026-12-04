@@ -448,5 +448,105 @@
         "line": 107
       }
     }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Box<Handle>` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 114
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 114
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Box`'s type argument `T` would be `Handle`, which holds a resource: only `Option` and `Result` may hold one; declare a resource type that holds it",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 115
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 115
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "this field holds `(Handle, Int)`, a resource, but `Pairing` is not a resource type: only a resource type may own one; write `resource type Pairing`",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 119
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 119
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Task<Handle>` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 122
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 122
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`lift`'s type argument `T` would be `Handle`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 127
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 127
+      }
+    }
   }
 ]

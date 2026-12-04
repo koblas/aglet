@@ -94,6 +94,26 @@ fn twice(h: take Handle) -> Int {
   two(take h, b: take h)
 }
 
+type W<T> =
+  | Wrap(value: T)
+  | Nothing
+
+// An unused binding of a type that is E0422's keeps a review fix: `_`
+// would drop the resource.
+fn wrapped_unused(h: take Handle) -> Int {
+  let w: W<Handle> = Wrap(h)
+  return 0
+}
+
+fn dup<T>(x: T) -> (T, T) { todo }
+
+// Lending to a generic is E0422 at the call, and the lent resource is
+// still the caller's to finish: removing the generic leaves the E0500.
+fn lent_generic(h: take Handle) -> Int {
+  let (a, b) = dup(h)
+  return a.close() + b.close()
+}
+
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   assert args.len() >= 0, "used"
   return Ok(())

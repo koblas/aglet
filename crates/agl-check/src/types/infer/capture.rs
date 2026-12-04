@@ -508,11 +508,17 @@ impl Walk<'_, '_> {
             return true;
         }
         let tn = self.name_of(t);
+        // A constructor of a generic type (`Box(h)`) builds a value of it.
+        let fix = if callee.starts_with(|c: char| c.is_ascii_uppercase()) {
+            "declare a resource type that holds it"
+        } else {
+            "write the function for the resource type itself"
+        };
         self.error(
             "E0422",
             span,
             format!(
-                "`{callee}`'s type argument `{param}` would be `{tn}`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself"
+                "`{callee}`'s type argument `{param}` would be `{tn}`, which holds a resource: only `Option` and `Result` may hold one; {fix}"
             ),
         );
         true

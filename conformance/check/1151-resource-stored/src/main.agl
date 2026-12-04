@@ -108,6 +108,31 @@ impl Box<Box<Handle>> {
   fn shut(take self) -> Int { todo }
 }
 
+// One report each: written beside its constructor, in a `var`, and a
+// tuple field of a plain type.
+fn built() -> Int {
+  let b: Box<Handle> = Box(open())
+  var c = Box(open())
+  return boxed(b) + boxed(c)
+}
+
+type Pairing = { both: (Handle, Int) }
+
+// A task's result and a generic pass-through are type arguments too.
+fn waits(t: Task<Handle>) -> Int { 0 }
+
+fn lift<T>(x: Option<T>) -> Option<T> { x }
+
+fn lifted() -> Int {
+  match lift(Some(open())) {
+    Some(h) => {
+      h.close()
+      return 1
+    },
+    None => 0,
+  }
+}
+
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   assert args.len() >= 0, "used"
   return Ok(())

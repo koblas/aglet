@@ -40,6 +40,10 @@ fn either(h: take Handle) -> Result<Handle, String> {
   Ok(h)
 }
 
+fn nested(h: take Handle) -> Result<Option<Handle>, String> {
+  Ok(Some(h))
+}
+
 type Box<T> = { item: T }
 
 fn boxed(b: Box<Int>) -> Int {

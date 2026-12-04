@@ -1101,10 +1101,8 @@ impl<'a> Env<'a> {
                 Some(_) => any(args, w),
                 None => Tri::Unknown,
             },
-            Ty::Named(Def::Prelude(_), args) => match leaf {
-                Leaf::Discard => Tri::No,
-                Leaf::Resource | Leaf::Linear | Leaf::NotData => any(args, w),
-            },
+            // A collection holds what its arguments hold.
+            Ty::Named(Def::Prelude(_), args) => any(args, w),
             Ty::Named(Def::Std(m, n), _) if STD_RESOURCES.contains(&(m, n)) => Tri::Yes,
             // The std resources are a closed list (spec section 13), so
             // another std type holds one only through its arguments.
@@ -1142,7 +1140,8 @@ impl<'a> Env<'a> {
                         let tys: Vec<Ty> = fs.into_iter().map(|(_, x)| x).collect();
                         any(&tys, w)
                     }
-                    None if leaf == Leaf::NotData => match self.payloads(t) {
+                    None if matches!(leaf, Leaf::NotData | Leaf::Discard) => match self.payloads(t)
+                    {
                         Some(tys) => any(&tys, w),
                         None => Tri::Unknown,
                     },

@@ -289,3 +289,12 @@ E0500).
   MINOR fixed: give-aways queued in one pass (no quadratic insert), a parenthesised receiver,
   one `take_receivers` set, 1158's comments. Kept: `place_tys` for every name and field, the
   E0200 beside E0503 for a closure under `fn(take T)`.
+- spec-reviewer (review #78, abb892a): fix-then-ship — 1 MAJOR fixed (an unused binding of a
+  type that is E0422's keeps a `review` E0161 fix; `risky` now walks collections' arguments and
+  sums' payloads); MINOR fixed: a constructor's own E0422 advice, nested `Result<Option<…>>`
+  pinned in `check/0053`; recorded in FL-5: E0500 beside E0422 for a resource lent to a generic,
+  an explicit type argument reported at the callee. #77 fixed by this change.
+- rust-reviewer (review #78, abb892a): fix-then-ship — 1 MAJOR fixed (constructor message;
+  `Task<Handle>` and a generic pass-through are E0422 as rev 295 reads, recorded in FL-5);
+  MINOR pinned: one report each for a written and an inferred `Box`, a `var` of one, a tuple
+  field. Kept: lowering each written generic type (linear, bounded by E0059).

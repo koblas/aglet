@@ -319,17 +319,20 @@ impl Flow<'_, '_, '_> {
             .get(&id)
             .map(|t| self.w.tab.resolve(t))
             .unwrap_or(Ty::Unknown);
-        // A type that gives a resource as a type argument is E0422's: not
-        // tracked again.
-        if self.w.env.holds_resource(&t) != Tri::Yes
-            || super::capture::stores_resource(self.w.env, &t, 0)
-        {
+        let stored = super::capture::stores_resource(self.w.env, &t, 0);
+        if !stored && self.w.env.holds_resource(&t) != Tri::Yes {
             return;
         }
         let (name, span) = match self.w.ast.lower(b) {
             Some(tok) => (self.w.ast.text(tok).to_string(), self.w.ast.token_span(tok)),
             None => (String::new(), self.w.ast.span(b)),
         };
+        // A type that gives a resource as a type argument is E0422's: not
+        // tracked again, but an E0161 fix to `_` would still drop it.
+        if stored {
+            self.w.lin.owned.insert(span);
+            return;
+        }
         self.own(id, name, span, t, st);
     }
 

@@ -416,5 +416,121 @@
         "line": 94
       }
     }
+  },
+  {
+    "code": "E0161",
+    "docs": "agl explain E0161",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "_",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 104
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 7,
+                "line": 104
+              }
+            }
+          }
+        ],
+        "title": "replace with `_`"
+      }
+    ],
+    "message": "`w` is never used",
+    "related": [],
+    "rule": "unused-binding",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 104
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 104
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`W<Handle>` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 104
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 104
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`h` holds a resource (`Handle`) that is not finished, returned or given away on every path: finish it with a `take self` method, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`h` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 114
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 114
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 112
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 112
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`dup`'s type argument `T` would be `Handle`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 113
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 113
+      }
+    }
   }
 ]
