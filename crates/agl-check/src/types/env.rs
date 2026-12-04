@@ -123,6 +123,9 @@ enum Leaf {
     Discard,
     /// A resource or a task.
     Resource,
+    /// A resource, not counting tasks: what must be finished (spec
+    /// section 10, rule 3).
+    Linear,
     /// What `Data` excludes: a function, a handle or capability, a
     /// resource or task, a `Seq`, a type parameter without `Data`
     /// (DOC-SPEC 6, IMP-23).
@@ -1090,6 +1093,7 @@ impl<'a> Env<'a> {
             Ty::Prim(_) | Ty::Unit => Tri::No,
             Ty::Tuple(ts) => any(ts, w),
             Ty::Unknown | Ty::Var(_) | Ty::Param(_) => Tri::Unknown,
+            Ty::Named(Def::Prelude("Task"), _) if leaf == Leaf::Linear => Tri::No,
             Ty::Named(Def::Prelude("Task"), _) => Tri::Yes,
             Ty::Named(Def::Prelude("Result"), _) if leaf == Leaf::Discard => Tri::Yes,
             // A resource may sit in an `Option` (spec section 10).
@@ -1097,16 +1101,14 @@ impl<'a> Env<'a> {
                 Some(_) => any(args, w),
                 None => Tri::Unknown,
             },
-            Ty::Named(Def::Prelude(_), args) => match leaf {
-                Leaf::Discard => Tri::No,
-                Leaf::Resource | Leaf::NotData => any(args, w),
-            },
+            // A collection holds what its arguments hold.
+            Ty::Named(Def::Prelude(_), args) => any(args, w),
             Ty::Named(Def::Std(m, n), _) if STD_RESOURCES.contains(&(m, n)) => Tri::Yes,
             // The std resources are a closed list (spec section 13), so
             // another std type holds one only through its arguments.
             Ty::Named(Def::Std(..), args) => match leaf {
                 Leaf::Discard => Tri::Unknown,
-                Leaf::Resource | Leaf::NotData => any(args, w),
+                Leaf::Resource | Leaf::Linear | Leaf::NotData => any(args, w),
             },
             Ty::Named(Def::Pkg { module, name }, _) => {
                 let Some(it) = self.table(*module).and_then(|tb| tb.types.get(&**name)) else {
@@ -1138,13 +1140,16 @@ impl<'a> Env<'a> {
                         let tys: Vec<Ty> = fs.into_iter().map(|(_, x)| x).collect();
                         any(&tys, w)
                     }
-                    None if leaf == Leaf::NotData => match self.payloads(t) {
+                    None if matches!(leaf, Leaf::NotData | Leaf::Discard) => match self.payloads(t)
+                    {
                         Some(tys) => any(&tys, w),
                         None => Tri::Unknown,
                     },
                     // A sum whose variants carry fields is not walked: a
                     // resource could sit in one (decision MC-11).
-                    None if leaf == Leaf::Resource && !self.bare_sum(t) => Tri::Unknown,
+                    None if matches!(leaf, Leaf::Resource | Leaf::Linear) && !self.bare_sum(t) => {
+                        Tri::Unknown
+                    }
                     None => Tri::No,
                 };
                 w.path.pop();
@@ -1153,7 +1158,7 @@ impl<'a> Env<'a> {
             }
             _ => match leaf {
                 Leaf::Discard => Tri::No,
-                Leaf::Resource | Leaf::NotData => Tri::Unknown,
+                Leaf::Resource | Leaf::Linear | Leaf::NotData => Tri::Unknown,
             },
         }
     }
@@ -1198,6 +1203,23 @@ impl<'a> Env<'a> {
     /// sections 5 and 10): what `take self` may consume (decision MC-12).
     pub(crate) fn holds_resource(&self, t: &Ty) -> Tri {
         self.holds(t, Leaf::Resource, &mut Walked::default(), 0)
+    }
+
+    /// Whether `t` is a foreign type of the package (a `foreign resource
+    /// type`): its own methods finish it.
+    pub(crate) fn foreign(&self, t: &Ty) -> bool {
+        let Ty::Named(Def::Pkg { module, name }, _) = t else {
+            return false;
+        };
+        self.table(*module)
+            .and_then(|tb| tb.types.get(&**name))
+            .is_some_and(|it| it.kind == crate::items::ItemKind::ForeignType)
+    }
+
+    /// Whether a value of `t` is, or holds, a resource that must be
+    /// finished: [`Self::holds_resource`] without tasks (spec section 10).
+    pub(crate) fn holds_linear(&self, t: &Ty) -> Tri {
+        self.holds(t, Leaf::Linear, &mut Walked::default(), 0)
     }
 
     /// The inherent method or constant `name` of a package type.

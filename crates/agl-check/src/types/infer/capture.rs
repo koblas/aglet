@@ -1,0 +1,735 @@
+//! Captures, second-class storage, resource storage and overlapping `mut`
+//! or `take` arguments (spec sections 5, 8 and 10): E0410, E0421, E0422,
+//! E0440 and E0441. E0420 is the
+//! scope walk's, and the method-call half of it is in `member.rs`. Design
+//! note 025.
+
+use super::{Expect, Walk, has_type_params};
+use crate::types::env::{Env, Scope};
+use crate::types::ty::{Def, MAX_DEPTH, Tri, Ty};
+use agl_syntax::diag::Related;
+use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind, WalkEvent};
+use std::collections::HashSet;
+
+/// The prelude types whose values are second-class: the capabilities and
+/// `Task` (spec section 8). `Test` is a capability too (spec section 12).
+pub(super) const SECOND_CLASS: &[&str] = &[
+    "Io", "Clock", "Net", "Fs", "Rand", "Env", "Proc", "Console", "Log", "Group", "Test", "Task",
+];
+
+/// Whether a value of `t` is itself second-class.
+pub(super) fn second_class(t: &Ty) -> bool {
+    matches!(t, Ty::Named(Def::Prelude(n), _) if SECOND_CLASS.contains(n))
+}
+
+/// Whether `t` is or holds a second-class type anywhere.
+fn holds_second_class(t: &Ty, depth: usize) -> bool {
+    if depth > MAX_DEPTH {
+        return false;
+    }
+    if second_class(t) {
+        return true;
+    }
+    match t {
+        Ty::Named(_, a) | Ty::Tuple(a) | Ty::Union(a) => {
+            a.iter().any(|x| holds_second_class(x, depth + 1))
+        }
+        _ => false,
+    }
+}
+
+/// Whether `t`, unresolved, has a type variable anywhere.
+fn has_var(t: &Ty, depth: usize) -> bool {
+    if depth > MAX_DEPTH {
+        return true;
+    }
+    match t {
+        Ty::Var(_) => true,
+        Ty::Named(_, a) | Ty::Tuple(a) | Ty::Union(a) => a.iter().any(|x| has_var(x, depth + 1)),
+        Ty::Fn(ps, r) => ps.iter().any(|(_, x)| has_var(x, depth + 1)) || has_var(r, depth + 1),
+        _ => false,
+    }
+}
+
+/// Collects the type variables in `t`, unresolved.
+fn var_ids(t: &Ty, out: &mut Vec<u32>, depth: usize) {
+    if depth > MAX_DEPTH {
+        return;
+    }
+    match t {
+        Ty::Var(v) => out.push(*v),
+        Ty::Named(_, a) | Ty::Tuple(a) | Ty::Union(a) => {
+            a.iter().for_each(|x| var_ids(x, out, depth + 1));
+        }
+        Ty::Fn(ps, r) => {
+            ps.iter().for_each(|(_, x)| var_ids(x, out, depth + 1));
+            var_ids(r, out, depth + 1);
+        }
+        _ => {}
+    }
+}
+
+/// The prelude collection types: a resource must not be an element of one
+/// (spec section 10, rule 5).
+const COLLECTIONS: &[&str] = &["List", "Map", "Set"];
+
+/// The types that may hold a resource as a type argument (spec section
+/// 6, rule 5 of section 10).
+const HOLDS_RESOURCE: &[&str] = &["Option", "Result"];
+
+/// Whether `t` gives a resource as a type argument to a type other than
+/// `Option` and `Result`, at its top or inside an `Option`, a `Result` or
+/// a tuple: `List<Handle>`, `Box<Handle>`, `Option<List<Handle>>`. Such a
+/// type is reported E0422 where it is written or formed.
+pub(super) fn stores_resource(env: &Env, t: &Ty, depth: usize) -> bool {
+    if depth > MAX_DEPTH {
+        return false;
+    }
+    match t {
+        Ty::Named(Def::Prelude(n), a) if HOLDS_RESOURCE.contains(n) => {
+            a.iter().any(|x| stores_resource(env, x, depth + 1))
+        }
+        Ty::Tuple(a) => a.iter().any(|x| stores_resource(env, x, depth + 1)),
+        Ty::Named(_, a) => a
+            .iter()
+            .any(|x| !holds_second_class(x, 0) && env.holds_resource(x) == Tri::Yes),
+        _ => false,
+    }
+}
+
+/// What a second-class value is, for a message.
+fn what(t: &Ty) -> &'static str {
+    match t {
+        Ty::Named(Def::Prelude("Task"), _) => "a task",
+        _ => "a capability",
+    }
+}
+
+impl Walk<'_, '_> {
+    /// E0440 at each written type that stores a second-class type: a type
+    /// argument, a tuple element or a field. A function type's parameters
+    /// and result are not storage. Returns the callee spans of the calls
+    /// that hold one as an explicit type argument: they get no second
+    /// report.
+    pub(super) fn written_second_class(&mut self) -> Vec<Span> {
+        let mut open: Vec<u32> = Vec::new();
+        let mut hit: Vec<Span> = Vec::new();
+        // `Test` outside a test file is E0800's alone.
+        let e0800: HashSet<Span> = self
+            .out
+            .iter()
+            .filter(|d| d.code == "E0800")
+            .map(|d| d.span)
+            .collect();
+        // A type of this file named like a capability is E0196's alone.
+        let declared: HashSet<String> = self
+            .ast
+            .tree()
+            .preorder()
+            .filter_map(|ev| match ev {
+                WalkEvent::Enter(n)
+                    if matches!(
+                        self.ast.kind(n),
+                        Some(SyntaxKind::TypeDecl | SyntaxKind::InterfaceDecl)
+                    ) =>
+                {
+                    self.ast.upper(n).map(|t| self.ast.text(t).to_string())
+                }
+                _ => None,
+            })
+            .collect();
+        // Type parameters in scope: `fn f<Group>(x: List<Group>)` names one.
+        let mut tparams: Vec<(u32, Vec<String>)> = Vec::new();
+        // The type already reported E0422: its inner ones are the same
+        // mistake.
+        let mut stored_resource: Option<u32> = None;
+        for ev in self.ast.tree().preorder() {
+            match ev {
+                WalkEvent::Enter(n) => {
+                    let parent = open.last().copied();
+                    open.push(n);
+                    if self.ast.kind(n).is_some_and(has_type_params) {
+                        tparams.push((n, Env::tparam_names(&self.ast, n)));
+                    }
+                    // A field of a type that is not a resource type.
+                    if stored_resource.is_none()
+                        && self.ast.kind(n) == Some(SyntaxKind::Field)
+                        && let Some(&decl) = open
+                            .iter()
+                            .rev()
+                            .find(|&&o| self.ast.kind(o) == Some(SyntaxKind::TypeDecl))
+                        && !self.ast.has_keyword(decl, Keyword::Resource)
+                        && let Some(ty) = self
+                            .ast
+                            .nodes(n)
+                            .find(|&k| self.ast.kind(k).is_some_and(SyntaxKind::is_type))
+                    {
+                        let sc = self.env.param_scope(self.unit, decl);
+                        if self.field_resource(ty, decl, &sc) {
+                            stored_resource = Some(ty);
+                        }
+                    }
+                    if self.ast.kind(n) == Some(SyntaxKind::PathType) {
+                        let Some(t) = self.ast.upper(n) else { continue };
+                        let name = self.ast.text(t);
+                        let wraps = self.ast.qualifier(n).is_none()
+                            && HOLDS_RESOURCE.contains(&name)
+                            && !declared.contains(name);
+                        if stored_resource.is_none()
+                            && !wraps
+                            && !self.ast.type_args(n).is_empty()
+                            && !tparams.iter().any(|(_, ps)| ps.iter().any(|p| p == name))
+                        {
+                            let owner = tparams.last().map_or(n, |(o, _)| *o);
+                            let sc = self.env.param_scope(self.unit, owner);
+                            if self.written_resource(n, &sc) {
+                                stored_resource = Some(n);
+                            }
+                        }
+                        let stored = matches!(
+                            parent.and_then(|p| self.ast.kind(p)),
+                            Some(SyntaxKind::TypeArgs | SyntaxKind::TupleType | SyntaxKind::Field)
+                        );
+                        if stored
+                            && self.ast.qualifier(n).is_none()
+                            && SECOND_CLASS.contains(&name)
+                            && !e0800.contains(&self.ast.span(n))
+                            && !tparams.iter().any(|(_, ps)| ps.iter().any(|p| p == name))
+                            && !declared.contains(name)
+                        {
+                            let kind = if name == "Task" {
+                                "a task"
+                            } else {
+                                "a capability"
+                            };
+                            self.error(
+                                "E0440",
+                                self.ast.span(n),
+                                format!(
+                                    "`{name}` is {kind}, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field"
+                                ),
+                            );
+                            // An explicit type argument (`t.forall<Io>(…)`):
+                            // the call's callee, which its bound uses name.
+                            let grand =
+                                open.len().checked_sub(3).and_then(|i| open.get(i)).copied();
+                            if let Some(g) = grand
+                                && self.ast.kind(g) == Some(SyntaxKind::CallExpr)
+                                && let Some(callee) = self.ast.nodes(g).next()
+                            {
+                                hit.push(self.ast.span(callee));
+                            }
+                        }
+                    }
+                }
+                WalkEvent::Leave(n) => {
+                    open.pop();
+                    if stored_resource == Some(n) {
+                        stored_resource = None;
+                    }
+                    if tparams.last().is_some_and(|(o, _)| *o == n) {
+                        tparams.pop();
+                    }
+                }
+                WalkEvent::Token(_) => {}
+            }
+        }
+        hit
+    }
+
+    /// E0440 at a `var` whose value is second-class (spec section 8), or
+    /// E0422 at one that holds a resource (spec section 10). A collection
+    /// of resources is reported where it is formed or written.
+    pub(super) fn var_second_class(&mut self, stmt: u32, t: &Ty) {
+        let t = self.tab.resolve(t);
+        let span = self
+            .ast
+            .lower(stmt)
+            .map(|t| self.ast.token_span(t))
+            .unwrap_or_else(|| self.ast.span(stmt));
+        if !second_class(&t) {
+            if self.resource_value(&t) {
+                let tn = self.name_of(&t);
+                self.error(
+                    "E0422",
+                    span,
+                    format!(
+                        "`{tn}` holds a resource, which has one owner: it cannot be held in a `var`; bind it with `let`"
+                    ),
+                );
+            }
+            return;
+        }
+        let kind = what(&t);
+        let tn = self.name_of(&t);
+        self.error(
+            "E0440",
+            span,
+            format!(
+                "`{tn}` is {kind}, a second-class value: it cannot be held in a `var`; bind it with `let`"
+            ),
+        );
+    }
+
+    /// Whether `t` stores a second-class type inside it (`Option<Io>`,
+    /// `(Io, Int)`): such a type is written somewhere and reported there.
+    /// A bare `Io` is not storage and was never reported.
+    fn stores(&self, t: &Ty) -> bool {
+        let t = self.tab.resolve(t);
+        !second_class(&t) && holds_second_class(&t, 0)
+    }
+
+    /// Whether expectation `e` is a written type that stores a
+    /// second-class type. One with a type variable in it was inferred, so
+    /// nothing reported it yet.
+    fn reported(&self, e: &Expect) -> bool {
+        matches!(e, Expect::Ty(t) if !has_var(t, 0) && self.stores(t))
+    }
+
+    /// Whether a value of `t` holds a resource and is not itself a
+    /// collection (one of those is reported where it is formed or
+    /// written). One holding a second-class value is E0440's.
+    fn resource_value(&self, t: &Ty) -> bool {
+        !stores_resource(self.env, t, 0)
+            && !holds_second_class(t, 0)
+            && self.env.holds_resource(t) == Tri::Yes
+    }
+
+    /// Whether expectation `e` is a written type that gives a resource as
+    /// a type argument, reported E0422 where it is written.
+    fn reported_resource(&self, e: &Expect) -> bool {
+        matches!(e, Expect::Ty(t) if !has_var(t, 0) && stores_resource(self.env, &self.tab.resolve(t), 0))
+    }
+
+    /// E0422 when field type `ty` of type declaration `decl`, which is not
+    /// a resource type, holds a resource (spec section 10, rule 5).
+    fn field_resource(&mut self, ty: u32, decl: u32, sc: &Scope) -> bool {
+        let t = self.env.lower(sc, ty);
+        // A type argument holding one is reported at its type.
+        if holds_second_class(&t, 0)
+            || self.env.holds_resource(&t) != Tri::Yes
+            || stores_resource(self.env, &t, 0)
+        {
+            return false;
+        }
+        let tn = self.env.show_ty(self.unit, &t);
+        let owner = self
+            .ast
+            .upper(decl)
+            .map(|u| self.ast.text(u).to_string())
+            .unwrap_or_default();
+        self.error(
+            "E0422",
+            self.ast.span(ty),
+            format!(
+                "this field holds `{tn}`, a resource, but `{owner}` is not a resource type: only a resource type may own one; write `resource type {owner}`"
+            ),
+        );
+        true
+    }
+
+    /// E0422 when written generic type `n`, read in scope `sc`, gives a
+    /// resource as a type argument, and is not `Option` or `Result` (spec
+    /// sections 6 and 10, rule 5).
+    fn written_resource(&mut self, n: u32, sc: &Scope) -> bool {
+        let t = self.env.lower(sc, n);
+        let Ty::Named(def, args) = &t else {
+            return false;
+        };
+        if matches!(def, Def::Prelude(c) if HOLDS_RESOURCE.contains(c))
+            || !args
+                .iter()
+                .any(|a| !holds_second_class(a, 0) && self.env.holds_resource(a) == Tri::Yes)
+        {
+            return false;
+        }
+        let tn = self.env.show_ty(self.unit, &t);
+        let message = if matches!(def, Def::Prelude(c) if COLLECTIONS.contains(c)) {
+            format!(
+                "`{tn}` is a collection of resources: a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of another resource type"
+            )
+        } else {
+            format!(
+                "`{tn}` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type"
+            )
+        };
+        self.error("E0422", self.ast.span(n), message);
+        true
+    }
+
+    /// Records the type variables of call `call` that a type already
+    /// storing a second-class type decides, written and reported elsewhere:
+    /// its written expected type (`Ok(io)` returned as `Result<Io, F>`) or
+    /// a parameter's, as its argument decided it (`first(cs)` with
+    /// `cs: List<Clock>`). Those type arguments get no second E0440; the
+    /// call's other type arguments are still judged (decision FL-7).
+    pub(super) fn expected_second_class(&mut self, e: &Expect, params: &[Ty], result: &Ty) {
+        let mut vars = Vec::new();
+        for p in params {
+            let r = self.tab.resolve(p);
+            if self.stores(&r) || stores_resource(self.env, &r, 0) {
+                var_ids(p, &mut vars, 0);
+            }
+        }
+        if self.reported(e) || self.reported_resource(e) {
+            var_ids(result, &mut vars, 0);
+        }
+        self.sc_vars.extend(vars);
+    }
+
+    /// E0440 at the elements of a tuple or list expression that are
+    /// second-class, unless the expected type already holds one (written,
+    /// and reported where it is written).
+    pub(super) fn element_second_class(
+        &mut self,
+        kind: SyntaxKind,
+        kids: &[(u32, Ty)],
+        e: &Expect,
+    ) {
+        if self.reported(e) {
+            return;
+        }
+        let container = if kind == SyntaxKind::TupleExpr {
+            "a tuple"
+        } else {
+            "a list"
+        };
+        let list = kind == SyntaxKind::ListExpr && !self.reported_resource(e);
+        for (e, t) in kids {
+            let t = self.tab.resolve(t);
+            if list && self.resource_value(&t) {
+                let tn = self.name_of(&t);
+                self.error(
+                    "E0422",
+                    self.ast.span(*e),
+                    format!(
+                        "`{tn}` holds a resource, which has one owner: it cannot be an element of a list; pass it on its own"
+                    ),
+                );
+                return;
+            }
+            if second_class(&t) {
+                let tn = self.name_of(&t);
+                self.error(
+                    "E0440",
+                    self.ast.span(*e),
+                    format!(
+                        "`{tn}` is {}, a second-class value: it cannot be stored in {container}; pass it on its own",
+                        what(&t)
+                    ),
+                );
+                return;
+            }
+        }
+    }
+
+    /// E0440 when a call's type argument is second-class: `Some(io)`,
+    /// `identity(io)` (spec section 6). A type parameter of an `impl` is
+    /// decided by the receiver's type, which is reported where written.
+    pub(super) fn type_arg_second_class(
+        &mut self,
+        var: &Ty,
+        t: &Ty,
+        owner_kind: Option<SyntaxKind>,
+        callee: &str,
+        param: &str,
+        span: Span,
+    ) -> bool {
+        if owner_kind == Some(SyntaxKind::ImplDecl) {
+            return false;
+        }
+        if !second_class(t) {
+            return self.type_arg_resource(var, t, callee, param, span);
+        }
+        // A call with a written one (`t.forall<Io>(…)`) has its report; the
+        // bounds are not judged either.
+        if matches!(var, Ty::Var(v) if self.sc_vars.contains(v)) || self.sc_written.contains(&span)
+        {
+            return true;
+        }
+        let tn = self.name_of(t);
+        self.error(
+            "E0440",
+            span,
+            format!(
+                "`{callee}`'s type argument `{param}` would be `{tn}`, {}, a second-class type: a type argument cannot be one",
+                what(t)
+            ),
+        );
+        true
+    }
+
+    /// E0440 at each closure whose result is second-class: a closure
+    /// outlives the call that made it, so returning one from it stores it
+    /// (spec section 8). Judged after the walk, once its result is known.
+    pub(super) fn closure_results(&mut self) {
+        for (lambda, t) in std::mem::take(&mut self.closures) {
+            let t = self.tab.resolve(&t);
+            if !second_class(&t) {
+                continue;
+            }
+            let at = self
+                .ast
+                .tokens(lambda)
+                .next()
+                .map(|k| self.ast.token_span(k))
+                .unwrap_or_else(|| self.ast.span(lambda));
+            let tn = self.name_of(&t);
+            self.error(
+                "E0440",
+                at,
+                format!(
+                    "this closure returns `{tn}`, {}, a second-class value: a closure outlives the call that made it, so it cannot return one; pass it where it is needed",
+                    what(&t)
+                ),
+            );
+        }
+    }
+
+    /// E0422 when a call's type argument holds a resource and the callee
+    /// is not `Option`'s or `Result`'s (`dup(h)` with `fn dup<T>(x: T)`).
+    /// One decided by a type already reported is not reported again.
+    fn type_arg_resource(
+        &mut self,
+        var: &Ty,
+        t: &Ty,
+        callee: &str,
+        param: &str,
+        span: Span,
+    ) -> bool {
+        if ["Some", "None", "Ok", "Err"].contains(&callee)
+            || holds_second_class(t, 0)
+            || self.env.holds_resource(t) != Tri::Yes
+        {
+            return false;
+        }
+        if matches!(var, Ty::Var(v) if self.sc_vars.contains(v)) || self.sc_written.contains(&span)
+        {
+            return true;
+        }
+        let tn = self.name_of(t);
+        // A constructor of a generic type (`Box(h)`) builds a value of it.
+        let fix = if callee.starts_with(|c: char| c.is_ascii_uppercase()) {
+            "declare a resource type that holds it"
+        } else {
+            "write the function for the resource type itself"
+        };
+        self.error(
+            "E0422",
+            span,
+            format!(
+                "`{callee}`'s type argument `{param}` would be `{tn}`, which holds a resource: only `Option` and `Result` may hold one; {fix}"
+            ),
+        );
+        true
+    }
+
+    /// E0441 or E0421 when name `n`, of type `t`, is a binding an
+    /// enclosing closure captures: a second-class value or a resource
+    /// (spec sections 5, 8 and 10). Once per binding and closure.
+    pub(super) fn check_capture(&mut self, n: u32, t: &Ty) {
+        let Some(&(id, lambda)) = self.res.captures.get(&n) else {
+            return;
+        };
+        self.report_capture(n, t, id, lambda);
+    }
+
+    /// E0441 or E0421 when `self` is used inside a closure of its method:
+    /// the outermost closure captures it.
+    pub(super) fn check_self_capture(&mut self, n: u32, t: &Ty) {
+        let Some(lambda) = self
+            .frames
+            .iter()
+            .find(|f| f.kind == Some(SyntaxKind::Lambda))
+            .map(|f| f.node)
+        else {
+            return;
+        };
+        self.report_capture(n, t, SELF_ID, lambda);
+    }
+
+    fn report_capture(&mut self, n: u32, t: &Ty, id: usize, lambda: u32) {
+        let name = || {
+            if id == SELF_ID {
+                "self".to_string()
+            } else {
+                self.ast
+                    .lower(n)
+                    .map(|x| self.ast.text(x).to_string())
+                    .unwrap_or_default()
+            }
+        };
+        if self.capture_seen.contains(&(id, lambda)) {
+            return;
+        }
+        let t = self.tab.resolve(t);
+        let at = self
+            .ast
+            .tokens(lambda)
+            .next()
+            .map(|k| self.ast.token_span(k))
+            .unwrap_or_else(|| self.ast.span(lambda));
+        let d = if second_class(&t) {
+            let name = name();
+            let tn = self.name_of(&t);
+            Diagnostic::error(
+                "E0441",
+                self.ast.span(n),
+                format!(
+                    "this closure captures `{name}`, {} (`{tn}`): a closure that needs it takes it as a parameter",
+                    what(&t)
+                ),
+            )
+        } else if !holds_second_class(&t, 0) && self.env.holds_resource(&t) == Tri::Yes {
+            let name = name();
+            let tn = self.name_of(&t);
+            Diagnostic::error(
+                "E0421",
+                self.ast.span(n),
+                format!(
+                    "this closure captures `{name}`, a resource (`{tn}`), which is never copied: pass it to the closure as a parameter"
+                ),
+            )
+        } else {
+            return;
+        };
+        self.capture_seen.insert((id, lambda));
+        let mut d = d;
+        d.related.push(Related {
+            span: at,
+            message: "the closure".to_string(),
+        });
+        self.out.push(d);
+    }
+
+    /// E0410: one call passes the same variable as `mut` twice, or as
+    /// `mut` or `take` and by read (spec section 5). Judged by the root
+    /// variable; a read argument counts only when it is a place (decision
+    /// FL-4). `mut` beside `take` overlaps too; `take` twice is E0501's
+    /// (decision FL-15).
+    pub(super) fn overlapping_mut(&mut self, call: u32) {
+        let mut seen: Vec<(Root, Pass, u32)> = Vec::new();
+        let mut positions: Vec<(u32, Pass)> = Vec::new();
+        if let Some(callee) = self.ast.nodes(call).next()
+            && self.ast.kind(callee) == Some(SyntaxKind::FieldExpr)
+            && let Some(base) = self.ast.nodes(callee).next()
+        {
+            let pass = if self.mut_receivers.contains(&base) {
+                Pass::Mut
+            } else if self.take_receivers.contains(&base) {
+                Pass::Take
+            } else {
+                Pass::Read
+            };
+            positions.push((base, pass));
+        }
+        if let Some(list) = self.ast.node_of(call, SyntaxKind::ArgList) {
+            for a in self.ast.nodes(list) {
+                let Some(e) = self.ast.nodes(a).next() else {
+                    continue;
+                };
+                let pass = if self.ast.has_keyword(a, Keyword::Mut) {
+                    Pass::Mut
+                } else if self.ast.has_keyword(a, Keyword::Take) {
+                    Pass::Take
+                } else {
+                    Pass::Read
+                };
+                positions.push((e, pass));
+            }
+        }
+        let in_closure = self
+            .frames
+            .iter()
+            .any(|f| f.kind == Some(SyntaxKind::Lambda));
+        for (e, m) in positions {
+            let Some((root, name, node)) = self.place_root_of(e) else {
+                continue;
+            };
+            // A captured variable cannot change at all (E0420): an overlap
+            // on it is no second mistake. A `let` one (E0400) is: making it
+            // a `var` leaves the overlap standing. Only that root is
+            // skipped: the call's other positions are still judged.
+            if self.res.captures.contains_key(&node) || (root == Root::SelfValue && in_closure) {
+                continue;
+            }
+            if let Some(&(_, pm, at)) = seen.iter().find(|(r, pm, _)| *r == root && pm.overlaps(m))
+            {
+                let first = pm.how();
+                let now = m.how();
+                let mut d = Diagnostic::error(
+                    "E0410",
+                    self.ast.span(e),
+                    format!(
+                        "`{name}` is passed {now} here and {first} earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other"
+                    ),
+                );
+                d.related.push(Related {
+                    span: self.ast.span(at),
+                    message: format!("`{name}` is passed {first} here"),
+                });
+                self.out.push(d);
+                self.lin.overlaps.insert(call);
+                return;
+            }
+            seen.push((root, m, e));
+        }
+    }
+
+    /// The root variable of place expression `e` (a name or a field path
+    /// of one), with its name.
+    fn place_root_of(&self, e: u32) -> Option<(Root, String, u32)> {
+        let mut root = e;
+        while matches!(
+            self.ast.kind(root),
+            Some(SyntaxKind::FieldExpr | SyntaxKind::ParenExpr)
+        ) {
+            root = self.ast.nodes(root).next()?;
+        }
+        if self.ast.kind(root) != Some(SyntaxKind::NameExpr) {
+            return None;
+        }
+        if self.ast.has_keyword(root, Keyword::SelfValue) {
+            return Some((Root::SelfValue, "self".to_string(), root));
+        }
+        let id = *self.res.locals.get(&root)?;
+        let name = self.ast.text(self.ast.lower(root)?).to_string();
+        Some((Root::Local(id), name, root))
+    }
+}
+
+/// How a call passes one of its positions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Pass {
+    Read,
+    Mut,
+    Take,
+}
+
+impl Pass {
+    /// Whether two positions on one variable overlap: any pair but two
+    /// reads, and two `take`s (the second is a use after `take`, E0501).
+    fn overlaps(self, other: Pass) -> bool {
+        !matches!(
+            (self, other),
+            (Pass::Read, Pass::Read) | (Pass::Take, Pass::Take)
+        )
+    }
+
+    fn how(self) -> &'static str {
+        match self {
+            Pass::Read => "by read",
+            Pass::Mut => "as `mut`",
+            Pass::Take => "with `take`",
+        }
+    }
+}
+
+/// The binding id that stands for `self` in `capture_seen`.
+const SELF_ID: usize = usize::MAX;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Root {
+    Local(usize),
+    SelfValue,
+}

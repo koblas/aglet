@@ -1,0 +1,536 @@
+[
+  {
+    "code": "E0161",
+    "docs": "agl explain E0161",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "_",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 19
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 7,
+                "line": 19
+              }
+            }
+          }
+        ],
+        "title": "replace with `_`"
+      }
+    ],
+    "message": "`g` is never used",
+    "related": [],
+    "rule": "unused-binding",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0161",
+    "docs": "agl explain E0161",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "_",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 27
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 27
+              }
+            }
+          }
+        ],
+        "title": "replace with `_`"
+      }
+    ],
+    "message": "`h` is never used",
+    "related": [],
+    "rule": "unused-binding",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0331",
+    "docs": "agl explain E0331",
+    "fixes": [],
+    "message": "`let _ =` discards this `Handle`; handle it with `?` or `match`, or return it",
+    "related": [],
+    "rule": "discarded-result",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`h` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`h` is given away here",
+        "span": {
+          "end": {
+            "col": 25,
+            "line": 40
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 24,
+            "line": 40
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Handle` holds a resource, which has one owner: it cannot be held in a `var`; bind it with `let`",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`v` holds a resource (`Handle`) that is not finished, returned or given away on every path: finish it with a `take self` method, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`v` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 52
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 52
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Handle` holds a resource, which has one owner: it cannot be an element of a list; pass it on its own",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 56
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Handle` holds a resource, which has one owner: it cannot be an element of a list; pass it on its own",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 57
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 57
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`List<Handle>` is a collection of resources: a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of another resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 61
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 61
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Handle` holds a resource, which has one owner: it cannot be held in a `var`; bind it with `let`",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 66
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 66
+      }
+    }
+  },
+  {
+    "code": "E0503",
+    "docs": "agl explain E0503",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "take ",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 65
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 65
+              }
+            }
+          }
+        ],
+        "title": "take `h` with `take`"
+      }
+    ],
+    "message": "`h` (`Handle`) is lent to this function, so it may be used but not finished or given away: take `h` with `take` to own it",
+    "related": [],
+    "rule": "lent-resource-given-away",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 66
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 66
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`h` is passed by read here and with `take` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
+    "related": [
+      {
+        "message": "`h` is passed with `take` here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 81
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 81
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 81
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 81
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`h` is passed with `take` here and as `mut` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
+    "related": [
+      {
+        "message": "`h` is passed as `mut` here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 85
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 85
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 85
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 85
+      }
+    }
+  },
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`h` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`h` is given away here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 94
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 94
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 94
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 94
+      }
+    }
+  },
+  {
+    "code": "E0161",
+    "docs": "agl explain E0161",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "_",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 104
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 7,
+                "line": 104
+              }
+            }
+          }
+        ],
+        "title": "replace with `_`"
+      }
+    ],
+    "message": "`w` is never used",
+    "related": [],
+    "rule": "unused-binding",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 104
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 104
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`W<Handle>` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 104
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 104
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`h` holds a resource (`Handle`) that is not finished, returned or given away on every path: finish it with a `take self` method, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`h` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 114
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 114
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 112
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 112
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`dup`'s type argument `T` would be `Handle`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 113
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 113
+      }
+    }
+  }
+]

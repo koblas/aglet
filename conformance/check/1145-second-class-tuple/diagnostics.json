@@ -1,0 +1,157 @@
+[
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 3
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class value: it cannot be stored in a tuple; pass it on its own",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class value: it cannot be stored in a tuple; pass it on its own",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class value: it cannot be stored in a tuple; pass it on its own",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class value: it cannot be stored in a tuple; pass it on its own",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 39,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0441",
+    "docs": "agl explain E0441",
+    "fixes": [],
+    "message": "this closure captures `io`, a capability (`Io`): a closure that needs it takes it as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 20,
+            "line": 20
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 18,
+            "line": 20
+          }
+        }
+      }
+    ],
+    "rule": "second-class-captured",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 39,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 26
+      }
+    }
+  }
+]

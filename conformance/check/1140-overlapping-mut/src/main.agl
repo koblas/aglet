@@ -1,0 +1,106 @@
+module app
+
+type Pair = { a: Int, b: Int }
+
+impl Pair {
+  fn merge(mut self, other: Pair) {
+    self.a = self.a + other.a
+  }
+
+  fn copy_into(self, target: mut Pair) {
+    target.b = self.b
+  }
+}
+
+fn swap(x: mut Int; y: mut Int) {
+  let t = x
+  x = y
+  y = t
+}
+
+fn bump(n: mut Int; by: Int) {
+  n = n + by
+}
+
+fn run() -> Int {
+  var x = 1
+  var p = Pair(a: 1, b: 2)
+  swap(mut x, y: mut x)
+  bump(mut x, by: x)
+  bump(mut p.a, by: p.b)
+  p.merge(p)
+  p.copy_into(mut p)
+  return x + p.a
+}
+
+fn apply(f: fn(Int) -> Int) -> Int {
+  f(1)
+}
+
+// A `let` receiver is E0400, and the overlap stays a second mistake: as a
+// `var` it would still be E0410. A captured one cannot change at all
+// (E0420), so the overlap adds nothing.
+fn frozen() -> Int {
+  let p = Pair(a: 1, b: 2)
+  var c = Pair(a: 3, b: 4)
+  p.merge(p)
+  let n = apply(fn(k) {
+    c.merge(c)
+    return k
+  })
+  return p.a + c.a + n
+}
+
+fn bump2(label: String, n: mut Int; by: Int) {
+  n = n + by + label.len()
+}
+
+// A captured root is skipped on its own: the closure's own `x` still
+// overlaps.
+fn inside() -> Int {
+  let label = "x"
+  return apply(fn(k) {
+    var x = k
+    bump2(label, mut x, by: x)
+    return x
+  })
+}
+
+foreign resource type Handle = "handle"
+
+impl Handle {
+  fn size(self) -> Int { 0 }
+
+  fn close(take self) { todo }
+
+  fn swap_into(take self, other: Handle) { todo }
+}
+
+fn pair(a: Handle; b: take Handle) { todo }
+
+fn keep(a: take Handle; b: Handle) { todo }
+
+fn fill(a: mut Handle; b: take Handle) { todo }
+
+// `take` overlaps a read and a `mut`, either way round, and a `take self`
+// receiver counts as a `take` position.
+fn given(h: take Handle) {
+  pair(h, b: take h)
+}
+
+fn given_first(h: take Handle) {
+  keep(take h, b: h)
+}
+
+fn given_mut(h: mut Handle) {
+  fill(mut h, b: take h)
+}
+
+fn given_self(h: take Handle) {
+  h.swap_into(h)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert run() + frozen() + inside() + args.len() > 0, "used"
+  return Ok(())
+}

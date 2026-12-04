@@ -505,6 +505,7 @@ impl Walk<'_, '_> {
         if matches!(sig.receiver, Some((Mode::Mut, _))) {
             self.mut_receiver(n, member);
         }
+        self.take_receiver(n, &sig);
         self.sig_value(n, member.to_string(), &sig, Some(bt))
     }
 
@@ -632,9 +633,13 @@ impl Walk<'_, '_> {
         }
         let sig = self.env.item_sig(it);
         if it.kind == ItemKind::Fn && sig.receiver.is_some() {
+            if let Some(receiver) = self.ast.nodes(n).next() {
+                self.lin.known_receivers.insert(receiver);
+            }
             if matches!(sig.receiver, Some((Mode::Mut, _))) {
                 self.mut_receiver(n, member);
             }
+            self.take_receiver(n, &sig);
             self.deprecated_method(bt, it, member, span);
             return self.sig_value(n, member.to_string(), &sig, Some(bt));
         }
@@ -671,8 +676,19 @@ impl Walk<'_, '_> {
         }
     }
 
+    /// Records the receiver of `….member(…)` when the method takes
+    /// `take self` (for E0410).
+    fn take_receiver(&mut self, n: u32, sig: &Sig) {
+        if matches!(sig.receiver, Some((Mode::Take, _)))
+            && let Some(receiver) = self.ast.nodes(n).next()
+        {
+            self.take_receivers.insert(receiver);
+        }
+    }
+
     /// [`Self::mut_receiver`] for receiver expression `receiver`.
     fn mut_receiver_at(&mut self, receiver: u32, member: &str) {
+        self.mut_receivers.insert(receiver);
         let mut root = receiver;
         while matches!(
             self.ast.kind(root),
@@ -684,6 +700,16 @@ impl Walk<'_, '_> {
             root = c;
         }
         if self.ast.kind(root) == Some(SyntaxKind::NameExpr) {
+            if let Some(name) = self.res.captured_mut.get(&root) {
+                self.error(
+                    "E0420",
+                    self.ast.span(root),
+                    format!(
+                        "`{name}` is captured by this closure, which works on its own copy, so `{member}`, which takes `mut self`, cannot change it: return the new value from the closure instead"
+                    ),
+                );
+                return;
+            }
             let Some(f) = self.res.frozen.get(&root) else {
                 return;
             };

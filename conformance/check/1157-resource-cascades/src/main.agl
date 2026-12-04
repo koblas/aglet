@@ -1,0 +1,120 @@
+module app
+
+foreign resource type Handle = "handle"
+
+impl Handle {
+  fn size(self) -> Int { 0 }
+
+  fn close(take self) -> Int { 1 }
+}
+
+fn make() -> Handle { todo }
+
+fn consume(h: take Handle) -> Int {
+  h.close()
+}
+
+// An unused resource binding is E0161 alone.
+fn unused() -> Int {
+  let g = make()
+  return 0
+}
+
+// So is an unused pattern binding; its fix to `_` would drop the
+// resource, so the writer reviews it.
+fn unused_arm(maybe: take Option<Handle>) -> Int {
+  match maybe {
+    Some(h) => 0,
+    None => 0,
+  }
+}
+
+// `let _ =` is E0331 alone.
+fn discarded() -> Int {
+  let _ = make()
+  return 0
+}
+
+// A binding used after `take` gets no E0500 as well.
+fn after(h: take Handle; c: Bool) -> Int {
+  let n = consume(take h)
+  if c {
+    return n + h.size()
+  }
+  return n
+}
+
+// A `var` holding a resource is E0422, and its binding is judged as a
+// `let` one would be: binding it with `let` leaves the E0500 or E0503
+// standing. A list is E0422 alone.
+fn stored_var() -> Int {
+  var v = make()
+  return v.size()
+}
+
+fn stored_list(h: Handle) -> Int {
+  let hs = [make()]
+  let gs = [h]
+  return hs.len() + gs.len()
+}
+
+fn stored_param(hs: take List<Handle>) -> Int {
+  hs.len()
+}
+
+fn stored_lent(h: Handle) -> Int {
+  var v = h
+  return v.size()
+}
+
+fn keep(a: take Handle; b: Handle) -> Int {
+  a.close() + b.size()
+}
+
+fn fill(a: mut Handle; b: take Handle) -> Int {
+  b.close()
+}
+
+// A call that overlaps is E0410 alone: no E0501 for the read after the
+// `take`, no E0503 for the `mut` parameter given away.
+fn overlap(h: take Handle) -> Int {
+  keep(take h, b: h)
+}
+
+fn overlap_lent(h: mut Handle) -> Int {
+  fill(mut h, b: take h)
+}
+
+fn two(a: take Handle; b: take Handle) -> Int {
+  a.close() + b.close()
+}
+
+// The same name with `take` twice is a use after `take`: E0501 alone.
+fn twice(h: take Handle) -> Int {
+  two(take h, b: take h)
+}
+
+type W<T> =
+  | Wrap(value: T)
+  | Nothing
+
+// An unused binding of a type that is E0422's keeps a review fix: `_`
+// would drop the resource.
+fn wrapped_unused(h: take Handle) -> Int {
+  let w: W<Handle> = Wrap(h)
+  return 0
+}
+
+fn dup<T>(x: T) -> (T, T) { todo }
+
+// Lending to a generic is E0422 at the call, and the lent resource is
+// still the caller's to finish: removing the generic leaves the E0500.
+fn lent_generic(h: take Handle) -> Int {
+  let (a, b) = dup(h)
+  return a.close() + b.close()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert args.len() >= 0, "used"
+  return Ok(())
+}

@@ -27,7 +27,9 @@ use std::rc::Rc;
 
 mod member;
 pub(in crate::types) use member::{listed, self_only_receiver};
+mod capture;
 mod exhaust;
+mod linear;
 mod pattern;
 
 /// What a node's parent expects of it.
@@ -165,6 +167,22 @@ pub(crate) struct Walk<'e, 'a> {
     bound_uses: Vec<BoundUse>,
     /// See [`Typed::self_eq`].
     self_eq: HashSet<Def>,
+    /// Callees of calls whose explicit type argument got E0440: they get
+    /// no second one (design 025).
+    sc_written: Vec<Span>,
+    /// (binding, closure) pairs already reported E0441 or E0421.
+    capture_seen: HashSet<(usize, u32)>,
+    /// Receiver expressions passed as `mut self` (for E0410).
+    mut_receivers: HashSet<u32>,
+    /// Receiver expressions passed as `take self` (for E0410).
+    take_receivers: HashSet<u32>,
+    /// Each closure with its result type, judged after the walk (E0440).
+    closures: Vec<(u32, Ty)>,
+    /// Type variables of calls decided by a type that already stores a
+    /// second-class type, reported where it is written: no E0440 for them.
+    sc_vars: HashSet<u32>,
+    /// What the linearity pass reads (design 025, part C).
+    lin: linear::Facts,
 }
 
 /// One inferred type argument awaiting its bounds: the variable, the
@@ -227,7 +245,15 @@ pub(crate) fn check_file(
         deferred_paths: Vec::new(),
         bound_uses: Vec::new(),
         self_eq: HashSet::new(),
+        sc_written: Vec::new(),
+        capture_seen: HashSet::new(),
+        mut_receivers: HashSet::new(),
+        take_receivers: HashSet::new(),
+        closures: Vec::new(),
+        sc_vars: HashSet::new(),
+        lin: linear::Facts::default(),
     };
+    w.sc_written = w.written_second_class();
     for ev in ast.tree().preorder() {
         match ev {
             WalkEvent::Enter(n) => w.enter(n),
@@ -236,6 +262,8 @@ pub(crate) fn check_file(
         }
     }
     w.check_bound_uses();
+    w.closure_results();
+    w.linearity();
     Typed {
         values: w.values,
         stray: w.stray_names,
@@ -662,6 +690,8 @@ impl Walk<'_, '_> {
                         if let Some(&id) = self.res.binds.get(&b) {
                             let t = self.tab.settle(&err);
                             self.bindings.insert(id, t);
+                        } else if self.ast.kind(b) == Some(SyntaxKind::WildcardPat) {
+                            self.lin.wilds.insert(b, err.clone());
                         }
                     }
                     return None;
@@ -777,6 +807,9 @@ impl Walk<'_, '_> {
                     outer.tparams.pop();
                 }
                 let sig = self.env.sig(self.unit, n, Some(&outer));
+                self.lin
+                    .fns
+                    .insert(n, (sig.receiver.clone(), sig.result != Ty::Unit));
                 if let Some(list) = self.ast.node_of(n, SyntaxKind::ParamList) {
                     let mut params = sig.params.iter();
                     for p in self.ast.nodes(list) {
@@ -1019,19 +1052,25 @@ impl Walk<'_, '_> {
             SyntaxKind::UnitExpr => Ty::Unit,
             SyntaxKind::ErrorExpr => Ty::Unknown,
             SyntaxKind::ParenExpr | SyntaxKind::Arg | SyntaxKind::MatchArm => kid(0),
-            SyntaxKind::TupleExpr => Ty::Tuple(f.kids.iter().map(|(_, t)| t.clone()).collect()),
-            SyntaxKind::ListExpr => match (&expect, f.kids.first()) {
-                (_, Some((_, t))) => Ty::prelude("List", vec![t.clone()]),
-                (Expect::Ty(e), None)
-                    if matches!(self.tab.shallow(e), Ty::Named(Def::Prelude("List"), _)) =>
-                {
-                    e.clone()
+            SyntaxKind::TupleExpr => {
+                self.element_second_class(kind, &f.kids, &expect);
+                Ty::Tuple(f.kids.iter().map(|(_, t)| t.clone()).collect())
+            }
+            SyntaxKind::ListExpr => {
+                self.element_second_class(kind, &f.kids, &expect);
+                match (&expect, f.kids.first()) {
+                    (_, Some((_, t))) => Ty::prelude("List", vec![t.clone()]),
+                    (Expect::Ty(e), None)
+                        if matches!(self.tab.shallow(e), Ty::Named(Def::Prelude("List"), _)) =>
+                    {
+                        e.clone()
+                    }
+                    _ => {
+                        let v = self.tab.fresh(Origin::EmptyList);
+                        Ty::prelude("List", vec![v])
+                    }
                 }
-                _ => {
-                    let v = self.tab.fresh(Origin::EmptyList);
-                    Ty::prelude("List", vec![v])
-                }
-            },
+            }
             SyntaxKind::IfExpr => self.if_type(&f, &expect),
             SyntaxKind::MatchExpr => {
                 let scrut = kid(0);
@@ -1061,13 +1100,26 @@ impl Walk<'_, '_> {
             }
             SyntaxKind::Block => self.block_type(&f, &expect),
             SyntaxKind::ExprStmt => self.expr_stmt(&f, &expect),
-            SyntaxKind::CallExpr => self.call_type(&f),
+            SyntaxKind::CallExpr => {
+                self.overlapping_mut(n);
+                if let Some(c) = &f.callee {
+                    let params: Vec<Ty> = c.params.iter().map(|p| p.ty.clone()).collect();
+                    self.expected_second_class(&expect, &params, &c.result);
+                    self.lin.known_calls.insert(n);
+                }
+                let t = self.call_type(&f);
+                if matches!(self.tab.shallow(&t), Ty::Never) {
+                    self.lin.never_calls.insert(n);
+                }
+                t
+            }
             SyntaxKind::TryExpr => self.try_type(n, kid(0)),
             SyntaxKind::PrefixExpr => self.prefix_type(n, f.op, kid(0)),
             SyntaxKind::BinExpr => self.bin_type(n, f.op, &f.kids),
             SyntaxKind::Lambda => {
                 let declared = f.ann.clone().unwrap_or(Ty::Unknown);
                 let result = self.finish_closure(n).unwrap_or(declared);
+                self.closures.push((n, result.clone()));
                 let params = f.params.iter().map(|t| (Mode::Read, t.clone())).collect();
                 Ty::Fn(params, Box::new(result))
             }
@@ -1114,6 +1166,9 @@ impl Walk<'_, '_> {
             }
             _ => Ty::Unit,
         };
+        if matches!(kind, SyntaxKind::NameExpr | SyntaxKind::FieldExpr) {
+            self.lin.place_tys.insert(n, ty.clone());
+        }
         if !is_expr(kind) {
             return ty;
         }
@@ -1447,14 +1502,18 @@ impl Walk<'_, '_> {
 
     fn name_expr(&mut self, n: u32) -> Ty {
         if self.ast.has_keyword(n, Keyword::SelfValue) {
-            return self.scope.self_ty.clone().unwrap_or(Ty::Unknown);
+            let t = self.scope.self_ty.clone().unwrap_or(Ty::Unknown);
+            self.check_self_capture(n, &t);
+            return t;
         }
         if let Some(t) = self.ast.lower(n) {
             if self.res.shadowed.contains(&n) {
                 return Ty::Unknown;
             }
             if let Some(id) = self.res.locals.get(&n) {
-                return self.bindings.get(id).cloned().unwrap_or(Ty::Unknown);
+                let t = self.bindings.get(id).cloned().unwrap_or(Ty::Unknown);
+                self.check_capture(n, &t);
+                return t;
             }
             let name = self.ast.text(t);
             if let Some(table) = self.env.table(self.module)
@@ -1588,6 +1647,7 @@ impl Walk<'_, '_> {
             Box::new(owner.clone()),
         );
         if self.is_callee(n) {
+            self.lin.ctor_callees.insert(n);
             self.callees.insert(
                 n,
                 Callee {
@@ -2198,7 +2258,12 @@ impl Walk<'_, '_> {
             if self.env.lost_param(&t) {
                 continue;
             }
-            let who = match self.env.ast(p.unit).and_then(|a| a.kind(p.owner)) {
+            let owner_kind = self.env.ast(p.unit).and_then(|a| a.kind(p.owner));
+            if self.type_arg_second_class(&var, &t, owner_kind, &callee, &p.name, span) {
+                seen.insert((span, p.clone()));
+                continue;
+            }
+            let who = match owner_kind {
                 Some(SyntaxKind::ImplDecl) => {
                     format!("the `impl` behind `{callee}` needs of its `{}`", p.name)
                 }
@@ -2541,6 +2606,9 @@ impl Walk<'_, '_> {
             Some(SyntaxKind::VarStmt) => Some(f.node),
             _ => f.pattern,
         };
+        if f.kind == Some(SyntaxKind::VarStmt) {
+            self.var_second_class(f.node, &ty);
+        }
         if f.ann.is_none() {
             let mut free = Vec::new();
             self.tab.free_vars(&ty, &mut free);
@@ -2570,6 +2638,12 @@ impl Walk<'_, '_> {
         let settled = self.tab.settle(&ty);
         if let Some(v) = value_node {
             self.values.insert(v, settled.clone());
+        }
+        if f.kind == Some(SyntaxKind::LetStmt)
+            && let Some(p) = f.pattern
+            && self.ast.kind(p) == Some(SyntaxKind::WildcardPat)
+        {
+            self.lin.let_wilds.insert(p);
         }
         if f.kind == Some(SyntaxKind::LetStmt)
             && let Some(p) = f.pattern
@@ -2664,6 +2738,9 @@ impl Walk<'_, '_> {
             }
             let ty = self.tab.resolve(&ty);
             match self.ast.kind(p) {
+                Some(SyntaxKind::WildcardPat) => {
+                    self.lin.wilds.insert(p, ty);
+                }
                 Some(SyntaxKind::BindPat) => {
                     if let Some(&id) = self.res.binds.get(&p) {
                         let t = self.tab.settle(&ty);
