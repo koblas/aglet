@@ -14,8 +14,20 @@ fn run(io: Io, job: Job) -> Int {
 
 fn tick(c: Clock) -> Int { 1 }
 
+// A written `fn(Io) -> Io` type is no storage, a named function may
+// return a capability.
+fn relay(io: Io, f: fn(Io) -> Io) -> Int {
+  tick(f(io).clock)
+}
+
+fn same(io: Io) -> Io { io }
+
+fn relayed(io: Io) -> Int {
+  relay(io, same)
+}
+
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let job = Job(name: "a", run: fn(i) { tick(clock_of(i)) })
-  assert run(io, job) + args.len() > 0, "used"
+  assert run(io, job) + relayed(io) + args.len() > 0, "used"
   return Ok(())
 }
