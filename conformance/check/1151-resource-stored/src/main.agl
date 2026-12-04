@@ -47,6 +47,67 @@ fn tasks(ts: List<Task<Int>>) -> Int {
   ts.len()
 }
 
+// A field of a type that is not a resource type, in a record or a variant.
+type Holder = { h: Handle, name: String }
+
+type Slot =
+  | Empty
+  | Full(h: Handle)
+
+// A type argument other than `Option` and `Result`, written or inferred.
+type Box<T> = { item: T }
+
+fn boxed(b: Box<Handle>) -> Int { 0 }
+
+fn wrapped(o: Option<Box<Handle>>) -> Int { 0 }
+
+fn dup<T>(x: T) -> (T, T) { todo }
+
+fn one<T>(x: T) -> List<T> { todo }
+
+fn copied() -> Int {
+  let (a, b) = dup(open())
+  a.close()
+  b.close()
+  return 0
+}
+
+fn listed_one() -> Int {
+  let hs = one(open())
+  return hs.len()
+}
+
+// Decided by a type already reported: no second report.
+fn first<T>(xs: List<T>) -> Int { 0 }
+
+fn firsts(hs: List<Handle>) -> Int {
+  first(hs)
+}
+
+// A type that holds a resource without being declared `resource` is E0422
+// at the field or type argument, and its `take self` method gets no E0502
+// (decision MC-11).
+type Bundle = { handle: Handle, size: Int }
+
+impl Bundle {
+  fn release(take self) -> Int {
+    self.handle.close()
+    return self.size
+  }
+}
+
+type Shape =
+  | Held(h: Handle)
+  | Bare
+
+impl Shape {
+  fn finish(take self) -> Int { 1 }
+}
+
+impl Box<Box<Handle>> {
+  fn shut(take self) -> Int { todo }
+}
+
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   assert args.len() >= 0, "used"
   return Ok(())

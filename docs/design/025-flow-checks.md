@@ -119,11 +119,12 @@ another is E0410 at the later one, naming the earlier. Judged by root, so `f(mut
 E0410: DOC-SPEC 5 says "the same variable" (ruled in #66). A `take` position overlaps a read or a
 `mut` one, but not another `take`, which is E0501's (ruled in #73, FL-4).
 
-**E0422** (ruled in #67, spec rev 293). At a written `List`, `Map` or `Set` whose arguments hold
-a resource (lowered in the scope of its item, the outer one when nested), at a `var` whose value
-holds one, and at a list literal's element that holds one unless the written expected type was
-reported. A collection value is reported where it is formed or written, never again. A value
-that holds a second-class one is E0440's.
+**E0422** (ruled in #67 and #78, spec revs 293 and 295). At a written generic type other than
+`Option` and `Result` whose type arguments hold a resource (lowered in the scope of its item, the
+outer one when nested), at a field holding one in a type not declared `resource`, at a call's
+inferred type argument holding one (not `Some`, `Ok`, `Err`, nor one a reported type decides),
+at a `var` whose value holds one, and at a list literal's element unless the written expected
+type was reported. A value that holds a second-class one is E0440's. A tuple may hold one.
 
 **E0440 at a closure's result** (ruled in #70). Each closure's result type is kept and judged
 after the walk; a second-class one is E0440 at the closure's `fn`.

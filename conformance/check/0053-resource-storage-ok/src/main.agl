@@ -24,6 +24,28 @@ fn apply(f: fn(Handle) -> Int, h: Handle) -> Int {
   f(h)
 }
 
+// A tuple element, `Option` and `Result` may hold a resource; a generic
+// resource type may hold a field of its parameter's type.
+fn opened() -> (Handle, Int) { todo }
+
+fn pair(a: take Handle; b: take Handle) -> (Handle, Handle) {
+  (a, b)
+}
+
+fn maybe(h: take Handle) -> Option<Handle> {
+  Some(h)
+}
+
+fn either(h: take Handle) -> Result<Handle, String> {
+  Ok(h)
+}
+
+type Box<T> = { item: T }
+
+fn boxed(b: Box<Int>) -> Int {
+  b.item
+}
+
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   assert args.len() >= 0, "used"
   return Ok(())

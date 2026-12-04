@@ -17,7 +17,7 @@
 
 use super::Walk;
 use crate::syntax::Ast;
-use crate::types::ty::{Def, Mode, Tri, Ty};
+use crate::types::ty::{Mode, Tri, Ty};
 use agl_syntax::diag::{Applicability, Edit, Fix, Related};
 use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind, WalkEvent};
 use std::collections::{HashMap, HashSet};
@@ -319,9 +319,10 @@ impl Flow<'_, '_, '_> {
             .get(&id)
             .map(|t| self.w.tab.resolve(t))
             .unwrap_or(Ty::Unknown);
-        // A collection of resources is E0422's: not tracked again.
+        // A type that gives a resource as a type argument is E0422's: not
+        // tracked again.
         if self.w.env.holds_resource(&t) != Tri::Yes
-            || matches!(&t, Ty::Named(Def::Prelude(n), _) if ["List", "Map", "Set"].contains(n))
+            || super::capture::stores_resource(self.w.env, &t, 0)
         {
             return;
         }

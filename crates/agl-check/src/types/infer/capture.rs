@@ -73,9 +73,28 @@ fn var_ids(t: &Ty, out: &mut Vec<u32>, depth: usize) {
 /// (spec section 10, rule 5).
 const COLLECTIONS: &[&str] = &["List", "Map", "Set"];
 
-/// Whether `t` is a prelude collection type.
-fn collection(t: &Ty) -> bool {
-    matches!(t, Ty::Named(Def::Prelude(n), _) if COLLECTIONS.contains(n))
+/// The types that may hold a resource as a type argument (spec section
+/// 6, rule 5 of section 10).
+const HOLDS_RESOURCE: &[&str] = &["Option", "Result"];
+
+/// Whether `t` gives a resource as a type argument to a type other than
+/// `Option` and `Result`, at its top or inside an `Option`, a `Result` or
+/// a tuple: `List<Handle>`, `Box<Handle>`, `Option<List<Handle>>`. Such a
+/// type is reported E0422 where it is written or formed.
+pub(super) fn stores_resource(env: &Env, t: &Ty, depth: usize) -> bool {
+    if depth > MAX_DEPTH {
+        return false;
+    }
+    match t {
+        Ty::Named(Def::Prelude(n), a) if HOLDS_RESOURCE.contains(n) => {
+            a.iter().any(|x| stores_resource(env, x, depth + 1))
+        }
+        Ty::Tuple(a) => a.iter().any(|x| stores_resource(env, x, depth + 1)),
+        Ty::Named(_, a) => a
+            .iter()
+            .any(|x| !holds_second_class(x, 0) && env.holds_resource(x) == Tri::Yes),
+        _ => false,
+    }
 }
 
 /// What a second-class value is, for a message.
@@ -121,8 +140,8 @@ impl Walk<'_, '_> {
             .collect();
         // Type parameters in scope: `fn f<Group>(x: List<Group>)` names one.
         let mut tparams: Vec<(u32, Vec<String>)> = Vec::new();
-        // The collection type already reported E0422: its inner ones are
-        // the same mistake.
+        // The type already reported E0422: its inner ones are the same
+        // mistake.
         let mut stored_resource: Option<u32> = None;
         for ev in self.ast.tree().preorder() {
             match ev {
@@ -132,13 +151,33 @@ impl Walk<'_, '_> {
                     if self.ast.kind(n).is_some_and(has_type_params) {
                         tparams.push((n, Env::tparam_names(&self.ast, n)));
                     }
+                    // A field of a type that is not a resource type.
+                    if stored_resource.is_none()
+                        && self.ast.kind(n) == Some(SyntaxKind::Field)
+                        && let Some(&decl) = open
+                            .iter()
+                            .rev()
+                            .find(|&&o| self.ast.kind(o) == Some(SyntaxKind::TypeDecl))
+                        && !self.ast.has_keyword(decl, Keyword::Resource)
+                        && let Some(ty) = self
+                            .ast
+                            .nodes(n)
+                            .find(|&k| self.ast.kind(k).is_some_and(SyntaxKind::is_type))
+                    {
+                        let sc = self.env.param_scope(self.unit, decl);
+                        if self.field_resource(ty, decl, &sc) {
+                            stored_resource = Some(ty);
+                        }
+                    }
                     if self.ast.kind(n) == Some(SyntaxKind::PathType) {
                         let Some(t) = self.ast.upper(n) else { continue };
                         let name = self.ast.text(t);
+                        let wraps = self.ast.qualifier(n).is_none()
+                            && HOLDS_RESOURCE.contains(&name)
+                            && !declared.contains(name);
                         if stored_resource.is_none()
-                            && self.ast.qualifier(n).is_none()
-                            && COLLECTIONS.contains(&name)
-                            && !declared.contains(name)
+                            && !wraps
+                            && !self.ast.type_args(n).is_empty()
                             && !tparams.iter().any(|(_, ps)| ps.iter().any(|p| p == name))
                         {
                             let owner = tparams.last().map_or(n, |(o, _)| *o);
@@ -251,31 +290,53 @@ impl Walk<'_, '_> {
     /// collection (one of those is reported where it is formed or
     /// written). One holding a second-class value is E0440's.
     fn resource_value(&self, t: &Ty) -> bool {
-        !collection(t) && !holds_second_class(t, 0) && self.env.holds_resource(t) == Tri::Yes
+        !stores_resource(self.env, t, 0)
+            && !holds_second_class(t, 0)
+            && self.env.holds_resource(t) == Tri::Yes
     }
 
-    /// Whether expectation `e` is a written collection of resources,
-    /// reported E0422 where it is written.
+    /// Whether expectation `e` is a written type that gives a resource as
+    /// a type argument, reported E0422 where it is written.
     fn reported_resource(&self, e: &Expect) -> bool {
-        match e {
-            Expect::Ty(t) if !has_var(t, 0) => match self.tab.resolve(t) {
-                Ty::Named(Def::Prelude(n), a) if COLLECTIONS.contains(&n) => a
-                    .iter()
-                    .any(|x| !holds_second_class(x, 0) && self.env.holds_resource(x) == Tri::Yes),
-                _ => false,
-            },
-            _ => false,
-        }
+        matches!(e, Expect::Ty(t) if !has_var(t, 0) && stores_resource(self.env, &self.tab.resolve(t), 0))
     }
 
-    /// E0422 when written collection type `n`, read in scope `sc`, holds
-    /// a resource as an element, key or value (spec section 10, rule 5).
+    /// E0422 when field type `ty` of type declaration `decl`, which is not
+    /// a resource type, holds a resource (spec section 10, rule 5).
+    fn field_resource(&mut self, ty: u32, decl: u32, sc: &Scope) -> bool {
+        let t = self.env.lower(sc, ty);
+        // A type argument holding one is reported at its type.
+        if holds_second_class(&t, 0)
+            || self.env.holds_resource(&t) != Tri::Yes
+            || stores_resource(self.env, &t, 0)
+        {
+            return false;
+        }
+        let tn = self.env.show_ty(self.unit, &t);
+        let owner = self
+            .ast
+            .upper(decl)
+            .map(|u| self.ast.text(u).to_string())
+            .unwrap_or_default();
+        self.error(
+            "E0422",
+            self.ast.span(ty),
+            format!(
+                "this field holds `{tn}`, a resource, but `{owner}` is not a resource type: only a resource type may own one; write `resource type {owner}`"
+            ),
+        );
+        true
+    }
+
+    /// E0422 when written generic type `n`, read in scope `sc`, gives a
+    /// resource as a type argument, and is not `Option` or `Result` (spec
+    /// sections 6 and 10, rule 5).
     fn written_resource(&mut self, n: u32, sc: &Scope) -> bool {
         let t = self.env.lower(sc, n);
-        let Ty::Named(Def::Prelude(c), args) = &t else {
+        let Ty::Named(def, args) = &t else {
             return false;
         };
-        if !COLLECTIONS.contains(c)
+        if matches!(def, Def::Prelude(c) if HOLDS_RESOURCE.contains(c))
             || !args
                 .iter()
                 .any(|a| !holds_second_class(a, 0) && self.env.holds_resource(a) == Tri::Yes)
@@ -283,13 +344,16 @@ impl Walk<'_, '_> {
             return false;
         }
         let tn = self.env.show_ty(self.unit, &t);
-        self.error(
-            "E0422",
-            self.ast.span(n),
+        let message = if matches!(def, Def::Prelude(c) if COLLECTIONS.contains(c)) {
             format!(
                 "`{tn}` is a collection of resources: a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of another resource type"
-            ),
-        );
+            )
+        } else {
+            format!(
+                "`{tn}` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type"
+            )
+        };
+        self.error("E0422", self.ast.span(n), message);
         true
     }
 
@@ -302,11 +366,12 @@ impl Walk<'_, '_> {
     pub(super) fn expected_second_class(&mut self, e: &Expect, params: &[Ty], result: &Ty) {
         let mut vars = Vec::new();
         for p in params {
-            if self.stores(&self.tab.resolve(p)) {
+            let r = self.tab.resolve(p);
+            if self.stores(&r) || stores_resource(self.env, &r, 0) {
                 var_ids(p, &mut vars, 0);
             }
         }
-        if self.reported(e) {
+        if self.reported(e) || self.reported_resource(e) {
             var_ids(result, &mut vars, 0);
         }
         self.sc_vars.extend(vars);
@@ -370,8 +435,11 @@ impl Walk<'_, '_> {
         param: &str,
         span: Span,
     ) -> bool {
-        if owner_kind == Some(SyntaxKind::ImplDecl) || !second_class(t) {
+        if owner_kind == Some(SyntaxKind::ImplDecl) {
             return false;
+        }
+        if !second_class(t) {
+            return self.type_arg_resource(var, t, callee, param, span);
         }
         // A call with a written one (`t.forall<Io>(…)`) has its report; the
         // bounds are not judged either.
@@ -416,6 +484,38 @@ impl Walk<'_, '_> {
                 ),
             );
         }
+    }
+
+    /// E0422 when a call's type argument holds a resource and the callee
+    /// is not `Option`'s or `Result`'s (`dup(h)` with `fn dup<T>(x: T)`).
+    /// One decided by a type already reported is not reported again.
+    fn type_arg_resource(
+        &mut self,
+        var: &Ty,
+        t: &Ty,
+        callee: &str,
+        param: &str,
+        span: Span,
+    ) -> bool {
+        if ["Some", "None", "Ok", "Err"].contains(&callee)
+            || holds_second_class(t, 0)
+            || self.env.holds_resource(t) != Tri::Yes
+        {
+            return false;
+        }
+        if matches!(var, Ty::Var(v) if self.sc_vars.contains(v)) || self.sc_written.contains(&span)
+        {
+            return true;
+        }
+        let tn = self.name_of(t);
+        self.error(
+            "E0422",
+            span,
+            format!(
+                "`{callee}`'s type argument `{param}` would be `{tn}`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself"
+            ),
+        );
+        true
     }
 
     /// E0441 or E0421 when name `n`, of type `t`, is a binding an

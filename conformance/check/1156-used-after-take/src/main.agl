@@ -8,7 +8,7 @@ impl Handle {
   fn close(take self) -> Int { 1 }
 }
 
-type Bundle = { handle: Handle, size: Int }
+resource type Bundle = { handle: Handle, size: Int }
 
 impl Bundle {
   fn release(take self) -> Int {

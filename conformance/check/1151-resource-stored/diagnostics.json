@@ -248,5 +248,205 @@
         "line": 46
       }
     }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "this field holds `Handle`, a resource, but `Holder` is not a resource type: only a resource type may own one; write `resource type Holder`",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "this field holds `Handle`, a resource, but `Slot` is not a resource type: only a resource type may own one; write `resource type Slot`",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 55
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 55
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Box<Handle>` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 60
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 60
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Box<Handle>` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 62
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 62
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`dup`'s type argument `T` would be `Handle`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 69
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 69
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`one`'s type argument `T` would be `Handle`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 76
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 76
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`List<Handle>` is a collection of resources: a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of another resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 83
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 83
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "this field holds `Handle`, a resource, but `Bundle` is not a resource type: only a resource type may own one; write `resource type Bundle`",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 90
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 90
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "this field holds `Handle`, a resource, but `Shape` is not a resource type: only a resource type may own one; write `resource type Shape`",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 100
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 100
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Box<Box<Handle>>` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 107
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 107
+      }
+    }
   }
 ]
