@@ -34,6 +34,8 @@ pub(crate) struct Env<'a> {
     /// syntax and the package's items are fixed by the time they are read.
     pub(crate) bound_memo:
         std::cell::RefCell<std::collections::HashMap<ParamId, Rc<[Option<Bound>]>>>,
+    /// The pure std and prelude signatures (design 027).
+    pub(crate) std: super::std_sigs::StdSigs,
 }
 
 /// What an `impl I for T` applies to.
@@ -246,6 +248,9 @@ impl<'a> Env<'a> {
 
     /// Each bound of `p` as written, `None` where it drops out; memoised.
     fn written_bounds(&self, p: &ParamId) -> Rc<[Option<Bound>]> {
+        if super::std_sigs::is_std_param(p) {
+            return self.std.bounds(p).into_iter().map(Some).collect();
+        }
         if p.unit == usize::MAX && p.owner == TEST_OWNER {
             // Every type parameter of a `Test` method is `T: Data`.
             return Rc::from(vec![Some(Bound {
@@ -1274,6 +1279,9 @@ impl<'a> Env<'a> {
         if let Ty::Param(p) = t {
             return self.param_method(p, t, name);
         }
+        if let Some(sig) = self.std.member(t, name) {
+            return Found::Std(Rc::clone(sig));
+        }
         let key = match t {
             Ty::Named(d, _) => Some(ImplKey::Named(d.clone())),
             Ty::Prim(p) => Some(ImplKey::Prim(*p)),
@@ -1539,6 +1547,9 @@ pub(crate) enum Found {
     Bound(Bound),
     /// A modelled method of a prelude capability: `Test`'s (DOC-SPEC 12).
     Prelude(Sig),
+    /// A std member of a prelude type (DOC-SPEC 13, design 027): a method,
+    /// or an associated function reached through a value.
+    Std(Rc<Sig>),
     Nothing,
 }
 

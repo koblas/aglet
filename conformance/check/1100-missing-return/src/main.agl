@@ -73,8 +73,14 @@ fn half(n: Int) -> Int
   h
 }
 
-// A tail of a std type that is not modelled yet (RT-8).
+// A tail from a std member the checker does not model (RT-8, SL-6).
 fn trimmed(s: String) -> String {
+  let t = s
+  t.show()
+}
+
+// A tail from a typed std member (design 027).
+fn trimmed_typed(s: String) -> String {
   let t = s
   t.trim()
 }

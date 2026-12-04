@@ -1,0 +1,7 @@
+module app
+
+fn main() {
+  let _ = 3.parse("1")
+  let _ = Int.abs(-3)
+  let _ = ["a"].map(String.trim)
+}

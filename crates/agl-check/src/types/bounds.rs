@@ -351,6 +351,9 @@ fn builtin(t: &Ty, iface: &Def) -> Option<Tri> {
             "Ord" | "Add" | "Sub" | "Mul" => yes(false),
             _ => None,
         },
+        // A prelude refinement implements what its base does (DOC-SPEC 4):
+        // `Natural` is `Ord` through `Int`.
+        Ty::Named(Def::Prelude(n), _) if crate::std_lib::PRELUDE_REFINEMENTS.contains(n) => None,
         Ty::Named(Def::Prelude(n), _) => match *i {
             "Show" if SHOWN_PRELUDE.contains(n) => yes(true),
             "Show" if NO_SHOW_PRELUDE.contains(n) => yes(false),

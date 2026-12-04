@@ -1,0 +1,12 @@
+module app
+
+import std.sql
+
+fn statement(name: String) -> sql.Statement {
+  let s: sql.Statement = name.trim()
+  return s
+}
+
+fn main() {
+  let _ = statement("select 1")
+}

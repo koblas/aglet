@@ -1,0 +1,150 @@
+module app
+
+import std.list
+import std.string
+
+pub type Sku = new String
+
+fn text(name: String) -> Natural {
+  let n: Natural = name.trim().len()
+  let i: Int = name.len()
+  let parts: List<String> = name.split(",")
+    .map(fn(p) { p.trim().upper() })
+  let joined: String = string.join(parts, separator: "-")
+  let found: Option<Natural> = name.find("x")
+  let fits: Bool = name.starts_with("a") && name.contains("b")
+  if fits && i > 0 && found.is_some() && joined.is_empty() {
+    return n
+  }
+  return string.concat(parts).len()
+}
+
+fn numbers(n: Natural, x: Int, f: Float) -> Int {
+  let a: Natural = n.abs()
+  let b: Int = x.clamp(low: 0, high: 9).pow(a)
+  let c: Option<Int> = Int.parse("12")
+  let d: Option<Int> = f.sqrt().round()
+  let e: Float = x.to_float().max(f)
+  return b + c.or(0) + d.or(0) + e.round().or(0)
+}
+
+fn collections(xs: List<Int>, m: Map<String, Int>, s: Set<Int>) -> Int {
+  let doubled: List<Int> = xs.map(fn(x) { x * 2 })
+    .filter(fn(x) { x > 2 })
+  let total: Int = doubled.fold(0, fn(acc, x) { acc + x })
+  let first: Option<Int> = xs.first()
+  let pairs: List<(Natural, Int)> = xs.enumerate()
+  let parsed: List<Option<Int>> = ["1", "2"].map(Int.parse)
+  let named: List<String> = xs.map<String>(fn(x) { f"{x}" })
+  let keys: List<String> = m.keys()
+  let has: Bool = m.has("a") && s.has(1)
+  let union: Set<Int> = s.union(Set.from([1, 2])).minus(s)
+  let r: Result<Int, String> = first.ok_or("empty")
+  let mapped: Result<Int, String> = r.map(fn(v) { v + 1 })
+    .map_err(fn(e) { e.upper() })
+  if has && pairs.is_empty() && parsed.is_empty() && named.is_empty() && keys.is_empty() {
+    return union.len()
+  }
+  return total + mapped.or(0)
+}
+
+fn sequences(xs: List<Int>) -> List<Int> {
+  let evens: Seq<Int> = Seq.range(from: 0, to: 10)
+    .filter(fn(x) { x % 2 == 0 })
+  let none: Seq<Int> = Seq.empty<Int>()
+  let counted: Natural = xs.seq().chain(none).limit(3).count()
+  return evens.map(fn(x) { x + counted })
+    .to_list()
+}
+
+fn empty_map() -> Natural {
+  var m: Map<String, Int> = Map.from([])
+  m.insert("a", 1)
+  return m.len()
+}
+
+pub fn largest<T: Ord>(items: List<T>) -> Option<T> {
+  items.fold(None, fn(best, item) {
+    match best {
+      None => Some(item),
+      Some(b) => if item > b { Some(item) } else { Some(b) },
+    }
+  })
+}
+
+fn powers_of_two(limit: Positive) -> Seq<Int> {
+  Seq.unfold(1, fn(n) {
+    if n < limit {
+      Some((n, n * 2))
+    } else {
+      None
+    }
+  })
+}
+
+pub fn low_stock(counts: Map<Sku, Natural>, threshold: Natural) -> Seq<Sku> {
+  counts.seq()
+    .filter(fn((_, count)) { count < threshold })
+    .map(fn((sku, _)) { sku })
+}
+
+fn prose(f: Float, s: Set<Int>, xs: List<Int>) -> Bool {
+  let r: Option<Int> = f.floor()
+  let t: Option<Int> = f.trunc()
+  let i: Set<Int> = s.intersect(s)
+  let m: Option<Int> = xs.seq().max()
+  return f.is_nan() || f.is_finite() || r.is_some() || t.is_some() || i.len() > 0 || m.is_some()
+}
+
+fn literals() -> Float {
+  let a: Natural = 3.abs()
+  return 2.5.sqrt() + a.to_float()
+}
+
+fn bytes(b: Bytes) -> Option<String> {
+  let e: Bytes = Bytes.empty()
+  let z: Bytes = Bytes.zeroed(4)
+  let first: Option<Byte> = b.get(0)
+  if e.len() > 0 || z.len() > 0 || first.is_some() {
+    return b.slice(from: 0, to: 1).to_string()
+  }
+  return b.compact().to_string()
+}
+
+fn sized(a: Int8, u: UInt64, x: Int) -> Int {
+  let c: Option<Int8> = a.checked_add(1)
+  let w: Int8 = a.wrapping_mul(2).bit_and(3).shift_left(1)
+  let o: Option<Int8> = Int8.of(x)
+  let k: Option<Int> = u.to_int()
+  let n: Float32 = Float32.nearest(0.5)
+  if c.is_some() || o.is_some() || k.is_some() || n.to_float() > 0.0 {
+    return w.to_int()
+  }
+  return Int16.truncate(x).to_int()
+}
+
+// A member section 13 does not list stays untyped, not an error (SL-6).
+fn unlisted(x: Int, s: String) -> String {
+  let _ = Int.unknown(3)
+  let _ = [1].reverse().first()
+  let _ = Natural.parse("1")
+  let _ = list.whatever(1)
+  let a: Int8 = 1
+  let _ = a.abs()
+  return s.nothing(x).more()
+}
+
+fn main() {
+  let _ = unlisted(1, "a")
+  let _ = prose(1.0, Set.from([1]), [1])
+  let _ = literals()
+  let _ = bytes(Bytes.empty())
+  let _ = sized(1, 2, 3)
+  let _ = text("a")
+  let _ = numbers(1, 2, 3.0)
+  let _ = collections([1], Map.from([("a", 1)]), Set.from([1]))
+  let _ = sequences([1])
+  let _ = empty_map()
+  let _ = largest([1])
+  let _ = powers_of_two(20)
+}

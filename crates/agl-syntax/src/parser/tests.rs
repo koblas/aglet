@@ -4,7 +4,7 @@
 pub(crate) use super::region::MAX_DEPTH;
 use crate::syntax_kind::SyntaxKind;
 use crate::tree::{Child, WalkEvent};
-use crate::{Parsed, parse_file, parse_stmts};
+use crate::{Parsed, parse_file, parse_interface, parse_stmts};
 
 fn codes(p: &Parsed) -> Vec<&'static str> {
     p.diagnostics.iter().map(|d| d.code).collect()
@@ -458,4 +458,68 @@ fn every_message_is_reachable() {
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// An interface file: bodiless functions, `impl` header lines and
+/// `Owner.name(…)` lines parse clean (design 027).
+#[test]
+fn interface_file_items() {
+    let src = "module std.x\n\nimpl<T: Ord> List<T>\nfn sort(self) -> List<T>\nfn map<U>(self, f: fn(T) -> U) -> List<U>\nList.from(items: List<T>) -> List<T>\nSeq.unfold<S>(start: S, step: fn(S) -> Option<(T, S)>) -> Seq<T>\nSeq.range(; from: Int, to: Int) -> Seq<Int>\npub fn join(parts: List<String>; separator: String) -> String\n";
+    let p = parse_interface(src);
+    assert!(p.diagnostics.is_empty(), "{:?}", codes(&p));
+    let kinds: Vec<SyntaxKind> = p
+        .tree
+        .preorder()
+        .filter_map(|e| match e {
+            WalkEvent::Enter(n) => p.tree.kind(n),
+            _ => None,
+        })
+        .filter(|k| {
+            matches!(
+                k,
+                SyntaxKind::ImplDecl | SyntaxKind::FnDecl | SyntaxKind::AssocSig
+            )
+        })
+        .collect();
+    use SyntaxKind::{AssocSig, FnDecl, ImplDecl};
+    assert_eq!(
+        kinds,
+        [
+            ImplDecl, FnDecl, FnDecl, AssocSig, AssocSig, AssocSig, FnDecl
+        ]
+    );
+}
+
+/// A source file keeps E0050 on a bodiless `fn`, and has no `Owner.name`
+/// item.
+#[test]
+fn source_file_needs_bodies() {
+    let p = parse_file("module a\n\nfn f(x: Int) -> Int\n");
+    assert_eq!(codes(&p), ["E0050"]);
+    let p = parse_file("module a\n\nInt.parse(text: String) -> Option<Int>\n");
+    assert_eq!(codes(&p), ["E0050"]);
+}
+
+/// Malformed interface lines recover: each gives a diagnostic and the
+/// parse returns (design 027).
+#[test]
+fn interface_file_recovers() {
+    for src in [
+        "Int parse(text: String) -> Int\n",
+        "Int.(text: String)\n",
+        "fn (self) -> Int\n",
+        "impl Int {\n  fn abs(self) -> Int\n",
+        "fn f() -> Int\nmodule m\n",
+        "Int.parse(text: String\nfn g()\n",
+        "impl<T List<T>\nfn len(self) -> Int\n",
+    ] {
+        small_stack(move || {
+            let p = parse_interface(src);
+            assert!(!p.diagnostics.is_empty(), "{src:?}");
+        });
+    }
+    small_stack(|| {
+        let p = parse_interface("impl Int {\n  fn abs(self) -> Int\n}\n");
+        assert!(p.diagnostics.is_empty(), "{:?}", codes(&p));
+    });
 }

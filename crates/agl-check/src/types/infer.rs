@@ -160,6 +160,8 @@ pub(crate) struct Walk<'e, 'a> {
     /// Interface and type paths called as functions, by `CallExpr`,
     /// resolved once their arguments are typed (design 015).
     path_calls: HashMap<u32, member::PathCall>,
+    /// Variables a call that reported a diagnostic left undecided (SL-12).
+    quiet_vars: Vec<u32>,
     /// Path calls whose `Self` waits for the end of their statement.
     deferred_paths: Vec<(usize, u32, member::PathCall)>,
     /// Type arguments inferred at a call or constructor, judged against
@@ -279,6 +281,7 @@ pub(crate) fn check_file(
         value_mismatch: None,
         op_errs: HashSet::new(),
         path_calls: HashMap::new(),
+        quiet_vars: Vec::new(),
         deferred_paths: Vec::new(),
         bound_uses: Vec::new(),
         self_eq: HashSet::new(),
@@ -1849,6 +1852,46 @@ impl Walk<'_, '_> {
         })
     }
 
+    /// The prelude type a type path `Int` names, when section 13 lists its
+    /// members and no package type of that name shadows it (design 027):
+    /// a package `type List` is E0196 already, and its own members serve.
+    fn prelude_type_path(&self, base: u32) -> Option<crate::types::std_sigs::Owner> {
+        if self.ast.kind(base)? != SyntaxKind::NameExpr {
+            return None;
+        }
+        let name = self.ast.text(self.ast.upper(base)?);
+        if self
+            .env
+            .table(self.module)
+            .is_some_and(|tb| tb.types.contains_key(name))
+        {
+            return None;
+        }
+        crate::types::std_sigs::Owner::named(name)
+    }
+
+    /// A literal receiver of a std method is an `Int` or a `Float`
+    /// (decision SL-10): `3.abs()`, `2.5.sqrt()`.
+    fn literal_receiver(&mut self, bt: Ty, member: &str) -> Ty {
+        let t = self.literal_type(bt.clone());
+        if t == bt || self.env.std.member(&t, member).is_none() {
+            return bt;
+        }
+        self.try_unify(&bt, &t);
+        t
+    }
+
+    /// An undecided literal's type as `Int` or `Float`; any other type as
+    /// it is.
+    pub(super) fn literal_type(&self, t: Ty) -> Ty {
+        let Ty::Var(v) = t else { return t };
+        match self.tab.origin(v) {
+            Some(Origin::IntLit) => Ty::Prim(Prim::Int),
+            Some(Origin::FloatLit) => Ty::Prim(Prim::Float),
+            _ => t,
+        }
+    }
+
     /// The package type a type path `T` or `m.T` names.
     fn type_path(&self, base: u32) -> Option<(usize, String)> {
         match self.ast.kind(base)? {
@@ -1892,8 +1935,14 @@ impl Walk<'_, '_> {
         let upper = self.ast.token(mt).map(|k| k.kind) == Some(TokenKind::Upper);
         if let Some(target) = self.import_of(base) {
             let Target::Module(m) = target else {
-                // A std module's members are not modelled yet.
-                if matches!(target, Target::Std(_)) {
+                if let Target::Std(sm) = target {
+                    // A modelled std function (design 027); the rest of the
+                    // std modules' members are not modelled yet.
+                    if !upper
+                        && let Some(sig) = self.env.std.function(sm.name, &member).map(Rc::clone)
+                    {
+                        return self.sig_value(n, format!("{}.{member}", sm.name), &sig, None);
+                    }
                     self.std_unknown.insert(n);
                 }
                 if matches!(target, Target::Dependency) {
@@ -1957,7 +2006,10 @@ impl Walk<'_, '_> {
             }
             return self.param_member(n, &p, &member, span);
         }
-        let bt = self.tab.resolve(&bt);
+        if !upper && let Some(owner) = self.prelude_type_path(base) {
+            return self.std_type_member(n, owner, &member, span);
+        }
+        let bt = self.literal_receiver(self.tab.resolve(&bt), &member);
         let std_origin = matches!(bt, Ty::Unknown) && self.std_origin_of(base);
         self.value_member(n, &bt, &member, span, std_origin)
     }
@@ -2151,7 +2203,17 @@ impl Walk<'_, '_> {
             return self.resolve_path(f.node, pc);
         }
         match &f.callee {
-            Some(c) => c.result.clone(),
+            // A call that reported a diagnostic, its arguments' included:
+            // what its result leaves undecided gets no E0210 later
+            // (`let ys = xs.map(3)`, SL-12). The result keeps its variables,
+            // so an annotation can still decide them.
+            Some(c) => {
+                if self.out.len() > f.errs_at {
+                    let r = self.tab.resolve(&c.result);
+                    self.tab.free_vars(&r, &mut self.quiet_vars);
+                }
+                c.result.clone()
+            }
             None => Ty::Unknown,
         }
     }
@@ -2445,7 +2507,12 @@ impl Walk<'_, '_> {
             if self.env.lost_param(&t) {
                 continue;
             }
-            let owner_kind = self.env.ast(p.unit).and_then(|a| a.kind(p.owner));
+            // A std `impl` header line's parameter is an impl's (design 027).
+            let owner_kind = if self.env.std.is_header_param(&p) {
+                Some(SyntaxKind::ImplDecl)
+            } else {
+                self.env.ast(p.unit).and_then(|a| a.kind(p.owner))
+            };
             if self.type_arg_second_class(&var, &t, owner_kind, &callee, &p.name, span) {
                 seen.insert((span, p.clone()));
                 continue;
@@ -2782,6 +2849,14 @@ impl Walk<'_, '_> {
 
     // ---- bindings ----
 
+    /// Whether every variable of `free` was left open by a call that has
+    /// its diagnostic already (SL-12).
+    fn quiet(&self, free: &[u32]) -> bool {
+        let root = |v: u32| self.tab.resolve(&Ty::Var(v));
+        let quiet: Vec<Ty> = self.quiet_vars.iter().map(|&q| root(q)).collect();
+        free.iter().all(|&v| quiet.contains(&root(v)))
+    }
+
     fn binding(&mut self, f: &Frame) {
         self.default_lits();
         let value = f.kids.last().map(|(_, t)| t.clone()).unwrap_or(Ty::Unknown);
@@ -2800,7 +2875,11 @@ impl Walk<'_, '_> {
         if f.ann.is_none() {
             let mut free = Vec::new();
             self.tab.free_vars(&ty, &mut free);
-            if !free.is_empty() {
+            if !free.is_empty() && self.quiet(&free) {
+                for v in free {
+                    self.tab.bind(v, Ty::Unknown);
+                }
+            } else if !free.is_empty() {
                 let span = target.map(|t| self.ast.span(t)).unwrap_or_default();
                 let span = match f.kind {
                     Some(SyntaxKind::VarStmt) => self

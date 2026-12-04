@@ -1,0 +1,5 @@
+module std.string
+
+pub fn concat(parts: List<String>) -> String
+pub fn join(parts: List<String>; separator: String) -> String
+pub fn debug<T: Data>(value: T) -> String

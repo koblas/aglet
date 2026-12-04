@@ -1,0 +1,6 @@
+module app
+
+fn main() {
+  var xs: List<Int> = [1]
+  xs.pop()
+}

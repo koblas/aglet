@@ -1,0 +1,6 @@
+module app
+
+fn main() {
+  let s = Seq.empty()
+  let _ = s.count()
+}

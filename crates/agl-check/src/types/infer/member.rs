@@ -7,6 +7,7 @@ use super::{Callee, Walk, arg_label, arg_mode};
 use crate::imports::Target;
 use crate::items::{Item, ItemKind};
 use crate::types::env::{Found, IfaceMember, PRELUDE_IFACE_METHODS, Param, Sig};
+use crate::types::std_sigs::Owner;
 use crate::types::ty::{Bound, Def, Mode, Origin, ParamId, Tri, Ty, args_match, subst};
 use agl_syntax::diag::{Applicability, Edit, Related};
 use agl_syntax::{Diagnostic, Span, SyntaxKind, TokenKind};
@@ -43,6 +44,9 @@ enum PathKind {
     },
     /// `T.m(…)` for a method `item` of type `t`: always a second spelling.
     Type { t: Ty, item: Item },
+    /// `T.m(…)` for a std method `sig` of prelude type `t` (design 027):
+    /// a second spelling too.
+    Std { t: Ty, sig: Sig },
 }
 
 /// Method names of other languages, their codes and advice (spec
@@ -185,6 +189,7 @@ impl Walk<'_, '_> {
                 let name = format!("{}.{member}", self.head_name(bt));
                 self.sig_value(n, name, &sig, Some(bt))
             }
+            Found::Std(sig) => self.std_call(n, bt, member, &sig, span),
             Found::Nothing => {
                 let at = self.ast.span(n);
                 self.implicit_reach(at, bt);
@@ -192,6 +197,35 @@ impl Walk<'_, '_> {
                 Ty::Unknown
             }
         }
+    }
+
+    /// `x.member(…)` for a std member `sig` of `bt`'s type (design 027): a
+    /// method as `receiver_call` types one, or E0199 for an associated
+    /// function reached through a value (decision SL-7).
+    fn std_call(&mut self, n: u32, bt: &Ty, member: &str, sig: &Sig, span: Span) -> Ty {
+        let at = self.ast.span(n);
+        self.implicit_reach(at, bt);
+        if sig.receiver.is_none() {
+            let tn = self.head_name(&self.env.root(bt));
+            self.member_error(
+                bt,
+                member,
+                "E0199",
+                span,
+                format!(
+                    "`{member}` is an associated function of type `{tn}`, not a method: write `{tn}.{member}`"
+                ),
+            );
+            return Ty::Unknown;
+        }
+        if let Some(receiver) = self.ast.nodes(n).next() {
+            self.lin.known_receivers.insert(receiver);
+        }
+        if matches!(sig.receiver, Some((Mode::Mut, _))) {
+            self.mut_receiver(n, member);
+        }
+        self.take_receiver(n, sig);
+        self.sig_value(n, member.to_string(), sig, Some(bt))
     }
 
     /// The signature of `member` of bound `b`'s interface with `Self` read
@@ -1255,8 +1289,66 @@ impl Walk<'_, '_> {
                 self.path_error(t, &pc.member, pc.span, msg, fix.map(|e| (label, e)));
                 Ty::Unknown
             }
+            PathKind::Std { ref t, ref sig } => {
+                let fix = self.positional_first(&pc.args).and_then(|(a, at)| {
+                    let at = self.literal_type(self.env.root(&self.tab.resolve(&at)));
+                    let same = Owner::of(&at).is_some() && Owner::of(&at) == Owner::of(t);
+                    (same && self.sig_fits(sig, &at, &pc.args))
+                        .then(|| self.receiver_fix(call, pc.callee, a, &pc.member, &pc.args))
+                        .flatten()
+                });
+                let tn = self.head_name(t);
+                let msg = format!(
+                    "`{}` is a method of `{tn}`: call it on its receiver, `x.{}(…)`",
+                    pc.member, pc.member
+                );
+                let label = format!("call `{}` on its receiver", pc.member);
+                self.path_error(t, &pc.member, pc.span, msg, fix.map(|e| (label, e)));
+                Ty::Unknown
+            }
             PathKind::Iface { .. } => self.resolve_iface(call, pc),
         }
+    }
+
+    /// `T.member` for a prelude type `T` whose members section 13 lists
+    /// (design 027): an associated function is typed from its signature; a
+    /// method is a second spelling (E0199, with a fix once the call's
+    /// arguments are typed); a name the listing lacks stays `Unknown`.
+    pub(super) fn std_type_member(&mut self, n: u32, owner: Owner, member: &str, span: Span) -> Ty {
+        let t = owner.ty();
+        let Some(sig) = self.env.std.member(&t, member).map(|s| Sig::clone(s)) else {
+            self.std_unknown.insert(n);
+            return Ty::Unknown;
+        };
+        let tn = self.head_name(&t);
+        if sig.receiver.is_none() {
+            return self.sig_value(n, format!("{tn}.{member}"), &sig, None);
+        }
+        if self.is_callee(n)
+            && let Some(call) = self.frames.last().map(|f| f.node)
+        {
+            self.path_calls.insert(
+                call,
+                PathCall {
+                    member: member.to_string(),
+                    span,
+                    callee: n,
+                    args: Vec::new(),
+                    shape_ok: true,
+                    deferred: false,
+                    kind: PathKind::Std { t, sig },
+                },
+            );
+            return Ty::Unknown;
+        }
+        self.member_error(
+            &t,
+            member,
+            "E0199",
+            span,
+            format!("`{member}` is a method of `{tn}`: call it on a value, `x.{member}(…)`"),
+        );
+        Ty::Unknown
     }
 
     /// Whether `x.m(rest…)`, for method `it` and a receiver of type `r`,
@@ -1264,6 +1356,11 @@ impl Walk<'_, '_> {
     /// label and type, and a `mut self` receiver can change. Binds nothing.
     fn args_fit(&mut self, it: &Item, r: &Ty, args: &[(u32, Ty)]) -> bool {
         let sig = self.env.item_sig(it);
+        self.sig_fits(&sig, r, args)
+    }
+
+    /// [`Self::args_fit`] for a signature.
+    fn sig_fits(&mut self, sig: &Sig, r: &Ty, args: &[(u32, Ty)]) -> bool {
         let Some((mode, rt)) = sig.receiver.clone() else {
             return false;
         };

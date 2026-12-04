@@ -3,5 +3,5 @@ module app
 import std.string
 
 fn joined() -> String {
-  string.join(["a"], sep: ",")
+  string.join(["a"], separator: ",")
 }

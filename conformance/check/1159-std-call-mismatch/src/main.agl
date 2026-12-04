@@ -1,0 +1,46 @@
+module app
+
+import std.string
+
+fn count(name: String) -> Bool {
+  let b: Bool = name.trim().len()
+  return b
+}
+
+fn args(name: String, xs: List<Int>) -> Natural {
+  let a = name.trim(1)
+  let c = name.contains(1)
+  let d = name.slice(0, 2)
+  let e = string.join(["a"], ",")
+  let ys = xs.map(3)
+  return a.len() + d.len() + e.len() + ys.len() + if c { 1 } else { 0 }
+}
+
+fn checked(x: Int) -> Bool {
+  x.checked_add(1)
+}
+
+fn wrap<U>(x: Int, f: fn(Int) -> U) -> List<U> {
+  [f(x)]
+}
+
+fn decided() -> Natural {
+  let acc: List<Int> = []
+  let y: Option<Int> = acc.get("x")
+  let z = acc.map(3)
+  let w: List<String> = z
+  let ys = wrap(1, 3)
+  return acc.len() + ys.len() + y.or(0) + w.len()
+}
+
+fn found(s: String) -> Option<Int> {
+  s.find("x")
+}
+
+fn main() {
+  let _ = count("a")
+  let _ = args("a", [1])
+  let _ = found("a")
+  let _ = checked(1)
+  let _ = decided()
+}

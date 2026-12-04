@@ -1,0 +1,97 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`parse` is an associated function of type `Int`, not a method: write `Int.parse`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "(-3).abs",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 5
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 5
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 5
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 5
+              }
+            }
+          }
+        ],
+        "title": "call `abs` on its receiver"
+      }
+    ],
+    "message": "`abs` is a method of `Int`: call it on its receiver, `x.abs(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`trim` is a method of `String`: call it on a value, `x.trim(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 6
+      }
+    }
+  }
+]
