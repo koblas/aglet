@@ -177,10 +177,11 @@ fn sum<T: Add>(a: T; b: T) -> T {
   a + b
 }
 
-// Interpolation: a conditional impl that holds, a refinement, a tuple.
+// Interpolation: a conditional impl that holds, a refinement. A tuple
+// has no `Show` (DOC-SPEC 6): `check/1169-show-of-containers`.
 type Pct = Int in 0..=100
 
-fn texts(p: Pair<Int>, q: Pct, t: (Int, Int)) -> String { f"{p}{q}{t}" }
+fn texts(p: Pair<Int>, q: Pct) -> String { f"{p}{q}" }
 
 // An associated function through the parameter, annotated.
 fn fresh_one<T: Bump>() -> T {

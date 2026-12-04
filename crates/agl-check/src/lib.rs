@@ -23,6 +23,13 @@ use agl_syntax::{Diagnostic, Parsed, SourceFile, diag, fmt, load_source, parse_f
 
 pub use modules::is_source_path;
 
+/// Every std member and module function the checker types, as
+/// `(owner, name)`: `("Int", "abs")`, `("math", "gcd")`. The interpreter's
+/// natives are keyed the same way.
+pub fn std_members() -> Vec<(String, String)> {
+    types::StdSigs::load().listing()
+}
+
 /// One package: `agl.toml` and every source file, each with its
 /// package-relative path written with `/`, such as `src/quotes/quote.agl`.
 /// The source files are those [`is_source_path`] accepts: `src/**/*.agl`

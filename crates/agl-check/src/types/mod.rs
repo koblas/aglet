@@ -22,7 +22,8 @@ mod ty;
 
 pub(crate) use env::{Env, TEST};
 pub(crate) use impls::{law_data, mismatched};
-pub(crate) use infer::{Facts, Reach};
+pub(crate) use infer::{Facts, Reach, RefineOf, ShowFact};
+pub(crate) use std_sigs::StdSigs;
 pub(crate) use ty::{Def, Ty};
 pub(crate) use ty::{Prim, Tri};
 

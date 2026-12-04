@@ -1,0 +1,5 @@
+ok    app.constants
+ok    app.exact_points
+ok    app.gcd_and_lcm
+
+3 tests: 3 passed, 0 failed

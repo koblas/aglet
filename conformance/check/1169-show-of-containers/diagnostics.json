@@ -1,0 +1,142 @@
+[
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`List<Int>` does not implement `Show`, so `{…}` cannot embed it: write `{string.debug(xs)}`, with `import std.string`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 46,
+        "line": 3
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 44,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Map<String, Int>` does not implement `Show`, so `{…}` cannot embed it: write `{string.debug(m)}`, with `import std.string`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 50,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 49,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Set<Int>` does not implement `Show`, so `{…}` cannot embed it: write `{string.debug(s)}`, with `import std.string`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 42,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 41,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`(Int, String)` does not implement `Show`, so `{…}` cannot embed it: write `{string.debug(p)}`, with `import std.string`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 48,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 47,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`List<Int>` does not implement `Show`, which `label`'s parameter `T` needs: pass a type that implements `Show`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Few` does not implement `Show`, so `{…}` cannot embed it: write `{string.debug(xs)}`, with `import std.string`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 37,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`List<T>` does not implement `Show`, so `{…}` cannot embed it: write `{string.debug(xs)}`, with `import std.string`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 56,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 54,
+        "line": 21
+      }
+    }
+  }
+]

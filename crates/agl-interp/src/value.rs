@@ -1,24 +1,117 @@
-//! Run-time values (design note 028): acyclic trees (INV-6) whose shared
-//! parts are reference counted. A write goes through `Rc::make_mut`, so a
-//! copy never sees a change made through another.
+//! Run-time values (design notes 028 and 031): acyclic trees (INV-6) whose
+//! shared parts are reference counted. A write goes through `Rc::make_mut`,
+//! so a copy never sees a change made through another, and a value with
+//! one owner is updated in place (DOC-SPEC 15).
 
-use agl_ir::{FloatTy, IntTy, Program, Shape, TypeId};
+use agl_ir::{FloatTy, FuncId, IntTy, Program, Shape, TypeId};
 use std::cmp::Ordering;
 use std::fmt::Write;
 use std::rc::Rc;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub(crate) enum Value {
+    #[default]
     Unit,
     Bool(bool),
     Int(i128, IntTy),
     Float(f64, FloatTy),
-    Str(Rc<str>),
+    /// Text: a view of a buffer that holds valid UTF-8.
+    Str(Text),
+    Bytes(Text),
     Tuple(Rc<Vec<Value>>),
     List(Rc<Vec<Value>>),
+    /// Entries sorted by key, no key twice.
+    Map(Rc<Vec<(Value, Value)>>),
+    /// Items sorted, none twice.
+    Set(Rc<Vec<Value>>),
     Data(Rc<Data>),
+    Func(Callable),
     /// The test handle `t`.
     Test,
+}
+
+/// What a function value calls. Closures join it with #95.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Callable {
+    Named(FuncId),
+}
+
+/// The storage of a `String` or `Bytes` value: a counted buffer and the
+/// range of it the value is (DOC-SPEC 15, "Copies"). A slice is a view of
+/// the same buffer; [`Text::compact`] copies.
+#[derive(Clone, Debug)]
+pub(crate) struct Text {
+    buf: Rc<[u8]>,
+    start: usize,
+    end: usize,
+    /// Whether the whole buffer is ASCII, so a scalar index is a byte
+    /// index: found once, when the buffer is made, and kept by its views.
+    ascii: bool,
+}
+
+impl Text {
+    pub(crate) fn new(bytes: Vec<u8>) -> Text {
+        Text::of(Rc::from(bytes))
+    }
+
+    pub(crate) fn from_str(s: &str) -> Text {
+        Text::of(Rc::from(s.as_bytes()))
+    }
+
+    fn of(buf: Rc<[u8]>) -> Text {
+        Text {
+            ascii: buf.is_ascii(),
+            start: 0,
+            end: buf.len(),
+            buf,
+        }
+    }
+
+    /// Whether every byte is ASCII: then `String` indexes are byte
+    /// indexes, and a scalar count is the length.
+    pub(crate) fn is_ascii(&self) -> bool {
+        self.ascii
+    }
+
+    pub(crate) fn bytes(&self) -> &[u8] {
+        self.buf.get(self.start..self.end).unwrap_or_default()
+    }
+
+    /// The text of a `String`. Every `Str` is built from valid UTF-8 cut at
+    /// scalar boundaries, so the check never fails on a value the
+    /// interpreter made.
+    pub(crate) fn str(&self) -> &str {
+        std::str::from_utf8(self.bytes()).unwrap_or_default()
+    }
+
+    /// The view of bytes `from..to` of this value, clamped to it.
+    pub(crate) fn view(&self, from: usize, to: usize) -> Text {
+        let len = self.end - self.start;
+        let from = from.min(len);
+        let to = to.clamp(from, len);
+        Text {
+            buf: Rc::clone(&self.buf),
+            start: self.start + from,
+            end: self.start + to,
+            ascii: self.ascii,
+        }
+    }
+
+    /// A copy whose buffer is exactly its own size.
+    pub(crate) fn compact(&self) -> Text {
+        Text::new(self.bytes().to_vec())
+    }
+
+    /// Whether the view covers less than its whole buffer.
+    #[cfg(test)]
+    pub(crate) fn is_view(&self) -> bool {
+        self.end - self.start < self.buf.len()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn shares(&self, other: &Text) -> bool {
+        Rc::ptr_eq(&self.buf, &other.buf)
+    }
 }
 
 /// A record, newtype or variant value.
@@ -45,9 +138,17 @@ impl Drop for Value {
 /// reference to them; a shared child is left for its last owner.
 fn take_children(v: &mut Value, work: &mut Vec<Value>) {
     match v {
-        Value::Tuple(items) | Value::List(items) => {
+        Value::Tuple(items) | Value::List(items) | Value::Set(items) => {
             if let Some(items) = Rc::get_mut(items) {
                 work.append(items);
+            }
+        }
+        Value::Map(entries) => {
+            if let Some(entries) = Rc::get_mut(entries) {
+                for (k, v) in entries.drain(..) {
+                    work.push(k);
+                    work.push(v);
+                }
             }
         }
         Value::Data(d) => {
@@ -66,6 +167,19 @@ impl Value {
             variant,
             fields,
         }))
+    }
+
+    pub(crate) fn string(s: &str) -> Value {
+        Value::Str(Text::from_str(s))
+    }
+
+    pub(crate) fn list(items: Vec<Value>) -> Value {
+        Value::List(Rc::new(items))
+    }
+
+    /// A `Natural` or other `Int` result.
+    pub(crate) fn int(n: usize) -> Value {
+        Value::Int(i128::try_from(n).unwrap_or(i128::MAX), IntTy::Int)
     }
 }
 
@@ -117,12 +231,29 @@ pub(crate) fn equal(a: &Value, b: &Value) -> bool {
             (Value::Bool(x), Value::Bool(y)) => x == y,
             (Value::Int(x, _), Value::Int(y, _)) => x == y,
             (Value::Float(x, _), Value::Float(y, _)) => float_cmp(*x, *y) == Ordering::Equal,
-            (Value::Str(x), Value::Str(y)) => x == y,
-            (Value::Tuple(x), Value::Tuple(y)) | (Value::List(x), Value::List(y)) => {
+            (Value::Str(x), Value::Str(y)) | (Value::Bytes(x), Value::Bytes(y)) => {
+                x.bytes() == y.bytes()
+            }
+            (Value::Tuple(x), Value::Tuple(y))
+            | (Value::List(x), Value::List(y))
+            | (Value::Set(x), Value::Set(y)) => {
                 if Rc::ptr_eq(x, y) {
                     true
                 } else if x.len() == y.len() {
                     work.extend(x.iter().zip(y.iter()));
+                    true
+                } else {
+                    false
+                }
+            }
+            (Value::Map(x), Value::Map(y)) => {
+                if Rc::ptr_eq(x, y) {
+                    true
+                } else if x.len() == y.len() {
+                    for ((k1, v1), (k2, v2)) in x.iter().zip(y.iter()) {
+                        work.push((k1, k2));
+                        work.push((v1, v2));
+                    }
                     true
                 } else {
                     false
@@ -139,6 +270,7 @@ pub(crate) fn equal(a: &Value, b: &Value) -> bool {
                     false
                 }
             }
+            (Value::Func(x), Value::Func(y)) => x == y,
             _ => false,
         };
         if !same {
@@ -159,17 +291,43 @@ pub(crate) fn float_cmp(x: f64, y: f64) -> Ordering {
     }
 }
 
-/// A value in `string.debug`'s literal syntax (DOC-SPEC 13, "Text
-/// formats"): strings quoted, `Name(field: value)`, `(a, b)`, `[a, b]`.
-///
-/// The text stops near [`DEBUG_CAP`] bytes and ends with `…` when cut. Each
-/// level of nesting writes at least one byte, so the cap also bounds the
-/// recursion.
+/// The built-in `Ord` (DOC-SPEC 6): every integer type, both float types
+/// by the total order, `String` by scalar values and `Bytes` by bytes.
+/// `None` for any other value: its `Ord` is a package `impl` (#95).
+pub(crate) fn compare(a: &Value, b: &Value) -> Option<Ordering> {
+    Some(match (a, b) {
+        (Value::Int(x, _), Value::Int(y, _)) => x.cmp(y),
+        (Value::Float(x, _), Value::Float(y, _)) => float_cmp(*x, *y),
+        // UTF-8 byte order is scalar-value order.
+        (Value::Str(x), Value::Str(y)) | (Value::Bytes(x), Value::Bytes(y)) => {
+            x.bytes().cmp(y.bytes())
+        }
+        _ => return None,
+    })
+}
+
+/// The built-in `Show` text (DOC-SPEC 6 and 13) of an `Int`, a `Float`, a
+/// `Bool`, a `String` (as it is) or `()`; `None` for any other value.
+pub(crate) fn show(v: &Value) -> Option<String> {
+    Some(match v {
+        Value::Unit => "()".to_string(),
+        Value::Bool(b) => b.to_string(),
+        Value::Int(n, _) => n.to_string(),
+        Value::Float(f, ty) => float_text(*f, *ty),
+        Value::Str(s) => s.str().to_string(),
+        _ => return None,
+    })
+}
+
+/// How much of a value a failure report shows.
+const DEBUG_CAP: usize = 1000;
+
+/// A value in `string.debug`'s literal syntax for a failure report: cut
+/// near [`DEBUG_CAP`] bytes, ending with `…` when cut.
 pub(crate) fn debug(prog: &Program, v: &Value) -> String {
     let mut out = String::new();
-    write_debug(prog, v, &mut out);
-    if out.len() > DEBUG_CAP {
-        let mut end = DEBUG_CAP;
+    if !write_debug(prog, v, Some(DEBUG_CAP), &mut out) {
+        let mut end = DEBUG_CAP.min(out.len());
         while !out.is_char_boundary(end) {
             end -= 1;
         }
@@ -179,70 +337,121 @@ pub(crate) fn debug(prog: &Program, v: &Value) -> String {
     out
 }
 
-/// How much of a value a failure report shows.
-const DEBUG_CAP: usize = 1000;
+/// `string.debug` (DOC-SPEC 13, "Text formats"): the whole value in
+/// literal syntax.
+pub(crate) fn debug_full(prog: &Program, v: &Value) -> String {
+    let mut out = String::new();
+    write_debug(prog, v, None, &mut out);
+    out
+}
 
-fn write_debug(prog: &Program, v: &Value, out: &mut String) {
-    if out.len() > DEBUG_CAP {
-        return;
-    }
-    match v {
-        Value::Unit => out.push_str("()"),
-        Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
-        Value::Int(n, _) => {
-            let _ = write!(out, "{n}");
+enum Piece<'a> {
+    Value(&'a Value),
+    Text(&'a str),
+}
+
+/// Writes `v` in literal syntax: strings quoted, `Name(field: value)`,
+/// `Name(value)` for one field, `(a, b)`, `[a, b]`, `Map.from([(k, v)])`,
+/// `Set.from([a])`, `bytes.from_hex("0aff")` (decision SR-12). It walks
+/// with a worklist, so depth costs no host stack. With a `cap` it stops
+/// once the text passes it: `false` then.
+fn write_debug(prog: &Program, v: &Value, cap: Option<usize>, out: &mut String) -> bool {
+    let mut work = vec![Piece::Value(v)];
+    while let Some(p) = work.pop() {
+        if cap.is_some_and(|c| out.len() > c) {
+            return false;
         }
-        Value::Float(f, ty) => out.push_str(&float_text(*f, *ty)),
-        Value::Str(s) => quote(s, out),
-        Value::Tuple(items) => {
-            out.push('(');
-            list(prog, items, out);
-            out.push(')');
-        }
-        Value::List(items) => {
-            out.push('[');
-            list(prog, items, out);
-            out.push(']');
-        }
-        Value::Data(d) => {
-            out.push_str(data_name(prog, d));
-            if d.fields.is_empty() {
-                return;
+        let v = match p {
+            Piece::Text(s) => {
+                out.push_str(s);
+                continue;
             }
-            out.push('(');
-            let names = field_names(prog, d);
-            if d.fields.len() == 1 {
-                write_debug_all(prog, &d.fields, out);
-            } else {
-                for (i, f) in d.fields.iter().enumerate() {
+            Piece::Value(v) => v,
+        };
+        match v {
+            Value::Unit => out.push_str("()"),
+            Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+            Value::Int(n, _) => {
+                let _ = write!(out, "{n}");
+            }
+            Value::Float(f, ty) => out.push_str(&float_debug(*f, *ty)),
+            Value::Str(s) => quote(s.str(), out),
+            Value::Bytes(b) => {
+                out.push_str("bytes.from_hex(\"");
+                for byte in b.bytes() {
+                    let _ = write!(out, "{byte:02x}");
+                }
+                out.push_str("\")");
+            }
+            Value::Tuple(items) => {
+                out.push('(');
+                work.push(Piece::Text(")"));
+                push_items(&mut work, items.iter().map(Piece::Value));
+            }
+            Value::List(items) => {
+                out.push('[');
+                work.push(Piece::Text("]"));
+                push_items(&mut work, items.iter().map(Piece::Value));
+            }
+            Value::Set(items) => {
+                out.push_str("Set.from([");
+                work.push(Piece::Text("])"));
+                push_items(&mut work, items.iter().map(Piece::Value));
+            }
+            Value::Map(entries) => {
+                out.push_str("Map.from([");
+                work.push(Piece::Text("])"));
+                for (i, (k, v)) in entries.iter().enumerate().rev() {
+                    work.push(Piece::Text(")"));
+                    work.push(Piece::Value(v));
+                    work.push(Piece::Text(", "));
+                    work.push(Piece::Value(k));
+                    work.push(Piece::Text("("));
                     if i > 0 {
-                        out.push_str(", ");
+                        work.push(Piece::Text(", "));
                     }
-                    if let Some(n) = names.get(i) {
-                        out.push_str(n);
-                        out.push_str(": ");
-                    }
-                    write_debug(prog, f, out);
                 }
             }
-            out.push(')');
+            Value::Data(d) => {
+                out.push_str(data_name(prog, d));
+                if d.fields.is_empty() {
+                    continue;
+                }
+                out.push('(');
+                work.push(Piece::Text(")"));
+                let names = field_names(prog, d);
+                let one = d.fields.len() == 1;
+                for (i, f) in d.fields.iter().enumerate().rev() {
+                    work.push(Piece::Value(f));
+                    if let Some(n) = names.get(i).filter(|_| !one) {
+                        work.push(Piece::Text(": "));
+                        work.push(Piece::Text(n));
+                    }
+                    if i > 0 {
+                        work.push(Piece::Text(", "));
+                    }
+                }
+            }
+            Value::Func(Callable::Named(f)) => {
+                let name = prog.funcs.get(*f as usize).map_or("?", |f| f.name.as_str());
+                let _ = write!(out, "<fn {name}>");
+            }
+            Value::Test => out.push_str("Test"),
         }
-        Value::Test => out.push_str("Test"),
     }
+    // The last piece may cross the cap too.
+    !cap.is_some_and(|c| out.len() > c)
 }
 
-fn write_debug_all(prog: &Program, items: &[Value], out: &mut String) {
-    for v in items {
-        write_debug(prog, v, out);
-    }
-}
-
-fn list(prog: &Program, items: &[Value], out: &mut String) {
-    for (i, v) in items.iter().enumerate() {
-        if i > 0 {
-            out.push_str(", ");
+/// Pushes `items` so they pop in order, separated by `, `.
+fn push_items<'a>(work: &mut Vec<Piece<'a>>, items: impl DoubleEndedIterator<Item = Piece<'a>>) {
+    let mut first = true;
+    for p in items.rev() {
+        if !first {
+            work.push(Piece::Text(", "));
         }
-        write_debug(prog, v, out);
+        first = false;
+        work.push(p);
     }
 }
 
@@ -269,6 +478,17 @@ fn quote(s: &str, out: &mut String) {
 
 /// The shortest text that reads back as the same value, with `.0` on an
 /// integral value (DOC-SPEC 13).
+/// `string.debug` of a float: Show's text, or for the values with no
+/// literal the expression that builds them (DOC-SPEC 13, "Text formats").
+fn float_debug(f: f64, ty: FloatTy) -> String {
+    match f {
+        _ if f.is_nan() => "math.nan".into(),
+        f64::INFINITY => "math.inf".into(),
+        f64::NEG_INFINITY => "-math.inf".into(),
+        _ => float_text(f, ty),
+    }
+}
+
 pub(crate) fn float_text(f: f64, ty: FloatTy) -> String {
     // Rounded to binary32 when it was made, so the cast is exact.
     #[allow(clippy::cast_possible_truncation)]
@@ -314,6 +534,13 @@ mod tests {
         assert_eq!(float_text(123456.0, FloatTy::Float), "123456.0");
         assert_eq!(float_text(f64::NAN, FloatTy::Float), "NaN");
         assert_eq!(float_text(0.1_f32.into(), FloatTy::Float32), "0.1");
+        assert_eq!(float_debug(f64::NAN, FloatTy::Float), "math.nan");
+        assert_eq!(float_debug(f64::INFINITY, FloatTy::Float), "math.inf");
+        assert_eq!(
+            float_debug(f64::NEG_INFINITY, FloatTy::Float32),
+            "-math.inf"
+        );
+        assert_eq!(float_debug(2.5, FloatTy::Float), "2.5");
         assert!(equal(
             &Value::Float(f64::NAN, FloatTy::Float),
             &Value::Float(f64::NAN, FloatTy::Float)
@@ -324,21 +551,53 @@ mod tests {
         ));
     }
 
+    fn deep() -> Value {
+        let mut v = Value::Unit;
+        for _ in 0..1_000_000 {
+            v = Value::Tuple(Rc::new(vec![v]));
+        }
+        v
+    }
+
     #[test]
     fn deep_values_drop_compare_and_print() {
-        let deep = || {
-            let mut v = Value::Unit;
-            for _ in 0..1_000_000 {
-                v = Value::Tuple(Rc::new(vec![v]));
-            }
-            v
-        };
         let (a, b) = (deep(), deep());
         assert!(equal(&a, &b));
         let prog = Program::default();
         let text = debug(&prog, &a);
         assert!(text.ends_with('…'));
         assert!(text.len() <= DEBUG_CAP + '…'.len_utf8());
+        // The uncapped text walks the whole depth without recursion.
+        assert_eq!(debug_full(&prog, &a).len(), 2_000_002);
+    }
+
+    #[test]
+    fn one_long_string_is_cut() {
+        let prog = Program::default();
+        let text = debug(&prog, &Value::string(&"x".repeat(1100)));
+        assert!(text.ends_with('…'));
+        assert!(text.len() <= DEBUG_CAP + '…'.len_utf8());
+        assert_eq!(
+            debug_full(&prog, &Value::string(&"x".repeat(1100))).len(),
+            1102
+        );
+    }
+
+    #[test]
+    fn ascii_views_index_by_byte() {
+        let t = Text::from_str("hello");
+        assert!(t.is_ascii() && t.view(1, 3).is_ascii());
+        assert!(!Text::from_str("héllo").is_ascii());
+    }
+
+    #[test]
+    fn deep_maps_and_sets_drop() {
+        let mut v = Value::Unit;
+        for _ in 0..1_000_000 {
+            v = Value::Map(Rc::new(vec![(Value::Int(1, IntTy::Int), v)]));
+            v = Value::Set(Rc::new(vec![v]));
+        }
+        drop(v);
     }
 
     #[test]
@@ -346,5 +605,16 @@ mod tests {
         let mut out = String::new();
         quote("a\"b\\{\n\u{1}", &mut out);
         assert_eq!(out, r#""a\"b\\\{\n\u{1}""#);
+    }
+
+    #[test]
+    fn views_share_and_compact_copies() {
+        let t = Text::from_str("hello");
+        let v = t.view(1, 3);
+        assert_eq!(v.str(), "el");
+        assert!(v.shares(&t) && v.is_view());
+        let c = v.compact();
+        assert!(!c.shares(&t) && !c.is_view());
+        assert_eq!(t.view(9, 2).str(), "");
     }
 }

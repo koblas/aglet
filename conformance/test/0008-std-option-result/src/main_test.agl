@@ -1,0 +1,78 @@
+module app
+
+fn double(n: Int) -> Int {
+  n * 2
+}
+
+fn half(n: Int) -> Option<Int> {
+  if n % 2 == 0 {
+    Some(n / 2)
+  } else {
+    None
+  }
+}
+
+fn checked_half(n: Int) -> Result<Int, String> {
+  if n % 2 == 0 {
+    Ok(n / 2)
+  } else {
+    Err("odd")
+  }
+}
+
+fn shout(e: String) -> String {
+  e.upper()
+}
+
+fn first_even_half(xs: List<Int>) -> Option<Int> {
+  let x = xs.first()?
+  return half(x)
+}
+
+fn parse_sum(a: String; b: String) -> Result<Int, String> {
+  let x = Int.parse(a).ok_or("bad a")?
+  let y = Int.parse(b).ok_or("bad b")?
+  return Ok(x + y)
+}
+
+fn options(t: Test) {
+  let some: Option<Int> = Some(4)
+  let none: Option<Int> = None
+  t.equal(some.is_some(), want: true)
+  t.equal(none.is_some(), want: false)
+  t.equal(none.or(7), want: 7)
+  t.equal(some.map(double), want: Some(8))
+  t.equal(none.map(double), want: None)
+  t.equal(some.and_then(half), want: Some(2))
+  t.equal(Some(3).and_then(half), want: None)
+  t.equal(none.ok_or("missing"), want: Err("missing"))
+  t.equal(some.ok_or("missing"), want: Ok(4))
+}
+
+fn results(t: Test) {
+  let ok: Result<Int, String> = Ok(4)
+  let err: Result<Int, String> = Err("no")
+  t.equal(ok.is_ok(), want: true)
+  t.equal(err.or(0), want: 0)
+  t.equal(ok.ok(), want: Some(4))
+  t.equal(err.ok(), want: None)
+  t.equal(ok.map(double), want: Ok(8))
+  t.equal(err.map(double), want: Err("no"))
+  t.equal(err.map_err(shout), want: Err("NO"))
+  t.equal(ok.map_err(shout), want: Ok(4))
+  t.equal(ok.and_then(checked_half), want: Ok(2))
+  t.equal(Ok(3).and_then(checked_half), want: Err("odd"))
+}
+
+fn question_mark(t: Test) {
+  t.equal(first_even_half([4, 1]), want: Some(2))
+  t.equal(first_even_half([]), want: None)
+  t.equal(parse_sum("1", b: "2"), want: Ok(3))
+  t.equal(parse_sum("1", b: "x"), want: Err("bad b"))
+}
+
+fn a_result_test(t: Test) -> Result<(), String> {
+  let n = parse_sum("2", b: "2")?
+  t.equal(n, want: 4)
+  return Ok(())
+}

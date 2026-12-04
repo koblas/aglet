@@ -1,0 +1,6 @@
+module app
+
+// A collection has no `Show`, and no `impl Show` can be written for it.
+pub fn main(io: Io, args: List<String>) -> Result<(), List<String>> {
+  Ok(())
+}

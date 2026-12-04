@@ -1,0 +1,150 @@
+module app
+
+fn int_members(t: Test) {
+  t.equal((-3).abs(), want: 3)
+  t.equal(3.min(5), want: 3)
+  t.equal(3.max(5), want: 5)
+  t.equal(12.clamp(low: 0, high: 10), want: 10)
+  t.equal(5.clamp(low: 9, high: 2), want: 9)
+  t.equal(2.pow(10), want: 1024)
+  t.equal(7.checked_div(2), want: Some(3))
+  t.equal(7.checked_div(0), want: None)
+  let min = -9223372036854775807 - 1
+  t.equal(min.checked_div(-1), want: None)
+  t.equal(min.checked_rem(-1), want: Some(0))
+  t.equal((-7).checked_rem(2), want: Some(-1))
+  t.equal(3.to_float(), want: 3.0)
+}
+
+fn int_parse(t: Test) {
+  t.equal(Int.parse("-42"), want: Some(-42))
+  t.equal(Int.parse("0"), want: Some(0))
+  t.equal(Int.parse("+1"), want: None)
+  t.equal(Int.parse("1_000"), want: None)
+  t.equal(Int.parse(" 1"), want: None)
+  t.equal(Int.parse(""), want: None)
+  t.equal(Int.parse("9223372036854775808"), want: None)
+}
+
+fn sized_members(t: Test) {
+  let a: Int8 = 100
+  t.equal(a.checked_add(100), want: None)
+  t.equal(a.checked_add(27), want: Some(127))
+  t.equal(a.wrapping_add(100), want: -56)
+  let b: UInt8 = 3
+  t.equal(b.wrapping_sub(4), want: 255)
+  t.equal(b.bit_not(), want: 252)
+  t.equal(b.bit_and(6), want: 2)
+  t.equal(b.bit_or(4), want: 7)
+  t.equal(b.bit_xor(1), want: 2)
+  t.equal(b.shift_left(7), want: 128)
+  t.equal(b.shift_left(8), want: 0)
+  let c: Int8 = -128
+  t.equal(c.shift_right(3), want: -16)
+  t.equal(c.shift_right(8), want: -1)
+  t.equal(c.to_int(), want: -128)
+  t.equal(Int8.of(200), want: None)
+  t.equal(Int8.of(-5), want: Some(-5))
+  t.equal(UInt8.truncate(257), want: 1)
+  t.equal(Int8.truncate(255), want: -1)
+  let big: UInt64 = 18446744073709551615
+  t.equal(big.to_int(), want: None)
+  let one: UInt64 = 1
+  t.equal(one.to_int(), want: Some(1))
+  t.equal(b.to_float(), want: 3.0)
+  let d: Int16 = 300
+  t.equal(d.wrapping_mul(200), want: -5536)
+  t.equal(d.checked_mul(200), want: None)
+  t.equal(Int16.truncate(65535), want: -1)
+  let e: Int32 = -2147483647
+  t.equal(e.checked_sub(1), want: Some(-2147483648))
+  t.equal(e.checked_sub(2), want: None)
+  t.equal(Int32.of(2147483648), want: None)
+  let f: UInt16 = 65535
+  t.equal(f.wrapping_add(1), want: 0)
+  t.equal(f.shift_right(4), want: 4095)
+  t.equal(f.shift_right(16), want: 0)
+  let g: UInt32 = 4294967295
+  t.equal(g.checked_add(1), want: None)
+  t.equal(g.bit_not(), want: 0)
+  t.equal(UInt32.truncate(-1), want: 4294967295)
+}
+
+fn float_members(t: Test) {
+  let nan = 0.0 / 0.0
+  t.equal((-1.5).abs(), want: 1.5)
+  t.equal(nan.max(1.0).is_nan(), want: true)
+  t.equal(nan.min(1.0), want: 1.0)
+  t.equal(2.0.min(3.0), want: 2.0)
+  t.equal(9.0.sqrt(), want: 3.0)
+  t.equal(2.0.pow(3.0), want: 8.0)
+  t.equal(nan.is_nan(), want: true)
+  t.equal((1.0 / 0.0).is_finite(), want: false)
+  t.equal(2.5.round(), want: Some(3))
+  t.equal((-2.5).round(), want: Some(-3))
+  t.equal(2.7.floor(), want: Some(2))
+  t.equal((-2.7).trunc(), want: Some(-2))
+  t.equal(nan.round(), want: None)
+  t.equal(1.0e300.round(), want: None)
+  t.equal((1.0 / 0.0).round(), want: None)
+  t.equal((-1.0 / 0.0).floor(), want: None)
+  let negative_zero = -0.0
+  t.equal(f"{negative_zero.min(0.0)} {0.0.min(negative_zero)}", want: "-0.0 0.0")
+  t.equal(f"{negative_zero.max(0.0)}", want: "-0.0")
+}
+
+fn float_parse_reads_show_back(t: Test) {
+  t.equal(Float.parse("2.5"), want: Some(2.5))
+  t.equal(Float.parse("-1e3"), want: Some(-1000.0))
+  t.equal(Float.parse("1."), want: None)
+  t.equal(Float.parse("+1"), want: None)
+  t.equal(Float.parse("infinity"), want: None)
+  t.equal(Float.parse("inf"), want: Some(1.0 / 0.0))
+  t.equal(Float.parse("-inf"), want: Some(-1.0 / 0.0))
+  let nan = Float.parse("NaN").or(0.0)
+  t.equal(nan.is_nan(), want: true)
+  t.equal(Float.parse("1e400"), want: Some(1.0 / 0.0))
+  let third = 7.0 / 3.0
+  t.equal(Float.parse(f"{third}"), want: Some(third))
+}
+
+fn float32(t: Test) {
+  let x: Float32 = 0.1
+  t.equal(f"{x}", want: "0.1")
+  t.equal(f"{Float32.nearest(0.1)}", want: "0.1")
+  t.equal(x.to_float() == 0.1, want: false)
+}
+
+fn show_text(t: Test) {
+  let twelve = 12.0
+  let third = 7.0 / 3.0
+  t.equal(f"{twelve}", want: "12.0")
+  t.equal(f"{third}", want: "2.3333333333333335")
+  t.equal(f"{1.0 / 0.0} {-1.0 / 0.0}", want: "inf -inf")
+  t.equal(f"{-7} {true} {()}", want: "-7 true ()")
+  let s = "a\"b"
+  t.equal(f"[{s}]", want: "[a\"b]")
+  let n: Natural = 4
+  t.equal(f"{n}", want: "4")
+  t.equal(f"\{{n}\}", want: "{4}")
+}
+
+fn show_goes_through_the_impl(t: Test) {
+  let c = Cents(3)
+  t.equal(f"{c}", want: "3 cents")
+  t.equal(c.show(), want: "inherent")
+}
+
+fn refinements_check_with_of(t: Test) {
+  t.equal(Percent.of(150), want: None)
+  t.equal(Percent.of(100), want: Some(100))
+  t.equal(Percent.of(-1), want: None)
+  t.equal(Ratio.of(1.0), want: None)
+  t.equal(Ratio.of(0.5), want: Some(0.5))
+  t.equal(Ratio.of(0.0 / 0.0), want: None)
+  t.equal(Name.of("héé"), want: Some("héé"))
+  t.equal(Name.of(""), want: None)
+  t.equal(Natural.of(-1), want: None)
+  t.equal(Byte.of(255), want: Some(255))
+  t.equal(Positive.of(0), want: None)
+}

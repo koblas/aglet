@@ -36,6 +36,18 @@ pub struct Program {
     pub tests: Vec<TestFn>,
     /// The prelude types the interpreter builds itself.
     pub prelude: PreludeTypes,
+    /// The std members the program calls, each once; [`Expr::Std`]
+    /// indexes them.
+    pub std: Vec<StdRef>,
+}
+
+/// A std member, named as its signature line in the checker's std text
+/// names it: the owner of its `impl` header (`Int8`, `List`) or its module
+/// (`math`), and its name.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct StdRef {
+    pub owner: String,
+    pub name: String,
 }
 
 /// Where the prelude's sums are in [`Program::types`].
@@ -235,6 +247,31 @@ pub enum Expr {
         args: Vec<Arg>,
         loc: Loc,
     },
+    /// A call of a std member, receiver first, or a std constant (no
+    /// arguments); `op` indexes [`Program::std`].
+    Std {
+        op: u32,
+        args: Vec<Arg>,
+        loc: Loc,
+    },
+    /// A named function used as a value.
+    Func(FuncId),
+    /// A call through a function value.
+    CallValue {
+        callee: Box<Expr>,
+        args: Vec<Expr>,
+        loc: Loc,
+    },
+    /// An `f` literal: the text of each part, joined.
+    Format(Vec<Expr>),
+    /// The built-in `Show` text of an `Int`, `Float`, `Bool`, `String` or
+    /// `()`.
+    Show(Box<Expr>),
+    /// `R.of(value)`: `Some(value)` when `check` holds, else `None`.
+    RefineOf {
+        check: Refine,
+        value: Box<Expr>,
+    },
     /// A record, newtype or variant value; `args` in declaration order.
     Construct {
         ty: TypeId,
@@ -295,6 +332,29 @@ pub enum Expr {
     },
 }
 
+/// What a refinement's `.of` checks (DOC-SPEC 12). Every bound is
+/// inclusive; `None` is no bound.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Refine {
+    /// An integer range.
+    Int {
+        low: Option<i128>,
+        high: Option<i128>,
+    },
+    /// A float range; NaN is in none.
+    Float {
+        low: Option<f64>,
+        high: Option<f64>,
+        /// `..=` rather than `..`.
+        high_inclusive: bool,
+    },
+    /// A `len` range on a `String` (scalars), `Bytes` or `List`.
+    Len {
+        low: Option<i128>,
+        high: Option<i128>,
+    },
+}
+
 #[derive(Clone, Debug)]
 pub enum Stmt {
     /// `let p = e` and `var x = e`.
@@ -334,7 +394,8 @@ pub enum Stmt {
     },
     Assert {
         cond: Expr,
-        message: String,
+        /// A `String`, evaluated only when `cond` is false.
+        message: Expr,
         loc: Loc,
     },
     Expr(Expr),

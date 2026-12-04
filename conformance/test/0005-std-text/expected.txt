@@ -1,0 +1,14 @@
+ok    app.length_counts_scalars
+ok    app.searching
+ok    app.slice_clamps
+ok    app.split_keeps_empty_pieces
+ok    app.lines_and_trim
+ok    app.replace_every_occurrence
+ok    app.scalars_and_bytes
+ok    app.string_functions
+ok    app.debug_writes_literal_syntax
+ok    app.interpolation
+ok    app.ordering
+ok    app.assert_takes_an_f_literal
+
+12 tests: 12 passed, 0 failed

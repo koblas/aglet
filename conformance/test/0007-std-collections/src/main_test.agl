@@ -1,0 +1,156 @@
+module app
+
+import std.list
+
+fn double(n: Int) -> Int {
+  n * 2
+}
+
+fn is_even(n: Int) -> Bool {
+  n % 2 == 0
+}
+
+fn add_digit(text: String, n: Int) -> String { f"{text}{n}" }
+
+fn index_of(p: (Natural, Int)) -> Int {
+  match p {
+    (i, _) => i,
+  }
+}
+
+fn negate(n: Int) -> Int {
+  -n
+}
+
+fn apply(f: fn(Int) -> Int, n: Int) -> Int {
+  f(n)
+}
+
+fn list_reads(t: Test) {
+  let xs = [3, 1, 2]
+  t.equal(xs.len(), want: 3)
+  t.equal(xs.is_empty(), want: false)
+  t.equal(xs.get(1), want: Some(1))
+  t.equal(xs.get(3), want: None)
+  t.equal(xs.first(), want: Some(3))
+  t.equal(xs.last(), want: Some(2))
+  t.equal([].first(), want: None)
+  t.equal(xs.slice(from: 1, to: 9), want: [1, 2])
+  t.equal(xs.slice(from: 2, to: 1), want: [])
+  t.equal(xs.contains(2), want: true)
+  t.equal(xs.reverse(), want: [2, 1, 3])
+  t.equal(xs.enumerate().map(index_of), want: [0, 1, 2])
+  t.equal(xs.zip(["a", "b"]), want: [(3, "a"), (1, "b")])
+}
+
+fn list_changes(t: Test) {
+  var xs = [1]
+  xs.push(xs.len())
+  t.equal(xs, want: [1, 1])
+  var i = 0
+  while i < 1000 {
+    xs.push(i)
+    i = i + 1
+  }
+  t.equal(xs.len(), want: 1002)
+  t.equal(xs.pop(), want: Some(999))
+  var ys = [1, 2, 3]
+  let before = ys
+  t.equal(ys.replace(1, 9), want: Some(2))
+  t.equal(ys.replace(5, 9), want: None)
+  t.equal(ys.remove(0), want: Some(1))
+  t.equal(ys.remove(7), want: None)
+  ys.append([4, 5])
+  t.equal(ys, want: [9, 3, 4, 5])
+  t.equal(before, want: [1, 2, 3])
+}
+
+fn higher_order_with_named_functions(t: Test) {
+  let xs = [1, 2, 3, 4]
+  t.equal(xs.map(double), want: [2, 4, 6, 8])
+  t.equal(xs.par_map(double), want: [2, 4, 6, 8])
+  t.equal(xs.filter(is_even), want: [2, 4])
+  t.equal(xs.fold("", add_digit), want: "1234")
+  t.equal(xs.any(is_even), want: true)
+  t.equal(xs.all(is_even), want: false)
+  t.equal(xs.find(is_even), want: Some(2))
+  t.equal([1, 3].find(is_even), want: None)
+  t.equal(xs.sort_by(negate), want: [4, 3, 2, 1])
+  t.equal(apply(double, 5), want: 10)
+}
+
+fn sort_is_stable_and_total(t: Test) {
+  let zero = 0.0
+  let nan = zero / zero
+  let sorted = [0.0, -1.0, -0.0, nan, 2.0].sort()
+  t.equal(f"{sorted.get(1).or(9.0)} {sorted.get(2).or(9.0)}", want: "0.0 -0.0")
+  t.equal(sorted.last().or(0.0).is_nan(), want: true)
+  t.equal(["b", "a", "c"].sort(), want: ["a", "b", "c"])
+  t.equal([nan].contains(nan), want: true)
+}
+
+fn maps(t: Test) {
+  var m = Map.from([(2, "b"), (1, "a"), (2, "z")])
+  t.equal(m.len(), want: 2)
+  t.equal(m.get(2), want: Some("z"))
+  t.equal(m.get(5), want: None)
+  t.equal(m.has(1), want: true)
+  m.insert(0, "o")
+  m.insert(1, "A")
+  t.equal(m.keys(), want: [0, 1, 2])
+  t.equal(m.values(), want: ["o", "A", "z"])
+  t.equal(m.remove(0), want: Some("o"))
+  t.equal(m.remove(0), want: None)
+  t.equal(m.entries(), want: [(1, "A"), (2, "z")])
+  t.equal(m == Map.from([(2, "z"), (1, "A")]), want: true)
+  let zeros = Map.from([(0.0, "a"), (-0.0, "b")])
+  t.equal(zeros.len(), want: 1)
+  t.equal(f"{zeros.keys().first().or(9.0)}", want: "0.0")
+  t.equal(zeros.values(), want: ["b"])
+}
+
+fn sets(t: Test) {
+  var s = Set.from([3, 1, 3, 2])
+  t.equal(s.len(), want: 3)
+  t.equal(s.has(3), want: true)
+  s.insert(0)
+  s.remove(3)
+  t.equal(s.to_list(), want: [0, 1, 2])
+  let other = Set.from([2, 5])
+  t.equal(s.union(other).to_list(), want: [0, 1, 2, 5])
+  t.equal(s.intersect(other).to_list(), want: [2])
+  t.equal(s.minus(other).to_list(), want: [0, 1])
+  t.equal(Set.from([1, 2]) == Set.from([2, 1]), want: true)
+  let zeros = Set.from([0.0, -0.0])
+  t.equal(f"{zeros.to_list().first().or(9.0)}", want: "0.0")
+}
+
+fn for_walks_the_value_at_the_start(t: Test) {
+  var xs = [1, 2]
+  var seen = 0
+  for x in xs {
+    xs.push(x)
+    seen = seen + 1
+  }
+  t.equal(seen, want: 2)
+  var m = Map.from([("a", 1), ("b", 2)])
+  var keys = ""
+  for (k, v) in m {
+    m.insert(f"{k}{v}", v)
+    keys = f"{keys}{k}"
+  }
+  t.equal(keys, want: "ab")
+  var s = Set.from([2, 1])
+  var total = 0
+  for x in s {
+    s.insert(x + 10)
+    total = total * 10 + x
+  }
+  t.equal(total, want: 12)
+}
+
+fn list_functions(t: Test) {
+  t.equal(list.repeat("x", count: 3), want: ["x", "x", "x"])
+  t.equal(list.concat([[1], [], [2, 3]]), want: [1, 2, 3])
+  t.equal(list.unzip([(1, "a"), (2, "b")]), want: ([1, 2], ["a", "b"]))
+}

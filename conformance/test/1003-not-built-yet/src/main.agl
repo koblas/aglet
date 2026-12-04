@@ -7,3 +7,13 @@ fn apply(f: fn(Int) -> Int, n: Int) -> Int {
 fn positive(n: Int) -> Int
   requires n > 0
 { n }
+
+type Rank = new Int
+
+impl Ord for Rank {
+  fn cmp(self, other: Rank) -> Ordering {
+    self.value.cmp(other.value)
+  }
+}
+
+fn label<T: Show>(x: T) -> String { f"<{x}>" }

@@ -24,6 +24,20 @@ const SHOWN_PRELUDE: &[&str] = &["Cancelled", "Trap"];
 /// `Show`).
 const NO_SHOW_PRELUDE: &[&str] = &["Ordering", "TrapKind"];
 
+/// The prelude collections, which have no `Show`: `f"{xs}"` on one is
+/// E0240, fixed with `string.debug` (DOC-SPEC 6).
+pub(crate) const NO_SHOW_CONTAINERS: &[&str] = &["List", "Map", "Set"];
+
+/// Whether `t` is a collection or tuple, whose text is `string.debug`'s
+/// and which can take no `impl Show` of its own.
+pub(crate) fn debug_only(t: &Ty) -> bool {
+    match t {
+        Ty::Tuple(_) => true,
+        Ty::Named(Def::Prelude(n), _) => NO_SHOW_CONTAINERS.contains(n),
+        _ => false,
+    }
+}
+
 impl<'a> Env<'a> {
     /// Whether `t` implements bound `b`: its interface, with its type
     /// arguments exactly (decision GN-21). `Unknown` when `t` is not
@@ -357,14 +371,17 @@ fn builtin(t: &Ty, iface: &Def) -> Option<Tri> {
         Ty::Named(Def::Prelude(n), _) => match *i {
             "Show" if SHOWN_PRELUDE.contains(n) => yes(true),
             "Show" if NO_SHOW_PRELUDE.contains(n) => yes(false),
-            // Prelude containers' `Show` is not modelled.
+            // `List`, `Map` and `Set` have no `Show` (DOC-SPEC 6): their
+            // text is `string.debug`'s. `Option` and `Result` wait for
+            // #121, `Seq` for #95.
+            "Show" if NO_SHOW_CONTAINERS.contains(n) => yes(false),
             "Show" => Some(Tri::Unknown),
             "Ord" | "Add" | "Sub" | "Mul" => yes(false),
             _ => None,
         },
-        // Tuples' `Show` is not modelled (decision GN-9).
+        // Tuples have no `Show` (DOC-SPEC 6, decision GN-9).
         Ty::Tuple(_) => match *i {
-            "Show" => Some(Tri::Unknown),
+            "Show" => yes(false),
             "Ord" | "Add" | "Sub" | "Mul" => yes(false),
             _ => None,
         },
