@@ -1,7 +1,8 @@
 module std.math
 
 // DOC-SPEC 13's listing, with its "also" lines spelled out (decision
-// SL-13). Angles are in radians; `gcd(0, 0)` is 0; `lcm` traps on overflow.
+// SL-13). A pair of one type labels its second parameter. Angles are in
+// radians; `gcd(0, 0)` is 0; `lcm` traps on overflow.
 pub let pi: Float
 pub let e: Float
 pub let inf: Float
@@ -12,11 +13,11 @@ pub fn tan(x: Float) -> Float
 pub fn asin(x: Float) -> Float
 pub fn acos(x: Float) -> Float
 pub fn atan(x: Float) -> Float
-pub fn atan2(y: Float, x: Float) -> Float
+pub fn atan2(y: Float; x: Float) -> Float
 pub fn exp(x: Float) -> Float
 pub fn ln(x: Float) -> Float
 pub fn log2(x: Float) -> Float
 pub fn log10(x: Float) -> Float
-pub fn hypot(x: Float, y: Float) -> Float
-pub fn gcd(a: Int, b: Int) -> Natural
-pub fn lcm(a: Int, b: Int) -> Natural
+pub fn hypot(x: Float; y: Float) -> Float
+pub fn gcd(a: Int; b: Int) -> Natural
+pub fn lcm(a: Int; b: Int) -> Natural

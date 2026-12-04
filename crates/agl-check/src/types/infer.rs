@@ -180,6 +180,8 @@ pub(crate) struct Walk<'e, 'a> {
     take_receivers: HashSet<u32>,
     /// Places changed inside calls, for E0410 through nesting.
     change_sites: capture::ChangeSites,
+    /// Every name of a local or `self`, by root and position (E0410).
+    name_sites: capture::NameSites,
     /// Each closure with its result type, judged after the walk (E0440).
     closures: Vec<(u32, Ty)>,
     /// Type variables of calls decided by a type that already stores a
@@ -294,6 +296,7 @@ pub(crate) fn check_file(
         mut_receivers: HashSet::new(),
         take_receivers: HashSet::new(),
         change_sites: Default::default(),
+        name_sites: Default::default(),
         closures: Vec::new(),
         sc_vars: HashSet::new(),
         lin: linear::Facts::default(),
@@ -1596,6 +1599,8 @@ impl Walk<'_, '_> {
 
     fn name_expr(&mut self, n: u32) -> Ty {
         if self.ast.has_keyword(n, Keyword::SelfValue) {
+            self.name_sites
+                .insert((capture::Root::SelfValue, self.ast.span(n).start, n));
             let t = self.scope.self_ty.clone().unwrap_or(Ty::Unknown);
             self.check_self_capture(n, &t);
             return t;
@@ -1604,8 +1609,10 @@ impl Walk<'_, '_> {
             if self.res.shadowed.contains(&n) {
                 return Ty::Unknown;
             }
-            if let Some(id) = self.res.locals.get(&n) {
-                let t = self.bindings.get(id).cloned().unwrap_or(Ty::Unknown);
+            if let Some(&id) = self.res.locals.get(&n) {
+                self.name_sites
+                    .insert((capture::Root::Local(id), self.ast.span(n).start, n));
+                let t = self.bindings.get(&id).cloned().unwrap_or(Ty::Unknown);
                 self.check_capture(n, &t);
                 return t;
             }

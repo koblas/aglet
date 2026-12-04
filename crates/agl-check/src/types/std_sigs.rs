@@ -534,6 +534,39 @@ mod tests {
         assert!(std.constant("math", "sin").is_none());
     }
 
+    #[test]
+    fn std_signatures_keep_the_parameter_rules() {
+        // E0310 and E0311 hold in std too (#110): no two positional
+        // parameters share a type, and no positional parameter is a
+        // `Bool`. The std text never goes through the per-file pass.
+        let std = StdSigs::load();
+        let sigs = std
+            .members
+            .iter()
+            .flat_map(|(o, m)| m.iter().map(move |(n, s)| (format!("{o:?}.{n}"), s)))
+            .chain(
+                std.functions
+                    .iter()
+                    .flat_map(|(o, m)| m.iter().map(move |(n, s)| (format!("{o}.{n}"), s))),
+            );
+        let mut bad: Vec<String> = Vec::new();
+        for (name, sig) in sigs {
+            let positional: Vec<&Ty> = sig
+                .params
+                .iter()
+                .filter(|p| !p.labeled)
+                .map(|p| &p.ty)
+                .collect();
+            for (i, t) in positional.iter().enumerate() {
+                if **t == Ty::Prim(Prim::Bool) || positional[..i].contains(t) {
+                    bad.push(name.clone());
+                }
+            }
+        }
+        bad.sort();
+        assert!(bad.is_empty(), "{bad:?}");
+    }
+
     /// Every module with an embedded file is closed, and the scope walk's
     /// member list (`std_lib::MODULES`) names exactly what the file
     /// declares, so the two cannot drift.
