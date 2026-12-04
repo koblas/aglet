@@ -1,6 +1,6 @@
 module app
 
-import std.list
+import std.service
 import std.string
 
 pub type Sku = new String
@@ -128,7 +128,7 @@ fn unlisted(x: Int, s: String) -> String {
   let _ = Int.unknown(3)
   let _ = [1].reverse().first()
   let _ = Natural.parse("1")
-  let _ = list.whatever(1)
+  let _ = service.whatever(1)
   let a: Int8 = 1
   let _ = a.abs()
   return s.nothing(x).more()

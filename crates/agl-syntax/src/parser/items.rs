@@ -638,15 +638,18 @@ fn param(p: &mut Parser<'_>) {
     m.complete(p, SyntaxKind::Param);
 }
 
-/// `ConstDecl = [ "pub" ] "let" lower ":" Type "=" Expr`.
+/// `ConstDecl = [ "pub" ] "let" lower ":" Type "=" Expr`. In an interface
+/// file the initializer is left out (`pub let pi: Float`).
 fn const_decl(p: &mut Parser<'_>, m: Marker) {
     p.eat_kw(Keyword::Pub);
     p.expect_kw(Keyword::Let);
     p.expect(TokenKind::Lower, "a constant name");
     p.expect_p(Punct::Colon);
     types::type_(p);
-    p.expect_p(Punct::Eq);
-    exprs::expr(p);
+    if !p.interface || p.at_p(Punct::Eq) {
+        p.expect_p(Punct::Eq);
+        exprs::expr(p);
+    }
     m.complete(p, SyntaxKind::ConstDecl);
 }
 

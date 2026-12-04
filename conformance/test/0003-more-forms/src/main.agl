@@ -88,6 +88,10 @@ fn add_to(tally: mut Tally, by: Int) {
   tally.n = tally.n + by
 }
 
+fn plus(tally: Tally, by: Int) -> Int {
+  tally.n + by
+}
+
 type Pct = Int in 0..=100
 
 fn to_pct(x: Int) -> Pct { x }

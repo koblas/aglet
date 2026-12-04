@@ -41,8 +41,8 @@ fn arguments_left_to_right(t: Test) {
   t.check(that: first(a: boom(1), b: boom(0)), reason: "unreachable")
 }
 
-fn cyclic_constant(t: Test) {
-  t.equal(ping, want: 0)
+fn cycle_through_a_function(t: Test) {
+  t.equal(looped, want: 0)
 }
 
 // Each fault ends only its own test.

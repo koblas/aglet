@@ -642,7 +642,11 @@ impl Walk<'_, '_> {
             .frames
             .iter()
             .any(|f| f.kind == Some(SyntaxKind::Lambda));
-        for (e, m) in positions {
+        // The `mut` and `take` positions with a place root, for the nested
+        // search below: (index in `positions`, root).
+        let mut changed: Vec<(usize, Root)> = Vec::new();
+        let mut reported = false;
+        for (i, &(e, m)) in positions.iter().enumerate() {
             let Some((root, name, node)) = self.place_root_of(e) else {
                 continue;
             };
@@ -653,7 +657,14 @@ impl Walk<'_, '_> {
             if self.res.captures.contains_key(&node) || (root == Root::SelfValue && in_closure) {
                 continue;
             }
-            if let Some(&(_, pm, at)) = seen.iter().find(|(r, pm, _)| *r == root && pm.overlaps(m))
+            if m != Pass::Read {
+                changed.push((i, root));
+            }
+            // One report per call; the loop goes on so that every `mut`
+            // and `take` position lands in `changed`.
+            if !reported
+                && let Some(&(_, pm, at)) =
+                    seen.iter().find(|(r, pm, _)| *r == root && pm.overlaps(m))
             {
                 let first = pm.how();
                 let now = m.how();
@@ -670,10 +681,134 @@ impl Walk<'_, '_> {
                 });
                 self.out.push(d);
                 self.lin.overlaps.insert(call);
-                return;
+                reported = true;
             }
             seen.push((root, m, e));
         }
+        if !reported {
+            self.nested_overlap(call, &positions, &changed);
+        }
+        // This call's own `mut` and `take` positions are change sites for
+        // the calls around it, which are judged after it.
+        for &(i, root) in &changed {
+            if let Some(&(e, m)) = positions.get(i) {
+                let how = match m {
+                    Pass::Mut if self.mut_receivers.contains(&e) => "passed as `mut self`",
+                    Pass::Take if self.take_receivers.contains(&e) => "passed with `take self`",
+                    Pass::Take => "passed with `take`",
+                    _ => "passed as `mut`",
+                };
+                self.add_change_site(root, e, how);
+            }
+        }
+    }
+
+    /// Records an assignment's target as a change site (design 029).
+    pub(super) fn assignment_site(&mut self, stmt: u32) {
+        if let Some(target) = self.ast.nodes(stmt).next()
+            && let Some((root, ..)) = self.place_root_of(target)
+        {
+            self.add_change_site(root, target, "assigned");
+        }
+    }
+
+    /// Records that place `e` with root `root` is changed `how`, with the
+    /// closures it sits in.
+    fn add_change_site(&mut self, root: Root, e: u32, how: &'static str) {
+        let span = self.ast.span(e);
+        let closures: Vec<Span> = self
+            .frames
+            .iter()
+            .filter(|f| f.kind == Some(SyntaxKind::Lambda))
+            .map(|f| self.ast.span(f.node))
+            .collect();
+        self.change_sites.insert(
+            (root, span.start, e),
+            ChangeSite {
+                end: span.end,
+                place: given_place(self.ast, e),
+                how,
+                closures,
+            },
+        );
+    }
+
+    /// E0410 through nesting (spec section 5): the root of a `mut` or
+    /// `take` position must not be passed `mut` or `take`, or assigned,
+    /// anywhere inside another position of the same call. A closure is
+    /// not entered: a change there is E0420's (decision FL-18). The first
+    /// hit in source order is reported; `call` joins `overlaps` and the
+    /// hit `overlap_gives`, so neither give-away is reported again.
+    fn nested_overlap(&mut self, call: u32, positions: &[(u32, Pass)], changed: &[(usize, Root)]) {
+        // The receiver, when the call has one, is position 0.
+        let has_receiver = self
+            .ast
+            .nodes(call)
+            .next()
+            .is_some_and(|c| self.ast.kind(c) == Some(SyntaxKind::FieldExpr));
+        // (hit, place, how, the outer position's index in `positions`,
+        // whether the hit is in the receiver).
+        let mut first: Option<(u32, u32, &'static str, usize, bool)> = None;
+        for &(pi, root) in changed {
+            for (j, &(other, _)) in positions.iter().enumerate() {
+                if j == pi {
+                    continue;
+                }
+                if let Some((hit, place, how)) = self.change_inside(other, root)
+                    && first.is_none_or(|(h, ..)| self.ast.span(hit).start < self.ast.span(h).start)
+                {
+                    first = Some((hit, place, how, pi, has_receiver && j == 0));
+                }
+            }
+        }
+        let Some((hit, place, how, pi, in_receiver)) = first else {
+            return;
+        };
+        let Some(&(at, outer)) = positions.get(pi) else {
+            return;
+        };
+        let name = self
+            .place_root_of(at)
+            .map(|(_, n, _)| n)
+            .unwrap_or_default();
+        let first_how = outer.how();
+        let inside = if in_receiver {
+            "the receiver"
+        } else {
+            "another argument"
+        };
+        let mut d = Diagnostic::error(
+            "E0410",
+            self.ast.span(hit),
+            format!(
+                "`{name}` is {how} here, inside {inside} of a call that passes it {first_how}: a call may change or give away a variable only through one argument"
+            ),
+        );
+        d.related.push(Related {
+            span: self.ast.span(at),
+            message: format!("`{name}` is passed {first_how} here"),
+        });
+        self.out.push(d);
+        self.lin.overlaps.insert(call);
+        self.lin.overlap_gives.insert(place);
+    }
+
+    /// The first change site of `root` inside expression `e`, outside any
+    /// closure that `e` holds: the site's node, the place a give-away
+    /// names, and how it changes. A lookup by root and span, so nested
+    /// calls are not walked again for every call around them.
+    fn change_inside(&self, e: u32, root: Root) -> Option<(u32, u32, &'static str)> {
+        let span = self.ast.span(e);
+        self.change_sites
+            .range((root, span.start, 0)..(root, span.end, 0))
+            .find(|(_, site)| {
+                site.end <= span.end
+                    && !site
+                        .closures
+                        .iter()
+                        .any(|c| span.start <= c.start && c.end <= span.end)
+            })
+            .map(|(&(_, _, node), site)| (node, site.place, site.how))
     }
 
     /// The root variable of place expression `e` (a name or a field path
@@ -728,8 +863,35 @@ impl Pass {
 /// The binding id that stands for `self` in `capture_seen`.
 const SELF_ID: usize = usize::MAX;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Root {
+/// A place changed inside a call: passed `mut` or `take`, or assigned.
+#[derive(Debug)]
+pub(super) struct ChangeSite {
+    end: u32,
+    /// The place a give-away names (its parentheses stripped).
+    place: u32,
+    how: &'static str,
+    /// The closures the site sits in.
+    closures: Vec<Span>,
+}
+
+/// Change sites by root, then position (design 029).
+pub(super) type ChangeSites = std::collections::BTreeMap<(Root, u32, u32), ChangeSite>;
+
+/// The node a give-away of place `e` names: `e` without parentheses, as
+/// the linearity pass reads it.
+fn given_place(ast: crate::syntax::Ast<'_>, e: u32) -> u32 {
+    let mut x = e;
+    while ast.kind(x) == Some(SyntaxKind::ParenExpr) {
+        match ast.nodes(x).next() {
+            Some(k) => x = k,
+            None => break,
+        }
+    }
+    x
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Root {
     Local(usize),
     SelfValue,
 }

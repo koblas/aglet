@@ -18,14 +18,14 @@ FAIL  app.widest_product
       src/main.agl:35:3: trap Overflow: the result does not fit `UInt64`
 FAIL  app.arguments_left_to_right
       src/main.agl:43:3: trap Assertion: the first argument ran first
-FAIL  app.cyclic_constant
-      src/main.agl:48:1: the constant `app.ping` needs its own value
+FAIL  app.cycle_through_a_function
+      src/main.agl:50:1: the constant `app.looped` needs its own value
 ok    app.still_runs
 FAIL  app.failed_constant_first_read
-      src/main.agl:52:22: trap Overflow: the result does not fit `UInt8`
+      src/main.agl:56:22: trap Overflow: the result does not fit `UInt8`
 FAIL  app.failed_constant_read_again
-      src/main.agl:52:22: trap Overflow: the result does not fit `UInt8`
+      src/main.agl:56:22: trap Overflow: the result does not fit `UInt8`
 FAIL  app.receiver_before_arguments
-      src/main.agl:63:3: trap Assertion: the receiver ran first
+      src/main.agl:67:3: trap Assertion: the receiver ran first
 
 15 tests: 1 passed, 14 failed

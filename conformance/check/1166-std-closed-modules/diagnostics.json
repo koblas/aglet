@@ -1,0 +1,182 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "module `std.math` has no function or constant `tau`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "module `std.bytes` has no function or constant `len`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "module `std.list` has no function or constant `flatten`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `Float`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Bytes`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this call does not match `list.repeat(Int; count: Natural)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this call does not match `math.atan2(Float, Float)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`math` cannot be assigned: `math` is a module, and a path through it names its items; only a `var` or a `mut` parameter can",
+    "related": [],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this has type `Float`, which is not a function, so it cannot be called",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 33
+      }
+    }
+  }
+]

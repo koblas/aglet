@@ -33,13 +33,24 @@ fn floats_and_inequality(t: Test) {
   t.not_equal(f, unwanted: -f)
 }
 
-fn mut_places_read_after_arguments(t: Test) {
+// A `mut` argument beside a nested call that changes another variable
+// (the same variable is E0410, #108).
+fn mut_beside_nested_mut(t: Test) {
   var a = Tally(0)
-  add_to(mut a, bump(mut a))
-  t.equal(a.n, want: 101)
   var b = Tally(0)
-  b.add(bump(mut b))
-  t.equal(b.n, want: 101)
+  add_to(mut a, bump(mut b))
+  t.equal(a.n, want: 1)
+  a.add(bump(mut b))
+  t.equal(a.n, want: 2)
+  t.equal(b.n, want: 200)
+}
+
+// Evaluation is left to right (DOC-SPEC 7): a read argument is read
+// before a later argument changes it (FL-19, #108's follow-up ruling).
+fn read_argument_is_read_first(t: Test) {
+  var c = Tally(0)
+  t.equal(plus(c, bump(mut c)), want: 1)
+  t.equal(c.n, want: 100)
 }
 
 // IN-13 (#106): a value that leaves its refinement's range is not caught

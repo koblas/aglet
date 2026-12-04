@@ -1,0 +1,16 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower app"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["ConstDecl",
+    "keyword pub",
+    "keyword let",
+    "lower pi",
+    "punct :",
+    ["PathType", "upper Float"]
+  ],
+  "newline \n"
+]

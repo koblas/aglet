@@ -1,0 +1,5 @@
+module std.list
+
+pub fn repeat<T>(item: T; count: Natural) -> List<T>
+pub fn concat<T>(lists: List<List<T>>) -> List<T>
+pub fn unzip<T, U>(pairs: List<(T, U)>) -> (List<T>, List<U>)

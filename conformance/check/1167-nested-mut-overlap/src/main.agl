@@ -1,0 +1,186 @@
+module app
+
+type Tally = { n: Int }
+
+impl Tally {
+  fn add(mut self, by: Int) {
+    self.n = self.n + by
+  }
+
+  fn absorb(self, t: mut Tally) -> Int {
+    t.n = self.n
+    return t.n
+  }
+
+  fn next(mut self) -> Int {
+    self.n = self.n + 1
+    return self.n
+  }
+}
+
+fn set(t: mut Tally, by: Int) {
+  t.n = by
+}
+
+fn bump(t: mut Tally) -> Int {
+  t.n = t.n + 1
+  return t.n
+}
+
+fn twice(n: Int) -> Int {
+  n * 2
+}
+
+// The spec's two examples (#108).
+fn spec_examples() -> Int {
+  var c = Tally(0)
+  set(mut c, bump(mut c))
+  c.add(bump(mut c))
+  return c.n
+}
+
+// Nested calls are searched to any depth, and a field is judged by its
+// root.
+fn deep() -> Int {
+  var c = Tally(0)
+  set(mut c, twice(twice(bump(mut c))))
+  return c.n
+}
+
+// A `mut self` receiver inside another argument changes the root too.
+fn nested_receiver() -> Int {
+  var c = Tally(0)
+  set(mut c, twice(c.next()))
+  return c.n
+}
+
+// The `mut` receiver is a position: the root may not be changed in an
+// argument either.
+fn receiver_then_nested() -> Int {
+  var c = Tally(0)
+  var d = Tally(0)
+  c.add(twice(bump(mut c)) + bump(mut d))
+  return c.n + d.n
+}
+
+fn fresh(t: mut Tally) -> Tally {
+  t.n = 0
+  return Tally(1)
+}
+
+fn trio(a: mut Tally, n: Int; b: Tally, c: mut Tally) -> Int { todo }
+
+// A nested call with its own E0410 still records its later `mut c`, so
+// the outer call's overlap on `c` is a second report.
+fn inner_overlap() -> Int {
+  var a = Tally(0)
+  var c = Tally(0)
+  set(mut c, trio(mut a, 1, b: a, c: mut c))
+  return a.n + c.n
+}
+
+// The hit may sit in the receiver.
+fn in_receiver() -> Int {
+  var c = Tally(0)
+  return fresh(mut c).absorb(mut c)
+}
+
+// An assignment inside another argument, to a field of the root.
+fn assigned() -> Int {
+  var c = Tally(0)
+  set(
+    mut c,
+    if c.n > 0 {
+      c.n = 5
+      1
+    } else {
+      2
+    },
+  )
+  return c.n
+}
+
+// Several hits in one call: one E0410, at the first.
+fn several() -> Int {
+  var c = Tally(0)
+  set(mut c, bump(mut c) + bump(mut c))
+  return c.n
+}
+
+fn put(by: Int, t: mut Tally) {
+  t.n = by
+}
+
+// The hit may come before the `mut` position; it is reported at the hit.
+fn hit_first() -> Int {
+  var c = Tally(0)
+  put(bump(mut c), mut c)
+  return c.n
+}
+
+fn apply(f: fn(Int) -> Int) -> Int {
+  f(1)
+}
+
+// A captured root cannot change at all (E0420): no E0410 beside it.
+fn captured() -> Int {
+  var c = Tally(0)
+  let n = apply(fn(k) {
+    set(mut c, bump(mut c))
+    return k
+  })
+  return n + c.n
+}
+
+foreign resource type Handle = "handle"
+
+impl Handle {
+  fn count(take self) -> Int { todo }
+}
+
+fn fill(a: mut Handle; b: Int) { todo }
+
+fn give(h: take Handle) -> Int { todo }
+
+fn both(a: take Handle; b: Int) { todo }
+
+fn lend(h: mut Handle) -> Int { todo }
+
+// A nested `take` beside an outer `mut` is one E0410, not an E0501 as
+// well.
+fn nested_take(h: mut Handle) {
+  fill(mut h, b: give(take h))
+}
+
+// FL-17: a nested `take` beside an outer `take` is E0410 too.
+fn take_twice(h: take Handle) {
+  both(take h, b: give(take h))
+}
+
+// A `take self` receiver inside another argument.
+fn take_receiver(h: take Handle) {
+  both(take h, b: h.count())
+}
+
+fn three(c: mut Tally, n: Int; m: Int) { todo }
+
+// Only the overlapping give-away is silenced: `r`, given away before the
+// call, is still E0501 inside it.
+fn other_give(r: take Handle) -> Int {
+  var c = Tally(0)
+  let _ = give(take r)
+  three(mut c, give(take r), m: bump(mut c))
+  return c.n
+}
+
+// A nested `mut` beside an outer `take`.
+fn take_then_mut(h: mut Handle) {
+  both(take h, b: lend(mut h))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let a = spec_examples() + deep() + nested_receiver() + receiver_then_nested()
+  let b = assigned() + several() + hit_first() + captured() + in_receiver() + inner_overlap()
+  assert a + b + args.len() > 0, "used"
+  return Ok(())
+}

@@ -45,9 +45,13 @@ fn boom(n: Int) -> Bool {
   return true
 }
 
-let ping: Int = pong
+// CN-1: a cycle through a function body is not E0260 yet (#96); the
+// interpreter stops on it.
+let looped: Int = through()
 
-let pong: Int = ping + 1
+fn through() -> Int {
+  looped + 1
+}
 
 let too_big: UInt8 = 200 + 100
 

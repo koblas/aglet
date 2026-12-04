@@ -1,0 +1,57 @@
+module app
+
+// A constant that reads itself.
+let selfish: Int = selfish + 1
+
+// Two constants: the cycle closes at `pong`, the second reached (CN-2).
+let ping: Int = pong
+
+let pong: Int = ping + 1
+
+// Two cycles sharing `hub` are one strongly connected set: one E0260.
+let hub: Int = left + right
+
+let left: Int = hub
+
+let right: Int = hub * 2
+
+// A constant that reads a cycle but is not in one has no E0260.
+let reader: Int = ping * 3
+
+// Any name in the initializer counts, even in a branch that is not
+// taken (CN-3).
+let flag: Bool = false
+
+let gated: Int = if flag { gated } else { 1 }
+
+// A long cycle names its first four links, then "…".
+let r1: Int = r2
+
+let r2: Int = r3
+
+let r3: Int = r4
+
+let r4: Int = r5
+
+let r5: Int = r6
+
+let r6: Int = r1
+
+// A cycle across two files of one module: files are taken in path order,
+// so the search starts in `far.agl` and the cycle closes at `near` (CN-2).
+pub let near: Int = far + 1
+
+// A cycle through `impl` constants.
+type Grid = { w: Int }
+
+impl Grid {
+  let width: Int = Grid.height
+
+  let height: Int = Grid.width
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = selfish + pong + hub + near + Grid.width + reader + gated + r1
+  assert n + args.len() > 0, "used"
+  return Ok(())
+}
