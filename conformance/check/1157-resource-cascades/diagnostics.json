@@ -135,5 +135,175 @@
         "line": 42
       }
     }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Handle` holds a resource, which has one owner: it cannot be held in a `var`; bind it with `let`",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 50
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 50
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Handle` holds a resource, which has one owner: it cannot be an element of a list; pass it on its own",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 55
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 55
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Handle` holds a resource, which has one owner: it cannot be an element of a list; pass it on its own",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 56
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`List<Handle>` is a collection of resources: a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of another resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 60
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 60
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Handle` holds a resource, which has one owner: it cannot be held in a `var`; bind it with `let`",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`h` is passed by read here and with `take` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
+    "related": [
+      {
+        "message": "`h` is passed with `take` here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 80
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 80
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 80
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 80
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`h` is passed with `take` here and as `mut` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
+    "related": [
+      {
+        "message": "`h` is passed as `mut` here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 84
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 84
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 84
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 84
+      }
+    }
   }
 ]

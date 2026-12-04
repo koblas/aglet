@@ -347,6 +347,9 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0502", "take-not-resource", false,
         "`take self` on a type that is not a resource or task",
         "A receiver written `take self` consumes the value, which only a resource type or a task needs. Any other value is read with `self` or changed with `mut self`.\n\nExample: `impl Counter { fn finish(take self) -> Int { … } }`, where `Counter` is a plain record.\n\nFix: write `self`. A type implementing an interface whose method takes `take self` must itself be a resource or a task.";
+    "E0503", "lent-resource-given-away", false,
+        "lent resource finished or given away",
+        "A resource passed by read is lent: the caller still owns it, and finishes it. The callee may use it, but must not finish it (a `take self` method), give it away with `take`, bind it with `let` or return it. This holds for a read or `mut` parameter, a read or `mut` `self`, a part a pattern binds of one, and any resource field reached through one.\n\nExample: `fn shut(h: Handle) { h.close() }`, or `self.file.close()` in a method that takes `self`.\n\nFix: take the parameter with `take` (`h: take Handle`, `take self`), and pass it with `take` at each call.";
     "E0800", "test-outside-test-file", false,
         "`Test` parameter outside a test file",
         "`Test` is a capability that exists only in test files: the `*_test.agl` files beside a module's other files, and the files under `spec/`. A test, or a helper that checks something, takes `t: Test` as a parameter; ordinary code never names the type.\n\nExample: `fn check_total(t: Test)` in `src/quotes/quote.agl`.\n\nFix: move the function into `src/quotes/quote_test.agl`.";

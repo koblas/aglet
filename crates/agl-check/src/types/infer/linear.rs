@@ -16,8 +16,8 @@
 //! parser bounds their nesting (E0059), so the walk never gives up.
 
 use super::Walk;
-use crate::types::ty::{Mode, Tri, Ty};
-use agl_syntax::diag::{Applicability, Related};
+use crate::types::ty::{Def, Mode, Tri, Ty};
+use agl_syntax::diag::{Applicability, Edit, Fix, Related};
 use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind, WalkEvent};
 use std::collections::{HashMap, HashSet};
 
@@ -46,6 +46,10 @@ pub(super) struct Facts {
     unused: HashSet<Span>,
     /// Spans of the owned bindings that must be finished.
     owned: HashSet<Span>,
+    /// The type of each name and field expression (for E0503).
+    pub(super) place_tys: HashMap<u32, Ty>,
+    /// `CallExpr`s with E0410: their give-aways are not reported again.
+    pub(super) overlaps: HashSet<u32>,
 }
 
 /// One path's knowledge of one owned binding.
@@ -129,6 +133,17 @@ enum Use {
     Read,
     /// Given away: taken, returned, bound or stored.
     Move,
+    /// Given away when owned, but lent parts when lent: a scrutinee, or a
+    /// value whose storage is E0422's (a `var`, a list element).
+    Unpack,
+}
+
+/// A lent binding whose type holds a resource: a parameter without
+/// `take`, a read or `mut` `self`, or a part a pattern binds of one.
+struct Lent {
+    name: String,
+    /// The fix that takes it instead (`take`), for a parameter.
+    fix: Option<Edit>,
 }
 
 /// A loop being walked: the scope depth of its body and the paths that
@@ -142,6 +157,8 @@ struct Loop {
 enum Item {
     Expr(u32, Use),
     Arg(u32, u32),
+    /// A place a call gives away, after all its arguments are read.
+    Give(u32, u32),
     Done(u32),
     Abandon,
 }
@@ -160,6 +177,9 @@ struct Flow<'r, 'e, 'a> {
     loops: Vec<Loop>,
     report: bool,
     reported: HashSet<usize>,
+    lent: HashMap<usize, Lent>,
+    /// Lent bindings already reported E0503.
+    lent_seen: HashSet<usize>,
 }
 
 impl Walk<'_, '_> {
@@ -193,6 +213,8 @@ impl Walk<'_, '_> {
                 loops: Vec::new(),
                 report: true,
                 reported: HashSet::new(),
+                lent: HashMap::new(),
+                lent_seen: HashSet::new(),
             };
             flow.function(f);
         }
@@ -227,13 +249,29 @@ impl Flow<'_, '_, '_> {
             .or_else(|| ast.node_of(f, SyntaxKind::LamParamList));
         for p in list.into_iter().flat_map(|l| ast.nodes(l)) {
             if ast.has_keyword(p, Keyword::SelfValue) {
-                if let Some((Mode::Take, t)) = &receiver {
-                    self.self_fields(p, t, &mut st);
+                match &receiver {
+                    Some((Mode::Take, t)) => self.self_fields(p, t, &mut st),
+                    Some((_, t)) if self.w.env.holds_linear(t) == Tri::Yes => {
+                        let fix = Edit {
+                            span: ast.span(p),
+                            replace: "take self".to_string(),
+                        };
+                        self.lent.insert(
+                            SELF,
+                            Lent {
+                                name: "self".to_string(),
+                                fix: Some(fix),
+                            },
+                        );
+                    }
+                    _ => {}
                 }
                 continue;
             }
             if ast.has_keyword(p, Keyword::Take) {
                 self.declare(p, &mut st);
+            } else {
+                self.lend_param(p);
             }
         }
         self.block(body, &mut st, if valued { Use::Move } else { Use::Read });
@@ -281,7 +319,10 @@ impl Flow<'_, '_, '_> {
             .get(&id)
             .map(|t| self.w.tab.resolve(t))
             .unwrap_or(Ty::Unknown);
-        if self.w.env.holds_resource(&t) != Tri::Yes {
+        // A collection of resources is E0422's: not tracked again.
+        if self.w.env.holds_resource(&t) != Tri::Yes
+            || matches!(&t, Ty::Named(Def::Prelude(n), _) if ["List", "Map", "Set"].contains(n))
+        {
             return;
         }
         let (name, span) = match self.w.ast.lower(b) {
@@ -289,6 +330,157 @@ impl Flow<'_, '_, '_> {
             None => (String::new(), self.w.ast.span(b)),
         };
         self.own(id, name, span, t, st);
+    }
+
+    /// Records parameter `p`, given without `take`, as lent when its type
+    /// holds a resource. A declared one's fix takes it with `take`.
+    fn lend_param(&mut self, p: u32) {
+        let ast = self.w.ast;
+        let Some(&id) = self.w.res.binds.get(&p) else {
+            return;
+        };
+        let t = self
+            .w
+            .bindings
+            .get(&id)
+            .map(|t| self.w.tab.resolve(t))
+            .unwrap_or(Ty::Unknown);
+        if self.w.env.holds_linear(&t) != Tri::Yes {
+            return;
+        }
+        let Some(tok) = ast.lower(p) else { return };
+        let name = ast.text(tok).to_string();
+        // `h: Handle` takes `take` before its type; `h: mut Handle` has it
+        // in place of `mut`. A closure's parameter has no fix.
+        let fix = if ast.kind(p) == Some(SyntaxKind::Param) {
+            match ast
+                .tokens(p)
+                .find(|&k| ast.text(k) == "mut")
+                .map(|k| ast.token_span(k))
+            {
+                Some(m) => Some(Edit {
+                    span: m,
+                    replace: "take".to_string(),
+                }),
+                None => ast
+                    .nodes(p)
+                    .find(|&k| ast.kind(k).is_some_and(SyntaxKind::is_type))
+                    .map(|ty| {
+                        let at = ast.span(ty);
+                        Edit {
+                            span: Span {
+                                start: at.start,
+                                end: at.start,
+                            },
+                            replace: "take ".to_string(),
+                        }
+                    }),
+            }
+        } else {
+            None
+        };
+        self.lent.insert(id, Lent { name, fix });
+    }
+
+    /// Records the bindings pattern `p` introduces as lent: the parts of a
+    /// lent value (`match m { Some(h) => … }` with `m` lent).
+    fn lend_pattern(&mut self, p: u32) {
+        let ast = self.w.ast;
+        let mut work = vec![p];
+        while let Some(q) = work.pop() {
+            match ast.kind(q) {
+                Some(SyntaxKind::BindPat | SyntaxKind::IsPat) => {
+                    if let Some(&id) = self.w.res.binds.get(&q)
+                        && let Some(tok) = ast.lower(q)
+                    {
+                        let name = ast.text(tok).to_string();
+                        self.lent.insert(id, Lent { name, fix: None });
+                    }
+                }
+                Some(k) if k.is_type() => {}
+                _ => work.extend(ast.nodes(q)),
+            }
+        }
+    }
+
+    /// The lent binding a place expression `e` is rooted at (`h`, `h.a`,
+    /// `self.file`).
+    fn lent_root(&self, e: u32) -> Option<usize> {
+        let ast = self.w.ast;
+        let mut r = e;
+        while matches!(
+            ast.kind(r),
+            Some(SyntaxKind::FieldExpr | SyntaxKind::ParenExpr)
+        ) {
+            r = ast.nodes(r).next()?;
+        }
+        let k = self.key(r)?;
+        self.lent.contains_key(&k).then_some(k)
+    }
+
+    /// E0503 when place `e`, rooted at a lent binding, holds a resource
+    /// and is given away: a lent resource may be used but not finished or
+    /// given away. Once per binding; the binding stays lent. Whether `e`
+    /// was such a place.
+    fn give_lent(&mut self, e: u32) -> bool {
+        let Some(k) = self.lent_root(e) else {
+            return false;
+        };
+        let Some(t) = self.w.lin.place_tys.get(&e).map(|t| self.w.tab.resolve(t)) else {
+            return false;
+        };
+        if self.w.env.holds_linear(&t) != Tri::Yes {
+            return false;
+        }
+        if !self.report || !self.lent_seen.insert(k) {
+            return true;
+        }
+        let Some(l) = self.lent.get(&k) else {
+            return true;
+        };
+        let ast = self.w.ast;
+        let tn = self.w.name_of(&t);
+        let what = if ast.kind(e) == Some(SyntaxKind::FieldExpr) {
+            // The field path, written out from its root.
+            let mut names = Vec::new();
+            let mut r = e;
+            while ast.kind(r) == Some(SyntaxKind::FieldExpr) {
+                names.extend(ast.lower(r).map(|t| ast.text(t)));
+                match ast.nodes(r).next() {
+                    Some(k) => r = k,
+                    None => break,
+                }
+            }
+            names.push(&l.name);
+            names.reverse();
+            format!(
+                "`{}` (`{tn}`) is reached through `{}`, which is lent",
+                names.join("."),
+                l.name
+            )
+        } else {
+            format!("`{}` (`{tn}`) is lent", l.name)
+        };
+        let how = match l.fix {
+            Some(_) => format!("take `{}` with `take` to own it", l.name),
+            None => "the caller still owns it and finishes it".to_string(),
+        };
+        let mut d = Diagnostic::error(
+            "E0503",
+            ast.span(e),
+            format!(
+                "{what} to this function, so it may be used but not finished or given away: {how}"
+            ),
+        );
+        if let Some(fix) = &l.fix {
+            d.fixes.push(Fix {
+                title: format!("take `{}` with `take`", l.name),
+                applicability: Applicability::Review,
+                edits: vec![fix.clone()],
+            });
+        }
+        self.w.out.push(d);
+        true
     }
 
     /// New slots for binding `key` of type `t`, held from here: one per
@@ -539,7 +731,7 @@ impl Flow<'_, '_, '_> {
             d.related.push(Related { span: at, message });
             self.w.out.push(d);
         }
-        if how == Use::Move {
+        if how != Use::Read {
             for &i in ids {
                 if let Some(s) = v.get_mut(i) {
                     s.live = false;
@@ -647,11 +839,21 @@ impl Flow<'_, '_, '_> {
         match ast.kind(s) {
             Some(SyntaxKind::LetStmt) => {
                 let pat = kids.first().copied();
+                // A single name binds the whole value: it is given away. A
+                // destructuring pattern binds its parts, and `let _ = v` is
+                // E0331's.
+                let whole = pat.is_some_and(|p| ast.kind(p) == Some(SyntaxKind::BindPat));
                 if let Some(&v) = kids.last()
                     && Some(v) != pat
                     && !ast.kind(v).is_some_and(SyntaxKind::is_type)
                 {
-                    self.expr(v, st, Use::Move);
+                    if !whole
+                        && self.lent_root(v).is_some()
+                        && let Some(p) = pat
+                    {
+                        self.lend_pattern(p);
+                    }
+                    self.expr(v, st, if whole { Use::Move } else { Use::Unpack });
                 }
                 let value = kids
                     .last()
@@ -662,9 +864,10 @@ impl Flow<'_, '_, '_> {
                     self.declare_pattern(p, owned, st);
                 }
             }
+            // A `var` holding a resource is E0422's.
             Some(SyntaxKind::VarStmt | SyntaxKind::AssignStmt) => {
                 if let Some(&v) = kids.last() {
-                    self.expr(v, st, Use::Move);
+                    self.expr(v, st, Use::Unpack);
                 }
             }
             Some(SyntaxKind::ExprStmt) => {
@@ -687,9 +890,13 @@ impl Flow<'_, '_, '_> {
         let pat = kids.first().copied();
         let value = kids.get(1).copied();
         if let Some(v) = value {
-            self.expr(v, st, Use::Move);
+            self.expr(v, st, Use::Unpack);
         }
         let owned = self.owned_value(value);
+        let lent = value.and_then(|v| self.lent_root(v)).is_some();
+        if lent && let Some(p) = pat {
+            self.lend_pattern(p);
+        }
         if let Some(b) = kids
             .iter()
             .rev()
@@ -772,10 +979,13 @@ impl Flow<'_, '_, '_> {
             }
             Some(SyntaxKind::WhileLetStmt) => {
                 if let Some(&v) = kids.get(1) {
-                    self.expr(v, st, Use::Move);
+                    self.expr(v, st, Use::Unpack);
                 }
                 if let Some(&p) = kids.first() {
                     let owned = self.owned_value(kids.get(1).copied());
+                    if kids.get(1).and_then(|&v| self.lent_root(v)).is_some() {
+                        self.lend_pattern(p);
+                    }
                     self.declare_pattern(p, owned, st);
                 }
             }
@@ -848,7 +1058,8 @@ impl Flow<'_, '_, '_> {
         };
         // The arms own what they bind, when the value is owned.
         let owned = self.owned_value(Some(scrut));
-        self.expr(scrut, st, Use::Move);
+        let lent = self.lent_root(scrut).is_some();
+        self.expr(scrut, st, Use::Unpack);
         let mut out: State = None;
         let mut any = false;
         for &arm in arms {
@@ -861,6 +1072,9 @@ impl Flow<'_, '_, '_> {
             self.scopes.push(Vec::new());
             // An arm is a pattern and a body: there is no guard form.
             if let Some(&p) = parts.first() {
+                if lent {
+                    self.lend_pattern(p);
+                }
                 self.declare_pattern(p, owned, &mut b);
             }
             if let Some(&body) = parts.get(1) {
@@ -899,7 +1113,16 @@ impl Flow<'_, '_, '_> {
                     if ast.has_keyword(a, Keyword::Take)
                         || callee.is_some_and(|c| self.w.lin.ctor_callees.contains(&c))
                     {
-                        work.push(Item::Expr(v, Use::Move));
+                        // A place is given away once every argument is
+                        // read: `f(take h, h.size())` reads first.
+                        if matches!(
+                            ast.kind(v),
+                            Some(SyntaxKind::NameExpr | SyntaxKind::FieldExpr)
+                        ) {
+                            give_after(&mut work, v, call);
+                        } else {
+                            work.push(Item::Expr(v, Use::Move));
+                        }
                     } else if !self.w.lin.known_calls.contains(&call)
                         && let Some(ids) = self.place(v)
                     {
@@ -907,6 +1130,15 @@ impl Flow<'_, '_, '_> {
                     } else {
                         work.push(Item::Expr(v, Use::Read));
                     }
+                }
+                Item::Give(v, call) => {
+                    // A call with E0410 has its report.
+                    let saved = self.report;
+                    if self.w.lin.overlaps.contains(&call) {
+                        self.report = false;
+                    }
+                    self.expr_item(v, Use::Move, st, &mut work);
+                    self.report = saved;
                 }
                 Item::Expr(e, how) => self.expr_item(e, how, st, &mut work),
             }
@@ -923,14 +1155,16 @@ impl Flow<'_, '_, '_> {
         match kind {
             SyntaxKind::NameExpr | SyntaxKind::FieldExpr if let Some(ids) = self.place(e) => {
                 self.touch(&ids, how, span, st);
-                if how == Use::Move && kind == SyntaxKind::NameExpr {
+                if how != Use::Read && kind == SyntaxKind::NameExpr {
                     mark_whole(&ids, st);
                 }
             }
+            SyntaxKind::NameExpr | SyntaxKind::FieldExpr
+                if how == Use::Move && self.give_lent(e) => {}
             SyntaxKind::FieldExpr => {
                 // A field of an owned binding read or given away: the
                 // binding's own fate is unknown here.
-                if how == Use::Move
+                if how != Use::Read
                     && let Some(ids) = self.root_of_path(e)
                 {
                     self.lose(&ids, st);
@@ -960,8 +1194,14 @@ impl Flow<'_, '_, '_> {
                 }
             }
             SyntaxKind::TupleExpr | SyntaxKind::ListExpr => {
+                // A list element holding a resource is E0422's.
+                let how = if kind == SyntaxKind::ListExpr {
+                    Use::Unpack
+                } else {
+                    Use::Move
+                };
                 for k in ast.nodes(e).collect::<Vec<_>>().into_iter().rev() {
-                    work.push(Item::Expr(k, Use::Move));
+                    work.push(Item::Expr(k, how));
                 }
             }
             SyntaxKind::TodoExpr => *st = None,
@@ -1036,8 +1276,19 @@ impl Flow<'_, '_, '_> {
             return;
         };
         let span = ast.span(r);
-        if let Some(ids) = self.place(r) {
-            if self.w.lin.take_receivers.contains(&r) {
+        let take = self.w.lin.take_receivers.contains(&r);
+        if take
+            && (self.place(r).is_some() || self.lent_root(r).is_some())
+            && matches!(
+                ast.kind(r),
+                Some(SyntaxKind::NameExpr | SyntaxKind::FieldExpr)
+            )
+        {
+            // Given away once the arguments are read: `h.swap_into(h)`
+            // has its E0410.
+            give_after(work, r, call);
+        } else if let Some(ids) = self.place(r) {
+            if take {
                 self.touch(&ids, Use::Move, span, st);
                 if ast.kind(r) == Some(SyntaxKind::NameExpr) {
                     mark_whole(&ids, st);
@@ -1057,4 +1308,14 @@ impl Flow<'_, '_, '_> {
             work.push(Item::Expr(r, Use::Read));
         }
     }
+}
+
+/// Schedules place `v` of call `call` to be given away after the call's
+/// arguments are read, just before the call's `Done`.
+fn give_after(work: &mut Vec<Item>, v: u32, call: u32) {
+    let at = work
+        .iter()
+        .rposition(|i| matches!(i, Item::Done(c) if *c == call))
+        .map_or(work.len(), |i| i + 1);
+    work.insert(at, Item::Give(v, call));
 }

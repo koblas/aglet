@@ -14,8 +14,7 @@ resource type Pair = { a: Handle, b: Handle }
 fn find(name: String) -> Option<Handle> { todo }
 
 fn tally(p: Pair, counts: List<Int>, names: Map<String, Int>) -> Int {
-  let h = p.a
-  var n = counts.len() + h.size()
+  var n = counts.len() + p.a.size()
   n = n + p.b.size()
   let sizes = [p.a.size(), p.b.size()]
   return n + names.len() + sizes.len()

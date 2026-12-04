@@ -563,6 +563,7 @@ impl Walk<'_, '_> {
                     message: format!("`{name}` is passed {first} here"),
                 });
                 self.out.push(d);
+                self.lin.overlaps.insert(call);
                 return;
             }
             seen.push((root, m, e));

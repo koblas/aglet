@@ -1166,6 +1166,9 @@ impl Walk<'_, '_> {
             }
             _ => Ty::Unit,
         };
+        if matches!(kind, SyntaxKind::NameExpr | SyntaxKind::FieldExpr) {
+            self.lin.place_tys.insert(n, ty.clone());
+        }
         if !is_expr(kind) {
             return ty;
         }

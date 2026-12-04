@@ -43,9 +43,13 @@ fn finished(h: take Handle) -> Int {
 // Returned.
 fn pass(h: take Handle) -> Handle { h }
 
-// Given away, after a lend in the same call.
+// Given away once the call's arguments are read: the read comes first.
 fn given(h: take Handle) -> Int {
-  pair(h, b: take h)
+  settle_handle(take h, h.size())
+}
+
+fn settle_handle(h: take Handle, n: Int) -> Int {
+  n + h.close()
 }
 
 // Finished on both branches.
@@ -220,10 +224,13 @@ impl Named {
   fn done(take self) -> Int { 0 }
 }
 
-// A value chosen from lent ones is lent.
+// A value chosen from lent ones, read where it is chosen.
 fn pick(a: Handle; b: Handle, first: Bool) -> Int {
-  let h = if first { a } else { b }
-  return h.size()
+  if first {
+    a.size()
+  } else {
+    b.size()
+  }
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

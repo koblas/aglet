@@ -149,7 +149,8 @@ callee, those returning `Never`, the constructor callees, and each wildcard patt
   binding, or a new value such as a call) whose type holds a resource or a task, a `take`
   parameter, and `self` in a `take self` method. A record is owned by its resource fields
   (`t.a`, `self.file`), each a slot of its own; a sum, `Option` or tuple whole. A lent value (a
-  read parameter, a read `self`) and its parts are not tracked (FL-14, #72). A foreign
+  parameter without `take`, a read or `mut` `self`, a part a pattern binds of one) is recorded
+  as lent, not owned: giving it away is E0503 (FL-14, ruled in #72). A foreign
   resource's own `take self` method finishes it. `Task` follows rule 1 only (`holds_linear`, a
   new `Leaf::Linear`, excludes it): E0501, no E0500.
 - **State** per owned binding and path: *live*, *gone* (with the span of the give-away) and
@@ -161,8 +162,13 @@ callee, those returning `Never`, the constructor callees, and each wildcard patt
 - **Lost** (FL-13) only where modes are unknown: a std method on it (`f.flush()`, #50), an
   argument of a call whose callee is unknown, a field of it given away. A package callee is
   always known, so a lend leaves it held.
-- `f(r, b: take r)`: arguments are walked left to right, so the lend comes first; accepted
-  until ruled (FL-15, #73).
+- **A call's give-aways** (`take` places, constructor arguments, a `take self` receiver) happen
+  after all its arguments are read: `f(take h, h.size())` is accepted, `f(r, b: take r)` is
+  B's E0410 (ruled in #73), and a call with E0410 reports no E0501 or E0503 (FL-15).
+- **E0503** (ruled in #72): a give-away of a place rooted at a lent binding whose type holds a
+  resource; once per binding, with a `review` fix that takes the parameter with `take`. A
+  scrutinee, `let _ =`, a destructuring `let`, a `var` and a list element unpack instead
+  (E0331 and E0422 own the last three). A collection binding is E0422's and is not owned.
 - **Leaving:** a block's end, `return`, and `break`/`continue` for the loop's own bindings
   check what is held; `?`, `todo`, `assert false` and a call returning `Never` abandon (rule 4).
 - **Loops** (FL-12): the body is walked once silently to find what it gives away on paths that
