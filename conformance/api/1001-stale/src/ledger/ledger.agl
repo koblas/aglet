@@ -1,0 +1,3 @@
+module app.ledger
+
+pub fn balance() -> Int { 0 }

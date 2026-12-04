@@ -1,0 +1,16 @@
+module app
+
+import app.billing
+
+pub type Zebra = | Stripe | Plain
+
+pub type Apple = | Red | Green
+
+/// Pays.
+pub fn pay(
+  amount: Int, // in cents
+)
+  -> Result<Int, Zebra | billing.Error | Apple>
+{
+  Ok(amount)
+}

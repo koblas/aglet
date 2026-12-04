@@ -365,6 +365,9 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0910", "sql-not-literal", false,
         "SQL statement is not a plain literal",
         "A SQL statement has type `sql.Statement`, and only a plain string literal (one line or a `\"\"\"` block) becomes one, from context. An `f` literal or any other `String` would let values into the SQL text, which is how injection happens.\n\nExample: `run(f\"select * from users where id = {id}\")`, or `run(query)` with `query: String`.\n\nFix: write the SQL in place as a plain literal and pass the values as parameters; to name a statement, annotate it: `let q: sql.Statement = \"select 1\"`.";
+    "E0930", "api-stale", false,
+        "api.agli stale, missing or not in a module",
+        "Each module under `src/` has a committed `api.agli`, written by `agl api`: every `pub` item without its body, with its contracts and its derived `reaches`, `traps` and `foreign` lines. `agl api --check` writes nothing and reports a file that differs from what `agl api` would write, a module that has none, and one left in a directory that is no longer a module. The file is a protected path, so a change to the public interface is visible in review.\n\nExample: a function gained a parameter, or a function it calls gained an `assert`, and `api.agli` was not regenerated.\n\nFix: run `agl api`, then review and commit the change.";
     "E0999", "bad-manifest", true,
         "`agl.toml` cannot be read",
         "A package has an `agl.toml` with a `[package]` table whose `name` is a module name: `[a-z_][a-z0-9_]*`, not a reserved word.\n\nExample: an `agl.toml` with no `name`, or `name = \"my-service\"`.\n\nFix: `[package]` then `name = \"my_service\"`.";

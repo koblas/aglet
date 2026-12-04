@@ -1,0 +1,5 @@
+module app
+
+pub fn total(n: Int; extra: Int) -> Int {
+  n + extra
+}

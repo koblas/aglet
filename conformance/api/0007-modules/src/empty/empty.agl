@@ -1,0 +1,3 @@
+module app.empty
+
+fn nothing_public() -> Int { 0 }

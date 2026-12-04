@@ -1,0 +1,25 @@
+module app
+
+pub type Money = { cents: Int }
+
+impl Money {
+  pub fn double(self) -> Money
+    deprecated use Money.twice
+  {
+    self.twice()
+  }
+
+  pub fn twice(self) -> Money {
+    Money(self.cents * 2)
+  }
+}
+
+pub fn price_of(sku: String) -> Int {
+  sku.len()
+}
+
+pub fn lookup(sku: String) -> Int
+  deprecated use price_of
+{
+  price_of(sku)
+}

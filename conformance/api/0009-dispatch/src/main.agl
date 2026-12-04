@@ -1,0 +1,83 @@
+module app
+
+import app.ledger
+
+pub type Label = { text: String }
+
+impl Label {
+  pub fn make(text: String) -> Label
+    requires text.len() > 0
+  {
+    Label(text)
+  }
+
+  pub fn shout(self) -> String { todo }
+}
+
+impl Show for Label {
+  fn show(self) -> String {
+    assert self.text.len() > 0, "labels are not empty"
+    return self.text
+  }
+}
+
+pub type Late = { by: Int }
+
+pub type Lost = { id: Int }
+
+pub interface Retry {
+  fn retry_after(self) -> Int
+}
+
+impl Retry for Late {
+  fn retry_after(self) -> Int { todo }
+}
+
+impl Retry for Lost {
+  fn retry_after(self) -> Int { 0 }
+}
+
+impl Show for Late {
+  fn show(self) -> String { "late" }
+}
+
+impl Show for Lost {
+  fn show(self) -> String { "lost" }
+}
+
+pub let boom_ops: List<fn(Int) -> Int> = [boom]
+
+fn boom(n: Int) -> Int { todo }
+
+fn valid(n: Int) -> Bool {
+  assert n != 13, "unlucky"
+  return true
+}
+
+pub fn greet(l: Label) -> String { f"hello {l}" }
+
+pub fn wait(failure: Result<Int, Late | Lost>) -> Int {
+  match failure {
+    Ok(n) => n,
+    Err(e) => e.retry_after(),
+  }
+}
+
+pub fn roll(r: Rand; low: Int, high: Int) -> Int {
+  r.int(low: low, high: high)
+}
+
+pub fn guarded(n: Int) -> Int
+  requires valid(n)
+{ n }
+
+pub fn first_op(n: Int) -> Int {
+  match boom_ops.first() {
+    Some(f) => f(n),
+    None => n,
+  }
+}
+
+pub fn posted(n: Int) -> Int {
+  ledger.post(n)
+}

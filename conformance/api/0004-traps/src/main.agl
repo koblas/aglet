@@ -1,0 +1,100 @@
+module app
+
+pub type Rank = { n: Int }
+
+impl Ord for Rank {
+  fn cmp(self, other: Rank) -> Ordering {
+    assert self.n >= 0, "ranks are never negative"
+    return self.n.cmp(other.n)
+  }
+}
+
+pub fn checked(n: Int) -> Int {
+  assert n > 0, "positive"
+  return n
+}
+
+pub fn unfinished() -> Int { todo }
+
+pub fn needs(n: Int) -> Int
+  requires n > 0
+{ n }
+
+pub fn promises(n: Int) -> Int
+  ensures result == n
+{ n }
+
+pub fn caller(n: Int) -> Int {
+  checked(n)
+}
+
+pub fn even(n: Int) -> Bool {
+  if n == 0 {
+    return true
+  }
+  return odd(n - 1)
+}
+
+pub fn odd(n: Int) -> Bool {
+  if n == 0 {
+    return unfinished() == 0
+  }
+  return even(n - 1)
+}
+
+pub fn through_lambda(xs: List<Int>) -> List<Int> {
+  xs.map(fn(x) {
+    assert x != 0, "no zeros"
+    return x
+  })
+}
+
+pub fn through_value(xs: List<Int>) -> List<Int> {
+  xs.map(checked)
+}
+
+pub fn through_bound<T: Ord>(a: T; than: T) -> Bool {
+  a.cmp(than) == Less
+}
+
+pub fn through_operator(a: Rank; than: Rank) -> Bool {
+  a < than
+}
+
+pub fn clean(n: Int) -> Int { n }
+
+fn boom(n: Int) -> Int { todo }
+
+pub type Ops = { run: fn(Int) -> Int }
+
+pub fn make() -> Ops {
+  Ops(boom)
+}
+
+pub fn exec(o: Ops) -> Int {
+  (o.run)(1)
+}
+
+pub fn apply(f: fn(Int) -> Int; x: Int) -> Int {
+  f(x)
+}
+
+type Num = { n: Int }
+
+impl Num {
+  // Only a contract: a call through a function value shows it.
+  fn halt(n: Int) -> Int
+    requires n > 1
+  { n }
+}
+
+pub fn make_assoc() -> Ops {
+  Ops(Num.halt)
+}
+
+pub fn first_of(fs: List<fn(Int) -> Int>) -> Int {
+  match fs.first() {
+    Some(f) => f(1),
+    None => 0,
+  }
+}

@@ -20,6 +20,7 @@ mod ty;
 
 pub(crate) use env::{Env, TEST};
 pub(crate) use impls::{law_data, mismatched};
+pub(crate) use infer::Reach;
 pub(crate) use ty::Def;
 pub(crate) use ty::{Prim, Tri};
 
@@ -32,13 +33,16 @@ use agl_syntax::{Applicability, Diagnostic};
 /// Types one file, reporting into `out`, then settles the E0161 fixes on
 /// whole `let`/`var` bindings the scope walk left for the types to decide
 /// (decision N-15). Returns the interfaces whose laws compare `Self` with
-/// `==`, for [`impls::law_data`].
+/// `==`, for [`impls::law_data`], and what each body reaches (design 026).
 pub(crate) fn check_file(
     env: &Env<'_>,
     unit: usize,
     res: &Resolved,
     out: &mut Vec<Diagnostic>,
-) -> std::collections::HashSet<Def> {
+) -> (
+    std::collections::HashSet<Def>,
+    Vec<(agl_syntax::Span, Reach)>,
+) {
     sig::check_file(env, unit, out);
     clash::check_file(env, unit, out);
     impls::check_file(env, unit, out);
@@ -89,5 +93,5 @@ pub(crate) fn check_file(
         };
         out.retain(|d| !(d.code == "E0161" && (typed.stray.contains(&d.span) || dead(&d.span))));
     }
-    typed.self_eq
+    (typed.self_eq, typed.reach)
 }

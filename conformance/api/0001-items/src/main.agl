@@ -1,0 +1,89 @@
+module app
+
+/// Money in cents.
+pub type Money = { cents: Int }
+
+pub opaque type Secret = { key: Int }
+
+pub resource type Handle = { id: Int }
+
+type Hidden = { n: Int }
+
+type Tucked = { n: Int }
+
+pub type Color = | Red | Green
+
+pub type Meters = new Int
+
+/// Something with an area.
+pub interface Shape {
+  /// Never negative.
+  fn area(self) -> Int
+
+  law positive(s: Self) {
+    s.area() >= 0
+  }
+}
+
+interface Private {
+  fn secret(self) -> Int
+}
+
+impl Money {
+  /// From a count of cents.
+  // A plain comment is dropped.
+  pub fn usd(cents: Int) -> Money {
+    Money(cents)
+  }
+
+  pub fn cents_of(self) -> Int {
+    self.cents
+  }
+
+  /// No money.
+  pub let zero: Money = Money(0)
+
+  fn internal(self) -> Int {
+    self.cents
+  }
+}
+
+impl Hidden {
+  pub fn n_of(self) -> Int {
+    self.n
+  }
+}
+
+impl Show for Money {
+  /// As text.
+  fn show(self) -> String { "money" }
+}
+
+impl Shape for Money {
+  fn area(self) -> Int {
+    self.cents
+  }
+}
+
+impl Private for Money {
+  fn secret(self) -> Int {
+    self.cents
+  }
+}
+
+impl Show for Hidden {
+  fn show(self) -> String { "hidden" }
+}
+
+/// Tries before giving up.
+pub let max_retries: Int = 3
+
+let local_limit: Int = 4
+
+/// The sum of two amounts.
+/// Never traps.
+pub fn add(a: Money; to: Money) -> Money {
+  Money(a.cents + to.cents)
+}
+
+fn helper() -> Int { 1 }

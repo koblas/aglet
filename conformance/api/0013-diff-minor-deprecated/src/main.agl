@@ -1,0 +1,19 @@
+module app
+
+pub type Money = { cents: Int }
+
+impl Money {
+  pub fn usd(cents: Int) -> Money {
+    Money(cents)
+  }
+}
+
+pub fn price(sku: String) -> Money {
+  Money(sku.len())
+}
+
+pub fn cost(sku: String) -> Money
+  deprecated use price
+{
+  price(sku)
+}

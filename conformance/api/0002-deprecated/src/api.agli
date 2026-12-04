@@ -1,0 +1,13 @@
+module app
+
+pub type Money = { cents: Int }
+
+fn double(self) -> Money
+  deprecated use Money.twice
+
+fn twice(self) -> Money
+
+pub fn lookup(sku: String) -> Int
+  deprecated use price_of
+
+pub fn price_of(sku: String) -> Int

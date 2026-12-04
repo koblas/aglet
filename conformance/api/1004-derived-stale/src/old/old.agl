@@ -1,0 +1,7 @@
+module app.old
+
+pub fn cost(n: Int) -> Int { n }
+
+pub fn price(n: Int) -> Int
+  deprecated use cost
+{ n }

@@ -1,0 +1,3 @@
+module app.clock
+
+pub fn wall(clock: Clock) -> Int

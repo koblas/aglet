@@ -1,0 +1,3 @@
+module app
+
+pub fn total(n: Int) -> Int

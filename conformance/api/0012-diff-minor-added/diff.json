@@ -1,0 +1,10 @@
+{
+  "changes": [
+    {
+      "change": "added",
+      "item": "Money.usd",
+      "module": "app"
+    }
+  ],
+  "label": "minor"
+}

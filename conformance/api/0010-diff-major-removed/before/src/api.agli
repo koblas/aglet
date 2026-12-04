@@ -1,0 +1,12 @@
+module app
+
+pub type Money = { cents: Int }
+
+Money.usd(cents: Int) -> Money
+
+Money.zero: Money
+
+pub fn cost(sku: String) -> Money
+  deprecated use price
+
+pub fn price(sku: String) -> Money

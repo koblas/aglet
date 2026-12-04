@@ -1,0 +1,9 @@
+[package]
+name = "app"
+
+[dependencies]
+zstd = { path = "../zstd" }
+plain = { path = "../plain" }
+
+[grants]
+foreign = ["app", "zstd"]

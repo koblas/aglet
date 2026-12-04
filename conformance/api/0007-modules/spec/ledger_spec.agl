@@ -1,0 +1,7 @@
+module app.spec
+
+import app.ledger
+
+fn balance_is_zero(t: Test) {
+  t.equal(ledger.balance(), want: 0)
+}

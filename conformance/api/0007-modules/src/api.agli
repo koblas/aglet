@@ -1,0 +1,4 @@
+module app
+
+pub fn total() -> Int
+  traps Todo

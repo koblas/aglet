@@ -10,6 +10,10 @@ use toml::Spanned;
 pub(crate) struct Manifest {
     pub(crate) name: String,
     pub(crate) dependencies: Vec<String>,
+    /// The handles `[grants] foreign` lists: packages that may declare
+    /// foreign items (spec section 8). Read leniently: a value that is not
+    /// a list of strings grants nothing.
+    pub(crate) foreign: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -17,6 +21,7 @@ struct Raw {
     package: Option<RawPackage>,
     #[serde(default)]
     dependencies: BTreeMap<Spanned<String>, toml::Value>,
+    grants: Option<toml::Value>,
 }
 
 #[derive(Deserialize)]
@@ -115,7 +120,25 @@ pub(crate) fn read(file: &SourceFile) -> (Option<Manifest>, Vec<Diagnostic>) {
             None => dependencies.push(handle),
         }
     }
-    (Some(Manifest { name, dependencies }), diags)
+    let foreign = raw
+        .grants
+        .as_ref()
+        .and_then(|g| g.get("foreign"))
+        .and_then(toml::Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|v| v.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default();
+    (
+        Some(Manifest {
+            name,
+            dependencies,
+            foreign,
+        }),
+        diags,
+    )
 }
 
 /// How a handle is declared: whole (`k = …` or a `[dependencies.k]`

@@ -1,0 +1,8 @@
+module app
+
+pub type Apple = | Red | Green
+
+pub type Zebra = | Stripe | Plain
+
+/// Pays.
+pub fn pay(amount: Int) -> Result<Int, Apple | Zebra | bill.Error>

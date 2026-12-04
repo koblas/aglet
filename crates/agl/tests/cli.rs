@@ -141,3 +141,121 @@ fn check_runs_the_names_pass_on_a_package() {
     assert_eq!(code(&o), 0, "{o:?}");
     assert!(o.stdout.is_empty(), "{o:?}");
 }
+
+/// Runs `git` in `d`; panics on failure.
+fn git(d: &Path, args: &[&str]) {
+    let o = Command::new("git")
+        .arg("-C")
+        .arg(d)
+        .args([
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.com",
+            "-c",
+            "commit.gpgsign=false",
+        ])
+        .args(args)
+        .output()
+        .expect("run git");
+    assert!(o.status.success(), "git {args:?}: {o:?}");
+}
+
+const API_PKG: &str = "module app\n\npub fn price(sku: String) -> Int {\n  sku.len()\n}\n";
+
+#[test]
+fn api_writes_checks_and_diffs() {
+    let d = dir("api");
+    std::fs::write(d.join("agl.toml"), "[package]\nname = \"app\"\n").unwrap();
+    std::fs::create_dir_all(d.join("src/old")).unwrap();
+    std::fs::write(d.join("src/main.agl"), API_PKG).unwrap();
+    std::fs::write(d.join("src/old/api.agli"), "module app.old\n").unwrap();
+
+    // A missing file and an orphan: `--check` fails and writes nothing.
+    let o = agl(&["api", "--check"], &d);
+    assert_eq!(code(&o), 1, "{o:?}");
+    let out = String::from_utf8_lossy(&o.stdout);
+    assert!(
+        out.contains("src/api.agli:1:1-1:1: error[E0930] `src/api.agli` is missing"),
+        "{out}"
+    );
+    assert!(
+        out.contains(
+            "src/old/api.agli:1:1-1:15: error[E0930] `src/old/api.agli` is not in a module"
+        ),
+        "{out}"
+    );
+    assert!(!d.join("src/api.agli").exists());
+    // `--json` gives the diagnostic shape.
+    let o = agl(&["api", "--check", "--json"], &d);
+    assert_eq!(code(&o), 1, "{o:?}");
+    let out = String::from_utf8_lossy(&o.stdout);
+    assert!(out.contains("\"code\":\"E0930\""), "{out}");
+
+    // `agl api` writes the file and removes the orphan; `--check` passes.
+    let o = agl(&["api"], &d);
+    assert_eq!(code(&o), 0, "{o:?}");
+    assert_eq!(
+        read(&d.join("src/api.agli")),
+        "module app\n\npub fn price(sku: String) -> Int\n"
+    );
+    assert!(!d.join("src/old/api.agli").exists());
+    assert_eq!(code(&agl(&["api", "--check"], &d)), 0);
+
+    // `--diff` against a commit: an added function is minor.
+    git(&d, &["init", "-q"]);
+    git(&d, &["add", "."]);
+    git(&d, &["commit", "-q", "-m", "one"]);
+    let more = format!("{API_PKG}\npub fn zero() -> Int {{ 0 }}\n");
+    std::fs::write(d.join("src/main.agl"), more).unwrap();
+    let o = agl(&["api", "--diff", "HEAD"], &d);
+    assert_eq!(code(&o), 0, "{o:?}");
+    let out = String::from_utf8_lossy(&o.stdout);
+    assert!(out.starts_with("minor\n"), "{out}");
+    assert!(out.contains("added app.zero"), "{out}");
+
+    // An unknown revision is a usage error.
+    let o = agl(&["api", "--diff", "nope"], &d);
+    assert_eq!(code(&o), 2);
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(err.contains("unknown revision `nope`"), "{err}");
+}
+
+#[test]
+fn api_on_a_package_with_errors_prints_diagnostics_only() {
+    let d = dir("api_errors");
+    std::fs::write(d.join("agl.toml"), "[package]\nname = \"app\"\n").unwrap();
+    std::fs::create_dir_all(d.join("src")).unwrap();
+    std::fs::write(
+        d.join("src/main.agl"),
+        "module app\n\npub fn f(n: Int) -> String {\n  n\n}\n",
+    )
+    .unwrap();
+    // A committed file stays: no files is not "no modules".
+    std::fs::write(d.join("src/api.agli"), "module app\n").unwrap();
+    for args in [&["api"][..], &["api", "--check"]] {
+        let o = agl(args, &d);
+        assert_eq!(code(&o), 1, "{o:?}");
+        let out = String::from_utf8_lossy(&o.stdout);
+        assert!(out.contains("E0200"), "{out}");
+        assert!(!out.contains("E0930"), "{out}");
+    }
+    assert_eq!(read(&d.join("src/api.agli")), "module app\n");
+}
+
+#[test]
+fn api_diff_needs_interface_files_at_the_revision() {
+    let d = dir("api_no_files");
+    std::fs::write(d.join("agl.toml"), "[package]\nname = \"app\"\n").unwrap();
+    std::fs::create_dir_all(d.join("src")).unwrap();
+    std::fs::write(d.join("src/main.agl"), API_PKG).unwrap();
+    git(&d, &["init", "-q"]);
+    git(&d, &["add", "."]);
+    git(&d, &["commit", "-q", "-m", "one"]);
+    let o = agl(&["api", "--diff", "HEAD"], &d);
+    assert_eq!(code(&o), 2, "{o:?}");
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(err.contains("has no api.agli files"), "{err}");
+    // `--check` and `--diff` are exclusive.
+    assert_eq!(code(&agl(&["api", "--check", "--diff", "HEAD"], &d)), 2);
+}

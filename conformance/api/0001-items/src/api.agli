@@ -1,0 +1,44 @@
+module app
+
+pub type Color = | Red | Green
+
+pub resource type Handle = { id: Int }
+
+pub type Meters = new Int
+
+/// Money in cents.
+pub type Money = { cents: Int }
+
+fn cents_of(self) -> Int
+
+/// From a count of cents.
+Money.usd(cents: Int) -> Money
+
+/// No money.
+Money.zero: Money
+
+impl Shape for Money {
+  fn area(self) -> Int
+}
+
+impl Show for Money {
+  /// As text.
+  fn show(self) -> String
+}
+
+pub opaque type Secret
+
+/// Something with an area.
+pub interface Shape {
+  /// Never negative.
+  fn area(self) -> Int
+
+  law positive(s: Self)
+}
+
+/// The sum of two amounts.
+/// Never traps.
+pub fn add(a: Money; to: Money) -> Money
+
+/// Tries before giving up.
+pub let max_retries: Int

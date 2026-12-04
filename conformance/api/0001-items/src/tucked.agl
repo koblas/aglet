@@ -1,0 +1,13 @@
+module app
+
+impl Tucked {
+  pub fn count(self) -> Int {
+    self.n
+  }
+
+  pub fn make() -> Int { 0 }
+}
+
+impl Show for Tucked {
+  fn show(self) -> String { "tucked" }
+}

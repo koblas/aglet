@@ -1,0 +1,50 @@
+module app
+
+import plain.text
+import zstd.raw
+
+pub foreign fn compress_bound(size: Int) -> Int = "ZSTD_compressBound"
+
+pub foreign resource type Stream = "ZSTD_freeCStream"
+
+pub fn bound_of(size: Int) -> Int {
+  compress_bound(size)
+}
+
+pub fn packed(size: Int) -> Int {
+  raw.pack(size)
+}
+
+pub fn trimmed(s: String) -> String {
+  text.trim(s)
+}
+
+pub fn local(n: Int) -> Int { n }
+
+pub fn less(a: text.Doc; b: text.Doc) -> Bool {
+  a < b
+}
+
+pub fn shown(a: text.Doc) -> String { f"{a}" }
+
+pub fn width(a: text.Doc) -> Int {
+  a.width()
+}
+
+pub fn sorted(xs: List<text.Doc>) -> List<text.Doc> {
+  xs.sort()
+}
+
+pub fn order<T: Ord>(a: T; b: T) -> Ordering {
+  a.cmp(b)
+}
+
+pub type Ops = { run: fn(String) -> String }
+
+pub fn make_dep() -> Ops {
+  Ops(text.trim)
+}
+
+pub fn exec(o: Ops) -> String {
+  (o.run)("x")
+}
