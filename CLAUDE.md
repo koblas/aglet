@@ -13,7 +13,7 @@ invoke `agl-slice`.
 
 | Piece | What it is |
 | --- | --- |
-| `agl-slice` skill | Two lanes. **Direct** covers tooling, refactors and known-fix bugs. **Slice** covers spec behaviour and runs: orient, design note, design review, conformance cases first, implement, verify, code review, one fix pass, record, commit |
+| `agl-slice` skill | Two lanes. **Direct** covers tooling, refactors and known-fix bugs. **Slice** covers spec behaviour and runs: orient, design note, design review, conformance cases first, implement, verify, code review (two rounds at most), one fix pass, record, commit, one PR against `main`. One session per slice |
 | `agl-spec` skill | Reading the spec doc, and what to do when it is silent or wrong |
 | `rust-compiler` skill | Crate layout, the front-end contract, diagnostics, tests, blessing |
 | `handoff` skill | Ends a phase: brings the note, decisions and README up to date, commits, and prints the next session's prompt |

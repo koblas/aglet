@@ -12,7 +12,7 @@ down now, in the place the next session will read.
 | Phase | Where the hand-off lives |
 | --- | --- |
 | Slice designed (note reviewed, no code yet) | `docs/design/NNN-*.md`, status `reviewed` |
-| Slice built (verified, reviewed, committed) | The design note (status `built`), `docs/decisions.md` and the README status table |
+| Slice built (verified, reviewed, committed, PR open) | The design note (status `built`), `docs/decisions.md` and the README status table |
 | Fix pass done | The design note's `## Review` section: each finding fixed (with its sha) or deferred (with its reason and issue) |
 
 ## 2. Make the record complete
