@@ -58,6 +58,11 @@ impl<'a> Ast<'a> {
         })
     }
 
+    /// The children of `n`, nodes and tokens, in order.
+    pub(crate) fn children(&self, n: u32) -> &'a [Child] {
+        self.parsed.tree.children(n)
+    }
+
     /// The first child node of `n` of kind `k`.
     pub(crate) fn node_of(&self, n: u32, k: SyntaxKind) -> Option<u32> {
         self.nodes(n).find(|&m| self.kind(m) == Some(k))

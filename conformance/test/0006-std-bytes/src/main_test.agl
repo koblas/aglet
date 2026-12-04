@@ -1,0 +1,32 @@
+module app
+
+import std.bytes
+
+fn members(t: Test) {
+  let b = "héllo".to_bytes()
+  t.equal(b.len(), want: 6)
+  t.equal(b.get(0), want: Some(104))
+  t.equal(b.get(6), want: None)
+  t.equal(b.slice(from: 1, to: 3).to_string(), want: Some("é"))
+  t.equal(b.slice(from: 1, to: 2).to_string(), want: None)
+  t.equal(b.slice(from: 4, to: 99).len(), want: 2)
+  t.equal(b.slice(from: 5, to: 2).len(), want: 0)
+  t.equal(b.slice(from: 0, to: 1).compact(), want: "h".to_bytes())
+  t.equal(Bytes.empty().len(), want: 0)
+  t.equal(Bytes.zeroed(3), want: bytes.concat([Bytes.zeroed(1), Bytes.zeroed(2)]))
+}
+
+fn functions(t: Test) {
+  let ab = [bytes.from_hex("0a").or(Bytes.empty()), bytes.from_hex("FF").or(Bytes.empty())]
+  t.equal(bytes.to_hex(bytes.concat(ab)), want: "0aff")
+  t.equal(bytes.to_hex(bytes.join(ab, separator: "-".to_bytes())), want: "0a2dff")
+  t.equal(bytes.to_hex(bytes.from_hex("0aFf").or(Bytes.empty())), want: "0aff")
+  t.equal(bytes.from_hex("abc"), want: None)
+  t.equal(bytes.from_hex("zz"), want: None)
+  t.equal(bytes.to_base64("fo".to_bytes()), want: "Zm8=")
+  t.equal(bytes.to_base64("foo".to_bytes()), want: "Zm9v")
+  t.equal(bytes.to_base64("f".to_bytes()), want: "Zg==")
+  t.equal(bytes.from_base64("Zm8="), want: Some("fo".to_bytes()))
+  t.equal(bytes.from_base64("Zm8"), want: None)
+  t.equal(bytes.from_base64("Zm9="), want: None)
+}

@@ -1,0 +1,11 @@
+module app
+
+import std.string
+
+fn list_text(xs: List<Int>) -> String { f"{string.debug(xs)}" }
+
+fn map_text(m: Map<String, Int>) -> String { f"{string.debug(m)}" }
+
+fn pair_text(p: (Int, String)) -> String { f"pair {string.debug(p)}" }
+
+fn count_text(xs: List<Int>) -> String { f"{xs.len()} items" }

@@ -15,7 +15,8 @@ use crate::scope::Resolved;
 use crate::syntax::Ast;
 use crate::types::{Facts, TEST};
 use agl_ir::{self as ir, FuncId, Program, Shape, TypeId, TypeInfo};
-use agl_syntax::{Keyword, SyntaxKind};
+use agl_syntax::{Child, Keyword, Punct, SyntaxKind, TokenKind};
+use std::cell::RefCell;
 use std::collections::HashMap;
 
 /// What lowering reads, per package.
@@ -37,6 +38,10 @@ struct Ids {
     types: HashMap<(usize, String), TypeId>,
     /// Prelude types by name.
     prelude: HashMap<&'static str, TypeId>,
+    /// What each package refinement's `.of` checks, by (unit, `TypeDecl`
+    /// node); absent when it is not built (`matching`, a bound that is not
+    /// a literal, a refined refinement).
+    refines: HashMap<(usize, u32), ir::Refine>,
 }
 
 /// Lowers every function, constant and type of the package, and lists its
@@ -53,6 +58,7 @@ pub(crate) fn program(input: &Input<'_>) -> Program {
     let mut ids = Ids::default();
     prelude_types(&mut prog, &mut ids);
     let decls = collect(input, &mut prog, &mut ids);
+    let std_refs = RefCell::new(Vec::new());
     for d in &decls {
         let (Some(u), Some(ast)) = (
             input.units.get(d.unit),
@@ -68,6 +74,7 @@ pub(crate) fn program(input: &Input<'_>) -> Program {
             facts: input.facts.get(d.unit),
             ids: &ids,
             prog_types: &prog.types,
+            std: &std_refs,
         };
         match d.kind {
             DeclKind::Fn(id) => {
@@ -85,6 +92,7 @@ pub(crate) fn program(input: &Input<'_>) -> Program {
         }
     }
     prog.tests = tests(input, &ids);
+    prog.std = std_refs.into_inner();
     prog
 }
 
@@ -157,6 +165,9 @@ fn collect(input: &Input<'_>, prog: &mut Program, ids: &mut Ids) -> Vec<Decl> {
                     let Some(name) = ast.upper(item).map(|t| ast.text(t).to_string()) else {
                         continue;
                     };
+                    if let Some(r) = refinement(&ast, item) {
+                        ids.refines.insert((unit, item), r);
+                    }
                     let Some(shape) = type_shape(&ast, item) else {
                         continue;
                     };
@@ -247,6 +258,119 @@ fn impl_owner(ast: &Ast<'_>, n: u32) -> String {
         .and_then(|t| ast.upper(t))
         .map(|t| ast.text(t).to_string())
         .unwrap_or_default()
+}
+
+/// What refinement `decl`'s `.of` checks: an `in` range on an integer or
+/// float type, or a `len` range, with literal bounds.
+fn refinement(ast: &Ast<'_>, decl: u32) -> Option<ir::Refine> {
+    let def = ast.node_of(decl, SyntaxKind::RefineDef)?;
+    let base = ast
+        .nodes(def)
+        .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))?;
+    if ast.kind(base) != Some(SyntaxKind::PathType) || ast.qualifier(base).is_some() {
+        return None;
+    }
+    let base = ast.text(ast.upper(base)?);
+    let range = ast.node_of(def, SyntaxKind::Range)?;
+    let (mut low, mut high, mut dots, mut inclusive) = (None, None, false, false);
+    for c in ast.children(range) {
+        match c {
+            Child::Token(t) => match ast.token(*t).map(|k| k.kind) {
+                Some(TokenKind::Punct(Punct::DotDot)) => dots = true,
+                Some(TokenKind::Punct(Punct::DotDotEq)) => (dots, inclusive) = (true, true),
+                _ => {}
+            },
+            Child::Node(n) if dots => high = Some(*n),
+            Child::Node(n) => low = Some(*n),
+        }
+    }
+    let len = ast.tokens(def).any(|t| ast.text(t) == "len");
+    let float = matches!(base, "Float" | "Float32");
+    if float && !len {
+        let low = low.map_or(Some(None), |n| number(ast, n, true).map(Some))?;
+        let high = high.map_or(Some(None), |n| number(ast, n, true).map(Some))?;
+        return Some(ir::Refine::Float {
+            low: low.map(Num::float),
+            high: high.map(Num::float),
+            high_inclusive: inclusive,
+        });
+    }
+    let ints = [
+        "Int", "Int8", "Int16", "Int32", "UInt8", "UInt16", "UInt32", "UInt64",
+    ];
+    if !len && !ints.contains(&base) {
+        return None;
+    }
+    let low = low.map_or(Some(None), |n| number(ast, n, false).map(Some))?;
+    let high = high.map_or(Some(None), |n| number(ast, n, false).map(Some))?;
+    let low = low.and_then(Num::int);
+    let high = match high.and_then(Num::int) {
+        Some(h) if !inclusive => Some(h.checked_sub(1)?),
+        h => h,
+    };
+    Some(if len {
+        ir::Refine::Len { low, high }
+    } else {
+        ir::Refine::Int { low, high }
+    })
+}
+
+/// A literal bound.
+#[derive(Clone, Copy)]
+enum Num {
+    Int(i128),
+    Float(f64),
+}
+
+impl Num {
+    fn int(self) -> Option<i128> {
+        match self {
+            Num::Int(n) => Some(n),
+            Num::Float(_) => None,
+        }
+    }
+
+    #[allow(clippy::cast_precision_loss)]
+    fn float(self) -> f64 {
+        match self {
+            Num::Int(n) => n as f64,
+            Num::Float(f) => f,
+        }
+    }
+}
+
+/// A literal number, with an optional leading `-`; `None` for any other
+/// expression (a constant bound is not built).
+fn number(ast: &Ast<'_>, n: u32, float: bool) -> Option<Num> {
+    match ast.kind(n)? {
+        SyntaxKind::PrefixExpr => {
+            let minus = ast
+                .tokens(n)
+                .any(|t| ast.token(t).map(|k| k.kind) == Some(TokenKind::Punct(Punct::Minus)));
+            let inner = ast.nodes(n).next()?;
+            match (minus, number(ast, inner, float)?) {
+                (true, Num::Int(v)) => Some(Num::Int(-v)),
+                (true, Num::Float(v)) => Some(Num::Float(-v)),
+                _ => None,
+            }
+        }
+        SyntaxKind::Literal => {
+            let t = ast.tokens(n).next()?;
+            let tok = ast.token(t)?;
+            let text = tok
+                .value
+                .clone()
+                .unwrap_or_else(|| ast.text(t).to_string())
+                .replace('_', "");
+            match tok.kind {
+                TokenKind::Int if float => Some(Num::Float(text.parse().ok()?)),
+                TokenKind::Int => Some(Num::Int(body::parse_int(&text)?)),
+                TokenKind::Float => Some(Num::Float(text.parse().ok()?)),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
 }
 
 /// A record's, newtype's or sum's shape. A refinement has no constructor

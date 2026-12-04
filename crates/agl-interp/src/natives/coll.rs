@@ -1,0 +1,437 @@
+//! `List`, `Map` and `Set` members and `std.list` (DOC-SPEC 13,
+//! "Collections"). A `mut self` member changes `args[0]` through
+//! `Rc::make_mut`: in place when the caller's value has one owner.
+
+use super::{Entry, arg, list, natural, need_ord, receiver, size};
+use crate::eval::{Eval, Interp, internal};
+use crate::value::{Value, compare, equal};
+use agl_ir::Loc;
+use std::cmp::Ordering;
+use std::rc::Rc;
+
+pub(super) const ENTRIES: &[Entry] = &[
+    Entry(&["List", "Map", "Set"], "len", |_, _, a, _| {
+        Ok(Value::int(match arg(a, 0)? {
+            Value::List(xs) | Value::Set(xs) => xs.len(),
+            Value::Map(es) => es.len(),
+            _ => return internal("`len` of a value that is no collection"),
+        }))
+    }),
+    Entry(&["List"], "is_empty", |_, _, a, _| {
+        Ok(Value::Bool(list(a, 0)?.is_empty()))
+    }),
+    Entry(&["List"], "get", |i, _, a, loc| {
+        let n = natural(a, 1, loc)?;
+        Ok(i.option(list(a, 0)?.get(n).cloned()))
+    }),
+    Entry(&["List"], "first", |i, _, a, _| {
+        Ok(i.option(list(a, 0)?.first().cloned()))
+    }),
+    Entry(&["List"], "last", |i, _, a, _| {
+        Ok(i.option(list(a, 0)?.last().cloned()))
+    }),
+    Entry(&["List"], "push", |_, _, a, _| {
+        let item = arg(a, 1)?.clone();
+        items_mut(a)?.push(item);
+        Ok(Value::Unit)
+    }),
+    Entry(&["List"], "pop", |i, _, a, _| {
+        let v = items_mut(a)?.pop();
+        Ok(i.option(v))
+    }),
+    Entry(&["List"], "replace", list_replace),
+    Entry(&["List"], "remove", list_remove),
+    Entry(&["List"], "append", |_, _, a, _| {
+        let more = list(a, 1)?.clone();
+        items_mut(a)?.extend(more.iter().cloned());
+        Ok(Value::Unit)
+    }),
+    Entry(&["List"], "slice", |_, _, a, loc| {
+        let (from, to) = (natural(a, 1, loc)?, natural(a, 2, loc)?);
+        let xs = list(a, 0)?;
+        let from = from.min(xs.len());
+        let to = to.clamp(from, xs.len());
+        Ok(Value::list(xs.get(from..to).unwrap_or_default().to_vec()))
+    }),
+    Entry(&["List"], "contains", |_, _, a, _| {
+        let item = arg(a, 1)?;
+        Ok(Value::Bool(list(a, 0)?.iter().any(|x| equal(x, item))))
+    }),
+    Entry(&["List"], "map", map),
+    // Sequential: the functions it takes are pure, so the order of the
+    // calls cannot be observed.
+    Entry(&["List"], "par_map", map),
+    Entry(&["List"], "filter", |i, _, a, loc| {
+        let (xs, f) = (list(a, 0)?.clone(), arg(a, 1)?.clone());
+        let mut out = Vec::new();
+        for x in xs.iter() {
+            if truth(i.call_value(&f, vec![x.clone()], loc)?)? {
+                out.push(x.clone());
+            }
+        }
+        Ok(Value::list(out))
+    }),
+    Entry(&["List"], "fold", |i, _, a, loc| {
+        let (xs, mut acc, f) = (list(a, 0)?.clone(), arg(a, 1)?.clone(), arg(a, 2)?.clone());
+        for x in xs.iter() {
+            acc = i.call_value(&f, vec![acc, x.clone()], loc)?;
+        }
+        Ok(acc)
+    }),
+    Entry(&["List"], "any", |i, _, a, loc| {
+        let (xs, f) = (list(a, 0)?.clone(), arg(a, 1)?.clone());
+        for x in xs.iter() {
+            if truth(i.call_value(&f, vec![x.clone()], loc)?)? {
+                return Ok(Value::Bool(true));
+            }
+        }
+        Ok(Value::Bool(false))
+    }),
+    Entry(&["List"], "all", |i, _, a, loc| {
+        let (xs, f) = (list(a, 0)?.clone(), arg(a, 1)?.clone());
+        for x in xs.iter() {
+            if !truth(i.call_value(&f, vec![x.clone()], loc)?)? {
+                return Ok(Value::Bool(false));
+            }
+        }
+        Ok(Value::Bool(true))
+    }),
+    Entry(&["List"], "find", |i, _, a, loc| {
+        let (xs, f) = (list(a, 0)?.clone(), arg(a, 1)?.clone());
+        for x in xs.iter() {
+            if truth(i.call_value(&f, vec![x.clone()], loc)?)? {
+                return Ok(i.option(Some(x.clone())));
+            }
+        }
+        Ok(i.option(None))
+    }),
+    Entry(&["List"], "sort", |_, _, a, loc| {
+        let mut xs = list(a, 0)?.to_vec();
+        if let Some(x) = xs.first() {
+            need_ord(x, loc)?;
+        }
+        // Stable (DOC-SPEC 13).
+        xs.sort_by(|x, y| compare(x, y).unwrap_or(Ordering::Equal));
+        Ok(Value::list(xs))
+    }),
+    Entry(&["List"], "sort_by", sort_by),
+    Entry(&["List"], "reverse", |_, _, a, _| {
+        Ok(Value::list(list(a, 0)?.iter().rev().cloned().collect()))
+    }),
+    Entry(&["List"], "enumerate", |_, _, a, _| {
+        let xs = list(a, 0)?;
+        Ok(Value::list(
+            xs.iter()
+                .enumerate()
+                .map(|(n, x)| pair(Value::int(n), x.clone()))
+                .collect(),
+        ))
+    }),
+    Entry(&["List"], "zip", |_, _, a, _| {
+        let (xs, ys) = (list(a, 0)?, list(a, 1)?);
+        Ok(Value::list(
+            xs.iter()
+                .zip(ys.iter())
+                .map(|(x, y)| pair(x.clone(), y.clone()))
+                .collect(),
+        ))
+    }),
+    Entry(&["Map"], "from", |_, _, a, loc| {
+        let mut es = Vec::new();
+        for p in list(a, 0)?.iter() {
+            let (k, v) = unpair(p)?;
+            need_ord(&k, loc)?;
+            es.push((k, v));
+        }
+        es.sort_by(|x, y| order(&x.0, &y.0));
+        // Of equal keys the first stays and a later pair's value wins
+        // (DOC-SPEC 13, SR-13).
+        let mut out: Vec<(Value, Value)> = Vec::with_capacity(es.len());
+        for (k, v) in es {
+            match out.last_mut() {
+                Some(last) if order(&last.0, &k) == Ordering::Equal => last.1 = v,
+                _ => out.push((k, v)),
+            }
+        }
+        Ok(Value::Map(Rc::new(out)))
+    }),
+    Entry(&["Map"], "get", |i, _, a, loc| {
+        let (es, k) = (entries(a)?, arg(a, 1)?);
+        let v = search(es, by_key, k, loc)?
+            .ok()
+            .and_then(|at| es.get(at))
+            .map(|e| e.1.clone());
+        Ok(i.option(v))
+    }),
+    Entry(&["Map"], "has", |_, _, a, loc| {
+        let (es, k) = (entries(a)?, arg(a, 1)?);
+        Ok(Value::Bool(search(es, by_key, k, loc)?.is_ok()))
+    }),
+    Entry(&["Map"], "insert", |_, _, a, loc| {
+        let (k, v) = (arg(a, 1)?.clone(), arg(a, 2)?.clone());
+        let Value::Map(es) = receiver(a)? else {
+            return internal("a `Map` member of a value that is no Map");
+        };
+        map_insert(Rc::make_mut(es), k, v, loc)?;
+        Ok(Value::Unit)
+    }),
+    Entry(&["Map"], "remove", |i, _, a, loc| {
+        let k = arg(a, 1)?.clone();
+        let Value::Map(es) = receiver(a)? else {
+            return internal("a `Map` member of a value that is no Map");
+        };
+        let at = search(es, by_key, &k, loc)?;
+        let v = match at {
+            Ok(at) if at < es.len() => Some(Rc::make_mut(es).remove(at).1),
+            _ => None,
+        };
+        Ok(i.option(v))
+    }),
+    Entry(&["Map"], "keys", |_, _, a, _| {
+        Ok(Value::list(
+            entries(a)?.iter().map(|e| e.0.clone()).collect(),
+        ))
+    }),
+    Entry(&["Map"], "values", |_, _, a, _| {
+        Ok(Value::list(
+            entries(a)?.iter().map(|e| e.1.clone()).collect(),
+        ))
+    }),
+    Entry(&["Map"], "entries", |_, _, a, _| {
+        Ok(Value::list(
+            entries(a)?
+                .iter()
+                .map(|(k, v)| pair(k.clone(), v.clone()))
+                .collect(),
+        ))
+    }),
+    Entry(&["Set"], "from", |_, _, a, loc| {
+        let mut xs = list(a, 0)?.to_vec();
+        for x in &xs {
+            need_ord(x, loc)?;
+        }
+        xs.sort_by(order);
+        // Of equal items the first stays (SR-13).
+        xs.dedup_by(|later, kept| order(kept, later) == Ordering::Equal);
+        Ok(Value::Set(Rc::new(xs)))
+    }),
+    Entry(&["Set"], "has", |_, _, a, loc| {
+        let (xs, x) = (set(a, 0)?, arg(a, 1)?);
+        Ok(Value::Bool(search(xs, itself, x, loc)?.is_ok()))
+    }),
+    Entry(&["Set"], "insert", |_, _, a, loc| {
+        let x = arg(a, 1)?.clone();
+        let Value::Set(xs) = receiver(a)? else {
+            return internal("a `Set` member of a value that is no Set");
+        };
+        set_insert(Rc::make_mut(xs), x, loc)?;
+        Ok(Value::Unit)
+    }),
+    Entry(&["Set"], "remove", |_, _, a, loc| {
+        let x = arg(a, 1)?.clone();
+        let Value::Set(xs) = receiver(a)? else {
+            return internal("a `Set` member of a value that is no Set");
+        };
+        if let Ok(at) = search(xs, itself, &x, loc)?
+            && at < xs.len()
+        {
+            Rc::make_mut(xs).remove(at);
+        }
+        Ok(Value::Unit)
+    }),
+    Entry(&["Set"], "union", |_, _, a, _| union(a)),
+    Entry(&["Set"], "intersect", |_, _, a, loc| {
+        set_filter(a, true, loc)
+    }),
+    Entry(&["Set"], "minus", |_, _, a, loc| set_filter(a, false, loc)),
+    Entry(&["Set"], "to_list", |_, _, a, _| {
+        Ok(Value::list(set(a, 0)?.to_vec()))
+    }),
+    Entry(&["list"], "repeat", |_, _, a, loc| {
+        let n = size(a, 1, loc)?;
+        let item = arg(a, 0)?;
+        Ok(Value::list(std::iter::repeat_n(item.clone(), n).collect()))
+    }),
+    Entry(&["list"], "concat", |_, _, a, _| {
+        let mut out = Vec::new();
+        for xs in list(a, 0)?.iter() {
+            match xs {
+                Value::List(xs) => out.extend(xs.iter().cloned()),
+                _ => return internal("a `List<List<T>>` holding a value that is no List"),
+            }
+        }
+        Ok(Value::list(out))
+    }),
+    Entry(&["list"], "unzip", |_, _, a, _| {
+        let (mut xs, mut ys) = (Vec::new(), Vec::new());
+        for p in list(a, 0)?.iter() {
+            let (x, y) = unpair(p)?;
+            xs.push(x);
+            ys.push(y);
+        }
+        Ok(pair(Value::list(xs), Value::list(ys)))
+    }),
+];
+
+fn truth(v: Value) -> Eval<bool> {
+    match v {
+        Value::Bool(b) => Ok(b),
+        _ => internal("a predicate that returned no Bool"),
+    }
+}
+
+fn pair(a: Value, b: Value) -> Value {
+    Value::Tuple(Rc::new(vec![a, b]))
+}
+
+fn unpair(p: &Value) -> Eval<(Value, Value)> {
+    match p {
+        Value::Tuple(xs) => match (xs.first(), xs.get(1)) {
+            (Some(a), Some(b)) => Ok((a.clone(), b.clone())),
+            _ => internal("a pair with fewer than two items"),
+        },
+        _ => internal("a pair that is no tuple"),
+    }
+}
+
+/// The items of the `List` receiver, to change.
+fn items_mut(a: &mut [Value]) -> Eval<&mut Vec<Value>> {
+    match receiver(a)? {
+        Value::List(xs) => Ok(Rc::make_mut(xs)),
+        _ => internal("a `List` member of a value that is no List"),
+    }
+}
+
+/// The old item, or `None` and no change out of range (SR-13).
+fn list_replace(i: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value> {
+    let n = natural(a, 1, loc)?;
+    let item = arg(a, 2)?.clone();
+    if n >= list(a, 0)?.len() {
+        return Ok(i.option(None));
+    }
+    let old = items_mut(a)?
+        .get_mut(n)
+        .map(|slot| std::mem::replace(slot, item));
+    Ok(i.option(old))
+}
+
+fn list_remove(i: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value> {
+    let n = natural(a, 1, loc)?;
+    if n >= list(a, 0)?.len() {
+        return Ok(i.option(None));
+    }
+    let old = items_mut(a)?.remove(n);
+    Ok(i.option(Some(old)))
+}
+
+fn map(i: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value> {
+    let (xs, f) = (list(a, 0)?.clone(), arg(a, 1)?.clone());
+    let mut out = Vec::with_capacity(xs.len());
+    for x in xs.iter() {
+        out.push(i.call_value(&f, vec![x.clone()], loc)?);
+    }
+    Ok(Value::list(out))
+}
+
+/// Stable, by the keys `key` gives, each computed once, in order.
+fn sort_by(i: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value> {
+    let (xs, f) = (list(a, 0)?.clone(), arg(a, 1)?.clone());
+    let mut keyed = Vec::with_capacity(xs.len());
+    for x in xs.iter() {
+        keyed.push((i.call_value(&f, vec![x.clone()], loc)?, x.clone()));
+    }
+    if let Some((k, _)) = keyed.first() {
+        need_ord(k, loc)?;
+    }
+    keyed.sort_by(|x, y| compare(&x.0, &y.0).unwrap_or(Ordering::Equal));
+    Ok(Value::list(keyed.into_iter().map(|(_, x)| x).collect()))
+}
+
+fn entries(a: &[Value]) -> Eval<&Rc<Vec<(Value, Value)>>> {
+    match arg(a, 0)? {
+        Value::Map(es) => Ok(es),
+        _ => internal("a `Map` member of a value that is no Map"),
+    }
+}
+
+fn set(a: &[Value], i: usize) -> Eval<&Rc<Vec<Value>>> {
+    match arg(a, i)? {
+        Value::Set(xs) => Ok(xs),
+        _ => internal("a `Set` member of a value that is no Set"),
+    }
+}
+
+/// Binary search of `xs`, sorted by `key`, for `k`: its index, or where
+/// it goes.
+fn search<T>(xs: &[T], key: fn(&T) -> &Value, k: &Value, loc: Loc) -> Eval<Result<usize, usize>> {
+    need_ord(k, loc)?;
+    Ok(xs.binary_search_by(|x| compare(key(x), k).unwrap_or(Ordering::Equal)))
+}
+
+fn by_key(e: &(Value, Value)) -> &Value {
+    &e.0
+}
+
+fn itself(v: &Value) -> &Value {
+    v
+}
+
+fn map_insert(es: &mut Vec<(Value, Value)>, k: Value, v: Value, loc: Loc) -> Eval<()> {
+    match search(es, by_key, &k, loc)? {
+        Ok(at) => {
+            if let Some(e) = es.get_mut(at) {
+                e.1 = v;
+            }
+        }
+        Err(at) => es.insert(at.min(es.len()), (k, v)),
+    }
+    Ok(())
+}
+
+fn set_insert(xs: &mut Vec<Value>, x: Value, loc: Loc) -> Eval<()> {
+    if let Err(at) = search(xs, itself, &x, loc)? {
+        xs.insert(at.min(xs.len()), x);
+    }
+    Ok(())
+}
+
+/// The built-in order of two values that both have it (`need_ord`).
+fn order(x: &Value, y: &Value) -> Ordering {
+    compare(x, y).unwrap_or(Ordering::Equal)
+}
+
+/// A merge of two sorted sets; of equal items the receiver's stays.
+fn union(a: &[Value]) -> Eval<Value> {
+    let (xs, ys) = (set(a, 0)?, set(a, 1)?);
+    let mut out = Vec::with_capacity(xs.len() + ys.len());
+    let (mut xi, mut yi) = (xs.iter().peekable(), ys.iter().peekable());
+    loop {
+        let next = match (xi.peek(), yi.peek()) {
+            (Some(x), Some(y)) => match order(x, y) {
+                Ordering::Less => xi.next(),
+                Ordering::Greater => yi.next(),
+                Ordering::Equal => {
+                    yi.next();
+                    xi.next()
+                }
+            },
+            (Some(_), None) => xi.next(),
+            (None, Some(_)) => yi.next(),
+            (None, None) => break,
+        };
+        out.extend(next.cloned());
+    }
+    Ok(Value::Set(Rc::new(out)))
+}
+
+/// The items of the receiver that are (`keep`) or are not in the other.
+fn set_filter(a: &[Value], keep: bool, loc: Loc) -> Eval<Value> {
+    let (xs, ys) = (set(a, 0)?, set(a, 1)?);
+    let mut out = Vec::new();
+    for x in xs.iter() {
+        if search(ys, itself, x, loc)?.is_ok() == keep {
+            out.push(x.clone());
+        }
+    }
+    Ok(Value::Set(Rc::new(out)))
+}

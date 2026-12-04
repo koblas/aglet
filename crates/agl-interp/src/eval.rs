@@ -5,10 +5,11 @@
 //! [`Failure`] that ends the running test; nothing here panics on a
 //! program, however it is written.
 
-use crate::value::{self, Value, data_name, equal, field_index, float_cmp};
+use crate::natives::{self, Native};
+use crate::value::{self, Callable, Value, compare, data_name, equal, field_index};
 use agl_ir::{
     Arg, BinOp, Expr, FieldKey, FloatTy, FuncId, IntTy, Loc, MAX_DEPTH, Mode, Pat, Place, Program,
-    Stmt, TestOp, UnOp,
+    Refine, Stmt, TestOp, UnOp,
 };
 use std::cmp::Ordering;
 use std::rc::Rc;
@@ -40,7 +41,7 @@ pub(crate) enum Flow {
     Fail(Failure),
 }
 
-type Eval<T> = Result<T, Flow>;
+pub(crate) type Eval<T> = Result<T, Flow>;
 
 /// A failed check: where, and its lines of text.
 #[derive(Clone, Debug)]
@@ -64,21 +65,23 @@ pub(crate) struct Interp<'p> {
     here: Loc,
     /// The failed checks of the running test.
     pub(crate) reports: Vec<Report>,
+    /// The native of each entry of `prog.std`, when one is built.
+    natives: Vec<Option<Native>>,
 }
 
-fn fail<T>(stop: Stop, loc: Loc) -> Eval<T> {
+pub(crate) fn fail<T>(stop: Stop, loc: Loc) -> Eval<T> {
     Err(Flow::Fail(Failure {
         stop,
         loc: Some(loc),
     }))
 }
 
-fn trap<T>(kind: &'static str, what: impl Into<String>, loc: Loc) -> Eval<T> {
+pub(crate) fn trap<T>(kind: &'static str, what: impl Into<String>, loc: Loc) -> Eval<T> {
     fail(Stop::Trap(kind, what.into()), loc)
 }
 
 /// A broken lowering invariant: reported as a failure, never a panic.
-fn internal<T>(what: &str) -> Eval<T> {
+pub(crate) fn internal<T>(what: &str) -> Eval<T> {
     Err(Flow::Fail(Failure {
         stop: Stop::Unsupported(format!("internal error: {what}")),
         loc: None,
@@ -94,6 +97,11 @@ impl<'p> Interp<'p> {
             depth: 0,
             here: Loc::default(),
             reports: Vec::new(),
+            natives: prog
+                .std
+                .iter()
+                .map(|r| natives::lookup(&r.owner, &r.name))
+                .collect(),
         }
     }
 
@@ -302,7 +310,7 @@ impl<'p> Interp<'p> {
             Expr::Bool(b) => Ok(Value::Bool(*b)),
             Expr::Int(n, ty) => Ok(Value::Int(*n, *ty)),
             Expr::Float(f, ty) => Ok(Value::Float(*f, *ty)),
-            Expr::Str(s) => Ok(Value::Str(Rc::from(s.as_str()))),
+            Expr::Str(s) => Ok(Value::string(s)),
             Expr::Local(s) => self.slot(*s),
             Expr::Const(id) => self.constant(*id),
             Expr::Call { func, args, loc } => {
@@ -328,6 +336,36 @@ impl<'p> Interp<'p> {
                 }
                 self.here = *loc;
                 self.call(*func, values, &back, *loc)
+            }
+            Expr::Std { op, args, loc } => self.std_call(*op, args, *loc),
+            Expr::Func(f) => Ok(Value::Func(Callable::Named(*f))),
+            Expr::CallValue { callee, args, loc } => {
+                let f = self.eval(callee)?;
+                let args = self.eval_all(args)?;
+                self.here = *loc;
+                self.call_value(&f, args, *loc)
+            }
+            Expr::Format(parts) => {
+                let mut out = String::new();
+                for p in parts {
+                    match &self.eval(p)? {
+                        Value::Str(s) => out.push_str(s.str()),
+                        _ => return internal("an `f` literal part that is no String"),
+                    }
+                }
+                Ok(Value::string(&out))
+            }
+            Expr::Show(e) => {
+                let v = self.eval(e)?;
+                match value::show(&v) {
+                    Some(s) => Ok(Value::string(&s)),
+                    None => internal("built-in `Show` of a value that has none"),
+                }
+            }
+            Expr::RefineOf { check, value } => {
+                let v = self.eval(value)?;
+                let ok = refine_holds(*check, &v);
+                Ok(self.option(ok.then_some(v)))
             }
             Expr::Construct { ty, variant, args } => {
                 let mut fields = Vec::with_capacity(args.len());
@@ -512,16 +550,25 @@ impl<'p> Interp<'p> {
                 Ok(())
             }
             Stmt::ForEach { pat, items, body } => {
-                let list = self.eval(items)?;
-                let Value::List(items) = &list else {
-                    return fail(
-                        Stop::Unsupported(
-                            "not built yet in the bootstrap interpreter: `for` over a Set, Map or Seq (#94, #95)".into(),
-                        ),
-                        loc_of(body).unwrap_or_default(),
-                    );
+                // The collection as it was when the loop began; a `Map`
+                // gives `(key, value)` in key order (DOC-SPEC 4).
+                let items: Vec<Value> = match &self.eval(items)? {
+                    Value::List(xs) | Value::Set(xs) => xs.to_vec(),
+                    Value::Map(es) => es
+                        .iter()
+                        .map(|(k, v)| Value::Tuple(Rc::new(vec![k.clone(), v.clone()])))
+                        .collect(),
+                    _ => {
+                        return fail(
+                            Stop::Unsupported(
+                                "not built yet in the bootstrap interpreter: `for` over a Seq (#95)"
+                                    .into(),
+                            ),
+                            loc_of(body).unwrap_or(self.here),
+                        );
+                    }
                 };
-                for item in items.iter() {
+                for item in &items {
                     self.bind(pat, item)?;
                     if !self.loop_body(body)? {
                         break;
@@ -552,9 +599,11 @@ impl<'p> Interp<'p> {
             }
             Stmt::Assert { cond, message, loc } => {
                 if self.truth(cond)? {
-                    Ok(())
-                } else {
-                    trap("Assertion", message.clone(), *loc)
+                    return Ok(());
+                }
+                match &self.eval(message)? {
+                    Value::Str(m) => trap("Assertion", m.str(), *loc),
+                    _ => internal("an `assert` message that is no String"),
                 }
             }
             Stmt::Expr(e) => self.eval(e).map(|_| ()),
@@ -593,7 +642,7 @@ impl<'p> Interp<'p> {
                 Ok(true)
             }
             Pat::Int(n) => Ok(matches!(v, Value::Int(m, _) if m == n)),
-            Pat::Str(s) => Ok(matches!(v, Value::Str(t) if **t == **s)),
+            Pat::Str(s) => Ok(matches!(v, Value::Str(t) if t.str() == s)),
             Pat::Bool(b) => Ok(matches!(v, Value::Bool(c) if c == b)),
             Pat::Unit => Ok(true),
             Pat::Range {
@@ -649,6 +698,108 @@ impl<'p> Interp<'p> {
         }
     }
 
+    // ---- std natives and function values ----
+
+    /// A std call: the receiver and arguments left to right, a `mut self`
+    /// receiver taken out of its place so the native updates it in place
+    /// when it is its only owner (DOC-SPEC 15), and put back after.
+    fn std_call(&mut self, op: u32, args: &[Arg], loc: Loc) -> Eval<Value> {
+        let mut values = Vec::with_capacity(args.len());
+        let mut back = Vec::new();
+        for (i, a) in args.iter().enumerate() {
+            match a {
+                Arg::Value(x) => values.push(self.eval(x)?),
+                Arg::Mut(p) => {
+                    values.push(Value::Unit);
+                    back.push((i, p));
+                }
+            }
+        }
+        for &(i, p) in &back {
+            let v = self.take_place(p)?;
+            if let Some(slot) = values.get_mut(i) {
+                *slot = v;
+            }
+        }
+        self.here = loc;
+        let prog = self.prog;
+        let owner = prog.std.get(op as usize).map_or("", |r| r.owner.as_str());
+        let native = self.natives.get(op as usize).copied().flatten();
+        let result = match native {
+            Some(f) => f(self, owner, &mut values, loc),
+            None => {
+                let what = self
+                    .prog
+                    .std
+                    .get(op as usize)
+                    .map_or("?".to_string(), |r| format!("{}.{}", r.owner, r.name));
+                fail(
+                    Stop::Unsupported(format!(
+                        "not built yet in the bootstrap interpreter: `{what}` (#95)"
+                    )),
+                    loc,
+                )
+            }
+        };
+        for &(i, p) in &back {
+            let v = values.get_mut(i).map(std::mem::take).unwrap_or(Value::Unit);
+            self.write_place(p, v)?;
+        }
+        result
+    }
+
+    /// Moves the value out of place `p`, leaving `()` there.
+    fn take_place(&mut self, p: &Place) -> Eval<Value> {
+        let prog = self.prog;
+        let Some(root) = self
+            .frames
+            .last_mut()
+            .and_then(|f| f.get_mut(p.root as usize))
+        else {
+            return internal("a place outside its frame");
+        };
+        let mut cur = root;
+        for name in &p.fields {
+            let Value::Data(d) = cur else {
+                return internal("a field of a value that has none");
+            };
+            let Some(i) = field_index(prog, d, name) else {
+                return internal("an unknown field");
+            };
+            let Some(next) = Rc::make_mut(d).fields.get_mut(i) else {
+                return internal("an unknown field");
+            };
+            cur = next;
+        }
+        Ok(std::mem::take(cur))
+    }
+
+    /// Calls a function value with `args`.
+    pub(crate) fn call_value(&mut self, f: &Value, args: Vec<Value>, loc: Loc) -> Eval<Value> {
+        match f {
+            Value::Func(Callable::Named(id)) => self.call(*id, args, &[], loc),
+            _ => internal("a call of a value that is no function"),
+        }
+    }
+
+    /// `Some(v)` or `None`.
+    pub(crate) fn option(&self, v: Option<Value>) -> Value {
+        let ty = self.prog.prelude.option;
+        match v {
+            Some(v) => Value::data(ty, Some(0), vec![v]),
+            None => Value::data(ty, Some(1), Vec::new()),
+        }
+    }
+
+    /// `Ok(v)` or `Err(e)`.
+    pub(crate) fn result(&self, r: Result<Value, Value>) -> Value {
+        let ty = self.prog.prelude.result;
+        match r {
+            Ok(v) => Value::data(ty, Some(0), vec![v]),
+            Err(e) => Value::data(ty, Some(1), vec![e]),
+        }
+    }
+
     // ---- the Test API ----
 
     fn test_op(&mut self, op: TestOp, args: &[Value], loc: Loc) -> Eval<Value> {
@@ -682,7 +833,7 @@ impl<'p> Interp<'p> {
             TestOp::Check => {
                 if !matches!(arg(0), Value::Bool(true)) {
                     let reason = match &arg(1) {
-                        Value::Str(s) => s.to_string(),
+                        Value::Str(s) => s.str().to_string(),
                         _ => String::new(),
                     };
                     self.reports.push(Report {
@@ -693,13 +844,46 @@ impl<'p> Interp<'p> {
             }
             TestOp::Fail => {
                 let reason = match &arg(0) {
-                    Value::Str(s) => s.to_string(),
+                    Value::Str(s) => s.str().to_string(),
                     _ => String::new(),
                 };
                 return fail(Stop::Fail(reason), loc);
             }
         }
         Ok(Value::Unit)
+    }
+}
+
+/// Whether `v` lies in refinement `r` (DOC-SPEC 12). NaN lies in no
+/// float range.
+fn refine_holds(r: Refine, v: &Value) -> bool {
+    let within = |n: i128, low: Option<i128>, high: Option<i128>| {
+        low.is_none_or(|l| n >= l) && high.is_none_or(|h| n <= h)
+    };
+    match (r, v) {
+        (Refine::Int { low, high }, Value::Int(n, _)) => within(*n, low, high),
+        (
+            Refine::Float {
+                low,
+                high,
+                high_inclusive,
+            },
+            Value::Float(f, _),
+        ) => {
+            !f.is_nan()
+                && low.is_none_or(|l| *f >= l)
+                && high.is_none_or(|h| if high_inclusive { *f <= h } else { *f < h })
+        }
+        (Refine::Len { low, high }, v) => {
+            let n = match v {
+                Value::Str(t) => t.str().chars().count(),
+                Value::Bytes(t) => t.bytes().len(),
+                Value::List(xs) => xs.len(),
+                _ => return false,
+            };
+            within(i128::try_from(n).unwrap_or(i128::MAX), low, high)
+        }
+        _ => false,
     }
 }
 
@@ -720,7 +904,7 @@ fn loc_of(e: &Expr) -> Option<Loc> {
 // ---- operators ----
 
 /// An integer result, trapped with `Overflow` outside its type's range.
-fn int(n: Option<i128>, ty: IntTy, loc: Loc) -> Eval<Value> {
+pub(crate) fn int(n: Option<i128>, ty: IntTy, loc: Loc) -> Eval<Value> {
     let (lo, hi) = ty.range();
     match n {
         Some(n) if lo <= n && n <= hi => Ok(Value::Int(n, ty)),
@@ -733,7 +917,7 @@ fn int(n: Option<i128>, ty: IntTy, loc: Loc) -> Eval<Value> {
 }
 
 /// A float result, rounded to binary32 for `Float32`.
-fn float(f: f64, ty: FloatTy) -> Value {
+pub(crate) fn float(f: f64, ty: FloatTy) -> Value {
     #[allow(clippy::cast_possible_truncation)]
     let f = match ty {
         FloatTy::Float32 => f64::from(f as f32),
@@ -756,11 +940,9 @@ fn binary(op: BinOp, a: Value, b: Value, loc: Loc) -> Eval<Value> {
         BinOp::Eq => return Ok(Value::Bool(equal(&a, &b))),
         BinOp::Ne => return Ok(Value::Bool(!equal(&a, &b))),
         BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => {
-            let ord = match (&a, &b) {
-                (Value::Int(x, _), Value::Int(y, _)) => x.cmp(y),
-                (Value::Float(x, _), Value::Float(y, _)) => float_cmp(*x, *y),
-                (Value::Str(x), Value::Str(y)) => x.cmp(y),
-                _ => {
+            let ord = match compare(&a, &b) {
+                Some(o) => o,
+                None => {
                     return fail(
                         Stop::Unsupported(
                             "not built yet in the bootstrap interpreter: comparing values through `Ord` (#95)".into(),

@@ -238,7 +238,14 @@ impl Walk<'_, '_> {
             self.lin.known_receivers.insert(receiver);
         }
         if matches!(sig.receiver, Some((Mode::Mut, _))) {
+            self.facts.mut_receivers.insert(n);
             self.mut_receiver(n, member);
+        }
+        if let Some(owner) = Owner::of(&self.env.root(&self.tab.resolve(bt))) {
+            self.std_fact(n, owner.name(), member);
+            if let Some(f) = self.facts.std.get_mut(&n) {
+                f.method = true;
+            }
         }
         self.take_receiver(n, sig);
         self.sig_value(n, member.to_string(), sig, Some(bt))
@@ -1018,6 +1025,9 @@ impl Walk<'_, '_> {
             return None;
         }
         let base = self.env.refinement_base(t)?;
+        self.facts
+            .refine_of
+            .insert(n, super::RefineOf::Pkg { unit, decl });
         let sig = Sig {
             params: vec![Param {
                 node: 0,
@@ -1339,6 +1349,7 @@ impl Walk<'_, '_> {
         };
         let tn = self.head_name(&t);
         if sig.receiver.is_none() {
+            self.std_fact(n, owner.name(), member);
             return self.sig_value(n, format!("{tn}.{member}"), &sig, None);
         }
         if self.is_callee(n)

@@ -1,16 +1,17 @@
 module app
 
+import std.bytes
+
 fn closure(t: Test) {
   t.equal(apply(fn(x) { x + 1 }, 1), want: 2)
 }
 
-fn interpolation(t: Test) {
-  let n = 1
-  t.equal(f"n = {n}", want: "n = 1")
+fn seq(t: Test) {
+  t.equal([1, 2].seq().count(), want: 2)
 }
 
-fn std_method(t: Test) {
-  t.equal("abc".len(), want: 3)
+fn std_function_as_value(t: Test) {
+  t.equal(["hi".to_bytes()].map(bytes.to_hex), want: ["6869"])
 }
 
 fn generated_values(t: Test) {
@@ -23,4 +24,20 @@ fn simulated_io(t: Test) {
 
 fn contract(t: Test) {
   t.equal(positive(1), want: 1)
+}
+
+fn associated_constant(t: Test) {
+  t.equal(Int.max_value, want: 0)
+}
+
+fn compiler_provided_method(t: Test) {
+  t.equal(1.cmp(2), want: Ordering.Less)
+}
+
+fn ord_through_an_impl(t: Test) {
+  t.equal([Rank(2), Rank(1)].sort(), want: [Rank(1), Rank(2)])
+}
+
+fn show_through_a_bound(t: Test) {
+  t.equal(label(1), want: "<1>")
 }

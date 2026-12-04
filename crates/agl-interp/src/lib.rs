@@ -7,7 +7,10 @@
 //! can hit ends its own test; nothing here panics on a program.
 
 mod eval;
+mod natives;
 mod value;
+
+pub use natives::members as native_members;
 
 use agl_ir::{Loc, Program};
 use eval::{Failure, Interp, Stop};

@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`List<String>` does not implement `Show`, and `main`'s error type must: the runtime shows the error it returns; wrap it in a `type` of your own that has `impl Show`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 67,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 55,
+        "line": 4
+      }
+    }
+  }
+]

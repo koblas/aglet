@@ -205,6 +205,8 @@ pub(crate) struct Walk<'e, 'a> {
     fn_sites: Vec<(u32, Option<crate::items::Item>)>,
     /// What lowering reads (design 028).
     facts: Facts,
+    /// Each `f` literal placeholder and its type, for `facts.shows`.
+    placeholders: Vec<(u32, Ty)>,
     /// The callee node of every call.
     called: HashSet<u32>,
 }
@@ -313,6 +315,7 @@ pub(crate) fn check_file(
         fn_sites: Vec::new(),
         called: HashSet::new(),
         facts: Facts::default(),
+        placeholders: Vec::new(),
     };
     w.sc_written = w.written_second_class();
     for ev in ast.tree().preorder() {
@@ -331,6 +334,11 @@ pub(crate) fn check_file(
         .into_iter()
         .map(|(n, t)| (n, w.tab.settle(&t)))
         .collect();
+    for (n, t) in std::mem::take(&mut w.placeholders) {
+        let t = w.tab.settle(&t);
+        let show = w.show_fact(&t);
+        w.facts.shows.insert(n, show);
+    }
     Typed {
         facts: w.facts,
         values: w.values,
@@ -387,6 +395,46 @@ pub(crate) struct Facts {
     pub(crate) ctors: HashMap<u32, Ty>,
     /// Each integer and float literal's type, settled after the file.
     pub(crate) lits: HashMap<u32, Ty>,
+    /// Each node that names a std member the checker types (design 031):
+    /// a method's callee, an associated function, a std module's function
+    /// or constant. The owner is its `impl` header's type, or its module.
+    pub(crate) std: HashMap<u32, StdFact>,
+    /// How each `f` literal placeholder shows, settled after the file.
+    pub(crate) shows: HashMap<u32, ShowFact>,
+    /// Each `R.of` callee: the refinement it checks.
+    pub(crate) refine_of: HashMap<u32, RefineOf>,
+}
+
+/// A std member, as its signature line names it.
+#[derive(Clone, Debug)]
+pub(crate) struct StdFact {
+    pub(crate) owner: &'static str,
+    pub(crate) name: String,
+    /// A std constant, such as `math.pi`: read, not called.
+    pub(crate) constant: bool,
+    /// A method: the callee's base is its receiver.
+    pub(crate) method: bool,
+}
+
+/// How a placeholder's value becomes text.
+#[derive(Clone, Debug)]
+pub(crate) enum ShowFact {
+    /// The built-in `Show` of a primitive or `()`, a refinement's through
+    /// its base.
+    Builtin,
+    /// The `show` of the type's `impl Show`.
+    Item(crate::items::Item),
+    /// Anything else, by its type's name.
+    Other(String),
+}
+
+/// The refinement an `R.of` checks.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum RefineOf {
+    /// A package refinement: its declaration.
+    Pkg { unit: usize, decl: u32 },
+    /// `Natural`, `Positive` or `Byte`.
+    Prelude(&'static str),
 }
 
 fn is_expr(k: SyntaxKind) -> bool {
@@ -1974,6 +2022,26 @@ impl Walk<'_, '_> {
         crate::types::std_sigs::Owner::named(name)
     }
 
+    /// The prelude refinement a type path names, `Natural` in
+    /// `Natural.of`, when no package type of that name shadows it.
+    fn prelude_refinement_path(&self, base: u32) -> Option<&'static str> {
+        if self.ast.kind(base)? != SyntaxKind::NameExpr {
+            return None;
+        }
+        let name = self.ast.text(self.ast.upper(base)?);
+        if self
+            .env
+            .table(self.module)
+            .is_some_and(|tb| tb.types.contains_key(name))
+        {
+            return None;
+        }
+        crate::std_lib::PRELUDE_REFINEMENTS
+            .iter()
+            .find(|r| **r == name)
+            .copied()
+    }
+
     /// A literal receiver of a std method is an `Int` or a `Float`
     /// (decision SL-10): `3.abs()`, `2.5.sqrt()`.
     fn literal_receiver(&mut self, bt: Ty, member: &str) -> Ty {
@@ -2046,9 +2114,14 @@ impl Walk<'_, '_> {
                     if !upper
                         && let Some(sig) = self.env.std.function(sm.name, &member).map(Rc::clone)
                     {
+                        self.std_fact(n, sm.name, &member);
                         return self.sig_value(n, format!("{}.{member}", sm.name), &sig, None);
                     }
                     if !upper && let Some(t) = self.env.std.constant(sm.name, &member) {
+                        self.std_fact(n, sm.name, &member);
+                        if let Some(f) = self.facts.std.get_mut(&n) {
+                            f.constant = true;
+                        }
                         return t.clone();
                     }
                     self.std_unknown.insert(n);
@@ -2113,6 +2186,11 @@ impl Walk<'_, '_> {
                 return Ty::Unknown;
             }
             return self.param_member(n, &p, &member, span);
+        }
+        if member == "of"
+            && let Some(r) = self.prelude_refinement_path(base)
+        {
+            self.facts.refine_of.insert(n, RefineOf::Prelude(r));
         }
         if !upper && let Some(owner) = self.prelude_type_path(base) {
             return self.std_type_member(n, owner, &member, span);
@@ -2648,9 +2726,40 @@ impl Walk<'_, '_> {
         }
     }
 
+    /// Records that node `n` names std member `name` of `owner`.
+    pub(super) fn std_fact(&mut self, n: u32, owner: &'static str, name: &str) {
+        self.facts.std.insert(
+            n,
+            StdFact {
+                owner,
+                name: name.to_string(),
+                constant: false,
+                method: false,
+            },
+        );
+    }
+
+    /// How a placeholder of settled type `t` shows: built in for a
+    /// primitive or `()` (a refinement through its base), else through the
+    /// type's `impl Show` entry, never an inherent `show` (spec section 1).
+    fn show_fact(&self, t: &Ty) -> ShowFact {
+        let root = self.env.root(t);
+        if matches!(root, Ty::Unit) || matches!(root, Ty::Prim(p) if p != Prim::Bytes) {
+            return ShowFact::Builtin;
+        }
+        if let Ty::Named(Def::Pkg { .. }, _) = &root
+            && let Some(e) = self.env.impl_for(&root, &Def::Prelude("Show"))
+            && let Some(it) = e.methods.get("show")
+        {
+            return ShowFact::Item(*it);
+        }
+        ShowFact::Other(self.name_of(&root))
+    }
+
     /// E0240 when `{e}` in an `f` literal has a type that does not
     /// implement `Show` (spec section 1; decision GN-8).
     fn interp_show(&mut self, e: u32, t: &Ty) {
+        self.placeholders.push((e, t.clone()));
         self.implicit_reach(self.ast.span(e), t);
         let t = self.tab.resolve(t);
         if self.env.lost_param(&t) {
@@ -2678,6 +2787,8 @@ impl Walk<'_, '_> {
                 "a law sees only its interface's methods on `Self`".to_string()
             }
             Ty::Param(_) => format!("add the bound `{tn}: Show`"),
+            // A refinement of a container counts as its base.
+            _ if super::bounds::debug_only(&self.env.root(&t)) => self.debug_fix(e),
             _ if let Some((arg, b)) = self.env.blocked_by(&t, &show) => {
                 let an = self.name_of(&arg);
                 let bn = self.env.show_ty(self.unit, &b.as_ty());
@@ -2693,6 +2804,18 @@ impl Walk<'_, '_> {
             self.ast.span(e),
             format!("`{tn}` does not implement `Show`, so `{{…}}` cannot embed it: {fix}"),
         );
+    }
+
+    /// E0240's advice for a container or tuple placeholder: its text is
+    /// `string.debug`'s (DOC-SPEC 6).
+    fn debug_fix(&self, e: u32) -> String {
+        let span = self.ast.span(e);
+        let text = self
+            .ast
+            .src
+            .get(span.start as usize..span.end as usize)
+            .unwrap_or("…");
+        format!("write `{{string.debug({text})}}`, with `import std.string`")
     }
 
     /// Whether the expression being typed is an operator operand, looking

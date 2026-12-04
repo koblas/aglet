@@ -1,0 +1,10 @@
+ok    app.list_reads
+ok    app.list_changes
+ok    app.higher_order_with_named_functions
+ok    app.sort_is_stable_and_total
+ok    app.maps
+ok    app.sets
+ok    app.for_walks_the_value_at_the_start
+ok    app.list_functions
+
+8 tests: 8 passed, 0 failed

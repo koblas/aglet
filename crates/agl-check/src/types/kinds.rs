@@ -216,11 +216,16 @@ fn main_show(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
             continue;
         };
         let bn = env.show_ty(unit, &bad);
+        let fix = if super::bounds::debug_only(&env.root(&bad)) {
+            "wrap it in a `type` of your own that has `impl Show`".to_string()
+        } else {
+            format!("write `impl Show for {bn}`")
+        };
         out.push(Diagnostic::error(
             "E0240",
             ast.span(e),
             format!(
-                "`{bn}` does not implement `Show`, and `main`'s error type must: the runtime shows the error it returns; write `impl Show for {bn}`"
+                "`{bn}` does not implement `Show`, and `main`'s error type must: the runtime shows the error it returns; {fix}"
             ),
         ));
     }

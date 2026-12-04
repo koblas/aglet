@@ -4,12 +4,13 @@ use super::Ids;
 use crate::items::ItemKind;
 use crate::scope::Resolved;
 use crate::syntax::Ast;
-use crate::types::{Def, Facts, Ty};
+use crate::types::{Def, Facts, RefineOf, ShowFact, Ty};
 use agl_ir::{
     self as ir, Arg, BinOp, Expr, FieldKey, FloatTy, IntTy, Loc, MAX_DEPTH, Mode, Pat, Place,
     Shape, Stmt, TestOp, TypeInfo, UnOp,
 };
-use agl_syntax::{Keyword, Punct, SourceFile, Span, SyntaxKind, TokenKind};
+use agl_syntax::{Child, Keyword, Punct, SourceFile, Span, SyntaxKind, TokenKind};
+use std::cell::RefCell;
 use std::collections::HashMap;
 
 /// What every body of one file reads.
@@ -21,6 +22,8 @@ pub(super) struct Cx<'a> {
     pub(super) facts: Option<&'a Facts>,
     pub(super) ids: &'a Ids,
     pub(super) prog_types: &'a [TypeInfo],
+    /// The std members called so far, `Program::std`.
+    pub(super) std: &'a RefCell<Vec<ir::StdRef>>,
 }
 
 /// The state of one body: its frame's slots.
@@ -308,12 +311,88 @@ impl<'c, 'a> Body<'c, 'a> {
         }
     }
 
-    /// A plain string literal; an `f` literal is #94's.
+    /// A plain string literal, or an `f` literal's parts joined: its text
+    /// and each placeholder's `Show` text (spec section 1).
     fn string(&mut self, n: u32) -> Expr {
-        match self.plain_text(n) {
-            Some(s) => Expr::Str(s),
-            None => self.unsupported(n, not_built("an `f` literal", "#94")),
+        if let Some(s) = self.plain_text(n) {
+            return Expr::Str(s);
         }
+        let mut parts = Vec::new();
+        for c in self.ast().children(n) {
+            match *c {
+                Child::Token(t) => {
+                    let Some(tok) = self.ast().token(t) else {
+                        continue;
+                    };
+                    if tok.kind == TokenKind::StrPart {
+                        let text = match &tok.value {
+                            Some(v) => v.clone(),
+                            None => self.ast().text(t).to_string(),
+                        };
+                        parts.push(Expr::Str(text));
+                    }
+                }
+                Child::Node(i) if self.ast().kind(i) == Some(SyntaxKind::Interp) => {
+                    match self.exprs(i).first() {
+                        Some(&e) => {
+                            let shown = self.show(e);
+                            parts.push(shown);
+                        }
+                        None => {
+                            parts.push(
+                                self.unsupported(i, "internal error: an empty placeholder".into()),
+                            );
+                        }
+                    }
+                }
+                Child::Node(_) => {}
+            }
+        }
+        Expr::Format(parts)
+    }
+
+    /// The `Show` text of placeholder expression `e`.
+    fn show(&mut self, e: u32) -> Expr {
+        let fact = self.facts().and_then(|f| f.shows.get(&e)).cloned();
+        match fact {
+            Some(ShowFact::Builtin) => Expr::Show(Box::new(self.expr(e))),
+            Some(ShowFact::Item(it)) => match self.cx.ids.funcs.get(&(it.unit, it.node)) {
+                Some(&func) => Expr::Call {
+                    func,
+                    args: vec![Arg::Value(self.expr(e))],
+                    loc: self.loc(e),
+                },
+                None => self.unsupported(e, not_built("a foreign `show`", "foreign code")),
+            },
+            Some(ShowFact::Other(name)) => {
+                let head = name.split('<').next().unwrap_or_default();
+                let issue = match head {
+                    "Option" | "Result" => "#121",
+                    "Trap" => "#96",
+                    "Cancelled" => "step 5",
+                    _ => "#95",
+                };
+                self.unsupported(e, not_built(&format!("`Show` of `{name}`"), issue))
+            }
+            None => self.unsupported(e, "internal error: a placeholder with no type".into()),
+        }
+    }
+
+    /// The index of std member `name` of `owner` in `Program::std`.
+    fn std_op(&self, owner: &str, name: &str) -> u32 {
+        let r = ir::StdRef {
+            owner: owner.to_string(),
+            name: name.to_string(),
+        };
+        let mut all = self.cx.std.borrow_mut();
+        let at = match all.iter().position(|x| *x == r) {
+            Some(i) => i,
+            None => {
+                all.push(r);
+                all.len() - 1
+            }
+        };
+        u32::try_from(at).unwrap_or(u32::MAX)
     }
 
     fn plain_text(&self, n: u32) -> Option<String> {
@@ -358,13 +437,20 @@ impl<'c, 'a> Body<'c, 'a> {
                     Some(&id) => Expr::Const(id),
                     None => self.unsupported(n, "internal error: an unknown constant".into()),
                 },
-                _ => self.unsupported(n, not_built("a function used as a value", "#95")),
+                ItemKind::Fn => match self.cx.ids.funcs.get(&(it.unit, it.node)) {
+                    Some(&f) => Expr::Func(f),
+                    None => self.unsupported(
+                        n,
+                        not_built("a foreign function as a value", "foreign code"),
+                    ),
+                },
+                _ => self.unsupported(n, not_built("this item used as a value", "#95")),
             };
         }
         if let Some(owner) = facts.and_then(|f| f.ctors.get(&n)) {
             return self.construct(n, owner, Vec::new());
         }
-        self.unsupported(n, not_built("this name", "#94"))
+        self.unsupported(n, not_built("this name", "#95"))
     }
 
     fn field(&mut self, n: u32) -> Expr {
@@ -383,12 +469,29 @@ impl<'c, 'a> Body<'c, 'a> {
         if facts.is_some_and(|f| f.items.contains_key(&n) || f.ctors.contains_key(&n)) {
             return self.item_or_ctor(n);
         }
+        if let Some(s) = facts.and_then(|f| f.std.get(&n)) {
+            if s.constant {
+                return Expr::Std {
+                    op: self.std_op(s.owner, &s.name),
+                    args: Vec::new(),
+                    loc: self.loc(n),
+                };
+            }
+            return self.unsupported(n, not_built("a std function used as a value", "#95"));
+        }
         let m = self.member_name(n);
         if facts.is_some_and(|f| f.test_methods.contains_key(&n)) {
-            let issue = if m == "io" { "step 5" } else { "#94" };
+            let issue = if m == "io" { "step 5" } else { "step 6" };
             return self.unsupported(n, not_built(&format!("`t.{m}`"), issue));
         }
-        self.unsupported(n, not_built(&format!("`.{m}`"), "#94"))
+        // What the std listing does not model: associated constants
+        // (#98) and members the checker leaves open (#100).
+        let issue = if m == "min_value" || m == "max_value" {
+            "#98"
+        } else {
+            "#100"
+        };
+        self.unsupported(n, not_built(&format!("`.{m}`"), issue))
     }
 
     fn member_name(&self, n: u32) -> String {
@@ -418,7 +521,7 @@ impl<'c, 'a> Body<'c, 'a> {
             _ => None,
         };
         let Some(ty) = ty else {
-            return self.unsupported(n, not_built(&format!("the constructor `{name}`"), "#94"));
+            return self.unsupported(n, not_built(&format!("the constructor `{name}`"), "#95"));
         };
         let variant = match self.cx.prog_types.get(ty as usize).map(|t| &t.shape) {
             Some(Shape::Sum(vs)) => match vs.iter().position(|v| v.name == name) {
@@ -455,16 +558,33 @@ impl<'c, 'a> Body<'c, 'a> {
             let values = args.iter().map(|&a| self.arg_value(a)).collect();
             return self.construct(callee, owner, values);
         }
+        if let Some(s) = facts.and_then(|f| f.std.get(&callee)) {
+            return self.std_call(n, callee, s.owner, &s.name.clone(), s.method, &args);
+        }
+        if let Some(r) = facts.and_then(|f| f.refine_of.get(&callee)).copied() {
+            return self.refine_of(n, r, &args);
+        }
+        if let Some(id) = self.cx.res.and_then(|r| r.locals.get(&callee)).copied() {
+            let values = args.iter().map(|&a| self.arg_value(a)).collect();
+            return Expr::CallValue {
+                callee: Box::new(Expr::Local(self.slot_of(id))),
+                args: values,
+                loc,
+            };
+        }
         let Some(it) = facts.and_then(|f| f.items.get(&callee)).copied() else {
             let what = match self.ast().kind(callee) {
                 Some(SyntaxKind::FieldExpr) => format!("`.{}`", self.member_name(callee)),
                 _ => "a call through a function value".into(),
             };
-            // A method found through an interface or bound is dispatch
-            // (#95); one with no recorded item is a std method (#94).
-            let dispatch = facts.is_some_and(|f| f.receivers.contains(&callee));
+            // A method found through an interface or bound, or one of the
+            // compiler-provided interfaces (`cmp`, `show`, …), is dispatch
+            // (#95); any other is a member the std listing leaves open
+            // (#100).
+            let dispatch = facts.is_some_and(|f| f.receivers.contains(&callee))
+                || ["cmp", "show", "eq", "hash"].contains(&self.member_name(callee).as_str());
             let issue = if what.starts_with('`') && !dispatch {
-                "#94"
+                "#100"
             } else {
                 "#95"
             };
@@ -518,6 +638,87 @@ impl<'c, 'a> Body<'c, 'a> {
             func,
             args: out,
             loc,
+        }
+    }
+
+    /// A std call: the receiver first for a method, a `mut self` one as
+    /// a place.
+    fn std_call(
+        &mut self,
+        n: u32,
+        callee: u32,
+        owner: &str,
+        name: &str,
+        method: bool,
+        args: &[u32],
+    ) -> Expr {
+        let mut out = Vec::new();
+        if method {
+            let Some(recv) = self.exprs(callee).first().copied() else {
+                return self.unsupported(n, "internal error: a method with no receiver".into());
+            };
+            let mut_self = self
+                .facts()
+                .is_some_and(|f| f.mut_receivers.contains(&callee));
+            out.push(if mut_self {
+                match self.place(recv) {
+                    Some(p) => Arg::Mut(p),
+                    None => {
+                        return self.unsupported(
+                            recv,
+                            "internal error: a `mut self` receiver that is no place".into(),
+                        );
+                    }
+                }
+            } else {
+                Arg::Value(self.expr(recv))
+            });
+        }
+        for &a in args {
+            out.push(Arg::Value(self.arg_value(a)));
+        }
+        Expr::Std {
+            op: self.std_op(owner, name),
+            args: out,
+            loc: self.loc(n),
+        }
+    }
+
+    /// `R.of(value)` for refinement `r`.
+    fn refine_of(&mut self, n: u32, r: RefineOf, args: &[u32]) -> Expr {
+        let check = match r {
+            RefineOf::Pkg { unit, decl } => self.cx.ids.refines.get(&(unit, decl)).copied(),
+            RefineOf::Prelude(name) => match name {
+                "Natural" => Some(ir::Refine::Int {
+                    low: Some(0),
+                    high: None,
+                }),
+                "Positive" => Some(ir::Refine::Int {
+                    low: Some(1),
+                    high: None,
+                }),
+                "Byte" => Some(ir::Refine::Int {
+                    low: Some(0),
+                    high: Some(255),
+                }),
+                _ => None,
+            },
+        };
+        let Some(check) = check else {
+            return self.unsupported(
+                n,
+                not_built(
+                    "`.of` on a `matching` refinement or one whose bounds are not literals",
+                    "step 6",
+                ),
+            );
+        };
+        let Some(&a) = args.first() else {
+            return self.unsupported(n, "internal error: `.of` with no value".into());
+        };
+        Expr::RefineOf {
+            check,
+            value: Box::new(self.arg_value(a)),
         }
     }
 
@@ -757,19 +958,16 @@ impl<'c, 'a> Body<'c, 'a> {
             SyntaxKind::GuardStmt => self.guard(n),
             SyntaxKind::AssertStmt => {
                 let cond = self.exprs(n).first().copied();
-                let msg = self
-                    .ast()
-                    .node_of(n, SyntaxKind::StringLit)
-                    .and_then(|s| self.plain_text(s));
+                let msg = self.ast().node_of(n, SyntaxKind::StringLit);
                 match (cond, msg) {
-                    (Some(c), Some(message)) => Stmt::Assert {
-                        cond: self.expr(c),
-                        message,
-                        loc: self.loc(n),
-                    },
-                    (Some(_), None) => Stmt::Expr(
-                        self.unsupported(n, not_built("an `assert` with an `f` literal", "#94")),
-                    ),
+                    (Some(c), Some(m)) => {
+                        let cond = self.expr(c);
+                        Stmt::Assert {
+                            cond,
+                            message: self.string(m),
+                            loc: self.loc(n),
+                        }
+                    }
                     _ => Stmt::Expr(self.unsupported(n, "internal error: an `assert`".into())),
                 }
             }
@@ -1067,7 +1265,7 @@ fn is_pattern(k: SyntaxKind) -> bool {
     )
 }
 
-fn parse_int(text: &str) -> Option<i128> {
+pub(super) fn parse_int(text: &str) -> Option<i128> {
     let t = text.replace('_', "");
     let v = if let Some(h) = t.strip_prefix("0x") {
         u64::from_str_radix(h, 16).ok()?

@@ -1,0 +1,21 @@
+module app
+
+fn list_text(xs: List<Int>) -> String { f"{xs}" }
+
+fn map_text(m: Map<String, Int>) -> String { f"{m}" }
+
+fn set_text(s: Set<Int>) -> String { f"{s}" }
+
+fn pair_text(p: (Int, String)) -> String { f"{p}" }
+
+fn label<T: Show>(x: T) -> String { f"{x}" }
+
+fn bound_text() -> String {
+  label([1, 2])
+}
+
+type Few = List<Int> len 0..=2
+
+fn few_text(xs: Few) -> String { f"{xs}" }
+
+fn generic_text<T: Show>(xs: List<T>) -> String { f"{xs}" }

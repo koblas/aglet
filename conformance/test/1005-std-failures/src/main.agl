@@ -1,0 +1,24 @@
+module app
+
+/// Item 2 reaches `todo` and item 3 overflows: `par_map` reports the
+/// first item's trap.
+fn explode(n: Int) -> Int {
+  if n == 2 {
+    todo
+  } else if n == 3 {
+    2.pow(64)
+  } else {
+    n
+  }
+}
+
+fn first_word(text: String) -> Option<String> {
+  let words = text.split(" ")
+  let first = words.first()?
+  return if first.is_empty() { None } else { Some(first) }
+}
+
+fn head_len(words: List<String>) -> Option<Int> {
+  let first = words.first()?
+  return Some(first.len())
+}

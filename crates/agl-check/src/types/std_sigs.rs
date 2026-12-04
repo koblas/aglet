@@ -65,6 +65,14 @@ impl Owner {
         }
     }
 
+    /// The owner's name, as its `impl` header writes it.
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Owner::Prim(p) => p.name(),
+            Owner::Prelude(n) => n,
+        }
+    }
+
     /// The owner as a type, with fresh-able parameters: `List<T>` is
     /// `List` with no arguments; only its head matters to a lookup.
     pub(crate) fn ty(self) -> Ty {
@@ -139,6 +147,27 @@ impl StdSigs {
             .into_iter()
             .flat_map(|m| m.keys());
         let mut out: Vec<&str> = fs.chain(cs).map(String::as_str).collect();
+        out.sort_unstable();
+        out
+    }
+
+    /// Every `(owner, name)` the embedded files declare: a type's members
+    /// under the type's name, a module's functions and constants under the
+    /// module's name. Sorted.
+    pub(crate) fn listing(&self) -> Vec<(String, String)> {
+        let members = self
+            .members
+            .iter()
+            .flat_map(|(o, m)| m.keys().map(move |n| (o.name().to_string(), n.clone())));
+        let functions = self
+            .functions
+            .iter()
+            .flat_map(|(o, m)| m.keys().map(move |n| (o.to_string(), n.clone())));
+        let constants = self
+            .constants
+            .iter()
+            .flat_map(|(o, m)| m.keys().map(move |n| (o.to_string(), n.clone())));
+        let mut out: Vec<_> = members.chain(functions).chain(constants).collect();
         out.sort_unstable();
         out
     }

@@ -1,0 +1,107 @@
+module app
+
+import std.string
+
+fn length_counts_scalars(t: Test) {
+  t.equal("héllo".len(), want: 5)
+  t.equal("".is_empty(), want: true)
+  t.equal("ab".is_empty(), want: false)
+}
+
+fn searching(t: Test) {
+  t.equal("hello".contains("ell"), want: true)
+  t.equal("hello".starts_with("he"), want: true)
+  t.equal("hello".ends_with("lo"), want: true)
+  t.equal("héllo".find("l"), want: Some(2))
+  t.equal("hello".find("z"), want: None)
+  t.equal("hello".find(""), want: Some(0))
+  t.equal("".find(""), want: Some(0))
+  t.equal("abc".contains(""), want: true)
+  t.equal("abc".starts_with(""), want: true)
+}
+
+fn slice_clamps(t: Test) {
+  t.equal("héllo".slice(from: 1, to: 3), want: "él")
+  t.equal("hello".slice(from: 3, to: 99), want: "lo")
+  t.equal("hello".slice(from: 9, to: 12), want: "")
+  t.equal("hello".slice(from: 4, to: 1), want: "")
+  t.equal("hello".slice(from: 1, to: 3).compact(), want: "el")
+}
+
+fn split_keeps_empty_pieces(t: Test) {
+  t.equal("a,,b,".split(","), want: ["a", "", "b", ""])
+  t.equal("".split(","), want: [""])
+  t.equal("abc".split(""), want: ["abc"])
+  t.equal("a--b".split("--"), want: ["a", "b"])
+}
+
+fn lines_and_trim(t: Test) {
+  t.equal("a\nb\r\nc\n".lines(), want: ["a", "b", "c"])
+  t.equal("a\n\nb".lines(), want: ["a", "", "b"])
+  t.equal("".lines(), want: [])
+  t.equal("  hi \t\n".trim(), want: "hi")
+  t.equal("ÉcoLe".upper(), want: "ÉCOLE")
+  t.equal("ÉcoLe".lower(), want: "école")
+  t.equal("straße".upper(), want: "STRASSE")
+}
+
+fn replace_every_occurrence(t: Test) {
+  t.equal("a-b-c".replace(from: "-", to: "+"), want: "a+b+c")
+  t.equal("aaa".replace(from: "aa", to: "b"), want: "ba")
+  t.equal("abc".replace(from: "", to: "x"), want: "abc")
+}
+
+fn scalars_and_bytes(t: Test) {
+  t.equal("aé".scalars(), want: [97, 233])
+  t.equal("aé".to_bytes().len(), want: 3)
+  t.equal("aé".to_bytes().to_string(), want: Some("aé"))
+}
+
+fn string_functions(t: Test) {
+  t.equal(string.concat(["a", "b", "c"]), want: "abc")
+  t.equal(string.join(["a", "b", "c"], separator: ", "), want: "a, b, c")
+  t.equal(string.join([], separator: ", "), want: "")
+}
+
+fn debug_writes_literal_syntax(t: Test) {
+  let p = Point(x: 1, y: -2)
+  t.equal(string.debug(p), want: "Point(x: 1, y: -2)")
+  t.equal(string.debug("a\"b\n{c}"), want: "\"a\\\"b\\n\\{c\\}\"")
+  t.equal(string.debug((1, "x")), want: "(1, \"x\")")
+  t.equal(string.debug([Circle(1.5), Dot]), want: "[Circle(1.5), Dot]")
+  t.equal(
+    string.debug(Label(text: "hi", at: p)),
+    want: "Label(text: \"hi\", at: Point(x: 1, y: -2))",
+  )
+  t.equal(string.debug(Some(12.0)), want: "Some(12.0)")
+  t.equal(string.debug(Map.from([(2, "b"), (1, "a")])), want: "Map.from([(1, \"a\"), (2, \"b\")])")
+  t.equal(string.debug(Set.from([3, 1])), want: "Set.from([1, 3])")
+  t.equal(string.debug("hi".to_bytes()), want: "bytes.from_hex(\"6869\")")
+  t.equal(string.debug([0.0 / 0.0, 1.0 / 0.0, -1.0 / 0.0]), want: "[math.nan, math.inf, -math.inf]")
+  let xs = [1, 2]
+  t.equal(f"xs = {string.debug(xs)}", want: "xs = [1, 2]")
+  let one: Float32 = 1.0
+  let zero: Float32 = 0.0
+  t.equal(string.debug(one / zero), want: "math.inf")
+}
+
+fn interpolation(t: Test) {
+  let name = "ann"
+  let n = 3
+  t.equal(f"{name} has {n} items", want: "ann has 3 items")
+  t.equal(f"{name.len()}", want: "3")
+  t.equal(f"{n * 2}{n}", want: "63")
+}
+
+fn ordering(t: Test) {
+  t.equal("apple" < "banana", want: true)
+  t.equal("é" > "z", want: true)
+  t.equal("a".to_bytes() < "b".to_bytes(), want: true)
+  t.equal("ab".to_bytes() >= "ab".to_bytes(), want: true)
+}
+
+fn assert_takes_an_f_literal(t: Test) {
+  let n = 2
+  assert n == 2, f"n is {n}"
+  t.equal(n, want: 2)
+}

@@ -1,0 +1,17 @@
+module app
+
+type Percent = Int in 0..=100
+
+type Ratio = Float in 0.0..1.0
+
+type Name = String len 1..=3
+
+type Cents = new Int
+
+impl Cents {
+  fn show(self) -> String { "inherent" }
+}
+
+impl Show for Cents {
+  fn show(self) -> String { f"{self.value} cents" }
+}
