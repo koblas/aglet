@@ -1,17 +1,16 @@
 module app
 
-import std.bytes
-
-fn closure(t: Test) {
-  t.equal(apply(fn(x) { x + 1 }, 1), want: 2)
+fn mut_argument_through_a_function_value(t: Test) {
+  var n = 1
+  let bump: fn(mut Int) -> () = increment
+  bump(mut n)
+  t.equal(n, want: 2)
 }
 
-fn seq(t: Test) {
-  t.equal([1, 2].seq().count(), want: 2)
-}
-
-fn std_function_as_value(t: Test) {
-  t.equal(["hi".to_bytes()].map(bytes.to_hex), want: ["6869"])
+fn mut_argument_through_a_returned_function(t: Test) {
+  var n = 1
+  incrementer()(mut n)
+  t.equal(n, want: 2)
 }
 
 fn generated_values(t: Test) {
@@ -40,4 +39,24 @@ fn ord_through_an_impl(t: Test) {
 
 fn show_through_a_bound(t: Test) {
   t.equal(label(1), want: "<1>")
+}
+
+fn a_long_adapter_chain(t: Test) {
+  var s = Seq.count_from(0)
+  for _ in Seq.range(from: 0, to: 100000) {
+    s = s.map(fn(n) { n + 1 })
+  }
+  t.equal(s.first(), want: Some(100000))
+}
+
+fn constructor_of_two_fields_as_a_value(t: Test) {
+  let make = Size
+  t.equal(make(1, 2), want: Size(width: 1, height: 2))
+}
+
+fn break_inside_a_closure(t: Test) {
+  for _ in [1] {
+    let g: fn() -> () = fn() { break }
+    g()
+  }
 }

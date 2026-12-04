@@ -1,0 +1,11 @@
+ok    app.adapters_run_nothing
+ok    app.limit_pulls_no_more_than_it_gives
+ok    app.keep_while_stops_at_the_first_false
+ok    app.zip_pulls_self_then_other
+ok    app.chain_pulls_more_only_after_self
+ok    app.first_and_find_stop_early
+ok    app.skip_pulls_only_when_asked
+ok    app.chunks_pull_one_chunk_at_a_time
+ok    app.split_first_pulls_one
+
+9 tests: 9 passed, 0 failed

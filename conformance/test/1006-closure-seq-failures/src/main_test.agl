@@ -1,0 +1,53 @@
+module app
+
+fn trap_inside_a_closure(t: Test) {
+  t.equal(halve_all([2, 3]), want: [1])
+}
+
+fn trap_in_an_adapter_runs_at_the_consumer(t: Test) {
+  let xs = Seq.count_from(1)
+    .map(fn(n) { n * 4_611_686_018_427_387_904 })
+  t.equal(xs.limit(1).count(), want: 1)
+  t.equal(xs.limit(2).count(), want: 2)
+}
+
+fn count_from_traps_past_the_maximum(t: Test) {
+  t.equal(Seq.count_from(9_223_372_036_854_775_806).limit(2).count(), want: 2)
+  t.equal(Seq.count_from(9_223_372_036_854_775_806).limit(3).count(), want: 3)
+}
+
+fn mismatch_of_a_seq_built_list(t: Test) {
+  t.equal(
+    Seq.range(from: 0, to: 3)
+      .map(fn(n) { n * n })
+      .to_list(),
+    want: [0, 1, 2],
+  )
+}
+
+fn return_in_a_closure_does_not_end_the_test(t: Test) {
+  let f = fn(n: Int) {
+    if n > 0 {
+      return n
+    }
+    return 0
+  }
+  t.equal(f(5), want: 6)
+  t.equal(f(-1), want: 1)
+}
+
+fn a_deep_closure_call_traps(t: Test) {
+  var f = fn(n: Int) { n }
+  for _ in Seq.range(from: 0, to: 100000) {
+    let g = f
+    f = fn(n: Int) { g(n) + 1 }
+  }
+  t.equal(f(0), want: 100000)
+}
+
+fn a_var_changed_after_capture_is_not_seen(t: Test) {
+  var k = 1
+  let add = fn(n: Int) { n + k }
+  k = 100
+  t.equal(add(1), want: 101)
+}

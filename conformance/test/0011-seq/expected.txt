@@ -1,0 +1,10 @@
+ok    app.builders
+ok    app.adapters
+ok    app.consumers
+ok    app.split_first_steps_by_hand
+ok    app.bounded_consumers_on_unbounded_sources
+ok    app.for_over_a_seq
+ok    app.a_seq_traverses_again_from_the_start
+ok    app.a_list_changed_later_does_not_change_its_seq
+
+8 tests: 8 passed, 0 failed

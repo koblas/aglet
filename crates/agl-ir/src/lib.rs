@@ -39,6 +39,25 @@ pub struct Program {
     /// The std members the program calls, each once; [`Expr::Std`]
     /// indexes them.
     pub std: Vec<StdRef>,
+    /// The lambdas of every body; [`Expr::Closure`] indexes them.
+    pub lambdas: Vec<Lambda>,
+}
+
+/// Index of a lambda in [`Program::lambdas`].
+pub type LambdaId = u32;
+
+/// A lambda (DOC-SPEC 5). It shares the slot numbering of the body it is
+/// written in, so its frame has that body's size.
+#[derive(Clone, Debug)]
+pub struct Lambda {
+    pub loc: Loc,
+    /// One pattern per parameter, matched against its argument.
+    pub params: Vec<Pat>,
+    /// The slots read inside that are bound outside: copied into the
+    /// closure when it is made ("captures by value").
+    pub captures: Vec<Slot>,
+    pub slots: u32,
+    pub body: Expr,
 }
 
 /// A std member, named as its signature line in the checker's std text
@@ -256,6 +275,16 @@ pub enum Expr {
     },
     /// A named function used as a value.
     Func(FuncId),
+    /// A constructor with fields used as a value: calling it builds the
+    /// value, its arguments in declaration order.
+    CtorFunc {
+        ty: TypeId,
+        variant: Option<u32>,
+    },
+    /// A std function used as a value; `op` indexes [`Program::std`].
+    StdFunc(u32),
+    /// A lambda: evaluating it makes a closure holding its captures.
+    Closure(LambdaId),
     /// A call through a function value.
     CallValue {
         callee: Box<Expr>,

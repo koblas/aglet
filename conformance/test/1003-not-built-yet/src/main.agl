@@ -1,8 +1,12 @@
 module app
 
-fn apply(f: fn(Int) -> Int, n: Int) -> Int {
-  f(n)
+pub type Size = { width: Int, height: Int }
+
+fn increment(x: mut Int) {
+  x = x + 1
 }
+
+fn incrementer() -> fn(mut Int) -> () { increment }
 
 fn positive(n: Int) -> Int
   requires n > 0

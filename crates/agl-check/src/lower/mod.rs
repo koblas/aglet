@@ -59,6 +59,7 @@ pub(crate) fn program(input: &Input<'_>) -> Program {
     prelude_types(&mut prog, &mut ids);
     let decls = collect(input, &mut prog, &mut ids);
     let std_refs = RefCell::new(Vec::new());
+    let lambdas = RefCell::new(Vec::new());
     for d in &decls {
         let (Some(u), Some(ast)) = (
             input.units.get(d.unit),
@@ -75,6 +76,7 @@ pub(crate) fn program(input: &Input<'_>) -> Program {
             ids: &ids,
             prog_types: &prog.types,
             std: &std_refs,
+            lambdas: &lambdas,
         };
         match d.kind {
             DeclKind::Fn(id) => {
@@ -93,6 +95,7 @@ pub(crate) fn program(input: &Input<'_>) -> Program {
     }
     prog.tests = tests(input, &ids);
     prog.std = std_refs.into_inner();
+    prog.lambdas = lambdas.into_inner();
     prog
 }
 

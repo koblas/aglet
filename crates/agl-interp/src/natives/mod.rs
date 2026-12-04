@@ -11,6 +11,7 @@
 mod coll;
 mod num;
 mod opt;
+mod seq;
 mod text;
 
 use crate::eval::{Eval, Interp, Stop, fail, internal};
@@ -35,7 +36,13 @@ pub(crate) const INTS: &[&str] = &[
     "Int", "Int8", "Int16", "Int32", "UInt8", "UInt16", "UInt32", "UInt64",
 ];
 
-const TABLES: &[&[Entry]] = &[num::ENTRIES, text::ENTRIES, coll::ENTRIES, opt::ENTRIES];
+const TABLES: &[&[Entry]] = &[
+    num::ENTRIES,
+    text::ENTRIES,
+    coll::ENTRIES,
+    opt::ENTRIES,
+    seq::ENTRIES,
+];
 
 /// The native for member `name` of `owner`, when one is built.
 pub(crate) fn lookup(owner: &str, name: &str) -> Option<Native> {
@@ -120,11 +127,17 @@ pub(crate) fn natural(args: &[Value], i: usize, loc: Loc) -> Eval<usize> {
 
 /// The most items or bytes one call may make. Memory limits are #96's;
 /// until then a larger size ends the test instead of the process.
-const MAX_SIZE: usize = 1 << 28;
+pub(crate) const MAX_SIZE: usize = 1 << 28;
 
 /// A `Natural` count of items or bytes to allocate, at most [`MAX_SIZE`].
 pub(crate) fn size(args: &[Value], i: usize, loc: Loc) -> Eval<usize> {
     let n = natural(args, i, loc)?;
+    fits(n, loc)?;
+    Ok(n)
+}
+
+/// Ends the test when `n` items or bytes would pass [`MAX_SIZE`].
+pub(crate) fn fits(n: usize, loc: Loc) -> Eval<()> {
     if n > MAX_SIZE {
         return fail(
             Stop::Unsupported(format!(
@@ -133,7 +146,7 @@ pub(crate) fn size(args: &[Value], i: usize, loc: Loc) -> Eval<usize> {
             loc,
         );
     }
-    Ok(n)
+    Ok(())
 }
 
 /// Whether `v` has the built-in `Ord`; a value whose `Ord` is a package
@@ -144,7 +157,7 @@ pub(crate) fn need_ord(v: &Value, loc: Loc) -> Eval<()> {
     }
     fail(
         Stop::Unsupported(
-            "not built yet in the bootstrap interpreter: `Ord` through an `impl` (#95)".into(),
+            "not built yet in the bootstrap interpreter: `Ord` through an `impl` (#127)".into(),
         ),
         loc,
     )

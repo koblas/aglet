@@ -8,6 +8,7 @@
 
 mod eval;
 mod natives;
+mod seq;
 mod value;
 
 pub use natives::members as native_members;

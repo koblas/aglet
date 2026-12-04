@@ -6,7 +6,7 @@
 //! program, however it is written.
 
 use crate::natives::{self, Native};
-use crate::value::{self, Callable, Value, compare, data_name, equal, field_index};
+use crate::value::{self, Callable, Closure, Value, compare, data_name, equal, field_index};
 use agl_ir::{
     Arg, BinOp, Expr, FieldKey, FloatTy, FuncId, IntTy, Loc, MAX_DEPTH, Mode, Pat, Place, Program,
     Refine, Stmt, TestOp, UnOp,
@@ -107,6 +107,33 @@ impl<'p> Interp<'p> {
 
     pub(crate) fn program(&self) -> &'p Program {
         self.prog
+    }
+
+    /// One more level of the evaluator's own nesting, for work that
+    /// recurses outside [`Interp::eval`] (a sequence's cursor): it stops
+    /// past [`MAX_DEPTH`] as `eval` does.
+    pub(crate) fn enter(&mut self, loc: Loc) -> Eval<()> {
+        if self.depth >= MAX_DEPTH {
+            return fail(Stop::Unsupported(too_deep()), loc);
+        }
+        self.depth += 1;
+        Ok(())
+    }
+
+    /// DOC-SPEC 9's `StackOverflow` past [`MAX_CALLS`] nested calls.
+    fn check_calls(&self, loc: Loc) -> Eval<()> {
+        if self.frames.len() >= MAX_CALLS {
+            return trap(
+                "StackOverflow",
+                format!("more than {MAX_CALLS} calls deep"),
+                loc,
+            );
+        }
+        Ok(())
+    }
+
+    pub(crate) fn leave(&mut self) {
+        self.depth = self.depth.saturating_sub(1);
     }
 
     /// Runs a test function with a fresh stack: its result, or why it
@@ -210,13 +237,7 @@ impl<'p> Interp<'p> {
         if let Some(why) = &f.unsupported {
             return fail(Stop::Unsupported(why.clone()), loc);
         }
-        if self.frames.len() >= MAX_CALLS {
-            return trap(
-                "StackOverflow",
-                format!("more than {MAX_CALLS} calls deep"),
-                loc,
-            );
-        }
+        self.check_calls(loc)?;
         let mut frame = vec![Value::Unit; f.slots as usize];
         for (p, a) in f.params.iter().zip(args) {
             if let Some(s) = frame.get_mut(p.slot as usize) {
@@ -226,7 +247,9 @@ impl<'p> Interp<'p> {
         self.frames.push(frame);
         let result = match self.eval(&f.body) {
             Ok(v) | Err(Flow::Return(v)) => Ok(v),
-            Err(Flow::Break | Flow::Continue) => internal("`break` outside a loop"),
+            Err(Flow::Break | Flow::Continue) => {
+                fail(Stop::Unsupported(outside_a_loop()), self.here)
+            }
             Err(e) => Err(e),
         };
         let frame = self.frames.pop().unwrap_or_default();
@@ -288,19 +311,11 @@ impl<'p> Interp<'p> {
     // ---- expressions ----
 
     pub(crate) fn eval(&mut self, e: &Expr) -> Eval<Value> {
-        if self.depth >= MAX_DEPTH {
-            // Not `StackOverflow`: DOC-SPEC 9 counts calls, and this counts
-            // the interpreter's own nesting (#96).
-            return fail(
-                Stop::Unsupported(format!(
-                    "not built yet in the bootstrap interpreter: evaluation nested more than {MAX_DEPTH} deep (#96)"
-                )),
-                loc_of(e).unwrap_or(self.here),
-            );
-        }
-        self.depth += 1;
+        // Not `StackOverflow` past the limit: DOC-SPEC 9 counts calls, and
+        // this counts the interpreter's own nesting (#96).
+        self.enter(loc_of(e).unwrap_or(self.here))?;
         let r = self.eval_inner(e);
-        self.depth -= 1;
+        self.leave();
         r
     }
 
@@ -339,6 +354,24 @@ impl<'p> Interp<'p> {
             }
             Expr::Std { op, args, loc } => self.std_call(*op, args, *loc),
             Expr::Func(f) => Ok(Value::Func(Callable::Named(*f))),
+            Expr::CtorFunc { ty, variant } => Ok(Value::Func(Callable::Ctor {
+                ty: *ty,
+                variant: *variant,
+            })),
+            Expr::StdFunc(op) => Ok(Value::Func(Callable::Std(*op))),
+            Expr::Closure(id) => {
+                let Some(l) = self.prog.lambdas.get(*id as usize) else {
+                    return internal("an unknown lambda");
+                };
+                let mut captured = Vec::with_capacity(l.captures.len());
+                for &s in &l.captures {
+                    captured.push((s, self.slot(s)?));
+                }
+                Ok(Value::Func(Callable::Closure(Rc::new(Closure {
+                    lambda: *id,
+                    captured,
+                }))))
+            }
             Expr::CallValue { callee, args, loc } => {
                 let f = self.eval(callee)?;
                 let args = self.eval_all(args)?;
@@ -552,21 +585,27 @@ impl<'p> Interp<'p> {
             Stmt::ForEach { pat, items, body } => {
                 // The collection as it was when the loop began; a `Map`
                 // gives `(key, value)` in key order (DOC-SPEC 4).
-                let items: Vec<Value> = match &self.eval(items)? {
+                let items = self.eval(items)?;
+                let items: Vec<Value> = match &items {
                     Value::List(xs) | Value::Set(xs) => xs.to_vec(),
                     Value::Map(es) => es
                         .iter()
                         .map(|(k, v)| Value::Tuple(Rc::new(vec![k.clone(), v.clone()])))
                         .collect(),
-                    _ => {
-                        return fail(
-                            Stop::Unsupported(
-                                "not built yet in the bootstrap interpreter: `for` over a Seq (#95)"
-                                    .into(),
-                            ),
-                            loc_of(body).unwrap_or(self.here),
-                        );
+                    // One item per pass, so a loop that breaks ends on an
+                    // unbounded sequence.
+                    Value::Seq(_) => {
+                        let loc = loc_of(body).unwrap_or(self.here);
+                        let mut c = self.cursor(&items, loc)?;
+                        while let Some(item) = self.next(&mut c, loc)? {
+                            self.bind(pat, &item)?;
+                            if !self.loop_body(body)? {
+                                break;
+                            }
+                        }
+                        return Ok(());
                     }
+                    _ => return internal("`for` over a value that is no collection"),
                 };
                 for item in &items {
                     self.bind(pat, item)?;
@@ -722,30 +761,22 @@ impl<'p> Interp<'p> {
             }
         }
         self.here = loc;
-        let prog = self.prog;
-        let owner = prog.std.get(op as usize).map_or("", |r| r.owner.as_str());
-        let native = self.natives.get(op as usize).copied().flatten();
-        let result = match native {
-            Some(f) => f(self, owner, &mut values, loc),
-            None => {
-                let what = self
-                    .prog
-                    .std
-                    .get(op as usize)
-                    .map_or("?".to_string(), |r| format!("{}.{}", r.owner, r.name));
-                fail(
-                    Stop::Unsupported(format!(
-                        "not built yet in the bootstrap interpreter: `{what}` (#95)"
-                    )),
-                    loc,
-                )
-            }
-        };
+        let result = self.native(op, &mut values, loc);
         for &(i, p) in &back {
             let v = values.get_mut(i).map(std::mem::take).unwrap_or(Value::Unit);
             self.write_place(p, v)?;
         }
         result
+    }
+
+    /// Runs the native of std member `op` on `values`.
+    fn native(&mut self, op: u32, values: &mut [Value], loc: Loc) -> Eval<Value> {
+        let prog = self.prog;
+        let owner = prog.std.get(op as usize).map_or("", |r| r.owner.as_str());
+        match self.natives.get(op as usize).copied().flatten() {
+            Some(f) => f(self, owner, values, loc),
+            None => internal("a std member with no native"),
+        }
     }
 
     /// Moves the value out of place `p`, leaving `()` there.
@@ -778,7 +809,52 @@ impl<'p> Interp<'p> {
     pub(crate) fn call_value(&mut self, f: &Value, args: Vec<Value>, loc: Loc) -> Eval<Value> {
         match f {
             Value::Func(Callable::Named(id)) => self.call(*id, args, &[], loc),
+            Value::Func(Callable::Ctor { ty, variant }) => Ok(Value::data(*ty, *variant, args)),
+            Value::Func(Callable::Std(op)) => {
+                let mut args = args;
+                self.native(*op, &mut args, loc)
+            }
+            Value::Func(Callable::Closure(c)) => self.call_closure(c, args, loc),
             _ => internal("a call of a value that is no function"),
+        }
+    }
+
+    /// Calls closure `c`: a fresh frame holding its captures, each
+    /// parameter matched against its argument, then the body. `return`
+    /// and `?` leave the closure only (DOC-SPEC 7).
+    fn call_closure(&mut self, c: &Closure, args: Vec<Value>, loc: Loc) -> Eval<Value> {
+        let Some(l) = self.prog.lambdas.get(c.lambda as usize) else {
+            return internal("an unknown lambda");
+        };
+        self.check_calls(loc)?;
+        let mut frame = vec![Value::Unit; l.slots as usize];
+        for (s, v) in &c.captured {
+            match frame.get_mut(*s as usize) {
+                Some(slot) => *slot = v.clone(),
+                None => return internal("a capture outside its frame"),
+            }
+        }
+        self.frames.push(frame);
+        let result = self.closure_body(l, &args);
+        self.frames.pop();
+        result
+    }
+
+    fn closure_body(&mut self, l: &agl_ir::Lambda, args: &[Value]) -> Eval<Value> {
+        if l.params.len() != args.len() {
+            return internal("a closure called with the wrong number of arguments");
+        }
+        for (p, a) in l.params.iter().zip(args) {
+            if !self.bind(p, a)? {
+                return internal("a closure parameter pattern that did not match");
+            }
+        }
+        match self.eval(&l.body) {
+            Ok(v) | Err(Flow::Return(v)) => Ok(v),
+            Err(Flow::Break | Flow::Continue) => {
+                fail(Stop::Unsupported(outside_a_loop()), self.here)
+            }
+            Err(e) => Err(e),
         }
     }
 
@@ -887,6 +963,18 @@ fn refine_holds(r: Refine, v: &Value) -> bool {
     }
 }
 
+/// A `break` or `continue` that left a function or closure body: the
+/// checker accepts one outside a loop (ruling #132, decision CL-5).
+fn outside_a_loop() -> String {
+    "not built yet in the bootstrap interpreter: `break` or `continue` outside a loop (#132)".into()
+}
+
+fn too_deep() -> String {
+    format!(
+        "not built yet in the bootstrap interpreter: evaluation nested more than {MAX_DEPTH} deep (#96)"
+    )
+}
+
 fn loc_of(e: &Expr) -> Option<Loc> {
     match e {
         Expr::Call { loc, .. }
@@ -945,7 +1033,7 @@ fn binary(op: BinOp, a: Value, b: Value, loc: Loc) -> Eval<Value> {
                 None => {
                     return fail(
                         Stop::Unsupported(
-                            "not built yet in the bootstrap interpreter: comparing values through `Ord` (#95)".into(),
+                            "not built yet in the bootstrap interpreter: comparing values through `Ord` (#127)".into(),
                         ),
                         loc,
                     );
@@ -995,7 +1083,7 @@ fn binary(op: BinOp, a: Value, b: Value, loc: Loc) -> Eval<Value> {
         }
         (Value::Data(_), Value::Data(_)) => fail(
             Stop::Unsupported(
-                "not built yet in the bootstrap interpreter: arithmetic through `Add`, `Sub` or `Mul` (#95)".into(),
+                "not built yet in the bootstrap interpreter: arithmetic through `Add`, `Sub` or `Mul` (#127)".into(),
             ),
             loc,
         ),

@@ -1,0 +1,21 @@
+module app
+
+fn tick(c: Clock) -> Int { 1 }
+
+// A constructor with no fields is a value, not a function (CL-2).
+pub fn nones(xs: List<Int>) -> List<Option<Int>> {
+  xs.map(None)
+}
+
+// A closure kept in a lazy adapter captures no capability (DOC-SPEC 7).
+fn ticks(io: Io, xs: List<Int>) -> List<Int> {
+  xs.seq()
+    .map(fn(n) { n + tick(io.clock) })
+    .to_list()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = ticks(io, [1]).len()
+  assert n + args.len() >= 0, "used"
+  return Ok(())
+}

@@ -1,0 +1,10 @@
+module app
+
+/// The identity on items below `bound`; any other item traps, so a test
+/// passes only if no item at or past `bound` is pulled through it.
+pub fn below(bound: Int) -> fn(Int) -> Int {
+  fn(n: Int) {
+    assert n < bound, f"pulled {n}"
+    return n
+  }
+}
