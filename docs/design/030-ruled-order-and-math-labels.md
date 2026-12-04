@@ -1,8 +1,8 @@
 # 030: Labeled std.math pairs; argument order never observable
 
-**Implements:** DOC-SPEC 13 (the `// std.math` block, rev 300), 5 (the E0410 bullet, rev 300), 7
+**Implements:** DOC-SPEC 13 (the `// std.math` block, rev 300), 5 (the E0410 bullet, rev 303), 7
 (left-to-right evaluation), 14 (E0410's explain text).
-**Picks up:** #110 (SL-14), #111 (FL-19). **Follows:** design 029. **Status:** built (spec rev 300)
+**Picks up:** #110 (SL-14), #111 (FL-19), #113 (FL-22), #116 (FL-23), #117 (FL-25). **Follows:** design 029. **Status:** built (spec rev 303)
 
 ## Scope
 
@@ -79,7 +79,7 @@ No types change, so nothing cascades.
 1. **SL-14 → ruled (#110).** Replaced by the ruling; the four signatures are labeled.
 2. **FL-19 → ruled (#111).** Replaced by the ruling; all five spec examples are E0410. IN-14 now
    says order is unobservable through a variable the arguments share, and still observable
-   through operands (FL-22) and capability effects: a spec gap, ruling asked (#113). FL-4 (a
+   through operands (FL-22, since ruled by #113) and capability effects (DOC-SPEC 7, left to right). FL-4 (a
    computed read counts beside a change) and FL-18 (a read inside a closure counts) are amended.
 3. **FL-17 amended: where it reports.** "At the second argument involved": the node in the later
    of the two positions, so `put(bump(mut c), mut c)` now reports at `mut c` (029 reported at the
@@ -93,12 +93,30 @@ No types change, so nothing cascades.
    the fix instead.
 6. **FL-15 amended.** Top-level `take h` twice stays E0501; a `take h` inside an argument beside
    any other use of `h` in the same call is E0410.
-7. **FL-22 Operands are not arguments; ruling asked (#113).** `c.n + bump(mut c)`, list, tuple
-   and f-string elements keep DOC-SPEC 7's left-to-right order; the ruling speaks of a call's
-   arguments. An operator on a type with `impl Add` is a call by DOC-SPEC 6 and is not covered
-   either: #113 asks. A record or variant constructor is a call and is covered.
-8. **FL-23 A give-away without `take`** (into a constructor, or a `let`) inside an argument is no
-   change site; reading (b) of #113's comment, pinned as accepted (`implicit_give`).
+7. **FL-22 → ruled (#113, rev 301).** Operators' operands and list and tuple elements are
+   sequences too: a `BinExpr`, `ListExpr` or `TupleExpr` runs the same nested check after its
+   children are typed (`sequence_overlap`, every child a read position), worded "operand" or
+   "element". A record is a constructor call. A condition and its branch are no sequence. A
+   `StringLit`'s placeholders and a `for` range's bounds are sequences too ("placeholder",
+   "bound"). Placeholders were ruled a sequence by #117 (rev 303, FL-25); E0007 is unchanged.
+   Accepting cases in `check/0023` and `check/0060` that now held such a shape bind the change
+   with `let` first, as the spec's fix says; `check/1156` and `check/1158` were split into
+   statements so they keep pinning E0501 and E0503.
+8. **FL-23 → ruled (#116, rev 302).** A give-away without `take` (FL-14's: a constructor's or
+   tuple's argument, a `let` of one name) of a place holding a resource is a change site
+   (`implicit_give`, recorded after the constructor call itself is judged, so its own arguments
+   stay E0501's). `lend_h(h, b: Holder(h).done())` is E0410; the swapped order is one E0410, no
+   E0501.
+9. **FL-24 A computed or local callee** (`adder(mut c)(c.n)`, `k(reset(mut k))`) is position 0
+   of its call, as a receiver is ("the callee"); a function's name is not a position.
+10. **Review fixes (#113 round).** An operator chain reports once per root (a root a part has
+   its E0410 for is not judged again in the sequences above it; other roots are). Each root looks only at the positions that change or
+   name it, found through the change and name indexes by span, with pairs past the best later
+   position pruned: a 6,000-element list is linear (unit
+   `wide_sequences_with_nested_changes_check_without_quadratic_cost`). The message names the
+   changing part ("the receiver", "the callee") and the assignment fix names the sequence.
+   `&&`/`||` operands are a sequence (FL-22). FL-25 → ruled (#117, rev 303): placeholders are a
+   sequence, as built.
 
 ## Conformance plan
 
@@ -106,11 +124,12 @@ No types change, so nothing cascades.
 | --- | --- | --- |
 | `check/0064-std-math-bytes-list` | accepts | `math.atan2(y, x: x)`, `hypot`, `gcd`, `lcm` labeled |
 | `check/1166-std-closed-modules` | rejects | `math.atan2(1.0, 2.0)`, `math.hypot(1.0, 2.0)`, `math.gcd(4, 6)`, `math.lcm(4, 6)` (E0200, unlabeled), `math.atan2(y: 1.0, x: 2.0)` (E0200); `typed` keeps its `Int`/`Float` pin as `math.gcd(x, b: 2)` |
-| `check/0065-nested-mut-reads` | accepts | FL-18 nested reads, other roots, closures that do not change; `xs.push(xs.len())`; `both(take h, b: peek_handle(h))` (FL-15); reads beside a nested change of *another* root; a read inside the changing argument; operands, list, tuple, f-string (FL-22); `implicit_give` (FL-23) |
+| `check/0065-nested-mut-reads` | accepts | FL-18 nested reads, other roots, closures that do not change; `xs.push(xs.len())`; `both(take h, b: peek_handle(h))` (FL-15); reads beside a nested change of *another* root; a read inside the changing argument; a read in a condition beside a change in its branch (FL-22); a lone give-away without `take` and plain values copied into a constructor or tuple (`give_alone`, `copied`, #116) |
 | unit `std_signatures_keep_the_parameter_rules` | rejects | E0310/E0311 over every std signature (#110) |
 | unit `a_call_chain_with_nested_changes_checks_without_quadratic_cost` | accepts | an 8,000-level receiver chain with a nested `mut` per level |
-| `check/1167-nested-mut-overlap` | rejects | the five spec examples; `outer_read` and `lent_then_given` moved here; nested read and capture (FL-20); report at the later position (FL-17); one per call with several conflicts; `set(mut c, plus(c, bump(mut c)))` one E0410; `pair(give(take h), b: h)` and `g(give(take h), give(take h))` one E0410, no E0501; each change kind beside a read (assignment, `mut self` receiver, std `xs.pop()`, `take self`); FL-20 closure in both width orders; a lent resource (no E0503); three positions (one E0410, no E0501); a record constructor; `self` in a closure (E0420 only). The file is re-blessed and each moved span read by hand |
-| `test/0003-more-forms` | runs | `read_argument_is_read_first` removed (now E0410; pinned in `check/1167`); `operands_run_left_to_right` pins FL-22's run-time order |
+| `check/1167-nested-mut-overlap` | rejects | the five spec examples; `outer_read` and `lent_then_given` moved here; nested read and capture (FL-20); report at the later position (FL-17); one per call with several conflicts; `set(mut c, plus(c, bump(mut c)))` one E0410; `pair(give(take h), b: h)` and `g(give(take h), give(take h))` one E0410, no E0501; each change kind beside a read (assignment, `mut self` receiver, std `xs.pop()`, `take self`); FL-20 closure in both width orders; a lent resource (no E0503); three positions (one E0410, no E0501); a record constructor; `self` in a closure (E0420 only); `c + bump(mut c)` with `impl Add`, `c.n + bump(mut c)`, `twice(bump(mut c) + c.n)` (one E0410, none from the call), list and tuple elements, chained operands, placeholders, range bounds, a computed callee (#113, FL-24); a resource given away into a constructor, a tuple or a `let` beside a read, both orders (#116: `into_constructor`, `into_constructor_first`, `into_tuple`, `into_let`, `via_branch_tail`); after review, two roots in one chain (two E0410s), a three-operand chain (one E0410), a local callee, a resource field (`field_given`), `&&`, an assignment in an operand. The file is re-blessed and each moved span read by hand |
+| `check/1156-used-after-take` | rejects | `ctor_twice`, `tuple_twice`: a top-level give-away twice stays E0501 (#116) |
+| `test/0003-more-forms` | runs | `read_argument_is_read_first` removed (now E0410; pinned in `check/1167`); `operands_run_left_to_right`, added for FL-22, went again when #113 made it E0410 |
 
 ## Review
 
@@ -119,3 +138,8 @@ No types change, so nothing cascades.
 - rust-reviewer (review, 2573196): fix-then-ship — 2 MAJOR fixed (reported sites leave the index instead of being filtered, same-variable 16,000-level chain no longer quadratic; perf test covers that chain and a two-argument nest, no wall clock), MINORs fixed (roots deduplicated by a set, "used" for a bare name, doc comment, one root-node helper, `has_receiver` passed in, `changer` field, `self`-in-closure pinned)
 - spec-reviewer (review round 2, 5bc97dc): ship
 - rust-reviewer (review round 2, 5bc97dc): fix-then-ship — 1 MAJOR fixed (quieted uses kept as merged spans per root, not names: the same-variable chain no longer rescans earlier names), 1 MAJOR deferred (the perf test cannot catch a quadratic regression while the checker's own chain cost is superlinear: #114)
+- spec-reviewer (review of the #113 fold-in, 45c8e2a): fix-then-ship — 3 MAJOR fixed (f-literal placeholders and `for` range bounds made sequences; a computed callee made position 0, FL-24), each pinned accepting and rejecting
+- spec-reviewer (review of #113 on main, d755f95): fix-then-ship — 4 MAJOR fixed in 9f10416 (local callee is position 0, FL-24; `&&`/`||` and the non-sequences recorded, FL-22; E0007 premise asked as #117, FL-25; FL-18 amended), 1 MINOR fixed (wording)
+- rust-reviewer (review of #113 on main, d755f95): fix-then-ship — 2 MAJOR fixed in 9f10416 (operator chains report once; wide sequences no longer quadratic), MINORs fixed (paren callee, wording, `Seq::first`)
+- spec-reviewer (round 2 with #116, 9f10416): fix-then-ship — 2 MAJOR fixed (an `if`/`match` value's arms give their place away, `via_branch_tail`; chains skip only the root already reported, `two_roots_chain`)
+- rust-reviewer (round 2 with #116, 9f10416): ship — MINORs fixed (duplicate `paren_callee` replaced by `field_given`, doc comment); a call reporting again beside an argument's E0410 deferred (#118)

@@ -180,6 +180,12 @@ pub(crate) struct Walk<'e, 'a> {
     take_receivers: HashSet<u32>,
     /// Places changed inside calls, for E0410 through nesting.
     change_sites: capture::ChangeSites,
+    /// A constructor call's arguments with their types, kept until the
+    /// call is judged: each gives its value away (ruling #116).
+    ctor_gives: HashMap<u32, Vec<(u32, Ty)>>,
+    /// Roots each call or sequence has its E0410 for, the parts' included
+    /// for a sequence: not judged again above it.
+    reported_roots: HashMap<u32, Vec<capture::Root>>,
     /// Every name of a local or `self`, by root and position (E0410).
     name_sites: capture::NameSites,
     /// Each closure with its result type, judged after the walk (E0440).
@@ -296,6 +302,8 @@ pub(crate) fn check_file(
         mut_receivers: HashSet::new(),
         take_receivers: HashSet::new(),
         change_sites: Default::default(),
+        ctor_gives: HashMap::new(),
+        reported_roots: HashMap::new(),
         name_sites: Default::default(),
         closures: Vec::new(),
         sc_vars: HashSet::new(),
@@ -726,6 +734,10 @@ impl Walk<'_, '_> {
             },
             SyntaxKind::ForStmt => {
                 if kind == SyntaxKind::Block {
+                    // Both bounds are typed by now.
+                    if p_range && let Some(fs) = self.frames.last().map(|f| f.node) {
+                        self.sequence_overlap(fs, capture::Seq::Range);
+                    }
                     let elem = self.loop_element();
                     if let Some(p) = self.frames.last().and_then(|f| f.pattern) {
                         let before = self.out.len();
@@ -1129,7 +1141,10 @@ impl Walk<'_, '_> {
         }
         let ty = match kind {
             SyntaxKind::Literal => self.literal(n),
-            SyntaxKind::StringLit => self.string_lit(n, &expect),
+            SyntaxKind::StringLit => {
+                self.sequence_overlap(n, capture::Seq::Text);
+                self.string_lit(n, &expect)
+            }
             SyntaxKind::Interp => {
                 if let Some((e, t)) = f.kids.first() {
                     self.interp_show(*e, t);
@@ -1144,14 +1159,22 @@ impl Walk<'_, '_> {
             SyntaxKind::Arg => {
                 let t = kid(0);
                 self.arg_reach(n, &t);
+                if let Some((e, _)) = f.kids.first() {
+                    self.ctor_arg(*e, &t);
+                }
                 t
             }
             SyntaxKind::ParenExpr | SyntaxKind::MatchArm => kid(0),
             SyntaxKind::TupleExpr => {
+                self.sequence_overlap(n, capture::Seq::Tuple);
+                for (e, t) in &f.kids {
+                    self.implicit_give(*e, t);
+                }
                 self.element_second_class(kind, &f.kids, &expect);
                 Ty::Tuple(f.kids.iter().map(|(_, t)| t.clone()).collect())
             }
             SyntaxKind::ListExpr => {
+                self.sequence_overlap(n, capture::Seq::List);
                 self.element_second_class(kind, &f.kids, &expect);
                 match (&expect, f.kids.first()) {
                     (_, Some((_, t))) => Ty::prelude("List", vec![t.clone()]),
@@ -1197,6 +1220,11 @@ impl Walk<'_, '_> {
             SyntaxKind::ExprStmt => self.expr_stmt(&f, &expect),
             SyntaxKind::CallExpr => {
                 self.overlapping_mut(n);
+                // Judged first, so a constructor's own arguments are E0501's
+                // when they give one value away twice.
+                for (e, t) in self.ctor_gives.remove(&n).unwrap_or_default() {
+                    self.implicit_give(e, &t);
+                }
                 if let Some(c) = &f.callee {
                     let params: Vec<Ty> = c.params.iter().map(|p| p.ty.clone()).collect();
                     self.expected_second_class(&expect, &params, &c.result);
@@ -1210,7 +1238,10 @@ impl Walk<'_, '_> {
             }
             SyntaxKind::TryExpr => self.try_type(n, kid(0)),
             SyntaxKind::PrefixExpr => self.prefix_type(n, f.op, kid(0)),
-            SyntaxKind::BinExpr => self.bin_type(n, f.op, &f.kids),
+            SyntaxKind::BinExpr => {
+                self.sequence_overlap(n, capture::Seq::Operator);
+                self.bin_type(n, f.op, &f.kids)
+            }
             SyntaxKind::Lambda => {
                 let declared = f.ann.clone().unwrap_or(Ty::Unknown);
                 let result = self.finish_closure(n).unwrap_or(declared);
@@ -1722,6 +1753,29 @@ impl Walk<'_, '_> {
             Ty::Prim(_) | Ty::Named(Def::Std(..), _) => true,
             Ty::Var(v) => self.tab.literal_default(v).is_some(),
             _ => false,
+        }
+    }
+
+    /// Keeps argument value `e` of a constructor call for
+    /// [`Walk::implicit_give`], once the call itself is judged.
+    fn ctor_arg(&mut self, e: u32, t: &Ty) {
+        let call = self
+            .frames
+            .len()
+            .checked_sub(2)
+            .and_then(|i| self.frames.get(i))
+            .filter(|f| f.kind == Some(SyntaxKind::CallExpr));
+        if let Some(call) = call
+            && call
+                .kids
+                .first()
+                .is_some_and(|(c, _)| self.lin.ctor_callees.contains(c))
+        {
+            let node = call.node;
+            self.ctor_gives
+                .entry(node)
+                .or_default()
+                .push((e, t.clone()));
         }
     }
 
@@ -2915,6 +2969,13 @@ impl Walk<'_, '_> {
         self.default_lits();
         let value = f.kids.last().map(|(_, t)| t.clone()).unwrap_or(Ty::Unknown);
         let value_node = f.kids.last().map(|(n, _)| *n);
+        // A `let` of one name gives the value away (FL-14, ruling #116).
+        if f.kind == Some(SyntaxKind::LetStmt)
+            && let (Some(p), Some(v)) = (f.pattern, value_node)
+            && self.ast.kind(p) == Some(SyntaxKind::BindPat)
+        {
+            self.implicit_give(v, &value);
+        }
         let ty = match &f.ann {
             Some(a) => a.clone(),
             None => self.tab.resolve(&value),

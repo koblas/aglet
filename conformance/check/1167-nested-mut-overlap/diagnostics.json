@@ -23,7 +23,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`c` is passed as `mut` inside an argument here, and passed as `mut` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`c` is passed as `mut` inside an argument here, and passed as `mut` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`c` is passed as `mut` here",
@@ -58,7 +58,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`c` is passed as `mut` inside an argument here, and passed as `mut self` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`c` is passed as `mut` inside an argument here, and passed as `mut self` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`c` is passed as `mut self` here",
@@ -93,7 +93,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`c` is passed as `mut` inside an argument here, and passed as `mut` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`c` is passed as `mut` inside an argument here, and passed as `mut` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`c` is passed as `mut` here",
@@ -128,7 +128,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`c` is passed as `mut self` inside an argument here, and passed as `mut` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`c` is passed as `mut self` inside an argument here, and passed as `mut` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`c` is passed as `mut` here",
@@ -163,7 +163,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`c` is passed as `mut` inside an argument here, and passed as `mut self` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`c` is passed as `mut` inside an argument here, and passed as `mut self` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`c` is passed as `mut self` here",
@@ -233,7 +233,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`c` is passed as `mut` inside an argument here, and passed as `mut` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`c` is passed as `mut` inside an argument here, and passed as `mut` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`c` is passed as `mut` here",
@@ -268,7 +268,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`c` is passed as `mut` here, and passed as `mut` inside the receiver earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`c` is passed as `mut` here, and passed as `mut` inside the receiver earlier in the same call: the receiver that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`c` is passed as `mut` inside the receiver here",
@@ -303,7 +303,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`c` is assigned inside an argument here, and passed as `mut` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; make the assignment before the call",
+    "message": "`c` is assigned inside an argument here, and passed as `mut` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; make the assignment before the call",
     "related": [
       {
         "message": "`c` is passed as `mut` here",
@@ -338,18 +338,18 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`c` is passed as `mut` inside an argument here, and passed as `mut` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`c` is passed as `mut` inside an operand here, and passed as `mut` inside an operand earlier in the same operation: an operand that changes a variable must be the only one in its operation to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
-        "message": "`c` is passed as `mut` here",
+        "message": "`c` is passed as `mut` inside an operand here",
         "span": {
           "end": {
-            "col": 12,
+            "col": 24,
             "line": 116
           },
           "file": "src/main.agl",
           "start": {
-            "col": 11,
+            "col": 23,
             "line": 116
           }
         }
@@ -359,12 +359,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 24,
+        "col": 38,
         "line": 116
       },
       "file": "src/main.agl",
       "start": {
-        "col": 23,
+        "col": 37,
         "line": 116
       }
     }
@@ -373,7 +373,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`c` is passed as `mut` here, and passed as `mut` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`c` is passed as `mut` here, and passed as `mut` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`c` is passed as `mut` inside an argument here",
@@ -478,7 +478,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`h` is passed with `take` inside an argument here, and passed as `mut` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`h` is passed with `take` inside an argument here, and passed as `mut` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`h` is passed as `mut` here",
@@ -513,7 +513,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`h` is passed with `take` inside an argument here, and passed with `take` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`h` is passed with `take` inside an argument here, and passed with `take` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`h` is passed with `take` here",
@@ -548,7 +548,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`h` is passed with `take self` inside an argument here, and passed with `take` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`h` is passed with `take self` inside an argument here, and passed with `take` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`h` is passed with `take` here",
@@ -618,7 +618,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`c` is passed as `mut` inside an argument here, and passed as `mut` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`c` is passed as `mut` inside an argument here, and passed as `mut` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`c` is passed as `mut` here",
@@ -653,7 +653,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`h` is passed as `mut` inside an argument here, and passed with `take` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`h` is passed as `mut` inside an argument here, and passed with `take` earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`h` is passed with `take` here",
@@ -688,7 +688,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`c` is passed as `mut` inside an argument here, and passed by read earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`c` is passed as `mut` inside an argument here, and passed by read earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`c` is passed by read here",
@@ -723,7 +723,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`c` is passed as `mut` inside an argument here, and read as the receiver earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`c` is passed as `mut` inside an argument here, and read as the receiver earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`c` is read as the receiver here",
@@ -758,7 +758,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`c` is passed as `mut` inside an argument here, and passed as `mut` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`c` is passed as `mut` inside an argument here, and passed as `mut` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`c` is passed as `mut` inside an argument here",
@@ -793,7 +793,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`c` is passed by read here, and passed as `mut` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`c` is passed by read here, and passed as `mut` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`c` is passed as `mut` inside an argument here",
@@ -828,7 +828,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`c` is passed as `mut` inside an argument here, and used inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`c` is passed as `mut` inside an argument here, and used inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`c` is used inside an argument here",
@@ -863,7 +863,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`c` is passed as `mut` inside an argument here, and used inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`c` is passed as `mut` inside an argument here, and used inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`c` is used inside an argument here",
@@ -898,7 +898,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`c` is passed as `mut` inside an argument here, and passed by read earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`c` is passed as `mut` inside an argument here, and passed by read earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`c` is passed by read here",
@@ -933,7 +933,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`h` is passed by read here, and passed with `take` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`h` is passed by read here, and passed with `take` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`h` is passed with `take` inside an argument here",
@@ -1003,7 +1003,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`h` is passed by read here, and passed with `take` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`h` is passed by read here, and passed with `take` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`h` is passed with `take` inside an argument here",
@@ -1038,7 +1038,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`h` is passed with `take` inside an argument here, and passed with `take` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`h` is passed with `take` inside an argument here, and passed with `take` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`h` is passed with `take` inside an argument here",
@@ -1073,7 +1073,7 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`h` is passed with `take` inside an argument here, and passed by read earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`h` is passed with `take` inside an argument here, and passed by read earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`h` is passed by read here",
@@ -1105,6 +1105,181 @@
     }
   },
   {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`h` is given away inside an argument here, and passed by read earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
+    "related": [
+      {
+        "message": "`h` is passed by read here",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 277
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 277
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 277
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 277
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`h` is passed by read here, and given away inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
+    "related": [
+      {
+        "message": "`h` is given away inside an argument here",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 281
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 281
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 281
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 281
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`h` is given away inside an argument here, and passed by read earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
+    "related": [
+      {
+        "message": "`h` is passed by read here",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 285
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 285
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 285
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 285
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`h` is given away inside an argument here, and passed by read earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
+    "related": [
+      {
+        "message": "`h` is passed by read here",
+        "span": {
+          "end": {
+            "col": 6,
+            "line": 291
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 5,
+            "line": 291
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 294
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 294
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`h` is given away inside an argument here, and passed by read earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
+    "related": [
+      {
+        "message": "`h` is passed by read here",
+        "span": {
+          "end": {
+            "col": 6,
+            "line": 302
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 5,
+            "line": 302
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 304
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 304
+      }
+    }
+  },
+  {
     "code": "E0311",
     "docs": "agl explain E0311",
     "fixes": [],
@@ -1115,12 +1290,12 @@
     "span": {
       "end": {
         "col": 23,
-        "line": 267
+        "line": 314
       },
       "file": "src/main.agl",
       "start": {
         "col": 22,
-        "line": 267
+        "line": 314
       }
     }
   },
@@ -1128,19 +1303,19 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`c` is assigned inside an argument here, and passed by read earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; make the assignment before the call",
+    "message": "`c` is assigned inside an argument here, and passed by read earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; make the assignment before the call",
     "related": [
       {
         "message": "`c` is passed by read here",
         "span": {
           "end": {
             "col": 6,
-            "line": 270
+            "line": 317
           },
           "file": "src/main.agl",
           "start": {
             "col": 5,
-            "line": 270
+            "line": 317
           }
         }
       }
@@ -1150,12 +1325,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 272
+        "line": 319
       },
       "file": "src/main.agl",
       "start": {
         "col": 7,
-        "line": 272
+        "line": 319
       }
     }
   },
@@ -1163,19 +1338,19 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`c` is passed by read here, and passed as `mut self` inside the receiver earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`c` is passed by read here, and passed as `mut self` inside the receiver earlier in the same call: the receiver that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`c` is passed as `mut self` inside the receiver here",
         "span": {
           "end": {
             "col": 12,
-            "line": 278
+            "line": 325
           },
           "file": "src/main.agl",
           "start": {
             "col": 11,
-            "line": 278
+            "line": 325
           }
         }
       }
@@ -1185,12 +1360,12 @@
     "span": {
       "end": {
         "col": 27,
-        "line": 278
+        "line": 325
       },
       "file": "src/main.agl",
       "start": {
         "col": 24,
-        "line": 278
+        "line": 325
       }
     }
   },
@@ -1198,19 +1373,19 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`c` is passed as `mut self` inside an argument here, and read as the receiver earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`c` is passed as `mut self` inside an argument here, and read as the receiver earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`c` is read as the receiver here",
         "span": {
           "end": {
             "col": 12,
-            "line": 279
+            "line": 326
           },
           "file": "src/main.agl",
           "start": {
             "col": 11,
-            "line": 279
+            "line": 326
           }
         }
       }
@@ -1220,12 +1395,12 @@
     "span": {
       "end": {
         "col": 25,
-        "line": 279
+        "line": 326
       },
       "file": "src/main.agl",
       "start": {
         "col": 24,
-        "line": 279
+        "line": 326
       }
     }
   },
@@ -1233,19 +1408,19 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`xs` is passed as `mut self` inside an argument here, and used inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`xs` is passed as `mut self` inside an argument here, and used inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`xs` is used inside an argument here",
         "span": {
           "end": {
             "col": 15,
-            "line": 280
+            "line": 327
           },
           "file": "src/main.agl",
           "start": {
             "col": 13,
-            "line": 280
+            "line": 327
           }
         }
       }
@@ -1255,12 +1430,12 @@
     "span": {
       "end": {
         "col": 28,
-        "line": 280
+        "line": 327
       },
       "file": "src/main.agl",
       "start": {
         "col": 26,
-        "line": 280
+        "line": 327
       }
     }
   },
@@ -1268,19 +1443,19 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`h` is passed by read here, and passed with `take self` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`h` is passed by read here, and passed with `take self` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`h` is passed with `take self` inside an argument here",
         "span": {
           "end": {
             "col": 10,
-            "line": 285
+            "line": 332
           },
           "file": "src/main.agl",
           "start": {
             "col": 9,
-            "line": 285
+            "line": 332
           }
         }
       }
@@ -1290,12 +1465,12 @@
     "span": {
       "end": {
         "col": 21,
-        "line": 285
+        "line": 332
       },
       "file": "src/main.agl",
       "start": {
         "col": 20,
-        "line": 285
+        "line": 332
       }
     }
   },
@@ -1303,19 +1478,19 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`c` is passed as `mut` inside an argument here, and used inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`c` is passed as `mut` inside an argument here, and used inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`c` is used inside an argument here",
         "span": {
           "end": {
             "col": 24,
-            "line": 296
+            "line": 343
           },
           "file": "src/main.agl",
           "start": {
             "col": 23,
-            "line": 296
+            "line": 343
           }
         }
       }
@@ -1325,12 +1500,12 @@
     "span": {
       "end": {
         "col": 58,
-        "line": 296
+        "line": 343
       },
       "file": "src/main.agl",
       "start": {
         "col": 57,
-        "line": 296
+        "line": 343
       }
     }
   },
@@ -1338,19 +1513,19 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`c` is passed as `mut` inside an argument here, and used inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`c` is passed as `mut` inside an argument here, and used inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`c` is used inside an argument here",
         "span": {
           "end": {
             "col": 24,
-            "line": 297
+            "line": 344
           },
           "file": "src/main.agl",
           "start": {
             "col": 23,
-            "line": 297
+            "line": 344
           }
         }
       }
@@ -1360,12 +1535,12 @@
     "span": {
       "end": {
         "col": 70,
-        "line": 297
+        "line": 344
       },
       "file": "src/main.agl",
       "start": {
         "col": 69,
-        "line": 297
+        "line": 344
       }
     }
   },
@@ -1373,19 +1548,19 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`h` is passed by read here, and passed with `take` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`h` is passed by read here, and passed with `take` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`h` is passed with `take` inside an argument here",
         "span": {
           "end": {
             "col": 20,
-            "line": 304
+            "line": 351
           },
           "file": "src/main.agl",
           "start": {
             "col": 19,
-            "line": 304
+            "line": 351
           }
         }
       }
@@ -1395,12 +1570,12 @@
     "span": {
       "end": {
         "col": 24,
-        "line": 304
+        "line": 351
       },
       "file": "src/main.agl",
       "start": {
         "col": 23,
-        "line": 304
+        "line": 351
       }
     }
   },
@@ -1408,19 +1583,19 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`h` is passed by read here, and passed with `take` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`h` is passed by read here, and passed with `take` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`h` is passed with `take` inside an argument here",
         "span": {
           "end": {
             "col": 17,
-            "line": 314
+            "line": 361
           },
           "file": "src/main.agl",
           "start": {
             "col": 16,
-            "line": 314
+            "line": 361
           }
         }
       }
@@ -1430,12 +1605,12 @@
     "span": {
       "end": {
         "col": 21,
-        "line": 314
+        "line": 361
       },
       "file": "src/main.agl",
       "start": {
         "col": 20,
-        "line": 314
+        "line": 361
       }
     }
   },
@@ -1443,19 +1618,19 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`h` is passed with `take` inside an argument here, and passed with `take` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`h` is passed with `take` inside an argument here, and passed with `take` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`h` is passed with `take` inside an argument here",
         "span": {
           "end": {
             "col": 17,
-            "line": 318
+            "line": 365
           },
           "file": "src/main.agl",
           "start": {
             "col": 16,
-            "line": 318
+            "line": 365
           }
         }
       }
@@ -1465,12 +1640,12 @@
     "span": {
       "end": {
         "col": 34,
-        "line": 318
+        "line": 365
       },
       "file": "src/main.agl",
       "start": {
         "col": 33,
-        "line": 318
+        "line": 365
       }
     }
   },
@@ -1478,19 +1653,19 @@
     "code": "E0410",
     "docs": "agl explain E0410",
     "fixes": [],
-    "message": "`c` is passed as `mut` inside an argument here, and passed by read earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order arguments run in cannot matter; bind the inner call with `let` first",
+    "message": "`c` is passed as `mut` inside an argument here, and passed by read earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
     "related": [
       {
         "message": "`c` is passed by read here",
         "span": {
           "end": {
             "col": 22,
-            "line": 326
+            "line": 373
           },
           "file": "src/main.agl",
           "start": {
             "col": 19,
-            "line": 326
+            "line": 373
           }
         }
       }
@@ -1500,12 +1675,572 @@
     "span": {
       "end": {
         "col": 37,
-        "line": 326
+        "line": 373
       },
       "file": "src/main.agl",
       "start": {
         "col": 36,
-        "line": 326
+        "line": 373
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`c` is passed as `mut` inside an operand here, and read earlier in the same operation: an operand that changes a variable must be the only one in its operation to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
+    "related": [
+      {
+        "message": "`c` is read here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 392
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 392
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 392
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 392
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`c` is passed as `mut` inside an operand here, and read earlier in the same operation: an operand that changes a variable must be the only one in its operation to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
+    "related": [
+      {
+        "message": "`c` is read here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 393
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 393
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 393
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 393
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`c` is passed as `mut` inside an element here, and read earlier in the same list: an element that changes a variable must be the only one in its list to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
+    "related": [
+      {
+        "message": "`c` is read here",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 394
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 394
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 394
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 394
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`c` is passed as `mut` inside an element here, and read earlier in the same tuple: an element that changes a variable must be the only one in its tuple to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
+    "related": [
+      {
+        "message": "`c` is read here",
+        "span": {
+          "end": {
+            "col": 20,
+            "line": 395
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 17,
+            "line": 395
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 395
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 395
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`c` is passed as `mut` inside an operand here, and used inside an operand earlier in the same operation: an operand that changes a variable must be the only one in its operation to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
+    "related": [
+      {
+        "message": "`c` is used inside an operand here",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 403
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 403
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 403
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 403
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`c` is read here, and passed as `mut` inside an operand earlier in the same operation: an operand that changes a variable must be the only one in its operation to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
+    "related": [
+      {
+        "message": "`c` is passed as `mut` inside an operand here",
+        "span": {
+          "end": {
+            "col": 26,
+            "line": 410
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 25,
+            "line": 410
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 410
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 410
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`c` is passed as `mut` inside a placeholder here, and used inside a placeholder earlier in the same text literal: a placeholder that changes a variable must be the only one in its text literal to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
+    "related": [
+      {
+        "message": "`c` is used inside a placeholder here",
+        "span": {
+          "end": {
+            "col": 15,
+            "line": 417
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 417
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 417
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 417
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`c` is passed as `mut` inside a bound here, and read earlier in the same range: a bound that changes a variable must be the only one in its range to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
+    "related": [
+      {
+        "message": "`c` is read here",
+        "span": {
+          "end": {
+            "col": 15,
+            "line": 419
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 419
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 419
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 419
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`c` is passed by read here, and passed as `mut` inside the callee earlier in the same call: the callee that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
+    "related": [
+      {
+        "message": "`c` is passed as `mut` inside the callee here",
+        "span": {
+          "end": {
+            "col": 35,
+            "line": 422
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 34,
+            "line": 422
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 422
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 37,
+        "line": 422
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`c` is passed as `mut` inside an operand here, and read earlier in the same operation: an operand that changes a variable must be the only one in its operation to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
+    "related": [
+      {
+        "message": "`c` is read here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 428
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 428
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 428
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 428
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`c` is passed as `mut` inside an operand here, and read earlier in the same operation: an operand that changes a variable must be the only one in its operation to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
+    "related": [
+      {
+        "message": "`c` is read here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 435
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 435
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 435
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 435
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`d` is passed as `mut` inside an operand here, and used inside an operand earlier in the same operation: an operand that changes a variable must be the only one in its operation to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
+    "related": [
+      {
+        "message": "`d` is used inside an operand here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 435
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 30,
+            "line": 435
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 46,
+        "line": 435
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 45,
+        "line": 435
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`k` is passed as `mut` inside an argument here, and called earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
+    "related": [
+      {
+        "message": "`k` is called here",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 447
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 447
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 447
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 447
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`w` is given away inside an argument here, and passed by read earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
+    "related": [
+      {
+        "message": "`w` is passed by read here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 452
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 452
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 452
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 452
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`c` is passed as `mut` inside an operand here, and used inside an operand earlier in the same operation: an operand that changes a variable must be the only one in its operation to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
+    "related": [
+      {
+        "message": "`c` is used inside an operand here",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 458
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 458
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 458
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 458
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`c` is assigned inside an operand here, and read earlier in the same operation: an operand that changes a variable must be the only one in its operation to use it, so that the order they run in cannot matter; make the assignment before the operation",
+    "related": [
+      {
+        "message": "`c` is read here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 466
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 466
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 468
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 468
       }
     }
   }

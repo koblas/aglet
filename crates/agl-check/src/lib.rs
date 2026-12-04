@@ -446,6 +446,31 @@ mod tests {
     }
 
     #[test]
+    fn wide_sequences_with_nested_changes_check_without_quadratic_cost() {
+        // Each root looks only at the positions that change or name it
+        // (#113): a 6,000-element list changing a new variable per element
+        // has no E0410, the same list on one variable and a 6,000-operand
+        // chain on it have one each (one per chain, not per level).
+        let n = 6_000;
+        let vars: String = (0..n).map(|i| format!("  var a{i} = T(0)\n")).collect();
+        let distinct: Vec<String> = (0..n).map(|i| format!("bump(mut a{i})")).collect();
+        let same = vec!["bump(mut c)"; n];
+        let src = format!(
+            "module app\n\ntype T = {{ n: Int }}\n\nfn bump(t: mut T) -> Int {{\n  t.n = t.n + 1\n  return t.n\n}}\n\nfn h() -> Int {{\n  var c = T(0)\n{vars}  let xs = [{}]\n  let ys = [{}]\n  return xs.len() + ys.len() + {}\n}}\n",
+            distinct.join(", "),
+            same.join(", "),
+            same.join(" + "),
+        );
+        let got = one(MANIFEST, &[("src/main.agl", src.as_bytes())]);
+        let overlaps = got.iter().filter(|(_, c)| *c == "E0410").count();
+        assert!(
+            got.iter().all(|(_, c)| *c == "E0010" || *c == "E0410"),
+            "{got:?}"
+        );
+        assert_eq!(overlaps, 2);
+    }
+
+    #[test]
     fn a_long_chain_on_an_import_checks_in_linear_time() {
         // The dotted-qualifier search stops at the deepest module path, so
         // a 20,000-member chain on a qualifier is one pass, not quadratic.

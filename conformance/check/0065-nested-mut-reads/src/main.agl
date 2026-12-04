@@ -70,29 +70,29 @@ fn twice(n: Int) -> Int {
   n * 2
 }
 
-// One argument runs in its own order: a read and a change of `t` inside
-// the same argument is no E0410.
+// A condition and its branch are not evaluated in sequence (FL-22): a
+// read in the condition and a change in the branch are no E0410.
 fn within_one_argument() -> Int {
   var t = Tally(0)
-  return twice(peek_and(t, 0) + bump(mut t))
+  return twice(if t.n > 0 { bump(mut t) } else { 0 })
 }
 
-// FL-22: operands, list and tuple elements and the parts of an f-string
-// are not arguments.
-fn operands() -> Int {
-  var t = Tally(0)
-  let k = t.n + bump(mut t)
-  let xs = [t.n, bump(mut t)]
-  let (a, b) = (t.n, bump(mut t))
-  let s = f"{t.n}{bump(mut t)}"
-  return k + xs.len() + a + b + s.len()
+fn adder(t: mut Tally) -> fn(Int) -> Int {
+  t.n = t.n + 1
+  return fn(k) { k + 1 }
 }
 
-// A read inside the changing argument itself, before or after the
-// change, is that argument's own order.
-fn read_inside_change() -> Int {
+// One change with nothing else naming its root is fine in each sequence
+// (FL-22, FL-24).
+fn lone_changes() -> Int {
   var t = Tally(0)
-  return peek_and(Tally(1), bump(mut t) + t.n)
+  var u = Tally(0)
+  let s = f"{u.n}{bump(mut t)}"
+  var k = 0
+  for i in u.n..bump(mut t) {
+    k = k + i
+  }
+  return s.len() + k + adder(mut t)(u.n)
 }
 
 foreign resource type Handle = "handle"
@@ -125,16 +125,38 @@ impl Holder {
 
 fn lend_h(a: Handle; b: Int) { todo }
 
-// FL-23: a give-away without `take` (into a constructor, or a `let`)
-// inside an argument is no change site, so a lent `h` beside it is
-// accepted, though the reverse order is E0501. Ruling asked (#113).
-fn implicit_give(h: take Handle) {
-  lend_h(h, b: Holder(h).done())
+// A give-away without `take` with nothing else naming its root is fine
+// (ruling #116), and a plain value copied into a constructor or a tuple
+// gives nothing away.
+fn give_alone(h: take Handle) -> Int {
+  twice(Holder(h).done())
+}
+
+type Wrap = { t: Tally }
+
+fn first_n(p: (Tally, Int)) -> Int {
+  let (t, _) = p
+  return t.n
+}
+
+fn copied(h: take Handle) -> Int {
+  var t = Tally(0)
+  let k = peek_and(t, Wrap(t).t.n) + peek_and(t, first_n((t, 1)))
+  return k + give_alone(take h)
+}
+
+// A local callee beside a change of another root, and a function's
+// name beside a change, are fine (FL-24).
+fn local_callee_alone() -> Int {
+  var t = Tally(0)
+  let k = fn(x: Int) -> Int { x }
+  let a = k(bump(mut t))
+  return a + twice(bump(mut t))
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   var xs = [1]
-  let a = beside_other_root() + within_one_argument() + operands() + read_inside_change()
+  let a = beside_other_root() + within_one_argument() + lone_changes() + local_callee_alone()
   assert reads(mut xs) + closures() + a + args.len() > 0, "used"
   return Ok(())
 }
