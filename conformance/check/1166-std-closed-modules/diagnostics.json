@@ -123,19 +123,99 @@
     "code": "E0200",
     "docs": "agl explain E0200",
     "fixes": [],
-    "message": "this call does not match `math.atan2(Float, Float)`",
+    "message": "this call does not match `math.atan2(Float; x: Float)`",
     "related": [],
     "rule": "type-mismatch",
     "severity": "error",
     "span": {
       "end": {
-        "col": 29,
+        "col": 37,
         "line": 27
       },
       "file": "src/main.agl",
       "start": {
-        "col": 13,
+        "col": 21,
         "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this call does not match `math.atan2(Float; x: Float)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this call does not match `math.hypot(Float; y: Float)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this call does not match `math.gcd(Int; b: Int)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this call does not match `math.lcm(Int; b: Int)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 42,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 36,
+        "line": 30
       }
     }
   },
@@ -150,12 +230,12 @@
     "span": {
       "end": {
         "col": 7,
-        "line": 32
+        "line": 36
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 32
+        "line": 36
       }
     }
   },
@@ -170,12 +250,12 @@
     "span": {
       "end": {
         "col": 17,
-        "line": 33
+        "line": 37
       },
       "file": "src/main.agl",
       "start": {
         "col": 10,
-        "line": 33
+        "line": 37
       }
     }
   }

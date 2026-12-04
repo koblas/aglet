@@ -5,19 +5,19 @@ import std.list
 import std.math
 
 // Every function and constant of the `std.math` listing (SL-13 spells
-// out the "also" lines).
+// out the "also" lines). The pairs label their second parameter (#110).
 fn angles(x: Float; y: Float) -> Float {
   let a: Float = math.sin(x) + math.cos(x) + math.tan(x)
   let b: Float = math.asin(x) + math.acos(x) + math.atan(x)
-  let c: Float = math.atan2(y, x) + math.hypot(x, y)
+  let c: Float = math.atan2(y, x: x) + math.hypot(x, y: y)
   let d: Float = math.exp(x) + math.ln(x) + math.log2(x) + math.log10(x)
   let k: Float = math.pi + math.e + math.inf + math.nan
   return a + b + c + d + k
 }
 
 fn divisors(a: Int; b: Int) -> Natural {
-  let g: Natural = math.gcd(a, b)
-  let l: Natural = math.lcm(a, b)
+  let g: Natural = math.gcd(a, b: b)
+  let l: Natural = math.lcm(a, b: b)
   return g + l
 }
 

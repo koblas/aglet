@@ -51,36 +51,90 @@ fn closures() -> Int {
   return t.n
 }
 
-// FL-19: the sentence binds only the root of a `mut` or `take` position.
-// An outer read beside a nested `mut` is accepted (ruling asked).
-fn outer_read() -> Int {
+// #111: no argument changes `t` while it is evaluated, so reading it
+// beside a `mut t` position is fine (the spec's `f(mut xs, xs.len())`),
+// and so is reading it beside a nested change of another root.
+fn beside_other_root() -> Int {
   var t = Tally(0)
-  let n = peek_and(t, bump(mut t))
-  return n
+  var u = Tally(0)
+  let n = peek_and(t, bump(mut u))
+  add_to(mut t, peek(t) + peek_and(t, 1))
+  return n + t.n + u.n
 }
 
 fn peek_and(t: Tally, extra: Int) -> Int {
   t.n + extra
 }
 
+fn twice(n: Int) -> Int {
+  n * 2
+}
+
+// One argument runs in its own order: a read and a change of `t` inside
+// the same argument is no E0410.
+fn within_one_argument() -> Int {
+  var t = Tally(0)
+  return twice(peek_and(t, 0) + bump(mut t))
+}
+
+// FL-22: operands, list and tuple elements and the parts of an f-string
+// are not arguments.
+fn operands() -> Int {
+  var t = Tally(0)
+  let k = t.n + bump(mut t)
+  let xs = [t.n, bump(mut t)]
+  let (a, b) = (t.n, bump(mut t))
+  let s = f"{t.n}{bump(mut t)}"
+  return k + xs.len() + a + b + s.len()
+}
+
+// A read inside the changing argument itself, before or after the
+// change, is that argument's own order.
+fn read_inside_change() -> Int {
+  var t = Tally(0)
+  return peek_and(Tally(1), bump(mut t) + t.n)
+}
+
 foreign resource type Handle = "handle"
 
 fn open() -> Handle { todo }
 
-fn lend(a: Handle; b: Int) { todo }
-
 fn give(h: take Handle) -> Int { todo }
 
-// FL-19 for a resource: `lend` is lent `h` while another argument gives
-// it away. Accepted as the E0410 sentence is written; asked in #111.
-fn lent_then_given() {
-  let h = open()
-  lend(h, b: give(take h))
+fn both(a: take Handle; b: Int) { todo }
+
+// FL-15: a `take` position beside a read of the same resource is
+// accepted when no argument gives it away while it is evaluated.
+fn read_beside_take(h: take Handle) {
+  both(take h, b: peek_handle(h))
+}
+
+// A resource read before the call and given away in it is fine.
+fn lent_before(h: take Handle) {
+  let n = peek_handle(h)
+  both(take h, b: n)
+}
+
+fn peek_handle(h: Handle) -> Int { todo }
+
+resource type Holder = { h: Handle }
+
+impl Holder {
+  fn done(take self) -> Int { todo }
+}
+
+fn lend_h(a: Handle; b: Int) { todo }
+
+// FL-23: a give-away without `take` (into a constructor, or a `let`)
+// inside an argument is no change site, so a lent `h` beside it is
+// accepted, though the reverse order is E0501. Ruling asked (#113).
+fn implicit_give(h: take Handle) {
+  lend_h(h, b: Holder(h).done())
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   var xs = [1]
-  assert reads(mut xs) + closures() + outer_read() + args.len() > 0, "used"
-  lent_then_given()
+  let a = beside_other_root() + within_one_argument() + operands() + read_inside_change()
+  assert reads(mut xs) + closures() + a + args.len() > 0, "used"
   return Ok(())
 }

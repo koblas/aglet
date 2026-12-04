@@ -53,6 +53,9 @@ pub(super) struct Facts {
     /// (design 029): that give-away is not reported again, though the
     /// rest of the nested call's are.
     pub(super) overlap_gives: HashSet<u32>,
+    /// Positions beside a change an E0410 reports, by root (design 030):
+    /// no E0501 at a use of that root there.
+    pub(super) overlap_quiet: super::capture::QuietSpans,
 }
 
 /// One path's knowledge of one owned binding.
@@ -1174,7 +1177,13 @@ impl Flow<'_, '_, '_> {
         let span = ast.span(e);
         match kind {
             SyntaxKind::NameExpr | SyntaxKind::FieldExpr if let Some(ids) = self.place(e) => {
+                // A use beside a give-away in the same call has its E0410.
+                let saved = self.report;
+                if self.w.quiet_use(e) {
+                    self.report = false;
+                }
                 self.touch(&ids, how, span, st);
+                self.report = saved;
                 if how != Use::Read && kind == SyntaxKind::NameExpr {
                     mark_whole(&ids, st);
                 }
