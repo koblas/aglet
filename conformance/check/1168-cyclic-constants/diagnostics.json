@@ -1,0 +1,247 @@
+[
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `selfish` needs its own value: its initializer reads `selfish` itself",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 27,
+            "line": 4
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 20,
+            "line": 4
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `pong` needs its own value: its initializer reads `ping`, which reads `pong`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 21,
+            "line": 9
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 17,
+            "line": 9
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `left` needs its own value: its initializer reads `hub`, which reads `left`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 20,
+            "line": 14
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 17,
+            "line": 14
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `gated` needs its own value: its initializer reads `gated` itself",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 33,
+            "line": 25
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 28,
+            "line": 25
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `r6` needs its own value: its initializer reads `r1`, which reads `r2`, which reads `r3`, which reads `r4`, …, which reads `r6`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 38
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 15,
+            "line": 38
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `near` needs its own value: its initializer reads `far`, which reads `near`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 24,
+            "line": 42
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 21,
+            "line": 42
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `Grid.height` needs its own value: its initializer reads `Grid.width`, which reads `Grid.height`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 50
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 21,
+            "line": 50
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 50
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 50
+      }
+    }
+  }
+]

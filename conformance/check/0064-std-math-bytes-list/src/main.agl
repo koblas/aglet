@@ -1,0 +1,57 @@
+module app
+
+import std.bytes
+import std.list
+import std.math
+
+// Every function and constant of the `std.math` listing (SL-13 spells
+// out the "also" lines).
+fn angles(x: Float; y: Float) -> Float {
+  let a: Float = math.sin(x) + math.cos(x) + math.tan(x)
+  let b: Float = math.asin(x) + math.acos(x) + math.atan(x)
+  let c: Float = math.atan2(y, x) + math.hypot(x, y)
+  let d: Float = math.exp(x) + math.ln(x) + math.log2(x) + math.log10(x)
+  let k: Float = math.pi + math.e + math.inf + math.nan
+  return a + b + c + d + k
+}
+
+fn divisors(a: Int; b: Int) -> Natural {
+  let g: Natural = math.gcd(a, b)
+  let l: Natural = math.lcm(a, b)
+  return g + l
+}
+
+fn encode(parts: List<Bytes>, sep: Bytes) -> Option<Bytes> {
+  let all: Bytes = bytes.concat(parts)
+  let joined: Bytes = bytes.join(parts, separator: sep)
+  let hex: String = bytes.to_hex(all)
+  let b64: String = bytes.to_base64(joined)
+  let back: Option<Bytes> = bytes.from_base64(b64)
+  if back.is_none() {
+    return None
+  }
+  return bytes.from_hex(hex)
+}
+
+fn lists(pairs: List<(Int, String)>) -> List<Int> {
+  let zeros: List<Int> = list.repeat(0, count: 3)
+  let flat: List<Int> = list.concat([zeros, [1, 2]])
+  let (nums, names): (List<Int>, List<String>) = list.unzip(pairs)
+  let words: List<String> = list.repeat("a", count: names.len())
+  if words.is_empty() {
+    return nums
+  }
+  return flat
+}
+
+// A std function is a value too.
+fn apply(xs: List<Float>) -> List<Float> {
+  xs.map(math.sin)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n: Float = angles(0.5, y: 1.0)
+  assert n > 0.0 || divisors(4, b: 6) > 0 || encode([], Bytes.empty()).is_some(), "used"
+  assert lists([(1, "a")]).len() > 0 || apply([1.0]).is_empty() || args.is_empty(), "used"
+  return Ok(())
+}

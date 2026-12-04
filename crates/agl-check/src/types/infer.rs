@@ -178,6 +178,8 @@ pub(crate) struct Walk<'e, 'a> {
     mut_receivers: HashSet<u32>,
     /// Receiver expressions passed as `take self` (for E0410).
     take_receivers: HashSet<u32>,
+    /// Places changed inside calls, for E0410 through nesting.
+    change_sites: capture::ChangeSites,
     /// Each closure with its result type, judged after the walk (E0440).
     closures: Vec<(u32, Ty)>,
     /// Type variables of calls decided by a type that already stores a
@@ -291,6 +293,7 @@ pub(crate) fn check_file(
         capture_seen: HashSet::new(),
         mut_receivers: HashSet::new(),
         take_receivers: HashSet::new(),
+        change_sites: Default::default(),
         closures: Vec::new(),
         sc_vars: HashSet::new(),
         lin: linear::Facts::default(),
@@ -1118,6 +1121,9 @@ impl Walk<'_, '_> {
         let expect = f.expect.clone().unwrap_or(Expect::None);
         let n = f.node;
         let kid = |i: usize| f.kids.get(i).map(|(_, t)| t.clone()).unwrap_or(Ty::Unknown);
+        if kind == SyntaxKind::AssignStmt {
+            self.assignment_site(n);
+        }
         let ty = match kind {
             SyntaxKind::Literal => self.literal(n),
             SyntaxKind::StringLit => self.string_lit(n, &expect),
@@ -1973,12 +1979,16 @@ impl Walk<'_, '_> {
         if let Some(target) = self.import_of(base) {
             let Target::Module(m) = target else {
                 if let Target::Std(sm) = target {
-                    // A modelled std function (design 027); the rest of the
-                    // std modules' members are not modelled yet.
+                    // A modelled std function or constant (designs 027 and
+                    // 029); the rest of the std modules' members are not
+                    // modelled yet.
                     if !upper
                         && let Some(sig) = self.env.std.function(sm.name, &member).map(Rc::clone)
                     {
                         return self.sig_value(n, format!("{}.{member}", sm.name), &sig, None);
+                    }
+                    if !upper && let Some(t) = self.env.std.constant(sm.name, &member) {
+                        return t.clone();
                     }
                     self.std_unknown.insert(n);
                 }

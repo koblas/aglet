@@ -464,7 +464,7 @@ fn every_message_is_reachable() {
 /// `Owner.name(…)` lines parse clean (design 027).
 #[test]
 fn interface_file_items() {
-    let src = "module std.x\n\nimpl<T: Ord> List<T>\nfn sort(self) -> List<T>\nfn map<U>(self, f: fn(T) -> U) -> List<U>\nList.from(items: List<T>) -> List<T>\nSeq.unfold<S>(start: S, step: fn(S) -> Option<(T, S)>) -> Seq<T>\nSeq.range(; from: Int, to: Int) -> Seq<Int>\npub fn join(parts: List<String>; separator: String) -> String\n";
+    let src = "module std.x\n\nimpl<T: Ord> List<T>\nfn sort(self) -> List<T>\nfn map<U>(self, f: fn(T) -> U) -> List<U>\nList.from(items: List<T>) -> List<T>\nSeq.unfold<S>(start: S, step: fn(S) -> Option<(T, S)>) -> Seq<T>\nSeq.range(; from: Int, to: Int) -> Seq<Int>\npub fn join(parts: List<String>; separator: String) -> String\npub let pi: Float\npub let e: Float = 2.7\n";
     let p = parse_interface(src);
     assert!(p.diagnostics.is_empty(), "{:?}", codes(&p));
     let kinds: Vec<SyntaxKind> = p
@@ -477,15 +477,18 @@ fn interface_file_items() {
         .filter(|k| {
             matches!(
                 k,
-                SyntaxKind::ImplDecl | SyntaxKind::FnDecl | SyntaxKind::AssocSig
+                SyntaxKind::ImplDecl
+                    | SyntaxKind::FnDecl
+                    | SyntaxKind::AssocSig
+                    | SyntaxKind::ConstDecl
             )
         })
         .collect();
-    use SyntaxKind::{AssocSig, FnDecl, ImplDecl};
+    use SyntaxKind::{AssocSig, ConstDecl, FnDecl, ImplDecl};
     assert_eq!(
         kinds,
         [
-            ImplDecl, FnDecl, FnDecl, AssocSig, AssocSig, AssocSig, FnDecl
+            ImplDecl, FnDecl, FnDecl, AssocSig, AssocSig, AssocSig, FnDecl, ConstDecl, ConstDecl
         ]
     );
 }
@@ -497,6 +500,9 @@ fn source_file_needs_bodies() {
     let p = parse_file("module a\n\nfn f(x: Int) -> Int\n");
     assert_eq!(codes(&p), ["E0050"]);
     let p = parse_file("module a\n\nInt.parse(text: String) -> Option<Int>\n");
+    assert_eq!(codes(&p), ["E0050"]);
+    // A constant needs its initializer outside an interface file.
+    let p = parse_file("module a\n\nlet pi: Float\n");
     assert_eq!(codes(&p), ["E0050"]);
 }
 

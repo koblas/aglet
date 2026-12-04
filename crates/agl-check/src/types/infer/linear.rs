@@ -49,6 +49,10 @@ pub(super) struct Facts {
     pub(super) place_tys: HashMap<u32, Ty>,
     /// `CallExpr`s with E0410: their give-aways are not reported again.
     pub(super) overlaps: HashSet<u32>,
+    /// Places given away inside another argument of a call with E0410
+    /// (design 029): that give-away is not reported again, though the
+    /// rest of the nested call's are.
+    pub(super) overlap_gives: HashSet<u32>,
 }
 
 /// One path's knowledge of one owned binding.
@@ -1149,7 +1153,8 @@ impl Flow<'_, '_, '_> {
                 Item::Give(v, call) => {
                     // A call with E0410 has its report.
                     let saved = self.report;
-                    if self.w.lin.overlaps.contains(&call) {
+                    if self.w.lin.overlaps.contains(&call) || self.w.lin.overlap_gives.contains(&v)
+                    {
                         self.report = false;
                     }
                     self.expr_item(v, Use::Move, st, &mut work);

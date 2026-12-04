@@ -16,6 +16,9 @@ use std::rc::Rc;
 const FILES: &[(Option<&str>, &str)] = &[
     (None, include_str!("../../std/prelude.agli")),
     (Some("string"), include_str!("../../std/string.agli")),
+    (Some("math"), include_str!("../../std/math.agli")),
+    (Some("bytes"), include_str!("../../std/bytes.agli")),
+    (Some("list"), include_str!("../../std/list.agli")),
 ];
 
 /// The `unit` of the type parameters of the first std file; file `i` has
@@ -77,6 +80,8 @@ impl Owner {
 pub(crate) struct StdSigs {
     members: HashMap<Owner, HashMap<String, Rc<Sig>>>,
     functions: HashMap<&'static str, HashMap<String, Rc<Sig>>>,
+    /// The constants of std modules (`math.pi`), by module and name.
+    constants: HashMap<&'static str, HashMap<String, Ty>>,
     bounds: HashMap<ParamId, Vec<Bound>>,
     /// The type parameters an `impl` header line declares, as opposed to a
     /// member's own: an unmet bound on one is worded as an impl's (MB-5).
@@ -112,6 +117,30 @@ impl StdSigs {
     /// Function `name` of std module `module`.
     pub(crate) fn function(&self, module: &str, name: &str) -> Option<&Rc<Sig>> {
         self.functions.get(module)?.get(name)
+    }
+
+    /// Constant `name` of std module `module`.
+    pub(crate) fn constant(&self, module: &str, name: &str) -> Option<&Ty> {
+        self.constants.get(module)?.get(name)
+    }
+
+    /// The names a std module's embedded file declares, functions and
+    /// constants alike.
+    #[cfg(test)]
+    fn names(&self, module: &str) -> Vec<&str> {
+        let fs = self
+            .functions
+            .get(module)
+            .into_iter()
+            .flat_map(|m| m.keys());
+        let cs = self
+            .constants
+            .get(module)
+            .into_iter()
+            .flat_map(|m| m.keys());
+        let mut out: Vec<&str> = fs.chain(cs).map(String::as_str).collect();
+        out.sort_unstable();
+        out
     }
 
     /// The written bounds of a std type parameter.
@@ -183,10 +212,35 @@ impl Lower<'_, '_> {
                         self.add_member(owner, name, sig);
                     }
                 }
+                Some(SyntaxKind::ConstDecl) => match module {
+                    Some(m) => self.constant(m, item),
+                    None => self.unknown = true,
+                },
                 Some(SyntaxKind::ModuleDecl) => {}
                 _ => self.unknown = true,
             }
         }
+    }
+
+    /// A bodiless `pub let name: Type` of module `m`.
+    fn constant(&mut self, m: &'static str, item: u32) {
+        let ast = self.ast;
+        let Some(name) = ast.lower(item).map(|t| ast.text(t).to_string()) else {
+            self.unknown = true;
+            return;
+        };
+        let ty = match ast
+            .nodes(item)
+            .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+        {
+            Some(t) => self.lower(&[], t, 0),
+            None => {
+                self.unknown = true;
+                Ty::Unknown
+            }
+        };
+        let cs = self.out.constants.entry(m).or_default();
+        self.unknown |= cs.insert(name, ty).is_some();
     }
 
     fn add_member(&mut self, owner: Owner, name: String, sig: Sig) {
@@ -468,11 +522,31 @@ mod tests {
         );
     }
 
-    /// `std.string` is modelled; `std.list` has no listing (SL-2).
+    /// A module's functions are its own: `std.list` has `concat`, not
+    /// `join` (#97).
     #[test]
-    fn only_listed_modules_have_functions() {
+    fn functions_belong_to_their_module() {
         let std = StdSigs::load();
         assert!(std.function("string", "join").is_some());
         assert!(std.function("list", "join").is_none());
+        assert!(std.function("list", "concat").is_some());
+        assert_eq!(std.constant("math", "pi"), Some(&Ty::Prim(Prim::Float)));
+        assert!(std.constant("math", "sin").is_none());
+    }
+
+    /// Every module with an embedded file is closed, and the scope walk's
+    /// member list (`std_lib::MODULES`) names exactly what the file
+    /// declares, so the two cannot drift.
+    #[test]
+    fn closed_members_match_the_embedded_files() {
+        let std = StdSigs::load();
+        for (module, _) in FILES {
+            let Some(m) = module else { continue };
+            let sm = std_lib::module(m).expect("an embedded file's module is listed");
+            assert!(sm.closed, "{m}");
+            let mut values: Vec<&str> = sm.values.to_vec();
+            values.sort_unstable();
+            assert_eq!(values, std.names(m), "{m}");
+        }
     }
 }

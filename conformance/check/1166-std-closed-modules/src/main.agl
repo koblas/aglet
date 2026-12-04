@@ -1,0 +1,39 @@
+module app
+
+import std.bytes
+import std.list
+import std.math
+
+// The three modules are closed (#97): a member they do not list is
+// unknown, as in any other closed std module.
+fn unknown(x: Float, data: Bytes) -> Float {
+  let t: Float = math.tau
+  let n = bytes.len(data)
+  let _ = list.flatten([[1]])
+  return t + x + n
+}
+
+// A listed function is typed: one E0200 per bad call.
+fn typed(x: Float) -> Natural {
+  let g = math.gcd(x, 2)
+  let s: String = bytes.to_hex("text")
+  let xs: List<Int> = list.repeat(1, 3)
+  return g + s.len() + xs.len()
+}
+
+// SL-14 (#110): the listing's parameters are positional, so labels are
+// E0200.
+fn labelled() -> Float {
+  math.atan2(y: 1.0, x: 2.0)
+}
+
+// A constant is a `Float`, not a function, and cannot be changed.
+fn constant() -> Float {
+  math.pi = 3.0
+  return math.pi()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert unknown(1.0, Bytes.empty()) + constant() + labelled() > 0.0 || typed(1.0) > 0, "used"
+  return Ok(())
+}

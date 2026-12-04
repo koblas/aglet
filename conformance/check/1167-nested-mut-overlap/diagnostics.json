@@ -1,0 +1,667 @@
+[
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`c` is passed as `mut` here, inside another argument of a call that passes it as `mut`: a call may change or give away a variable only through one argument",
+    "related": [
+      {
+        "message": "`c` is passed as `mut` here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 37
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 37
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`c` is passed as `mut` here, inside another argument of a call that passes it as `mut`: a call may change or give away a variable only through one argument",
+    "related": [
+      {
+        "message": "`c` is passed as `mut` here",
+        "span": {
+          "end": {
+            "col": 4,
+            "line": 38
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 38
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`c` is passed as `mut` here, inside another argument of a call that passes it as `mut`: a call may change or give away a variable only through one argument",
+    "related": [
+      {
+        "message": "`c` is passed as `mut` here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 46
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 46
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 35,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`c` is passed as `mut self` here, inside another argument of a call that passes it as `mut`: a call may change or give away a variable only through one argument",
+    "related": [
+      {
+        "message": "`c` is passed as `mut` here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 53
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 53
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 53
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`c` is passed as `mut` here, inside another argument of a call that passes it as `mut`: a call may change or give away a variable only through one argument",
+    "related": [
+      {
+        "message": "`c` is passed as `mut` here",
+        "span": {
+          "end": {
+            "col": 4,
+            "line": 62
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 62
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 62
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 62
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`a` is passed by read here and as `mut` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
+    "related": [
+      {
+        "message": "`a` is passed as `mut` here",
+        "span": {
+          "end": {
+            "col": 24,
+            "line": 78
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 23,
+            "line": 78
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 78
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 78
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`c` is passed as `mut` here, inside another argument of a call that passes it as `mut`: a call may change or give away a variable only through one argument",
+    "related": [
+      {
+        "message": "`c` is passed as `mut` here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 78
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 78
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 43,
+        "line": 78
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 42,
+        "line": 78
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`c` is passed as `mut` here, inside the receiver of a call that passes it as `mut`: a call may change or give away a variable only through one argument",
+    "related": [
+      {
+        "message": "`c` is passed as `mut` here",
+        "span": {
+          "end": {
+            "col": 35,
+            "line": 85
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 34,
+            "line": 85
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 85
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 85
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`c` is assigned here, inside another argument of a call that passes it as `mut`: a call may change or give away a variable only through one argument",
+    "related": [
+      {
+        "message": "`c` is passed as `mut` here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 92
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 92
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 94
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 94
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`c` is passed as `mut` here, inside another argument of a call that passes it as `mut`: a call may change or give away a variable only through one argument",
+    "related": [
+      {
+        "message": "`c` is passed as `mut` here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 106
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 106
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 106
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 106
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`c` is passed as `mut` here, inside another argument of a call that passes it as `mut`: a call may change or give away a variable only through one argument",
+    "related": [
+      {
+        "message": "`c` is passed as `mut` here",
+        "span": {
+          "end": {
+            "col": 25,
+            "line": 117
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 24,
+            "line": 117
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 117
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 117
+      }
+    }
+  },
+  {
+    "code": "E0420",
+    "docs": "agl explain E0420",
+    "fixes": [],
+    "message": "`c` is captured by this closure, which works on its own copy, so it cannot be passed as `mut`: return the new value from the closure instead",
+    "related": [
+      {
+        "message": "`c` is bound here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 127
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 127
+          }
+        }
+      }
+    ],
+    "rule": "captured-assignment",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 129
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 129
+      }
+    }
+  },
+  {
+    "code": "E0420",
+    "docs": "agl explain E0420",
+    "fixes": [],
+    "message": "`c` is captured by this closure, which works on its own copy, so it cannot be passed as `mut`: return the new value from the closure instead",
+    "related": [
+      {
+        "message": "`c` is bound here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 127
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 127
+          }
+        }
+      }
+    ],
+    "rule": "captured-assignment",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 129
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 129
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`h` is passed with `take` here, inside another argument of a call that passes it as `mut`: a call may change or give away a variable only through one argument",
+    "related": [
+      {
+        "message": "`h` is passed as `mut` here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 152
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 152
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 152
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 152
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`h` is passed with `take` here, inside another argument of a call that passes it with `take`: a call may change or give away a variable only through one argument",
+    "related": [
+      {
+        "message": "`h` is passed with `take` here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 157
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 157
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 157
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 157
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`h` is passed with `take self` here, inside another argument of a call that passes it with `take`: a call may change or give away a variable only through one argument",
+    "related": [
+      {
+        "message": "`h` is passed with `take` here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 162
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 162
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 162
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 162
+      }
+    }
+  },
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`r` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`r` is given away here",
+        "span": {
+          "end": {
+            "col": 22,
+            "line": 171
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 21,
+            "line": 171
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 172
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 172
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`c` is passed as `mut` here, inside another argument of a call that passes it as `mut`: a call may change or give away a variable only through one argument",
+    "related": [
+      {
+        "message": "`c` is passed as `mut` here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 172
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 172
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 43,
+        "line": 172
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 42,
+        "line": 172
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`h` is passed as `mut` here, inside another argument of a call that passes it with `take`: a call may change or give away a variable only through one argument",
+    "related": [
+      {
+        "message": "`h` is passed with `take` here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 178
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 178
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 178
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 178
+      }
+    }
+  }
+]

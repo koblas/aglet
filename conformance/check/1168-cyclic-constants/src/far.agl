@@ -1,0 +1,3 @@
+module app
+
+let far: Int = near * 2

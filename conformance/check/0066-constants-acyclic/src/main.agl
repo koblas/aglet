@@ -1,0 +1,34 @@
+module app
+
+import app.limits
+
+// A constant may name one declared after it, in this module or another.
+pub let total: Int = base + extra + limits.cap
+
+let base: Int = 2
+
+let extra: Int = base * limits.cap
+
+type Grid = { w: Int }
+
+impl Grid {
+  let side: Int = base + 1
+
+  let area: Int = Grid.side * Grid.side
+}
+
+// CN-1: a path through a function body is not a cycle of constants. It
+// is the interpreter's to report, if it is ever read.
+let looped: Int = through()
+
+fn through() -> Int {
+  if base > 100 {
+    return looped
+  }
+  return 1
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert total + Grid.area + looped + args.len() > 0, "used"
+  return Ok(())
+}

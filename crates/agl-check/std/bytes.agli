@@ -1,0 +1,8 @@
+module std.bytes
+
+pub fn concat(parts: List<Bytes>) -> Bytes
+pub fn join(parts: List<Bytes>; separator: Bytes) -> Bytes
+pub fn to_hex(data: Bytes) -> String
+pub fn from_hex(text: String) -> Option<Bytes>
+pub fn to_base64(data: Bytes) -> String
+pub fn from_base64(text: String) -> Option<Bytes>

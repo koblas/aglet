@@ -3,7 +3,8 @@ ok    app.exclusive_ranges
 ok    app.positional_sub_patterns
 ok    app.options_and_guards
 ok    app.floats_and_inequality
-ok    app.mut_places_read_after_arguments
+ok    app.mut_beside_nested_mut
+ok    app.read_argument_is_read_first
 ok    app.refinement_ranges_are_not_checked_yet
 
-7 tests: 7 passed, 0 failed
+8 tests: 8 passed, 0 failed

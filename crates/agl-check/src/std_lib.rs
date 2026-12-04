@@ -1,6 +1,6 @@
 //! What the checker knows of the standard library (spec section 13, and
-//! section 11 for `std.task`): the names each module exports. Signatures
-//! are not modelled.
+//! section 11 for `std.task`): the names each module exports. The
+//! signatures of the pure modules are in `types::std_sigs`.
 
 /// One std module's exports. Every export is `pub`.
 pub(crate) struct StdModule {
@@ -34,9 +34,37 @@ pub(crate) const MODULES: &[StdModule] = &[
         types: &[],
         ctors: &[],
     },
-    open("list"),
-    open("math"),
-    open("bytes"),
+    StdModule {
+        name: "list",
+        closed: true,
+        values: &["repeat", "concat", "unzip"],
+        types: &[],
+        ctors: &[],
+    },
+    StdModule {
+        name: "math",
+        closed: true,
+        values: &[
+            "pi", "e", "inf", "nan", "sin", "cos", "tan", "asin", "acos", "atan", "atan2", "exp",
+            "ln", "log2", "log10", "hypot", "gcd", "lcm",
+        ],
+        types: &[],
+        ctors: &[],
+    },
+    StdModule {
+        name: "bytes",
+        closed: true,
+        values: &[
+            "concat",
+            "join",
+            "to_hex",
+            "from_hex",
+            "to_base64",
+            "from_base64",
+        ],
+        types: &[],
+        ctors: &[],
+    },
     StdModule {
         name: "time",
         closed: true,

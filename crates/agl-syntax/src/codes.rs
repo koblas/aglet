@@ -296,6 +296,9 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0250", "not-data", false,
         "type is not `Data`",
         "`==` and `!=`, and anything that needs `Data` (a `T: Data` bound, `json.encode`), take a type that implements `Data`. The compiler implements it for a type whose fields and payloads all do: not for a function type, a `Seq`, a resource, a task, a capability or a handle. A type parameter is `Data` only under the bound `T: Data`.\n\nExample: `a == b` where `a: Holder` and `Holder = { run: fn(Int) -> Int }`.\n\nFix: compare the fields that are `Data`, or add the bound `T: Data`.";
+    "E0260", "cyclic-constant", false,
+        "constant needs its own value",
+        "A constant's initializer is evaluated at compile time, so it must not need the constant's own value, directly or through other constants.\n\nExample: `let ping: Int = pong` and `let pong: Int = ping + 1`.\n\nFix: give one of the constants a value that does not depend on the others, or compute the value in a function.";
     "E0310", "positional-same-type", false,
         "two positional parameters share a type",
         "Positional parameters are told apart by type, so two of them must not have the same declared type; a call could swap them unseen. The receiver does not count.\n\nExample: `fn span(start: Int, end: Int)`.\n\nFix: label one or both after `;`: `fn span(start: Int; end: Int)`, called `span(0, end: 9)`.";

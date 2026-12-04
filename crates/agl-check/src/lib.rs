@@ -247,6 +247,7 @@ fn names(
             }
         }
     }
+    types::consts::check(env.units, &reach, &mut extra);
     let graph = api.then(|| {
         api::graph::build(
             &env,
