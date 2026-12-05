@@ -1,12 +1,14 @@
 module app
 
+import std.rand
+
 // Five rolls of a die.
-pub fn rolls(r: Rand) -> List<Int> {
+pub fn rolls(s: rand.Secure) -> List<Int> {
   [
-    r.int(low: 1, high: 6),
-    r.int(low: 1, high: 6),
-    r.int(low: 1, high: 6),
-    r.int(low: 1, high: 6),
-    r.int(low: 1, high: 6),
+    s.int(low: 1, high: 6),
+    s.int(low: 1, high: 6),
+    s.int(low: 1, high: 6),
+    s.int(low: 1, high: 6),
+    s.int(low: 1, high: 6),
   ]
 }

@@ -13,13 +13,20 @@ use std::rc::Rc;
 pub(crate) const EPOCH: i128 = 946_684_800 * NS_PER_SEC;
 pub(crate) const NS_PER_SEC: i128 = 1_000_000_000;
 
-/// SplitMix64 (DOC-SPEC 12), so results match across implementations.
+/// SplitMix64 (DOC-SPEC 12), so results match across implementations:
+/// the simulated `Rand`, a `rand.Secure` over it, and `rand.Seeded`, whose
+/// value is the generator's state (design 040).
 #[derive(Clone, Debug)]
 pub(crate) struct SplitMix64(u64);
 
 impl SplitMix64 {
     pub(crate) fn new(seed: u64) -> Self {
         SplitMix64(seed)
+    }
+
+    /// The state: seeding a generator with it continues this stream.
+    pub(crate) fn state(&self) -> u64 {
+        self.0
     }
 
     pub(crate) fn next(&mut self) -> u64 {
@@ -54,6 +61,29 @@ impl SplitMix64 {
         #[allow(clippy::cast_precision_loss)]
         let top = (self.next() >> 11) as f64;
         top * (1.0 / 9_007_199_254_740_992.0)
+    }
+
+    /// A `Bool`: `int(0, 1) == 1`, the low bit of one output (decision
+    /// RN-3).
+    pub(crate) fn bool(&mut self) -> bool {
+        self.next() & 1 == 1
+    }
+
+    /// An index below `len`, drawn as `int(0, len - 1)`; `None`, with no
+    /// draw, when `len` is 0 (decision RN-4).
+    pub(crate) fn index(&mut self, len: usize) -> Option<usize> {
+        let last = i128::try_from(len.checked_sub(1)?).ok()?;
+        self.int(0, last).and_then(|n| usize::try_from(n).ok())
+    }
+
+    /// Fisher–Yates from the end: each `i` from `len - 1` down to 1 swaps
+    /// with `int(0, i)` (decision RN-4).
+    pub(crate) fn shuffle<T>(&mut self, items: &mut [T]) {
+        for i in (1..items.len()).rev() {
+            if let Some(j) = self.index(i + 1) {
+                items.swap(i, j);
+            }
+        }
     }
 
     /// `count` bytes: successive outputs, little-endian.

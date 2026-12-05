@@ -271,6 +271,17 @@ impl Renderer<'_, '_> {
         text
     }
 
+    /// The capability std type `qual.name` holds (`rand.Secure` holds
+    /// `Rand`, decision RN-9), with `qual` the file's qualifier or its
+    /// canonical spelling.
+    fn held(&self, qual: &str, name: &str) -> Option<&'static str> {
+        let (path, _) = self
+            .quals
+            .get(qual)
+            .or_else(|| self.quals.values().find(|(_, c)| c == qual))?;
+        crate::std_lib::holds_capability(path.strip_prefix("std.")?, name)
+    }
+
     /// The `reaches`, `traps` and `foreign` lines of function `n`, each
     /// on its own line after a newline.
     /// `receiver` is the type `self` has, when the function is in an impl.
@@ -280,9 +291,17 @@ impl Renderer<'_, '_> {
         if let Some(list) = ast.node_of(n, SyntaxKind::ParamList) {
             for p in ast.nodes(list) {
                 if ast.has_keyword(p, Keyword::SelfValue)
-                    && let Some(c) = receiver.and_then(|r| CAPABILITIES.iter().find(|c| **c == r))
+                    && let Some(r) = receiver
                 {
-                    caps.push(c);
+                    if let Some(c) = CAPABILITIES.iter().find(|c| **c == r) {
+                        caps.push(c);
+                    }
+                    // `impl I for rand.Secure`: the receiver holds `Rand`.
+                    if let Some((q, name)) = r.split_once('.')
+                        && let Some(c) = self.held(q, name)
+                    {
+                        caps.push(c);
+                    }
                 }
                 let ty = ast
                     .nodes(p)
@@ -292,6 +311,15 @@ impl Renderer<'_, '_> {
                     .and_then(|t| ast.upper(t))
                     .map(|t| ast.text(t));
                 if let Some(c) = name.and_then(|x| CAPABILITIES.iter().find(|c| **c == x)) {
+                    caps.push(c);
+                }
+                // A std type that holds a capability reaches it: a
+                // `rand.Secure` parameter reaches `Rand` (decision RN-9).
+                if let Some(t) = ty
+                    && let Some(q) = ast.qualifier(t)
+                    && let Some(u) = ast.upper(t)
+                    && let Some(c) = self.held(ast.text(q), ast.text(u))
+                {
                     caps.push(c);
                 }
             }
@@ -368,8 +396,13 @@ impl Renderer<'_, '_> {
             // A blanket impl (`impl<T: Show> Describe for T`) sorts with its
             // interface; any other with its type, when that is visible.
             let blanket = Env::tparam_names(&ast, n).contains(&tname);
-            // A method's receiver is of the impl's type: `impl Fetch for Net`.
-            let receiver = (!blanket).then_some(tname.as_str());
+            // A method's receiver is of the impl's type: `impl Fetch for Net`,
+            // `impl Describe for rand.Secure`.
+            let qualified = match ast.qualifier(target) {
+                Some(q) => format!("{}.{tname}", ast.text(q)),
+                None => tname.clone(),
+            };
+            let receiver = (!blanket).then_some(qualified.as_str());
             let group = if blanket {
                 self.type_name(iface).unwrap_or_default()
             } else if self.visible_type(target) {

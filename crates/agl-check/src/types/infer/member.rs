@@ -75,7 +75,7 @@ const METHOD_IDIOMS: &[(&str, &str, &str)] = &[
 
 /// The std and prelude functions whose DOC-SPEC 13 signature carries a
 /// contract, so a call can trap with `Contract` (design 026).
-const STD_CONTRACTS: &[&str] = &["Rand.int"];
+const STD_CONTRACTS: &[&str] = &["rand.Secure.int", "rand.Seeded.int"];
 
 impl Walk<'_, '_> {
     /// The type of `base.member` for a value `base` of type `bt`.
@@ -1444,7 +1444,19 @@ impl Walk<'_, '_> {
     pub(super) fn std_type_member(&mut self, n: u32, owner: Owner, member: &str, span: Span) -> Ty {
         let t = owner.ty();
         let Some(sig) = self.env.std.member(&t, member).map(|s| Sig::clone(s)) else {
-            self.std_unknown.insert(n);
+            // A std type whose listing is all it has (SL-24): E0199.
+            if matches!(owner, Owner::Std(..)) && self.env.closed(&t) {
+                let tn = self.head_name(&t);
+                self.member_error(
+                    &t,
+                    member,
+                    "E0199",
+                    span,
+                    format!("type `{tn}` has no associated function or constant `{member}`"),
+                );
+            } else {
+                self.std_unknown.insert(n);
+            }
             return Ty::Unknown;
         };
         let tn = self.head_name(&t);

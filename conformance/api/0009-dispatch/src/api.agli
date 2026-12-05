@@ -1,5 +1,9 @@
 module app
 
+pub interface Describe {
+  fn describe(self) -> String
+}
+
 pub type Label = { text: String }
 
 Label.make(text: String) -> Label
@@ -39,6 +43,11 @@ pub interface Retry {
   fn retry_after(self) -> Int
 }
 
+impl Describe for rand.Secure {
+  fn describe(self) -> String
+    reaches Rand
+}
+
 pub let boom_ops: List<fn(Int) -> Int>
 
 pub fn first_op(n: Int) -> Int
@@ -57,6 +66,9 @@ pub fn posted(n: Int) -> Int
 pub fn roll(r: Rand; low: Int, high: Int) -> Int
   reaches Rand
   traps Contract
+
+pub fn session_key(s: rand.Secure) -> String
+  reaches Rand
 
 pub fn wait(failure: Result<Int, Late | Lost>) -> Int
   traps Todo

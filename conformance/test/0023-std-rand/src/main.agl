@@ -1,0 +1,22 @@
+module app
+
+import std.rand
+
+// Five rolls of a die from a pure generator. The draws change `r`, so
+// each is its own statement (E0410).
+pub fn rolls(g: rand.Seeded) -> List<Int> {
+  var r = g
+  var out: List<Int> = []
+  while out.len() < 5 {
+    out.push(r.int(low: 1, high: 6))
+  }
+  return out
+}
+
+// A session id: unpredictable, so it takes a `rand.Secure`.
+pub fn session_id(s: rand.Secure) -> String {
+  s.token(bytes: 16)
+}
+
+// A pure generator is Data, so a record may hold one.
+pub type Game = { dice: rand.Seeded, turns: Int }

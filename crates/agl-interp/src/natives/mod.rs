@@ -14,6 +14,7 @@ mod json;
 mod num;
 mod opt;
 mod order;
+mod rand;
 mod seq;
 mod sys;
 mod text;
@@ -51,6 +52,7 @@ const TABLES: &[&[Entry]] = &[
     fs::ENTRIES,
     sys::ENTRIES,
     json::ENTRIES,
+    rand::ENTRIES,
 ];
 
 /// The native for member `name` of `owner`, when one is built.

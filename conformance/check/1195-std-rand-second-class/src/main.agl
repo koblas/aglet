@@ -1,0 +1,60 @@
+module app
+
+import std.rand
+import std.task
+
+// A `rand.Secure` holds the `Rand` capability, so it is second-class
+// (DOC-SPEC 8, 13): it is never stored (E0440) or captured (E0441).
+type Keeper = { source: rand.Secure }
+
+fn stored(xs: List<rand.Secure>) -> Int {
+  xs.len()
+}
+
+fn in_a_var(io: Io) -> Int {
+  var s = rand.Secure.from(io.rand)
+  return s.uuid().len()
+}
+
+fn in_an_option(io: Io) -> Bool {
+  let s = rand.Secure.from(io.rand)
+  return Some(s).is_some()
+}
+
+fn in_a_list(io: Io) -> Int {
+  let s = rand.Secure.from(io.rand)
+  return [s].len()
+}
+
+fn returned_by_a_closure(io: Io) -> Int {
+  let make = fn(r: Rand) { rand.Secure.from(r) }
+  return make(io.rand).int(low: 1, high: 2)
+}
+
+fn captured(io: Io) -> Int {
+  let s = rand.Secure.from(io.rand)
+  let roll = fn() { s.int(low: 1, high: 6) }
+  return roll()
+}
+
+fn in_a_tuple(io: Io) -> Int {
+  let s = rand.Secure.from(io.rand)
+  let pair = (s, 1)
+  let (_, n) = pair
+  return n
+}
+
+fn written_option(kept: Option<rand.Secure>) -> Bool {
+  kept.is_none()
+}
+
+fn written_tuple(pair: (rand.Secure, Int)) -> Int {
+  let (_, n) = pair
+  return n
+}
+
+fn as_a_message(io: Io) {
+  let _ = task.channel<rand.Secure>(io, capacity: 1)
+}
+
+type Holder<T> = { item: T, source: rand.Secure }

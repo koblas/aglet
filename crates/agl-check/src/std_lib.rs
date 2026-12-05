@@ -206,6 +206,14 @@ pub(crate) const MODULES: &[StdModule] = &[
             ("Arm64", 0),
         ],
     },
+    StdModule {
+        name: "rand",
+        closed: true,
+        values: &[],
+        // `Secure` holds the `Rand` capability; `Seeded` is Data (design 040).
+        types: &[("Secure", true), ("Seeded", true)],
+        ctors: &[],
+    },
     open("service"),
     // Open: its functions are not listed (STD-1). `Statement` is the type
     // a SQL statement has (decision T-17, design 014).
@@ -227,6 +235,19 @@ pub(crate) const MODULES: &[StdModule] = &[
         ctors: &[("Size", 1)],
     },
 ];
+
+/// The std types that hold a capability, so are second-class and never
+/// `Data` (DOC-SPEC 8 and 13), each with the capability it holds, which
+/// `agl api` lists on `reaches`: `rand.Secure` holds `Rand` (design 040).
+pub(crate) const STD_SECOND_CLASS: &[(&str, &str, &str)] = &[("rand", "Secure", "Rand")];
+
+/// The capability std type `module.name` holds, when it holds one.
+pub(crate) fn holds_capability(module: &str, name: &str) -> Option<&'static str> {
+    STD_SECOND_CLASS
+        .iter()
+        .find(|(m, n, _)| *m == module && *n == name)
+        .map(|(_, _, c)| *c)
+}
 
 pub(crate) fn module(name: &str) -> Option<&'static StdModule> {
     MODULES.iter().find(|m| m.name == name)

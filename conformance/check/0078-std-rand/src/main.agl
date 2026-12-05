@@ -1,0 +1,70 @@
+module app
+
+import std.rand
+
+// `rand.Secure` holds the `Rand` capability, so it is second-class
+// (DOC-SPEC 8): a parameter, a `let`, an argument, a function's result.
+fn secure(io: Io) -> rand.Secure {
+  rand.Secure.from(io.rand)
+}
+
+fn key(s: rand.Secure) -> String {
+  s.hex(bytes: 32)
+}
+
+fn draws(io: Io) -> Int {
+  let s = secure(io)
+  let id = s.uuid()
+  let token = s.token(bytes: 16)
+  let roll = s.int(low: 1, high: 6)
+  let coin = s.bool()
+  let x = s.float()
+  let raw = s.bytes(4)
+  let one = s.pick([1, 2, 3]).or(0)
+  let all = s.shuffle([1, 2, 3])
+  let seed = io.rand.bytes(8)
+  let flip = if coin { 1 } else { 0 }
+  let part = if x < 1.0 { 1 } else { 0 }
+  return key(s).len() +
+    id.len() +
+    token.len() +
+    roll +
+    raw.len() +
+    one +
+    all.len() +
+    seed.len() +
+    flip +
+    part
+}
+
+// `rand.Seeded` holds no capability: it is Data, so it may sit in a `var`,
+// a field, a list, an option and a closure, and compares with `==`.
+type Sim = { dice: rand.Seeded, rounds: Int }
+
+fn pure_draws(seed: Int) -> Bool {
+  var g = rand.Seeded.from(seed)
+  let n = g.int(low: 0, high: 9)
+  let f = g.float()
+  let b = g.bool()
+  let raw = g.bytes(4)
+  let one = g.pick(["a", "b"])
+  let all = g.shuffle([1, 2, 3])
+  var child = g.split()
+  let gens: List<rand.Seeded> = [g, child]
+  let kept: Option<rand.Seeded> = Some(child)
+  let sim = Sim(dice: g, rounds: n)
+  let again = fn() { g == child }
+  let sizes = gens.len() == 2 && raw.len() == 4 && all.len() == 3
+  let found = kept.is_some() && one.is_some() && child.int(low: 1, high: 2) > 0
+  return again() && sim.rounds == n && sizes && found && f < 1.0 && b
+}
+
+fn from_entropy(io: Io) -> rand.Seeded {
+  rand.Seeded.from_entropy(io.rand)
+}
+
+// A closure that needs one takes it as a parameter (DOC-SPEC 8).
+fn passed_in(io: Io) -> Int {
+  let roll = fn(s: rand.Secure) { s.int(low: 1, high: 6) }
+  return roll(rand.Secure.from(io.rand))
+}

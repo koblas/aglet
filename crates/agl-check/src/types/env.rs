@@ -149,7 +149,9 @@ enum Leaf {
 
 /// The opaque std types with no JSON codec: every other opaque std type
 /// is a handle, or `time.Instant` or `time.Duration`, which have one.
-const STD_NO_CODEC: &[(&str, &str)] = &[("c", "Str")];
+/// `rand.Seeded` is Data, but an opaque std type has no codec outside its
+/// module (DOC-SPEC 4, design 040).
+const STD_NO_CODEC: &[(&str, &str)] = &[("c", "Str"), ("rand", "Seeded")];
 
 /// The prelude types that are capabilities or handles, never `Data`
 /// (decision GN-6).
@@ -1142,6 +1144,7 @@ impl<'a> Env<'a> {
                 Ty::Named(Def::Std(m, n), args) => {
                     return if STD_RESOURCES.contains(&(m, n))
                         || STD_HANDLES.contains(n)
+                        || crate::std_lib::holds_capability(m, n).is_some()
                         || (leaf != Leaf::NotData && STD_NO_CODEC.contains(&(m, n)))
                     {
                         Tri::Yes

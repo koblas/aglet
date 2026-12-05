@@ -41,6 +41,9 @@ pub(crate) enum Value {
     Cap(Rc<Cap>),
     /// An open `fs.File`: an index into the world's handles.
     File(u32),
+    /// A `rand.Seeded`: its SplitMix64 state, so a copy continues the
+    /// same stream (design 040). A `rand.Secure` is its `Rand` capability.
+    Seeded(u64),
 }
 
 /// Which capability a [`Value::Cap`] is (DOC-SPEC 8).
@@ -328,6 +331,7 @@ pub(crate) fn equal(a: &Value, b: &Value) -> bool {
             (Value::Duration(x), Value::Duration(y)) | (Value::Instant(x), Value::Instant(y)) => {
                 x == y
             }
+            (Value::Seeded(x), Value::Seeded(y)) => x == y,
             (Value::Bool(x), Value::Bool(y)) => x == y,
             (Value::Int(x, _), Value::Int(y, _)) => x == y,
             (Value::Float(x, _), Value::Float(y, _)) => float_cmp(*x, *y) == Ordering::Equal,
@@ -564,6 +568,10 @@ fn write_debug(prog: &Program, v: &Value, cap: Option<usize>, out: &mut String) 
                 let _ = write!(out, "<{:?}>", c.kind);
             }
             Value::File(_) => out.push_str("<fs.File>"),
+            // The state as a seed rebuilds the same stream.
+            Value::Seeded(state) => {
+                let _ = write!(out, "rand.Seeded.from({})", state.cast_signed());
+            }
         }
     }
     // The last piece may cross the cap too.

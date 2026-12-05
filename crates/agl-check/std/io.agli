@@ -25,9 +25,8 @@ impl Console
 fn print(self, line: String) -> Result<(), Cancelled>
 fn read_line(self) -> Result<Option<String>, Cancelled>
 
+// `Rand` has one method; `std.rand` builds the draws on it.
 impl Rand
-fn int(self; low: Int, high: Int) -> Int
-fn float(self) -> Float
 fn bytes(self, count: Natural) -> Bytes
 
 impl Log

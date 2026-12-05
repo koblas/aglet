@@ -1,0 +1,62 @@
+[
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`==` needs a `Data` type, and `rand.Secure` is not `Data`: it is or holds a function, a `Seq`, a resource or a handle, which have no equality",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`string.debug`'s type argument `T` would be `rand.Secure`, a value that holds a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`json.encode`'s type argument `T` would be `rand.Secure`, a value that holds a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 21
+      }
+    }
+  }
+]

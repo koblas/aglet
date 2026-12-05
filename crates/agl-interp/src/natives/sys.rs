@@ -2,7 +2,7 @@
 //! `Console`, `Env`, `Rand`, `Log`, `Proc`, and the `std.testing` controls
 //! of the simulated world (DOC-SPEC 8, 11, 13; design note 037).
 
-use super::{Entry, arg, cap, int, list, scope, text};
+use super::{Entry, arg, cap, list, scope, text};
 use crate::eval::{Eval, Flow, Interp, Stop, fail, trap};
 use crate::value::{Cap, CapKind, Value};
 use crate::world::{self, World};
@@ -61,25 +61,8 @@ pub(super) const ENTRIES: &[Entry] = &[
         Ok(i.option(v))
     }),
     Entry(&["Env"], "platform", |i, _, _, _| i.platform()),
-    Entry(&["Rand"], "int", |i, _, a, loc| {
-        let (low, _) = int(a, 1)?;
-        let (high, _) = int(a, 2)?;
-        match i.world.rand.int(low, high) {
-            Some(n) => Ok(Value::Int(n, agl_ir::IntTy::Int)),
-            // DOC-SPEC 13 writes `requires low <= high` (decision SM-15).
-            None => trap(
-                "Contract",
-                format!("`low <= high` is false; low = {low}, high = {high}"),
-                loc,
-            ),
-        }
-    }),
-    Entry(&["Rand"], "float", |i, _, _, _| {
-        Ok(Value::Float(i.world.rand.float(), agl_ir::FloatTy::Float))
-    }),
     Entry(&["Rand"], "bytes", |i, _, a, loc| {
-        let n = super::size(i, a, 1, 1, loc)?;
-        Ok(Value::Bytes(crate::value::Text::new(i.world.rand.bytes(n))))
+        super::rand::secure_bytes(i, a, loc)
     }),
     Entry(&["Log"], "debug", |i, _, a, _| log(i, "debug", a, false)),
     Entry(&["Log"], "info", |i, _, a, _| log(i, "info", a, false)),

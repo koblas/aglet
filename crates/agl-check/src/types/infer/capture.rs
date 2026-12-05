@@ -5,6 +5,7 @@
 //! note 025.
 
 use super::{Expect, Walk, has_type_params};
+use crate::std_lib::holds_capability;
 use crate::types::env::{Env, Scope};
 use crate::types::ty::{Def, MAX_DEPTH, Tri, Ty};
 use agl_syntax::diag::Related;
@@ -17,9 +18,14 @@ pub(super) const SECOND_CLASS: &[&str] = &[
     "Io", "Clock", "Net", "Fs", "Rand", "Env", "Proc", "Console", "Log", "Group", "Test", "Task",
 ];
 
-/// Whether a value of `t` is itself second-class.
+/// Whether a value of `t` is itself second-class: a capability, `Task`,
+/// or a std type that holds a capability (`rand.Secure`).
 pub(super) fn second_class(t: &Ty) -> bool {
-    matches!(t, Ty::Named(Def::Prelude(n), _) if SECOND_CLASS.contains(n))
+    match t {
+        Ty::Named(Def::Prelude(n), _) => SECOND_CLASS.contains(n),
+        Ty::Named(Def::Std(m, n), _) => holds_capability(m, n).is_some(),
+        _ => false,
+    }
 }
 
 /// Whether `t` is or holds a second-class type anywhere.
@@ -101,6 +107,7 @@ pub(super) fn stores_resource(env: &Env, t: &Ty, depth: usize) -> bool {
 fn what(t: &Ty) -> &'static str {
     match t {
         Ty::Named(Def::Prelude("Task"), _) => "a task",
+        Ty::Named(Def::Std(..), _) => "a value that holds a capability",
         _ => "a capability",
     }
 }
@@ -190,18 +197,30 @@ impl Walk<'_, '_> {
                             parent.and_then(|p| self.ast.kind(p)),
                             Some(SyntaxKind::TypeArgs | SyntaxKind::TupleType | SyntaxKind::Field)
                         );
-                        if stored
-                            && self.ast.qualifier(n).is_none()
-                            && SECOND_CLASS.contains(&name)
-                            && !e0800.contains(&self.ast.span(n))
-                            && !tparams.iter().any(|(_, ps)| ps.iter().any(|p| p == name))
-                            && !declared.contains(name)
-                        {
-                            let kind = if name == "Task" {
-                                "a task"
-                            } else {
-                                "a capability"
-                            };
+                        // A prelude capability by its name; a qualified std
+                        // type (`rand.Secure`) by what it lowers to.
+                        let second = if !stored {
+                            None
+                        } else if self.ast.qualifier(n).is_none() {
+                            (SECOND_CLASS.contains(&name)
+                                && !e0800.contains(&self.ast.span(n))
+                                && !tparams.iter().any(|(_, ps)| ps.iter().any(|p| p == name))
+                                && !declared.contains(name))
+                            .then(|| {
+                                let kind = if name == "Task" {
+                                    "a task"
+                                } else {
+                                    "a capability"
+                                };
+                                (name.to_string(), kind)
+                            })
+                        } else {
+                            let owner = tparams.last().map_or(n, |(o, _)| *o);
+                            let sc = self.env.param_scope(self.unit, owner);
+                            let t = self.env.lower(&sc, n);
+                            second_class(&t).then(|| (self.env.show_ty(self.unit, &t), what(&t)))
+                        };
+                        if let Some((name, kind)) = second {
                             self.error(
                                 "E0440",
                                 self.ast.span(n),

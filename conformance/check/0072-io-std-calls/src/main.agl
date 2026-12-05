@@ -114,7 +114,7 @@ fn testing_only(p: env.Platform) {}
 
 fn other_capabilities(io: Io) -> Result<Int, Cancelled> {
   io.console.print("hello")?
-  let n = io.rand.int(low: 1, high: 6)
+  let n = io.rand.bytes(6).len()
   io.log.info_with("rolled", fields: [("n", f"{n}")])
   io.log.warn("careful")
   let home = io.env.get("HOME").or("/")

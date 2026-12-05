@@ -2172,6 +2172,25 @@ impl Walk<'_, '_> {
         crate::types::std_sigs::Owner::named(name)
     }
 
+    /// The std type a type path `m.T` names, `rand.Seeded` in
+    /// `rand.Seeded.from`, when `m` is an import of a std module that
+    /// declares `T` (design 040).
+    fn std_type_path(&self, base: u32) -> Option<crate::types::std_sigs::Owner> {
+        if self.ast.kind(base)? != SyntaxKind::FieldExpr {
+            return None;
+        }
+        let inner = self.ast.nodes(base).next()?;
+        let t = self.ast.tokens(base).last()?;
+        if self.ast.token(t)?.kind != TokenKind::Upper {
+            return None;
+        }
+        let Some(Target::Std(sm)) = self.import_of(inner) else {
+            return None;
+        };
+        let (m, name) = crate::types::std_sigs::std_type(sm.name, self.ast.text(t))?;
+        Some(crate::types::std_sigs::Owner::Std(m, name))
+    }
+
     /// The prelude refinement a type path names, `Natural` in
     /// `Natural.of`, when no package type of that name shadows it.
     fn prelude_refinement_path(&self, base: u32) -> Option<&'static str> {
@@ -2350,7 +2369,11 @@ impl Walk<'_, '_> {
         {
             self.facts.refine_of.insert(n, RefineOf::Prelude(r));
         }
-        if !upper && let Some(owner) = self.prelude_type_path(base) {
+        if !upper
+            && let Some(owner) = self
+                .prelude_type_path(base)
+                .or_else(|| self.std_type_path(base))
+        {
             return self.std_type_member(n, owner, &member, span);
         }
         let bt = self.literal_receiver(self.tab.resolve(&bt), &member);

@@ -1,0 +1,16 @@
+FAIL  app.hex_past_the_heap_limit
+      src/main_test.agl:17:11: trap OutOfMemory: the heap passed its limit of 16 MiB
+FAIL  app.token_past_the_heap_limit
+      src/main_test.agl:21:11: trap OutOfMemory: the heap passed its limit of 16 MiB
+FAIL  app.secure_bytes_past_the_heap_limit
+      src/main_test.agl:25:11: trap OutOfMemory: the heap passed its limit of 16 MiB
+FAIL  app.seeded_bytes_past_the_heap_limit
+      src/main_test.agl:30:11: trap OutOfMemory: the heap passed its limit of 16 MiB
+FAIL  app.a_shuffled_copy_past_the_heap_limit
+      src/main_test.agl:37:11: trap OutOfMemory: the heap passed its limit of 16 MiB
+FAIL  app.a_secure_shuffled_copy_past_the_heap_limit
+      src/main_test.agl:42:11: trap OutOfMemory: the heap passed its limit of 16 MiB
+FAIL  app.a_hex_of_no_bytes
+      src/main_test.agl:47:11: not built yet in the bootstrap interpreter: refinement checks at run time; a `Positive` argument is 0 (#106)
+
+7 tests: 0 passed, 7 failed

@@ -34,6 +34,7 @@ const FILES: &[(Option<&str>, &str, bool)] = &[
         include_str!("../../std/testing.agli"),
         true,
     ),
+    (Some("rand"), include_str!("../../std/rand.agli"), true),
     (Some("c"), include_str!("../../std/c.agli"), false),
 ];
 
@@ -825,7 +826,7 @@ impl Lower<'_, '_> {
 }
 
 /// Type `name` of std module `module`, as `std_lib::MODULES` lists it.
-fn std_type(module: &str, name: &str) -> Option<(&'static str, &'static str)> {
+pub(crate) fn std_type(module: &str, name: &str) -> Option<(&'static str, &'static str)> {
     let sm = std_lib::module(module)?;
     let (x, _) = sm.types.iter().find(|(x, _)| *x == name)?;
     Some((sm.name, x))
