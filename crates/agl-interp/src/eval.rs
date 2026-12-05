@@ -5,17 +5,15 @@
 //! [`Failure`] that ends the running test; nothing here panics on a
 //! program, however it is written.
 
+use crate::limits::{Budget, Exceeded, Limits, show_bytes};
 use crate::natives::{self, Native};
 use crate::value::{self, Callable, Closure, Value, compare, data_name, equal, field_index};
 use agl_ir::{
-    Arg, BinOp, Expr, FieldKey, FloatTy, FuncId, IntTy, Loc, MAX_DEPTH, Mode, OrdBy, Pat, Place,
-    Program, Refine, Stmt, TestOp, UnOp,
+    Arg, BinOp, Expr, FieldKey, FloatTy, FuncId, IntTy, Loc, Mode, OrdBy, Pat, Place, Program,
+    Refine, Stmt, TestOp, UnOp,
 };
 use std::cmp::Ordering;
 use std::rc::Rc;
-
-/// Calls allowed on the frame stack at once.
-const MAX_CALLS: usize = 10_000;
 
 /// Why a test stopped early.
 #[derive(Clone, Debug)]
@@ -26,6 +24,14 @@ pub(crate) enum Stop {
     Trap(&'static str, String),
     /// A construct the bootstrap interpreter does not run yet.
     Unsupported(String),
+    /// While `agl check` evaluates constants: the constant read is one
+    /// whose evaluation was already reported, or constant `id` was read
+    /// while still being evaluated.
+    Faulted,
+    Cycle(u32),
+    /// While `agl check` evaluates constants: the step budget ran out
+    /// (E0262, not a trap).
+    Unfinished,
 }
 
 #[derive(Clone, Debug)]
@@ -50,17 +56,25 @@ pub(crate) struct Report {
     pub(crate) lines: Vec<String>,
 }
 
-enum ConstState {
+pub(crate) enum ConstState {
     Unset,
     Running,
     Done(Value),
+    /// Its evaluation failed under `agl check`; a reader stops quietly.
+    Failed,
 }
 
 pub(crate) struct Interp<'p> {
     prog: &'p Program,
     frames: Vec<Vec<Value>>,
-    consts: Vec<ConstState>,
-    depth: u32,
+    pub(crate) consts: Vec<ConstState>,
+    /// Set by `agl check`'s evaluation of constants: a failed constant
+    /// stays failed, and a cycle is a [`Stop::Cycle`].
+    pub(crate) checking: bool,
+    /// The faults `agl check` reports, one per root cause.
+    pub(crate) faults: Vec<crate::consts::ConstFault>,
+    /// The limits of the running test or constant, and where it began.
+    pub(crate) budget: Budget,
     /// The place of the call last made, for a stop at a node with none.
     here: Loc,
     /// The failed checks of the running test.
@@ -78,6 +92,15 @@ pub(crate) fn fail<T>(stop: Stop, loc: Loc) -> Eval<T> {
     }))
 }
 
+/// A stop with no place: the caller reports it, or no one does.
+fn quiet_failure(stop: Stop) -> Failure {
+    Failure { stop, loc: None }
+}
+
+fn quiet(stop: Stop) -> Flow {
+    Flow::Fail(quiet_failure(stop))
+}
+
 pub(crate) fn trap<T>(kind: &'static str, what: impl Into<String>, loc: Loc) -> Eval<T> {
     fail(Stop::Trap(kind, what.into()), loc)
 }
@@ -91,12 +114,14 @@ pub(crate) fn internal<T>(what: &str) -> Eval<T> {
 }
 
 impl<'p> Interp<'p> {
-    pub(crate) fn new(prog: &'p Program) -> Self {
+    pub(crate) fn new(prog: &'p Program, limits: Limits) -> Self {
         Interp {
             prog,
             frames: Vec::new(),
             consts: prog.consts.iter().map(|_| ConstState::Unset).collect(),
-            depth: 0,
+            checking: false,
+            faults: Vec::new(),
+            budget: Budget::start(limits),
             here: Loc::default(),
             reports: Vec::new(),
             natives: prog
@@ -112,38 +137,87 @@ impl<'p> Interp<'p> {
         self.prog
     }
 
-    /// One more level of the evaluator's own nesting, for work that
-    /// recurses outside [`Interp::eval`] (a sequence's cursor): it stops
-    /// past [`MAX_DEPTH`] as `eval` does.
+    /// Checks the stack and heap limits before one more level of
+    /// evaluation, in [`Interp::eval`] and in work that recurses outside
+    /// it (a sequence's cursor).
     pub(crate) fn enter(&mut self, loc: Loc) -> Eval<()> {
-        if self.depth >= MAX_DEPTH {
-            return fail(Stop::Unsupported(too_deep()), loc);
-        }
-        self.depth += 1;
-        Ok(())
-    }
-
-    /// DOC-SPEC 9's `StackOverflow` past [`MAX_CALLS`] nested calls.
-    fn check_calls(&self, loc: Loc) -> Eval<()> {
-        if self.frames.len() >= MAX_CALLS {
-            return trap(
+        match self.budget.step() {
+            None => Ok(()),
+            Some(Exceeded::Steps) => fail(Stop::Unfinished, loc),
+            // No count in the text: where the host stack runs out depends
+            // on the build, and the report must not.
+            Some(Exceeded::Stack) => trap(
                 "StackOverflow",
-                format!("more than {MAX_CALLS} calls deep"),
+                "nested too deeply for the interpreter's stack",
                 loc,
-            );
+            ),
+            Some(Exceeded::Heap) => self.out_of_memory(loc),
+        }
+    }
+
+    /// DOC-SPEC 9's `OutOfMemory`: the heap passed its limit.
+    pub(crate) fn out_of_memory<T>(&self, loc: Loc) -> Eval<T> {
+        trap(
+            "OutOfMemory",
+            format!(
+                "the heap passed its limit of {}",
+                show_bytes(self.budget.limits.heap)
+            ),
+            loc,
+        )
+    }
+
+    /// Traps `OutOfMemory` unless `n` more items of `item` bytes each fit
+    /// the heap limit; a native calls it before it allocates them.
+    pub(crate) fn reserve(&self, n: usize, item: usize, loc: Loc) -> Eval<()> {
+        if self.budget.fits(n, item) {
+            Ok(())
+        } else {
+            self.out_of_memory(loc)
+        }
+    }
+
+    /// Heap bytes the run may still allocate.
+    pub(crate) fn heap_left(&self) -> usize {
+        self.budget.left()
+    }
+
+    /// Before one more item goes on `out`: the push may double its buffer,
+    /// so the doubling must fit the heap limit.
+    pub(crate) fn room_for_one(&self, out: &Vec<Value>, loc: Loc) -> Eval<()> {
+        if out.len() < out.capacity() {
+            return Ok(());
+        }
+        self.reserve(out.len().max(4), std::mem::size_of::<Value>(), loc)
+    }
+
+    /// DOC-SPEC 9's `StackOverflow` past the call-depth limit.
+    fn check_calls(&self, loc: Loc) -> Eval<()> {
+        let max = self.budget.limits.calls;
+        if self.frames.len() >= max {
+            return trap("StackOverflow", format!("more than {max} calls deep"), loc);
         }
         Ok(())
     }
 
-    pub(crate) fn leave(&mut self) {
-        self.depth = self.depth.saturating_sub(1);
+    /// Evaluates every constant once, each under fresh limits. One that
+    /// fails (one the interpreter cannot evaluate yet: `agl check` has
+    /// ruled out a trap) is left for the test that reads it to report.
+    pub(crate) fn warm_constants(&mut self) {
+        for id in 0..self.prog.consts.len() {
+            let Ok(id) = u32::try_from(id) else { break };
+            self.frames.clear();
+            self.budget = Budget::start(self.budget.limits);
+            let _ = self.constant(id);
+        }
+        self.frames.clear();
     }
 
     /// Runs a test function with a fresh stack: its result, or why it
     /// stopped.
     pub(crate) fn run_test(&mut self, func: FuncId) -> Result<Value, Failure> {
         self.frames.clear();
-        self.depth = 0;
+        self.budget = Budget::start(self.budget.limits);
         self.reports.clear();
         let loc = self
             .prog
@@ -248,12 +322,9 @@ impl<'p> Interp<'p> {
             }
         }
         self.frames.push(frame);
-        let result = match self.eval(&f.body) {
-            Ok(v) | Err(Flow::Return(v)) => Ok(v),
-            Err(Flow::Break | Flow::Continue) => {
-                fail(Stop::Unsupported(outside_a_loop()), self.here)
-            }
-            Err(e) => Err(e),
+        let result = match &f.contract {
+            Some(c) => self.contracted(&f.body, c, loc),
+            None => self.body(&f.body),
         };
         let frame = self.frames.pop().unwrap_or_default();
         let v = result?;
@@ -271,16 +342,59 @@ impl<'p> Interp<'p> {
         Ok(v)
     }
 
-    fn constant(&mut self, id: u32) -> Eval<Value> {
-        let loc = Loc::default();
+    /// Runs a function body in the frame on top.
+    fn body(&mut self, body: &Expr) -> Eval<Value> {
+        match self.eval(body) {
+            Ok(v) | Err(Flow::Return(v)) => Ok(v),
+            Err(Flow::Break | Flow::Continue) => {
+                fail(Stop::Unsupported(outside_a_loop()), self.here)
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Runs a function body under its contract (DOC-SPEC 12): each
+    /// `requires` in order, then each `old(e)` (all on entry, decision
+    /// TL-8), the body, and each `ensures` with `result` bound. A false
+    /// `requires` is the caller's fault and is reported at the call; a
+    /// false `ensures` at its clause.
+    fn contracted(&mut self, body: &Expr, c: &agl_ir::Contract, call: Loc) -> Eval<Value> {
+        let entry: Vec<Value> = c
+            .params
+            .iter()
+            .map(|(_, s)| self.slot(*s))
+            .collect::<Eval<_>>()?;
+        for clause in &c.requires {
+            if !self.truth(&clause.cond)? {
+                return trap("Contract", broken(self.prog, c, clause, &entry, None), call);
+            }
+        }
+        for (s, e) in &c.olds {
+            let v = self.eval(e)?;
+            self.set_slot(*s, v)?;
+        }
+        let v = self.body(body)?;
+        self.set_slot(c.result, v.clone())?;
+        for clause in &c.ensures {
+            if !self.truth(&clause.cond)? {
+                let text = broken(self.prog, c, clause, &entry, Some(&v));
+                return trap("Contract", text, clause.loc);
+            }
+        }
+        Ok(v)
+    }
+
+    pub(crate) fn constant(&mut self, id: u32) -> Eval<Value> {
         match self.consts.get(id as usize) {
             Some(ConstState::Done(v)) => return Ok(v.clone()),
+            Some(ConstState::Failed) => return Err(quiet(Stop::Faulted)),
+            Some(ConstState::Running) if self.checking => return Err(quiet(Stop::Cycle(id))),
             Some(ConstState::Running) => {
                 let (name, at) = self
                     .prog
                     .consts
                     .get(id as usize)
-                    .map_or(("?", loc), |c| (c.name.as_str(), c.loc));
+                    .map_or(("?", Loc::default()), |c| (c.name.as_str(), c.loc));
                 return fail(
                     Stop::Unsupported(format!("the constant `{name}` needs its own value")),
                     at,
@@ -296,13 +410,28 @@ impl<'p> Interp<'p> {
             *s = ConstState::Running;
         }
         self.frames.push(vec![Value::Unit; c.slots as usize]);
+        // Under `agl check` each constant has a step budget of its own,
+        // so one first read inside another's initializer is not charged
+        // to the reader.
+        let outer = self.budget.steps();
+        if self.checking {
+            self.budget.set_steps(0);
+        }
         let r = match self.eval(&c.body) {
             Ok(v) | Err(Flow::Return(v)) => Ok(v),
             Err(e) => Err(e),
         };
+        if self.checking {
+            self.budget.set_steps(outer);
+        }
         self.frames.pop();
+        let r = match r {
+            Err(Flow::Fail(f)) if self.checking => Err(Flow::Fail(self.attribute(id, f))),
+            r => r,
+        };
         let state = match &r {
             Ok(v) => ConstState::Done(v.clone()),
+            Err(_) if self.checking => ConstState::Failed,
             Err(_) => ConstState::Unset,
         };
         if let Some(s) = self.consts.get_mut(id as usize) {
@@ -311,15 +440,37 @@ impl<'p> Interp<'p> {
         r
     }
 
+    /// Under `agl check`: the failure that ended constant `id`'s
+    /// evaluation, after `id` is charged with it when it is the root
+    /// cause. A trap, or a read of a constant still being evaluated, is
+    /// charged to the innermost constant it ended: the one whose
+    /// initializer holds the back edge, as decision CN-2 places a cycle.
+    /// Every other constant on the way out stops quietly.
+    fn attribute(&mut self, id: u32, f: Failure) -> Failure {
+        let kind = match &f.stop {
+            Stop::Trap(kind, what) => crate::consts::FaultKind::Trap {
+                kind,
+                message: what.clone(),
+                at: f.loc,
+            },
+            Stop::Cycle(c) => crate::consts::FaultKind::Cycle { reads: *c },
+            Stop::Unfinished => crate::consts::FaultKind::Unfinished {
+                budget: self.budget.limits.steps.unwrap_or_default(),
+            },
+            Stop::Unsupported(what) if what.starts_with("internal error") => {
+                crate::consts::FaultKind::Internal(what.clone())
+            }
+            _ => return f,
+        };
+        self.faults.push(crate::consts::ConstFault { id, kind });
+        quiet_failure(Stop::Faulted)
+    }
+
     // ---- expressions ----
 
     pub(crate) fn eval(&mut self, e: &Expr) -> Eval<Value> {
-        // Not `StackOverflow` past the limit: DOC-SPEC 9 counts calls, and
-        // this counts the interpreter's own nesting (#96).
         self.enter(loc_of(e).unwrap_or(self.here))?;
-        let r = self.eval_inner(e);
-        self.leave();
-        r
+        self.eval_inner(e)
     }
 
     fn eval_inner(&mut self, e: &Expr) -> Eval<Value> {
@@ -1045,16 +1196,35 @@ fn refine_holds(r: Refine, v: &Value) -> bool {
     }
 }
 
+/// The report of a false clause: the clause as written, then each
+/// argument's value on entry, then `result` for an `ensures`.
+fn broken(
+    prog: &Program,
+    c: &agl_ir::Contract,
+    clause: &agl_ir::Clause,
+    entry: &[Value],
+    result: Option<&Value>,
+) -> String {
+    let mut parts: Vec<String> = c
+        .params
+        .iter()
+        .zip(entry)
+        .map(|((name, _), v)| format!("{name} = {}", value::debug(prog, v)))
+        .collect();
+    if let Some(r) = result {
+        parts.push(format!("result = {}", value::debug(prog, r)));
+    }
+    if parts.is_empty() {
+        format!("`{}` is false", clause.text)
+    } else {
+        format!("`{}` is false; {}", clause.text, parts.join(", "))
+    }
+}
+
 /// A `break` or `continue` that left a function or closure body: the
 /// parser rejects one outside a loop (E0061), so this is never reached.
 fn outside_a_loop() -> String {
     "internal error: `break` or `continue` outside a loop".into()
-}
-
-fn too_deep() -> String {
-    format!(
-        "not built yet in the bootstrap interpreter: evaluation nested more than {MAX_DEPTH} deep (#96)"
-    )
 }
 
 fn loc_of(e: &Expr) -> Option<Loc> {

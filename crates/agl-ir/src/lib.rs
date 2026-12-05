@@ -132,9 +132,34 @@ pub struct Func {
     /// Frame size: parameters first, then every other binding.
     pub slots: u32,
     pub body: Expr,
-    /// Set when calling the function cannot run yet (a contract clause):
-    /// the call fails the test with this text.
+    /// Set when calling the function cannot run yet: the call fails the
+    /// test with this text.
     pub unsupported: Option<String>,
+    /// Its `requires` and `ensures` clauses, checked at every call.
+    pub contract: Option<Box<Contract>>,
+}
+
+/// A function's contract (DOC-SPEC 12, "Contracts").
+#[derive(Clone, Debug, Default)]
+pub struct Contract {
+    pub requires: Vec<Clause>,
+    pub ensures: Vec<Clause>,
+    /// Each `old(e)` of the `ensures` clauses: evaluated into its slot on
+    /// entry, after `requires` holds.
+    pub olds: Vec<(Slot, Expr)>,
+    /// The slot `result` reads in an `ensures` clause.
+    pub result: Slot,
+    /// Each parameter's name and slot, for the report of a false clause.
+    pub params: Vec<(String, Slot)>,
+}
+
+/// One `requires` or `ensures` clause.
+#[derive(Clone, Debug)]
+pub struct Clause {
+    pub cond: Expr,
+    /// The clause as written, `requires amount > 0`.
+    pub text: String,
+    pub loc: Loc,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

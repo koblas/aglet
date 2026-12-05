@@ -1,0 +1,180 @@
+module app
+
+// E0260 through function bodies (ruling #138): the check is static, so a
+// read on a branch evaluation would not take counts.
+let looped: Int = through()
+
+let flag: Bool = false
+
+// Through two functions and another constant, at the constant innermost
+// on the cycle (decision CN-2).
+let ping: Int = ping_value()
+
+let pong: Int = pong_value()
+
+let left: Int = right
+
+let right: Int = left_through()
+
+// Through a method of the constant's own type.
+type Grid = { w: Int }
+
+impl Grid {
+  let side: Int = Grid.measure()
+
+  fn measure() -> Int {
+    Grid.side + 1
+  }
+}
+
+// Through a call that dispatches on an interface: every package impl of
+// the method counts.
+interface Sized {
+  fn size(self) -> Int
+}
+
+type Crate = { n: Int }
+
+impl Sized for Crate {
+  fn size(self) -> Int {
+    stacked + self.n
+  }
+}
+
+let stacked: Int = measure_any(Crate(1))
+
+// Through a function named as a value and called through a function
+// value. A call through a function value may run any function named as a
+// value, so this cycle and `made`'s below are one set, with one E0260, at
+// `made` (decisions TL-6, CN-2).
+let applied: Int = apply(reads_applied)
+
+// Through every package impl of the method a call dispatches to, though
+// only `Light`'s runs here (decision CN-1; ruling to come).
+interface Weighed {
+  fn weight(self) -> Int
+}
+
+type Heavy = { n: Int }
+
+type Light = { n: Int }
+
+impl Weighed for Heavy {
+  fn weight(self) -> Int {
+    total_weight + self.n
+  }
+}
+
+impl Weighed for Light {
+  fn weight(self) -> Int {
+    self.n
+  }
+}
+
+let total_weight: Int = weigh(Light(1))
+
+fn weigh<T: Weighed>(x: T) -> Int {
+  x.weight()
+}
+
+// Through a function value made in one function and called in another.
+let made: Int = run_made()
+
+fn make() -> fn() -> Int { reads_made }
+
+fn run_made() -> Int {
+  let f = make()
+  return f()
+}
+
+fn reads_made() -> Int { made }
+
+// A cycle the search from `r` crosses into only after finishing part of
+// it: reported at `k` all the same.
+let r: Int = loop_x()
+
+let k: Int = loop_m()
+
+fn loop_x() -> Int {
+  loop_m() + k
+}
+
+fn loop_m() -> Int {
+  loop_x()
+}
+
+// A rejected call adds no edge: E0199 alone here, though the call would
+// reach `Tag.show`, which reads `label` (one diagnostic per root cause).
+// Its fix, `Plain(1).show()`, runs only `Plain.show`.
+type Tag = { n: Int }
+
+type Plain = { n: Int }
+
+impl Show for Tag {
+  fn show(self) -> String { label }
+}
+
+impl Show for Plain {
+  fn show(self) -> String { "plain" }
+}
+
+let label: String = Show.show(Plain(1))
+
+// Recursion among functions alone is no E0260; the cycle through
+// `counted` is reported once.
+let counted: Int = count_down(3)
+
+fn through() -> Int {
+  if flag {
+    return looped
+  }
+  return 1
+}
+
+fn ping_value() -> Int {
+  pong + 1
+}
+
+fn pong_value() -> Int {
+  ping + 1
+}
+
+fn left_through() -> Int {
+  left + 1
+}
+
+fn measure_any<T: Sized>(x: T) -> Int {
+  x.size()
+}
+
+fn apply(f: fn() -> Int) -> Int {
+  f()
+}
+
+fn reads_applied() -> Int { applied }
+
+fn count_down(n: Int) -> Int {
+  if n == 0 {
+    return counted
+  }
+  return count_down(n - 1)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let all = [
+    looped,
+    ping,
+    left,
+    Grid.side,
+    stacked,
+    applied,
+    counted,
+    total_weight,
+    made,
+    r,
+    k,
+    label.len(),
+  ]
+  assert all.len() + args.len() > 0, "used"
+  return Ok(())
+}

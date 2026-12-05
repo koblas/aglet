@@ -2,3 +2,8 @@
 name = "app"
 version = "0.1.0"
 edition = "2027"
+
+# Small limits keep this case cheap; it still reaches each limit
+# (decision TL-9).
+[bootstrap.limits]
+heap_mib = 16

@@ -57,8 +57,8 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["Bytes"], "empty", |_, _, _, _| {
         Ok(Value::Bytes(Text::new(Vec::new())))
     }),
-    Entry(&["Bytes"], "zeroed", |_, _, a, loc| {
-        let n = size(a, 0, loc)?;
+    Entry(&["Bytes"], "zeroed", |i, _, a, loc| {
+        let n = size(i, a, 0, 1, loc)?;
         Ok(Value::Bytes(Text::new(vec![0; n])))
     }),
     Entry(&["Bytes"], "to_string", |i, _, a, _| {
@@ -68,18 +68,26 @@ pub(super) const ENTRIES: &[Entry] = &[
             .map(|_| Value::Str(b.clone()));
         Ok(i.option(v))
     }),
-    Entry(&["string"], "concat", |_, _, a, _| join_text(a, None)),
-    Entry(&["string"], "join", |_, _, a, _| {
+    Entry(&["string"], "concat", |i, _, a, loc| {
+        join_text(i, a, None, loc)
+    }),
+    Entry(&["string"], "join", |i, _, a, loc| {
         let sep = text(a, 1)?.clone();
-        join_text(a, Some(&sep))
+        join_text(i, a, Some(&sep), loc)
     }),
-    Entry(&["string"], "debug", |i, _, a, _| {
-        Ok(Value::string(&value::debug_full(i.program(), arg(a, 0)?)))
+    Entry(&["string"], "debug", |i, _, a, loc| {
+        // A value shared many times over can print far larger than it is.
+        match value::debug_within(i.program(), arg(a, 0)?, i.heap_left()) {
+            Some(s) => Ok(Value::string(&s)),
+            None => i.out_of_memory(loc),
+        }
     }),
-    Entry(&["bytes"], "concat", |_, _, a, _| join_bytes(a, None)),
-    Entry(&["bytes"], "join", |_, _, a, _| {
+    Entry(&["bytes"], "concat", |i, _, a, loc| {
+        join_bytes(i, a, None, loc)
+    }),
+    Entry(&["bytes"], "join", |i, _, a, loc| {
         let sep = bytes(a, 1)?.clone();
-        join_bytes(a, Some(&sep))
+        join_bytes(i, a, Some(&sep), loc)
     }),
     Entry(&["bytes"], "to_hex", |_, _, a, _| {
         let mut s = String::new();
@@ -195,16 +203,48 @@ fn trim(_: &mut Interp<'_>, _: &str, a: &mut [Value], _: Loc) -> Eval<Value> {
 }
 
 /// Every occurrence (DOC-SPEC 13); an empty `from` occurs nowhere (SR-5).
-fn replace(_: &mut Interp<'_>, _: &str, a: &mut [Value], _: Loc) -> Eval<Value> {
+fn replace(i: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value> {
     let t = text(a, 0)?;
     let (from, to) = (text(a, 1)?.str(), text(a, 2)?.str());
     if from.is_empty() {
         return Ok(Value::Str(t.clone()));
     }
+    // The result's length, checked against the heap before it is made.
+    let n = t.str().matches(from).count();
+    let len = n
+        .checked_mul(to.len())
+        .and_then(|grown| grown.checked_add(t.str().len()));
+    match len {
+        Some(len) => i.reserve(len, 1, loc)?,
+        None => return i.out_of_memory(loc),
+    }
     Ok(Value::string(&t.str().replace(from, to)))
 }
 
-fn join_text(a: &[Value], sep: Option<&Text>) -> Eval<Value> {
+/// The bytes `parts` joined with `sep` make, checked against the heap
+/// before they are made: a list may hold one large text many times.
+fn joined_len(i: &Interp<'_>, parts: &[Value], sep: Option<&Text>, loc: Loc) -> Eval<()> {
+    let mut total: usize = 0;
+    for (k, p) in parts.iter().enumerate() {
+        let len = match p {
+            Value::Str(t) | Value::Bytes(t) => t.bytes().len(),
+            _ => 0,
+        };
+        let gap = if k > 0 {
+            sep.map_or(0, |s| s.bytes().len())
+        } else {
+            0
+        };
+        match total.checked_add(len).and_then(|t| t.checked_add(gap)) {
+            Some(t) => total = t,
+            None => return i.out_of_memory(loc),
+        }
+    }
+    i.reserve(total, 1, loc)
+}
+
+fn join_text(i: &Interp<'_>, a: &[Value], sep: Option<&Text>, loc: Loc) -> Eval<Value> {
+    joined_len(i, list(a, 0)?, sep, loc)?;
     let mut out = String::new();
     for (i, p) in list(a, 0)?.iter().enumerate() {
         if let (true, Some(s)) = (i > 0, sep) {
@@ -218,7 +258,8 @@ fn join_text(a: &[Value], sep: Option<&Text>) -> Eval<Value> {
     Ok(Value::string(&out))
 }
 
-fn join_bytes(a: &[Value], sep: Option<&Text>) -> Eval<Value> {
+fn join_bytes(i: &Interp<'_>, a: &[Value], sep: Option<&Text>, loc: Loc) -> Eval<Value> {
+    joined_len(i, list(a, 0)?, sep, loc)?;
     let mut out = Vec::new();
     for (i, p) in list(a, 0)?.iter().enumerate() {
         if let (true, Some(s)) = (i > 0, sep) {

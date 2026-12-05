@@ -1,39 +1,139 @@
 //! The AGL interpreter and test runner (DOC-SPEC 15, "Interpreter"; DOC-SPEC
-//! 12, "Tests"; design note 028).
+//! 12, "Tests"; design notes 028 and 033).
 //!
 //! It reads only the intermediate form ([`agl_ir::Program`]). [`run_tests`]
 //! runs each test function and returns a [`TestRun`], whose
-//! [`TestRun::render`] is the text `agl test` prints. Every fault a program
-//! can hit ends its own test; nothing here panics on a program.
+//! [`TestRun::render`] is the text `agl test` prints and whose
+//! [`TestResult::to_json`] is its `--json` line. [`eval_constants`]
+//! evaluates every constant for `agl check`. Every fault a program can hit
+//! ends its own test or constant; nothing here panics on a program.
 
+mod consts;
 mod eval;
+mod limits;
 mod natives;
 mod seq;
 mod value;
 
+pub use consts::{ConstFault, FaultKind, eval_constants};
+pub use limits::{COMPILE_TIME_STEPS, Limits, STACK_SIZE, heap_now};
 pub use natives::members as native_members;
 
 use agl_ir::{Loc, Program};
-use eval::{Failure, Interp, Stop};
+use eval::{Interp, Stop};
 use std::fmt::Write;
 
-/// The stack size the caller should run [`run_tests`] (and the lowering
-/// before it) on: the evaluator recurses over the program's tree, and its
-/// own depth limit is sized to fit in this.
-pub const STACK_SIZE: usize = 1 << 30;
+/// What kind of failure ended or marked a test.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FailureKind {
+    /// A failed `t.equal`, `t.not_equal` or `t.check`; the test went on.
+    Check,
+    /// `t.fail(reason)`.
+    Fail,
+    /// A trap (DOC-SPEC 9); [`Failure::trap`] names its kind.
+    Trap,
+    /// The test returned `Err`.
+    ReturnedErr,
+    /// A construct the bootstrap interpreter does not run yet.
+    NotBuilt,
+    /// A broken invariant of the toolchain itself.
+    Internal,
+}
+
+impl FailureKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            FailureKind::Check => "check",
+            FailureKind::Fail => "fail",
+            FailureKind::Trap => "trap",
+            FailureKind::ReturnedErr => "returned-err",
+            FailureKind::NotBuilt => "not-built",
+            FailureKind::Internal => "internal",
+        }
+    }
+}
+
+/// A source position: a package-relative path, and a line and column
+/// counted from 1.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Position {
+    pub file: String,
+    pub line: u32,
+    pub col: u32,
+}
+
+/// One failure of a test.
+#[derive(Clone, Debug)]
+pub struct Failure {
+    pub kind: FailureKind,
+    /// The trap kind, for [`FailureKind::Trap`]: `Overflow`, `Contract`…
+    pub trap: Option<&'static str>,
+    /// The first line of the report.
+    pub message: String,
+    /// The lines under it (a check's `got` and `want`).
+    pub lines: Vec<String>,
+    pub at: Option<Position>,
+}
+
+impl Failure {
+    /// The text lines `agl test` prints for it.
+    fn text(&self) -> Vec<String> {
+        let first = match &self.at {
+            Some(p) => format!("{}:{}:{}: {}", p.file, p.line, p.col, self.message),
+            None => self.message.clone(),
+        };
+        std::iter::once(first)
+            .chain(self.lines.iter().map(|l| format!("  {l}")))
+            .collect()
+    }
+
+    fn to_json(&self) -> serde_json::Value {
+        let span = self.at.as_ref().map(
+            |p| serde_json::json!({ "file": p.file, "start": { "line": p.line, "col": p.col } }),
+        );
+        serde_json::json!({
+            "kind": self.kind.as_str(),
+            "trap": self.trap,
+            "message": self.message,
+            "lines": self.lines,
+            "span": span,
+        })
+    }
+}
 
 /// How one test ended.
 #[derive(Debug)]
 pub struct TestResult {
     pub name: String,
-    /// The failed checks and the reason it stopped, as lines of text.
-    /// Empty when it passed.
-    pub failures: Vec<String>,
+    /// The failed checks and the reason it stopped. Empty when it passed.
+    pub failures: Vec<Failure>,
 }
 
 impl TestResult {
     pub fn passed(&self) -> bool {
         self.failures.is_empty()
+    }
+
+    /// The test's line and, when it failed, the details under it.
+    pub fn render(&self) -> String {
+        let mut out = String::new();
+        let mark = if self.passed() { "ok  " } else { "FAIL" };
+        let _ = writeln!(out, "{mark}  {}", self.name);
+        for f in &self.failures {
+            for line in f.text() {
+                let _ = writeln!(out, "      {line}");
+            }
+        }
+        out
+    }
+
+    /// The test's `--json` object (decision TL-4).
+    pub fn to_json(&self) -> serde_json::Value {
+        serde_json::json!({
+            "test": self.name,
+            "passed": self.passed(),
+            "failures": self.failures.iter().map(Failure::to_json).collect::<Vec<_>>(),
+        })
     }
 }
 
@@ -67,34 +167,34 @@ impl TestRun {
         let gap = if n == 0 { "" } else { "\n" };
         format!("{gap}{n} {noun}: {} passed, {failed} failed\n", n - failed)
     }
-}
 
-impl TestResult {
-    /// The test's line and, when it failed, the details under it.
-    pub fn render(&self) -> String {
-        let mut out = String::new();
-        let mark = if self.passed() { "ok  " } else { "FAIL" };
-        let _ = writeln!(out, "{mark}  {}", self.name);
-        for line in &self.failures {
-            let _ = writeln!(out, "      {line}");
-        }
-        out
+    /// The summary's `--json` object.
+    pub fn summary_json(&self) -> serde_json::Value {
+        let n = self.results.len();
+        let failed = self.failed();
+        serde_json::json!({ "summary": { "tests": n, "passed": n - failed, "failed": failed } })
     }
 }
 
-/// Runs every test whose name contains `filter`.
+/// Runs every test whose name contains `filter`, under the default limits.
+/// Call it on a thread of [`STACK_SIZE`].
 pub fn run_tests(prog: &Program, filter: Option<&str>) -> TestRun {
-    run_tests_with(prog, filter, |_| {})
+    run_tests_with(prog, filter, Limits::DEFAULT, |_| {})
 }
 
-/// [`run_tests`], calling `done` with each result as its test ends, so a
-/// caller can report progress before a slow test after it.
+/// [`run_tests`] under `limits`, calling `done` with each result as its
+/// test ends, so a caller can report progress before a slow test after it.
+/// A test is an isolation boundary: a trap ends that test only.
 pub fn run_tests_with(
     prog: &Program,
     filter: Option<&str>,
+    limits: Limits,
     mut done: impl FnMut(&TestResult),
 ) -> TestRun {
-    let mut interp = Interp::new(prog);
+    let mut interp = Interp::new(prog, limits);
+    // Constants are compile-time values (DOC-SPEC 5): evaluate them before
+    // any test, so no test's limits pay for them, whichever runs first.
+    interp.warm_constants();
     let mut run = TestRun::default();
     for t in &prog.tests {
         if filter.is_some_and(|f| !t.name.contains(f)) {
@@ -104,18 +204,28 @@ pub fn run_tests_with(
         let mut failures = Vec::new();
         for rep in std::mem::take(&mut interp.reports) {
             let mut lines = rep.lines.into_iter();
-            if let Some(first) = lines.next() {
-                failures.push(format!("{}: {first}", place(prog, rep.loc)));
-            }
-            failures.extend(lines.map(|l| format!("  {l}")));
+            let message = lines.next().unwrap_or_default();
+            failures.push(Failure {
+                kind: FailureKind::Check,
+                trap: None,
+                message,
+                lines: lines.collect(),
+                at: Some(position(prog, rep.loc)),
+            });
         }
         match outcome {
             Ok(v) => {
                 if let Some(e) = err_value(interp.program(), &v) {
-                    failures.push(format!("returned Err({e})"));
+                    failures.push(Failure {
+                        kind: FailureKind::ReturnedErr,
+                        trap: None,
+                        message: format!("returned Err({e})"),
+                        lines: Vec::new(),
+                        at: None,
+                    });
                 }
             }
-            Err(f) => failures.push(stopped(prog, &f)),
+            Err(f) => failures.push(stopped(prog, f.stop, f.loc)),
         }
         let result = TestResult {
             name: t.name.clone(),
@@ -143,22 +253,41 @@ fn err_value(prog: &Program, v: &value::Value) -> Option<String> {
     )
 }
 
-fn stopped(prog: &Program, f: &Failure) -> String {
-    let text = match &f.stop {
-        Stop::Fail(reason) => format!("t.fail: {reason}"),
-        Stop::Trap(kind, what) => format!("trap {kind}: {what}"),
-        Stop::Unsupported(what) => what.clone(),
+fn stopped(prog: &Program, stop: Stop, loc: Option<Loc>) -> Failure {
+    let (kind, trap, message) = match stop {
+        Stop::Fail(reason) => (FailureKind::Fail, None, format!("t.fail: {reason}")),
+        Stop::Trap(kind, what) => (
+            FailureKind::Trap,
+            Some(kind),
+            format!("trap {kind}: {what}"),
+        ),
+        Stop::Unsupported(what) if what.starts_with("internal error") => {
+            (FailureKind::Internal, None, what)
+        }
+        Stop::Unsupported(what) => (FailureKind::NotBuilt, None, what),
+        Stop::Faulted | Stop::Cycle(_) | Stop::Unfinished => (
+            FailureKind::Internal,
+            None,
+            "internal error: a stop of the constant evaluator in a test".into(),
+        ),
     };
-    match f.loc {
-        Some(loc) => format!("{}: {text}", place(prog, loc)),
-        None => text,
+    Failure {
+        kind,
+        trap,
+        message,
+        lines: Vec::new(),
+        at: loc.map(|l| position(prog, l)),
     }
 }
 
-fn place(prog: &Program, loc: Loc) -> String {
+fn position(prog: &Program, loc: Loc) -> Position {
     let file = prog
         .files
         .get(loc.file as usize)
         .map_or("?", String::as_str);
-    format!("{file}:{}:{}", loc.line, loc.col)
+    Position {
+        file: file.to_string(),
+        line: loc.line,
+        col: loc.col,
+    }
 }

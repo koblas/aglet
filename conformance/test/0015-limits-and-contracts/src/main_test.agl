@@ -1,0 +1,60 @@
+module app
+
+import std.list
+import std.math
+
+fn deep_recursion_runs(t: Test) {
+  t.equal(count_down(4000), want: 4000)
+}
+
+fn calls_with_nested_ifs_run(t: Test) {
+  t.equal(nested(600), want: 600)
+}
+
+// Ten thousand adapters, pulled through one cursor.
+fn a_long_adapter_chain_runs(t: Test) {
+  var s = Seq.count_from(0)
+  for _ in Seq.range(from: 0, to: 10000) {
+    s = s.map(fn(n) { n + 1 })
+  }
+  t.equal(s.first(), want: Some(10000))
+}
+
+fn many_items_fit(t: Test) {
+  t.equal(list.repeat(0, count: 200000).len(), want: 200000)
+}
+
+fn float_overflow_is_infinity(t: Test) {
+  t.equal(1.0e308 * 10.0, want: math.inf)
+}
+
+fn true_clauses_pass(t: Test) {
+  t.equal(halve(8), want: 4)
+  var n = 1
+  bump(mut n)
+  t.equal(n, want: 2)
+}
+
+fn ensures_sees_an_early_return(t: Test) {
+  t.equal(first_positive([-1, 3, 5]), want: 3)
+}
+
+fn ensures_sees_an_err_through_question_mark(t: Test) {
+  t.equal(parse_small(3), want: Err(Short))
+  t.equal(parse_small(12), want: Ok(12))
+}
+
+fn clauses_read_self(t: Test) {
+  t.equal(Meter(1).advance(2), want: Meter(3))
+}
+
+fn clauses_hold_through_a_function_value(t: Test) {
+  let f: fn(Int) -> Int = halve
+  t.equal(f(6), want: 3)
+}
+
+// With `big` charged here, this would pass the 32 MiB limit.
+fn a_constant_costs_no_test_its_heap(t: Test) {
+  let more = list.repeat(1, count: 400000)
+  t.equal(big.len() + more.len(), want: 800000)
+}

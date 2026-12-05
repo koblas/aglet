@@ -42,8 +42,12 @@ pub(super) const ENTRIES: &[Entry] = &[
     }),
     Entry(&["List"], "replace", list_replace),
     Entry(&["List"], "remove", list_remove),
-    Entry(&["List"], "append", |_, _, a, _| {
+    Entry(&["List"], "append", |i, _, a, loc| {
         let more = list(a, 1)?.clone();
+        // The new buffer may hold the receiver's items too: a shared
+        // receiver is copied before it grows.
+        let len = list(a, 0)?.len().saturating_add(more.len());
+        i.reserve(len, std::mem::size_of::<Value>(), loc)?;
         items_mut(a)?.extend(more.iter().cloned());
         Ok(Value::Unit)
     }),
@@ -243,16 +247,23 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["Set"], "to_list", |_, _, a, _| {
         Ok(Value::list(set(a, 0)?.to_vec()))
     }),
-    Entry(&["list"], "repeat", |_, _, a, loc| {
-        let n = size(a, 1, loc)?;
+    Entry(&["list"], "repeat", |i, _, a, loc| {
+        let n = size(i, a, 1, std::mem::size_of::<Value>(), loc)?;
         let item = arg(a, 0)?;
         Ok(Value::list(std::iter::repeat_n(item.clone(), n).collect()))
     }),
-    Entry(&["list"], "concat", |_, _, a, _| {
+    Entry(&["list"], "concat", |i, _, a, loc| {
         let mut out = Vec::new();
         for xs in list(a, 0)?.iter() {
             match xs {
-                Value::List(xs) => out.extend(xs.iter().cloned()),
+                Value::List(xs) => {
+                    i.reserve(
+                        out.len().saturating_add(xs.len()),
+                        std::mem::size_of::<Value>(),
+                        loc,
+                    )?;
+                    out.extend(xs.iter().cloned());
+                }
                 _ => return internal("a `List<List<T>>` holding a value that is no List"),
             }
         }

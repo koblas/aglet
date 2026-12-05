@@ -1,0 +1,193 @@
+module app
+
+import std.list
+
+// A recursion deep enough to need most of the call limit, with a body
+// that nests `if` and `match`.
+fn count_down(n: Int) -> Int {
+  if n == 0 {
+    return 0
+  }
+  let step = match n % 3 {
+    0 => 1,
+    1 => if n > 1 { 1 } else { 1 },
+    _ => 1,
+  }
+  return step + count_down(n - 1)
+}
+
+// Each call nests thirty `if`s before it calls again.
+fn nested(n: Int) -> Int {
+  if n == 0 {
+    return 0
+  }
+  return if n > -1 {
+    if n > -2 {
+      if n > -3 {
+        if n > -4 {
+          if n > -5 {
+            if n > -6 {
+              if n > -7 {
+                if n > -8 {
+                  if n > -9 {
+                    if n > -10 {
+                      if n > -11 {
+                        if n > -12 {
+                          if n > -13 {
+                            if n > -14 {
+                              if n > -15 {
+                                if n > -16 {
+                                  if n > -17 {
+                                    if n > -18 {
+                                      if n > -19 {
+                                        if n > -20 {
+                                          if n > -21 {
+                                            if n > -22 {
+                                              if n > -23 {
+                                                if n > -24 {
+                                                  if n > -25 {
+                                                    if n > -26 {
+                                                      if n > -27 {
+                                                        if n > -28 {
+                                                          if n > -29 {
+                                                            if n > -30 {
+                                                              1 + nested(n - 1)
+                                                            } else {
+                                                              0
+                                                            }
+                                                          } else {
+                                                            0
+                                                          }
+                                                        } else {
+                                                          0
+                                                        }
+                                                      } else {
+                                                        0
+                                                      }
+                                                    } else {
+                                                      0
+                                                    }
+                                                  } else {
+                                                    0
+                                                  }
+                                                } else {
+                                                  0
+                                                }
+                                              } else {
+                                                0
+                                              }
+                                            } else {
+                                              0
+                                            }
+                                          } else {
+                                            0
+                                          }
+                                        } else {
+                                          0
+                                        }
+                                      } else {
+                                        0
+                                      }
+                                    } else {
+                                      0
+                                    }
+                                  } else {
+                                    0
+                                  }
+                                } else {
+                                  0
+                                }
+                              } else {
+                                0
+                              }
+                            } else {
+                              0
+                            }
+                          } else {
+                            0
+                          }
+                        } else {
+                          0
+                        }
+                      } else {
+                        0
+                      }
+                    } else {
+                      0
+                    }
+                  } else {
+                    0
+                  }
+                } else {
+                  0
+                }
+              } else {
+                0
+              }
+            } else {
+              0
+            }
+          } else {
+            0
+          }
+        } else {
+          0
+        }
+      } else {
+        0
+      }
+    } else {
+      0
+    }
+  } else {
+    0
+  }
+}
+
+fn halve(n: Int) -> Int
+  requires n % 2 == 0
+  ensures result * 2 == n
+{
+  n / 2
+}
+
+fn bump(n: mut Int)
+  ensures n == old(n) + 1
+{
+  n = n + 1
+}
+
+fn first_positive(xs: List<Int>) -> Int
+  ensures result > 0
+{
+  for x in xs {
+    if x > 0 {
+      return x
+    }
+  }
+  return 1
+}
+
+type Short = | Short
+
+fn parse_small(n: Int) -> Result<Int, Short>
+  ensures result != Err(Short) || n < 10
+{
+  let checked = if n < 10 { Err(Short) } else { Ok(n) }
+  let value = checked?
+  return Ok(value)
+}
+
+type Meter = { reading: Int }
+
+impl Meter {
+  fn advance(self, by: Int) -> Meter
+    requires by >= 0
+    ensures result.reading >= self.reading
+  {
+    Meter(self.reading + by)
+  }
+}
+
+// A constant is evaluated before any test, so no test's heap pays for it.
+let big: List<Int> = list.repeat(0, count: 400000)

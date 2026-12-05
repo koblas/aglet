@@ -8,6 +8,7 @@
 //! parses, so it never reports on a broken tree.
 
 pub mod api;
+mod consts_eval;
 mod deprecate;
 mod imports;
 mod items;
@@ -53,6 +54,9 @@ pub struct FileReport {
 pub struct Report {
     pub files: Vec<FileReport>,
     pub internal: Vec<String>,
+    /// The limits the package's tests run under: the defaults, with its
+    /// `[bootstrap.limits]` (decision TL-9).
+    pub limits: agl_interp::Limits,
 }
 
 /// One loaded source file.
@@ -165,8 +169,11 @@ fn run(src: PackageSource, want: Want) -> (Report, Vec<api::ApiFile>, Option<agl
 
     let mut files = Vec::new();
     let mut program = None;
+    if let Some(manifest) = &manifest {
+        report.limits = manifest.limits.apply(agl_interp::Limits::DEFAULT);
+    }
     if let (Some(manifest), false) = (&manifest, broken) {
-        (files, program) = names(manifest, &mut units, want);
+        (files, program) = names(manifest, &mut units, want, &mut report.internal);
     }
 
     diag::sort(&mut manifest_diags);
@@ -191,6 +198,7 @@ fn names(
     manifest: &manifest::Manifest,
     units: &mut [Unit],
     want: Want,
+    internal: &mut Vec<String>,
 ) -> (Vec<api::ApiFile>, Option<agl_ir::Program>) {
     let api = want == Want::Api;
     let mut pkg = modules::build(&manifest.name, units);
@@ -254,7 +262,7 @@ fn names(
             }
         }
     }
-    types::consts::check(env.units, &reach, &mut extra);
+    types::consts::check(&env, &reach, &mut extra);
     types::inst_cycle::check(&env, env.units, &facts, &mut extra);
     let graph = api.then(|| {
         api::graph::build(
@@ -268,15 +276,22 @@ fn names(
     types::law_data(&env, &self_eq, &mut extra);
     imports::finish(&pkg, &item_tables, units, &file_imports, &mut extra);
     let clean = units.iter().all(|u| u.diagnostics.is_empty()) && extra.iter().all(Vec::is_empty);
-    let program = (want == Want::Lower && clean).then(|| {
-        lower::program(&lower::Input {
+    // Constants are evaluated at compile time (E0261, E0262, and an
+    // E0260 the static pass cannot follow), which needs the lowered program: only a package that
+    // is otherwise clean gets that far (decision TL-5).
+    let program = clean.then(|| {
+        let (program, decls) = lower::program(&lower::Input {
             pkg: &pkg,
             units,
             resolved: &resolved,
             facts: &facts,
             env: &env,
-        })
+        });
+        let limits = manifest.limits.apply(agl_interp::Limits::COMPILE_TIME);
+        consts_eval::check(&program, &decls, units, limits, &mut extra, internal);
+        program
     });
+    let program = program.filter(|_| want == Want::Lower);
     for (u, d) in units.iter_mut().zip(extra) {
         u.diagnostics.extend(d);
     }

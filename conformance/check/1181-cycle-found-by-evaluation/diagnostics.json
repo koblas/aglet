@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `shown` needs its own value: evaluating its initializer reads `shown` again",
+    "related": [],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 12
+      }
+    }
+  }
+]

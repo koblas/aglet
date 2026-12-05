@@ -6,11 +6,7 @@ FAIL  app.generated_values
       src/main_test.agl:17:3: not built yet in the bootstrap interpreter: `t.forall` (step 6)
 FAIL  app.simulated_io
       src/main_test.agl:21:11: not built yet in the bootstrap interpreter: `t.io` (step 5)
-FAIL  app.contract
-      src/main_test.agl:25:11: not built yet in the bootstrap interpreter: contract checks (`requires`, `ensures`) (step 6)
 FAIL  app.associated_constant
-      src/main_test.agl:29:11: not built yet in the bootstrap interpreter: `.max_value` (#98)
-FAIL  app.a_long_adapter_chain
-      src/main_test.agl:37:11: not built yet in the bootstrap interpreter: evaluation nested more than 100000 deep (#96)
+      src/main_test.agl:25:11: not built yet in the bootstrap interpreter: `.max_value` (#98)
 
-7 tests: 0 passed, 7 failed
+5 tests: 0 passed, 5 failed

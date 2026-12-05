@@ -21,18 +21,6 @@ fn simulated_io(t: Test) {
   let _ = t.io
 }
 
-fn contract(t: Test) {
-  t.equal(positive(1), want: 1)
-}
-
 fn associated_constant(t: Test) {
   t.equal(Int.max_value, want: 0)
-}
-
-fn a_long_adapter_chain(t: Test) {
-  var s = Seq.count_from(0)
-  for _ in Seq.range(from: 0, to: 100000) {
-    s = s.map(fn(n) { n + 1 })
-  }
-  t.equal(s.first(), want: Some(100000))
 }

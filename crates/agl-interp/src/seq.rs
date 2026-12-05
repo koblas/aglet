@@ -245,9 +245,7 @@ impl Interp<'_> {
             return internal("a sequence that is no Seq");
         };
         self.enter(loc)?;
-        let c = self.cursor_of(node, loc);
-        self.leave();
-        c
+        self.cursor_of(node, loc)
     }
 
     fn cursor_of(&mut self, node: &SeqNode, loc: Loc) -> Eval<Cursor> {
@@ -337,7 +335,6 @@ impl Interp<'_> {
     pub(crate) fn next(&mut self, c: &mut Cursor, loc: Loc) -> Eval<Option<Value>> {
         self.enter(loc)?;
         let r = self.step(c, loc);
-        self.leave();
         if r.is_err() {
             *c = Cursor::Done;
         }
@@ -500,10 +497,12 @@ impl Interp<'_> {
                 let mut chunk = Vec::new();
                 while chunk.len() < size {
                     match self.next(src, loc)? {
-                        Some(x) => chunk.push(x),
+                        Some(x) => {
+                            self.room_for_one(&chunk, loc)?;
+                            chunk.push(x);
+                        }
                         None => break,
                     }
-                    crate::natives::fits(chunk.len(), loc)?;
                 }
                 if chunk.is_empty() {
                     *c = Cursor::Done;

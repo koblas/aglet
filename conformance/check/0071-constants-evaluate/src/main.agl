@@ -1,0 +1,54 @@
+module app
+
+// Initializers that call functions, recurse deeply and pass contracts all
+// evaluate cleanly at compile time.
+let total: Int = sum_to(4000)
+
+let half: Int = halve(base * 2)
+
+let base: Int = through_base()
+
+// A constant the bootstrap interpreter cannot evaluate yet gets no
+// diagnostic: the test that reads it reports that (#98).
+let top: Int = Int.max_value
+
+// Each constant has a step budget of its own: `second` is first
+// evaluated inside `first`'s initializer, and each takes about 70% of
+// the budget, so charging `second` to `first` would end it (TL-7).
+let first: Int = second + spend(100000)
+
+let second: Int = spend(100000)
+
+fn spend(n: Int) -> Int {
+  var i = 0
+  while i < n {
+    i = i + 1
+  }
+  return i
+}
+
+// A function that reads another constant is no cycle.
+fn through_base() -> Int {
+  limit + 1
+}
+
+let limit: Int = 20
+
+fn sum_to(n: Int) -> Int {
+  if n == 0 {
+    return 0
+  }
+  return 1 + sum_to(n - 1)
+}
+
+fn halve(n: Int) -> Int
+  requires n % 2 == 0
+  ensures result * 2 == n
+{
+  n / 2
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert total + half + top + first + args.len() > 0, "used"
+  return Ok(())
+}

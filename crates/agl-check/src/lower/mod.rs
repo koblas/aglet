@@ -10,6 +10,8 @@
 mod body;
 mod mono;
 
+pub(crate) use body::const_value;
+
 use crate::Unit;
 use crate::modules::{FileKind, Package};
 use crate::scope::Resolved;
@@ -41,6 +43,8 @@ struct Ids {
     names: HashMap<(usize, u32), String>,
     /// Constants by (unit, `ConstDecl` node).
     consts: HashMap<(usize, u32), u32>,
+    /// Each constant's declaration, by id.
+    const_decls: Vec<ConstDecl>,
     /// Package types by (module, name).
     types: HashMap<(usize, String), TypeId>,
     /// Prelude types by name.
@@ -51,9 +55,21 @@ struct Ids {
     refines: HashMap<(usize, u32), ir::Refine>,
 }
 
+/// Where a constant of the program is declared, for a diagnostic about
+/// its value.
+#[derive(Clone, Debug)]
+pub(crate) struct ConstDecl {
+    pub(crate) unit: usize,
+    /// Its `ConstDecl` node.
+    pub(crate) node: u32,
+    /// Its name as a diagnostic gives it: `limit`, or `Grid.side` in an
+    /// `impl`.
+    pub(crate) shown: String,
+}
+
 /// Lowers every function, constant and type of the package, and lists its
-/// tests (TS-6).
-pub(crate) fn program(input: &Input<'_>) -> Program {
+/// tests (TS-6); with each constant's declaration, by id.
+pub(crate) fn program(input: &Input<'_>) -> (Program, Vec<ConstDecl>) {
     let mut prog = Program {
         files: input
             .units
@@ -126,7 +142,7 @@ pub(crate) fn program(input: &Input<'_>) -> Program {
     prog.tests = tests(input, &ids);
     prog.std = std_refs.into_inner();
     prog.lambdas = lambdas.into_inner();
-    prog
+    (prog, ids.const_decls)
 }
 
 /// `Option`, `Result` and `Ordering`, which the interpreter builds itself.
@@ -217,13 +233,22 @@ fn collect(input: &Input<'_>, prog: &mut Program, ids: &mut Ids) -> Vec<Decl> {
                 }
                 Some(SyntaxKind::ConstDecl) => {
                     let name = fn_name(&ast, item);
-                    decls.push(new_const(prog, ids, unit, item, format!("{mpath}.{name}")));
+                    let shown = name.clone();
+                    decls.push(new_const(
+                        prog,
+                        ids,
+                        unit,
+                        item,
+                        format!("{mpath}.{name}"),
+                        shown,
+                    ));
                 }
                 Some(SyntaxKind::ImplDecl) => {
                     let owner = impl_owner(&ast, item);
                     let generic_impl = ast.node_of(item, SyntaxKind::TypeParams).is_some();
                     for m in ast.nodes(item) {
-                        let name = format!("{mpath}.{owner}.{}", fn_name(&ast, m));
+                        let shown = format!("{owner}.{}", fn_name(&ast, m));
+                        let name = format!("{mpath}.{shown}");
                         match ast.kind(m) {
                             Some(SyntaxKind::FnDecl) => {
                                 if generic_impl || ast.node_of(m, SyntaxKind::TypeParams).is_some()
@@ -233,7 +258,7 @@ fn collect(input: &Input<'_>, prog: &mut Program, ids: &mut Ids) -> Vec<Decl> {
                                 decls.push(new_fn(prog, ids, unit, m, name));
                             }
                             Some(SyntaxKind::ConstDecl) => {
-                                decls.push(new_const(prog, ids, unit, m, name));
+                                decls.push(new_const(prog, ids, unit, m, name, shown.clone()));
                             }
                             _ => {}
                         }
@@ -255,6 +280,7 @@ fn new_fn(prog: &mut Program, ids: &mut Ids, unit: usize, node: u32, name: Strin
         slots: 0,
         body: ir::Expr::Unit,
         unsupported: Some("internal error: a function that was not lowered".into()),
+        contract: None,
     });
     ids.funcs.insert((unit, node), id);
     ids.names.insert((unit, node), name.clone());
@@ -266,7 +292,14 @@ fn new_fn(prog: &mut Program, ids: &mut Ids, unit: usize, node: u32, name: Strin
     }
 }
 
-fn new_const(prog: &mut Program, ids: &mut Ids, unit: usize, node: u32, name: String) -> Decl {
+fn new_const(
+    prog: &mut Program,
+    ids: &mut Ids,
+    unit: usize,
+    node: u32,
+    name: String,
+    shown: String,
+) -> Decl {
     let id = u32::try_from(prog.consts.len()).unwrap_or(u32::MAX);
     prog.consts.push(ir::Const {
         name: name.clone(),
@@ -278,6 +311,7 @@ fn new_const(prog: &mut Program, ids: &mut Ids, unit: usize, node: u32, name: St
         },
     });
     ids.consts.insert((unit, node), id);
+    ids.const_decls.push(ConstDecl { unit, node, shown });
     Decl {
         unit,
         node,

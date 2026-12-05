@@ -3,7 +3,7 @@
 //! a cursor and pulls only what it needs, so a bounded consumer ends on
 //! an unbounded source.
 
-use super::{Entry, arg, fits, int, natural};
+use super::{Entry, arg, int, natural};
 use crate::eval::{Eval, Interp, Stop, fail};
 use crate::seq::{Cursor, SeqNode, seq};
 use crate::value::Value;
@@ -198,8 +198,8 @@ fn all(i: &mut Interp<'_>, a: &[Value], loc: Loc) -> Eval<Vec<Value>> {
     let mut c = start(i, a, loc)?;
     let mut out = Vec::new();
     while let Some(x) = i.next(&mut c, loc)? {
+        i.room_for_one(&out, loc)?;
         out.push(x);
-        fits(out.len(), loc)?;
     }
     Ok(out)
 }

@@ -1,0 +1,8 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2027"
+
+# A toolchain setting (decision TL-9): each value a positive integer.
+[bootstrap.limits]
+heap_mib = 0
