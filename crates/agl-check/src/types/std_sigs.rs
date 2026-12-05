@@ -40,7 +40,7 @@ const FILES: &[(Option<&str>, &str, bool)] = &[
 /// The members of the run files the interpreter does not run yet, by
 /// owner (design 037): tasks, groups and channels, and the serving loops
 /// and listeners, which run each connection as a task (#157); the network
-/// (#159) and `std.json` (#158); foreign stand-ins (#160).
+/// (#159), `http.json` aside; foreign stand-ins (#160).
 const NOT_BUILT: &[(&str, &[&str])] = &[
     ("Io", &["group"]),
     ("Group", &["spawn"]),
@@ -53,10 +53,19 @@ const NOT_BUILT: &[(&str, &[&str])] = &[
     ("Listener", &["accept", "close"]),
     ("Conn", &["read", "read_into", "write", "close"]),
     ("net", &["serve"]),
-    ("http", &["send", "get", "serve", "text", "json"]),
-    ("json", &["parse", "encode", "decode"]),
+    ("http", &["send", "get", "serve", "text"]),
     ("testing", &["host", "stand_in"]),
 ];
+
+/// The fields of a std record or sum, typed, for its JSON codec (design
+/// 038). Only codecs read them; checking std bodies is #149.
+#[derive(Clone, Debug)]
+pub(crate) enum StdShape {
+    Record(Vec<(String, Ty)>),
+    Newtype(Ty),
+    /// Each variant's name and fields, in declaration order.
+    Sum(Vec<(String, Vec<(String, Ty)>)>),
+}
 
 /// The body of a std type with one: its module, name and fields
 /// (`Record`), or variants (`Sum`), as the embedded text writes them
@@ -205,6 +214,10 @@ pub(crate) struct StdSigs {
     header_params: HashSet<ParamId>,
     /// The base of each std refinement (`net.Port` is an `Int`).
     bases: HashMap<(&'static str, &'static str), Ty>,
+    /// What each std refinement's values satisfy, when lowering builds it.
+    refines: HashMap<(&'static str, &'static str), agl_ir::Refine>,
+    /// The typed fields of each std record, newtype and sum (design 038).
+    shapes: HashMap<(&'static str, &'static str), StdShape>,
     /// The types each std module's file declares, and whether each is a
     /// `resource type`. Their bodies are not lowered (decision SL-19).
     types: HashMap<&'static str, Vec<(&'static str, bool)>>,
@@ -336,6 +349,16 @@ impl StdSigs {
     /// The base of std refinement `module.name`.
     pub(crate) fn refinement_base(&self, module: &str, name: &str) -> Option<&Ty> {
         self.bases.get(&std_type(module, name)?)
+    }
+
+    /// The check of std refinement `module.name`, when it is built.
+    pub(crate) fn refinement_check(&self, module: &str, name: &str) -> Option<agl_ir::Refine> {
+        self.refines.get(&std_type(module, name)?).copied()
+    }
+
+    /// The typed fields of std type `module.name`, when it has a body.
+    pub(crate) fn shape(&self, module: &str, name: &str) -> Option<&StdShape> {
+        self.shapes.get(&std_type(module, name)?)
     }
 
     /// Whether `p` is declared by an `impl` header line.
@@ -497,6 +520,12 @@ impl Lower<'_, '_> {
         if !fields {
             self.out.sealed.insert((m, name));
         }
+        if let Some(shape) = self.shape_of(item) {
+            self.out.shapes.insert((m, name), shape);
+        }
+        if let Some(r) = crate::lower::refinement(&ast, item) {
+            self.out.refines.insert((m, name), r);
+        }
         if let Some(rd) = ast.node_of(item, SyntaxKind::RefineDef) {
             let base = ast
                 .nodes(rd)
@@ -508,6 +537,48 @@ impl Lower<'_, '_> {
                 None => self.unknown = true,
             }
         }
+    }
+
+    /// The typed fields of type declaration `item`, when it has a record,
+    /// newtype or sum body. Std types with a body take no type parameters.
+    fn shape_of(&mut self, item: u32) -> Option<StdShape> {
+        let ast = self.ast;
+        let ty_of = |this: &mut Self, n: u32| match ast
+            .nodes(n)
+            .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+        {
+            Some(t) => this.lower(&[], t, 0),
+            None => {
+                this.unknown = true;
+                Ty::Unknown
+            }
+        };
+        let fields = |this: &mut Self, n: u32| -> Vec<(String, Ty)> {
+            ast.nodes(n)
+                .filter(|&f| ast.kind(f) == Some(SyntaxKind::Field))
+                .map(|f| {
+                    let label = ast.lower(f).map(|t| ast.text(t).to_string());
+                    (label.unwrap_or_default(), ty_of(this, f))
+                })
+                .collect()
+        };
+        if let Some(rec) = ast.node_of(item, SyntaxKind::RecordDef) {
+            return Some(StdShape::Record(fields(self, rec)));
+        }
+        if let Some(nt) = ast.node_of(item, SyntaxKind::NewtypeDef) {
+            return Some(StdShape::Newtype(ty_of(self, nt)));
+        }
+        let sum = ast.node_of(item, SyntaxKind::SumDef)?;
+        let variants = ast
+            .nodes(sum)
+            .filter_map(|v| Some((ast.text(ast.upper(v)?).to_string(), v)))
+            .collect::<Vec<_>>();
+        Some(StdShape::Sum(
+            variants
+                .into_iter()
+                .map(|(name, v)| (name, fields(self, v)))
+                .collect(),
+        ))
     }
 
     /// An `impl Iface for Type` line: std type `Type` of this module

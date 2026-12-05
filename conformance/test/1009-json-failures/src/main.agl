@@ -1,0 +1,34 @@
+module app
+
+pub type Pct = Int in 0..=100
+
+pub type Item = { name: String, pct: Pct, sizes: List<Int> }
+
+pub type Shape =
+  | Circle(radius: Float)
+  | Empty
+
+pub type Code = String len 1..=3
+
+pub type Sku = String matching "[A-Z]-[0-9]{3}"
+
+pub type Nest<T> =
+  | End
+  | More(next: Nest<List<T>>)
+
+pub type Ref = new Int
+
+pub type Ratio = Float in 0.0..=1.0
+
+pub type Few = List<Int> len 1..=2
+
+pub type Key = Bytes len 1..=2
+
+/// Names equal when they have the same length.
+pub type Loose = new String
+
+impl Ord for Loose {
+  fn cmp(self, other: Loose) -> Ordering {
+    self.value.len().cmp(other.value.len())
+  }
+}

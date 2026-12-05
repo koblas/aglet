@@ -276,6 +276,7 @@ pub(crate) const PRELUDE_TYPES: &[&str] = &[
     "Task",
     "Seq",
     "Data",
+    "Json",
     "Show",
     "Ord",
     "Add",
@@ -297,7 +298,8 @@ pub(crate) const PRELUDE_SUMS: &[(&str, &str, bool)] = &[
 ];
 
 /// The prelude interfaces.
-pub(crate) const PRELUDE_INTERFACES: &[&str] = &["Data", "Show", "Ord", "Add", "Sub", "Mul"];
+pub(crate) const PRELUDE_INTERFACES: &[&str] =
+    &["Data", "Json", "Show", "Ord", "Add", "Sub", "Mul"];
 
 /// Prelude constructors and their field counts, `TrapKind`'s variants
 /// included (decision N-24). The record `Trap` is a constructor; the

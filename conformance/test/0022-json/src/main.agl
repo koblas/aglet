@@ -1,0 +1,61 @@
+module app
+
+import std.time
+
+pub type Pct = Int in 0..=100
+
+pub type Order = { sku: String, count: Int, note: Option<String>, tags: List<String> }
+
+pub type Shape =
+  | Circle(radius: Float)
+  | Rect(w: Int, h: Int)
+  | Empty
+
+pub type Id = new Int
+
+pub type Name = new String
+
+pub type Tree =
+  | Leaf
+  | Node(left: Tree, value: Int, right: Tree)
+
+pub type Pair<T> = { first: T, second: T }
+
+pub type Stamp = { at: time.Instant, took: time.Duration, raw: Bytes, pct: Pct }
+
+pub type Widths = {
+  a: Int8,
+  b: Int16,
+  c: Int32,
+  d: UInt8,
+  e: UInt16,
+  f: UInt32,
+  g: UInt64,
+  h: Float32,
+}
+
+/// An order the other way round from `Int`'s.
+pub type Rank = new Int
+
+impl Ord for Rank {
+  fn cmp(self, other: Rank) -> Ordering {
+    other.value.cmp(self.value)
+  }
+}
+
+pub type Code = String len 1..=3
+
+impl Ord for Name {
+  fn cmp(self, other: Name) -> Ordering {
+    self.value.cmp(other.value)
+  }
+}
+
+/// A newtype over `Option`: inside another `Option`, `Some(x)` is `[x]` (JS-2).
+pub type Maybe = new Option<Int>
+
+/// Only this module may encode or decode a `Cents`.
+pub opaque type Cents = { amount: Int, unit: String }
+
+/// A record field named `tag` is fine (JS-3).
+pub type Tagged = { a: Option<Option<Int>>, tag: Int }

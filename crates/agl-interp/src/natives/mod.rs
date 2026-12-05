@@ -10,6 +10,7 @@
 
 mod coll;
 mod fs;
+mod json;
 mod num;
 mod opt;
 mod order;
@@ -49,6 +50,7 @@ const TABLES: &[&[Entry]] = &[
     time::ENTRIES,
     fs::ENTRIES,
     sys::ENTRIES,
+    json::ENTRIES,
 ];
 
 /// The native for member `name` of `owner`, when one is built.
