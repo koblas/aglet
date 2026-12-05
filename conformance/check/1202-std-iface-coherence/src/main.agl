@@ -1,0 +1,23 @@
+module app
+
+import std.fs
+import std.stream
+
+// A std type's impls of a std interface are its listing's: a package
+// cannot add a second (DOC-SPEC 6, coherence).
+impl stream.Source for fs.File {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    Ok(None)
+  }
+}
+
+// `Int` is no stream: a package owns neither `Int` nor `stream.Source`.
+impl stream.Source for Int {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    Ok(None)
+  }
+}

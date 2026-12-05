@@ -6,8 +6,8 @@
 
 use super::{Expect, Walk, has_type_params};
 use crate::std_lib::holds_capability;
-use crate::types::env::{Env, Scope};
-use crate::types::ty::{Def, MAX_DEPTH, Tri, Ty};
+use crate::types::env::{Env, Scope, Sig};
+use crate::types::ty::{Def, MAX_DEPTH, ParamId, Tri, Ty};
 use agl_syntax::diag::Related;
 use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind, WalkEvent};
 use std::collections::HashSet;
@@ -84,9 +84,11 @@ const COLLECTIONS: &[&str] = &["List", "Map", "Set"];
 const HOLDS_RESOURCE: &[&str] = &["Option", "Result"];
 
 /// Whether `t` gives a resource as a type argument to a type other than
-/// `Option` and `Result`, at its top or inside an `Option`, a `Result` or
-/// a tuple: `List<Handle>`, `Box<Handle>`, `Option<List<Handle>>`. Such a
-/// type is reported E0422 where it is written or formed.
+/// `Option`, `Result` or a resource type, at its top or inside one of
+/// those or a tuple: `List<Handle>`, `Box<Handle>`, `Option<List<Handle>>`.
+/// Such a type is reported E0422 where it is written or formed. A
+/// resource type's argument is treated as its field (DOC-SPEC 10, rule 6),
+/// so `stream.Reader<fs.File>` stores nothing.
 pub(super) fn stores_resource(env: &Env, t: &Ty, depth: usize) -> bool {
     if depth > MAX_DEPTH {
         return false;
@@ -95,12 +97,149 @@ pub(super) fn stores_resource(env: &Env, t: &Ty, depth: usize) -> bool {
         Ty::Named(Def::Prelude(n), a) if HOLDS_RESOURCE.contains(n) => {
             a.iter().any(|x| stores_resource(env, x, depth + 1))
         }
+        Ty::Named(d, a) if resource_head(env, d) => {
+            a.iter().any(|x| stores_resource(env, x, depth + 1))
+        }
         Ty::Tuple(a) => a.iter().any(|x| stores_resource(env, x, depth + 1)),
         Ty::Named(_, a) => a
             .iter()
             .any(|x| !holds_second_class(x, 0) && env.holds_resource(x) == Tri::Yes),
         _ => false,
     }
+}
+
+/// Whether `d` names a resource type, std or package: its arguments are
+/// its fields (DOC-SPEC 10, rule 6; decision SL-29).
+pub(super) fn resource_head(env: &Env, d: &Def) -> bool {
+    match d {
+        Def::Std(..) => std_resource_head(env, d),
+        Def::Pkg { module, name } => wraps_resources(env, *module, name),
+        _ => false,
+    }
+}
+
+fn std_resource_head(env: &Env, d: &Def) -> bool {
+    matches!(d, Def::Std(..)) && env.holds_resource(&Ty::Named(d.clone(), Vec::new())) == Tri::Yes
+}
+
+/// Whether package resource type `name` keeps its arguments as a std
+/// resource head keeps them: a record or newtype whose fields, and whose
+/// methods' signatures, use each of its parameters only inside a std
+/// resource type's arguments (`Wrap<S> = { inner: stream.Reader<S> }`).
+/// One that holds a bare `T` (`Cell<T> = { x: T }`) or a `List<T>` could
+/// copy or store a resource, so its arguments stay E0422's (decision SL-29;
+/// generic bodies wait for #173).
+fn wraps_resources(env: &Env, module: usize, name: &std::rc::Rc<str>) -> bool {
+    let key = (module, name.clone());
+    if let Some(&b) = env.wraps_memo.borrow().get(&key) {
+        return b;
+    }
+    let d = Def::Pkg {
+        module,
+        name: name.clone(),
+    };
+    let b = env.holds_resource(&Ty::Named(d, Vec::new())) == Tri::Yes
+        && wraps_uncached(env, module, name);
+    env.wraps_memo.borrow_mut().insert(key, b);
+    b
+}
+
+fn wraps_uncached(env: &Env, module: usize, name: &str) -> bool {
+    let Some(c) = env.pkg_ctor(module, name) else {
+        return false;
+    };
+    if !c
+        .fields
+        .iter()
+        .all(|(_, t)| in_std_heads(env, t, &|q| c.tparams.contains(q), false, 0))
+    {
+        return false;
+    }
+    // A method's own impl parameters stand for the type's arguments.
+    let impl_param = |q: &ParamId| {
+        env.ast(q.unit).and_then(|a| a.kind(q.owner)) == Some(agl_syntax::SyntaxKind::ImplDecl)
+    };
+    let sig_ok = |it: &crate::items::Item| {
+        let sig = env.item_sig(it);
+        sig.params
+            .iter()
+            .all(|p| in_std_heads(env, &p.ty, &impl_param, false, 0))
+            && in_std_heads(env, &sig.result, &impl_param, false, 0)
+    };
+    let inherent = env
+        .table(module)
+        .and_then(|tb| tb.methods.get(name))
+        .into_iter()
+        .flat_map(|m| m.values());
+    let target = |t: &Ty| matches!(t, Ty::Named(Def::Pkg { module: m, name: n }, _) if *m == module && &**n == name);
+    let by_impl = env
+        .live_impls()
+        .filter(|e| target(&e.target))
+        .flat_map(|e| e.methods.values());
+    inherent.chain(by_impl).all(sig_ok)
+}
+
+/// Whether every parameter `is` picks in `t` sits inside a std resource
+/// head's arguments.
+fn in_std_heads(
+    env: &Env,
+    t: &Ty,
+    is: &dyn Fn(&ParamId) -> bool,
+    inside: bool,
+    depth: usize,
+) -> bool {
+    if depth > MAX_DEPTH {
+        return false;
+    }
+    match t {
+        Ty::Param(q) => inside || !is(q),
+        Ty::Named(d, a) => {
+            let inside = inside || std_resource_head(env, d);
+            a.iter()
+                .all(|x| in_std_heads(env, x, is, inside, depth + 1))
+        }
+        Ty::Tuple(a) | Ty::Union(a) => a
+            .iter()
+            .all(|x| in_std_heads(env, x, is, inside, depth + 1)),
+        Ty::Fn(ps, r) => {
+            ps.iter()
+                .all(|(_, x)| in_std_heads(env, x, is, inside, depth + 1))
+                && in_std_heads(env, r, is, inside, depth + 1)
+        }
+        _ => true,
+    }
+}
+
+/// Whether every use of type parameter `p` in `sig` (its parameters, its
+/// result and its receiver) is inside a resource type's arguments, as `S`
+/// is in `count_lines<S: stream.Source>(source: stream.Reader<S>)`. Such a
+/// parameter may stand for a resource (decision SL-29); one that appears
+/// bare, as in `fn two<S>(s: take S) -> (S, S)`, may not.
+pub(super) fn only_in_resources(env: &Env, sig: &Sig, p: &ParamId) -> bool {
+    fn walk(env: &Env, t: &Ty, p: &ParamId, inside: bool, depth: usize) -> bool {
+        if depth > MAX_DEPTH {
+            return false;
+        }
+        match t {
+            Ty::Param(q) => q != p || inside,
+            Ty::Named(d, a) => {
+                let inside = inside || resource_head(env, d);
+                a.iter().all(|x| walk(env, x, p, inside, depth + 1))
+            }
+            Ty::Tuple(a) | Ty::Union(a) => a.iter().all(|x| walk(env, x, p, inside, depth + 1)),
+            Ty::Fn(ps, r) => {
+                ps.iter().all(|(_, x)| walk(env, x, p, inside, depth + 1))
+                    && walk(env, r, p, inside, depth + 1)
+            }
+            _ => true,
+        }
+    }
+    sig.params.iter().all(|x| walk(env, &x.ty, p, false, 0))
+        && walk(env, &sig.result, p, false, 0)
+        && sig
+            .receiver
+            .as_ref()
+            .is_none_or(|(_, t)| walk(env, t, p, false, 0))
 }
 
 /// What a second-class value is, for a message.
@@ -356,6 +495,7 @@ impl Walk<'_, '_> {
             return false;
         };
         if matches!(def, Def::Prelude(c) if HOLDS_RESOURCE.contains(c))
+            || resource_head(self.env, def)
             || !args
                 .iter()
                 .any(|a| !holds_second_class(a, 0) && self.env.holds_resource(a) == Tri::Yes)
@@ -445,11 +585,19 @@ impl Walk<'_, '_> {
     /// E0440 when a call's type argument is second-class: `Some(io)`,
     /// `identity(io)` (spec section 6). A type parameter of an `impl` is
     /// decided by the receiver's type, which is reported where written.
+    /// A resource may stand for a parameter whose every use in the
+    /// signature is a resource type's argument, which is that type's field
+    /// (decision SL-29): `count_lines<S: stream.Source>` over a file.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one call site, each argument distinct"
+    )]
     pub(super) fn type_arg_second_class(
         &mut self,
         var: &Ty,
         t: &Ty,
         owner_kind: Option<SyntaxKind>,
+        wrapped: bool,
         callee: &str,
         param: &str,
         span: Span,
@@ -458,6 +606,9 @@ impl Walk<'_, '_> {
             return false;
         }
         if !second_class(t) {
+            if wrapped {
+                return false;
+            }
             return self.type_arg_resource(var, t, callee, param, span);
         }
         // A call with a written one (`t.forall<Io>(…)`) has its report; the

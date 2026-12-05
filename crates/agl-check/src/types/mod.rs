@@ -21,7 +21,7 @@ pub(crate) mod std_sigs;
 mod test_impls;
 mod ty;
 
-pub(crate) use env::{Env, ImplKey, TEST, fit, prelude_ctor};
+pub(crate) use env::{Env, ImplKey, STD_RESOURCES, TEST, fit, prelude_ctor};
 pub(crate) use impls::{law_data, mismatched};
 pub(crate) use infer::{Dispatch, Facts, Reach, RefineOf};
 pub(crate) use std_sigs::{StdShape, StdSigs};

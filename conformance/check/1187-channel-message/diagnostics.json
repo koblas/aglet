@@ -49,12 +49,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 44,
+        "col": 39,
         "line": 18
       },
       "file": "src/main.agl",
       "start": {
-        "col": 39,
+        "col": 34,
         "line": 18
       }
     }
@@ -69,12 +69,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 66,
+        "col": 56,
         "line": 18
       },
       "file": "src/main.agl",
       "start": {
-        "col": 61,
+        "col": 51,
         "line": 18
       }
     }
@@ -83,7 +83,7 @@
     "code": "E0210",
     "docs": "agl explain E0210",
     "fixes": [],
-    "message": "cannot infer the type of this binding: `(task.Sender<_>, task.Receiver<_>)` is not decided by its value; annotate it, as in `let xs: List<Int> = []`",
+    "message": "cannot infer the type of this binding: `(Sender<_>, Receiver<_>)` is not decided by its value; annotate it, as in `let xs: List<Int> = []`",
     "related": [],
     "rule": "cannot-infer",
     "severity": "error",

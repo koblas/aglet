@@ -1,0 +1,28 @@
+module app
+
+import std.fs
+import std.rand
+import std.stream
+
+// DOC-SPEC 14: `reaches` lists the capability and resource types among a
+// function's parameters, each resource by its head and with the walk going
+// through type arguments (decision SL-30).
+pub resource type Upload = { out: stream.Writer<fs.File>, name: String }
+
+impl Upload {
+  pub fn done(take self) -> Result<(), stream.Error | Cancelled> {
+    self.out.finish()
+  }
+
+  pub fn name_of(name: String) -> String { name }
+}
+
+pub fn read_from(r: stream.Reader<fs.File>) -> Int { 0 }
+
+pub fn generic<S: stream.Source>(r: stream.Reader<S>) -> Int { 0 }
+
+pub fn maybe(u: Option<Upload>) -> Int { 0 }
+
+pub fn mixed(files: Fs, pair: (stream.Writer<fs.File>, Int), secure: rand.Secure) -> Int { 0 }
+
+pub fn none(f: fn(stream.Reader<fs.File>) -> Int, n: Int) -> Int { n }

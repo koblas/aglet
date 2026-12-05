@@ -15,3 +15,15 @@ pub fn get(net: Net, url: String) -> Result<Response, Error | Cancelled>
 pub fn serve(io: Io; host: String, port: net.Port, handler: fn(Io, Request) -> Response) -> Result<(), Error | Cancelled>
 pub fn text(status: Status, body: String) -> Response
 pub fn json<T: Json>(status: Status, value: T) -> Response
+
+// Streaming bodies, provisional in DOC-SPEC 13 (decision SL-32).
+pub type ResponseHead = { status: Status, headers: List<(String, String)> }
+pub resource type Body
+impl stream.Source for Body
+pub resource type Responder
+pub fn fetch(net: Net, request: Request) -> Result<(ResponseHead, stream.Reader<Body>), Error | Cancelled>
+pub fn upload<S: stream.Source>(net: Net, request: Request, body: stream.Reader<S>) -> Result<Response, Error | Cancelled>
+pub fn serve_streams(io: Io; host: String, port: net.Port, handler: fn(Io, Request, stream.Reader<Body>, take Responder) -> ()) -> Result<(), Error | Cancelled>
+
+impl Responder
+fn start(take self, head: ResponseHead) -> stream.Writer<net.Outgoing>

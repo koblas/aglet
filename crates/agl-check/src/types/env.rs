@@ -38,6 +38,8 @@ pub(crate) struct Env<'a> {
     /// checked unless a caller names one; `None` (lowering) lets every
     /// opaque type count.
     pub(crate) json_home: std::cell::Cell<Option<usize>>,
+    /// [`Env::wraps_resources`] per package type, by module and name.
+    pub(crate) wraps_memo: std::cell::RefCell<std::collections::HashMap<(usize, Rc<str>), bool>>,
     /// The pure std and prelude signatures (design 027).
     pub(crate) std: super::std_sigs::StdSigs,
 }
@@ -156,12 +158,13 @@ const STD_NO_CODEC: &[(&str, &str)] = &[("c", "Str"), ("rand", "Seeded")];
 /// The prelude types that are capabilities or handles, never `Data`
 /// (decision GN-6).
 const NOT_DATA_PRELUDE: &[&str] = &[
-    "Seq", "Task", "Io", "Test", "Clock", "Net", "Fs", "Rand", "Env", "Proc", "Console", "Log",
-    "Group",
+    "Seq", "Task", "Sender", "Receiver", "Io", "Test", "Clock", "Net", "Fs", "Rand", "Env", "Proc",
+    "Console", "Log", "Group",
 ];
 
-/// The std handle types, never `Data` (DOC-SPEC 8, Handles).
-const STD_HANDLES: &[&str] = &["Sender", "Receiver", "Locked", "Reply"];
+/// The std handle types, never `Data` (DOC-SPEC 8, Handles). `Sender`
+/// and `Receiver` are the prelude's (decision SL-31).
+const STD_HANDLES: &[&str] = &["Locked", "Reply"];
 
 /// The state of one [`Env::holds`] walk: the package types on the path,
 /// and the answers already found, so a type graph is walked once.
@@ -177,8 +180,19 @@ const CAPABILITY_OWNERS: &[&str] = &[
     "Io", "Group", "Task", "Clock", "Fs", "Net", "Rand", "Env", "Proc", "Console", "Log",
 ];
 
-pub(crate) const STD_RESOURCES: &[(&str, &str)] =
-    &[("fs", "File"), ("net", "Conn"), ("net", "Listener")];
+pub(crate) const STD_RESOURCES: &[(&str, &str)] = &[
+    ("stream", "Reader"),
+    ("stream", "Writer"),
+    ("stream", "Boxed"),
+    ("stream", "Memory"),
+    ("fs", "File"),
+    ("net", "Conn"),
+    ("net", "Listener"),
+    ("net", "Incoming"),
+    ("net", "Outgoing"),
+    ("http", "Body"),
+    ("http", "Responder"),
+];
 
 /// The prelude's generic types and how many type arguments each takes;
 /// every other prelude type takes none.
@@ -189,6 +203,8 @@ const PRELUDE_ARITY: &[(&str, usize)] = &[
     ("Option", 1),
     ("Result", 2),
     ("Task", 1),
+    ("Sender", 1),
+    ("Receiver", 1),
     ("Seq", 1),
     ("Timed", 1),
 ];
@@ -463,6 +479,11 @@ impl<'a> Env<'a> {
                     module: m,
                     name: Rc::from(name),
                 }),
+                // `stream.Source` (decision SL-28).
+                Some(Target::Std(sm)) => crate::std_lib::STD_INTERFACES
+                    .iter()
+                    .find(|(m, n)| *m == sm.name && *n == name)
+                    .map(|(m, n)| Def::Std(m, n)),
                 _ => None,
             },
             None => match self.module_of(unit) {
@@ -488,8 +509,18 @@ impl<'a> Env<'a> {
                 .table(*module)
                 .and_then(|tb| tb.types.get(&**name))
                 .is_some_and(|it| it.kind == crate::items::ItemKind::Interface),
-            Def::Std(..) => false,
+            Def::Std(m, n) => self.std.iface(m, n).is_some(),
         }
+    }
+
+    /// The function names std interface `module.name` declares.
+    pub(crate) fn std_iface_methods(&self, module: &str, name: &str) -> Vec<String> {
+        self.std
+            .iface(module, name)
+            .into_iter()
+            .flatten()
+            .map(|(n, _)| n.clone())
+            .collect()
     }
 
     /// The method names a package interface declares.
@@ -517,7 +548,15 @@ impl<'a> Env<'a> {
                 prelude_iface_sig(name, member).map_or(IfaceMember::Nothing, IfaceMember::Fn)
             }
             Def::Pkg { module, name } => self.pkg_iface_member(*module, name, member),
-            Def::Std(..) => IfaceMember::Nothing,
+            Def::Std(m, n) => self
+                .std
+                .iface(m, n)
+                .into_iter()
+                .flatten()
+                .find(|(x, _)| x == member)
+                .map_or(IfaceMember::Nothing, |(_, sig)| {
+                    IfaceMember::Fn(Sig::clone(sig))
+                }),
         }
     }
 
@@ -669,6 +708,7 @@ impl<'a> Env<'a> {
                 Some((_, k)) => *k,
                 None => 0,
             },
+            Ty::Named(Def::Std(m, x), _) => self.std.arity(m, x)?,
             _ => return None,
         };
         let name = ast.upper(n).map(|t| ast.text(t).to_string())?;
@@ -1159,6 +1199,12 @@ impl<'a> Env<'a> {
             Ty::Prim(_) | Ty::Unit => Tri::No,
             Ty::Tuple(ts) => any(ts, w),
             Ty::Unknown | Ty::Var(_) | Ty::Param(_) => Tri::Unknown,
+            // A channel handle names a channel; whether discarding one
+            // matters is not decided by its message (as for the std
+            // handles below, decision SL-31).
+            Ty::Named(Def::Prelude("Sender" | "Receiver"), _) if leaf == Leaf::Discard => {
+                Tri::Unknown
+            }
             Ty::Named(Def::Prelude("Task"), _) if leaf == Leaf::Linear => Tri::No,
             Ty::Named(Def::Prelude("Task"), _) => Tri::Yes,
             Ty::Named(Def::Prelude("Result"), _) if leaf == Leaf::Discard => Tri::Yes,

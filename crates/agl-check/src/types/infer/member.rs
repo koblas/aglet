@@ -1269,10 +1269,18 @@ impl Walk<'_, '_> {
                 if self.ast.token(t)?.kind != TokenKind::Upper {
                     return None;
                 }
-                let Some(Target::Module(m)) = self.import_of(inner) else {
-                    return None;
-                };
                 let name = self.ast.text(t);
+                let m = match self.import_of(inner) {
+                    Some(Target::Module(m)) => m,
+                    // `stream.Source.fill(…)` (decision SL-28).
+                    Some(Target::Std(sm)) => {
+                        let (m, n) = crate::std_lib::STD_INTERFACES
+                            .iter()
+                            .find(|(m, n)| *m == sm.name && *n == name)?;
+                        return Some(Some(Def::Std(m, n)));
+                    }
+                    _ => return None,
+                };
                 let it = self.env.table(m)?.types.get(name)?;
                 if it.kind != ItemKind::Interface {
                     return None;
@@ -1774,6 +1782,40 @@ impl Walk<'_, '_> {
                 )
             };
             self.error("E0240", at, msg);
+            return Ty::Unknown;
+        }
+        // A std type and a std interface (`stream.Source.fill(mut r, …)`):
+        // its impl lines are its whole list (SL-21, SL-28), so the path is
+        // a second spelling of `r.fill(…)` or names a type that is not one.
+        if matches!(iface, Def::Std(..)) && matches!(base, Ty::Named(Def::Std(..), _)) {
+            let at = match (receiver, &first) {
+                (Some(_), Some((a, _))) => self.ast.span(*a),
+                _ => self.ast.span(pc.callee),
+            };
+            if self.env.implements(&r, &self.env.any_args(iface)) != Tri::Yes {
+                let rn = self.name_of(&r);
+                self.error(
+                    "E0240",
+                    at,
+                    format!(
+                        "`{rn}` does not implement `{iname}`, so `{iname}.{member}` cannot take it"
+                    ),
+                );
+                return Ty::Unknown;
+            }
+            let mutable = receiver != &Some(Mode::Mut) || self.receiver_can_change(&pc.args);
+            let fix = (receiver.is_some() && pc.shape_ok && mutable)
+                .then(|| self.positional_first(&pc.args))
+                .flatten()
+                .and_then(|(a, _)| {
+                    self.receiver_fix(call, pc.callee, a, member, &pc.args)
+                        .map(|e| (format!("call `{member}` on its receiver"), e))
+                });
+            let rn = self.head_name(&r);
+            let msg = format!(
+                "`{member}` is a method of `{rn}`: call it on its receiver, `x.{member}(…)`"
+            );
+            self.path_error(&r, member, pc.span, msg, fix);
             return Ty::Unknown;
         }
         // An open member set: whether `a.m(…)` reaches the same function

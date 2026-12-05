@@ -1,0 +1,202 @@
+[
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`List<stream.Reader<fs.File>>` is a collection of resources: a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of another resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 46,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "this field holds `stream.Writer<fs.File>`, a resource, but `Plain` is not a resource type: only a resource type may own one; write `resource type Plain`",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 43,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`dup`'s type argument `T` would be `stream.Reader<fs.File>`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`two`'s type argument `S` would be `stream.Reader<fs.File>`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`keep`'s type argument `S` would be `stream.Reader<fs.File>`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Bag<stream.Reader<fs.File>>` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 59
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 59
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Cell<stream.Reader<fs.File>>` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 61,
+        "line": 61
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 61
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Cell`'s type argument `T` would be `stream.Reader<fs.File>`, which holds a resource: only `Option` and `Result` may hold one; declare a resource type that holds it",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 63
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 63
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Pair<fs.File>` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 66
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 66
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Outer<fs.File>` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 74
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 74
+      }
+    }
+  }
+]

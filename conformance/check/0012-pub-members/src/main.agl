@@ -53,7 +53,7 @@ fn wait() -> time.Duration {
   time.ms(800)
 }
 
-fn drain(queue: task.Receiver<Int>, cell: task.Locked<Int>) -> Result<(), task.Closed> {
+fn drain(queue: Receiver<Int>, cell: task.Locked<Int>) -> Result<(), task.Closed> {
   Err(task.Closed)
 }
 

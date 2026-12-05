@@ -24,6 +24,7 @@ const FILES: &[(Option<&str>, &str, bool)] = &[
     (Some("time"), include_str!("../../std/time.agli"), true),
     (Some("json"), include_str!("../../std/json.agli"), true),
     (Some("task"), include_str!("../../std/task.agli"), true),
+    (Some("stream"), include_str!("../../std/stream.agli"), true),
     (Some("fs"), include_str!("../../std/fs.agli"), true),
     (Some("net"), include_str!("../../std/net.agli"), true),
     (Some("http"), include_str!("../../std/http.agli"), true),
@@ -41,20 +42,58 @@ const FILES: &[(Option<&str>, &str, bool)] = &[
 /// The members of the run files the interpreter does not run yet, by
 /// owner (design 037): tasks, groups and channels, and the serving loops
 /// and listeners, which run each connection as a task (#157); the network
-/// (#159), `http.json` aside; foreign stand-ins (#160).
+/// (#159), `http.json` aside; foreign stand-ins (#160); streams, and the
+/// files and timers that make them (#175, decision SL-34). The methods a
+/// std type has through an interface's impl line are never run yet.
 const NOT_BUILT: &[(&str, &[&str])] = &[
-    ("Io", &["group"]),
-    ("Group", &["spawn"]),
+    ("Io", &["group", "shielded"]),
+    ("Group", &["spawn", "lines", "chunks"]),
     ("Task", &["join", "cancel"]),
     ("task", &["channel", "locked", "each"]),
     ("Sender", &["send", "close"]),
     ("Receiver", &["recv"]),
     ("Locked", &["with", "read"]),
+    ("Clock", &["after"]),
+    ("Fs", &["open", "create"]),
     ("Net", &["connect", "listen", "only"]),
-    ("Listener", &["accept", "close"]),
-    ("Conn", &["read", "read_into", "write", "close"]),
+    ("Listener", &["accept"]),
+    ("Conn", &["split", "reader"]),
     ("net", &["serve"]),
-    ("http", &["send", "get", "serve", "text"]),
+    (
+        "http",
+        &[
+            "send",
+            "get",
+            "serve",
+            "text",
+            "fetch",
+            "upload",
+            "serve_streams",
+        ],
+    ),
+    ("Responder", &["start"]),
+    ("stream", &["memory"]),
+    (
+        "Reader",
+        &[
+            "over",
+            "sized",
+            "read",
+            "read_into",
+            "read_exact",
+            "read_line",
+            "read_until",
+            "read_all",
+            "peek",
+            "copy_to",
+            "boxed",
+            "close",
+        ],
+    ),
+    (
+        "Writer",
+        &["over", "write", "write_string", "flush", "boxed", "finish"],
+    ),
     ("testing", &["host", "stand_in"]),
 ];
 
@@ -155,8 +194,8 @@ pub(crate) enum Owner {
 /// primitives `Int`, `Float`, `String` and `Bytes`: the containers, and
 /// the capabilities and `Task`.
 const PRELUDE_OWNERS: &[&str] = &[
-    "List", "Map", "Set", "Option", "Result", "Seq", "Io", "Group", "Task", "Clock", "Fs", "Net",
-    "Rand", "Env", "Proc", "Console", "Log",
+    "List", "Map", "Set", "Option", "Result", "Seq", "Io", "Group", "Task", "Sender", "Receiver",
+    "Clock", "Fs", "Net", "Rand", "Env", "Proc", "Console", "Log",
 ];
 
 impl Owner {
@@ -202,6 +241,9 @@ impl Owner {
     }
 }
 
+/// One function of a std interface: its name and signature.
+pub(crate) type IfaceFn = (String, Rc<Sig>);
+
 /// The lowered std signatures.
 #[derive(Default)]
 pub(crate) struct StdSigs {
@@ -222,10 +264,16 @@ pub(crate) struct StdSigs {
     /// The types each std module's file declares, and whether each is a
     /// `resource type`. Their bodies are not lowered (decision SL-19).
     types: HashMap<&'static str, Vec<(&'static str, bool)>>,
-    /// The prelude interfaces each std type implements, for the types
-    /// whose listing names them (`impl Ord for Duration`, decision SL-21):
-    /// the list is closed for those.
-    impls: HashMap<(&'static str, &'static str), Vec<&'static str>>,
+    /// The interfaces each std type implements, for the types whose
+    /// listing names them (`impl Ord for Duration`, decision SL-21;
+    /// `impl stream.Source for File`, SL-28): the list is closed for those.
+    impls: HashMap<(&'static str, &'static str), Vec<Def>>,
+    /// The functions of each std interface, in declaration order, each
+    /// with `Self` last among its type parameters (decision SL-28).
+    ifaces: HashMap<(&'static str, &'static str), Vec<IfaceFn>>,
+    /// The type parameters each std type declares, as its methods through
+    /// an impl line read them.
+    type_params: HashMap<(&'static str, &'static str), Vec<ParamId>>,
     /// The std types with no fields: no body (`pub opaque type Duration`,
     /// `pub resource type File`) or only variants (`json.Value`). Their
     /// listing is all they have, so a member it lacks is an error
@@ -256,11 +304,78 @@ impl StdSigs {
             }
             .file();
         }
+        out.iface_methods();
         for (owner, names) in NOT_BUILT {
             let set = out.unbuilt.entry(owner).or_default();
             set.extend(names.iter().map(|n| (*n).to_string()));
         }
         out
+    }
+
+    /// Gives each std type the functions of every std interface its impl
+    /// lines name, as members with `Self` read as the type (decision
+    /// SL-28). A member of the type's own listing of the same name wins
+    /// (`Writer.finish`). None of them runs yet (#175).
+    fn iface_methods(&mut self) {
+        let mut adds: Vec<(Owner, String, Sig)> = Vec::new();
+        for (&(m, n), have) in &self.impls {
+            let params = self.type_params.get(&(m, n)).cloned().unwrap_or_default();
+            let owner = Owner::Std(m, n);
+            let ty = Ty::Named(
+                Def::Std(m, n),
+                params.iter().cloned().map(Ty::Param).collect(),
+            );
+            for iface in have {
+                let Def::Std(im, iname) = iface else { continue };
+                for (name, sig) in self.ifaces.get(&(*im, *iname)).into_iter().flatten() {
+                    let own = self
+                        .members
+                        .get(&owner)
+                        .is_some_and(|ms| ms.contains_key(name));
+                    if own || adds.iter().any(|(o, x, _)| *o == owner && x == name) {
+                        continue;
+                    }
+                    let self_id = sig.tparams.last().cloned();
+                    let map = |p: &ParamId| (Some(p) == self_id.as_ref()).then(|| ty.clone());
+                    let sub = |t: &Ty| super::ty::subst(t, &map, 0);
+                    let mut tparams = params.clone();
+                    tparams.extend(
+                        sig.tparams
+                            .iter()
+                            .filter(|p| Some(*p) != self_id.as_ref())
+                            .cloned(),
+                    );
+                    adds.push((
+                        owner,
+                        name.clone(),
+                        Sig {
+                            params: sig
+                                .params
+                                .iter()
+                                .map(|p| Param {
+                                    ty: sub(&p.ty),
+                                    ..p.clone()
+                                })
+                                .collect(),
+                            result: sub(&sig.result),
+                            tparams,
+                            receiver: sig.receiver.as_ref().map(|(mode, t)| (*mode, sub(t))),
+                        },
+                    ));
+                }
+            }
+            self.header_params.extend(params);
+        }
+        for (owner, name, sig) in adds {
+            self.unbuilt
+                .entry(owner.name())
+                .or_default()
+                .insert(name.clone());
+            self.members
+                .entry(owner)
+                .or_default()
+                .insert(name, Rc::new(sig));
+        }
     }
 
     /// Member `name` of `t`'s owner: a method or an associated function.
@@ -305,9 +420,20 @@ impl StdSigs {
         std_type(module, name).is_some_and(|k| self.sealed.contains(&k))
     }
 
-    pub(crate) fn implements(&self, module: &str, name: &str, iface: &str) -> Option<bool> {
+    pub(crate) fn implements(&self, module: &str, name: &str, iface: &Def) -> Option<bool> {
         let have = self.impls.get(&std_type(module, name)?)?;
-        Some(have.contains(&iface))
+        Some(have.contains(iface))
+    }
+
+    /// The functions of std interface `module.name`, in declaration order,
+    /// each with `Self` last among its type parameters.
+    pub(crate) fn iface(&self, module: &str, name: &str) -> Option<&[IfaceFn]> {
+        self.ifaces.get(&std_type(module, name)?).map(Vec::as_slice)
+    }
+
+    /// How many type parameters std type `module.name` declares.
+    pub(crate) fn arity(&self, module: &str, name: &str) -> Option<usize> {
+        self.type_params.get(&std_type(module, name)?).map(Vec::len)
     }
 
     /// Whether the interpreter runs member or function `name` of `owner`
@@ -436,6 +562,10 @@ impl Lower<'_, '_> {
                     header = None;
                     self.type_decl(item);
                 }
+                Some(SyntaxKind::InterfaceDecl) => {
+                    header = None;
+                    self.interface(item);
+                }
                 Some(SyntaxKind::AssocSig) => {
                     let Some(h) = &header else {
                         self.unknown = true;
@@ -507,6 +637,8 @@ impl Lower<'_, '_> {
         };
         let resource = ast.has_keyword(item, Keyword::Resource);
         self.out.types.entry(m).or_default().push((name, resource));
+        let params = self.params(item, item);
+        self.out.type_params.insert((m, name), params);
         // Fields would come from a body, which is not lowered: a type with
         // none, or with only variants, has no fields to miss.
         let fields = ast.nodes(item).any(|c| {
@@ -593,16 +725,78 @@ impl Lower<'_, '_> {
             self.unknown = true;
             return;
         };
-        let iface = ast.upper(i).and_then(|x| {
-            std_lib::PRELUDE_INTERFACES
-                .iter()
-                .find(|p| **p == ast.text(x))
-        });
+        let iface = ast
+            .upper(i)
+            .and_then(|x| self.iface_named(ast.qualifier(i), x));
         let target = ast.upper(t).and_then(|x| std_type(m, ast.text(x)));
         match (iface, target) {
             (Some(i), Some(key)) => self.out.impls.entry(key).or_default().push(i),
             _ => self.unknown = true,
         }
+    }
+
+    /// The interface a bound or an impl line names, written `q.Name` or
+    /// `Name`: a std interface (`stream.Source`, or `Source` in its own
+    /// module's file) or a prelude one.
+    fn iface_named(&self, qual: Option<u32>, name: u32) -> Option<Def> {
+        let ast = self.ast;
+        let text = ast.text(name);
+        let module = match qual {
+            Some(q) => Some(ast.text(q)),
+            None => {
+                if let Some(i) = std_lib::PRELUDE_INTERFACES.iter().find(|p| **p == text) {
+                    return Some(Def::Prelude(i));
+                }
+                self.module
+            }
+        }?;
+        let (m, n) = std_type(module, text)?;
+        std_lib::STD_INTERFACES
+            .contains(&(m, n))
+            .then_some(Def::Std(m, n))
+    }
+
+    /// A `pub interface` of the module: each function, lowered with a
+    /// fresh `Self` as its receiver's type and last of its type parameters
+    /// (decision SL-28), as `Env::iface_member` gives a package one's.
+    fn interface(&mut self, item: u32) {
+        let ast = self.ast;
+        let key = self
+            .module
+            .zip(ast.upper(item))
+            .and_then(|(m, t)| std_type(m, ast.text(t)))
+            .filter(|k| std_lib::STD_INTERFACES.contains(k));
+        let Some(key) = key else {
+            self.unknown = true;
+            return;
+        };
+        self.out
+            .types
+            .entry(key.0)
+            .or_default()
+            .push((key.1, false));
+        let self_id = ParamId {
+            unit: self.unit,
+            owner: item,
+            index: usize::MAX,
+            name: Rc::from("Self"),
+        };
+        let header = Header {
+            owner: Owner::Std(key.0, key.1),
+            ty: Ty::Param(self_id.clone()),
+            params: Vec::new(),
+        };
+        let mut fns = Vec::new();
+        for f in ast.nodes(item) {
+            if ast.kind(f) != Some(SyntaxKind::FnSig) {
+                continue;
+            }
+            if let Some((name, mut sig)) = self.function(f, Some(&header)) {
+                sig.tparams.push(self_id.clone());
+                fns.push((name, Rc::new(sig)));
+            }
+        }
+        self.unknown |= self.out.ifaces.insert(key, fns).is_some();
     }
 
     fn add_member(&mut self, owner: Owner, name: String, sig: Sig) {
@@ -659,11 +853,8 @@ impl Lower<'_, '_> {
             };
             let mut bounds = Vec::new();
             for b in ast.bounds(p) {
-                match std_lib::PRELUDE_INTERFACES
-                    .iter()
-                    .find(|i| **i == ast.text(b.name))
-                {
-                    Some(i) => bounds.push(Bound::bare(Def::Prelude(i))),
+                match self.iface_named(b.qual, b.name) {
+                    Some(i) => bounds.push(Bound::bare(i)),
                     None => self.unknown = true,
                 }
             }
@@ -885,23 +1076,52 @@ mod tests {
             }
         }
         bounded.sort();
-        assert_eq!(
-            bounded,
-            [
-                "List.contains",
-                "List.sort",
-                "List.sort_by",
-                "Map.from",
-                "Seq.max",
-                "Seq.min",
-                "Seq.to_set",
-                "Set.from",
-                "http.json",
-                "json.decode",
-                "json.encode",
-                "string.debug",
-            ]
-        );
+        // The stream types' members carry their header's `S: Source` or
+        // `K: Sink`, and `lines`, `chunks` and `upload` their own.
+        let streams = [
+            "Group.chunks",
+            "Group.lines",
+            "Reader.boxed",
+            "Reader.close",
+            "Reader.copy_to",
+            "Reader.fill",
+            "Reader.over",
+            "Reader.peek",
+            "Reader.read",
+            "Reader.read_all",
+            "Reader.read_exact",
+            "Reader.read_into",
+            "Reader.read_line",
+            "Reader.read_until",
+            "Reader.sized",
+            "Writer.boxed",
+            "Writer.drain",
+            "Writer.finish",
+            "Writer.flush",
+            "Writer.over",
+            "Writer.write",
+            "Writer.write_string",
+            "http.upload",
+        ];
+        let mut want: Vec<&str> = [
+            "List.contains",
+            "List.sort",
+            "List.sort_by",
+            "Map.from",
+            "Seq.max",
+            "Seq.min",
+            "Seq.to_set",
+            "Set.from",
+            "http.json",
+            "json.decode",
+            "json.encode",
+            "string.debug",
+        ]
+        .into_iter()
+        .chain(streams)
+        .collect();
+        want.sort_unstable();
+        assert_eq!(bounded, want);
     }
 
     /// A module's functions are its own: `std.list` has `concat`, not
@@ -983,10 +1203,55 @@ mod tests {
         let mut env = super::super::env::STD_RESOURCES.to_vec();
         env.sort_unstable();
         assert_eq!(resources, env);
+        let mut ifaces: Vec<_> = std.ifaces.keys().copied().collect();
+        ifaces.sort_unstable();
+        let mut listed = std_lib::STD_INTERFACES.to_vec();
+        listed.sort_unstable();
+        assert_eq!(ifaces, listed);
         assert_eq!(
             std.refinement_base("http", "Status"),
             Some(&Ty::Prim(Prim::Int))
         );
+    }
+
+    /// Each name a std resource type `requires` is a `take self` method of
+    /// that type (DOC-SPEC 10, rule 4).
+    #[test]
+    fn required_names_are_take_self_methods() {
+        let std = StdSigs::load();
+        let mut seen = 0;
+        for (module, src, _) in FILES {
+            let Some(m) = module else { continue };
+            let parsed = agl_syntax::parse_interface(src);
+            let ast = Ast {
+                src,
+                parsed: &parsed,
+            };
+            let Some(root) = ast.tree().root() else {
+                continue;
+            };
+            for item in ast.nodes(root) {
+                let Some(req) = ast.node_of(item, SyntaxKind::Requires) else {
+                    continue;
+                };
+                let name = ast.upper(item).map(|t| ast.text(t)).expect("a type name");
+                let (m, n) = std_type(m, name).expect("a declared type");
+                let ty = Ty::Named(Def::Std(m, n), Vec::new());
+                for t in ast.tokens(req) {
+                    if ast.token(t).map(|k| k.kind) != Some(TokenKind::Lower) {
+                        continue;
+                    }
+                    let f = ast.text(t);
+                    let sig = std.member(&ty, f).unwrap_or_else(|| panic!("{m}.{n}.{f}"));
+                    assert!(
+                        matches!(sig.receiver, Some((super::super::ty::Mode::Take, _))),
+                        "{m}.{n}.{f} takes self"
+                    );
+                    seen += 1;
+                }
+            }
+        }
+        assert!(seen > 0, "no std type requires anything");
     }
 
     /// The constructors `std_lib::MODULES` lists for a module are exactly

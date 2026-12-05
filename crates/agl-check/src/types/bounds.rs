@@ -82,11 +82,15 @@ impl<'a> Env<'a> {
             return self.is_json(t, self.json_home.get());
         }
         // A std type whose listing names its impls has exactly those
-        // (decision SL-21).
-        if let (Ty::Named(Def::Std(m, n), _), Def::Prelude(i)) = (t, iface)
-            && let Some(has) = self.std.implements(m, n, i)
-        {
-            return if has { Tri::Yes } else { Tri::No };
+        // (decision SL-21), and a std interface's std impls are all
+        // listed (SL-28).
+        if let Ty::Named(Def::Std(m, n), _) = t {
+            match self.std.implements(m, n, iface) {
+                Some(true) => return Tri::Yes,
+                Some(false) => return Tri::No,
+                None if matches!(iface, Def::Std(..)) => return Tri::No,
+                None => {}
+            }
         }
         match t {
             Ty::Unknown | Ty::Var(_) | Ty::Never => return Tri::Unknown,
@@ -211,7 +215,7 @@ impl<'a> Env<'a> {
                 .map(|(_, ms)| ms.iter().map(|m| (*m).to_string()).collect())
                 .unwrap_or_default(),
             Def::Pkg { module, name } => self.iface_methods(*module, name).unwrap_or_default(),
-            Def::Std(..) => return true,
+            Def::Std(m, n) => self.std_iface_methods(m, n),
         };
         names.iter().all(|m| match self.iface_member(iface, m) {
             super::env::IfaceMember::Fn(sig) => super::infer::self_only_receiver(&sig),

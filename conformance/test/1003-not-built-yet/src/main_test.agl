@@ -36,7 +36,7 @@ fn a_group(t: Test) {
 
 fn a_listener(t: Test) -> Result<(), net.Error | Cancelled> {
   let l = t.io.net.listen(host: "localhost", port: 8080)?
-  return l.close(t.io.net)
+  return net.serve(t.io, take l, fn(io, take c) { c.reader().close() })
 }
 
 fn a_stand_in(t: Test) {

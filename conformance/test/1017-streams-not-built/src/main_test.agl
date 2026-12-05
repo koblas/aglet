@@ -1,0 +1,58 @@
+module app
+
+import std.fs
+import std.stream
+import std.testing
+import std.time
+
+// The stream runtime is #175's (decision SL-34): each of these fails as
+// not built, and none passes.
+fn opening_a_file(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  testing.file(t.io, "a", content: "x")
+  let r = t.io.fs.open("a")?
+  r.close()
+  return Ok(())
+}
+
+fn creating_a_file(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let w = t.io.fs.create("b")?
+  return w.finish()
+}
+
+fn a_memory_reader(t: Test) -> Result<(), stream.Error | Cancelled> {
+  let r = stream.Reader.over(take stream.memory("x".to_bytes()))
+  t.equal(r.read_all(max: 8)?, want: "x".to_bytes())
+  r.close()
+  return Ok(())
+}
+
+fn a_timer(t: Test) -> Result<(), Cancelled> {
+  let _ = t.io.clock.after(time.ms(1)).recv(t.io)?
+  return Ok(())
+}
+
+// The file-handle tests of 0018 and 0021, on readers and writers.
+fn copying_a_file(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  testing.file(t.io, "in", content: "the quick brown fox")
+  let r = t.io.fs.open("in")?
+  let w = t.io.fs.create("out")?
+  let _ = r.copy_to(w)?
+  r.close()
+  w.finish()?
+  t.equal(t.io.fs.read_string("out")?, want: "the quick brown fox")
+  return Ok(())
+}
+
+fn reading_lines(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  testing.file(t.io, "lines", content: "one\ntwo\r\nthree\n")
+  let r = t.io.fs.open("lines")?
+  t.equal(r.read_line()?, want: Some("one"))
+  t.equal(r.read(max: 3)?, want: Some("two".to_bytes()))
+  r.close()
+  return Ok(())
+}
+
+fn a_timer_on_its_own(t: Test) {
+  let ticks = t.io.clock.after(time.ms(1))
+  t.equal([ticks].len(), want: 1)
+}

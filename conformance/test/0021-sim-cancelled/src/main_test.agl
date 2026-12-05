@@ -33,21 +33,3 @@ fn the_same_calls_pass_in_a_live_scope(t: Test) {
     ],
   )
 }
-
-fn a_file_handle_in_a_cancelled_scope(t: Test) {
-  testing.file(t.io, "f", content: "x")
-  let r = t.io
-    .within(time.ms(1), fn(inner) {
-      match inner.fs.open("f") {
-        Ok(file) => {
-          testing.advance(inner, time.ms(1))
-          inner.log.info(fs_outcome(file.read(inner.fs, max: 1)))
-          inner.log.info(fs_outcome(file.close(inner.fs)))
-        },
-        Err(_) => inner.log.info("no file"),
-      }
-    })
-  t.equal(r, want: TimedOut)
-  let c = "{\"level\":\"info\",\"message\":\"cancelled\"}"
-  t.equal(testing.log_lines(t.io), want: [c, c])
-}

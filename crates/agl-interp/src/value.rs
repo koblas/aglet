@@ -39,8 +39,6 @@ pub(crate) enum Value {
     Instant(i128),
     /// A capability of the simulated world (design 037).
     Cap(Rc<Cap>),
-    /// An open `fs.File`: an index into the world's handles.
-    File(u32),
     /// A `rand.Seeded`: its SplitMix64 state, so a copy continues the
     /// same stream (design 040). A `rand.Secure` is its `Rand` capability.
     Seeded(u64),
@@ -567,7 +565,6 @@ fn write_debug(prog: &Program, v: &Value, cap: Option<usize>, out: &mut String) 
             Value::Cap(c) => {
                 let _ = write!(out, "<{:?}>", c.kind);
             }
-            Value::File(_) => out.push_str("<fs.File>"),
             // The state as a seed rebuilds the same stream.
             Value::Seeded(state) => {
                 let _ = write!(out, "rand.Seeded.from({})", state.cast_signed());

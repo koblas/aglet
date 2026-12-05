@@ -1,0 +1,27 @@
+module app
+
+// `Task.join(take self) -> T` at rev 405: the task's result, with no
+// `Cancelled` around it.
+fn try_join(io: Io) -> Result<Int, Cancelled> {
+  io.group(fn(g) -> Result<Int, Cancelled> {
+    let job = g.spawn(fn(t) { 1 })
+    let n = job.join()?
+    return Ok(n)
+  })
+}
+
+fn unused_join(io: Io) -> Int {
+  io.group(fn(g) {
+    let job = g.spawn(fn(t) { 1 })
+    job.join()
+    return 2
+  })
+}
+
+fn unit_join(io: Io) -> Int {
+  io.group(fn(g) {
+    let job = g.spawn(fn(t) { () })
+    job.join()
+    return 2
+  })
+}

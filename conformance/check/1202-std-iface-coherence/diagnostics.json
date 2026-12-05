@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`impl stream.Source for fs.File` must be in the module that defines `stream.Source` or the one that defines `fs.File`, and this module defines neither",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`impl stream.Source for Int` must be in the module that defines `stream.Source` or the one that defines `Int`, and this module defines neither",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 17
+      }
+    }
+  }
+]

@@ -1,0 +1,74 @@
+module app
+
+import std.fs
+import std.stream
+
+// A resource may be the type argument of a resource type, and of a
+// bounded parameter (decision SL-29), and nothing else (E0422).
+fn many(readers: List<stream.Reader<fs.File>>) {}
+
+type Plain = { out: stream.Writer<fs.File> }
+
+fn dup<T>(x: take T) -> T { x }
+
+fn copy(files: Fs) -> Result<(), fs.Error | Cancelled> {
+  let r = files.open("a")?
+  let s = dup(take r)
+  s.close()
+  return Ok(())
+}
+
+// A bounded parameter that appears bare in its signature could copy or
+// store the resource, so it may not stand for one (decision SL-29).
+fn two<S: stream.Source>(s: take S) -> (S, S) {
+  (s, s)
+}
+
+fn keep<S: stream.Source>(s: take S) -> List<S> {
+  [s]
+}
+
+fn misuse_two(files: Fs)
+  -> Result<(stream.Reader<fs.File>, stream.Reader<fs.File>), fs.Error | Cancelled>
+{
+  let a = files.open("a")?
+  return Ok(two(take a))
+}
+
+fn misuse_keep(files: Fs) -> Result<Int, fs.Error | Cancelled> {
+  let b = files.open("b")?
+  return Ok(keep(take b).len())
+}
+
+// A package resource type that holds its argument bare, in a list, or
+// gives it out through a method could copy a resource: its argument stays
+// E0422's until #173 checks generic bodies (decision SL-29).
+resource type Cell<T> = { x: T }
+
+resource type Bag<T> = { items: List<T> }
+
+resource type Pair<T: stream.Source> = { inner: stream.Reader<T> }
+
+impl<T: stream.Source> Pair<T> {
+  fn twice(take self, extra: take T) -> (T, T) {
+    self.inner.close()
+    return (extra, extra)
+  }
+}
+
+fn hold(b: Bag<stream.Reader<fs.File>>) {}
+
+fn in_cell(files: Fs) -> Result<Cell<stream.Reader<fs.File>>, fs.Error | Cancelled> {
+  let f = files.open("c")?
+  return Ok(Cell(f))
+}
+
+fn in_pair(p: Pair<fs.File>) {}
+
+// Only a std head counts inside a package one, so a wrapper of a wrapper
+// keeps E0422 until #183 is ruled (decision SL-29).
+resource type Inner<S: stream.Source> = { r: stream.Reader<S> }
+
+resource type Outer<S: stream.Source> = { w: Inner<S> }
+
+fn nested(o: Outer<fs.File>) {}

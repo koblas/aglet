@@ -64,27 +64,6 @@ fn remove_and_rename(t: Test) -> Result<(), fs.Error | Cancelled> {
   return Ok(())
 }
 
-fn handles_copy_in_chunks(t: Test) -> Result<(), fs.Error | Cancelled> {
-  testing.file(t.io, "in.txt", content: "the quick brown fox")
-  copy_file(t.io.fs, from: "in.txt", to: "out.txt")?
-  t.equal(t.io.fs.read_string("out.txt")?, want: "the quick brown fox")
-  return Ok(())
-}
-
-fn handles_read_lines_and_bytes(t: Test) -> Result<(), fs.Error | Cancelled> {
-  testing.file(t.io, "lines", content: "one\ntwo\r\nthree\n")
-  t.equal(lines_of(t.io.fs, "lines")?, want: ["one", "two", "three"])
-  let f = t.io.fs.open("lines")?
-  t.equal(f.read(t.io.fs, max: 3)?, want: Some("one".to_bytes()))
-  t.equal(
-    f.read(t.io.fs, max: 100)?
-      .map(fn(b) { b.len() }),
-    want: Some(12),
-  )
-  t.equal(f.read(t.io.fs, max: 1)?, want: None)
-  return f.close(t.io.fs)
-}
-
 fn a_directory_view_sees_only_its_tree(t: Test) -> Result<(), fs.Error | Cancelled> {
   testing.file(t.io, "data/in/a", content: "A")
   testing.file(t.io, "secret", content: "S")
@@ -124,13 +103,6 @@ fn each_test_gets_a_fresh_file_system(t: Test) {
   t.equal(why(t.io.fs.read_string("note")), want: "not found: note")
 }
 
-// A handle never closed publishes nothing (decision SM-10).
-fn an_abandoned_handle_leaves_an_empty_file(t: Test) -> Result<(), fs.Error | Cancelled> {
-  t.equal(write_then_fail(t.io.fs), want: "not found: nope")
-  t.equal(t.io.fs.read_string("half")?, want: "")
-  return Ok(())
-}
-
 fn errors_name_the_path_as_written(t: Test) -> Result<(), fs.Error | Cancelled> {
   testing.file(t.io, "d/x", content: "1")
   t.equal(why(t.io.fs.read_string("./d/../nope")), want: "not found: ./d/../nope")
@@ -164,46 +136,6 @@ fn rename_replaces_a_file(t: Test) -> Result<(), fs.Error | Cancelled> {
   return Ok(())
 }
 
-fn a_read_handle_cannot_write(t: Test) -> Result<(), fs.Error | Cancelled> {
-  testing.file(t.io, "r", content: "x")
-  let f = t.io.fs.open("r")?
-  t.equal(
-    why(
-      f.write(t.io.fs, "y".to_bytes())
-        .map(fn(u) { "w" }),
-    ),
-    want: "denied: r",
-  )
-  return f.close(t.io.fs)
-}
-
-// A handle's operation runs under the view it is passed (decision SM-10).
-fn a_handle_closes_only_through_a_writable_view(t: Test) -> Result<(), fs.Error | Cancelled> {
-  let files = t.io.fs
-  let h = files.create("w")?
-  h.write(files, "y".to_bytes())?
-  t.equal(
-    why(
-      h.close(files.read_only())
-        .map(fn(u) { "closed" }),
-    ),
-    want: "denied: w",
-  )
-  t.equal(files.read_string("w")?, want: "")
-  return Ok(())
-}
-
-fn a_handle_reads_only_inside_its_view(t: Test) -> Result<(), fs.Error | Cancelled> {
-  testing.file(t.io, "secret/s", content: "k")
-  testing.file(t.io, "pub/p", content: "p")
-  let h = t.io.fs.open("secret/s")?
-  let r = h.read(t.io.fs.dir("pub"), max: 4)
-  t.equal(why(r.map(fn(b) { "read" })), want: "denied: secret/s")
-  t.equal(h.read(t.io.fs, max: 4)?, want: Some("k".to_bytes()))
-  h.close(t.io.fs)?
-  return Ok(())
-}
-
 fn a_view_above_the_root_is_denied(t: Test) {
   let up = t.io.fs.dir("..")
   t.equal(why(up.read_string("x")), want: "denied: x")
@@ -221,22 +153,6 @@ fn a_view_above_the_root_is_denied(t: Test) {
     ),
     want: "denied: y",
   )
-}
-
-fn a_handle_cannot_close_over_a_directory(t: Test) -> Result<(), fs.Error | Cancelled> {
-  let files = t.io.fs
-  let h = files.create("x")?
-  files.remove("x")?
-  files.make_dir("x")?
-  t.equal(
-    why(
-      h.close(files)
-        .map(fn(u) { "closed" }),
-    ),
-    want: "failed: is a directory",
-  )
-  t.equal(files.stat("x")?.is_dir, want: true)
-  return Ok(())
 }
 
 fn an_error_shows_its_debug_text(t: Test) {

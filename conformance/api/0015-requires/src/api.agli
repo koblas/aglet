@@ -3,9 +3,12 @@ module app
 pub resource type Tx requires commit | rollback = { id: Int }
 
 fn commit(take self) -> Int
+  reaches Tx
 
 fn rollback(take self) -> Int
+  reaches Tx
 
 pub opaque resource type W requires finish
 
 fn finish(take self) -> Int
+  reaches W

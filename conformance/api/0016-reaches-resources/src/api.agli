@@ -1,0 +1,22 @@
+module app
+
+pub resource type Upload = { out: stream.Writer<fs.File>, name: String }
+
+fn done(take self) -> Result<(), Cancelled | stream.Error>
+  reaches Upload
+
+Upload.name_of(name: String) -> String
+
+pub fn generic<S: stream.Source>(r: stream.Reader<S>) -> Int
+  reaches stream.Reader
+
+pub fn maybe(u: Option<Upload>) -> Int
+  reaches Upload
+
+pub fn mixed(files: Fs, pair: (stream.Writer<fs.File>, Int), secure: rand.Secure) -> Int
+  reaches Fs, Rand, fs.File, stream.Writer
+
+pub fn none(f: fn(stream.Reader<fs.File>) -> Int, n: Int) -> Int
+
+pub fn read_from(r: stream.Reader<fs.File>) -> Int
+  reaches fs.File, stream.Reader

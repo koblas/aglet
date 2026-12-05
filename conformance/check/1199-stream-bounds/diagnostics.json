@@ -1,0 +1,102 @@
+[
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Int` does not implement `stream.Source`, which the `impl` behind `stream.Reader.over` needs of its `S`: pass a type that implements `stream.Source`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `stream.Reader<_>`, found `Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `stream.Reader<_>`, found `Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`impl stream.Source for Empty` lacks `fill` that `stream.Source` declares",
+    "related": [],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "E0230",
+    "docs": "agl explain E0230",
+    "fixes": [],
+    "message": "`stream.Source` declares no function `other`; an `impl stream.Source for …` holds only those it declares: move `other` to an inherent `impl`",
+    "related": [],
+    "rule": "incomplete-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 24
+      }
+    }
+  }
+]

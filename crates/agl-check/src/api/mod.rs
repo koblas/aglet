@@ -60,6 +60,7 @@ pub(crate) fn render(
             canon.insert(&imp.path, &imp.name);
         }
     }
+    let resources = package_resources(pkg, units);
     let mut out = Vec::new();
     for module in &pkg.modules {
         let Some(dir) = module
@@ -97,6 +98,7 @@ pub(crate) fn render(
                 graph,
                 module: &module.path,
                 local_types: local_types(module.files.iter().filter_map(|&u| units.get(u))),
+                resources: &resources,
                 quals,
                 qual_tokens: qualifier_tokens(ast),
             };
@@ -133,6 +135,8 @@ struct Renderer<'a, 'g> {
     /// The types and interfaces the module declares.
     /// The module's types and interfaces, each with whether it is `pub`.
     local_types: HashMap<String, bool>,
+    /// Every resource type the package declares, by module path and name.
+    resources: &'g HashSet<(String, String)>,
     /// Each qualifier the file binds: the module path and the canonical
     /// qualifier for it.
     quals: HashMap<String, (String, String)>,
@@ -156,6 +160,30 @@ fn local_types<'u>(units: impl Iterator<Item = &'u Unit>) -> HashMap<String, boo
             ) && let Some(u) = ast.upper(d)
             {
                 out.insert(ast.text(u).to_string(), ast.has_keyword(d, Keyword::Pub));
+            }
+        }
+    }
+    out
+}
+
+/// Every resource type the package declares, `foreign` ones included, by
+/// module path and name.
+fn package_resources(pkg: &Package, units: &[Unit]) -> HashSet<(String, String)> {
+    let mut out = HashSet::new();
+    for module in &pkg.modules {
+        for ast in module.files.iter().filter_map(|&f| units.get(f)?.ast()) {
+            let Some(root) = ast.tree().root() else {
+                continue;
+            };
+            for d in ast.nodes(root) {
+                if matches!(
+                    ast.kind(d),
+                    Some(SyntaxKind::TypeDecl | SyntaxKind::ForeignDecl)
+                ) && ast.has_keyword(d, Keyword::Resource)
+                    && let Some(u) = ast.upper(d)
+                {
+                    out.insert((module.path.clone(), ast.text(u).to_string()));
+                }
             }
         }
     }
@@ -267,7 +295,7 @@ impl Renderer<'_, '_> {
         {
             text = format!("{to}{rest}");
         }
-        text.push_str(&self.derived(n, "  ", None));
+        text.push_str(&self.derived(n, "  ", owner));
         text
     }
 
@@ -282,25 +310,70 @@ impl Renderer<'_, '_> {
         crate::std_lib::holds_capability(path.strip_prefix("std.")?, name)
     }
 
+    /// The interface-file name of type `name`, qualified by `qual` as the
+    /// file writes it, when it is a resource type.
+    fn resource(&self, qual: Option<&str>, name: &str) -> Option<String> {
+        let Some(q) = qual else {
+            let local = (self.module.to_string(), name.to_string());
+            return self.resources.contains(&local).then(|| name.to_string());
+        };
+        let (path, canon) = self
+            .quals
+            .get(q)
+            .or_else(|| self.quals.values().find(|(_, c)| c == q))?;
+        let found = match path.strip_prefix("std.") {
+            Some(m) => crate::types::STD_RESOURCES.contains(&(m, name)),
+            None => self.resources.contains(&(path.clone(), name.to_string())),
+        };
+        found.then(|| format!("{canon}.{name}"))
+    }
+
+    /// Pushes the head of every resource type written in type `t`: through
+    /// type arguments and tuples, not into function types (decision SL-30).
+    fn resources_in(&self, t: u32, out: &mut Vec<String>) {
+        let ast = self.ast;
+        match ast.kind(t) {
+            Some(SyntaxKind::FnType) => return,
+            Some(SyntaxKind::PathType) => {
+                if let Some(u) = ast.upper(t)
+                    && let Some(r) =
+                        self.resource(ast.qualifier(t).map(|q| ast.text(q)), ast.text(u))
+                {
+                    out.push(r);
+                }
+            }
+            _ => {}
+        }
+        for c in ast.nodes(t) {
+            self.resources_in(c, out);
+        }
+    }
+
     /// The `reaches`, `traps` and `foreign` lines of function `n`, each
     /// on its own line after a newline.
     /// `receiver` is the type `self` has, when the function is in an impl.
     fn derived(&self, n: u32, indent: &str, receiver: Option<&str>) -> String {
         let ast = self.ast;
-        let mut caps: Vec<&str> = Vec::new();
+        let mut caps: Vec<String> = Vec::new();
         if let Some(list) = ast.node_of(n, SyntaxKind::ParamList) {
             for p in ast.nodes(list) {
                 if ast.has_keyword(p, Keyword::SelfValue)
                     && let Some(r) = receiver
                 {
                     if let Some(c) = CAPABILITIES.iter().find(|c| **c == r) {
-                        caps.push(c);
+                        caps.push(c.to_string());
+                    }
+                    // A method of a resource type reaches it (decision
+                    // SL-30). `r` is the impl's type with no arguments.
+                    let (q, name) = r.split_once('.').map_or((None, r), |(q, x)| (Some(q), x));
+                    if let Some(res) = self.resource(q, name) {
+                        caps.push(res);
                     }
                     // `impl I for rand.Secure`: the receiver holds `Rand`.
                     if let Some((q, name)) = r.split_once('.')
                         && let Some(c) = self.held(q, name)
                     {
-                        caps.push(c);
+                        caps.push(c.to_string());
                     }
                 }
                 let ty = ast
@@ -311,7 +384,7 @@ impl Renderer<'_, '_> {
                     .and_then(|t| ast.upper(t))
                     .map(|t| ast.text(t));
                 if let Some(c) = name.and_then(|x| CAPABILITIES.iter().find(|c| **c == x)) {
-                    caps.push(c);
+                    caps.push(c.to_string());
                 }
                 // A std type that holds a capability reaches it: a
                 // `rand.Secure` parameter reaches `Rand` (decision RN-9).
@@ -320,7 +393,13 @@ impl Renderer<'_, '_> {
                     && let Some(u) = ast.upper(t)
                     && let Some(c) = self.held(ast.text(q), ast.text(u))
                 {
-                    caps.push(c);
+                    caps.push(c.to_string());
+                }
+                if let Some(t) = ast
+                    .nodes(p)
+                    .find(|&t| ast.kind(t).is_some_and(SyntaxKind::is_type))
+                {
+                    self.resources_in(t, &mut caps);
                 }
             }
         }
