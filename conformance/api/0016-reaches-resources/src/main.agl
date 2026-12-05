@@ -7,7 +7,7 @@ import std.stream
 // DOC-SPEC 14: `reaches` lists the capability and resource types among a
 // function's parameters, each resource by its head and with the walk going
 // through type arguments (decision SL-30).
-pub resource type Upload = { out: stream.Writer<fs.File>, name: String }
+pub resource type Upload requires done = { out: stream.Writer<fs.File>, name: String }
 
 impl Upload {
   pub fn done(take self) -> Result<(), stream.Error | Cancelled> {

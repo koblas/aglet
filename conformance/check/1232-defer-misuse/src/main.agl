@@ -1,0 +1,99 @@
+module app
+
+import std.fs
+import std.stream
+
+fn consume(w: take stream.Writer<fs.File>) -> Result<(), stream.Error | Cancelled> {
+  w.finish()
+}
+
+// Given away after its finish is deferred: the deferred call runs at the
+// block's exit, after the give-away (decision RS-13).
+fn given(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let w = files.create("x")?
+  defer w.finish()?
+  consume(take w)?
+  return Ok(())
+}
+
+fn returned(files: Fs) -> Result<stream.Writer<fs.File>, fs.Error | stream.Error | Cancelled> {
+  let w = files.create("x")?
+  defer w.finish()?
+  return Ok(w)
+}
+
+// The later `defer` runs first, so `flush` uses a finished writer.
+fn reversed(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let w = files.create("b")?
+  defer w.flush()?
+  defer w.finish()?
+  return Ok(())
+}
+
+// A lent writer's finish deferred.
+fn lent(w: stream.Writer<fs.File>) -> Result<(), stream.Error | Cancelled> {
+  defer w.finish()?
+  return Ok(())
+}
+
+// Deferred in one branch only: it runs when that branch's block ends.
+fn branch(files: Fs; c: Bool) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let w = files.create("x")?
+  if c {
+    defer w.finish()?
+  }
+  return Ok(())
+}
+
+// Without `?`, the deferred call's `Result` is unused (E0330, decision
+// RS-18).
+fn unused(files: Fs) -> Result<(), fs.Error | Cancelled> {
+  let w = files.create("x")?
+  defer w.finish()
+  return Ok(())
+}
+
+// A deferred outer finish inside a loop body runs every iteration.
+fn looped(files: Fs, names: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let w = files.create("x")?
+  for name in names {
+    w.write_string(name)?
+    defer w.finish()?
+  }
+  return Ok(())
+}
+
+// The deferred call's error does not fit the function's result.
+fn mismatch(files: Fs) -> Result<(), fs.Error | Cancelled> {
+  let w = files.create("x")?
+  defer w.finish()?
+  return Ok(())
+}
+
+// A `break` before the `defer` leaves the writer unfinished.
+fn early(files: Fs, names: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  for name in names {
+    let w = files.create(name)?
+    if name.len() > 3 {
+      break
+    }
+    defer w.finish()?
+  }
+  return Ok(())
+}
+
+fn id(n: Int) -> Int { n }
+
+// A deferred call that leaves skips the calls deferred before it, so the
+// writer is not finished on that path (decision RS-17).
+fn leaves(files: Fs; c: Bool) -> Result<Int, fs.Error | stream.Error | Cancelled> {
+  let w = files.create("x")?
+  defer w.finish()?
+  defer id(if c { return Ok(1) } else { 2 })
+  return Ok(0)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert args.len() >= 0, "used"
+  return Ok(())
+}

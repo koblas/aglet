@@ -336,6 +336,17 @@ impl Walk<'_, '_> {
             self.mut_receiver(n, member);
         }
         if let Some(owner) = Owner::of(&self.env.root(&self.tab.resolve(bt))) {
+            // A literal written as the argument of these may use a
+            // surrounding resource (spec section 10, rule 7).
+            match (owner, member) {
+                (Owner::Prelude("Io"), "group" | "within" | "shielded") => {
+                    self.lin.scoped_callees.insert(n, false);
+                }
+                (Owner::Prelude("Group"), "spawn") => {
+                    self.lin.scoped_callees.insert(n, true);
+                }
+                _ => {}
+            }
             self.std_fact(n, owner.name(), member);
             if let Some(f) = self.facts.std.get_mut(&n) {
                 f.method = true;
@@ -885,6 +896,13 @@ impl Walk<'_, '_> {
             let Some(f) = self.res.frozen.get(&root) else {
                 return;
             };
+            // A resource has one owner, so its owner may change it (spec
+            // section 10, rule 8): the linearity pass, which knows who owns
+            // what, drops this E0400 when the root is owned there.
+            let held = self.lin.place_tys.get(&receiver).is_some_and(|t| {
+                let t = self.tab.resolve(t);
+                self.env.holds_linear(&t) == Tri::Yes
+            });
             let mut d = Diagnostic::error(
                 "E0400",
                 self.ast.span(root),
@@ -899,7 +917,11 @@ impl Walk<'_, '_> {
                     message: format!("`{}` is bound here", f.name),
                 });
             }
-            self.out.push(d);
+            if held {
+                self.lin.held_mut.insert(receiver, d);
+            } else {
+                self.out.push(d);
+            }
             return;
         }
         self.error(

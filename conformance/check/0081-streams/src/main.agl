@@ -4,8 +4,8 @@ import std.bytes
 import std.fs
 import std.stream
 
-// DOC-SPEC 10's `copy_file`, with the reader closed by hand until a
-// resource releases itself (#173, decision SL-35).
+// DOC-SPEC 10's `copy_file`, with the reader closed by hand, which rule 3
+// allows but does not need (`check/0097-defer-finishes`).
 fn copy_file(files: Fs; from: String, to: String)
   -> Result<(), fs.Error | stream.Error | Cancelled>
 {

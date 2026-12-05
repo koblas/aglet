@@ -1,0 +1,123 @@
+module app
+
+import std.fs
+import std.stream
+import std.time
+
+// DOC-SPEC 10, "Defer": a deferred finishing call counts for E0500, and
+// the resource may still be used after the `defer`.
+fn save(files: Fs, path: String; content: String)
+  -> Result<(), fs.Error | stream.Error | Cancelled>
+{
+  let out = files.create(path)?
+  defer out.finish()?
+  out.write_string(content)?
+  return Ok(())
+}
+
+fn copy_file(files: Fs; from: String, to: String)
+  -> Result<(), fs.Error | stream.Error | Cancelled>
+{
+  let source = files.open(from)?
+  let target = files.create(to)?
+  defer target.finish()?
+  var chunk = Bytes.empty()
+  while let Some(_) = source.read_into(mut chunk, max: 65536)? {
+    target.write(chunk)?
+  }
+  return Ok(())
+}
+
+// Deferred calls run last first: `flush` runs before `finish`.
+fn piped(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let w = files.create("b")?
+  defer w.finish()?
+  defer w.flush()?
+  return Ok(())
+}
+
+// One per iteration of a loop body.
+fn each(files: Fs, names: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  for name in names {
+    let w = files.create(name)?
+    defer w.finish()?
+    if name.len() == 0 {
+      continue
+    }
+    w.write_string(name)?
+  }
+  return Ok(())
+}
+
+// A `defer` in a block that ends before the function does.
+fn inner(files: Fs; c: Bool) -> Result<Int, fs.Error | stream.Error | Cancelled> {
+  if c {
+    let w = files.create("x")?
+    defer w.finish()?
+    w.write_string("y")?
+  }
+  return Ok(1)
+}
+
+// A deferred call's plain value is dropped (decision RS-18).
+fn copied(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let r = files.open("a")?
+  let w = files.create("b")?
+  defer w.finish()?
+  defer r.copy_to(w)?
+  return Ok(())
+}
+
+// A deferred call may carry a scoped literal.
+fn shielded(io: Io, files: Fs) -> Result<(), fs.Error | Cancelled> {
+  let w = files.create("x")?
+  defer io.shielded(time.seconds(1), fn(i) { w.finish().ok() })
+  return Ok(())
+}
+
+// A path that leaves through `?` or `todo` abandons it (rule 5).
+fn failed(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let w = files.create("x")?
+  w.write_string("x")?
+  todo
+}
+
+// `break` leaves the body's block, so its deferred call runs.
+fn first(files: Fs, names: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  for name in names {
+    let w = files.create(name)?
+    defer w.finish()?
+    if name.len() > 3 {
+      break
+    }
+    w.write_string(name)?
+  }
+  return Ok(())
+}
+
+fn id(n: Int) -> Int { n }
+
+// A deferred call that itself leaves ends the walk: checking it does not
+// loop.
+fn leaves(; c: Bool) -> Int {
+  defer id(if c { return 1 } else { 2 })
+  return 0
+}
+
+fn consume(w: take stream.Writer<fs.File>) -> Result<(), stream.Error | Cancelled> {
+  w.finish()
+}
+
+// The deferred call's arguments are evaluated when it runs, at the
+// block's exit, so `w` is still held before then (decision RS-17).
+fn later(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let w = files.create("x")?
+  defer consume(take w)?
+  w.write_string("y")?
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert args.len() >= 0, "used"
+  return Ok(())
+}

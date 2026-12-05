@@ -1,0 +1,209 @@
+[
+  {
+    "code": "E0504",
+    "docs": "agl explain E0504",
+    "fixes": [],
+    "message": "`Tx` has no method `nope`: each name after `requires` is a method of `Tx` that takes `take self`",
+    "related": [],
+    "rule": "requires-not-finishing",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 36,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0504",
+    "docs": "agl explain E0504",
+    "fixes": [],
+    "message": "`Tx.peek` takes `self` without `take`, so it does not finish `Tx`: a method that `requires` names takes `take self`",
+    "related": [
+      {
+        "message": "`peek` is declared here",
+        "span": {
+          "end": {
+            "col": 15,
+            "line": 12
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 12
+          }
+        }
+      }
+    ],
+    "rule": "requires-not-finishing",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 47,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 43,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0504",
+    "docs": "agl explain E0504",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 56,
+                "line": 5
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 47,
+                "line": 5
+              }
+            }
+          }
+        ],
+        "title": "remove the second `commit`"
+      }
+    ],
+    "message": "`requires` names `commit` twice: list each finishing method once",
+    "related": [],
+    "rule": "requires-not-finishing",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 56,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 50,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0504",
+    "docs": "agl explain E0504",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "resource ",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 19
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 19
+              }
+            }
+          }
+        ],
+        "title": "declare `Plain` a resource type"
+      }
+    ],
+    "message": "`Plain` is not a resource type, so nothing can finish it: only a resource type has `take self` methods, which `requires` names",
+    "related": [],
+    "rule": "requires-not-finishing",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0504",
+    "docs": "agl explain E0504",
+    "fixes": [],
+    "message": "`Job.start` is an associated function, with no `self`, so it does not finish `Job`: a method that `requires` names takes `take self`",
+    "related": [
+      {
+        "message": "`start` is declared here",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 32
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 32
+          }
+        }
+      }
+    ],
+    "rule": "requires-not-finishing",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "E0504",
+    "docs": "agl explain E0504",
+    "fixes": [],
+    "message": "`Buf.flush` takes `self` without `take`, so it does not finish `Buf`: a method that `requires` names takes `take self`",
+    "related": [
+      {
+        "message": "`flush` is declared here",
+        "span": {
+          "end": {
+            "col": 20,
+            "line": 39
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 39
+          }
+        }
+      }
+    ],
+    "rule": "requires-not-finishing",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 36
+      }
+    }
+  }
+]

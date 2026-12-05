@@ -1,0 +1,77 @@
+module app
+
+import std.fs
+import std.stream
+import std.time
+
+// DOC-SPEC 10 rule 7: a literal written directly as the argument of
+// `group`, `within`, `shielded` or `spawn` may use a surrounding resource.
+resource type Tx requires commit | rollback = { id: Int }
+
+impl Tx {
+  fn commit(take self) -> Result<(), stream.Error | Cancelled> {
+    Ok(())
+  }
+
+  fn rollback(take self) -> Result<(), stream.Error | Cancelled> {
+    Ok(())
+  }
+}
+
+fn apply_changes(tx: Tx) -> Result<Int, stream.Error | Cancelled> {
+  Ok(0)
+}
+
+// DOC-SPEC 10, "Cleanup after a failure": the literal finishes `tx`, so
+// it takes it.
+fn cleanup(io: Io, tx: take Tx) -> Result<(), stream.Error | Cancelled> {
+  let outcome = apply_changes(tx)
+  match outcome {
+    Ok(_) => {
+      tx.commit()?
+    },
+    Err(e) => {
+      let _ = io.shielded(time.seconds(2), fn(inner) { tx.rollback().ok() })
+      return Err(e)
+    },
+  }
+  return Ok(())
+}
+
+// Only used inside: lent for the call, and finished after it.
+fn lent(io: Io, files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let w = files.create("x")?
+  let timed = io.within(time.seconds(1), fn(inner) { w.write_string("y") })
+  match timed {
+    Finished(r) => r?,
+    TimedOut => {},
+  }
+  return w.finish()
+}
+
+// `spawn` takes it: the task finishes it.
+fn spawned(io: Io, files: Fs) -> Result<(), fs.Error | Cancelled> {
+  let w = files.create("x")?
+  io.group(fn(g) {
+    let job = g.spawn(fn(t) { w.finish().ok() })
+    let _ = job.join()
+  })
+  return Ok(())
+}
+
+// A reader lent to a group body, and released at scope end.
+fn grouped(io: Io, files: Fs) -> Result<Int, fs.Error | stream.Error | Cancelled> {
+  let r = files.open("x")?
+  return io.group(fn(g) -> Result<Int, fs.Error | stream.Error | Cancelled> {
+    let line = r.read_line()?
+    return Ok(
+      line.map(fn(s) { s.len() })
+        .or(0),
+    )
+  })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert args.len() >= 0, "used"
+  return Ok(())
+}

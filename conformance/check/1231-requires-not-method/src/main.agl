@@ -1,0 +1,47 @@
+module app
+
+// DOC-SPEC 10 rule 4: a name after `requires` that is not a `take self`
+// method of the type is E0504.
+resource type Tx requires commit | nope | peek | commit = { id: Int }
+
+impl Tx {
+  fn commit(take self) -> Int {
+    self.id
+  }
+
+  fn peek(self) -> Int {
+    self.id
+  }
+}
+
+// A plain type has no `take self` method (E0502), so nothing can finish
+// it.
+type Plain requires close = { id: Int }
+
+impl Plain {
+  // No E0502 beside the E0504: declaring `Plain` a resource fixes both.
+  fn close(take self) -> Int {
+    self.id
+  }
+}
+
+// An associated function is not a method.
+resource type Job requires start = { id: Int }
+
+impl Job {
+  fn start() -> Int { 0 }
+}
+
+// A `mut self` method changes the value and does not finish it.
+resource type Buf requires flush = { n: Int }
+
+impl Buf {
+  fn flush(mut self) {
+    self.n = 0
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert args.len() >= 0, "used"
+  return Ok(())
+}

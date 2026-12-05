@@ -1,0 +1,328 @@
+[
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`w` was given away before this deferred call runs, when the block exits: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`w` is given away here",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 15
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 15
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`w` was given away before this deferred call runs, when the block exits: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`w` is given away here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 22
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 22
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`w` was given away before this deferred call runs, when the block exits: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`w` is given away here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 29
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 29
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0503",
+    "docs": "agl explain E0503",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "take ",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 34
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 34
+              }
+            }
+          }
+        ],
+        "title": "take `w` with `take`"
+      }
+    ],
+    "message": "`w` (`stream.Writer<fs.File>`) is lent to this function, so it may be used but not finished or given away: take `w` with `take` to own it",
+    "related": [],
+    "rule": "lent-resource-given-away",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`w` (`stream.Writer<fs.File>`) must be finished on every path that leaves normally, and is not: finish it with `finish` or `defer` that call, return it, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`w` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 45
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 45
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [],
+    "message": "this `Result<(), Cancelled | stream.Error>` is never used; handle it with `?` or `match`, or return it",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 52
+      }
+    }
+  },
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`w` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`w` is given away here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 61
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 61
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 60
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 60
+      }
+    }
+  },
+  {
+    "code": "E0320",
+    "docs": "agl explain E0320",
+    "fixes": [],
+    "message": "`?` can return `stream.Error`, which this function's error set `Cancelled | fs.Error` does not include",
+    "related": [],
+    "rule": "try-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 69
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 69
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`w` (`stream.Writer<fs.File>`) must be finished on every path that leaves normally, and is not: finish it with `finish` or `defer` that call, return it, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`w` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 78
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 78
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 76
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 76
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`w` (`stream.Writer<fs.File>`) must be finished on every path that leaves normally, and is not: finish it with `finish` or `defer` that call, return it, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`w` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 92
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 19,
+            "line": 92
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 90
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 90
+      }
+    }
+  }
+]

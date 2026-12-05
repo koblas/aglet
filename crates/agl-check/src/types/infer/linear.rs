@@ -1,7 +1,10 @@
-//! Linearity (spec section 10): E0500, a resource still held on a path
-//! that leaves its scope, and E0501, a binding used after it was given
-//! away. Runs over each function and closure body once the file is typed,
-//! from facts the type pass records. Design note 025, part C.
+//! Linearity (spec section 10): E0500, a resource whose type requires
+//! finishing still held on a path that leaves its scope normally; E0501, a
+//! binding used after it was given away; E0503, a lent resource finished or
+//! given away. Every other resource releases itself. Deferred calls run at
+//! each normal exit of their block, last first. Runs over each function and
+//! closure body once the file is typed, from facts the type pass records.
+//! Design notes 025 (part C) and 043.
 //!
 //! Each owned binding has a state per path: whether it may still be held
 //! (*live*), whether it may have been given away (*gone*, with where), and
@@ -56,6 +59,22 @@ pub(super) struct Facts {
     /// Positions beside a change an E0410 reports, by root (design 030):
     /// no E0501 at a use of that root there.
     pub(super) overlap_quiet: super::capture::QuietSpans,
+    /// E0400s at a `mut self` call on a resource held in a frozen binding,
+    /// by receiver: emitted unless the binding owns it (spec section 10,
+    /// rule 8; decision RS-14).
+    pub(super) held_mut: HashMap<u32, Diagnostic>,
+    /// Receivers of those calls whose root is owned.
+    owned_mut: HashSet<u32>,
+    /// Callees (`io.group`, `g.spawn`, …) whose literal argument may use a
+    /// surrounding resource, and whether the callee is `spawn`.
+    pub(super) scoped_callees: HashMap<u32, bool>,
+    /// The literals written as their argument that use one, likewise.
+    pub(super) scoped: HashMap<u32, bool>,
+    /// The bindings each scoped literal gives away on some path.
+    takes: HashMap<u32, HashSet<usize>>,
+    /// Bindings a closure captures with E0421 (or beside a callee that did
+    /// not resolve): that is their error, so no E0500 or E0501 as well.
+    pub(super) capture_errs: HashSet<usize>,
 }
 
 /// One path's knowledge of one owned binding.
@@ -118,12 +137,16 @@ fn join(a: &mut State, b: &State) {
 /// whose type holds a resource or a task; or a resource field of `self`
 /// in a `take self` method.
 struct Owned {
+    /// The binding it belongs to.
+    key: usize,
     name: String,
     span: Span,
     /// Its type, for messages.
     ty: Ty,
-    /// It must be finished (E0500); a task need not be.
-    linear: bool,
+    /// It must be finished on every normal exit (E0500): its type holds
+    /// one that declares `requires`. Any other resource releases itself,
+    /// and a task is its group's.
+    must: bool,
     /// Its binding already has E0161: no E0500.
     quiet: bool,
     /// The binding it belongs to (its first slot), and that binding's
@@ -153,6 +176,13 @@ struct Lent {
     fix: Option<(String, Edit)>,
 }
 
+/// One block's bindings (slot indices) and its `defer`red calls, in order.
+#[derive(Default)]
+struct Scope {
+    slots: Vec<usize>,
+    defers: Vec<u32>,
+}
+
 /// A loop being walked: the scope depth of its body and the paths that
 /// leave it.
 struct Loop {
@@ -180,7 +210,15 @@ struct Flow<'r, 'e, 'a> {
     parts: HashMap<(usize, String), usize>,
     /// The bindings owned by their fields.
     split: HashSet<usize>,
-    scopes: Vec<Vec<usize>>,
+    scopes: Vec<Scope>,
+    /// Set while deferred calls run at an exit: a use of a given-away
+    /// binding there is reported as the deferred call's.
+    exiting: bool,
+    /// The surrounding bindings this scoped literal's walk owns.
+    captured: HashSet<usize>,
+    /// In the silent walk that finds what a scoped literal takes: every
+    /// capture is owned, and the bindings given away on some path.
+    moved: Option<HashSet<usize>>,
     loops: Vec<Loop>,
     report: bool,
     reported: HashSet<usize>,
@@ -210,20 +248,15 @@ impl Walk<'_, '_> {
             }
         }
         for f in bodies {
-            let mut flow = Flow {
-                w: self,
-                slots: Vec::new(),
-                by_bind: HashMap::new(),
-                parts: HashMap::new(),
-                split: HashSet::new(),
-                scopes: Vec::new(),
-                loops: Vec::new(),
-                report: true,
-                reported: HashSet::new(),
-                lent: HashMap::new(),
-                lent_seen: HashSet::new(),
-            };
-            flow.function(f);
+            Flow::new(self, None).function(f);
+        }
+        let mut held: Vec<(u32, Diagnostic)> =
+            std::mem::take(&mut self.lin.held_mut).into_iter().collect();
+        held.sort_unstable_by_key(|(r, _)| *r);
+        for (r, d) in held {
+            if !self.lin.owned_mut.contains(&r) {
+                self.out.push(d);
+            }
         }
         // An unused resource binding keeps E0161 alone (FL-6), but its fix
         // to `_` would drop the resource: the writer reviews it.
@@ -237,7 +270,106 @@ impl Walk<'_, '_> {
     }
 }
 
+impl<'r, 'e, 'a> Flow<'r, 'e, 'a> {
+    /// A walk that reports, or with `moved` a silent one that collects what
+    /// is given away.
+    fn new(w: &'r mut Walk<'e, 'a>, moved: Option<HashSet<usize>>) -> Self {
+        Flow {
+            w,
+            slots: Vec::new(),
+            by_bind: HashMap::new(),
+            parts: HashMap::new(),
+            split: HashSet::new(),
+            scopes: Vec::new(),
+            exiting: false,
+            captured: HashSet::new(),
+            report: moved.is_none(),
+            moved,
+            loops: Vec::new(),
+            reported: HashSet::new(),
+            lent: HashMap::new(),
+            lent_seen: HashSet::new(),
+        }
+    }
+}
+
 impl Flow<'_, '_, '_> {
+    /// The surrounding resources scoped literal `l` uses (spec section 10,
+    /// rule 7): each binding's key, its first use in `l`, and its type.
+    fn captures_of(&self, l: u32) -> Vec<(usize, u32, Ty)> {
+        let ast = self.w.ast;
+        let within = ast.span(l);
+        let mut out: Vec<(usize, u32, Ty)> = Vec::new();
+        for ev in ast.tree().preorder_from(l) {
+            let WalkEvent::Enter(n) = ev else { continue };
+            if ast.kind(n) != Some(SyntaxKind::NameExpr) {
+                continue;
+            }
+            let found = if ast.has_keyword(n, Keyword::SelfValue) {
+                self.w.lin.place_tys.get(&n).map(|t| (SELF, t.clone()))
+            } else {
+                self.w.res.captures.get(&n).and_then(|&(id, outer)| {
+                    let o = ast.span(outer);
+                    // Bound outside `l`: its capturing closure holds `l`.
+                    (o.start <= within.start && within.end <= o.end)
+                        .then(|| (id, self.w.bindings.get(&id).cloned().unwrap_or(Ty::Unknown)))
+                })
+            };
+            let Some((id, t)) = found else { continue };
+            if out.iter().any(|(k, _, _)| *k == id) {
+                continue;
+            }
+            let t = self.w.tab.resolve(&t);
+            if self.w.env.holds_linear(&t) == Tri::Yes {
+                out.push((id, n, t));
+            }
+        }
+        out
+    }
+
+    /// The surrounding bindings scoped literal `l` gives away on some
+    /// path: all it uses for `spawn`, whose task takes them; for the others,
+    /// what a silent walk of it, owning every capture, sees given away.
+    fn takes(&mut self, l: u32) -> HashSet<usize> {
+        if self.w.lin.scoped.get(&l) == Some(&true) {
+            return self.captures_of(l).into_iter().map(|(k, _, _)| k).collect();
+        }
+        if let Some(t) = self.w.lin.takes.get(&l) {
+            return t.clone();
+        }
+        let mut flow = Flow::new(&mut *self.w, Some(HashSet::new()));
+        flow.function(l);
+        let t = flow.moved.take().unwrap_or_default();
+        self.w.lin.takes.insert(l, t.clone());
+        t
+    }
+
+    /// A scoped literal `l` met where it runs: each surrounding resource it
+    /// takes is given away there, and one it only uses is lent for the call
+    /// (spec section 10, rule 7). A lent one it takes is E0503.
+    fn scoped_literal(&mut self, l: u32, st: &mut State) {
+        let caps = self.captures_of(l);
+        if caps.is_empty() {
+            return;
+        }
+        let takes = self.takes(l);
+        for (id, u, _) in caps {
+            let how = if takes.contains(&id) {
+                Use::Move
+            } else {
+                Use::Read
+            };
+            if let Some(ids) = self.by_bind.get(&id).cloned() {
+                self.touch(&ids, how, self.w.ast.span(u), st);
+                if how != Use::Read {
+                    mark_whole(&ids, st);
+                }
+            } else if how == Use::Move && self.lent.contains_key(&id) {
+                self.give_lent_at(id, u);
+            }
+        }
+    }
+
     fn function(&mut self, f: u32) {
         let ast = self.w.ast;
         let Some(body) = ast.node_of(f, SyntaxKind::Block) else {
@@ -248,7 +380,7 @@ impl Flow<'_, '_, '_> {
             _ => (None, true),
         };
         let mut st: State = Some(Vec::new());
-        self.scopes.push(Vec::new());
+        self.scopes.push(Scope::default());
         // Parameters given with `take`, and `self`'s resource fields in a
         // `take self` method.
         let list = ast
@@ -257,7 +389,10 @@ impl Flow<'_, '_, '_> {
         for p in list.into_iter().flat_map(|l| ast.nodes(l)) {
             if ast.has_keyword(p, Keyword::SelfValue) {
                 match &receiver {
-                    Some((Mode::Take, t)) => self.self_fields(p, t, &mut st),
+                    Some((Mode::Take, t)) => {
+                        let name = ast.lower(f).map(|k| ast.text(k)).unwrap_or_default();
+                        self.self_fields(p, t, name, &mut st);
+                    }
                     Some((_, t)) if self.w.env.holds_linear(t) == Tri::Yes => {
                         let fix = Edit {
                             span: ast.span(p),
@@ -284,6 +419,28 @@ impl Flow<'_, '_, '_> {
                 self.lend_param(p);
             }
         }
+        // A scoped literal owns the surrounding resources it takes.
+        if self.w.lin.scoped.contains_key(&f) {
+            let takes = if self.moved.is_some() {
+                None
+            } else {
+                Some(self.takes(f))
+            };
+            for (id, u, t) in self.captures_of(f) {
+                if takes.as_ref().is_some_and(|k| !k.contains(&id)) {
+                    continue;
+                }
+                let name = if id == SELF {
+                    "self".to_string()
+                } else {
+                    ast.lower(u)
+                        .map(|k| ast.text(k).to_string())
+                        .unwrap_or_default()
+                };
+                self.captured.insert(id);
+                self.own(id, name, ast.span(u), t, &mut st);
+            }
+        }
         self.block(body, &mut st, if valued { Use::Move } else { Use::Read });
         let end = ast.span(body);
         self.leave(&st, 0, close_brace(end));
@@ -294,9 +451,20 @@ impl Flow<'_, '_, '_> {
     /// resource fields, which finishing finishes `self` (spec section 10);
     /// a sum as a whole, finished by matching it. A foreign resource's own
     /// method finishes it.
-    fn self_fields(&mut self, p: u32, t: &Ty, st: &mut State) {
+    ///
+    /// A `take self` method of a type that declares `requires`, other than
+    /// one it names, holds `self` whole: it must call a named method,
+    /// return `self` or give it away (decision RS-12).
+    fn self_fields(&mut self, p: u32, t: &Ty, method: &str, st: &mut State) {
         let t = self.w.tab.resolve(t);
         if self.w.env.holds_resource(&t) != Tri::Yes || self.w.env.foreign(&t) {
+            return;
+        }
+        if let Some(names) = self.w.env.requires_names(&t)
+            && !names.iter().any(|n| n == method)
+        {
+            let span = self.w.ast.span(p);
+            self.own(SELF, "self".to_string(), span, t, st);
             return;
         }
         // A record with no resource field is finished on entry: there is
@@ -308,7 +476,7 @@ impl Flow<'_, '_, '_> {
             return;
         }
         let span = self.w.ast.span(p);
-        self.own(SELF, "self".to_string(), span, t, st);
+        self.own_as(SELF, "self".to_string(), span, t, true, st);
     }
 
     /// Owns binding node `b` (a `BindPat`, `IsPat`, `Param` or `LamParam`)
@@ -359,7 +527,9 @@ impl Flow<'_, '_, '_> {
             .get(&id)
             .map(|t| self.w.tab.resolve(t))
             .unwrap_or(Ty::Unknown);
-        if self.w.env.holds_linear(&t) != Tri::Yes {
+        // A task is lent too: only its owner joins or cancels it (decision
+        // RS-19).
+        if self.w.env.holds_resource(&t) != Tri::Yes {
             return;
         }
         let Some(tok) = ast.lower(p) else { return };
@@ -443,10 +613,15 @@ impl Flow<'_, '_, '_> {
         let Some(k) = self.lent_root(e) else {
             return false;
         };
+        self.give_lent_at(k, e)
+    }
+
+    /// [`Self::give_lent`] for place `e` rooted at lent binding `k`.
+    fn give_lent_at(&mut self, k: usize, e: u32) -> bool {
         let Some(t) = self.w.lin.place_tys.get(&e).map(|t| self.w.tab.resolve(t)) else {
             return false;
         };
-        if self.w.env.holds_linear(&t) != Tri::Yes {
+        if self.w.env.holds_resource(&t) != Tri::Yes {
             return false;
         }
         if !self.report || !self.lent_seen.insert(k) {
@@ -503,9 +678,28 @@ impl Flow<'_, '_, '_> {
     /// New slots for binding `key` of type `t`, held from here: one per
     /// resource field of a record, else one for the whole value.
     fn own(&mut self, key: usize, name: String, span: Span, t: Ty, st: &mut State) {
+        self.own_as(key, name, span, t, false, st);
+    }
+
+    /// [`Self::own`]; `inside` is `self` in a `take self` method, which
+    /// finishes its type by finishing each resource field, whether or not
+    /// the type declares `requires` (spec section 10).
+    fn own_as(
+        &mut self,
+        key: usize,
+        name: String,
+        span: Span,
+        t: Ty,
+        inside: bool,
+        st: &mut State,
+    ) {
         let quiet = self.w.lin.unused.contains(&span);
         let linear = self.w.env.holds_linear(&t) == Tri::Yes;
-        let fields: Vec<(String, Ty)> = if linear && !self.w.env.foreign(&t) {
+        let must = self.w.env.holds_required(&t) == Tri::Yes;
+        // A type that declares `requires` is finished whole: finishing its
+        // fields one by one is not finishing it.
+        let whole_only = !inside && self.w.env.requires_names(&t).is_some();
+        let fields: Vec<(String, Ty)> = if linear && !self.w.env.foreign(&t) && !whole_only {
             self.w
                 .env
                 .fields(&t)
@@ -516,7 +710,7 @@ impl Flow<'_, '_, '_> {
         } else {
             Vec::new()
         };
-        if linear {
+        if must {
             self.w.lin.owned.insert(span);
         }
         let mut ids = Vec::new();
@@ -524,10 +718,11 @@ impl Flow<'_, '_, '_> {
         if fields.is_empty() {
             ids.push(self.slots.len());
             self.slots.push(Owned {
+                key,
                 name: name.clone(),
                 span,
                 ty: t,
-                linear,
+                must,
                 quiet,
                 group,
                 whole: name,
@@ -538,11 +733,15 @@ impl Flow<'_, '_, '_> {
                 let i = self.slots.len();
                 self.parts.insert((key, f.clone()), i);
                 ids.push(i);
+                // A type that declares no `requires` has E0506 when a
+                // field must be finished: its fields are not reported again.
+                let must = must && self.w.env.holds_required(&ft) == Tri::Yes;
                 self.slots.push(Owned {
+                    key,
                     name: format!("{name}.{f}"),
                     span,
                     ty: ft,
-                    linear: true,
+                    must,
                     quiet,
                     group,
                     whole: name.clone(),
@@ -569,7 +768,7 @@ impl Flow<'_, '_, '_> {
             }
         }
         if let Some(sc) = self.scopes.last_mut() {
-            sc.push(i);
+            sc.slots.push(i);
         }
     }
 
@@ -600,16 +799,17 @@ impl Flow<'_, '_, '_> {
         let Some(t) = self.w.lin.wilds.get(&p).map(|t| self.w.tab.resolve(t)) else {
             return;
         };
-        if self.w.env.holds_linear(&t) != Tri::Yes {
+        // Any other resource releases itself where it is dropped.
+        if self.w.env.holds_required(&t) != Tri::Yes {
             return;
         }
         self.w.lin.wild_seen.insert(p);
         let message = if self.w.ast.kind(p) == Some(SyntaxKind::RestPat) {
-            "this `..` skips a field that holds a resource, dropping it without finishing it: name the field, then finish it with a `take self` method or give it away".to_string()
+            "this `..` skips a field that holds a resource that must be finished, dropping it unfinished: name the field, then finish it or give it away".to_string()
         } else {
             let tn = self.w.name_of(&t);
             format!(
-                "this `_` drops a resource (`{tn}`) without finishing it: bind it, then finish it with a `take self` method or give it away"
+                "this `_` drops a resource (`{tn}`) that must be finished: bind it, then finish it or give it away"
             )
         };
         self.w.error("E0500", self.w.ast.span(p), message);
@@ -668,12 +868,19 @@ impl Flow<'_, '_, '_> {
         }
         // The held slots, by binding, in declaration order.
         let mut groups: Vec<(usize, Vec<usize>)> = Vec::new();
-        for i in self.scopes.iter().skip(from).flatten().copied() {
+        for i in self
+            .scopes
+            .iter()
+            .skip(from)
+            .flat_map(|sc| &sc.slots)
+            .copied()
+        {
             let Some(o) = self.slots.get(i) else { continue };
             if !v.get(i).is_some_and(|s| s.live)
-                || !o.linear
+                || !o.must
                 || o.quiet
                 || self.reported.contains(&o.group)
+                || self.w.lin.capture_errs.contains(&o.key)
             {
                 continue;
             }
@@ -694,9 +901,20 @@ impl Flow<'_, '_, '_> {
             };
             let (message, still) = if let [one] = names.as_slice() {
                 let tn = self.w.name_of(&o.ty);
+                // A type that lists its finishing methods is told which.
+                let how = match self.w.env.requires_names(&o.ty) {
+                    Some(ms) if !ms.is_empty() => {
+                        let ms: Vec<String> = ms.iter().map(|m| format!("`{m}`")).collect();
+                        format!(
+                            "finish it with {} or `defer` that call, return it, or pass it on with `take`",
+                            ms.join(" or ")
+                        )
+                    }
+                    _ => "finish it with a `take self` method or `defer` one, return it, or pass it on with `take`".to_string(),
+                };
                 (
                     format!(
-                        "{one} holds a resource (`{tn}`) that is not finished, returned or given away on every path: finish it with a `take self` method, or pass it on with `take`"
+                        "{one} (`{tn}`) must be finished on every path that leaves normally, and is not: {how}"
                     ),
                     format!("{one} is still held when this path leaves"),
                 )
@@ -704,7 +922,7 @@ impl Flow<'_, '_, '_> {
                 let list = names.join(", ");
                 (
                     format!(
-                        "{list} hold resources that are not finished, returned or given away on every path: finish each with a `take self` method, or pass `{}` on with `take`",
+                        "{list} must be finished on every path that leaves normally, and are not: finish each, or pass `{}` on with `take`",
                         o.whole
                     ),
                     format!("{list} are still held when this path leaves"),
@@ -717,6 +935,33 @@ impl Flow<'_, '_, '_> {
             });
             self.w.out.push(d);
         }
+    }
+
+    /// Runs the deferred calls of scopes `from..` as a path leaves them
+    /// normally: innermost scope first, and in each the last `defer` first
+    /// (spec section 10, "Defer"). Each is walked as the call it is, with
+    /// its arguments read at the exit (decision RS-17).
+    fn run_defers(&mut self, st: &mut State, from: usize) {
+        // A deferred call that itself leaves (`defer f(if c { return 1 }
+        // else { 2 })`) runs no deferred call again.
+        if self.exiting {
+            return;
+        }
+        let calls: Vec<u32> = self
+            .scopes
+            .iter()
+            .skip(from)
+            .rev()
+            .flat_map(|sc| sc.defers.iter().rev().copied())
+            .collect();
+        if calls.is_empty() {
+            return;
+        }
+        let saved = std::mem::replace(&mut self.exiting, true);
+        for c in calls {
+            self.expr(c, st, Use::Read);
+        }
+        self.exiting = saved;
     }
 
     /// Slots `ids` (one binding's, or one field's) are used at `span` as
@@ -733,13 +978,16 @@ impl Flow<'_, '_, '_> {
         {
             self.reported.insert(o.group);
             let name = if ids.len() > 1 { &o.whole } else { &o.name };
-            let mut d = Diagnostic::error(
-                "E0501",
-                span,
+            let message = if self.exiting {
+                format!(
+                    "`{name}` was given away before this deferred call runs, when the block exits: a resource or task has one owner"
+                )
+            } else {
                 format!(
                     "`{name}` was given away, so it can no longer be used: a resource or task has one owner"
-                ),
-            );
+                )
+            };
+            let mut d = Diagnostic::error("E0501", span, message);
             let message = if at == span {
                 format!("`{name}` is given away here, on an earlier pass of the loop")
             } else {
@@ -756,6 +1004,14 @@ impl Flow<'_, '_, '_> {
                     s.whole = false;
                 }
             }
+            self.note_moved(ids);
+        }
+    }
+
+    /// In a silent walk, records that slots `ids` were given away.
+    fn note_moved(&mut self, ids: &[usize]) {
+        if let Some(m) = &mut self.moved {
+            m.extend(ids.iter().filter_map(|&i| self.slots.get(i)).map(|o| o.key));
         }
     }
 
@@ -768,6 +1024,24 @@ impl Flow<'_, '_, '_> {
                 s.lost = true;
             }
         }
+        self.note_moved(ids);
+    }
+
+    /// Whether place `e` (`c`, `t.a`) is rooted at a binding this walk
+    /// owns: a `mut self` call on it changes its one owner's value.
+    fn owned_root(&self, e: u32) -> bool {
+        let ast = self.w.ast;
+        let mut r = e;
+        while matches!(
+            ast.kind(r),
+            Some(SyntaxKind::FieldExpr | SyntaxKind::ParenExpr)
+        ) {
+            match ast.nodes(r).next() {
+                Some(k) => r = k,
+                None => return false,
+            }
+        }
+        self.key(r).is_some_and(|k| self.by_bind.contains_key(&k))
     }
 
     /// The binding key a name `e` stands for: a local of this function,
@@ -780,9 +1054,10 @@ impl Flow<'_, '_, '_> {
         if ast.has_keyword(e, Keyword::SelfValue) {
             return Some(SELF);
         }
-        // A binding of an enclosing function is its own business.
-        if self.w.res.captures.contains_key(&e) {
-            return None;
+        // A binding of an enclosing function is its own business, unless
+        // this scoped literal took it.
+        if let Some(&(id, _)) = self.w.res.captures.get(&e) {
+            return self.captured.contains(&id).then_some(id);
         }
         self.w.res.locals.get(&e).copied()
     }
@@ -837,7 +1112,7 @@ impl Flow<'_, '_, '_> {
 
     fn block(&mut self, b: u32, st: &mut State, tail: Use) {
         let ast = self.w.ast;
-        self.scopes.push(Vec::new());
+        self.scopes.push(Scope::default());
         let kids: Vec<u32> = ast.nodes(b).collect();
         let last = kids.last().copied();
         for k in kids {
@@ -846,6 +1121,7 @@ impl Flow<'_, '_, '_> {
         }
         let span = ast.span(b);
         let depth = self.scopes.len() - 1;
+        self.run_defers(st, depth);
         self.leave(st, depth, close_brace(span));
         self.scopes.pop();
     }
@@ -908,6 +1184,12 @@ impl Flow<'_, '_, '_> {
                 }
             }
             Some(SyntaxKind::GuardStmt) => self.guard(&kids, st),
+            // The call runs at the block's normal exits (`run_defers`).
+            Some(SyntaxKind::DeferStmt) => {
+                if let (Some(&c), Some(sc)) = (kids.first(), self.scopes.last_mut()) {
+                    sc.defers.push(c);
+                }
+            }
             Some(SyntaxKind::WhileStmt | SyntaxKind::WhileLetStmt | SyntaxKind::ForStmt) => {
                 self.looped(s, &kids, st);
             }
@@ -938,7 +1220,7 @@ impl Flow<'_, '_, '_> {
             // The `else` block owns the error it names (`else e`), or
             // drops it (`else _`).
             let mut other = st.clone();
-            self.scopes.push(Vec::new());
+            self.scopes.push(Scope::default());
             if let Some(e) = kids
                 .iter()
                 .find(|&&k| ast.kind(k) == Some(SyntaxKind::GuardElse))
@@ -1003,7 +1285,7 @@ impl Flow<'_, '_, '_> {
             breaks: None,
             conts: None,
         });
-        self.scopes.push(Vec::new());
+        self.scopes.push(Scope::default());
         match ast.kind(s) {
             Some(SyntaxKind::WhileStmt) => {
                 if let Some(&c) = kids.first() {
@@ -1102,7 +1384,7 @@ impl Flow<'_, '_, '_> {
             any = true;
             let parts: Vec<u32> = ast.nodes(arm).collect();
             let mut b = st.clone();
-            self.scopes.push(Vec::new());
+            self.scopes.push(Scope::default());
             // An arm is a pattern and a body: there is no guard form.
             if let Some(&p) = parts.first() {
                 if let Some(k) = lent {
@@ -1194,9 +1476,15 @@ impl Flow<'_, '_, '_> {
             SyntaxKind::NameExpr | SyntaxKind::FieldExpr
                 if how == Use::Move && self.give_lent(e) => {}
             SyntaxKind::FieldExpr => {
-                // A field of an owned binding read or given away: the
-                // binding's own fate is unknown here.
+                // A field of an owned binding given away: the binding's own
+                // fate is unknown here. A field that holds no resource is
+                // copied out, and the binding stays to be finished.
+                let plain =
+                    self.w.lin.place_tys.get(&e).is_some_and(|t| {
+                        self.w.env.holds_linear(&self.w.tab.resolve(t)) == Tri::No
+                    });
                 if how != Use::Read
+                    && !plain
                     && let Some(ids) = self.root_of_path(e)
                 {
                     self.lose(&ids, st);
@@ -1237,7 +1525,11 @@ impl Flow<'_, '_, '_> {
                 }
             }
             SyntaxKind::TodoExpr => *st = None,
-            SyntaxKind::Lambda => {}
+            SyntaxKind::Lambda => {
+                if self.w.lin.scoped.contains_key(&e) {
+                    self.scoped_literal(e, st);
+                }
+            }
             SyntaxKind::IfExpr => self.branch_if(e, st, how),
             SyntaxKind::MatchExpr => self.branch_match(e, st, how),
             SyntaxKind::Block => self.block(e, st, how),
@@ -1245,6 +1537,7 @@ impl Flow<'_, '_, '_> {
                 if let Some(v) = ast.nodes(e).next() {
                     self.expr(v, st, Use::Move);
                 }
+                self.run_defers(st, 0);
                 self.leave(st, 0, span);
                 *st = None;
             }
@@ -1253,6 +1546,7 @@ impl Flow<'_, '_, '_> {
                     *st = None;
                     return;
                 };
+                self.run_defers(st, depth);
                 self.leave(st, depth, span);
                 if let Some(l) = self.loops.last_mut() {
                     let into = if kind == SyntaxKind::BreakStmt {
@@ -1350,6 +1644,9 @@ impl Flow<'_, '_, '_> {
             return;
         }
         let span = ast.span(r);
+        if self.report && self.w.lin.held_mut.contains_key(&r) && self.owned_root(r) {
+            self.w.lin.owned_mut.insert(r);
+        }
         if let Some(ids) = self.place(r) {
             if self.w.lin.known_receivers.contains(&r) {
                 self.touch(&ids, Use::Read, span, st);

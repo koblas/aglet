@@ -1,0 +1,399 @@
+[
+  {
+    "code": "E0421",
+    "docs": "agl explain E0421",
+    "fixes": [],
+    "message": "this closure captures `r`, a resource (`stream.Reader<fs.File>`), which is never copied: pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 16
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 16
+          }
+        }
+      }
+    ],
+    "rule": "closure-captures-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0421",
+    "docs": "agl explain E0421",
+    "fixes": [],
+    "message": "this closure captures `r`, a resource (`stream.Reader<fs.File>`), which is never copied: pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 27
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 27
+          }
+        }
+      }
+    ],
+    "rule": "closure-captures-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0421",
+    "docs": "agl explain E0421",
+    "fixes": [],
+    "message": "this closure captures `r`, a resource (`stream.Reader<fs.File>`), which is never copied: pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 36
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 36
+          }
+        }
+      }
+    ],
+    "rule": "closure-captures-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "E0503",
+    "docs": "agl explain E0503",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "take ",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 46
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 20,
+                "line": 46
+              }
+            }
+          }
+        ],
+        "title": "take `w` with `take`"
+      }
+    ],
+    "message": "`w` (`stream.Writer<fs.File>`) is lent to this function, so it may be used but not finished or given away: take `w` with `take` to own it",
+    "related": [],
+    "rule": "lent-resource-given-away",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 51,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 50,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`w` (`stream.Writer<fs.File>`) must be finished on every path that leaves normally, and is not: finish it with `finish` or `defer` that call, return it, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`w` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 57,
+            "line": 54
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 56,
+            "line": 54
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 54
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 54
+      }
+    }
+  },
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`w` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`w` is given away here",
+        "span": {
+          "end": {
+            "col": 53,
+            "line": 63
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 52,
+            "line": 63
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 64
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 64
+      }
+    }
+  },
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`w` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`w` is given away here",
+        "span": {
+          "end": {
+            "col": 32,
+            "line": 71
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 31,
+            "line": 71
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 74
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 74
+      }
+    }
+  },
+  {
+    "code": "E0421",
+    "docs": "agl explain E0421",
+    "fixes": [],
+    "message": "this closure captures `r`, a resource (`stream.Reader<fs.File>`), which is never copied: pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 84
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 84
+          }
+        }
+      }
+    ],
+    "rule": "closure-captures-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 85
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 85
+      }
+    }
+  },
+  {
+    "code": "E0421",
+    "docs": "agl explain E0421",
+    "fixes": [],
+    "message": "this closure captures `r`, a resource (`stream.Reader<fs.File>`), which is never copied: pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 96
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 96
+          }
+        }
+      }
+    ],
+    "rule": "closure-captures-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 96
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 96
+      }
+    }
+  },
+  {
+    "code": "E0503",
+    "docs": "agl explain E0503",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "take ",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 102
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 22,
+                "line": 102
+              }
+            }
+          }
+        ],
+        "title": "take `r` with `take`"
+      }
+    ],
+    "message": "`r` (`stream.Reader<fs.File>`) is lent to this function, so it may be used but not finished or given away: take `r` with `take` to own it",
+    "related": [],
+    "rule": "lent-resource-given-away",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 104
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 104
+      }
+    }
+  },
+  {
+    "code": "E0421",
+    "docs": "agl explain E0421",
+    "fixes": [],
+    "message": "this closure captures `w`, a resource (`stream.Writer<fs.File>`), which is never copied: pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 114
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 114
+          }
+        }
+      }
+    ],
+    "rule": "closure-captures-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 115
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 115
+      }
+    }
+  }
+]

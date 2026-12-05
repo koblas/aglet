@@ -1,5 +1,5 @@
 FAIL  app.a_defer_is_not_dropped
-      src/main_test.agl:6:3: not built yet in the bootstrap interpreter: `defer` (#173)
+      src/main_test.agl:6:3: not built yet in the bootstrap interpreter: `defer` (#175)
 FAIL  app.a_select_is_not_dropped
       src/main_test.agl:12:3: not built yet in the bootstrap interpreter: `select` (#174)
 ok    app.no_defer

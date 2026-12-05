@@ -1,0 +1,58 @@
+module app
+
+import std.fs
+import std.stream
+
+// DOC-SPEC 10 rule 8: a `let` binding of a resource may call a `mut self`
+// method, because a resource has exactly one owner.
+resource type Counter = { n: Int }
+
+impl Counter {
+  fn bump(mut self) {
+    self.n = self.n + 1
+  }
+
+  fn count(self) -> Int {
+    self.n
+  }
+}
+
+fn make() -> Counter {
+  Counter(0)
+}
+
+fn counted() -> Int {
+  let c = make()
+  c.bump()
+  return c.count()
+}
+
+fn filled(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let r = files.open("x")?
+  var buffer = Bytes.empty()
+  let _ = r.fill(mut buffer, max: 8)?
+  return Ok(())
+}
+
+// A part a pattern binds of an owned value is owned.
+fn part(o: take Option<Counter>) -> Int {
+  match o {
+    Some(c) => {
+      c.bump()
+      return c.count()
+    },
+    None => 0,
+  }
+}
+
+// A `take` parameter owns its resource too (decision RS-14).
+fn taken(r: take stream.Reader<fs.File>) -> Result<(), stream.Error | Cancelled> {
+  var buffer = Bytes.empty()
+  let _ = r.fill(mut buffer, max: 8)?
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert args.len() >= 0, "used"
+  return Ok(())
+}
