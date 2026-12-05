@@ -1,0 +1,372 @@
+[
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `looped` needs its own value: its initializer calls `through`, which reads `looped`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 26,
+            "line": 5
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 19,
+            "line": 5
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `pong` needs its own value: its initializer calls `pong_value`, which reads `ping`, which calls `ping_value`, which reads `pong`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 27,
+            "line": 13
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 17,
+            "line": 13
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `right` needs its own value: its initializer calls `left_through`, which reads `left`, which reads `right`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 30,
+            "line": 17
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 18,
+            "line": 17
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `Grid.side` needs its own value: its initializer calls `Grid.measure`, which reads `Grid.side`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 23
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 19,
+            "line": 23
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `stacked` needs its own value: its initializer calls `measure_any`, which calls `Crate.size`, which reads `stacked`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 44
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 20,
+            "line": 44
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `total_weight` needs its own value: its initializer calls `weigh`, which calls `Heavy.weight`, which reads `total_weight`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 30,
+            "line": 74
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 25,
+            "line": 74
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 74
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 74
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `made` needs its own value: its initializer calls `run_made`, which calls `reads_made`, which reads `made`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 25,
+            "line": 81
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 17,
+            "line": 81
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 81
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 81
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `k` needs its own value: its initializer calls `loop_m`, which calls `loop_x`, which reads `k`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 20,
+            "line": 96
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 96
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 96
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 96
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Plain(1).show",
+            "span": {
+              "end": {
+                "col": 30,
+                "line": 121
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 21,
+                "line": 121
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 39,
+                "line": 121
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 31,
+                "line": 121
+              }
+            }
+          }
+        ],
+        "title": "call `show` on its receiver"
+      }
+    ],
+    "message": "`show` is a method of `Plain`: call it on its receiver, `x.show(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 121
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 121
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `counted` needs its own value: its initializer calls `count_down`, which reads `counted`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 30,
+            "line": 125
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 20,
+            "line": 125
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 125
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 125
+      }
+    }
+  }
+]

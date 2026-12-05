@@ -126,28 +126,18 @@ pub(crate) fn natural(args: &[Value], i: usize, loc: Loc) -> Eval<usize> {
     Ok(usize::try_from(n).unwrap_or(usize::MAX))
 }
 
-/// The most items or bytes one call may make. Memory limits are #96's;
-/// until then a larger size ends the test instead of the process.
-pub(crate) const MAX_SIZE: usize = 1 << 28;
-
-/// A `Natural` count of items or bytes to allocate, at most [`MAX_SIZE`].
-pub(crate) fn size(args: &[Value], i: usize, loc: Loc) -> Eval<usize> {
-    let n = natural(args, i, loc)?;
-    fits(n, loc)?;
+/// A `Natural` count of items of `item` bytes each that a native is about
+/// to allocate: `OutOfMemory` when they would pass the heap limit.
+pub(crate) fn size(
+    i: &Interp<'_>,
+    args: &[Value],
+    at: usize,
+    item: usize,
+    loc: Loc,
+) -> Eval<usize> {
+    let n = natural(args, at, loc)?;
+    i.reserve(n, item, loc)?;
     Ok(n)
-}
-
-/// Ends the test when `n` items or bytes would pass [`MAX_SIZE`].
-pub(crate) fn fits(n: usize, loc: Loc) -> Eval<()> {
-    if n > MAX_SIZE {
-        return fail(
-            Stop::Unsupported(format!(
-                "not built yet in the bootstrap interpreter: memory limits; a size of {n} (#96)"
-            )),
-            loc,
-        );
-    }
-    Ok(())
 }
 
 /// The receiver a `mut self` native changes.

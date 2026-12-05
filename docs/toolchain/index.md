@@ -39,6 +39,38 @@ command print one JSON object per line.
 A compiled AGL program exits 0 when `main` returns `Ok`, 1 when it returns
 `Err`, and 101 on a trap.
 
+## Limits
+
+The interpreter that runs tests and evaluates constants enforces these limits
+(DOC-SPEC 15). A test that passes one traps and fails alone; the run goes on.
+
+| Limit | Value | Past it |
+| --- | --- | --- |
+| Call depth | 50,000 calls | Trap `StackOverflow` |
+| Nesting | The interpreter's stack, 1 GiB less 64 MiB | Trap `StackOverflow` |
+| Heap | 512 MiB per test, or per constant | Trap `OutOfMemory` |
+| Compile-time evaluation | 100,000,000 steps per constant initializer | Error E0262 from `agl check`, not a trap |
+
+`agl check` evaluates every constant's initializer of a package that has no
+other diagnostic. A step is one expression evaluated, or one item a sequence
+yields. An initializer that traps is E0261; one still running when its budget
+is spent is E0262. Tests have no step budget.
+
+A package can lower these limits in `agl.toml`. This is a setting of aglet,
+the bootstrap toolchain, not of the language; its conformance cases use it to
+reach each limit without using much memory:
+
+```toml
+[bootstrap.limits]
+calls = 2000      # call depth
+heap_mib = 16     # heap per test or constant, in MiB
+stack_mib = 16    # interpreter stack, in MiB; never above the default
+steps = 1000000   # compile-time steps per constant initializer
+```
+
+Each value is a positive integer, and each one left out keeps its default. Any
+other key in the table makes `agl.toml` unreadable (E0999).
+
 ## Diagnostics
 
 Text output, from `agl check` on a file with two mistakes:

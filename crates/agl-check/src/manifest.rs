@@ -14,6 +14,74 @@ pub(crate) struct Manifest {
     /// foreign items (spec section 8). Read leniently: a value that is not
     /// a list of strings grants nothing.
     pub(crate) foreign: Vec<String>,
+    /// `[bootstrap.limits]`: the interpreter's limits for this package,
+    /// a toolchain setting the spec does not name (decision TL-9).
+    pub(crate) limits: LimitSettings,
+}
+
+/// The limits a package's `[bootstrap.limits]` table sets; each one left
+/// out keeps its default.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct LimitSettings {
+    calls: Option<usize>,
+    heap: Option<usize>,
+    stack: Option<usize>,
+    steps: Option<u64>,
+}
+
+impl LimitSettings {
+    /// `base` with these settings in place. The stack share never grows
+    /// past `base`'s: the interpreter's thread is no larger.
+    pub(crate) fn apply(&self, base: agl_interp::Limits) -> agl_interp::Limits {
+        agl_interp::Limits {
+            calls: self.calls.unwrap_or(base.calls),
+            heap: self.heap.unwrap_or(base.heap),
+            stack: self.stack.map_or(base.stack, |s| s.min(base.stack)),
+            steps: match base.steps {
+                Some(_) => self.steps.or(base.steps),
+                None => None,
+            },
+        }
+    }
+}
+
+/// Reads `[bootstrap.limits]`: `calls`, `heap_mib`, `stack_mib` and
+/// `steps`, each a positive integer.
+fn read_limits(bootstrap: Option<&toml::Value>) -> Result<LimitSettings, String> {
+    let Some(limits) = bootstrap.and_then(|b| b.get("limits")) else {
+        return Ok(LimitSettings::default());
+    };
+    let Some(table) = limits.as_table() else {
+        return Err("`[bootstrap.limits]` must be a table".into());
+    };
+    let mut out = LimitSettings::default();
+    for (key, value) in table {
+        let n = value
+            .as_integer()
+            .filter(|&n| n > 0)
+            .and_then(|n| u64::try_from(n).ok())
+            .ok_or_else(|| format!("`[bootstrap.limits] {key}` must be a positive integer"))?;
+        let size = |n: u64| usize::try_from(n).ok();
+        let mib = |n: u64| n.checked_mul(1 << 20).and_then(size);
+        let set = match key.as_str() {
+            "calls" => size(n).map(|v| out.calls = Some(v)),
+            "heap_mib" => mib(n).map(|v| out.heap = Some(v)),
+            "stack_mib" => mib(n).map(|v| out.stack = Some(v)),
+            "steps" => {
+                out.steps = Some(n);
+                Some(())
+            }
+            _ => {
+                return Err(format!(
+                    "`[bootstrap.limits]` has no setting `{key}`: it takes `calls`, `heap_mib`, `stack_mib` and `steps`"
+                ));
+            }
+        };
+        if set.is_none() {
+            return Err(format!("`[bootstrap.limits] {key}` is too large"));
+        }
+    }
+    Ok(out)
 }
 
 #[derive(Deserialize)]
@@ -22,6 +90,7 @@ struct Raw {
     #[serde(default)]
     dependencies: BTreeMap<Spanned<String>, toml::Value>,
     grants: Option<toml::Value>,
+    bootstrap: Option<toml::Value>,
 }
 
 #[derive(Deserialize)]
@@ -81,6 +150,10 @@ pub(crate) fn read(file: &SourceFile) -> (Option<Manifest>, Vec<Diagnostic>) {
              and not be a reserved word"
         ));
     }
+    let limits = match read_limits(raw.bootstrap.as_ref()) {
+        Ok(l) => l,
+        Err(e) => return bad(e),
+    };
     let mut diags: Vec<Diagnostic> = repeated
         .into_iter()
         .map(|(span, handle)| {
@@ -136,6 +209,7 @@ pub(crate) fn read(file: &SourceFile) -> (Option<Manifest>, Vec<Diagnostic>) {
             name,
             dependencies,
             foreign,
+            limits,
         }),
         diags,
     )
@@ -305,6 +379,41 @@ fn toml_key(line: &str) -> Option<(&str, usize, bool)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn limits_of(text: &str) -> Result<LimitSettings, String> {
+        let v: toml::Value = toml::from_str(text).map_err(|e| e.to_string())?;
+        read_limits(v.get("bootstrap"))
+    }
+
+    #[test]
+    fn bootstrap_limits_override_only_what_they_name() {
+        let l = limits_of("[bootstrap.limits]\ncalls = 10\nheap_mib = 2\nstack_mib = 4096\n");
+        let l = l.expect("valid");
+        let test = l.apply(agl_interp::Limits::DEFAULT);
+        assert_eq!(test.calls, 10);
+        assert_eq!(test.heap, 2 << 20);
+        // The stack share never grows past the default.
+        assert_eq!(test.stack, agl_interp::Limits::DEFAULT.stack);
+        assert_eq!(test.steps, None, "tests have no step budget");
+        let compile = l.apply(agl_interp::Limits::COMPILE_TIME);
+        assert_eq!(compile.steps, agl_interp::Limits::COMPILE_TIME.steps);
+        let steps = limits_of("[bootstrap.limits]\nsteps = 5\n").expect("valid");
+        assert_eq!(steps.apply(agl_interp::Limits::COMPILE_TIME).steps, Some(5));
+        assert_eq!(limits_of("").expect("none"), LimitSettings::default());
+    }
+
+    #[test]
+    fn bad_bootstrap_limits_are_refused() {
+        for bad in [
+            "[bootstrap]\nlimits = 3\n",
+            "[bootstrap.limits]\ncalls = 0\n",
+            "[bootstrap.limits]\nheap_mib = \"big\"\n",
+            "[bootstrap.limits]\nfuel = 1\n",
+            "[bootstrap.limits]\nheap_mib = 9223372036854775807\n",
+        ] {
+            assert!(limits_of(bad).is_err(), "{bad}");
+        }
+    }
 
     #[test]
     fn repeated_handle_is_blanked_keeping_offsets() {

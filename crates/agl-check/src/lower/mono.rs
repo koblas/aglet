@@ -98,6 +98,7 @@ fn placeholder(name: String) -> ir::Func {
         slots: 0,
         body: Expr::Unit,
         unsupported: Some("internal error: an instance that was not lowered".into()),
+        contract: None,
     }
 }
 
@@ -416,6 +417,7 @@ pub(super) fn cause_fn(cx: &Cx<'_>, e: &Ty, want: &Ty) -> Result<FuncId, String>
             slots,
             body,
             unsupported: None,
+            contract: None,
         },
     );
     Ok(id)

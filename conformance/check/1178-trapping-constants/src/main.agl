@@ -1,0 +1,72 @@
+module app
+
+import std.list
+import std.string
+
+// E0261 at each initializer, with the kind of trap.
+let too_big: UInt8 = 200 + 100
+
+let later: Int = todo
+
+// A trap inside a function the initializer calls names where it is.
+let checked: Int = positive(minus_one())
+
+let halved: Int = halve(odd())
+
+let runaway: Int = forever(0)
+
+let huge: Int = list.repeat(0, count: 1099511627776).len()
+
+let grown: Int = grow_forever()
+
+type Grid = { w: Int }
+
+impl Grid {
+  let side: Int = positive(0)
+}
+
+// One report per root cause: `doubled` only reads the constant that
+// trapped.
+let doubled: Int = big * 2
+
+let big: Int = overflow()
+
+fn positive(n: Int) -> Int {
+  assert n > 0, "n must be positive"
+  return n
+}
+
+fn minus_one() -> Int {
+  -1
+}
+
+fn odd() -> Int { 3 }
+
+fn halve(n: Int) -> Int
+  requires n % 2 == 0
+{
+  n / 2
+}
+
+fn forever(n: Int) -> Int {
+  forever(n + 1)
+}
+
+fn grow_forever() -> Int {
+  var s = "x"
+  while true {
+    s = string.concat([s, s])
+  }
+  return s.len()
+}
+
+fn overflow() -> Int {
+  9223372036854775807 + 1
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let small = [too_big]
+  let ints = [later, checked, halved, runaway, huge, grown, Grid.side, doubled]
+  assert small.len() + ints.len() + args.len() > 0, "used"
+  return Ok(())
+}

@@ -305,6 +305,12 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0260", "cyclic-constant", false,
         "constant needs its own value",
         "A constant's initializer is evaluated at compile time, so it must not need the constant's own value, directly or through other constants.\n\nExample: `let ping: Int = pong` and `let pong: Int = ping + 1`.\n\nFix: give one of the constants a value that does not depend on the others, or compute the value in a function.";
+    "E0261", "trapping-constant", false,
+        "constant initializer traps",
+        "A constant's initializer is evaluated at compile time. If evaluating it traps (an overflow, a failed `assert`, a `todo`, a false contract, or a resource limit), the constant has no value, and the program does not compile. The diagnostic names the kind of trap and, when it happens in a function the initializer calls, where.\n\nExample: `let too_big: UInt8 = 200 + 100`.\n\nFix: give the constant a value that fits its type, or compute it in a function that returns a `Result` or an `Option`.";
+    "E0262", "unfinished-constant", false,
+        "constant initializer does not finish",
+        "A constant's initializer is evaluated at compile time, within a budget of 100,000,000 evaluation steps: each expression evaluated, and each item a sequence yields, is one step. An initializer that has not finished when the budget runs out has no value, and the program does not compile. Running out of the budget is not a trap.\n\nExample: `let spin: Int = forever()`, where `forever` loops with `while true`.\n\nFix: make the computation end, or compute the value at run time in a function.";
     "E0310", "positional-same-type", false,
         "two positional parameters share a type",
         "Positional parameters are told apart by type, so two of them must not have the same declared type; a call could swap them unseen. The receiver does not count.\n\nExample: `fn span(start: Int, end: Int)`.\n\nFix: label one or both after `;`: `fn span(start: Int; end: Int)`, called `span(0, end: 9)`.";

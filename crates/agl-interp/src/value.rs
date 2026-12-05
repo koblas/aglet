@@ -398,11 +398,10 @@ pub(crate) fn debug(prog: &Program, v: &Value) -> String {
 }
 
 /// `string.debug` (DOC-SPEC 13, "Text formats"): the whole value in
-/// literal syntax.
-pub(crate) fn debug_full(prog: &Program, v: &Value) -> String {
+/// literal syntax, or `None` when it would pass `limit` bytes.
+pub(crate) fn debug_within(prog: &Program, v: &Value, limit: usize) -> Option<String> {
     let mut out = String::new();
-    write_debug(prog, v, None, &mut out);
-    out
+    write_debug(prog, v, Some(limit), &mut out).then_some(out)
 }
 
 enum Piece<'a> {
@@ -630,7 +629,11 @@ mod tests {
         assert!(text.ends_with('…'));
         assert!(text.len() <= DEBUG_CAP + '…'.len_utf8());
         // The uncapped text walks the whole depth without recursion.
-        assert_eq!(debug_full(&prog, &a).len(), 2_000_002);
+        assert_eq!(
+            debug_within(&prog, &a, usize::MAX).map(|s| s.len()),
+            Some(2_000_002)
+        );
+        assert_eq!(debug_within(&prog, &a, 1000), None);
     }
 
     #[test]
@@ -640,8 +643,8 @@ mod tests {
         assert!(text.ends_with('…'));
         assert!(text.len() <= DEBUG_CAP + '…'.len_utf8());
         assert_eq!(
-            debug_full(&prog, &Value::string(&"x".repeat(1100))).len(),
-            1102
+            debug_within(&prog, &Value::string(&"x".repeat(1100)), usize::MAX).map(|s| s.len()),
+            Some(1102)
         );
     }
 

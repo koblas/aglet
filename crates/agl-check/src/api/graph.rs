@@ -219,7 +219,7 @@ fn holder(fns: &[(Span, FnId)], span: Span) -> Option<FnId> {
 }
 
 /// Method `member` of every package impl of `iface`.
-fn methods_of(env: &Env<'_>, iface: &Def, member: &str) -> Vec<FnId> {
+pub(crate) fn methods_of(env: &Env<'_>, iface: &Def, member: &str) -> Vec<FnId> {
     env.live_impls()
         .filter(|e| e.iface.as_ref() == Some(iface))
         .filter_map(|e| e.methods.get(member))

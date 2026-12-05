@@ -95,7 +95,23 @@ const USAGE: u8 = 2;
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
-    let status = match cli.command {
+    // Lowering, the checker and the evaluator recurse over the program's
+    // tree: every command gets the stack their limits are sized for.
+    let worker = std::thread::Builder::new()
+        .name("agl".into())
+        .stack_size(agl_interp::STACK_SIZE)
+        .spawn(move || run(cli));
+    match worker.map(std::thread::JoinHandle::join) {
+        Ok(Ok(status)) => ExitCode::from(status),
+        _ => {
+            eprintln!("agl: internal error: the command stopped");
+            ExitCode::from(USAGE)
+        }
+    }
+}
+
+fn run(cli: Cli) -> u8 {
+    match cli.command {
         Command::Check { path } => check(path.as_deref().unwrap_or(Path::new(".")), cli.json),
         Command::Lex { file } => lex_file(&file, cli.json),
         Command::Parse { file } => parse_cmd(&file, cli.json),
@@ -116,21 +132,20 @@ fn main() -> ExitCode {
             copies,
         } => {
             let later = all || seed.is_some() || explore.is_some() || integration || copies;
-            if cli.json || later {
+            if later {
                 eprintln!(
-                    "agl: `agl test` takes no --json, --all, --seed, --explore, --integration or --copies yet in the bootstrap compiler"
+                    "agl: `agl test` takes no --all, --seed, --explore, --integration or --copies yet in the bootstrap compiler"
                 );
                 USAGE
             } else {
-                test_cmd(Path::new("."), filter)
+                test_cmd(Path::new("."), filter, cli.json)
             }
         }
         Command::Fix { .. } | Command::Run { .. } | Command::Build { .. } | Command::Guide => {
             eprintln!("agl: this command is not implemented yet in the bootstrap compiler");
             USAGE
         }
-    };
-    ExitCode::from(status)
+    }
 }
 
 /// Reads one file. `Err` is an I/O failure, already reported. The
@@ -335,10 +350,11 @@ fn print_report(report: &agl_check::Report, json: bool) -> u8 {
     status
 }
 
-/// `agl test` (spec sections 12 and 14, design 028): checks the package,
-/// lowers it and runs its tests in the interpreter. A package that does
-/// not check prints its diagnostics and runs nothing.
-fn test_cmd(root: &Path, filter: Option<String>) -> u8 {
+/// `agl test` (spec sections 12 and 14, designs 028 and 033): checks the
+/// package, lowers it and runs its tests in the interpreter. A package that
+/// does not check prints its diagnostics and runs nothing. With `json`,
+/// each test is one object per line, then a summary object.
+fn test_cmd(root: &Path, filter: Option<String>, json: bool) -> u8 {
     let manifest = root.join("agl.toml");
     if !manifest.is_file() {
         eprintln!("agl: {}: not a package (no agl.toml)", root.display());
@@ -348,33 +364,42 @@ fn test_cmd(root: &Path, filter: Option<String>) -> u8 {
         Ok(src) => src,
         Err(status) => return status,
     };
-    // Lowering and the evaluator recurse over the program's tree: give them
-    // the stack their depth limits are sized for.
-    let run = std::thread::Builder::new()
-        .stack_size(agl_interp::STACK_SIZE)
-        .spawn(move || {
-            let (report, program) = agl_check::lower_package(src);
-            let Some(program) = program else {
-                let status = print_report(&report, false);
-                return if status == OK { REPORTED } else { status };
-            };
-            // Each result prints as its test ends. A closed pipe (`| head`)
-            // is not an error: the run still decides the status.
-            let mut out = std::io::stdout().lock();
-            let run = agl_interp::run_tests_with(&program, filter.as_deref(), |r| {
-                let _ = out.write_all(r.render().as_bytes());
-                let _ = out.flush();
-            });
-            let _ = out.write_all(run.summary().as_bytes());
-            let _ = out.flush();
-            if run.failed() == 0 { OK } else { REPORTED }
-        });
-    match run.map(std::thread::JoinHandle::join) {
-        Ok(Ok(status)) => status,
-        _ => {
-            eprintln!("agl: internal error: the test runner stopped");
-            USAGE
-        }
+    let (report, program) = agl_check::lower_package(src);
+    let Some(program) = program else {
+        let status = print_report(&report, json);
+        return if status == OK { REPORTED } else { status };
+    };
+    // Each result prints as its test ends. A closed pipe (`| head`) is not
+    // an error: the run still decides the status.
+    let mut out = std::io::stdout().lock();
+    let limits = report.limits;
+    let run = agl_interp::run_tests_with(&program, filter.as_deref(), limits, |r| {
+        let line = if json {
+            format!("{}\n", r.to_json())
+        } else {
+            r.render()
+        };
+        let _ = out.write_all(line.as_bytes());
+        let _ = out.flush();
+    });
+    let summary = if json {
+        format!("{}\n", run.summary_json())
+    } else {
+        run.summary()
+    };
+    let _ = out.write_all(summary.as_bytes());
+    let _ = out.flush();
+    let internal = run
+        .results
+        .iter()
+        .flat_map(|r| &r.failures)
+        .any(|f| f.kind == agl_interp::FailureKind::Internal);
+    if internal {
+        USAGE
+    } else if run.failed() == 0 {
+        OK
+    } else {
+        REPORTED
     }
 }
 

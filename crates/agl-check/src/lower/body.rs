@@ -59,6 +59,9 @@ struct Body<'c, 'a> {
     own_lambdas: Vec<usize>,
     /// What each type parameter stands for in this instance.
     map: Vec<(ParamId, Ty)>,
+    /// While an `ensures` clause is lowered: the slot `result` reads, and
+    /// each `old(e)` met so far with its slot.
+    ensures: Option<(u32, Vec<(u32, Expr)>)>,
 }
 
 use mono::not_built;
@@ -70,6 +73,7 @@ pub(super) fn function(cx: &Cx<'_>, f: u32, name: String, map: Vec<(ParamId, Ty)
     b.map = map;
     let loc = b.loc(f);
     let mut params = Vec::new();
+    let mut names = Vec::new();
     if let Some(list) = cx.ast.node_of(f, SyntaxKind::ParamList) {
         for p in cx.ast.nodes(list) {
             if cx.ast.kind(p) != Some(SyntaxKind::Param) {
@@ -90,6 +94,14 @@ pub(super) fn function(cx: &Cx<'_>, f: u32, name: String, map: Vec<(ParamId, Ty)
                 b.binding(p)
             };
             params.push(ir::Param { slot, mode });
+            let shown = if cx.ast.has_keyword(p, Keyword::SelfValue) {
+                "self".to_string()
+            } else {
+                cx.ast
+                    .lower(p)
+                    .map_or_else(String::new, |t| cx.ast.text(t).to_string())
+            };
+            names.push((shown, slot));
         }
     }
     let body = match cx.ast.node_of(f, SyntaxKind::Block) {
@@ -99,12 +111,8 @@ pub(super) fn function(cx: &Cx<'_>, f: u32, name: String, map: Vec<(ParamId, Ty)
             loc,
         },
     };
-    let unsupported = cx
-        .ast
-        .nodes(f)
-        .any(|c| cx.ast.kind(c) == Some(SyntaxKind::Clause) && is_contract(&cx.ast, c))
-        .then(|| not_built("contract checks (`requires`, `ensures`)", "step 6"))
-        .or_else(|| b.lost.then(lost_binding));
+    let contract = b.contract(f, names);
+    let unsupported = b.lost.then(lost_binding);
     b.finish_lambdas();
     ir::Func {
         name,
@@ -113,6 +121,7 @@ pub(super) fn function(cx: &Cx<'_>, f: u32, name: String, map: Vec<(ParamId, Ty)
         slots: b.next,
         body,
         unsupported,
+        contract,
     }
 }
 
@@ -126,15 +135,18 @@ fn is_contract(ast: &Ast<'_>, clause: u32) -> bool {
     ast.has_keyword(clause, Keyword::Requires) || ast.has_keyword(clause, Keyword::Ensures)
 }
 
+/// The initializer of `ConstDecl` node `c`: its last child that is not a
+/// type.
+pub(crate) fn const_value(ast: &Ast<'_>, c: u32) -> Option<u32> {
+    ast.nodes(c)
+        .filter(|&n| !ast.kind(n).is_some_and(SyntaxKind::is_type))
+        .last()
+}
+
 pub(super) fn constant(cx: &Cx<'_>, c: u32, name: String) -> ir::Const {
     let mut b = Body::new(cx);
     let loc = b.loc(c);
-    let value = cx
-        .ast
-        .nodes(c)
-        .filter(|&n| !cx.ast.kind(n).is_some_and(SyntaxKind::is_type))
-        .last();
-    let body = match value {
+    let body = match const_value(&cx.ast, c) {
         Some(v) => {
             let e = b.expr(v);
             if b.lost {
@@ -172,6 +184,7 @@ impl<'c, 'a> Body<'c, 'a> {
             open: Vec::new(),
             own_lambdas: Vec::new(),
             map: Vec::new(),
+            ensures: None,
         }
     }
 
@@ -379,6 +392,96 @@ impl<'c, 'a> Body<'c, 'a> {
             }
         }
         Ok(out)
+    }
+
+    /// The `requires` and `ensures` clauses of function `f`, whose
+    /// parameters are `params`; `None` when it has none (DOC-SPEC 12).
+    fn contract(&mut self, f: u32, params: Vec<(String, u32)>) -> Option<Box<ir::Contract>> {
+        let clauses: Vec<u32> = self
+            .ast()
+            .nodes(f)
+            .filter(|&c| {
+                self.ast().kind(c) == Some(SyntaxKind::Clause) && is_contract(self.ast(), c)
+            })
+            .collect();
+        if clauses.is_empty() {
+            return None;
+        }
+        let mut contract = ir::Contract {
+            result: self.fresh(),
+            params,
+            ..ir::Contract::default()
+        };
+        for c in clauses {
+            let Some(cond) = self.exprs(c).first().copied() else {
+                continue;
+            };
+            let ensures = self.ast().has_keyword(c, Keyword::Ensures);
+            if ensures {
+                self.ensures = Some((contract.result, std::mem::take(&mut contract.olds)));
+            }
+            let clause = ir::Clause {
+                cond: self.expr(cond),
+                text: self.ast().one_line(self.ast().span(c)),
+                loc: self.loc(c),
+            };
+            if let Some((_, olds)) = self.ensures.take() {
+                contract.olds = olds;
+            }
+            if ensures {
+                contract.ensures.push(clause);
+            } else {
+                contract.requires.push(clause);
+            }
+        }
+        Some(Box::new(contract))
+    }
+
+    /// Inside an `ensures` clause: `result`, or `old(e)` as the slot that
+    /// holds `e`'s value on entry. `None` for any other node.
+    fn ensures_word(&mut self, n: u32) -> Option<Expr> {
+        let (result, _) = self.ensures.as_ref()?;
+        let result = *result;
+        if self.cx.res.is_some_and(|r| r.locals.contains_key(&n)) {
+            return None;
+        }
+        match self.ast().kind(n)? {
+            SyntaxKind::NameExpr if self.word(n) == "result" => Some(Expr::Local(result)),
+            SyntaxKind::CallExpr => {
+                let callee = self.exprs(n).first().copied()?;
+                let local = self.cx.res.is_some_and(|r| r.locals.contains_key(&callee));
+                if local
+                    || self.ast().kind(callee) != Some(SyntaxKind::NameExpr)
+                    || self.word(callee) != "old"
+                {
+                    return None;
+                }
+                let arg = self
+                    .ast()
+                    .node_of(n, SyntaxKind::ArgList)
+                    .and_then(|l| {
+                        self.ast()
+                            .nodes(l)
+                            .find(|&a| self.ast().kind(a) == Some(SyntaxKind::Arg))
+                    })
+                    .and_then(|a| self.exprs(a).first().copied())?;
+                // `old` inside `old` reads the entry value too.
+                let saved = self.ensures.take();
+                let e = self.expr(arg);
+                self.ensures = saved;
+                let slot = self.fresh();
+                if let Some((_, olds)) = self.ensures.as_mut() {
+                    olds.push((slot, e));
+                }
+                Some(Expr::Local(slot))
+            }
+            _ => None,
+        }
+    }
+
+    /// The text of the name token of `NameExpr` node `n`.
+    fn word(&self, n: u32) -> &str {
+        self.ast().lower(n).map_or("", |t| self.ast().text(t))
     }
 
     /// Gives each lambda of this body the body's frame size.
@@ -629,8 +732,8 @@ impl<'c, 'a> Body<'c, 'a> {
                     "Option" | "Result" | "Seq" => Some("#121"),
                     // A type the checker could not settle (TY-2).
                     "_" => Some("#49"),
-                    "Trap" => Some("#96"),
-                    "Cancelled" => Some("step 5"),
+                    // Only `io.isolate` makes a `Trap` value.
+                    "Trap" | "Cancelled" => Some("step 5"),
                     _ => None,
                 };
                 if let Some(issue) = issue {
@@ -681,6 +784,9 @@ impl<'c, 'a> Body<'c, 'a> {
     }
 
     fn name(&mut self, n: u32) -> Expr {
+        if let Some(e) = self.ensures_word(n) {
+            return e;
+        }
         if self.ast().has_keyword(n, Keyword::SelfValue) {
             return match self.self_slot {
                 Some(s) => Expr::Local(self.read_slot(s)),
@@ -865,6 +971,9 @@ impl<'c, 'a> Body<'c, 'a> {
     }
 
     fn call(&mut self, n: u32) -> Expr {
+        if let Some(e) = self.ensures_word(n) {
+            return e;
+        }
         let Some(callee) = self.exprs(n).first().copied() else {
             return self.unsupported(n, "internal error: a call with no callee".into());
         };
@@ -1284,7 +1393,9 @@ impl<'c, 'a> Body<'c, 'a> {
             .facts()
             .and_then(|f| f.ops.get(&n))
             .map(|t| self.ty(t))
-            .filter(|t| !matches!(self.cx.env.root(t), Ty::Prim(_) | Ty::Unit));
+            // An operand the checker left untyped (`old(e)` in an `ensures`
+            // clause, decision TL-8) takes the built-in operator.
+            .filter(|t| !matches!(self.cx.env.root(t), Ty::Prim(_) | Ty::Unit | Ty::Unknown));
         if let (Some((i, m)), Some(t)) = (iface, operand) {
             let target = mono::resolve(self.cx, &Def::Prelude(i), m, &t);
             let args = vec![Arg::Value(self.expr(l)), Arg::Value(self.expr(r))];

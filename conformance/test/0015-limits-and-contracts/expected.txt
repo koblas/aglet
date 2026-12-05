@@ -1,0 +1,13 @@
+ok    app.deep_recursion_runs
+ok    app.calls_with_nested_ifs_run
+ok    app.a_long_adapter_chain_runs
+ok    app.many_items_fit
+ok    app.float_overflow_is_infinity
+ok    app.true_clauses_pass
+ok    app.ensures_sees_an_early_return
+ok    app.ensures_sees_an_err_through_question_mark
+ok    app.clauses_read_self
+ok    app.clauses_hold_through_a_function_value
+ok    app.a_constant_costs_no_test_its_heap
+
+11 tests: 11 passed, 0 failed

@@ -1,0 +1,37 @@
+module app
+
+// E0262 at an initializer that does not finish within the compile-time
+// evaluation budget (DOC-SPEC 5); not a trap, so no kind is named.
+let spin: Int = forever()
+
+let endless: Int = Seq.count_from(0).count()
+
+// One report per root cause: `reader` only reads the constant that did
+// not finish, and is evaluated first.
+let reader: Int = later + 1
+
+let later: Int = forever()
+
+// Past this package's budget of 1,000,000 steps by about 5%.
+let over: Int = spend(150000)
+
+fn spend(n: Int) -> Int {
+  var i = 0
+  while i < n {
+    i = i + 1
+  }
+  return i
+}
+
+fn forever() -> Int {
+  var n = 0
+  while true {
+    n = n + 1
+  }
+  return n
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert spin + endless + reader + over + args.len() > 0, "used"
+  return Ok(())
+}

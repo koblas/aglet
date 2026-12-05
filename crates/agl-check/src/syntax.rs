@@ -50,6 +50,26 @@ impl<'a> Ast<'a> {
         self.token(t).map(|tok| tok.span).unwrap_or_default()
     }
 
+    /// The source of `span` with its comments left out and each run of
+    /// white space made one space: code as one line, for a report.
+    pub(crate) fn one_line(&self, span: Span) -> String {
+        let mut out = String::new();
+        let mut at = span.start as usize;
+        let end = span.end as usize;
+        let comments = self.parsed.tokens.iter().filter(|t| {
+            matches!(t.kind, TokenKind::Comment | TokenKind::DocComment)
+                && t.span.start >= span.start
+                && t.span.end <= span.end
+        });
+        for c in comments {
+            out.push_str(self.src.get(at..c.span.start as usize).unwrap_or_default());
+            out.push(' ');
+            at = c.span.end as usize;
+        }
+        out.push_str(self.src.get(at..end).unwrap_or_default());
+        out.split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
     /// The child nodes of `n`.
     pub(crate) fn nodes(&self, n: u32) -> impl Iterator<Item = u32> + 'a {
         self.parsed.tree.children(n).iter().filter_map(|c| match c {

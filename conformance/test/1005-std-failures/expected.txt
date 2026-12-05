@@ -34,7 +34,7 @@ FAIL  app.par_map_reports_the_first_trap
 FAIL  app.assert_message_on_failure
       src/main_test.agl:48:3: trap Assertion: n is 3
 FAIL  app.too_large_to_allocate
-      src/main_test.agl:52:11: not built yet in the bootstrap interpreter: memory limits; a size of 9223372036854775807 (#96)
+      src/main_test.agl:52:11: trap OutOfMemory: the heap passed its limit of 16 MiB
 FAIL  app.question_mark_returns_err
       returned Err("no word")
 FAIL  app.question_mark_on_none

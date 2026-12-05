@@ -5,7 +5,3 @@ fn increment(x: mut Int) {
 }
 
 fn incrementer() -> fn(mut Int) -> () { increment }
-
-fn positive(n: Int) -> Int
-  requires n > 0
-{ n }

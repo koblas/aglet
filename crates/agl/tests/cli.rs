@@ -314,6 +314,72 @@ fn test_outside_a_package_is_a_usage_error() {
     assert!(String::from_utf8_lossy(&o.stderr).contains("no agl.toml"));
 }
 
+/// `agl test --json` (decision TL-4): one object per test, then the
+/// summary, with the fields the text report prints.
+#[test]
+fn test_json_reports_each_test_and_its_trap() {
+    let tests = "module app\n\nfn traps(t: Test) {\n  t.equal(later(), want: 0)\n}\n\nfn adds(t: Test) {\n  t.equal(1 + 1, want: 3)\n}\n";
+    let d = package(
+        "test-json",
+        &[
+            ("src/main.agl", "module app\n\nfn later() -> Int { todo }\n"),
+            ("src/main_test.agl", tests),
+        ],
+    );
+    let o = agl_test(&["--json"], &d);
+    assert_eq!(code(&o), 1);
+    let lines: Vec<serde_json::Value> = String::from_utf8_lossy(&o.stdout)
+        .lines()
+        .map(|l| serde_json::from_str(l).expect("one JSON object per line"))
+        .collect();
+    assert_eq!(
+        lines,
+        vec![
+            serde_json::json!({
+                "test": "app.traps",
+                "passed": false,
+                "failures": [{
+                    "kind": "trap",
+                    "trap": "Todo",
+                    "message": "trap Todo: reached `todo`",
+                    "lines": [],
+                    "span": { "file": "src/main.agl", "start": { "line": 3, "col": 21 } },
+                }],
+            }),
+            serde_json::json!({
+                "test": "app.adds",
+                "passed": false,
+                "failures": [{
+                    "kind": "check",
+                    "trap": null,
+                    "message": "t.equal: the values differ",
+                    "lines": ["  got:  2", "  want: 3"],
+                    "span": { "file": "src/main_test.agl", "start": { "line": 8, "col": 3 } },
+                }],
+            }),
+            serde_json::json!({ "summary": { "tests": 2, "passed": 0, "failed": 2 } }),
+        ]
+    );
+}
+
+/// A package that does not check prints diagnostic objects under `--json`.
+#[test]
+fn test_json_of_a_package_that_does_not_check() {
+    let d = package(
+        "test-json-check",
+        &[
+            ("src/main.agl", "module app\n\nlet later: Int = todo\n"),
+            ("src/main_test.agl", TWO_TESTS),
+        ],
+    );
+    let o = agl_test(&["--json"], &d);
+    assert_eq!(code(&o), 1);
+    let text = String::from_utf8_lossy(&o.stdout);
+    let first: serde_json::Value =
+        serde_json::from_str(text.lines().next().expect("a line")).expect("JSON");
+    assert_eq!(first["code"], "E0261", "{text}");
+}
+
 #[test]
 fn test_flags_not_built_yet_exit_2() {
     let d = package(
@@ -324,8 +390,7 @@ fn test_flags_not_built_yet_exit_2() {
         ],
     );
     for flags in [
-        &["--json"][..],
-        &["--all"],
+        &["--all"][..],
         &["--seed", "1"],
         &["--explore", "2"],
         &["--integration"],

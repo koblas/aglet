@@ -9,6 +9,8 @@ publish.workspace = true
 
 [dependencies]
 agl-ir.workspace = true
+cap.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

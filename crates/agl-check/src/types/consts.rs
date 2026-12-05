@@ -1,120 +1,101 @@
-//! E0260: a constant whose initializer needs its own value, directly or
-//! through other constants (spec section 5, "Constants"; design 029).
+//! E0260: a constant whose initializer can reach its own value, directly,
+//! through other constants, or through the bodies of the functions it
+//! calls (spec section 5, "Constants"; designs 029 and 035).
 //!
 //! One node per constant of the package, module-level and `impl` ones
-//! alike; an edge for each constant an initializer names, as the type pass
-//! recorded it. A path through a function body is not followed (decision
-//! CN-1). Each strongly connected set of constants that holds a cycle gets
-//! one E0260, at the constant whose initializer closes the first cycle a
-//! search in unit and source order meets (decision CN-2).
+//! alike, and one per function and method; an edge for each constant or
+//! function a body names, each method a call dispatches to (every package
+//! impl's, through an interface), and each function named as a value, as
+//! the type pass recorded them. The check is static: a read on a branch
+//! evaluation would not take counts (ruling #138). An operator's or an
+//! `f` literal's implicit dispatch and a call through a function value
+//! are not followed; the compile-time evaluator reports a cycle through
+//! one when it meets it (decision TL-6). Each strongly connected set
+//! that holds a constant and a cycle gets one E0260, at the constant that
+//! closes the first such cycle a search from the constants in unit and
+//! source order meets (decision CN-2); pure recursion among functions is
+//! no E0260.
 
-use super::Reach;
-use crate::Unit;
+use super::{Env, Reach};
 use crate::items::ItemKind;
 use agl_syntax::diag::Related;
 use agl_syntax::{Diagnostic, Span, SyntaxKind, WalkEvent};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 
-/// At most this many constants are named in the message's path.
+/// At most this many constants and functions are named in the message's
+/// path.
 const PATH_NAMES: usize = 4;
 
-struct Const {
+struct Node {
     unit: usize,
-    /// The constant's `ConstDecl` node.
+    /// The `ConstDecl` or `FnDecl` node.
     decl: u32,
-    /// The whole declaration, to find which constant a reference is in.
+    /// The whole declaration, to find which node a reference is in.
     whole: Span,
-    /// The constant's name token.
+    /// The name token.
     at: Span,
     name: String,
+    constant: bool,
 }
+
+/// An edge: the node reached, and the reference's span in the source's
+/// unit.
+type Edge = (usize, Span);
 
 /// Finds the cycles and pushes one E0260 per cyclic set into `out[unit]`.
 /// `reach[u]` is what the type pass recorded for unit `u`.
-pub(crate) fn check(units: &[Unit], reach: &[Vec<(Span, Reach)>], out: &mut [Vec<Diagnostic>]) {
-    let mut consts: Vec<Const> = Vec::new();
-    for (u, unit) in units.iter().enumerate() {
-        let Some(ast) = unit.ast() else { continue };
-        // The `impl` being walked and its type's name: an `impl`
-        // constant is named `Grid.side`. Impls do not nest.
-        let mut owner: Option<(u32, &str)> = None;
-        for ev in ast.tree().preorder() {
-            let n = match ev {
-                WalkEvent::Enter(n) => n,
-                WalkEvent::Leave(n) => {
-                    if owner.is_some_and(|(o, _)| o == n) {
-                        owner = None;
-                    }
-                    continue;
-                }
-                _ => continue,
-            };
-            match ast.kind(n) {
-                Some(SyntaxKind::ImplDecl) => {
-                    // The type is the last one written: `impl I for T`.
-                    let ty = ast
-                        .nodes(n)
-                        .filter(|&c| ast.kind(c) == Some(SyntaxKind::PathType))
-                        .last()
-                        .and_then(|t| ast.upper(t))
-                        .map_or("", |t| ast.text(t));
-                    owner = Some((n, ty));
-                }
-                Some(SyntaxKind::ConstDecl) => {
-                    let Some(t) = ast.lower(n) else { continue };
-                    let name = match owner {
-                        Some((_, ty)) if !ty.is_empty() => format!("{ty}.{}", ast.text(t)),
-                        _ => ast.text(t).to_string(),
-                    };
-                    consts.push(Const {
-                        unit: u,
-                        decl: n,
-                        whole: ast.span(n),
-                        at: ast.token_span(t),
-                        name,
-                    });
-                }
-                _ => {}
-            }
-        }
-    }
-    if consts.is_empty() {
+pub(crate) fn check(env: &Env<'_>, reach: &[Vec<(Span, Reach)>], out: &mut [Vec<Diagnostic>]) {
+    let mut nodes = collect(env);
+    if !nodes.iter().any(|n| n.constant) {
         return;
     }
-    let index: HashMap<(usize, u32), usize> = consts
+    // One node stands for every function named as a value: what a call
+    // through a function value may run. It sorts last, holds no span, and
+    // is left out of messages.
+    nodes.push(Node {
+        unit: usize::MAX,
+        decl: 0,
+        whole: Span::default(),
+        at: Span::default(),
+        name: String::new(),
+        constant: false,
+    });
+    // A reference whose site already has a diagnostic adds no edge: a call
+    // the type pass rejected must not also close a cycle (one diagnostic
+    // per root cause).
+    let errors: Vec<Vec<Span>> = env
+        .units
+        .iter()
+        .zip(out.iter())
+        .map(|(u, extra)| {
+            u.diagnostics
+                .iter()
+                .chain(extra)
+                .filter(|d| d.severity == agl_syntax::Severity::Error)
+                .map(|d| d.span)
+                .collect()
+        })
+        .collect();
+    let index: HashMap<(usize, u32), usize> = nodes
         .iter()
         .enumerate()
         .map(|(i, c)| ((c.unit, c.decl), i))
         .collect();
-    // Each constant's edges, in source order: the named constant and the
-    // reference's span.
-    let mut edges: Vec<Vec<(usize, Span)>> = consts.iter().map(|_| Vec::new()).collect();
-    for (u, sites) in reach.iter().enumerate() {
-        for (span, r) in sites {
-            let Reach::Item(it) = r else { continue };
-            if it.kind != ItemKind::Const {
-                continue;
-            }
-            let Some(&to) = index.get(&(it.unit, it.node)) else {
-                continue;
-            };
-            if let Some(from) = holder(&consts, u, *span)
-                && let Some(es) = edges.get_mut(from)
-            {
-                es.push((to, *span));
-            }
+    let edges = edges(env, &nodes, &index, reach, &errors);
+    let comp = components(&edges);
+    // How many nodes each set holds, so a cycle is found without a scan.
+    let mut sizes = vec![0usize; nodes.len()];
+    for &c in &comp {
+        if let Some(n) = sizes.get_mut(c) {
+            *n += 1;
         }
     }
-    for es in &mut edges {
-        es.sort_by_key(|(_, s)| s.start);
-    }
-    let comp = components(&edges);
-    let mut reported = vec![false; consts.len()];
-    // A depth-first search with an explicit stack: each frame is a node
-    // and the index of its next edge.
-    let mut state = vec![State::New; consts.len()];
+    let mut reported = vec![false; nodes.len()];
+    // A depth-first search from each constant, with an explicit stack:
+    // each frame is a node and the index of its next edge.
+    let mut state = vec![State::New; nodes.len()];
     let mut path: Vec<usize> = Vec::new();
-    for root in 0..consts.len() {
+    for root in (0..nodes.len()).filter(|&i| nodes.get(i).is_some_and(|n| n.constant)) {
         if state.get(root) != Some(&State::New) {
             continue;
         }
@@ -124,7 +105,7 @@ pub(crate) fn check(units: &[Unit], reach: &[Vec<(Span, Reach)>], out: &mut [Vec
         }
         path.push(root);
         while let Some(&(node, next)) = stack.last() {
-            let Some(&(to, span)) = edges.get(node).and_then(|es| es.get(next)) else {
+            let Some(&(to, _)) = edges.get(node).and_then(|es| es.get(next)) else {
                 if let Some(s) = state.get_mut(node) {
                     *s = State::Done;
                 }
@@ -144,29 +125,197 @@ pub(crate) fn check(units: &[Unit], reach: &[Vec<(Span, Reach)>], out: &mut [Vec
                     path.push(to);
                 }
                 Some(State::Open) => {
-                    let c = comp.get(node).copied().unwrap_or(node);
-                    if reported.get(c) == Some(&false) {
-                        if let Some(r) = reported.get_mut(c) {
-                            *r = true;
-                        }
-                        let from = path.iter().position(|&p| p == to).unwrap_or(0);
-                        let cycle = path.get(from..).unwrap_or_default();
-                        report(&consts, cycle, node, span, out);
+                    if comp
+                        .get(node)
+                        .is_some_and(|&c| reported.get(c) == Some(&true))
+                    {
+                        continue;
+                    }
+                    // The cycle runs from `to` along the path to `node`;
+                    // the constant innermost on it closes it.
+                    let from = path.iter().position(|&p| p == to).unwrap_or(0);
+                    let closer = path
+                        .get(from..)
+                        .unwrap_or_default()
+                        .iter()
+                        .rev()
+                        .find(|&&i| nodes.get(i).is_some_and(|n| n.constant));
+                    if let Some(&closer) = closer {
+                        report_once(&nodes, &edges, &comp, &mut reported, closer, out);
                     }
                 }
                 _ => {}
             }
         }
     }
+    // A cycle through a constant that the search reached only across an
+    // edge into a finished part: at the set's first constant.
+    for (i, n) in nodes.iter().enumerate() {
+        if n.constant && cyclic(&edges, &comp, &sizes, i) {
+            report_once(&nodes, &edges, &comp, &mut reported, i, out);
+        }
+    }
 }
 
-/// The constant of unit `u` whose declaration holds `span`. `consts` is
-/// in unit and source order, and declarations do not nest.
-fn holder(consts: &[Const], u: usize, span: Span) -> Option<usize> {
-    let i = consts.partition_point(|c| (c.unit, c.whole.start) <= (u, span.start));
+/// Reports constant `closer`'s cycle unless its set was reported.
+fn report_once(
+    nodes: &[Node],
+    edges: &[Vec<Edge>],
+    comp: &[usize],
+    reported: &mut [bool],
+    closer: usize,
+    out: &mut [Vec<Diagnostic>],
+) {
+    let c = comp.get(closer).copied().unwrap_or(closer);
+    if let Some(r) = reported.get_mut(c)
+        && !*r
+    {
+        *r = true;
+        report(nodes, edges, comp, closer, out);
+    }
+}
+
+/// Every constant and function of the package, in unit and source order.
+fn collect(env: &Env<'_>) -> Vec<Node> {
+    let mut nodes: Vec<Node> = Vec::new();
+    for (u, unit) in env.units.iter().enumerate() {
+        let Some(ast) = unit.ast() else { continue };
+        // The `impl` being walked and its type's name: an `impl` member
+        // is named `Grid.side`. Impls do not nest.
+        let mut owner: Option<(u32, &str)> = None;
+        for ev in ast.tree().preorder() {
+            let n = match ev {
+                WalkEvent::Enter(n) => n,
+                WalkEvent::Leave(n) => {
+                    if owner.is_some_and(|(o, _)| o == n) {
+                        owner = None;
+                    }
+                    continue;
+                }
+                _ => continue,
+            };
+            let constant = match ast.kind(n) {
+                Some(SyntaxKind::ImplDecl) => {
+                    // The type is the last one written: `impl I for T`.
+                    let ty = ast
+                        .nodes(n)
+                        .filter(|&c| ast.kind(c) == Some(SyntaxKind::PathType))
+                        .last()
+                        .and_then(|t| ast.upper(t))
+                        .map_or("", |t| ast.text(t));
+                    owner = Some((n, ty));
+                    continue;
+                }
+                Some(SyntaxKind::ConstDecl) => true,
+                Some(SyntaxKind::FnDecl) => false,
+                _ => continue,
+            };
+            let Some(t) = ast.lower(n) else { continue };
+            let name = match owner {
+                Some((_, ty)) if !ty.is_empty() => format!("{ty}.{}", ast.text(t)),
+                _ => ast.text(t).to_string(),
+            };
+            nodes.push(Node {
+                unit: u,
+                decl: n,
+                whole: ast.span(n),
+                at: ast.token_span(t),
+                name,
+                constant,
+            });
+        }
+    }
+    nodes
+}
+
+/// Each node's edges, in source order.
+fn edges(
+    env: &Env<'_>,
+    nodes: &[Node],
+    index: &HashMap<(usize, u32), usize>,
+    reach: &[Vec<(Span, Reach)>],
+    errors: &[Vec<Span>],
+) -> Vec<Vec<Edge>> {
+    let hub = nodes.len().saturating_sub(1);
+    let mut edges: Vec<Vec<Edge>> = nodes.iter().map(|_| Vec::new()).collect();
+    let mut taken: Vec<usize> = Vec::new();
+    for (u, sites) in reach.iter().enumerate() {
+        let errs = errors.get(u).map(Vec::as_slice).unwrap_or_default();
+        // A function named rather than called is recorded as an item and
+        // as taken at the same span: only the call counts as running it.
+        let taken_at: std::collections::HashSet<(u32, u32)> = sites
+            .iter()
+            .filter(|(_, r)| matches!(r, Reach::Taken(_)))
+            .map(|(s, _)| (s.start, s.end))
+            .collect();
+        for (span, r) in sites {
+            if errs
+                .iter()
+                .any(|e| span.start <= e.start && e.end <= span.end)
+            {
+                continue;
+            }
+            let tos: Vec<usize> = match r {
+                Reach::Item(it)
+                    if it.kind == ItemKind::Const
+                        || (it.kind == ItemKind::Fn
+                            && !taken_at.contains(&(span.start, span.end))) =>
+                {
+                    index
+                        .get(&(it.unit, it.node))
+                        .copied()
+                        .into_iter()
+                        .collect()
+                }
+                // Naming a function runs nothing; a call through a
+                // function value may run it (decision TL-6).
+                Reach::Taken(it) => {
+                    taken.extend(index.get(&(it.unit, it.node)));
+                    continue;
+                }
+                Reach::ValueCall => vec![hub],
+                Reach::Method(iface, member) => crate::api::graph::methods_of(env, iface, member)
+                    .iter()
+                    .filter_map(|k| index.get(k).copied())
+                    .collect(),
+                _ => continue,
+            };
+            let Some(from) = holder(nodes, u, *span) else {
+                continue;
+            };
+            if let Some(es) = edges.get_mut(from) {
+                es.extend(tos.into_iter().map(|to| (to, *span)));
+            }
+        }
+    }
+    taken.sort_unstable();
+    taken.dedup();
+    if let Some(es) = edges.get_mut(hub) {
+        es.extend(taken.into_iter().map(|to| (to, Span::default())));
+    }
+    for es in &mut edges {
+        es.sort_by_key(|(_, s)| s.start);
+    }
+    edges
+}
+
+/// The node of unit `u` whose declaration holds `span`. `nodes` is in
+/// unit and source order, and declarations do not nest.
+fn holder(nodes: &[Node], u: usize, span: Span) -> Option<usize> {
+    let i = nodes.partition_point(|c| (c.unit, c.whole.start) <= (u, span.start));
     let i = i.checked_sub(1)?;
-    let c = consts.get(i)?;
+    let c = nodes.get(i)?;
     (c.unit == u && span.end <= c.whole.end).then_some(i)
+}
+
+/// Whether node `i` lies on a cycle: its set has another node, or it
+/// reaches itself.
+fn cyclic(edges: &[Vec<Edge>], comp: &[usize], sizes: &[usize], i: usize) -> bool {
+    let c = comp.get(i).copied().unwrap_or(i);
+    sizes.get(c).is_some_and(|&n| n > 1)
+        || edges
+            .get(i)
+            .is_some_and(|es| es.iter().any(|&(to, _)| to == i))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -176,42 +325,85 @@ enum State {
     Done,
 }
 
-/// The diagnostic at `closer`, whose initializer reads `cycle[0]` at
-/// `span`; `cycle` runs from that constant to `closer` along the search.
+/// The shortest way from `closer` back to itself inside its set, as the
+/// nodes after `closer` (ending with it) and the span of `closer`'s own
+/// reference that starts it.
+fn cycle_from(edges: &[Vec<Edge>], comp: &[usize], closer: usize) -> Option<(Vec<usize>, Span)> {
+    let set = comp.get(closer).copied()?;
+    let mut parent: HashMap<usize, (usize, Span)> = HashMap::new();
+    let mut queue: VecDeque<usize> = VecDeque::from([closer]);
+    while let Some(n) = queue.pop_front() {
+        for &(to, span) in edges.get(n)? {
+            if comp.get(to) != Some(&set) {
+                continue;
+            }
+            if to == closer {
+                // Walk back to `closer`; `first` ends as its own edge.
+                let mut links = Vec::new();
+                let (mut at, mut first) = (n, span);
+                while at != closer {
+                    links.push(at);
+                    let &(p, s) = parent.get(&at)?;
+                    first = s;
+                    at = p;
+                }
+                links.reverse();
+                links.push(closer);
+                return Some((links, first));
+            }
+            if let std::collections::hash_map::Entry::Vacant(e) = parent.entry(to) {
+                e.insert((n, span));
+                queue.push_back(to);
+            }
+        }
+    }
+    None
+}
+
+/// The diagnostic at constant `closer`, naming its way back to itself.
 fn report(
-    consts: &[Const],
-    cycle: &[usize],
+    nodes: &[Node],
+    edges: &[Vec<Edge>],
+    comp: &[usize],
     closer: usize,
-    span: Span,
     out: &mut [Vec<Diagnostic>],
 ) {
-    let Some(c) = consts.get(closer) else { return };
-    let name = |i: &usize| consts.get(*i).map_or("?", |c| c.name.as_str());
-    let message = match cycle {
+    let Some(c) = nodes.get(closer) else { return };
+    let Some((links, first)) = cycle_from(edges, comp, closer) else {
+        return;
+    };
+    let hub = nodes.len().saturating_sub(1);
+    let links: Vec<usize> = links.into_iter().filter(|&i| i != hub).collect();
+    let step = |i: &usize| match nodes.get(*i) {
+        Some(n) if n.constant => format!("reads `{}`", n.name),
+        Some(n) => format!("calls `{}`", n.name),
+        None => "reads `?`".to_string(),
+    };
+    let message = match links.as_slice() {
         [only] if *only == closer => format!(
             "the constant `{}` needs its own value: its initializer reads `{}` itself",
             c.name, c.name
         ),
         _ => {
-            // `cycle` ends at `closer`, which the message names last.
-            let before = cycle.len().saturating_sub(1);
-            let links: Vec<String> = cycle
+            // `links` ends at `closer`, which the message names last.
+            let before = links.len().saturating_sub(1);
+            let named: Vec<String> = links
                 .iter()
                 .take(before.min(PATH_NAMES))
-                .map(|i| format!("`{}`", name(i)))
+                .map(step)
                 .collect();
             let more = if before > PATH_NAMES { ", …" } else { "" };
             format!(
-                "the constant `{}` needs its own value: its initializer reads {}{more}, which reads `{}`",
+                "the constant `{}` needs its own value: its initializer {}{more}, which reads `{}`",
                 c.name,
-                links.join(", which reads "),
+                named.join(", which "),
                 c.name
             )
         }
     };
     let mut d = Diagnostic::error("E0260", c.at, message);
     d.related.push(Related {
-        span,
+        span: first,
         message: "the reference that closes the cycle".to_string(),
     });
     if let Some(v) = out.get_mut(c.unit) {

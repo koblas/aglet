@@ -45,16 +45,6 @@ fn boom(n: Int) -> Bool {
   return true
 }
 
-// CN-1: a cycle through a function body is not E0260 yet (#96); the
-// interpreter stops on it.
-let looped: Int = through()
-
-fn through() -> Int {
-  looped + 1
-}
-
-let too_big: UInt8 = 200 + 100
-
 type Probe = { n: Int }
 
 impl Probe {
@@ -72,3 +62,52 @@ fn argument(n: Int) -> Int {
   assert n == 0, "the argument ran first"
   return n
 }
+
+fn odd() -> Int { 3 }
+
+fn halve(n: Int) -> Int
+  requires n % 2 == 0
+{
+  n / 2
+}
+
+fn double(n: Int) -> Int
+  ensures result == n * 2
+{
+  n * 3
+}
+
+type Meter = { reading: Int }
+
+impl Meter {
+  fn advance(self, by: Int) -> Meter
+    requires by >= 0
+  {
+    Meter(self.reading + by)
+  }
+}
+
+fn minus_one() -> Int {
+  -1
+}
+
+// Every `old(e)` runs on entry, so this traps though the clause would
+// not need it (decision TL-8).
+fn eager_old(n: Int) -> Int
+  ensures result > 0 || old(n * 9223372036854775807) > 0
+{ 1 }
+
+// A clause that itself traps reports that trap.
+fn squares_positive(n: Int) -> Int
+  requires n * n > 0
+{ n }
+
+fn large() -> Int { 9223372036854775807 }
+
+fn small(n: Int) -> Int
+  requires n > 0 &&
+    // the comment is not part of the report
+    n < 10
+{ n }
+
+fn twenty() -> Int { 20 }
