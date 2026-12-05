@@ -10,7 +10,7 @@ fn a() -> Int {
 
 // The standard library, the same way.
 fn b() -> Int {
-  std.time.ms(1)
+  std.time.ms(1).to_ms()
 }
 
 // Through a handle the file has not imported: no fix.
@@ -24,5 +24,5 @@ fn d(ledger: Int) -> Int {
 }
 
 pub fn helper() -> Int {
-  time.ms(2)
+  time.ms(2).to_ms()
 }

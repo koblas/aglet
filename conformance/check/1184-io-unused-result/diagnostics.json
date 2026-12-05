@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [],
+    "message": "this `Result<(), Cancelled | fs.Error>` is never used; handle it with `?` or `match`, or return it",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 45,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [],
+    "message": "this `Result<(), Cancelled | task.Closed>` is never used; handle it with `?` or `match`, or return it",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 11
+      }
+    }
+  }
+]

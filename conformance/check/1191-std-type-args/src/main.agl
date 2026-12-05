@@ -1,0 +1,39 @@
+module app
+
+import std.env
+import std.json
+import std.sql
+import std.string
+
+type Order = { sku: String }
+
+// Nothing decides `T` (E0210); DOC-SPEC 6 writes `json.decode<Order>`.
+fn load(text: String) -> Result<Int, json.Error> {
+  let order = json.decode(text)?
+  return Ok(string.debug(order).len())
+}
+
+// A `Seq` is not `Data` (E0250, IMP-23).
+fn encode(xs: List<Int>) -> String {
+  json.encode(xs.seq())
+}
+
+// `std.sql` lists no function, so nothing from it is a statement (E0910,
+// decision SL-20).
+fn run(q: sql.Statement) -> Int { 1 }
+
+fn raw() -> Int {
+  let q = sql.raw("select 1")
+  return run(sql.raw("select 1")) + run(q)
+}
+
+// An error in an argument is a cause of its own: the E0910 stays.
+fn raw_arg() -> Int {
+  run(sql.raw(nope))
+}
+
+// A name a closed module lacks is E0199 once per file (N-25), and never
+// an E0910: it is a mistake, not a std value.
+fn missing() -> Int {
+  run(env.nope) + run(env.nope)
+}

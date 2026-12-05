@@ -858,6 +858,9 @@ impl<'c, 'a> Body<'c, 'a> {
             return self.item_or_ctor(n);
         }
         if let Some(s) = facts.and_then(|f| f.std.get(&n)) {
+            if !s.built {
+                return self.unsupported(n, io_not_built(s.owner, &s.name));
+            }
             if s.constant {
                 return Expr::Std {
                     op: self.std_op(s.owner, &s.name),
@@ -997,6 +1000,9 @@ impl<'c, 'a> Body<'c, 'a> {
             return self.construct(callee, owner, values);
         }
         if let Some(s) = facts.and_then(|f| f.std.get(&callee)) {
+            if !s.built {
+                return self.unsupported(n, io_not_built(s.owner, &s.name));
+            }
             return self.std_call(n, callee, s.owner, &s.name.clone(), s.method, &args);
         }
         if let Some(r) = facts.and_then(|f| f.refine_of.get(&callee)).copied() {
@@ -1808,6 +1814,12 @@ impl<'c, 'a> Body<'c, 'a> {
         }
         Pat::Ctor { name, fields }
     }
+}
+
+/// A typed std member the interpreter does not run yet: the I/O std of
+/// build step 5 (design 036).
+fn io_not_built(owner: &str, name: &str) -> String {
+    not_built(&format!("`{owner}.{name}`"), "step 5")
 }
 
 fn refine_not_built() -> String {

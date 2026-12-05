@@ -1,0 +1,63 @@
+module app
+
+import std.c
+import std.fs
+import std.http
+import std.time
+
+// `Duration` implements Ord, Add, Sub and Show; `Instant` implements Ord
+// (DOC-SPEC 13, decision SL-21).
+fn spans(a: time.Duration; b: time.Duration) -> time.Duration {
+  let total = a + b
+  let left = total - b
+  if left < a {
+    return a
+  }
+  return left
+}
+
+fn shown(d: time.Duration) -> String { f"took {d}" }
+
+fn earlier(a: time.Instant; b: time.Instant) -> Bool {
+  a < b
+}
+
+// `c.Size` is a newtype (DOC-SPEC 4).
+fn size(n: UInt64) -> c.Size {
+  c.Size(n)
+}
+
+// Std record fields are not modelled yet (decision SL-19): they stay
+// silent.
+fn entry_size(e: fs.Entry) -> Int {
+  e.size
+}
+
+fn status(r: http.Response) -> Int {
+  r.status
+}
+
+// A listed impl's methods are members too (decision SL-24).
+fn printed(d: time.Duration) -> String {
+  d.show()
+}
+
+fn order(a: time.Duration; b: time.Duration) -> Ordering {
+  a.cmp(b)
+}
+
+// A package's own interface impl on a closed std type or capability
+// gives it that method too (decision SL-24).
+interface Describe {
+  fn describe(self) -> String
+}
+
+impl Describe for time.Duration {
+  fn describe(self) -> String { "span" }
+}
+
+impl Describe for Io {
+  fn describe(self) -> String { "io" }
+}
+
+fn described(d: time.Duration, io: Io) -> String { f"{d.describe()} {io.describe()}" }

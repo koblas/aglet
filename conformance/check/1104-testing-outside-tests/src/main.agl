@@ -6,5 +6,6 @@ import std.testing
 // files: each use here is E0820.
 fn setup(io: Io) -> Int {
   testing.file(io, "a.txt", content: "a")
+  testing.platform(io, io.env.platform())
   return testing.printed(io).len()
 }

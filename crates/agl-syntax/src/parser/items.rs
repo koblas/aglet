@@ -146,14 +146,20 @@ fn item(p: &mut Parser<'_>) {
 }
 
 /// `[ "pub" [ "opaque" ] ] [ "resource" ] "type" Upper [ TypeParams ] "=" TypeDef`.
+/// In an interface file an `opaque` or `resource` type may leave out its
+/// `= TypeDef`, as `agl api` writes an opaque type: `pub opaque type Secret`.
 fn type_decl(p: &mut Parser<'_>, m: Marker) {
     p.eat_kw(Keyword::Pub);
-    p.eat_kw(Keyword::Opaque);
-    p.eat_kw(Keyword::Resource);
+    let opaque = p.eat_kw(Keyword::Opaque);
+    let resource = p.eat_kw(Keyword::Resource);
     p.expect_kw(Keyword::Type);
     p.expect(TokenKind::Upper, "a type name");
     if p.at_p(Punct::Lt) {
         types::type_params(p);
+    }
+    if p.interface && (opaque || resource) && !p.at_p(Punct::Eq) {
+        m.complete(p, SyntaxKind::TypeDecl);
+        return;
     }
     p.expect_p(Punct::Eq);
     type_def(p);

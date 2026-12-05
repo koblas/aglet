@@ -112,10 +112,9 @@ fn task_given(t: take Task<Int>) -> Int {
   settle(take t)
 }
 
-// A std resource's methods are not modelled: the walk says nothing.
-fn std_file(f: take fs.File) -> Int {
-  f.flush()
-  return 0
+// A std resource's own `close` finishes it.
+fn std_file(files: Fs, f: take fs.File) -> Result<(), fs.Error | Cancelled> {
+  f.close(files)
 }
 
 resource type Two = { a: Handle, b: Handle, size: Int }

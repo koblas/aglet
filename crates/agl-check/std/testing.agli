@@ -1,0 +1,14 @@
+module std.testing
+
+// DOC-SPEC 13, "Other capabilities and test controls". Each function
+// takes the simulated `Io`, and may be used only in test files (E0820).
+
+pub fn file(io: Io, path: String; content: String)
+pub fn host(io: Io, name: String; handler: fn(Io, http.Request) -> http.Response)
+pub fn env(io: Io, name: String; value: String)
+pub fn platform(io: Io, value: env.Platform)
+pub fn stdin(io: Io, lines: List<String>)
+pub fn advance(io: Io, span: time.Duration)
+pub fn log_lines(io: Io) -> List<String>
+pub fn printed(io: Io) -> List<String>
+pub fn stand_in<F>(io: Io, target: F; with: F)

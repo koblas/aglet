@@ -25,10 +25,12 @@ fn closed(h: take Handle) -> Int {
 // A resource type declared with the keyword, holding a resource field.
 resource type Upload = { file: fs.File, name: String }
 
-// A std resource field is finished by a std method, which the checker
-// does not model; `todo` abandons it.
+// A std resource field is finished by its std `take self` method.
 impl Upload {
-  fn done(take self) -> String { todo }
+  fn done(take self, files: Fs) -> Result<String, fs.Error | Cancelled> {
+    self.file.close(files)?
+    return Ok(self.name)
+  }
 }
 
 // A task consumes too.

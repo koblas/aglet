@@ -157,7 +157,13 @@ struct Walked {
 }
 
 /// The std types that are resources (spec section 13).
-const STD_RESOURCES: &[(&str, &str)] = &[("fs", "File"), ("net", "Conn"), ("net", "Listener")];
+/// The prelude owners of section 8 and 11 whose listing is complete.
+const CAPABILITY_OWNERS: &[&str] = &[
+    "Io", "Group", "Task", "Clock", "Fs", "Net", "Rand", "Env", "Proc", "Console", "Log",
+];
+
+pub(crate) const STD_RESOURCES: &[(&str, &str)] =
+    &[("fs", "File"), ("net", "Conn"), ("net", "Listener")];
 
 /// The prelude's generic types and how many type arguments each takes;
 /// every other prelude type takes none.
@@ -683,30 +689,12 @@ impl<'a> Env<'a> {
                 }
             }
             Some(SyntaxKind::FnType) => {
-                // Each parameter type may be preceded by a mode keyword.
-                let mut params = Vec::new();
-                let mut mode = Mode::Read;
-                let mut result = Ty::Unit;
-                let mut after_arrow = false;
-                for c in ast.tree().children(n) {
-                    match c {
-                        agl_syntax::Child::Token(t) => match ast.token(*t).map(|k| k.kind) {
-                            Some(TokenKind::Keyword(Keyword::Mut)) => mode = Mode::Mut,
-                            Some(TokenKind::Keyword(Keyword::Take)) => mode = Mode::Take,
-                            Some(TokenKind::Punct(agl_syntax::Punct::Arrow)) => after_arrow = true,
-                            _ => {}
-                        },
-                        agl_syntax::Child::Node(m) => {
-                            let t = self.lower_at(sc, *m, depth + 1);
-                            if after_arrow {
-                                result = t;
-                            } else {
-                                params.push((mode, t));
-                                mode = Mode::Read;
-                            }
-                        }
-                    }
-                }
+                let (ps, r) = fn_type_shape(&ast, n);
+                let params = ps
+                    .into_iter()
+                    .map(|(mode, m)| (mode, self.lower_at(sc, m, depth + 1)))
+                    .collect();
+                let result = r.map_or(Ty::Unit, |r| self.lower_at(sc, r, depth + 1));
                 Ty::Fn(params, Box::new(result))
             }
             // A wrong number of arguments has its E0200 (decision GN-7).
@@ -1070,7 +1058,7 @@ impl<'a> Env<'a> {
                     .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))?;
                 Some(self.lower(&self.decl_scope(unit, decl), base))
             }
-            Ty::Named(Def::Std("net", "Port"), _) => Some(Ty::Prim(Prim::Int)),
+            Ty::Named(Def::Std(m, n), _) => self.std.refinement_base(m, n).cloned(),
             _ => None,
         }
     }
@@ -1303,7 +1291,10 @@ impl<'a> Env<'a> {
             };
         }
         match self.method_of(t, name) {
-            Found::Nothing if self.field(t, name).is_some() => Found::FieldCall,
+            Found::Nothing => match self.field(t, name) {
+                Some(ft) => Found::FieldCall(callable(&self.root(&ft))),
+                None => Found::Nothing,
+            },
             found => found,
         }
     }
@@ -1455,6 +1446,9 @@ impl<'a> Env<'a> {
     }
 
     fn field(&self, t: &Ty, name: &str) -> Option<Ty> {
+        if let Some(ft) = accessor(t, name) {
+            return Some(ft);
+        }
         self.fields(t)?
             .into_iter()
             .find(|(l, _)| l == name)
@@ -1469,6 +1463,13 @@ impl<'a> Env<'a> {
             Ty::Tuple(_) | Ty::Unit | Ty::Named(Def::Prelude(TEST), _)
         ) {
             return true;
+        }
+        // A capability's members are its listing and its accessors, and a
+        // std type with no body has only its listing (decision SL-24).
+        match t {
+            Ty::Named(Def::Prelude(n), _) => return CAPABILITY_OWNERS.contains(n),
+            Ty::Named(Def::Std(m, n), _) => return self.std.sealed(m, n),
+            _ => {}
         }
         let Ty::Named(Def::Pkg { module, name }, _) = t else {
             return false;
@@ -1587,7 +1588,8 @@ pub(crate) enum Found {
     /// are no method values. The inherent member, when it is one.
     MethodValue(Option<Item>),
     /// A field named as a method in a call: `r.f(x)` for `(r.f)(x)`.
-    FieldCall,
+    /// Whether the field's type may be a function.
+    FieldCall(bool),
     /// Methods of two or more interfaces (E0220).
     Ambiguous(Vec<Option<Def>>),
     /// A method a type parameter's bound declares (design 018), with the
@@ -1635,6 +1637,32 @@ fn prelude_iface_sig(iface: &str, member: &str) -> Option<Sig> {
     })
 }
 
+/// The capability accessors of DOC-SPEC 8's table, fields of `Io`
+/// (`io.fs`, `io.clock`, …), and `Group`'s `io` (decision SL-15). `io.group`
+/// is a method (DOC-SPEC 11).
+pub(crate) const ACCESSORS: &[(&str, &str, &str)] = &[
+    ("Io", "clock", "Clock"),
+    ("Io", "net", "Net"),
+    ("Io", "fs", "Fs"),
+    ("Io", "rand", "Rand"),
+    ("Io", "env", "Env"),
+    ("Io", "proc", "Proc"),
+    ("Io", "console", "Console"),
+    ("Io", "log", "Log"),
+    ("Group", "io", "Io"),
+];
+
+/// The type of accessor `name` of capability `t`.
+fn accessor(t: &Ty, name: &str) -> Option<Ty> {
+    let Ty::Named(Def::Prelude(c), _) = t else {
+        return None;
+    };
+    ACCESSORS
+        .iter()
+        .find(|(o, n, _)| o == c && *n == name)
+        .map(|(_, _, ft)| Ty::prelude(ft, Vec::new()))
+}
+
 /// The prelude capability of test files (DOC-SPEC 12).
 pub(crate) const TEST: &str = "Test";
 
@@ -1645,6 +1673,12 @@ const PRELUDE_OWNER: u32 = u32::MAX;
 /// The owner of `Test`'s methods' type parameters: none is written, so
 /// their `T: Data` bound comes from [`Env::written_bounds`]. Distinct from
 /// [`PRELUDE_OWNER`], so prelude constructors get no such bound.
+/// Whether a field of type `t` may be called: a function, or a type not
+/// known yet.
+fn callable(t: &Ty) -> bool {
+    matches!(t, Ty::Fn(..) | Ty::Param(_) | Ty::Var(_) | Ty::Unknown)
+}
+
 const TEST_OWNER: u32 = PRELUDE_OWNER - 1;
 
 /// Member `name` of a `Test` value: the field `io` and the methods of
@@ -1654,7 +1688,7 @@ fn test_member(name: &str, call: bool) -> Found {
         (Some(sig), true) => Found::Prelude(sig),
         (Some(_), false) => Found::MethodValue(None),
         (None, false) if name == "io" => Found::Field(Ty::prelude("Io", Vec::new())),
-        (None, true) if name == "io" => Found::FieldCall,
+        (None, true) if name == "io" => Found::FieldCall(false),
         (None, _) => Found::Nothing,
     }
 }
@@ -1789,7 +1823,9 @@ pub(crate) fn prelude_ctor(name: &str) -> Option<Ctor> {
     })
 }
 
-fn param_mode(ast: &Ast<'_>, p: u32) -> Mode {
+/// The mode a parameter or argument is written with: `mut`, `take` or
+/// none.
+pub(crate) fn param_mode(ast: &Ast<'_>, p: u32) -> Mode {
     if ast.has_keyword(p, Keyword::Mut) {
         Mode::Mut
     } else if ast.has_keyword(p, Keyword::Take) {
@@ -1797,6 +1833,31 @@ fn param_mode(ast: &Ast<'_>, p: u32) -> Mode {
     } else {
         Mode::Read
     }
+}
+
+/// The parts of a written function type: each parameter's mode and type
+/// node, and the result's type node after `->` (`()` when there is none).
+pub(crate) fn fn_type_shape(ast: &Ast<'_>, n: u32) -> (Vec<(Mode, u32)>, Option<u32>) {
+    let mut params = Vec::new();
+    let mut mode = Mode::Read;
+    let mut result = None;
+    let mut after_arrow = false;
+    for c in ast.tree().children(n) {
+        match c {
+            agl_syntax::Child::Token(t) => match ast.token(*t).map(|k| k.kind) {
+                Some(TokenKind::Keyword(Keyword::Mut)) => mode = Mode::Mut,
+                Some(TokenKind::Keyword(Keyword::Take)) => mode = Mode::Take,
+                Some(TokenKind::Punct(agl_syntax::Punct::Arrow)) => after_arrow = true,
+                _ => {}
+            },
+            agl_syntax::Child::Node(m) if after_arrow => result = Some(*m),
+            agl_syntax::Child::Node(m) => {
+                params.push((mode, *m));
+                mode = Mode::Read;
+            }
+        }
+    }
+    (params, result)
 }
 
 /// The result type node of a function: the type after `->`.

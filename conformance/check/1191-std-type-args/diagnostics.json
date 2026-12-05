@@ -1,0 +1,142 @@
+[
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer the type of this binding: `_` is not decided by its value; annotate it, as in `let xs: List<Int> = []`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Seq<Int>` does not implement `Data`, which `json.encode`'s parameter `T` needs: pass a type that implements `Data`",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0910",
+    "docs": "agl explain E0910",
+    "fixes": [],
+    "message": "a SQL statement must be a plain literal written where the statement is expected; this value comes from a standard library member the checker does not know to return a `sql.Statement`",
+    "related": [],
+    "rule": "sql-not-literal",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0910",
+    "docs": "agl explain E0910",
+    "fixes": [],
+    "message": "a SQL statement must be a plain literal written where the statement is expected; this value comes from a standard library member the checker does not know to return a `sql.Statement`",
+    "related": [],
+    "rule": "sql-not-literal",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 42,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 41,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0910",
+    "docs": "agl explain E0910",
+    "fixes": [],
+    "message": "a SQL statement must be a plain literal written where the statement is expected; this value comes from a standard library member the checker does not know to return a `sql.Statement`",
+    "related": [],
+    "rule": "sql-not-literal",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `nope`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "module `std.env` has no function or constant `nope`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 38
+      }
+    }
+  }
+]

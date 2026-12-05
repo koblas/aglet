@@ -1,0 +1,26 @@
+module app
+
+import std.fs
+import std.json
+
+// Wrong argument type, and a missing label.
+fn read(files: Fs) -> Result<String, fs.Error | Cancelled> {
+  files.read_string(3)
+}
+
+fn write(files: Fs) -> Result<(), fs.Error | Cancelled> {
+  files.write_string("a.txt", "text")
+}
+
+// `json.parse` fails with `json.Error`, which this error set lacks.
+fn parse(text: String) -> Result<json.Value, fs.Error> {
+  let value = json.parse(text)?
+  return Ok(value)
+}
+
+// A typed result at the wrong type.
+fn length(files: Fs) -> Result<Bool, fs.Error | Cancelled> {
+  let text = files.read_string("a.txt")?
+  let n: Bool = text.len()
+  return Ok(n)
+}

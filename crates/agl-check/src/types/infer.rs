@@ -82,8 +82,8 @@ struct Frame {
     callee: Option<Callee>,
     /// What each `Arg` of an `ArgList` expects.
     args: HashMap<u32, Ty>,
-    /// A lambda's parameter types.
-    params: Vec<Ty>,
+    /// A lambda's parameter types, and the mode each is written with.
+    params: Vec<(Mode, Ty)>,
     /// A `match` one of whose patterns got a diagnostic: no E0107 or
     /// E0108 for it.
     pat_errs: bool,
@@ -143,6 +143,10 @@ pub(crate) struct Walk<'e, 'a> {
     pub(crate) stray_names: Vec<Span>,
     /// Spans of the patterns of arms reported unreachable (E0108).
     pub(crate) dead_patterns: Vec<Span>,
+    /// Lambda parameters written without the `mut` or `take` their
+    /// expected type gives, with that mode: the E0200 on the lambda is
+    /// the one report (decision SL-23).
+    pub(crate) mode_misses: HashMap<u32, Mode>,
     /// See [`Typed::of_drops`].
     of_drops: HashSet<u32>,
     /// The `CallExpr`s of `Resolved::of_fixes`.
@@ -193,6 +197,10 @@ pub(crate) struct Walk<'e, 'a> {
     /// Type variables of calls decided by a type that already stores a
     /// second-class type, reported where it is written: no E0440 for them.
     sc_vars: HashSet<u32>,
+    /// The type variables a closure's result decides, as `T` in
+    /// `io.group(fn(g) { … })`: a second-class one is reported at the
+    /// closure (E0440, `closure_results`), not again at the call.
+    closure_vars: HashSet<u32>,
     /// What the linearity pass reads (design 025, part C).
     lin: linear::Facts,
     /// Every package function a body reaches, by the node that reaches it
@@ -288,6 +296,7 @@ pub(crate) fn check_file(
         std_bindings: std::collections::HashSet::new(),
         stray_names: Vec::new(),
         dead_patterns: Vec::new(),
+        mode_misses: HashMap::new(),
         of_drops: HashSet::new(),
         of_calls: res.of_fixes.iter().map(|&(_, c)| c).collect(),
         statements: HashSet::new(),
@@ -309,6 +318,7 @@ pub(crate) fn check_file(
         name_sites: Default::default(),
         closures: Vec::new(),
         sc_vars: HashSet::new(),
+        closure_vars: HashSet::new(),
         lin: linear::Facts::default(),
         reach: Vec::new(),
         item_reached: HashSet::new(),
@@ -346,10 +356,20 @@ pub(crate) fn check_file(
         values: w.values,
         stray: w.stray_names,
         dead: w.dead_patterns,
+        mode_misses: w.mode_misses.keys().map(|&p| w.ast.span(p)).collect(),
         of_drops: w.of_drops,
         statements: w.statements,
         self_eq: w.self_eq,
         reach: w.reach,
+    }
+}
+
+/// How to handle a value E0330 or E0331 reports: a task is finished by
+/// its own methods (DOC-SPEC 11), a `Result` by `?` or `match`.
+fn handle_advice(t: &Ty) -> &'static str {
+    match t {
+        Ty::Named(Def::Prelude("Task"), _) => "finish it with `join` or `cancel`, or return it",
+        _ => "handle it with `?` or `match`, or return it",
     }
 }
 
@@ -363,6 +383,9 @@ pub(crate) struct Typed {
     /// Patterns of unreachable arms: E0108's removal fix also clears the
     /// E0161 of each binding in them.
     pub(crate) dead: Vec<Span>,
+    /// Lambda parameters that leave out an expected `mut`: the scope
+    /// walk's E0400 on assigning one gives way to the lambda's E0200.
+    pub(crate) mode_misses: Vec<Span>,
     /// `CallExpr`s of `Pct(3)` whose expected type takes no `Option`, so
     /// the `.of` fix would only trade E0199 for E0200 (design 013).
     pub(crate) of_drops: HashSet<u32>,
@@ -447,6 +470,8 @@ pub(crate) struct StdFact {
     pub(crate) constant: bool,
     /// A method: the callee's base is its receiver.
     pub(crate) method: bool,
+    /// Whether the interpreter runs it; the I/O std waits for build step 5.
+    pub(crate) built: bool,
 }
 
 /// The refinement an `R.of` checks.
@@ -1075,10 +1100,15 @@ impl Walk<'_, '_> {
                     .nodes(p)
                     .find(|&c| self.ast.kind(c).is_some_and(SyntaxKind::is_type))
                     .map(|c| self.env.lower(&self.scope, c));
-                let from_expected = expected
-                    .as_ref()
-                    .and_then(|(ps, _)| ps.get(i))
-                    .map(|(_, t)| t.clone());
+                let slot = expected.as_ref().and_then(|(ps, _)| ps.get(i));
+                let written = super::env::param_mode(&self.ast, p);
+                if let Some(&(m, _)) = slot
+                    && written == Mode::Read
+                    && m != Mode::Read
+                {
+                    self.mode_misses.insert(p, m);
+                }
+                let from_expected = slot.map(|(_, t)| t.clone());
                 let ty = ann.or(from_expected).unwrap_or(Ty::Unknown);
                 if let Some(&id) = self.res.binds.get(&p) {
                     self.bindings.insert(id, ty.clone());
@@ -1090,10 +1120,15 @@ impl Walk<'_, '_> {
                         self.refutable_binding(pattern::Site::Param, tp);
                     }
                 }
-                tys.push(ty);
+                tys.push((written, ty));
             }
         }
         let declared = result_type(&self.ast, n).map(|r| self.env.lower(&self.scope, r));
+        // The variable itself, not what it is bound to: an expected
+        // result may have decided it already (`-> Group { io.group(…) }`).
+        if let Some((_, Ty::Var(v))) = &expected {
+            self.closure_vars.insert(*v);
+        }
         let (result, inferred) = match (declared, expected) {
             (Some(t), _) => (t, false),
             (None, Some((_, r))) => (r, false),
@@ -1315,8 +1350,9 @@ impl Walk<'_, '_> {
                 let declared = f.ann.clone().unwrap_or(Ty::Unknown);
                 let result = self.finish_closure(n).unwrap_or(declared);
                 self.closures.push((n, result.clone()));
-                let params = f.params.iter().map(|t| (Mode::Read, t.clone())).collect();
-                Ty::Fn(params, Box::new(result))
+                // A parameter written `mut` or `take` keeps its mode in the
+                // closure's type (`cell.with(io, fn(mut s) { … })`).
+                Ty::Fn(f.params.clone(), Box::new(result))
             }
             SyntaxKind::LetStmt | SyntaxKind::VarStmt => {
                 self.binding(&f);
@@ -1370,7 +1406,9 @@ impl Walk<'_, '_> {
         match expect {
             Expect::Discard => self.discard(n, kind, &ty),
             Expect::Ty(e) => {
-                if self.fits(&ty, &e) {
+                if self.unknown_statement(n, &e, &ty) {
+                    e
+                } else if self.fits(&ty, &e) {
                     ty
                 } else {
                     let span = self.ast.span(n);
@@ -1623,9 +1661,8 @@ impl Walk<'_, '_> {
                 let span = self.ast.span(n);
                 let risky = self.env.risky(&other);
                 let message = if risky == Tri::Yes {
-                    format!(
-                        "this `{tn}` is never used; handle it with `?` or `match`, or return it"
-                    )
+                    let how = handle_advice(&other);
+                    format!("this `{tn}` is never used; {how}")
                 } else {
                     format!("the value of this `{tn}` expression is never used")
                 };
@@ -2227,7 +2264,10 @@ impl Walk<'_, '_> {
                         }
                         return t.clone();
                     }
-                    self.std_unknown.insert(n);
+                    // A name a closed module lacks is E0199, not a value.
+                    if !sm.closed {
+                        self.std_unknown.insert(n);
+                    }
                 }
                 if matches!(target, Target::Dependency) {
                     self.reach.push((self.ast.span(n), Reach::Dependency));
@@ -2406,7 +2446,7 @@ impl Walk<'_, '_> {
                     positional.next()
                 };
                 let Some(p) = p else { continue };
-                let mode = arg_mode(&self.ast, a);
+                let mode = super::env::param_mode(&self.ast, a);
                 let span = self.ast.span(a);
                 // A `mut` marker on a place that cannot be `mut` is E0400
                 // already: one diagnostic for one marker. A path's receiver
@@ -2516,7 +2556,6 @@ impl Walk<'_, '_> {
                 let r = self.env.root(&self.tab.resolve(&t));
                 match self.tab.shallow(&r) {
                     Ty::Unknown | Ty::Var(_) => r,
-                    Ty::Named(Def::Std("time", "Duration"), _) => r,
                     x if self.is_numeric(&x) => r,
                     other => {
                         let tn = self.name_of(&other);
@@ -2583,9 +2622,28 @@ impl Walk<'_, '_> {
             }
             if !self.fits(&r, &l) && !matches!(self.tab.walk(&l), Ty::Unknown) {
                 let l = self.env.root(&self.tab.resolve(&l));
-                if !self.fits(&r, &l) {
+                // A std type with no `+` gets that one report, not a
+                // second one for the other operand.
+                let no_add = matches!(l, Ty::Named(Def::Std(..), _))
+                    && self.env.implements(&l, &Bound::bare(Def::Prelude("Add"))) == Tri::No;
+                if !no_add && !self.fits(&r, &l) {
                     self.mismatch(self.ast.span(rn), &l, &r);
                 }
+            }
+        }
+        // A std type's `-` and `*` take two operands of that type: the
+        // other one is checked when the impl exists (decision SL-21).
+        if let Some(iface) = match op {
+            Punct::Minus => Some("Sub"),
+            Punct::Star => Some("Mul"),
+            _ => None,
+        } {
+            let lr = self.env.root(&self.tab.resolve(&l));
+            if matches!(lr, Ty::Named(Def::Std(..), _))
+                && self.env.implements(&lr, &Bound::bare(Def::Prelude(iface))) != Tri::No
+                && !self.fits(&r, &lr)
+            {
+                self.mismatch(self.ast.span(rn), &lr, &r);
             }
         }
         let l = self.env.root(&self.tab.resolve(&l));
@@ -2635,9 +2693,8 @@ impl Walk<'_, '_> {
                 let ordered = match &t {
                     Ty::Prim(p) => *p != Prim::Bool,
                     Ty::Unknown | Ty::Var(_) | Ty::Never => true,
-                    Ty::Named(Def::Std(..), _) => true,
                     // `through_iface` reports its own E0200.
-                    Ty::Named(Def::Pkg { .. }, _) | Ty::Param(_) => {
+                    Ty::Named(Def::Pkg { .. } | Def::Std(..), _) | Ty::Param(_) => {
                         self.through_iface(span, sym, &t, "Ord");
                         true
                     }
@@ -2656,7 +2713,10 @@ impl Walk<'_, '_> {
                     Punct::Star => Some("Mul"),
                     _ => None,
                 };
-                let user = matches!(t, Ty::Named(Def::Pkg { .. }, _) | Ty::Param(_));
+                let user = matches!(
+                    t,
+                    Ty::Named(Def::Pkg { .. } | Def::Std(..), _) | Ty::Param(_)
+                );
                 match (&t, iface) {
                     (Ty::Unknown | Ty::Var(_), _) => t,
                     _ if self.is_numeric(&t) => t,
@@ -2689,6 +2749,11 @@ impl Walk<'_, '_> {
             return true;
         }
         let tn = self.name_of(t);
+        if matches!(t, Ty::Named(Def::Std(..), _)) {
+            // A std type's impls are its listing's; none can be added.
+            self.error("E0200", span, format!("`{sym}` is not defined for `{tn}`"));
+            return false;
+        }
         let fix = match t {
             // An interface's `Self` takes no bound: a law sees only the
             // interface's own methods.
@@ -2850,6 +2915,7 @@ impl Walk<'_, '_> {
                 name: name.to_string(),
                 constant: false,
                 method: false,
+                built: self.env.std.built(owner, name),
             },
         );
     }
@@ -2936,6 +3002,44 @@ impl Walk<'_, '_> {
             .filter_map(|f| f.kind)
             .find(|&k| !passes(k))
             == Some(SyntaxKind::BinExpr)
+    }
+
+    /// E0910 for a value of an unmodelled std member where a
+    /// `sql.Statement` is expected, as `sql.raw(…)` (decision SL-20): no
+    /// std function is known to return a statement, and a statement is a
+    /// plain literal or a value already typed `Statement`.
+    fn unknown_statement(&mut self, n: u32, expected: &Ty, found: &Ty) -> bool {
+        if !matches!(self.tab.walk(found), Ty::Unknown)
+            || !is_statement(&self.tab.shallow(expected))
+            || self.operand()
+            || !self.std_origin_of(n)
+        {
+            return false;
+        }
+        // A member already reported in the callee (`sql.Statement(name)`,
+        // E0197) is the root cause; an error in an argument is another one.
+        let at = self.ast.span(n);
+        let callee = match self.ast.kind(n) {
+            Some(SyntaxKind::CallExpr) => self.ast.nodes(n).next().map(|c| self.ast.span(c)),
+            _ => None,
+        }
+        .unwrap_or(at);
+        if self
+            .out
+            .iter()
+            .any(|d| d.span.start >= callee.start && d.span.end <= callee.end)
+        {
+            return true;
+        }
+        self.error(
+            "E0910",
+            at,
+            "a SQL statement must be a plain literal written where the statement is expected; \
+             this value comes from a standard library member the checker does not know to \
+             return a `sql.Statement`"
+                .into(),
+        );
+        true
     }
 
     /// E0910 for a `String` where a `sql.Statement` is expected; says
@@ -3251,12 +3355,11 @@ impl Walk<'_, '_> {
             && self.env.risky(&settled) == Tri::Yes
         {
             let tn = self.name_of(&settled);
+            let how = handle_advice(&self.tab.resolve(&settled));
             self.error(
                 "E0331",
                 self.ast.span(f.node),
-                format!(
-                    "`let _ =` discards this `{tn}`; handle it with `?` or `match`, or return it"
-                ),
+                format!("`let _ =` discards this `{tn}`; {how}"),
             );
         }
         match f.kind {
@@ -3841,16 +3944,6 @@ fn arg_label(ast: &Ast<'_>, a: u32) -> Option<String> {
     let is_label = ast.token(first)?.kind == TokenKind::Lower
         && ast.token(second)?.kind == TokenKind::Punct(Punct::Colon);
     is_label.then(|| ast.text(first).to_string())
-}
-
-fn arg_mode(ast: &Ast<'_>, a: u32) -> Mode {
-    if ast.has_keyword(a, Keyword::Mut) {
-        Mode::Mut
-    } else if ast.has_keyword(a, Keyword::Take) {
-        Mode::Take
-    } else {
-        Mode::Read
-    }
 }
 
 fn shape_text(c: &Callee, name: impl Fn(&Ty) -> String) -> String {

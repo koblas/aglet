@@ -10,12 +10,12 @@
     "span": {
       "end": {
         "col": 26,
-        "line": 10
+        "line": 11
       },
       "file": "src/main.agl",
       "start": {
         "col": 18,
-        "line": 10
+        "line": 11
       }
     }
   },
@@ -30,12 +30,12 @@
     "span": {
       "end": {
         "col": 20,
-        "line": 11
+        "line": 12
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 11
+        "line": 12
       }
     }
   },
@@ -50,12 +50,32 @@
     "span": {
       "end": {
         "col": 23,
-        "line": 12
+        "line": 13
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 12
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "module `std.env` has no function or constant `nope`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 14
       }
     }
   },
@@ -70,12 +90,12 @@
     "span": {
       "end": {
         "col": 21,
-        "line": 18
+        "line": 20
       },
       "file": "src/main.agl",
       "start": {
         "col": 20,
-        "line": 18
+        "line": 20
       }
     }
   },
@@ -90,12 +110,12 @@
     "span": {
       "end": {
         "col": 38,
-        "line": 19
+        "line": 21
       },
       "file": "src/main.agl",
       "start": {
         "col": 32,
-        "line": 19
+        "line": 21
       }
     }
   },
@@ -110,12 +130,12 @@
     "span": {
       "end": {
         "col": 40,
-        "line": 20
+        "line": 22
       },
       "file": "src/main.agl",
       "start": {
         "col": 34,
-        "line": 20
+        "line": 22
       }
     }
   },
@@ -130,12 +150,12 @@
     "span": {
       "end": {
         "col": 37,
-        "line": 27
+        "line": 29
       },
       "file": "src/main.agl",
       "start": {
         "col": 21,
-        "line": 27
+        "line": 29
       }
     }
   },
@@ -150,12 +170,12 @@
     "span": {
       "end": {
         "col": 31,
-        "line": 28
+        "line": 30
       },
       "file": "src/main.agl",
       "start": {
         "col": 21,
-        "line": 28
+        "line": 30
       }
     }
   },
@@ -170,12 +190,12 @@
     "span": {
       "end": {
         "col": 31,
-        "line": 29
+        "line": 31
       },
       "file": "src/main.agl",
       "start": {
         "col": 21,
-        "line": 29
+        "line": 31
       }
     }
   },
@@ -190,12 +210,12 @@
     "span": {
       "end": {
         "col": 25,
-        "line": 30
+        "line": 32
       },
       "file": "src/main.agl",
       "start": {
         "col": 19,
-        "line": 30
+        "line": 32
       }
     }
   },
@@ -210,12 +230,12 @@
     "span": {
       "end": {
         "col": 42,
-        "line": 30
+        "line": 32
       },
       "file": "src/main.agl",
       "start": {
         "col": 36,
-        "line": 30
+        "line": 32
       }
     }
   },
@@ -230,12 +250,12 @@
     "span": {
       "end": {
         "col": 7,
-        "line": 36
+        "line": 38
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 36
+        "line": 38
       }
     }
   },
@@ -250,12 +270,12 @@
     "span": {
       "end": {
         "col": 17,
-        "line": 37
+        "line": 39
       },
       "file": "src/main.agl",
       "start": {
         "col": 10,
-        "line": 37
+        "line": 39
       }
     }
   }

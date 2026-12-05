@@ -4,5 +4,5 @@ module app.d
 import std.time as clock
 
 fn d(time: Int) -> Int {
-  clock.ms(time)
+  clock.ms(time).to_ms()
 }

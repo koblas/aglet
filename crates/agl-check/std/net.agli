@@ -1,0 +1,30 @@
+module std.net
+
+// DOC-SPEC 13, "Files and network". `Listener`'s `accept` and `close`
+// have no written results; they are read as `Conn`'s (decision SL-17).
+
+pub resource type Conn
+pub resource type Listener
+pub type Port = Int in 0..=65535
+pub type Error =
+  | Refused
+  | Unreachable
+  | Reset
+  | Denied(host: String)
+  | Failed(reason: String)
+pub fn serve(io: Io, listener: take Listener, handler: fn(Io, take Conn) -> ()) -> Result<(), Error | Cancelled>
+
+impl Net
+fn connect(self; host: String, port: Port) -> Result<Conn, Error | Cancelled>
+fn listen(self; host: String, port: Port) -> Result<Listener, Error | Cancelled>
+fn only(self; hosts: List<String>) -> Net
+
+impl Conn
+fn read(self, net: Net; max: Positive) -> Result<Option<Bytes>, Error | Cancelled>
+fn read_into(self, net: Net, buffer: mut Bytes; max: Positive) -> Result<Option<Positive>, Error | Cancelled>
+fn write(self, net: Net, data: Bytes) -> Result<(), Error | Cancelled>
+fn close(take self, net: Net) -> Result<(), Error | Cancelled>
+
+impl Listener
+fn accept(self, net: Net) -> Result<Conn, Error | Cancelled>
+fn close(take self, net: Net) -> Result<(), Error | Cancelled>

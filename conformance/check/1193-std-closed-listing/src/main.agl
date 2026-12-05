@@ -1,0 +1,23 @@
+module app
+
+import std.fs
+import std.json
+import std.time
+
+// A capability, and a std type with no fields, have only what their
+// listing gives (decision SL-24): anything else is E0199.
+fn millis(d: time.Duration) -> Int {
+  d.to_millis()
+}
+
+fn nap(io: Io) -> Result<(), Cancelled> {
+  io.sleep(time.ms(1))
+}
+
+fn text(v: json.Value) -> Int {
+  v.text().len()
+}
+
+fn flush(f: fs.File) -> Int {
+  f.flush()
+}

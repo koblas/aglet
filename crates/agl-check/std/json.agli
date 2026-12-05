@@ -1,0 +1,15 @@
+module std.json
+
+// DOC-SPEC 13, "Time and JSON".
+
+pub type Value =
+  | Null
+  | Boolean(value: Bool)
+  | Number(value: Float)
+  | Text(value: String)
+  | Array(items: List<Value>)
+  | Object(fields: Map<String, Value>)
+pub type Error = { message: String, path: String }
+pub fn parse(text: String) -> Result<Value, Error>
+pub fn encode<T: Data>(value: T) -> String
+pub fn decode<T: Data>(text: String) -> Result<T, Error>

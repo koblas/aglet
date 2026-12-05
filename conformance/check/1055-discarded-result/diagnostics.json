@@ -43,7 +43,7 @@
     "code": "E0331",
     "docs": "agl explain E0331",
     "fixes": [],
-    "message": "`let _ =` discards this `Task<Int>`; handle it with `?` or `match`, or return it",
+    "message": "`let _ =` discards this `Task<Int>`; finish it with `join` or `cancel`, or return it",
     "related": [],
     "rule": "discarded-result",
     "severity": "error",

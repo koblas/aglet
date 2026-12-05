@@ -1,12 +1,12 @@
 module app
 
-import std.json
+import std.http
 
 type Status =
   | Pending
   | Shipped(eta: Int)
 
-fn unknown_value(v: json.Value) -> Int {
+fn unknown_value(v: http.Response) -> Int {
   match v.get("k") {
     Some(_) => 1,
   }
@@ -19,7 +19,7 @@ fn unresolved(s: Status) -> Int {
   }
 }
 
-fn unknown_int(v: json.Value) -> Int {
+fn unknown_int(v: http.Response) -> Int {
   match v.size() {
     0 => 1,
   }
@@ -33,8 +33,8 @@ fn generic<T>(x: Option<T>) -> Int {
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
-  let n = unknown_value(json.Value.null()) +
-    unknown_int(json.Value.null()) +
+  let n = unknown_value(http.text(200, "ok")) +
+    unknown_int(http.text(200, "ok")) +
     unresolved(Pending) +
     generic(Some(1))
   assert n + args.len() >= 0, "used"

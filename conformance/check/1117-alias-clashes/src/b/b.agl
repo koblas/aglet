@@ -6,5 +6,5 @@ import app.left.item
 import app.right.item as time
 
 fn b() -> Int {
-  item.f() + time.ms(1)
+  item.f() + time.ms(1).to_ms()
 }

@@ -1,0 +1,30 @@
+module app
+
+// Derived capabilities are capabilities: bound with `let`, passed on, and
+// given to a closure as a parameter (DOC-SPEC 8).
+fn tick(c: Clock) -> Int { 1 }
+
+fn near(files: Fs) -> Int { 0 }
+
+fn far(net: Net) -> Int { 0 }
+
+fn derived(io: Io) -> Int {
+  let c = io.clock
+  let data = io.fs.dir("data").read_only()
+  let narrow = io.net.only(hosts: ["api.example.com"])
+  return tick(c) + near(data) + far(narrow)
+}
+
+fn through_group(io: Io) -> Int {
+  io.group(fn(g) {
+    let inner = g.io
+    return tick(inner.clock)
+  })
+}
+
+fn as_parameter(io: Io) -> Result<Int, Cancelled> {
+  io.group(fn(g) {
+    g.spawn(fn(t) { tick(t.clock) })
+      .join()
+  })
+}

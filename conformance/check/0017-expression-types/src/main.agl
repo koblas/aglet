@@ -1,7 +1,6 @@
 module app
 
 import std.json
-import std.time
 
 type Percent = Int in 0..=100
 
@@ -163,10 +162,6 @@ fn inferred_closure(o: Option<Int>, r: Result<Int, Missing>) -> Int {
     (Some(x), Ok(y)) => x + y,
     _ => 0,
   }
-}
-
-fn negate(d: time.Duration) -> time.Duration {
-  -d
 }
 
 fn widen(n: Int) -> Int {

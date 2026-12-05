@@ -1,0 +1,62 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `fn(Int) -> Int`, found `fn(mut Int) -> Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `fn(mut Int) -> ()`, found `fn(Int) -> ()`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `fn(Io, take net.Conn) -> ()`, found `fn(Io, net.Conn) -> ()`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 55,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 33
+      }
+    }
+  }
+]

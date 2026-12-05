@@ -1,0 +1,172 @@
+[
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`t` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`t` is given away here",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 9
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 17,
+            "line": 9
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [],
+    "message": "this `Result<Int, Cancelled>` is never used; handle it with `?` or `match`, or return it",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0331",
+    "docs": "agl explain E0331",
+    "fixes": [],
+    "message": "`let _ =` discards this `Result<(), Cancelled | fs.Error>`; handle it with `?` or `match`, or return it",
+    "related": [],
+    "rule": "discarded-result",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [],
+    "message": "this `Task<Int>` is never used; finish it with `join` or `cancel`, or return it",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0331",
+    "docs": "agl explain E0331",
+    "fixes": [],
+    "message": "`let _ =` discards this `Task<Int>`; finish it with `join` or `cancel`, or return it",
+    "related": [],
+    "rule": "discarded-result",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0421",
+    "docs": "agl explain E0421",
+    "fixes": [],
+    "message": "this closure captures `file`, a resource (`fs.File`), which is never copied: pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 22,
+            "line": 36
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 20,
+            "line": 36
+          }
+        }
+      }
+    ],
+    "rule": "closure-captures-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "this closure returns `Group`, a capability, a second-class value: a closure outlives the call that made it, so it cannot return one; pass it where it is needed",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 47
+      }
+    }
+  }
+]

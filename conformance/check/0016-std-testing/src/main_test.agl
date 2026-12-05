@@ -12,6 +12,7 @@ fn total_test(t: Test) {
   testing.stdin(io, ["line"])
   testing.advance(io, time.ms(5))
   testing.stand_in(io, total, with: total)
+  testing.platform(io, io.env.platform())
   t.check(that: testing.log_lines(io).is_empty(), reason: "nothing logged")
   t.check(that: testing.printed(io).is_empty(), reason: "nothing printed")
   t.equal(total(1), want: 1)

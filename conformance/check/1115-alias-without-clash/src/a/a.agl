@@ -4,5 +4,5 @@ module app.a
 import std.time as clock
 
 fn a() -> Int {
-  clock.ms(1) + clock.ms(2)
+  clock.ms(1).to_ms() + clock.ms(2).to_ms()
 }

@@ -1,0 +1,13 @@
+module app
+
+import std.task
+
+// A `Result` as a statement is a value nobody looks at (E0330).
+fn save(files: Fs, text: String) {
+  files.write_string("a.txt", content: text)
+}
+
+fn post(io: Io, tx: task.Sender<String>) -> Int {
+  tx.send(io, "hello")
+  return 1
+}

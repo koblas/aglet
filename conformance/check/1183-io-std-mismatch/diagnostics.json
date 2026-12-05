@@ -1,0 +1,82 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found an integer literal",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this call does not match `write_string(String; content: String)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0320",
+    "docs": "agl explain E0320",
+    "fixes": [],
+    "message": "`?` can return `json.Error`, which this function's error set `fs.Error` does not include",
+    "related": [],
+    "rule": "try-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Bool`, found `Natural`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 24
+      }
+    }
+  }
+]
