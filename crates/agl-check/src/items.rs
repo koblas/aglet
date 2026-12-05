@@ -277,10 +277,33 @@ impl Builder<'_, '_, '_> {
                         if let Some(vt) = ast.upper(v) {
                             self.add(ast, vt, Space::Ctors, ctor(v, count_fields(ast, v)));
                         }
+                        self.tag_field(ast, unit, v);
                     }
                 }
                 _ => {}
             }
+        }
+    }
+
+    /// E0252 for a field named `tag` in sum variant `v`: a sum's JSON
+    /// object keeps the variant's name there (DOC-SPEC 13, `std.json`).
+    fn tag_field(&mut self, ast: &Ast<'_>, unit: usize, v: u32) {
+        let variant = ast.upper(v).map_or("this variant", |t| ast.text(t));
+        for f in ast.nodes(v) {
+            if ast.kind(f) != Some(SyntaxKind::Field) {
+                continue;
+            }
+            let Some(label) = ast.lower(f).filter(|&t| ast.text(t) == "tag") else {
+                continue;
+            };
+            let d = Diagnostic::error(
+                "E0252",
+                ast.token_span(label),
+                format!(
+                    "variant `{variant}` has a field named `tag`, which would collide with the tag that names the variant in JSON: rename the field"
+                ),
+            );
+            self.push(unit, d);
         }
     }
 

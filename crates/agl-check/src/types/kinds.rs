@@ -367,7 +367,7 @@ fn args_meet_bounds(
         };
         for b in env.bounds(&p) {
             let b = b.subst(&map);
-            if env.implements(arg, &b) != Tri::No {
+            if env.implements_in(arg, &b, sc.unit) != Tri::No {
                 continue;
             }
             out.push(unmet(
@@ -383,7 +383,8 @@ fn args_meet_bounds(
     }
 }
 
-/// E0240 (E0250 for `Data`) for type `arg` failing bound `b`; `who`
+/// E0240 (E0250 for `Data`, E0253 for `Json`) for type `arg` failing
+/// bound `b`; `who`
 /// says what needs it: "`f`'s parameter `T` needs".
 pub(crate) fn unmet(
     env: &Env<'_>,
@@ -395,6 +396,28 @@ pub(crate) fn unmet(
 ) -> Diagnostic {
     let tn = env.show_ty(unit, arg);
     let bn = env.show_ty(unit, &b.as_ty());
+    if b.iface == Def::Prelude("Json") {
+        let fix = match arg {
+            Ty::Param(_) => format!("add the bound `{tn}: Json`"),
+            _ if env.is_data(arg) == Tri::No => "it is not `Data`".to_string(),
+            _ => match env.no_codec_part(arg, env.module_of(unit)) {
+                Some(p @ Ty::Union(_)) => format!(
+                    "the error union `{}` has no JSON codec; convert it to a sum first",
+                    env.show_ty(unit, &p)
+                ),
+                Some(p) => format!(
+                    "`{}` is an opaque type of another module, which only its own module can encode or decode",
+                    env.show_ty(unit, &p)
+                ),
+                None => "it has no JSON codec".to_string(),
+            },
+        };
+        return Diagnostic::error(
+            "E0253",
+            span,
+            format!("`{tn}` does not implement `Json`, which {who}: {fix}"),
+        );
+    }
     // A type implements an interface once (DOC-SPEC 6): name the
     // arguments it has instead.
     // A union fails through a member: name it (decision UN-11).

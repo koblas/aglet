@@ -47,6 +47,17 @@ impl<'a> Env<'a> {
         self.implements_at(t, b, &mut Query::default())
     }
 
+    /// [`Env::implements`] for a bound checked in `unit`: `Json` depends
+    /// on where it is checked, since an opaque type has a codec only in
+    /// its home module.
+    pub(crate) fn implements_in(&self, t: &Ty, b: &Bound, unit: usize) -> Tri {
+        if b.iface == Def::Prelude("Json") {
+            self.is_json(t, self.module_of(unit))
+        } else {
+            self.implements(t, b)
+        }
+    }
+
     fn implements_at(&self, t: &Ty, b: &Bound, q: &mut Query) -> Tri {
         let key = (t.clone(), b.clone());
         if let Some(r) = q.done.get(&key) {
@@ -66,6 +77,9 @@ impl<'a> Env<'a> {
         let iface = &b.iface;
         if *iface == Def::Prelude("Data") {
             return self.is_data(t);
+        }
+        if *iface == Def::Prelude("Json") {
+            return self.is_json(t, self.json_home.get());
         }
         // A std type whose listing names its impls has exactly those
         // (decision SL-21).

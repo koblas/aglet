@@ -11,5 +11,5 @@ pub type Value =
   | Object(fields: Map<String, Value>)
 pub type Error = { message: String, path: String }
 pub fn parse(text: String) -> Result<Value, Error>
-pub fn encode<T: Data>(value: T) -> String
-pub fn decode<T: Data>(text: String) -> Result<T, Error>
+pub fn encode<T: Json>(value: T) -> String
+pub fn decode<T: Json>(text: String) -> Result<T, Error>

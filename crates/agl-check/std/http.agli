@@ -14,4 +14,4 @@ pub fn send(net: Net, request: Request) -> Result<Response, Error | Cancelled>
 pub fn get(net: Net, url: String) -> Result<Response, Error | Cancelled>
 pub fn serve(io: Io; host: String, port: net.Port, handler: fn(Io, Request) -> Response) -> Result<(), Error | Cancelled>
 pub fn text(status: Status, body: String) -> Response
-pub fn json<T: Data>(status: Status, value: T) -> Response
+pub fn json<T: Json>(status: Status, value: T) -> Response

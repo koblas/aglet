@@ -4,7 +4,7 @@
 //! one owner is updated in place (DOC-SPEC 15).
 
 use crate::seq::SeqNode;
-use agl_ir::{FloatTy, FuncId, IntTy, OrdBy, Program, Shape, Slot, TypeArgs, TypeId};
+use agl_ir::{CodecId, FloatTy, FuncId, IntTy, OrdBy, Program, Shape, Slot, TypeArgs, TypeId};
 use std::cmp::Ordering;
 use std::fmt::Write;
 use std::rc::Rc;
@@ -96,6 +96,8 @@ pub(crate) enum Callable {
     Std {
         op: u32,
         ord: Option<OrdBy>,
+        /// The codec of a JSON member's type argument (design 038).
+        codec: Option<CodecId>,
     },
     Closure(Rc<Closure>),
 }

@@ -34,6 +34,10 @@ pub(crate) struct Env<'a> {
     /// syntax and the package's items are fixed by the time they are read.
     pub(crate) bound_memo:
         std::cell::RefCell<std::collections::HashMap<ParamId, Rc<[Option<Bound>]>>>,
+    /// The module whose file is being checked, where a `Json` bound is
+    /// checked unless a caller names one; `None` (lowering) lets every
+    /// opaque type count.
+    pub(crate) json_home: std::cell::Cell<Option<usize>>,
     /// The pure std and prelude signatures (design 027).
     pub(crate) std: super::std_sigs::StdSigs,
 }
@@ -89,6 +93,7 @@ pub(crate) const PRELUDE_IFACE_METHODS: &[(&str, &[&str])] = &[
     ("Sub", &["sub"]),
     ("Mul", &["mul"]),
     ("Data", &[]),
+    ("Json", &[]),
 ];
 
 /// Where a type is written: its file, the type parameters in scope
@@ -136,7 +141,15 @@ enum Leaf {
     /// resource or task, a `Seq`, a type parameter without `Data`
     /// (DOC-SPEC 6, IMP-23).
     NotData,
+    /// What `Json` excludes: what `Data` does, an error union, and an
+    /// opaque type of a module other than `home`, when there is one
+    /// (DOC-SPEC 4, Generics).
+    NotJson { home: Option<usize> },
 }
+
+/// The opaque std types with no JSON codec: every other opaque std type
+/// is a handle, or `time.Instant` or `time.Duration`, which have one.
+const STD_NO_CODEC: &[(&str, &str)] = &[("c", "Str")];
 
 /// The prelude types that are capabilities or handles, never `Data`
 /// (decision GN-6).
@@ -205,7 +218,7 @@ impl<'a> Env<'a> {
     /// constraint, and there is no specialization.
     fn refined_base_of(&self, e: &ImplEntry<'_>) -> Option<Ty> {
         let iface = e.iface.as_ref()?;
-        if *iface == Def::Prelude("Data") || super::impls::is_misplaced(e) {
+        if super::is_marker(iface) || super::impls::is_misplaced(e) {
             return None;
         }
         let base = self.refinement_base(&e.target).filter(|b| *b != e.target)?;
@@ -1101,17 +1114,23 @@ impl<'a> Env<'a> {
             }
             acc
         };
-        if leaf == Leaf::NotData {
+        if let Leaf::NotData | Leaf::NotJson { .. } = leaf {
             match t {
                 Ty::Fn(..) => return Tri::Yes,
                 Ty::Never => return Tri::No,
+                Ty::Union(_) if leaf != Leaf::NotData => return Tri::Yes,
                 Ty::Union(ms) => return any(ms, w),
                 Ty::Param(p) => {
-                    let data = self
+                    // `Json` extends `Data`.
+                    let wanted: &[&str] = match leaf {
+                        Leaf::NotData => &["Data", "Json"],
+                        _ => &["Json"],
+                    };
+                    let has = self
                         .bounds(p)
                         .iter()
-                        .any(|b| b.iface == Def::Prelude("Data"));
-                    return if data { Tri::No } else { Tri::Yes };
+                        .any(|b| matches!(b.iface, Def::Prelude(i) if wanted.contains(&i)));
+                    return if has { Tri::No } else { Tri::Yes };
                 }
                 Ty::Named(Def::Prelude(n), args) => {
                     return if NOT_DATA_PRELUDE.contains(n) {
@@ -1121,7 +1140,10 @@ impl<'a> Env<'a> {
                     };
                 }
                 Ty::Named(Def::Std(m, n), args) => {
-                    return if STD_RESOURCES.contains(&(m, n)) || STD_HANDLES.contains(n) {
+                    return if STD_RESOURCES.contains(&(m, n))
+                        || STD_HANDLES.contains(n)
+                        || (leaf != Leaf::NotData && STD_NO_CODEC.contains(&(m, n)))
+                    {
                         Tri::Yes
                     } else {
                         any(args, w)
@@ -1149,7 +1171,9 @@ impl<'a> Env<'a> {
             // another std type holds one only through its arguments.
             Ty::Named(Def::Std(..), args) => match leaf {
                 Leaf::Discard => Tri::Unknown,
-                Leaf::Resource | Leaf::Linear | Leaf::NotData => any(args, w),
+                Leaf::Resource | Leaf::Linear | Leaf::NotData | Leaf::NotJson { .. } => {
+                    any(args, w)
+                }
             },
             Ty::Named(Def::Pkg { module, name }, _) => {
                 let Some(it) = self.table(*module).and_then(|tb| tb.types.get(&**name)) else {
@@ -1160,6 +1184,13 @@ impl<'a> Env<'a> {
                 };
                 if ast.has_keyword(it.node, Keyword::Resource)
                     || it.kind == crate::items::ItemKind::ForeignType
+                {
+                    return Tri::Yes;
+                }
+                // Only an opaque type's home module may encode it.
+                if let Leaf::NotJson { home } = leaf
+                    && home.is_some_and(|h| h != *module)
+                    && ast.has_keyword(it.node, Keyword::Opaque)
                 {
                     return Tri::Yes;
                 }
@@ -1181,11 +1212,16 @@ impl<'a> Env<'a> {
                         let tys: Vec<Ty> = fs.into_iter().map(|(_, x)| x).collect();
                         any(&tys, w)
                     }
-                    None if matches!(leaf, Leaf::NotData | Leaf::Discard) => match self.payloads(t)
+                    None if matches!(
+                        leaf,
+                        Leaf::NotData | Leaf::NotJson { .. } | Leaf::Discard
+                    ) =>
                     {
-                        Some(tys) => any(&tys, w),
-                        None => Tri::Unknown,
-                    },
+                        match self.payloads(t) {
+                            Some(tys) => any(&tys, w),
+                            None => Tri::Unknown,
+                        }
+                    }
                     // A sum whose variants carry fields is not walked: a
                     // resource could sit in one (decision MC-11).
                     None if matches!(leaf, Leaf::Resource | Leaf::Linear) && !self.bare_sum(t) => {
@@ -1199,8 +1235,61 @@ impl<'a> Env<'a> {
             }
             _ => match leaf {
                 Leaf::Discard => Tri::No,
-                Leaf::Resource | Leaf::Linear | Leaf::NotData => Tri::Unknown,
+                Leaf::Resource | Leaf::Linear | Leaf::NotData | Leaf::NotJson { .. } => {
+                    Tri::Unknown
+                }
             },
+        }
+    }
+
+    /// The first part of `t` that has no JSON codec in module `home`: an
+    /// error union, an opaque type of another module, or `c.Str`; for
+    /// E0253's message.
+    pub(crate) fn no_codec_part(&self, t: &Ty, home: Option<usize>) -> Option<Ty> {
+        let mut seen: Vec<Ty> = Vec::new();
+        let mut work = vec![t.clone()];
+        while let Some(t) = work.pop() {
+            if seen.contains(&t) || seen.len() > 256 {
+                continue;
+            }
+            seen.push(t.clone());
+            match &t {
+                Ty::Union(_) => return Some(t),
+                Ty::Named(Def::Std(m, n), _) if STD_NO_CODEC.contains(&(m, n)) => return Some(t),
+                Ty::Named(Def::Pkg { module, .. }, _)
+                    if home.is_some_and(|h| h != *module) && self.opaque(&t) =>
+                {
+                    return Some(t);
+                }
+                _ => {}
+            }
+            match &t {
+                Ty::Tuple(ts) => work.extend(ts.iter().rev().cloned()),
+                Ty::Named(Def::Pkg { .. }, _) => {
+                    if let Some(base) = self.refinement_base(&t) {
+                        work.push(base);
+                    } else if let Some(fs) = self.fields(&t) {
+                        work.extend(fs.into_iter().rev().map(|(_, x)| x));
+                    } else if let Some(ps) = self.payloads(&t) {
+                        work.extend(ps.into_iter().rev());
+                    }
+                }
+                Ty::Named(_, args) => work.extend(args.iter().rev().cloned()),
+                _ => {}
+            }
+        }
+        None
+    }
+
+    /// Whether `t` implements `Json` where module `home` checks the bound
+    /// (DOC-SPEC 4, Generics): it is `Data` and holds no error union and
+    /// no opaque type of another module. With no `home`, every opaque
+    /// type counts.
+    pub(crate) fn is_json(&self, t: &Ty, home: Option<usize>) -> Tri {
+        match self.holds(t, Leaf::NotJson { home }, &mut Walked::default(), 0) {
+            Tri::Yes => Tri::No,
+            Tri::No => Tri::Yes,
+            Tri::Unknown => Tri::Unknown,
         }
     }
 

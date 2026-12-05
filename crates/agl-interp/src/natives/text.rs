@@ -291,7 +291,7 @@ fn from_hex(s: &str) -> Option<Vec<u8>> {
 const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 /// The standard alphabet, padded (DOC-SPEC 13).
-fn to_base64(data: &[u8]) -> String {
+pub(super) fn to_base64(data: &[u8]) -> String {
     let mut out = String::new();
     for chunk in data.chunks(3) {
         let b = |i: usize| u32::from(chunk.get(i).copied().unwrap_or(0));
@@ -310,7 +310,7 @@ fn to_base64(data: &[u8]) -> String {
 
 /// Padded standard base64 only: a length that is a multiple of 4, padding
 /// only at the end, unused bits zero (SR-11).
-fn from_base64(s: &str) -> Option<Vec<u8>> {
+pub(super) fn from_base64(s: &str) -> Option<Vec<u8>> {
     let b = s.as_bytes();
     if !b.len().is_multiple_of(4) {
         return None;

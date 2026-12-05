@@ -21,15 +21,21 @@ pub(crate) mod std_sigs;
 mod test_impls;
 mod ty;
 
-pub(crate) use env::{Env, ImplKey, TEST, fit};
+pub(crate) use env::{Env, ImplKey, TEST, fit, prelude_ctor};
 pub(crate) use impls::{law_data, mismatched};
 pub(crate) use infer::{Dispatch, Facts, Reach, RefineOf};
-pub(crate) use std_sigs::StdSigs;
+pub(crate) use std_sigs::{StdShape, StdSigs};
 pub(crate) use ty::{Def, ParamId, Ty, subst};
-pub(crate) use ty::{Prim, Tri};
+pub(crate) use ty::{MAX_DEPTH, Prim, Tri};
+
+/// Whether `iface` is one the compiler implements, never an `impl`:
+/// `Data` or `Json` (DOC-SPEC 4, Generics).
+pub(crate) fn is_marker(iface: &Def) -> bool {
+    matches!(iface, Def::Prelude("Data" | "Json"))
+}
 
 /// The prelude interfaces' names (spec sections 6 and 13).
-pub(crate) const PRELUDE_IFACES: &[&str] = &["Data", "Show", "Ord", "Add", "Sub", "Mul"];
+pub(crate) const PRELUDE_IFACES: &[&str] = &["Data", "Json", "Show", "Ord", "Add", "Sub", "Mul"];
 
 use crate::scope::Resolved;
 use agl_syntax::{Applicability, Diagnostic};
@@ -39,6 +45,23 @@ use agl_syntax::{Applicability, Diagnostic};
 /// (decision N-15). Returns the interfaces whose laws compare `Self` with
 /// `==`, for [`impls::law_data`], and what each body reaches (design 026).
 pub(crate) fn check_file(
+    env: &Env<'_>,
+    unit: usize,
+    res: &Resolved,
+    out: &mut Vec<Diagnostic>,
+) -> (
+    std::collections::HashSet<Def>,
+    Vec<(agl_syntax::Span, Reach)>,
+    Facts,
+) {
+    // `Json` holds for an opaque type only in its home module.
+    let outer = env.json_home.replace(env.module_of(unit));
+    let r = check_unit(env, unit, res, out);
+    env.json_home.set(outer);
+    r
+}
+
+fn check_unit(
     env: &Env<'_>,
     unit: usize,
     res: &Resolved,

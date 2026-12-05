@@ -7,8 +7,8 @@
 //!   on a refinement of an interface its base already implements.
 //! - E0230: a member the interface declares that the `impl` lacks, one
 //!   whose signature differs from the interface's, one the interface does
-//!   not declare, and any `impl Data for T`: the compiler implements
-//!   `Data`.
+//!   not declare, and any `impl Data for T` or `impl Json for T`: the
+//!   compiler implements both.
 
 use super::env::{Env, IfaceMember, ImplEntry, Sig, impls_overlap};
 use super::ty::{Def, Mode, ParamId, Ty, has_unknown, subst, write_ty};
@@ -35,8 +35,8 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
             e,
             iface,
         };
-        // `Data` is the compiler's: placement and members are moot.
-        if *iface == Def::Prelude("Data") {
+        // `Data` and `Json` are the compiler's: placement and members are moot.
+        if super::is_marker(iface) {
             c.data(out);
             continue;
         }
@@ -411,7 +411,11 @@ impl Check<'_, '_> {
         out.push(Diagnostic::error(
             "E0230",
             self.header(),
-            "`Data` is implemented by the compiler for every type whose values hold no function, handle or resource; it cannot be implemented by hand: remove this `impl`".to_string(),
+            match self.iface {
+                Def::Prelude("Json") => "`Json` is implemented by the compiler for every `Data` type with a JSON codec; it cannot be implemented by hand: remove this `impl`",
+                _ => "`Data` is implemented by the compiler for every type whose values hold no function, handle or resource; it cannot be implemented by hand: remove this `impl`",
+            }
+            .to_string(),
         ));
     }
 

@@ -181,9 +181,9 @@ pub(super) const ENTRIES: &[Entry] = &[
 fn log(i: &mut Interp<'_>, level: &str, a: &[Value], fields: bool) -> Eval<Value> {
     let _ = cap(a, 0)?;
     let mut out = String::from("{\"level\":");
-    json_str(level, &mut out);
+    crate::jsontext::write_str(level, &mut out);
     out.push_str(",\"message\":");
-    json_str(text(a, 1)?.str(), &mut out);
+    crate::jsontext::write_str(text(a, 1)?.str(), &mut out);
     if fields {
         for f in list(a, 2)?.iter() {
             let Value::Tuple(kv) = f else {
@@ -193,31 +193,14 @@ fn log(i: &mut Interp<'_>, level: &str, a: &[Value], fields: bool) -> Eval<Value
                 return super::wrong();
             };
             out.push(',');
-            json_str(k.str(), &mut out);
+            crate::jsontext::write_str(k.str(), &mut out);
             out.push(':');
-            json_str(v.str(), &mut out);
+            crate::jsontext::write_str(v.str(), &mut out);
         }
     }
     out.push('}');
     i.world.log.push(out);
     Ok(Value::Unit)
-}
-
-/// Appends `s` as a JSON string.
-fn json_str(s: &str, out: &mut String) {
-    out.push('"');
-    for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if u32::from(c) < 0x20 => out.push_str(&format!("\\u{:04x}", u32::from(c))),
-            c => out.push(c),
-        }
-    }
-    out.push('"');
 }
 
 impl Interp<'_> {
