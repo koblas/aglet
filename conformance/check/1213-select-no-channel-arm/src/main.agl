@@ -1,0 +1,11 @@
+module app
+
+// A select has at least one channel arm (E0623, ruling #176). It is the
+// one diagnostic: not also E0622, though no arm has a guard to miss.
+fn empty(io: Io) -> Result<Int, Cancelled> {
+  let a: Result<Int, Cancelled> = select {}
+  let b = select {
+    else => 1,
+  }?
+  return Ok(a.or(0) + b)
+}

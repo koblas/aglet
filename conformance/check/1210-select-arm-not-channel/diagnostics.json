@@ -1,0 +1,142 @@
+[
+  {
+    "code": "E0620",
+    "docs": "agl explain E0620",
+    "fixes": [],
+    "message": "a `select` arm must be a direct call to `recv` on a `Receiver` or `send` on a `Sender`",
+    "related": [],
+    "rule": "select-arm-not-channel-op",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "E0620",
+    "docs": "agl explain E0620",
+    "fixes": [],
+    "message": "a `select` arm must be a direct call to `recv` on a `Receiver` or `send` on a `Sender`",
+    "related": [],
+    "rule": "select-arm-not-channel-op",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "E0620",
+    "docs": "agl explain E0620",
+    "fixes": [],
+    "message": "a `select` arm must be a direct call to `recv` on a `Receiver` or `send` on a `Sender`",
+    "related": [],
+    "rule": "select-arm-not-channel-op",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "E0620",
+    "docs": "agl explain E0620",
+    "fixes": [],
+    "message": "a `select` arm must be a direct call to `recv` on a `Receiver` or `send` on a `Sender`",
+    "related": [],
+    "rule": "select-arm-not-channel-op",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "E0620",
+    "docs": "agl explain E0620",
+    "fixes": [],
+    "message": "a `select` arm must be a direct call to `recv` on a `Receiver` or `send` on a `Sender`",
+    "related": [],
+    "rule": "select-arm-not-channel-op",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "E0620",
+    "docs": "agl explain E0620",
+    "fixes": [],
+    "message": "a `select` arm must be a direct call to `recv` on a `Receiver` or `send` on a `Sender`",
+    "related": [],
+    "rule": "select-arm-not-channel-op",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 39
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `nope`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 43
+      }
+    }
+  }
+]

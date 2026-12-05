@@ -1,5 +1,7 @@
 module app
 
+import std.time
+
 // A deferred call must not be run in place or dropped: until `defer` is
 // built (#173), reaching one fails the test.
 fn a_defer_is_not_dropped(t: Test) {
@@ -7,12 +9,12 @@ fn a_defer_is_not_dropped(t: Test) {
   t.equal(bump(1), want: 2)
 }
 
-// The same for `select` until it is built (#174).
+// The same for `select` until it is built (#157).
 fn a_select_is_not_dropped(t: Test) {
-  select {
-    else => t.equal(1, want: 2),
+  let got = select {
+    _ = t.io.clock.after(time.ms(1)).recv(t.io) => 1,
   }
-  t.equal(bump(1), want: 2)
+  t.equal(got, want: Ok(2))
 }
 
 fn no_defer(t: Test) {

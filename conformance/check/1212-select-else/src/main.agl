@@ -1,0 +1,20 @@
+module app
+
+// `else` is required when every arm has a guard (E0622 at `select`).
+fn missing(io: Io, a: Receiver<Int>; b: Receiver<Int>, ready: Bool) -> Result<Int, Cancelled> {
+  let n = select {
+    x = a.recv(io) if ready => x.or(0),
+    y = b.recv(io) if !ready => y.or(1),
+  }?
+  return Ok(n)
+}
+
+// With an arm that has no guard, `else` could never run (E0622 at `else`).
+fn unreachable(io: Io, a: Receiver<Int>; b: Receiver<Int>, ready: Bool) -> Result<Int, Cancelled> {
+  let n = select {
+    x = a.recv(io) if ready => x.or(0),
+    y = b.recv(io) => y.or(1),
+    else => 2,
+  }?
+  return Ok(n)
+}

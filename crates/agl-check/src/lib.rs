@@ -365,6 +365,24 @@ mod tests {
         );
     }
 
+    /// `x = (a.recv(io)) => …` is a channel arm: parentheses are looked
+    /// through (decision SEL-1). `agl fmt` removes them, so no conformance
+    /// case can hold them.
+    #[test]
+    fn parenthesised_select_arm_is_a_channel_op() {
+        let src = b"module app\n\nfn f(io: Io, a: Receiver<Int>) -> Result<Int, Cancelled> {\n  let n = select {\n    x = (a.recv(io)) => x.or(0),\n  }?\n  return Ok(n)\n}\n";
+        let got = one(MANIFEST, &[("src/main.agl", &src[..])]);
+        assert!(got.iter().all(|(_, c)| *c == "E0010"), "{got:?}");
+        let src = b"module app\n\nfn f(io: Io, a: Receiver<Int>) -> Result<Int, Cancelled> {\n  let n = select {\n    x = (a.recv(io)) => x + 1,\n  }?\n  return Ok(n)\n}\n";
+        let got = one(MANIFEST, &[("src/main.agl", &src[..])]);
+        assert!(got.iter().any(|(_, c)| *c == "E0200"), "{got:?}");
+        assert!(got.iter().all(|(_, c)| *c != "E0620"), "{got:?}");
+        // `?` abandons the no-arm path through parentheses too (SEL-7).
+        let src = b"module app\n\nimport std.fs\nimport std.stream\n\nfn f(io: Io, files: Fs, a: Receiver<Int>) -> Result<Int, fs.Error | stream.Error | Cancelled> {\n  let out = files.create(\"a.txt\")?\n  let n = (select {\n    x = a.recv(io) => {\n      out.finish()?\n      x.or(0)\n    },\n  })?\n  return Ok(n)\n}\n";
+        let got = one(MANIFEST, &[("src/main.agl", &src[..])]);
+        assert!(got.iter().all(|(_, c)| *c == "E0010"), "{got:?}");
+    }
+
     #[test]
     fn odd_manifests_give_one_e0999() {
         for m in [

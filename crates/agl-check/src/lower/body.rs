@@ -657,7 +657,7 @@ impl<'c, 'a> Body<'c, 'a> {
             SyntaxKind::MatchExpr => self.match_expr(n),
             SyntaxKind::SelectExpr => self.unsupported(
                 n,
-                "not built yet in the bootstrap interpreter: `select` (#174)".into(),
+                "not built yet in the bootstrap interpreter: `select` (#157)".into(),
             ),
             SyntaxKind::Block => self.block(n),
             SyntaxKind::ReturnStmt => {

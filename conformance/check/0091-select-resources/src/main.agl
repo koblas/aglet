@@ -1,0 +1,75 @@
+module app
+
+import std.fs
+import std.stream
+import std.task
+
+// Exactly one body runs, so finishing a resource in every body finishes
+// it. The path where no arm runs is `Err(Cancelled)`, which `?` abandons
+// (decision SEL-7).
+fn each_arm(io: Io, files: Fs, a: Receiver<Int>; b: Receiver<Int>)
+  -> Result<Int, fs.Error | stream.Error | Cancelled>
+{
+  let out = files.create("a.txt")?
+  let n = select {
+    x = a.recv(io) => {
+      out.finish()?
+      x.or(0)
+    },
+    y = b.recv(io) => {
+      out.finish()?
+      y.or(1)
+    },
+  }?
+  return Ok(n)
+}
+
+// A body that finishes it and one that returns it.
+fn handed_back(io: Io, files: Fs, a: Receiver<Int>)
+  -> Result<stream.Writer<fs.File>, fs.Error | stream.Error | Cancelled>
+{
+  let out = files.create("a.txt")?
+  select {
+    _ = a.recv(io) => return Ok(out),
+  }?
+}
+
+// An `else` body and a guarded arm's body that both finish it.
+fn otherwise(io: Io, files: Fs, a: Receiver<Int>; ready: Bool)
+  -> Result<Int, fs.Error | stream.Error | Cancelled>
+{
+  let out = files.create("a.txt")?
+  let n = select {
+    x = a.recv(io) if ready => {
+      out.finish()?
+      x.or(0)
+    },
+    else => {
+      out.finish()?
+      1
+    },
+  }?
+  return Ok(n)
+}
+
+fn feed(io: Io, out: take stream.Writer<fs.File>)
+  -> Result<Receiver<Int>, stream.Error | Cancelled>
+{
+  out.finish()?
+  let (_, rx): (Sender<Int>, Receiver<Int>) = task.channel(io, capacity: 1)
+  return Ok(rx)
+}
+
+// `else` runs only when every guard is false, so no channel expression has
+// taken the resource and its body may finish it (DOC-SPEC 11 rules 4, 7).
+fn skipped(io: Io, files: Fs; ready: Bool) -> Result<Int, fs.Error | stream.Error | Cancelled> {
+  let out = files.create("a.txt")?
+  let n = select {
+    x = feed(io, take out)?.recv(io) if ready => x.or(0),
+    else => {
+      out.finish()?
+      0
+    },
+  }?
+  return Ok(n)
+}

@@ -1,18 +1,21 @@
 module app
 
 // A select arm's binder is seen by its body only, as a match arm's
-// pattern is (design 039). `first` stands in for `recv` until channels
-// are typed (#172, #174); the arm expressions are not checked here.
-pub fn pump(a: List<Int>; b: List<Int>, more: Bool) -> Result<Int, Cancelled> {
+// pattern is (design 039, RS-10). Two arms may bind the same name.
+pub fn pump(io: Io, a: Receiver<Int>; b: Receiver<Int>, more: Bool) -> Result<Int, Cancelled> {
+  var total = 0
   while more {
     select {
-      line = a.first() => line,
-      line = b.first() if more => line,
-      else => None,
-    }
+      line = a.recv(io) => {
+        total = total + line.or(0)
+      },
+      line = b.recv(io) if more => {
+        total = total - line.or(0)
+      },
+    }?
   }
   let got = select {
-    x = a.first() => x,
+    x = a.recv(io) => x,
   }?
-  return Ok(got.or(0))
+  return Ok(got.or(total))
 }

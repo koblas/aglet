@@ -31,6 +31,7 @@ mod capture;
 mod exhaust;
 mod linear;
 mod pattern;
+mod select;
 
 /// What a node's parent expects of it.
 #[derive(Clone, Debug)]
@@ -938,6 +939,20 @@ impl Walk<'_, '_> {
                 _ => Expect::None,
             },
             SyntaxKind::MatchArm => pexpect,
+            SyntaxKind::SelectExpr => self.select_arm_expect(pexpect, p_first),
+            SyntaxKind::SelectArm => {
+                let parts = select::arm_parts(&self.ast, pnode);
+                if parts.body == Some(n) {
+                    // The arm is classified, and its name typed, as its
+                    // body opens: the channel expression is typed by now.
+                    self.select_arm_body(parts);
+                    pexpect
+                } else {
+                    Expect::None
+                }
+            }
+            SyntaxKind::SelectGuard => Expect::Ty(Ty::Prim(Prim::Bool)),
+            SyntaxKind::SelectElse => pexpect,
             SyntaxKind::TupleExpr => match pexpect {
                 Expect::Ty(t) => match self.tab.shallow(&t) {
                     Ty::Tuple(ts) => match ts.get(index) {
@@ -1169,6 +1184,7 @@ impl Walk<'_, '_> {
             Some(SyntaxKind::MatchExpr) => {
                 kind == Some(SyntaxKind::MatchArm) && parent.first.is_none()
             }
+            Some(SyntaxKind::SelectExpr) => parent.first.is_none(),
             _ => false,
         };
         if first && !never {
@@ -1304,9 +1320,15 @@ impl Walk<'_, '_> {
                 }
             }
             SyntaxKind::IfExpr => self.if_type(&f, &expect),
-            // Typed by SEL-1 (#174); unknown until then, so `select { … }?`
-            // reports nothing false.
-            SyntaxKind::SelectExpr => Ty::Unknown,
+            SyntaxKind::SelectExpr => self.select_type(&f, &expect),
+            SyntaxKind::SelectArm => {
+                let body = select::arm_parts(&self.ast, n).body;
+                f.kids
+                    .iter()
+                    .find(|(k, _)| Some(*k) == body)
+                    .map_or(Ty::Unknown, |(_, t)| t.clone())
+            }
+            SyntaxKind::SelectElse => kid(0),
             SyntaxKind::MatchExpr => {
                 let scrut = kid(0);
                 self.check_match(n, &scrut, f.pat_errs);

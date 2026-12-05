@@ -37,6 +37,8 @@ pub(super) struct Facts {
     pub(super) ctor_callees: HashSet<u32>,
     /// Wildcard patterns with the type they match.
     pub(super) wilds: HashMap<u32, Ty>,
+    /// `select`s that are the operand of `?`: their no-arm path leaves.
+    pub(super) tried_selects: HashSet<u32>,
     /// Wildcards that are a whole `let _ =` pattern (E0331's).
     pub(super) let_wilds: HashSet<u32>,
     /// Wildcards already reported E0500.
@@ -77,6 +79,40 @@ impl Slot {
             self.gone = o.gone;
         }
     }
+}
+
+/// What one path did to the slots, from `pre` to `on`: the slots it
+/// changed, or `None` when the path does not go on.
+type Fork = Option<Vec<(usize, Slot)>>;
+
+fn fork(pre: &State, on: &State) -> Fork {
+    let o = on.as_ref()?;
+    let changed = match pre {
+        Some(p) if p.len() == o.len() => p
+            .iter()
+            .zip(o)
+            .enumerate()
+            .filter(|(_, (p, o))| p != o)
+            .map(|(i, (_, o))| (i, *o))
+            .collect(),
+        _ => Vec::new(),
+    };
+    Some(changed)
+}
+
+/// `base` with one path's changes made definite: a `select` arm whose
+/// guard was true ran its own channel expression.
+fn overlay(base: &State, f: &Fork) -> State {
+    let changed = f.as_ref()?;
+    let mut out = base.clone();
+    if let Some(v) = out.as_mut() {
+        for &(i, slot) in changed {
+            if let Some(s) = v.get_mut(i) {
+                *s = slot;
+            }
+        }
+    }
+    out
 }
 
 /// Slots `ids` were given away as their whole binding.
@@ -1123,6 +1159,76 @@ impl Flow<'_, '_, '_> {
         }
     }
 
+    /// A `select` (DOC-SPEC 11 rules 3, 4 and 7, design 042). On entry the
+    /// guards run, and each arm's channel expression only when its guard is
+    /// true; then exactly one body runs, or none (`Err(Cancelled)`). That
+    /// last path is joined in unless `?` takes it away (SEL-7). `else` runs
+    /// only when every guard is false, from the state before any channel
+    /// expression.
+    fn branch_select(&mut self, e: u32, st: &mut State, how: Use) {
+        let ast = self.w.ast;
+        let arms: Vec<super::select::ArmParts> = ast
+            .nodes(e)
+            .filter(|&a| {
+                matches!(
+                    ast.kind(a),
+                    Some(SyntaxKind::SelectArm | SyntaxKind::SelectElse)
+                )
+            })
+            .map(|a| super::select::arm_parts(&ast, a))
+            .collect();
+        if arms.is_empty() {
+            return;
+        }
+        for g in arms.iter().filter_map(|a| a.guard) {
+            self.expr(g, st, Use::Read);
+        }
+        // `else` runs only when every guard is false: no channel
+        // expression has run.
+        let all_off = st.clone();
+        // What each guarded arm's own channel expression did, for its body.
+        let mut forks: Vec<Option<Fork>> = Vec::with_capacity(arms.len());
+        for arm in &arms {
+            let Some(op) = arm.op else {
+                forks.push(None);
+                continue;
+            };
+            if arm.guard.is_some() {
+                let mut on = st.clone();
+                self.expr(op, &mut on, Use::Read);
+                let fork = fork(st, &on);
+                join(st, &on);
+                forks.push(Some(fork));
+            } else {
+                self.expr(op, st, Use::Read);
+                forks.push(None);
+            }
+        }
+        let mut out: State = None;
+        if !self.w.lin.tried_selects.contains(&e) {
+            join(&mut out, st);
+        }
+        for (arm, fork) in arms.iter().zip(&forks) {
+            let Some(body) = arm.body else { continue };
+            let mut b = match fork {
+                _ if arm.op.is_none() => all_off.clone(),
+                // Its guard was true, so its own expression ran.
+                Some(f) => overlay(st, f),
+                None => st.clone(),
+            };
+            self.scopes.push(Vec::new());
+            if let Some(p) = arm.pattern {
+                self.declare_pattern(p, true, &mut b);
+            }
+            self.branch(body, &mut b, how);
+            let depth = self.scopes.len() - 1;
+            self.leave(&b, depth, ast.span(body));
+            self.scopes.pop();
+            join(&mut out, &b);
+        }
+        *st = out;
+    }
+
     /// Walks expression `e` used as `how`.
     fn expr(&mut self, e: u32, st: &mut State, how: Use) {
         let ast = self.w.ast;
@@ -1240,6 +1346,7 @@ impl Flow<'_, '_, '_> {
             SyntaxKind::Lambda => {}
             SyntaxKind::IfExpr => self.branch_if(e, st, how),
             SyntaxKind::MatchExpr => self.branch_match(e, st, how),
+            SyntaxKind::SelectExpr => self.branch_select(e, st, how),
             SyntaxKind::Block => self.block(e, st, how),
             SyntaxKind::ReturnStmt => {
                 if let Some(v) = ast.nodes(e).next() {

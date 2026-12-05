@@ -1,0 +1,71 @@
+module app
+
+// Every body has one type (E0200 at the second body).
+fn bodies(io: Io, a: Receiver<Int>; b: Receiver<Int>) -> Result<Int, Cancelled> {
+  let n = select {
+    x = a.recv(io) => x.or(0),
+    _ = b.recv(io) => "late",
+  }?
+  return Ok(n)
+}
+
+// A guard is a `Bool`.
+fn guarded(io: Io, a: Receiver<Int>, n: Int) -> Result<Int, Cancelled> {
+  let got = select {
+    x = a.recv(io) if n => x.or(0),
+    else => 0,
+  }?
+  return Ok(got)
+}
+
+// A recv arm binds `Option<T>`, a send arm `()`.
+fn bound(io: Io, a: Receiver<Int>; out: Sender<Int>) -> Result<Int, Cancelled> {
+  let got = select {
+    x = a.recv(io) => {
+      let n: Int = x
+      n
+    },
+    s = out.send(io, 2) => s,
+  }?
+  return Ok(got)
+}
+
+// The `else` body has the arms' type too.
+fn otherwise(io: Io, a: Receiver<Int>; ready: Bool) -> Result<Int, Cancelled> {
+  let got = select {
+    x = a.recv(io) if ready => x.or(0),
+    else => "none",
+  }?
+  return Ok(got)
+}
+
+// The select is a `Result<T, Cancelled>`.
+fn annotated(io: Io, a: Receiver<Int>) -> Int {
+  let r: Int = select {
+    x = a.recv(io) => x.or(0),
+  }
+  return r
+}
+
+// Its `Cancelled` must be handled: dropped is E0330, and `?` needs a
+// function whose error takes it.
+fn dropped(io: Io, a: Receiver<Int>) {
+  select {
+    x = a.recv(io) => x,
+  }
+}
+
+fn uncancelled(io: Io, a: Receiver<Int>) -> Result<Int, String> {
+  let n = select {
+    x = a.recv(io) => x.or(0),
+  }?
+  return Ok(n)
+}
+
+// An arm's name that its body never reads is E0161.
+fn unused(io: Io, a: Receiver<Int>) -> Result<Int, Cancelled> {
+  let n = select {
+    x = a.recv(io) => 1,
+  }?
+  return Ok(n)
+}

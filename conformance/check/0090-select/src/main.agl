@@ -1,0 +1,128 @@
+module app
+
+import std.net
+import std.stream
+import std.time
+
+// DOC-SPEC 11 "Select", the section's own program.
+pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | stream.Error | Cancelled> {
+  io.group(fn(g) -> Result<(), net.Error | stream.Error | Cancelled> {
+    let alpha_conn = g.io.net.connect(host: "alpha.example.com", port: 7000)?
+    let beta_conn = g.io.net.connect(host: "beta.example.com", port: 7000)?
+    let alpha = g.lines(take alpha_conn.reader())
+    let beta = g.lines(take beta_conn.reader())
+    var alpha_open = true
+    var beta_open = true
+
+    while alpha_open || beta_open {
+      select {
+        line = alpha.recv(g.io) if alpha_open => {
+          alpha_open = show(g.io.console, "alpha", line)?
+        },
+        line = beta.recv(g.io) if beta_open => {
+          beta_open = show(g.io.console, "beta", line)?
+        },
+        _ = g.io.clock.after(time.seconds(30)).recv(g.io) => {
+          return gave_up(g.io.console)
+        },
+      }?
+    }
+    return Ok(())
+  })
+}
+
+fn show(out: Console, name: String, item: Option<Result<String, stream.Error>>)
+  -> Result<Bool, stream.Error | Cancelled>
+{
+  guard let Some(line) = item else {
+    return Ok(false)
+  } // that server closed
+  let text = line?
+  out.print(f"{name}: {text}")?
+  return Ok(true)
+}
+
+fn gave_up(out: Console) -> Result<(), Cancelled> {
+  out.print("idle for 30s, giving up")
+}
+
+// A recv arm binds `Option<T>`, a send arm `()`; every body has one type,
+// and the select is `Result<T, Cancelled>`.
+fn first_of(io: Io, a: Receiver<Int>; b: Receiver<Int>) -> Result<Option<Int>, Cancelled> {
+  let got: Option<Int> = select {
+    x = a.recv(io) => x,
+    y = b.recv(io) => y,
+  }?
+  return Ok(got)
+}
+
+fn offer(io: Io, out: Sender<String>, words: Receiver<String>) -> Result<Int, Cancelled> {
+  let r: Result<Int, Cancelled> = select {
+    sent = out.send(io, "hello") => {
+      let () = sent
+      1
+    },
+    w = words.recv(io) => w.map(fn(s) { s.len() })
+      .or(0),
+  }
+  return r
+}
+
+// A select used as a value.
+fn wrapped(io: Io, a: Receiver<Int>) -> Result<Int, Cancelled> {
+  let n = select {
+    x = a.recv(io) => x.or(0),
+  }?
+  return Ok(n)
+}
+
+// `else` runs when every arm is off; it is required when every arm has a
+// guard. Bodies may break, continue or return.
+fn pump(io: Io, inbox: Receiver<Int>, out: Sender<Int>; open: Bool) -> Result<Int, Cancelled> {
+  var total = 0
+  var going = true
+  while going {
+    select {
+      m = inbox.recv(io) if open => {
+        guard let Some(n) = m else {
+          break
+        }
+        total = total + n
+      },
+      _ = out.send(io, total) if total > 10 => continue,
+      else => {
+        going = false
+      },
+    }?
+  }
+  return Ok(total)
+}
+
+// When every body leaves, the select's `T` is `Never` (SEL-6): `?` ends
+// the function.
+fn wait_once(io: Io, done: Receiver<()>, deadline: Receiver<time.Instant>)
+  -> Result<Bool, Cancelled>
+{
+  select {
+    _ = done.recv(io) => return Ok(true),
+    _ = deadline.recv(io) => return Ok(false),
+  }?
+}
+
+// A timer made once before the loop is an overall deadline.
+fn until(io: Io, inbox: Receiver<Int>) -> Result<Int, Cancelled> {
+  let deadline = io.clock.after(time.seconds(5))
+  var count = 0
+  while true {
+    select {
+      m = inbox.recv(io) => {
+        guard let Some(_) = m else {
+          return Ok(count)
+        }
+        count = count + 1
+      },
+      _ = deadline.recv(io) => break,
+    }?
+  }
+  return Ok(count)
+}

@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0623",
+    "docs": "agl explain E0623",
+    "fixes": [],
+    "message": "this `select` has no channel arm: it needs at least one `recv` or `send` to wait on",
+    "related": [],
+    "rule": "select-no-channel-arm",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 35,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0623",
+    "docs": "agl explain E0623",
+    "fixes": [],
+    "message": "this `select` has no channel arm: it needs at least one `recv` or `send` to wait on",
+    "related": [],
+    "rule": "select-no-channel-arm",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 7
+      }
+    }
+  }
+]
