@@ -8,6 +8,7 @@
 //! that fails the test reaching it. It never guesses.
 
 mod body;
+mod codec;
 mod mono;
 
 pub(crate) use body::const_value;
@@ -144,6 +145,7 @@ pub(crate) fn program(input: &Input<'_>) -> (Program, Vec<ConstDecl>) {
     let mono = mono.into_inner();
     prog.funcs.extend(mono.funcs);
     prog.type_args = mono.type_args;
+    prog.codecs = mono.codecs;
     prog.tests = tests(input, &ids);
     prog.std = std_refs.into_inner();
     prog.lambdas = lambdas.into_inner();
@@ -395,7 +397,7 @@ fn impl_owner(ast: &Ast<'_>, n: u32) -> String {
 
 /// What refinement `decl`'s `.of` checks: an `in` range on an integer or
 /// float type, or a `len` range, with literal bounds.
-fn refinement(ast: &Ast<'_>, decl: u32) -> Option<ir::Refine> {
+pub(crate) fn refinement(ast: &Ast<'_>, decl: u32) -> Option<ir::Refine> {
     let def = ast.node_of(decl, SyntaxKind::RefineDef)?;
     let base = ast
         .nodes(def)

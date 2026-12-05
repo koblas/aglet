@@ -1,0 +1,7 @@
+module app.money
+
+pub opaque type Cents = { amount: Int, unit: String }
+
+pub fn make(n: Int) -> Cents {
+  Cents(amount: n, unit: "USD")
+}

@@ -1,0 +1,22 @@
+module app.money
+
+import std.json
+import app.util
+
+pub opaque type Cents = { amount: Int, unit: String }
+
+pub fn make(n: Int) -> Cents {
+  Cents(amount: n, unit: "USD")
+}
+
+/// The home module may encode and decode its opaque type.
+pub fn save(c: Cents) -> String {
+  json.encode(c)
+}
+
+pub fn load(text: String) -> Result<Cents, json.Error> {
+  json.decode<Cents>(text)
+}
+
+/// An impl's `T: Json` bound holds for `Cents` here, its home module.
+pub fn shown(c: Cents) -> String { f"{util.K(c)}" }

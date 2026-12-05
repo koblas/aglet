@@ -1,0 +1,8 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2027"
+
+# A small heap keeps `text_past_the_heap` cheap (decision TL-9).
+[bootstrap.limits]
+heap_mib = 16

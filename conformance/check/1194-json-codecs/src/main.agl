@@ -1,0 +1,43 @@
+module app
+
+import std.json
+import app.money
+import app.util
+
+/// E0252 for any sum, whether or not it is `Data`.
+pub type Event =
+  | Click(tag: String)
+  | Run(tag: fn() -> Int)
+
+pub type NotFound = | NotFound
+
+pub type Denied = | Denied
+
+fn fetch() -> Result<Int, NotFound | Denied> {
+  Ok(1)
+}
+
+fn save<T: Json>(x: T) -> String {
+  json.encode(x)
+}
+
+/// `Data` does not give `Json`.
+fn loose<T: Data>(x: T) -> String {
+  json.encode(x)
+}
+
+/// Nobody implements `Json` by hand.
+pub type Plain = { n: Int }
+
+impl Json for Plain {}
+
+pub fn main() {
+  let c = money.make(1)
+  let _ = json.encode(c)
+  let _ = json.decode<money.Cents>("{}").is_ok()
+  let _ = save(c)
+  let _ = save(fetch())
+  let _ = json.encode(fetch())
+  let _ = loose(1)
+  let _ = f"{util.K(c)}"
+}

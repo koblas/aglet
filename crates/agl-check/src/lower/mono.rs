@@ -51,6 +51,9 @@ pub(super) struct Mono {
     pub(super) type_args: Vec<String>,
     type_arg_ids: HashMap<String, TypeArgs>,
     causes: HashMap<(Ty, Ty), FuncId>,
+    /// `Program::codecs`, and each concrete type's codec (design 038).
+    pub(super) codecs: Vec<ir::Codec>,
+    pub(super) codec_ids: HashMap<Ty, ir::CodecId>,
 }
 
 impl Mono {
@@ -143,7 +146,7 @@ fn measure(t: &Ty) -> Measure {
 
 /// Whether `t` is past the size an instance's type may have: too deep,
 /// or too many parts (a type that doubles with each call).
-fn too_big(t: &Ty) -> bool {
+pub(super) fn too_big(t: &Ty) -> bool {
     measure(t).over
 }
 

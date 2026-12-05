@@ -10,6 +10,7 @@
 
 mod consts;
 mod eval;
+mod jsontext;
 mod limits;
 mod natives;
 mod seq;

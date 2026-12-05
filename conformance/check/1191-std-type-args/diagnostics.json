@@ -20,12 +20,12 @@
     }
   },
   {
-    "code": "E0250",
-    "docs": "agl explain E0250",
+    "code": "E0253",
+    "docs": "agl explain E0253",
     "fixes": [],
-    "message": "`Seq<Int>` does not implement `Data`, which `json.encode`'s parameter `T` needs: pass a type that implements `Data`",
+    "message": "`Seq<Int>` does not implement `Json`, which `json.encode`'s parameter `T` needs: it is not `Data`",
     "related": [],
-    "rule": "not-data",
+    "rule": "not-json",
     "severity": "error",
     "span": {
       "end": {

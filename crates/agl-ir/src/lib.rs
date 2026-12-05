@@ -48,6 +48,10 @@ pub struct Program {
     /// The std types with a body, as `module.Name` (`fs.Error`), and
     /// where each is in [`Program::types`] (design 037).
     pub std_types: Vec<(String, TypeId)>,
+    /// The JSON codecs of the concrete types `json.encode`, `json.decode`
+    /// and `http.json` are called with; [`CodecId`] indexes them (design
+    /// 038).
+    pub codecs: Vec<Codec>,
 }
 
 impl Program {
@@ -65,6 +69,75 @@ impl Program {
 /// error union a value is (design 034). 0 when the type takes none, or
 /// when an argument was not known.
 pub type TypeArgs = u32;
+
+/// Index of a codec in [`Program::codecs`].
+pub type CodecId = u32;
+
+/// How values of one concrete type are written as JSON and read back
+/// (DOC-SPEC 13, "Time and JSON"; design 038). A nominal type's field and
+/// variant names are those of its [`TypeInfo`], in declaration order.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Codec {
+    /// `()`: an empty array.
+    Unit,
+    Bool,
+    Int(IntTy),
+    Float(FloatTy),
+    Str,
+    /// Base64 text, standard alphabet, padded.
+    Bytes,
+    /// RFC 3339 text.
+    Instant,
+    /// Integer nanoseconds.
+    Duration,
+    /// `json.Value`: the JSON it describes, not a tagged sum.
+    Value,
+    List(CodecId),
+    Set {
+        item: CodecId,
+        ord: OrdBy,
+    },
+    /// An object when `object` (the key's underlying type is `String`),
+    /// else an array of `[key, value]` pairs.
+    Map {
+        key: CodecId,
+        value: CodecId,
+        ord: OrdBy,
+        object: bool,
+    },
+    Tuple(Vec<CodecId>),
+    /// `null` or the value; with `wrap`, `Some(x)` is `[x]`, because the
+    /// payload can itself be `null`.
+    Option {
+        some: CodecId,
+        wrap: bool,
+    },
+    Record {
+        ty: TypeId,
+        targs: TypeArgs,
+        fields: Vec<CodecId>,
+    },
+    Newtype {
+        ty: TypeId,
+        targs: TypeArgs,
+        inner: CodecId,
+    },
+    /// An object with `"tag"` set to the variant name, then its fields.
+    Sum {
+        ty: TypeId,
+        targs: TypeArgs,
+        variants: Vec<Vec<CodecId>>,
+    },
+    /// The base's form; decoding checks `check`.
+    Refine {
+        name: String,
+        base: CodecId,
+        check: Refine,
+    },
+    /// A type the codecs do not handle yet: using it fails the test with
+    /// this text.
+    Unsupported(String),
+}
 
 /// Index of a lambda in [`Program::lambdas`].
 pub type LambdaId = u32;
@@ -333,6 +406,8 @@ pub enum Expr {
         args: Vec<Arg>,
         loc: Loc,
         ord: Option<OrdBy>,
+        /// The codec of its type argument, for a JSON member (design 038).
+        codec: Option<CodecId>,
     },
     /// A named function used as a value.
     Func(FuncId),
@@ -347,6 +422,7 @@ pub enum Expr {
     StdFunc {
         op: u32,
         ord: Option<OrdBy>,
+        codec: Option<CodecId>,
     },
     /// A lambda: evaluating it makes a closure holding its captures.
     Closure(LambdaId),

@@ -12,8 +12,8 @@ use crate::value::{
 };
 use crate::world::World;
 use agl_ir::{
-    Arg, BinOp, Expr, FieldKey, FloatTy, FuncId, IntTy, Loc, Mode, OrdBy, Pat, Place, Program,
-    Refine, Shape, Stmt, TestOp, UnOp,
+    Arg, BinOp, CodecId, Expr, FieldKey, FloatTy, FuncId, IntTy, Loc, Mode, OrdBy, Pat, Place,
+    Program, Refine, Shape, Stmt, TestOp, UnOp,
 };
 use std::cmp::Ordering;
 use std::rc::Rc;
@@ -85,7 +85,9 @@ pub(crate) struct Interp<'p> {
     /// The native of each entry of `prog.std`, when one is built.
     natives: Vec<Option<Native>>,
     /// The order the running native sorts and searches by (design 034).
-    ord: Option<OrdBy>,
+    pub(crate) ord: Option<OrdBy>,
+    /// The codec of the running JSON native's type argument (design 038).
+    pub(crate) codec: Option<CodecId>,
     /// The running test's simulated world (design 037).
     pub(crate) world: World,
 }
@@ -135,6 +137,7 @@ impl<'p> Interp<'p> {
                 .map(|r| natives::lookup(&r.owner, &r.name))
                 .collect(),
             ord: None,
+            codec: None,
             world: World::default(),
         }
     }
@@ -190,11 +193,11 @@ impl<'p> Interp<'p> {
 
     /// Before one more item goes on `out`: the push may double its buffer,
     /// so the doubling must fit the heap limit.
-    pub(crate) fn room_for_one(&self, out: &Vec<Value>, loc: Loc) -> Eval<()> {
+    pub(crate) fn room_for_one<T>(&self, out: &Vec<T>, loc: Loc) -> Eval<()> {
         if out.len() < out.capacity() {
             return Ok(());
         }
-        self.reserve(out.len().max(4), std::mem::size_of::<Value>(), loc)
+        self.reserve(out.len().max(4), std::mem::size_of::<T>(), loc)
     }
 
     /// DOC-SPEC 9's `StackOverflow` past the call-depth limit.
@@ -578,12 +581,20 @@ impl<'p> Interp<'p> {
                 self.here = *loc;
                 self.call(*func, values, &back, *loc)
             }
-            Expr::Std { op, args, loc, ord } => {
+            Expr::Std {
+                op,
+                args,
+                loc,
+                ord,
+                codec,
+            } => {
                 // A package `cmp` the native calls may itself call a native
                 // that orders another type.
                 let outer = std::mem::replace(&mut self.ord, *ord);
+                let outer_codec = std::mem::replace(&mut self.codec, *codec);
                 let r = self.std_call(*op, args, *loc);
                 self.ord = outer;
+                self.codec = outer_codec;
                 r
             }
             Expr::Func(f) => Ok(Value::Func(Callable::Named(*f))),
@@ -592,7 +603,11 @@ impl<'p> Interp<'p> {
                 targs: *targs,
                 variant: *variant,
             })),
-            Expr::StdFunc { op, ord } => Ok(Value::Func(Callable::Std { op: *op, ord: *ord })),
+            Expr::StdFunc { op, ord, codec } => Ok(Value::Func(Callable::Std {
+                op: *op,
+                ord: *ord,
+                codec: *codec,
+            })),
             Expr::Closure(id) => {
                 let Some(l) = self.prog.lambdas.get(*id as usize) else {
                     return internal("an unknown lambda");
@@ -1081,11 +1096,13 @@ impl<'p> Interp<'p> {
             Value::Func(Callable::Ctor { ty, targs, variant }) => {
                 Ok(Value::built(*ty, *targs, *variant, args))
             }
-            Value::Func(Callable::Std { op, ord }) => {
+            Value::Func(Callable::Std { op, ord, codec }) => {
                 let mut args = args;
                 let outer = std::mem::replace(&mut self.ord, *ord);
+                let outer_codec = std::mem::replace(&mut self.codec, *codec);
                 let r = self.native(*op, &mut args, loc);
                 self.ord = outer;
+                self.codec = outer_codec;
                 r
             }
             Value::Func(Callable::Closure(c)) => self.call_closure(c, args, loc),
@@ -1311,7 +1328,7 @@ impl<'p> Interp<'p> {
 
 /// Whether `v` lies in refinement `r` (DOC-SPEC 12). NaN lies in no
 /// float range.
-fn refine_holds(r: Refine, v: &Value) -> bool {
+pub(crate) fn refine_holds(r: Refine, v: &Value) -> bool {
     let within = |n: i128, low: Option<i128>, high: Option<i128>| {
         low.is_none_or(|l| n >= l) && high.is_none_or(|h| n <= h)
     };

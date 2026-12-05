@@ -2861,7 +2861,7 @@ impl Walk<'_, '_> {
         Ty::Prim(Prim::String)
     }
 
-    /// E0240 (E0250 for `Data`, decision GN-3) for each inferred type
+    /// E0240 (E0250 for `Data`, decision GN-3; E0253 for `Json`) for each inferred type
     /// argument that fails its parameter's bounds; once per (callee,
     /// parameter). An argument still undecided says nothing (GN-12).
     fn check_bound_uses(&mut self) {
@@ -2907,7 +2907,7 @@ impl Walk<'_, '_> {
             };
             for b in self.env.bounds(&p) {
                 let b = b.subst(&map);
-                if self.env.implements(&t, &b) == Tri::No {
+                if self.env.implements_in(&t, &b, self.unit) == Tri::No {
                     seen.insert((span, p.clone()));
                     let d = super::kinds::unmet(self.env, self.unit, span, &t, &b, &who);
                     self.out.push(d);

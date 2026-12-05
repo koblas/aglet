@@ -1,6 +1,7 @@
 //! Lowering one function or constant body (design note 028).
 
 use super::Ids;
+use super::codec;
 use super::mono::{self, Builtin, Mono, Target};
 use crate::items::{Item, ItemKind};
 use crate::scope::Resolved;
@@ -239,6 +240,43 @@ impl<'c, 'a> Body<'c, 'a> {
             Target::Builtin(_) => Ok(Some(OrdBy::Builtin)),
             Target::Union(_) => Err("internal error: an order of an error union".into()),
             Target::Fail(why) => Err(why),
+        }
+    }
+
+    /// The JSON codec of std member `owner.name` at callee `callee`: its
+    /// type argument `T`'s, for `json.encode`, `json.decode` and
+    /// `http.json` (design 038); `Ok(None)` for every other member.
+    fn std_codec(
+        &self,
+        callee: u32,
+        owner: &str,
+        name: &str,
+    ) -> Result<Option<ir::CodecId>, String> {
+        if !matches!(
+            (owner, name),
+            ("json", "encode" | "decode") | ("http", "json")
+        ) {
+            return Ok(None);
+        }
+        let t = self
+            .facts()
+            .and_then(|f| f.targs.get(&callee))
+            .and_then(|ps| ps.iter().find(|(p, _)| &*p.name == "T"))
+            .map(|(_, t)| self.ty(t));
+        match t {
+            Some(t) if mono::concrete(&t) => {
+                let id = codec::codec(self.cx, &t);
+                match codec::unbuilt(self.cx, id) {
+                    Some(why) => Err(why),
+                    None => Ok(Some(id)),
+                }
+            }
+            // A std constructor's type is not settled yet (SL-19).
+            Some(t) if mono::undecided(&t) => Err(not_built(
+                &format!("`{owner}.{name}` of a type the checker has not settled"),
+                "#149",
+            )),
+            _ => Err(format!("internal error: no type for the codec of `{name}`")),
         }
     }
 
@@ -889,6 +927,7 @@ impl<'c, 'a> Body<'c, 'a> {
                     args: Vec::new(),
                     loc: self.loc(n),
                     ord: None,
+                    codec: None,
                 };
             }
             if s.method {
@@ -898,9 +937,14 @@ impl<'c, 'a> Body<'c, 'a> {
                 Ok(o) => o,
                 Err(why) => return self.unsupported(n, why),
             };
+            let codec = match self.std_codec(n, s.owner, &s.name) {
+                Ok(c) => c,
+                Err(why) => return self.unsupported(n, why),
+            };
             return Expr::StdFunc {
                 op: self.std_op(s.owner, &s.name),
                 ord,
+                codec,
             };
         }
         if let Some(r) = facts.and_then(|f| f.refine_of.get(&n)).copied() {
@@ -1257,6 +1301,10 @@ impl<'c, 'a> Body<'c, 'a> {
             Ok(o) => o,
             Err(why) => return self.unsupported(n, why),
         };
+        let codec = match self.std_codec(callee, owner, name) {
+            Ok(c) => c,
+            Err(why) => return self.unsupported(n, why),
+        };
         let mut out = Vec::new();
         if method {
             let Some(recv) = self.exprs(callee).first().copied() else {
@@ -1276,6 +1324,7 @@ impl<'c, 'a> Body<'c, 'a> {
             args: out,
             loc: self.loc(n),
             ord,
+            codec,
         }
     }
 
@@ -1307,21 +1356,7 @@ impl<'c, 'a> Body<'c, 'a> {
     fn refine_check(&self, r: RefineOf) -> Option<ir::Refine> {
         match r {
             RefineOf::Pkg { unit, decl } => self.cx.ids.refines.get(&(unit, decl)).copied(),
-            RefineOf::Prelude(name) => match name {
-                "Natural" => Some(ir::Refine::Int {
-                    low: Some(0),
-                    high: None,
-                }),
-                "Positive" => Some(ir::Refine::Int {
-                    low: Some(1),
-                    high: None,
-                }),
-                "Byte" => Some(ir::Refine::Int {
-                    low: Some(0),
-                    high: Some(255),
-                }),
-                _ => None,
-            },
+            RefineOf::Prelude(name) => codec::prelude_refine(name),
         }
     }
 

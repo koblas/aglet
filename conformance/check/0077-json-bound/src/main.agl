@@ -1,0 +1,33 @@
+module app
+
+import std.json
+import std.time
+
+/// A record field named `tag` is fine; only a variant's collides.
+pub type Label = { tag: String, size: Int }
+
+pub type Event =
+  | Click(at: time.Instant)
+  | Wait(span: time.Duration)
+
+/// `Json` extends `Data`, so `==` works under it.
+fn same<T: Json>(a: T; b: T) -> Bool {
+  a == b
+}
+
+fn round<T: Json>(x: T) -> Result<T, json.Error> {
+  json.decode<T>(json.encode(x))
+}
+
+fn wrap<T: Json>(x: T) -> String {
+  round(x).is_ok().show()
+}
+
+pub fn main() {
+  let l = Label(tag: "a", size: 1)
+  let _ = same(l, b: l)
+  let _ = wrap(Wait(time.ms(1)))
+  let _ = json.encode(Map.from([(1, [Label(tag: "b", size: 2)])]))
+  let r: Result<Int, String> = Ok(1)
+  let _ = json.encode(r)
+}
