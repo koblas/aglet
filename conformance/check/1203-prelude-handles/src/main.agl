@@ -1,0 +1,9 @@
+module app
+
+// `Sender` and `Receiver` are prelude types (DOC-SPEC 3, decision SL-31):
+// they cannot be redefined, and a handle is not Data.
+type Sender = { n: Int }
+
+fn same(a: Receiver<Int>; b: Receiver<Int>) -> Bool {
+  a == b
+}

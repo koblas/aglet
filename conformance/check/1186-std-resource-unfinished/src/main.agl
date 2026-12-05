@@ -1,31 +1,32 @@
 module app
 
 import std.fs
+import std.stream
 
-resource type Upload = { file: fs.File, name: String }
+resource type Upload = { out: stream.Writer<fs.File>, name: String }
 
-// `done` gives `self` up without finishing `self.file` (E0500).
+// `done` gives `self` up without finishing `self.out` (E0500).
 impl Upload {
   fn done(take self) -> String {
     self.name
   }
 
-  // A read `self` lends its fields: closing one is E0503.
-  fn peek(self, files: Fs) -> Result<(), fs.Error | Cancelled> {
-    self.file.close(files)
+  // A read `self` lends its fields: finishing one is E0503.
+  fn peek(self) -> Result<(), stream.Error | Cancelled> {
+    self.out.finish()
   }
 }
 
-// A file created and never closed (E0500).
-fn leak(files: Fs) -> Result<(), fs.Error | Cancelled> {
+// A writer created and never finished (E0500).
+fn leak(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
   let file = files.create("a.txt")?
-  file.write(files, Bytes.empty())?
+  file.write(Bytes.empty())?
   return Ok(())
 }
 
-// Used after it was closed (E0501).
-fn twice(files: Fs) -> Result<(), fs.Error | Cancelled> {
+// Used after it was finished (E0501).
+fn twice(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
   let file = files.create("a.txt")?
-  file.close(files)?
-  return file.write(files, Bytes.empty())
+  file.finish()?
+  return file.write(Bytes.empty())
 }

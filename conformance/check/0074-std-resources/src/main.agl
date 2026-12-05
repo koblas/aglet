@@ -1,37 +1,38 @@
 module app
 
 import std.fs
+import std.stream
 
 // DOC-SPEC 10: a package resource built from a library one. Its `take
 // self` method finishes it by finishing each resource field.
-resource type Upload = { file: fs.File, name: String }
+resource type Upload = { out: stream.Writer<fs.File>, name: String }
 
 impl Upload {
-  fn done(take self, files: Fs) -> Result<String, fs.Error | Cancelled> {
-    self.file.close(files)?
+  fn done(take self) -> Result<String, stream.Error | Cancelled> {
+    self.out.finish()?
     return Ok(self.name)
   }
 }
 
 fn start(files: Fs, name: String) -> Result<Upload, fs.Error | Cancelled> {
-  let file = files.create(name)?
-  return Ok(Upload(file: file, name: name))
+  let out = files.create(name)?
+  return Ok(Upload(out: out, name: name))
 }
 
 // A resource inside `Option` and `Result` is propagated or matched.
-fn maybe(files: Fs, path: String) -> Result<Option<fs.File>, fs.Error | Cancelled> {
+fn maybe(files: Fs, path: String) -> Result<Option<stream.Reader<fs.File>>, fs.Error | Cancelled> {
   let file = files.open(path)?
   return Ok(Some(file))
 }
 
-fn finish(files: Fs, file: take Option<fs.File>) -> Result<(), fs.Error | Cancelled> {
+fn finish(file: take Option<stream.Reader<fs.File>>) {
   match file {
-    Some(f) => f.close(files),
-    None => Ok(()),
+    Some(r) => r.close(),
+    None => (),
   }
 }
 
-// A read parameter lends the file: it may be used, not finished.
-fn peek(files: Fs, file: fs.File) -> Result<Option<String>, fs.Error | Cancelled> {
-  file.read_line(files)
+// A read parameter lends the reader: it may be used, not finished.
+fn peek(r: stream.Reader<fs.File>) -> Result<Option<String>, stream.Error | Cancelled> {
+  r.read_line()
 }

@@ -1,10 +1,9 @@
 module std.task
 
-// DOC-SPEC 11's `std.task` listing, with the handles' methods. The
-// handle types are opaque (decision EX-7).
+// DOC-SPEC 11's `std.task` listing, with the handles' methods. `Sender`
+// and `Receiver` are prelude types (DOC-SPEC 3, decision SL-31); `Locked`
+// is this module's, and opaque.
 
-pub opaque type Sender<T>
-pub opaque type Receiver<T>
 pub opaque type Locked<T>
 pub fn channel<T>(io: Io; capacity: Positive) -> (Sender<T>, Receiver<T>)
 pub fn locked<T>(io: Io, value: T) -> Locked<T>

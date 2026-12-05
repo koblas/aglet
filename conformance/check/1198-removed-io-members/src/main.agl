@@ -1,0 +1,34 @@
+module app
+
+import std.fs
+import std.net
+import std.stream
+import std.task
+
+// DOC-SPEC 8 at rev 405: a resource's methods take no capability, and the
+// old capability-taking forms are gone.
+fn old_read(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let r = files.open("a")?
+  let _ = r.read(files, max: 4)?
+  r.close()
+  return Ok(())
+}
+
+fn old_conn(conn: net.Conn, n: Net, data: Bytes) {
+  let _ = conn.write(n, data)
+}
+
+fn old_accept(listener: net.Listener, n: Net) {
+  match listener.accept(n) {
+    Ok(conn) => conn.reader().close(),
+    Err(_) => (),
+  }
+}
+
+// `Sender` and `Receiver` are the prelude's now (decision SL-31).
+fn old_handle(inbox: task.Receiver<Int>) {}
+
+// A std generic type takes its arguments (GN-7).
+fn bare(r: stream.Reader) {}
+
+fn too_many(cell: task.Locked<Int, Int>) {}

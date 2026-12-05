@@ -99,16 +99,26 @@ pub(crate) const MODULES: &[StdModule] = &[
         name: "task",
         closed: true,
         values: &["channel", "locked", "each"],
-        // `Sender`, `Receiver` and `Locked` are not declared in section 11's
-        // listing but live here (decision EX-7).
-        types: &[
-            ("Closed", false),
-            ("Poisoned", false),
-            ("Sender", true),
-            ("Receiver", true),
-            ("Locked", true),
-        ],
+        // `Sender` and `Receiver` are prelude types (DOC-SPEC 3, decision
+        // SL-31); `Locked` lives here.
+        types: &[("Closed", false), ("Poisoned", false), ("Locked", true)],
         ctors: &[("Closed", 0), ("Poisoned", 0)],
+    },
+    StdModule {
+        name: "stream",
+        closed: true,
+        values: &["memory"],
+        // `Source` and `Sink` are interfaces (decision SL-28).
+        types: &[
+            ("Source", false),
+            ("Sink", false),
+            ("Error", false),
+            ("Reader", true),
+            ("Writer", true),
+            ("Boxed", true),
+            ("Memory", true),
+        ],
+        ctors: &[("File", 1), ("Net", 1), ("Ended", 0), ("Failed", 1)],
     },
     StdModule {
         name: "fs",
@@ -130,6 +140,8 @@ pub(crate) const MODULES: &[StdModule] = &[
         types: &[
             ("Conn", true),
             ("Listener", true),
+            ("Incoming", true),
+            ("Outgoing", true),
             ("Port", false),
             ("Error", false),
         ],
@@ -144,13 +156,25 @@ pub(crate) const MODULES: &[StdModule] = &[
     StdModule {
         name: "http",
         closed: true,
-        values: &["send", "get", "serve", "text", "json"],
+        values: &[
+            "send",
+            "get",
+            "serve",
+            "text",
+            "json",
+            "fetch",
+            "upload",
+            "serve_streams",
+        ],
         types: &[
             ("Method", false),
             ("Status", false),
             ("Request", false),
             ("Response", false),
             ("Error", false),
+            ("ResponseHead", false),
+            ("Body", true),
+            ("Responder", true),
         ],
         ctors: &[
             ("Get", 0),
@@ -162,6 +186,7 @@ pub(crate) const MODULES: &[StdModule] = &[
             ("Options", 0),
             ("Request", 4),
             ("Response", 3),
+            ("ResponseHead", 2),
             ("BadUrl", 1),
             ("Connect", 1),
             ("Protocol", 1),
@@ -295,6 +320,8 @@ pub(crate) const PRELUDE_TYPES: &[&str] = &[
     "Log",
     "Group",
     "Task",
+    "Sender",
+    "Receiver",
     "Seq",
     "Data",
     "Json",
@@ -317,6 +344,10 @@ pub(crate) const PRELUDE_SUMS: &[(&str, &str, bool)] = &[
     ("TrapKind", "Assertion", false),
     ("Timed", "Finished", true),
 ];
+
+/// The interfaces std modules declare (decision SL-28). `MODULES` lists
+/// each among its module's types too.
+pub(crate) const STD_INTERFACES: &[(&str, &str)] = &[("stream", "Source"), ("stream", "Sink")];
 
 /// The prelude interfaces.
 pub(crate) const PRELUDE_INTERFACES: &[&str] =
@@ -402,7 +433,8 @@ mod tests {
     fn prelude_types_are_classified() {
         let handles = [
             "Bool", "String", "Bytes", "List", "Map", "Set", "Never", "Io", "Test", "Clock", "Net",
-            "Fs", "Rand", "Env", "Proc", "Console", "Log", "Group", "Task", "Seq",
+            "Fs", "Rand", "Env", "Proc", "Console", "Log", "Group", "Task", "Sender", "Receiver",
+            "Seq",
         ];
         for t in PRELUDE_TYPES {
             let numeric =

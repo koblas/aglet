@@ -1,0 +1,78 @@
+module app
+
+import std.http
+import std.net
+import std.stream
+
+// A connection is the authority to use it: no capability at the call
+// (DOC-SPEC 8, 13).
+fn echo_once(conn: take net.Conn) -> Result<(), stream.Error | Cancelled> {
+  let (input, output) = conn.split()
+  let line = input.read_line()?
+  input.close()
+  output.write_string(line.or(""))?
+  return output.finish()
+}
+
+fn greeting(n: Net) -> Result<Option<String>, net.Error | stream.Error | Cancelled> {
+  let conn = n.connect(host: "example.com", port: 7000)?
+  let r = conn.reader()
+  let line = r.read_line()?
+  r.close()
+  return Ok(line)
+}
+
+// `accept` takes no capability; `serve` takes the listener.
+fn take_one(io: Io) -> Result<(), net.Error | stream.Error | Cancelled> {
+  let listener = io.net.listen(host: "0.0.0.0", port: 7000)?
+  let conn = listener.accept()?
+  echo_once(take conn)?
+  return net.serve(io, take listener, handle)
+}
+
+fn handle(io: Io, conn: take net.Conn) {
+  match echo_once(take conn) {
+    Ok(_) => io.log.info("echoed"),
+    Err(_) => io.log.warn("failed"),
+  }
+}
+
+// Streaming bodies, provisional in DOC-SPEC 13; `http.Head` is only
+// `Method`'s variant (decision SL-32).
+fn download(n: Net, request: http.Request) -> Result<Int, http.Error | stream.Error | Cancelled> {
+  let (head, body) = http.fetch(n, request)?
+  let all = body.read_all(max: 65536)?
+  body.close()
+  let _: http.ResponseHead = head
+  return Ok(all.len())
+}
+
+fn send_up(n: Net, request: http.Request, body: stream.Reader<stream.Memory>)
+  -> Result<http.Response, http.Error | Cancelled>
+{
+  http.upload(n, request, body)
+}
+
+fn stream_back(io: Io) -> Result<(), http.Error | Cancelled> {
+  http.serve_streams(io, host: "0.0.0.0", port: 8080, handler: reply)
+}
+
+fn reply(io: Io, request: http.Request, body: stream.Reader<http.Body>, out: take http.Responder) {
+  let w = out.start(head_of(request))
+  match body.copy_to(w) {
+    Ok(_) => io.log.info("copied"),
+    Err(_) => io.log.warn("failed"),
+  }
+  match w.finish() {
+    Ok(_) => (),
+    Err(_) => io.log.warn("unfinished"),
+  }
+}
+
+fn head_of(request: http.Request) -> http.ResponseHead {
+  http.ResponseHead(status: 200, headers: [])
+}
+
+fn is_head(m: http.Method) -> Bool {
+  m == http.Head
+}

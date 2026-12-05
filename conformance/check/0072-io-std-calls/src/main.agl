@@ -6,6 +6,7 @@ import std.http
 import std.json
 import std.net
 import std.proc
+import std.stream
 import std.task
 import std.time
 
@@ -19,26 +20,31 @@ impl Ledger {
   }
 }
 
-// DOC-SPEC 10's `copy_file` and `save`, verbatim.
-fn copy_file(files: Fs; from: String, to: String) -> Result<(), fs.Error | Cancelled> {
+// DOC-SPEC 10's `copy_file` and `save`, finishing by hand until a
+// resource releases itself (#173, decision SL-35).
+fn copy_file(files: Fs; from: String, to: String)
+  -> Result<(), fs.Error | stream.Error | Cancelled>
+{
   let source = files.open(from)?
   let target = files.create(to)?
   var chunk = Bytes.empty()
-  while let Some(_) = source.read_into(files, mut chunk, max: 65536)? {
-    target.write(files, chunk)?
+  while let Some(_) = source.read_into(mut chunk, max: 65536)? {
+    target.write(chunk)?
   }
-  source.close(files)?
-  return target.close(files)
+  source.close()
+  return target.finish()
 }
 
-fn save(files: Fs, path: String; content: String) -> Result<(), fs.Error | Cancelled> {
-  let file = files.create(path)?
-  file.write(files, content.to_bytes())?
-  return file.close(files)
+fn save(files: Fs, path: String; content: String)
+  -> Result<(), fs.Error | stream.Error | Cancelled>
+{
+  let out = files.create(path)?
+  out.write_string(content)?
+  return out.finish()
 }
 
-// DOC-SPEC 7's `drain`, with the handle qualified (decision EX-7).
-fn drain(io: Io, inbox: task.Receiver<Order>, ledger: mut Ledger) -> Result<(), Cancelled> {
+// DOC-SPEC 7's `drain`; `Receiver` is a prelude type (decision SL-31).
+fn drain(io: Io, inbox: Receiver<Order>, ledger: mut Ledger) -> Result<(), Cancelled> {
   while let Some(order) = inbox.recv(io)? {
     ledger.record(order)
   }
@@ -69,7 +75,7 @@ fn fan_out(io: Io, items: List<Int>) -> List<Int> {
   task.each(io, items, fn(t, x) { x + 1 }, limit: 4)
 }
 
-fn spawned(io: Io) -> Result<Int, Cancelled> {
+fn spawned(io: Io) -> Int {
   io.group(fn(g) {
     let job = g.spawn(fn(t) { 1 })
     return job.join()
@@ -137,12 +143,13 @@ fn reply() -> http.Response {
   http.text(200, "ok")
 }
 
-// A listener's `accept` and `close` are read as `Conn`'s (decision SL-17).
-fn accept_one(network: Net) -> Result<(), net.Error | Cancelled> {
-  let listener = network.listen(host: "localhost", port: 8080)?
-  let conn = listener.accept(network)?
-  conn.close(network)?
-  return listener.close(network)
+// A listener's `accept` takes no capability (DOC-SPEC 13, rev 405); the
+// listener is given away to `serve` (decision SL-35).
+fn accept_one(io: Io) -> Result<(), net.Error | Cancelled> {
+  let listener = io.net.listen(host: "localhost", port: 8080)?
+  let conn = listener.accept()?
+  conn.reader().close()
+  return net.serve(io, take listener, fn(inner, take c) { c.reader().close() })
 }
 
 // A function that runs its argument once per outside event passes it
@@ -158,9 +165,11 @@ fn serve_http(io: Io) -> Result<(), http.Error | Cancelled> {
 
 fn serve_net(io: Io, listener: take net.Listener) -> Result<(), net.Error | Cancelled> {
   net.serve(io, take listener, fn(inner, take conn) {
-    match conn.close(inner.net) {
+    let (input, output) = conn.split()
+    input.close()
+    match output.finish() {
       Ok(_) => (),
-      Err(_) => (),
+      Err(_) => inner.log.warn("unfinished"),
     }
   })
 }

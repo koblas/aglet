@@ -1,0 +1,97 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "r.fill",
+            "span": {
+              "end": {
+                "col": 28,
+                "line": 10
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 10
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 36,
+                "line": 10
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 29,
+                "line": 10
+              }
+            }
+          }
+        ],
+        "title": "call `fill` on its receiver"
+      }
+    ],
+    "message": "`fill` is a method of `stream.Reader`: call it on its receiver, `x.fill(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "interface `stream.Source` has no method `nothing_here`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`stream.Reader<fs.File>` does not implement `stream.Sink`, so `stream.Sink.drain` cannot take it",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 18
+      }
+    }
+  }
+]

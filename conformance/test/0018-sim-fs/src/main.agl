@@ -2,29 +2,6 @@ module app
 
 import std.fs
 
-// DOC-SPEC 10's `copy_file`.
-pub fn copy_file(files: Fs; from: String, to: String) -> Result<(), fs.Error | Cancelled> {
-  let source = files.open(from)?
-  let target = files.create(to)?
-  var chunk = Bytes.empty()
-  while let Some(_) = source.read_into(files, mut chunk, max: 4)? {
-    target.write(files, chunk)?
-  }
-  source.close(files)?
-  return target.close(files)
-}
-
-// The lines of a file, read through a handle.
-pub fn lines_of(files: Fs, path: String) -> Result<List<String>, fs.Error | Cancelled> {
-  let f = files.open(path)?
-  var out: List<String> = []
-  while let Some(line) = f.read_line(files)? {
-    out.push(line)
-  }
-  f.close(files)?
-  return Ok(out)
-}
-
 // What a failed file operation says, by its error.
 pub fn why(r: Result<String, fs.Error | Cancelled>) -> String {
   match r {
@@ -35,16 +12,4 @@ pub fn why(r: Result<String, fs.Error | Cancelled>) -> String {
     Err(fs.Failed(reason)) => f"failed: {reason}",
     Err(Cancelled) => "cancelled",
   }
-}
-
-// Writes through a handle, then fails before closing it.
-pub fn write_then_fail(files: Fs) -> String {
-  why(half_written(files).map(fn(u) { "done" }))
-}
-
-fn half_written(files: Fs) -> Result<(), fs.Error | Cancelled> {
-  let f = files.create("half")?
-  f.write(files, "data".to_bytes())?
-  let _ = files.read_string("nope")?
-  return f.close(files)
 }

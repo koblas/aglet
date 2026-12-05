@@ -1,0 +1,73 @@
+module app
+
+import std.fs
+import std.stream
+
+// DOC-SPEC 13: a package makes its own stream by declaring a resource
+// type that holds another source and implementing `fill` for it. Its
+// authority is the source it holds.
+resource type Upper = { inner: stream.Reader<fs.File> }
+
+impl stream.Source for Upper {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    self.inner.read_into(mut buffer, max: max)
+  }
+}
+
+impl Upper {
+  fn done(take self) {
+    self.inner.close()
+  }
+}
+
+// A sink of the package's own, over a writer it holds.
+resource type Counted = { out: stream.Writer<fs.File>, written: Int }
+
+impl stream.Sink for Counted {
+  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+    self.written = self.written + data.len()
+    return self.out.write(data)
+  }
+
+  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
+    self.out.finish()
+  }
+}
+
+fn shout(files: Fs, path: String) -> Result<Option<String>, fs.Error | stream.Error | Cancelled> {
+  let inner = files.open(path)?
+  let u = Upper(inner)
+  let r = stream.Reader.over(take u)
+  let line = r.read_line()?
+  r.close()
+  return Ok(line)
+}
+
+fn counted(files: Fs, path: String) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let out = files.create(path)?
+  let w = stream.Writer.over(take Counted(out: out, written: 0))
+  w.write_string("hello")?
+  return w.finish()
+}
+
+// Generic code accepts the package's stream like any other.
+fn first<S: stream.Source>(r: stream.Reader<S>)
+  -> Result<Option<String>, stream.Error | Cancelled>
+{
+  r.read_line()
+}
+
+fn first_upper(r: stream.Reader<Upper>) -> Result<Option<String>, stream.Error | Cancelled> {
+  first(r)
+}
+
+// A package's generic resource type over any source: its argument is its
+// field, so `Wrap<fs.File>` stores nothing (decision SL-29).
+resource type Wrap<S: stream.Source> = { inner: stream.Reader<S> }
+
+fn wrapped(files: Fs) -> Result<Wrap<fs.File>, fs.Error | Cancelled> {
+  let r = files.open("w")?
+  return Ok(Wrap(r))
+}

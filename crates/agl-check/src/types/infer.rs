@@ -252,6 +252,9 @@ pub(crate) enum Reach {
 struct BoundUse {
     var: Ty,
     param: ParamId,
+    /// Every use of `param` in the callee's signature is inside a
+    /// resource type's arguments (decision SL-29).
+    wrapped: bool,
     span: Span,
     callee: String,
     vars: Rc<Vec<(ParamId, Ty)>>,
@@ -1960,7 +1963,13 @@ impl Walk<'_, '_> {
     }
 
     /// Records each of a call's inferred type arguments for its bounds.
-    fn record_bound_uses(&mut self, n: u32, callee: &str, vars: &[(ParamId, Ty)]) {
+    fn record_bound_uses(
+        &mut self,
+        n: u32,
+        callee: &str,
+        vars: &[(ParamId, Ty)],
+        wrapped: &dyn Fn(&ParamId) -> bool,
+    ) {
         if !vars.is_empty() {
             self.facts.targs.insert(n, vars.to_vec());
         }
@@ -1969,6 +1978,7 @@ impl Walk<'_, '_> {
         self.bound_uses.extend(vars.iter().map(|(p, v)| BoundUse {
             var: v.clone(),
             param: p.clone(),
+            wrapped: wrapped(p),
             span,
             callee: callee.to_string(),
             vars: Rc::clone(&all),
@@ -1982,7 +1992,10 @@ impl Walk<'_, '_> {
             .iter()
             .map(|p| (p.clone(), self.tab.fresh(Origin::Param)))
             .collect();
-        self.record_bound_uses(n, &name, &vars);
+        let env = self.env;
+        self.record_bound_uses(n, &name, &vars, &|p| {
+            capture::only_in_resources(env, sig, p)
+        });
         let map = |p: &ParamId| vars.iter().find(|(q, _)| q == p).map(|(_, v)| v.clone());
         let params: Vec<Param> = sig
             .params
@@ -2033,7 +2046,10 @@ impl Walk<'_, '_> {
                 (p.clone(), self.tab.fresh(origin))
             })
             .collect();
-        self.record_bound_uses(n, name, &vars);
+        // A resource type's parameters are its fields (DOC-SPEC 10, rule
+        // 6): `Wrap(r)` over a reader stores nothing.
+        let resource = matches!(&c.owner, Ty::Named(d, _) if capture::resource_head(self.env, d));
+        self.record_bound_uses(n, name, &vars, &|_| resource);
         let map = |p: &ParamId| vars.iter().find(|(q, _)| q == p).map(|(_, v)| v.clone());
         let owner = subst(&c.owner, &map, 0);
         self.facts.ctors.insert(n, c.owner.clone());
@@ -2897,6 +2913,7 @@ impl Walk<'_, '_> {
         for BoundUse {
             var,
             param: p,
+            wrapped,
             span,
             callee,
             vars,
@@ -2917,7 +2934,7 @@ impl Walk<'_, '_> {
             } else {
                 self.env.ast(p.unit).and_then(|a| a.kind(p.owner))
             };
-            if self.type_arg_second_class(&var, &t, owner_kind, &callee, &p.name, span) {
+            if self.type_arg_second_class(&var, &t, owner_kind, wrapped, &callee, &p.name, span) {
                 seen.insert((span, p.clone()));
                 continue;
             }

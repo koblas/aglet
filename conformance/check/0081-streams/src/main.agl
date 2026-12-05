@@ -1,0 +1,106 @@
+module app
+
+import std.bytes
+import std.fs
+import std.stream
+
+// DOC-SPEC 10's `copy_file`, with the reader closed by hand until a
+// resource releases itself (#173, decision SL-35).
+fn copy_file(files: Fs; from: String, to: String)
+  -> Result<(), fs.Error | stream.Error | Cancelled>
+{
+  let source = files.open(from)?
+  let target = files.create(to)?
+  var chunk = Bytes.empty()
+  while let Some(_) = source.read_into(mut chunk, max: 65536)? {
+    target.write(chunk)?
+  }
+  source.close()
+  return target.finish()
+}
+
+// DOC-SPEC 10's `save`, finishing without `defer`.
+fn save(files: Fs, path: String; content: String)
+  -> Result<(), fs.Error | stream.Error | Cancelled>
+{
+  let out = files.create(path)?
+  out.write_string(content)?
+  out.flush()?
+  return out.finish()
+}
+
+// DOC-SPEC 13: code that accepts any stream is generic over the source.
+fn count_lines<S: stream.Source>(source: stream.Reader<S>)
+  -> Result<Int, stream.Error | Cancelled>
+{
+  var n = 0
+  while let Some(_) = source.read_line()? {
+    n = n + 1
+  }
+  return Ok(n)
+}
+
+fn lines_in(files: Fs, path: String) -> Result<Int, fs.Error | stream.Error | Cancelled> {
+  let r = files.open(path)?
+  let n = count_lines(r)?
+  r.close()
+  return Ok(n)
+}
+
+// A reader over bytes already held, and the rest of the reader's listing.
+fn in_memory(data: Bytes) -> Result<Bytes, stream.Error | Cancelled> {
+  let r = stream.Reader.over(take stream.memory(data))
+  let head = r.read_exact(2)?
+  let _ = r.peek(1)?
+  let line = r.read_until(10, max: 64)?
+  let chunk = r.read(max: 4)?
+  let rest = r.read_all(max: 1024)?
+  r.close()
+  return Ok(bytes.concat([head, line.or(Bytes.empty()), chunk.or(Bytes.empty()), rest]))
+}
+
+fn sized(data: Bytes) -> Result<Option<String>, stream.Error | Cancelled> {
+  let r = stream.Reader.sized(take stream.memory(data), buffer: 16)
+  let line = r.read_line()?
+  r.close()
+  return Ok(line)
+}
+
+// `copy_to` lends the writer; `boxed` hides the source or sink type.
+fn copy_over(files: Fs; from: String, to: String)
+  -> Result<Natural, fs.Error | stream.Error | Cancelled>
+{
+  let source = files.open(from)?.boxed()
+  let target = files.create(to)?.boxed()
+  let n = source.copy_to(target)?
+  source.close()
+  target.finish()?
+  return Ok(n)
+}
+
+// A file's own methods are the interfaces' (decision SL-28).
+fn refill(r: mut stream.Reader<fs.File>) -> Result<Option<Positive>, stream.Error | Cancelled> {
+  var buffer = Bytes.empty()
+  return r.fill(mut buffer, max: 8)
+}
+
+// A stream error keeps its cause: a file error found with `find_cause`.
+fn why(e: stream.Error) -> String {
+  match e.find_cause<fs.Error>() {
+    Some(fs.NotFound(p)) => f"missing {p}",
+    Some(_) => "file trouble",
+    None => match e {
+      stream.Ended => "ended early",
+      stream.Failed(reason) => reason,
+      _ => "network",
+    },
+  }
+}
+
+// A writer over a sink the package wraps itself.
+fn wrap(files: Fs, path: String) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let w = files.create(path)?
+  let outer = stream.Writer.over(take w)
+  outer.write("x".to_bytes())?
+  return outer.finish()
+}

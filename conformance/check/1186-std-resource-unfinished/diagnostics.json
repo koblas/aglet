@@ -3,19 +3,19 @@
     "code": "E0500",
     "docs": "agl explain E0500",
     "fixes": [],
-    "message": "`self.file` holds a resource (`fs.File`) that is not finished, returned or given away on every path: finish it with a `take self` method, or pass it on with `take`",
+    "message": "`self.out` holds a resource (`stream.Writer<fs.File>`) that is not finished, returned or given away on every path: finish it with a `take self` method, or pass it on with `take`",
     "related": [
       {
-        "message": "`self.file` is still held when this path leaves",
+        "message": "`self.out` is still held when this path leaves",
         "span": {
           "end": {
             "col": 4,
-            "line": 11
+            "line": 12
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 11
+            "line": 12
           }
         }
       }
@@ -25,12 +25,12 @@
     "span": {
       "end": {
         "col": 20,
-        "line": 9
+        "line": 10
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 9
+        "line": 10
       }
     }
   },
@@ -46,12 +46,12 @@
             "span": {
               "end": {
                 "col": 15,
-                "line": 14
+                "line": 15
               },
               "file": "src/main.agl",
               "start": {
                 "col": 11,
-                "line": 14
+                "line": 15
               }
             }
           }
@@ -59,19 +59,19 @@
         "title": "take `self` with `take`"
       }
     ],
-    "message": "`self.file` (`fs.File`) is reached through `self`, which is lent to this function, so it may be used but not finished or given away: take `self` with `take` to own it",
+    "message": "`self.out` (`stream.Writer<fs.File>`) is reached through `self`, which is lent to this function, so it may be used but not finished or given away: take `self` with `take` to own it",
     "related": [],
     "rule": "lent-resource-given-away",
     "severity": "error",
     "span": {
       "end": {
-        "col": 14,
-        "line": 15
+        "col": 13,
+        "line": 16
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 15
+        "line": 16
       }
     }
   },
@@ -79,19 +79,19 @@
     "code": "E0500",
     "docs": "agl explain E0500",
     "fixes": [],
-    "message": "`file` holds a resource (`fs.File`) that is not finished, returned or given away on every path: finish it with a `take self` method, or pass it on with `take`",
+    "message": "`file` holds a resource (`stream.Writer<fs.File>`) that is not finished, returned or given away on every path: finish it with a `take self` method, or pass it on with `take`",
     "related": [
       {
         "message": "`file` is still held when this path leaves",
         "span": {
           "end": {
             "col": 16,
-            "line": 23
+            "line": 24
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 23
+            "line": 24
           }
         }
       }
@@ -101,12 +101,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 21
+        "line": 22
       },
       "file": "src/main.agl",
       "start": {
         "col": 7,
-        "line": 21
+        "line": 22
       }
     }
   },
@@ -121,12 +121,12 @@
         "span": {
           "end": {
             "col": 7,
-            "line": 29
+            "line": 30
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 29
+            "line": 30
           }
         }
       }
@@ -136,12 +136,12 @@
     "span": {
       "end": {
         "col": 14,
-        "line": 30
+        "line": 31
       },
       "file": "src/main.agl",
       "start": {
         "col": 10,
-        "line": 30
+        "line": 31
       }
     }
   }

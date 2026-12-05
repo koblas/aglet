@@ -1,10 +1,14 @@
 module std.net
 
-// DOC-SPEC 13, "Files and network". `Listener`'s `accept` and `close`
-// have no written results; they are read as `Conn`'s (decision SL-17).
+// DOC-SPEC 13, "Files and network". A connection's methods take no
+// capability: the connection is the authority (DOC-SPEC 8).
 
 pub resource type Conn
 pub resource type Listener
+pub resource type Incoming
+impl stream.Source for Incoming
+pub resource type Outgoing
+impl stream.Sink for Outgoing
 pub type Port = Int in 0..=65535
 pub type Error =
   | Refused
@@ -19,12 +23,9 @@ fn connect(self; host: String, port: Port) -> Result<Conn, Error | Cancelled>
 fn listen(self; host: String, port: Port) -> Result<Listener, Error | Cancelled>
 fn only(self; hosts: List<String>) -> Net
 
-impl Conn
-fn read(self, net: Net; max: Positive) -> Result<Option<Bytes>, Error | Cancelled>
-fn read_into(self, net: Net, buffer: mut Bytes; max: Positive) -> Result<Option<Positive>, Error | Cancelled>
-fn write(self, net: Net, data: Bytes) -> Result<(), Error | Cancelled>
-fn close(take self, net: Net) -> Result<(), Error | Cancelled>
-
 impl Listener
-fn accept(self, net: Net) -> Result<Conn, Error | Cancelled>
-fn close(take self, net: Net) -> Result<(), Error | Cancelled>
+fn accept(self) -> Result<Conn, Error | Cancelled>
+
+impl Conn
+fn split(take self) -> (stream.Reader<Incoming>, stream.Writer<Outgoing>)
+fn reader(take self) -> stream.Reader<Incoming>

@@ -9,6 +9,7 @@
 impl Io
 fn group<T>(self, body: fn(Group) -> T) -> T
 fn within<T>(self, limit: time.Duration, body: fn(Io) -> T) -> Timed<T>
+fn shielded<T>(self, limit: time.Duration, body: fn(Io) -> T) -> Timed<T>
 fn isolate<T>(self, body: fn(Io) -> T) -> Result<T, Trap>
 fn checkpoint(self) -> Result<(), Cancelled>
 fn now(self) -> time.Instant
@@ -16,9 +17,11 @@ fn elapsed(self) -> time.Duration
 
 impl Group
 fn spawn<T>(self, body: fn(Io) -> T) -> Task<T>
+fn lines<S: stream.Source>(self, source: take stream.Reader<S>) -> Receiver<Result<String, stream.Error>>
+fn chunks<S: stream.Source>(self, source: take stream.Reader<S>; max: Positive) -> Receiver<Result<Bytes, stream.Error>>
 
 impl<T> Task<T>
-fn join(take self) -> Result<T, Cancelled>
+fn join(take self) -> T
 fn cancel(take self)
 
 impl Console

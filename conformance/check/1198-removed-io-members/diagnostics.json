@@ -1,0 +1,122 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this call does not match `read(; max: Positive)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `net.Conn` has no field or method `write`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this call does not match `accept()`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "module `std.task` has no type `Receiver`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`Reader` takes 1 type argument, and this gives 0",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`Locked` takes 1 type argument, and this gives 2",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 34
+      }
+    }
+  }
+]

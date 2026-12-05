@@ -1,6 +1,7 @@
 module app
 
 import std.fs
+import std.stream
 
 type Missing = | Missing
 
@@ -8,7 +9,7 @@ fn load() -> Result<Int, Missing> {
   Ok(1)
 }
 
-fn open(files: Fs) -> Result<fs.File, fs.Error | Cancelled> {
+fn open(files: Fs) -> Result<stream.Reader<fs.File>, fs.Error | Cancelled> {
   files.open("a.txt")
 }
 

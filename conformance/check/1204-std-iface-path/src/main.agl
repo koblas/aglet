@@ -1,0 +1,19 @@
+module app
+
+import std.fs
+import std.stream
+
+// A std interface's path is a second spelling where the receiver's impl
+// lines reach it (E0199), and names nothing it lacks (decision SL-28).
+fn second(r: mut stream.Reader<fs.File>) -> Result<Option<Positive>, stream.Error | Cancelled> {
+  var b = Bytes.zeroed(8)
+  return stream.Source.fill(mut r, mut b, max: 8)
+}
+
+fn missing() -> Int {
+  stream.Source.nothing_here(1, 2, 3)
+}
+
+fn not_a_sink(r: mut stream.Reader<fs.File>) -> Result<(), stream.Error | Cancelled> {
+  stream.Sink.drain(mut r, "x".to_bytes())
+}

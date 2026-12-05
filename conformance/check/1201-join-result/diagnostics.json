@@ -1,0 +1,63 @@
+[
+  {
+    "code": "E0320",
+    "docs": "agl explain E0320",
+    "fixes": [],
+    "message": "`?` takes an `Option` or a `Result`, not a `Int`",
+    "related": [],
+    "rule": "try-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "let _ = ",
+            "span": {
+              "end": {
+                "col": 5,
+                "line": 16
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 16
+              }
+            }
+          }
+        ],
+        "title": "discard it with `let _ =`"
+      }
+    ],
+    "message": "the value of this `Int` expression is never used",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 16
+      }
+    }
+  }
+]

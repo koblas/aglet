@@ -315,7 +315,7 @@ impl Check<'_, '_> {
                 .find(|(i, _)| i == n)
                 .map(|(_, ms)| ms.iter().map(|m| (*m).to_string()).collect()),
             Def::Pkg { module, name } => self.env.iface_methods(*module, name),
-            Def::Std(..) => None,
+            Def::Std(m, n) => Some(self.env.std_iface_methods(m, n)),
         }
     }
 

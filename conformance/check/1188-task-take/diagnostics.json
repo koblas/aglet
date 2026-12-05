@@ -10,12 +10,12 @@
         "span": {
           "end": {
             "col": 18,
-            "line": 9
+            "line": 10
           },
           "file": "src/main.agl",
           "start": {
             "col": 17,
-            "line": 9
+            "line": 10
           }
         }
       }
@@ -24,33 +24,54 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 24,
-        "line": 10
+        "col": 21,
+        "line": 11
       },
       "file": "src/main.agl",
       "start": {
-        "col": 23,
-        "line": 10
+        "col": 20,
+        "line": 11
       }
     }
   },
   {
     "code": "E0330",
     "docs": "agl explain E0330",
-    "fixes": [],
-    "message": "this `Result<Int, Cancelled>` is never used; handle it with `?` or `match`, or return it",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "let _ = ",
+            "span": {
+              "end": {
+                "col": 5,
+                "line": 19
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 19
+              }
+            }
+          }
+        ],
+        "title": "discard it with `let _ =`"
+      }
+    ],
+    "message": "the value of this `Int` expression is never used",
     "related": [],
     "rule": "unused-value",
     "severity": "error",
     "span": {
       "end": {
         "col": 14,
-        "line": 18
+        "line": 20
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 17
+        "line": 19
       }
     }
   },
@@ -65,12 +86,12 @@
     "span": {
       "end": {
         "col": 32,
-        "line": 25
+        "line": 27
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 25
+        "line": 27
       }
     }
   },
@@ -85,12 +106,12 @@
     "span": {
       "end": {
         "col": 25,
-        "line": 27
+        "line": 29
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 27
+        "line": 29
       }
     }
   },
@@ -105,12 +126,12 @@
     "span": {
       "end": {
         "col": 33,
-        "line": 28
+        "line": 30
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 28
+        "line": 30
       }
     }
   },
@@ -118,19 +139,19 @@
     "code": "E0421",
     "docs": "agl explain E0421",
     "fixes": [],
-    "message": "this closure captures `file`, a resource (`fs.File`), which is never copied: pass it to the closure as a parameter",
+    "message": "this closure captures `file`, a resource (`stream.Reader<fs.File>`), which is never copied: pass it to the closure as a parameter",
     "related": [
       {
         "message": "the closure",
         "span": {
           "end": {
             "col": 22,
-            "line": 36
+            "line": 38
           },
           "file": "src/main.agl",
           "start": {
             "col": 20,
-            "line": 36
+            "line": 38
           }
         }
       }
@@ -140,12 +161,12 @@
     "span": {
       "end": {
         "col": 33,
-        "line": 37
+        "line": 39
       },
       "file": "src/main.agl",
       "start": {
         "col": 29,
-        "line": 37
+        "line": 39
       }
     }
   },
@@ -160,12 +181,12 @@
     "span": {
       "end": {
         "col": 14,
-        "line": 47
+        "line": 49
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 47
+        "line": 49
       }
     }
   }

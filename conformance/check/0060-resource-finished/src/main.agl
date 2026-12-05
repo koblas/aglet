@@ -1,6 +1,7 @@
 module app
 
 import std.fs
+import std.stream
 
 type Fault = | Fault
 
@@ -112,9 +113,9 @@ fn task_given(t: take Task<Int>) -> Int {
   settle(take t)
 }
 
-// A std resource's own `close` finishes it.
-fn std_file(files: Fs, f: take fs.File) -> Result<(), fs.Error | Cancelled> {
-  f.close(files)
+// A std resource's own `finish` finishes it.
+fn std_file(w: take stream.Writer<fs.File>) -> Result<(), stream.Error | Cancelled> {
+  w.finish()
 }
 
 resource type Two = { a: Handle, b: Handle, size: Int }

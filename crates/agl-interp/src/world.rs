@@ -115,19 +115,6 @@ pub(crate) enum Node {
     Dir { modified: i128 },
 }
 
-/// An open `fs.File`.
-#[derive(Clone, Debug)]
-pub(crate) struct Open {
-    /// The canonical path, and the path as the caller wrote it.
-    pub(crate) path: String,
-    pub(crate) shown: String,
-    pub(crate) pos: usize,
-    /// The content as this handle sees it; a writing handle publishes it
-    /// when it closes (decision SM-10).
-    pub(crate) data: Vec<u8>,
-    pub(crate) writing: bool,
-}
-
 #[derive(Debug)]
 pub(crate) struct World {
     /// Virtual nanoseconds since 1970 (the instant's representation).
@@ -135,7 +122,6 @@ pub(crate) struct World {
     pub(crate) start: i128,
     pub(crate) scopes: Vec<Scope>,
     pub(crate) files: BTreeMap<String, Node>,
-    pub(crate) open: Vec<Option<Open>>,
     pub(crate) env: BTreeMap<String, String>,
     /// The `env.Platform` a test set; Linux on X64 when none.
     pub(crate) platform: Option<Value>,
@@ -167,7 +153,6 @@ impl World {
                 cancelled: false,
             }],
             files,
-            open: Vec::new(),
             env: BTreeMap::new(),
             platform: None,
             stdin: VecDeque::new(),

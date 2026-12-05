@@ -22,7 +22,7 @@ fn through_group(io: Io) -> Int {
   })
 }
 
-fn as_parameter(io: Io) -> Result<Int, Cancelled> {
+fn as_parameter(io: Io) -> Int {
   io.group(fn(g) {
     g.spawn(fn(t) { tick(t.clock) })
       .join()

@@ -1,0 +1,56 @@
+module std.stream
+
+// DOC-SPEC 13, "Streams". The interfaces' functions are what each impl
+// line below gives its type (decision SL-28). `Reader.over` and friends
+// are the associated functions of the header above them. Nothing here
+// runs yet (#175).
+
+pub interface Source {
+  fn fill(mut self, buffer: mut Bytes; max: Positive) -> Result<Option<Positive>, Error | Cancelled>
+}
+pub interface Sink {
+  fn drain(mut self, data: Bytes) -> Result<(), Error | Cancelled>
+  fn finish(take self) -> Result<(), Error | Cancelled>
+}
+
+pub type Error =
+  | File(cause: fs.Error)
+  | Net(cause: net.Error)
+  | Ended
+  | Failed(reason: String)
+
+pub resource type Reader<S: Source>
+impl<S: Source> Source for Reader<S>
+pub resource type Writer<K: Sink> requires finish
+impl<K: Sink> Sink for Writer<K>
+// A source or a sink whose type is hidden: both, so that `Reader<Boxed>`
+// and `Writer<Boxed>` meet their bounds (decision SL-33).
+pub resource type Boxed
+impl Source for Boxed
+impl Sink for Boxed
+pub resource type Memory
+impl Source for Memory
+
+pub fn memory(data: Bytes) -> Memory
+
+impl<S: Source> Reader<S>
+Reader.over(source: take S) -> Reader<S>
+Reader.sized(source: take S; buffer: Positive) -> Reader<S>
+fn read(self; max: Positive) -> Result<Option<Bytes>, Error | Cancelled>
+fn read_into(self, buffer: mut Bytes; max: Positive) -> Result<Option<Positive>, Error | Cancelled>
+fn read_exact(self, count: Positive) -> Result<Bytes, Error | Cancelled>
+fn read_line(self) -> Result<Option<String>, Error | Cancelled>
+fn read_until(self, delimiter: Byte; max: Positive) -> Result<Option<Bytes>, Error | Cancelled>
+fn read_all(self; max: Positive) -> Result<Bytes, Error | Cancelled>
+fn peek(self, count: Positive) -> Result<Bytes, Error | Cancelled>
+fn copy_to<K: Sink>(self, writer: Writer<K>) -> Result<Natural, Error | Cancelled>
+fn boxed(take self) -> Reader<Boxed>
+fn close(take self)
+
+impl<K: Sink> Writer<K>
+Writer.over(sink: take K) -> Writer<K>
+fn write(self, data: Bytes) -> Result<(), Error | Cancelled>
+fn write_string(self, text: String) -> Result<(), Error | Cancelled>
+fn flush(self) -> Result<(), Error | Cancelled>
+fn boxed(take self) -> Writer<Boxed>
+fn finish(take self) -> Result<(), Error | Cancelled>

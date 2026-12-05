@@ -1,0 +1,87 @@
+module app
+
+import std.fs
+import std.stream
+import std.task
+import std.time
+
+// DOC-SPEC 11 at rev 405: `Sender` and `Receiver` are prelude types
+// (decision SL-31), `join` gives the task's result, timers are channels.
+fn drain(io: Io, inbox: Receiver<Int>) -> Result<Int, Cancelled> {
+  var total = 0
+  while let Some(n) = inbox.recv(io)? {
+    total = total + n
+  }
+  return Ok(total)
+}
+
+fn pair(io: Io) -> (Sender<Int>, Receiver<Int>) {
+  task.channel<Int>(io, capacity: 4)
+}
+
+fn joined(io: Io) -> Int {
+  io.group(fn(g) {
+    let job = g.spawn(fn(t) { 41 })
+    return job.join() + 1
+  })
+}
+
+fn stopped(io: Io) {
+  io.group(fn(g) {
+    let job = g.spawn(fn(t) { () })
+    job.cancel()
+  })
+}
+
+// A timer is a `Receiver<time.Instant>`.
+fn timer(io: Io) -> Receiver<time.Instant> {
+  io.clock.after(time.seconds(30))
+}
+
+fn waited(io: Io) -> Result<Option<time.Instant>, Cancelled> {
+  io.clock.after(time.ms(5)).recv(io)
+}
+
+// `shielded` runs cleanup that the surrounding cancellation does not reach.
+fn cleanup(io: Io) -> Int {
+  match io.shielded(time.seconds(2), fn(inner) { 1 }) {
+    Finished(v) => v,
+    TimedOut => 0,
+  }
+}
+
+fn since_start(io: Io) -> time.Duration {
+  io.elapsed()
+}
+
+// Blocking reads go behind a channel: `lines` and `chunks` take a reader.
+// The reader is made inside the group: a literal's use of a surrounding
+// resource is #173's (DOC-SPEC 10, rule 7).
+fn line_feed(io: Io) -> Result<Int, fs.Error | stream.Error | Cancelled> {
+  io.group(fn(g) -> Result<Int, fs.Error | stream.Error | Cancelled> {
+    let r = g.io.fs.open("log")?
+    let lines = g.lines(take r)
+    var count = 0
+    while let Some(line) = lines.recv(g.io)? {
+      let _ = line?
+      count = count + 1
+    }
+    return Ok(count)
+  })
+}
+
+fn chunk_feed(io: Io, data: Bytes) -> Result<Int, stream.Error | Cancelled> {
+  io.group(fn(g) -> Result<Int, stream.Error | Cancelled> {
+    let r = stream.Reader.over(take stream.memory(data))
+    let chunks = g.chunks(take r, max: 8)
+    var size = 0
+    while let Some(chunk) = chunks.recv(g.io)? {
+      size = size + chunk?.len()
+    }
+    return Ok(size)
+  })
+}
+
+fn fan_out(io: Io, items: List<Int>) -> List<Int> {
+  task.each(io, items, fn(t, x) { x + 1 }, limit: 4)
+}

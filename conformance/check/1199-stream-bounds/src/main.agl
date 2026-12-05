@@ -1,0 +1,27 @@
+module app
+
+import std.stream
+
+// A reader's source must implement `stream.Source` (DOC-SPEC 13).
+fn over_int() -> stream.Reader<Int> {
+  stream.Reader.over(take 5)
+}
+
+fn lines_of_int(io: Io, n: Int) -> Receiver<Result<String, stream.Error>> {
+  io.group(fn(g) { g.lines(take n) })
+}
+
+fn count<S: stream.Source>(source: stream.Reader<S>) -> Int { 0 }
+
+fn count_int(n: Int) -> Int {
+  count(n)
+}
+
+// A package's own stream implements the interface's whole listing.
+resource type Empty = { n: Int }
+
+impl stream.Source for Empty {
+  fn other(self) -> Int {
+    self.n
+  }
+}

@@ -15,7 +15,7 @@ fn files(io: Io) -> Int {
 }
 
 // Written in a type: each written type argument is reported where written.
-fn written(io: Io, ends: (task.Sender<Clock>, task.Receiver<Clock>)) -> Int { 1 }
+fn written(io: Io, ends: (Sender<Clock>, Receiver<Clock>)) -> Int { 1 }
 
 // A later `send` does not decide `T` (T-9).
 fn undecided(io: Io) -> Int {

@@ -35,3 +35,4 @@ fn to_rfc3339(self) -> String
 impl Clock
 fn now(self) -> Instant
 fn sleep(self, span: Duration) -> Result<(), Cancelled>
+fn after(self, span: Duration) -> Receiver<Instant>
