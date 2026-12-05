@@ -9,7 +9,7 @@
 
 | In | Out (owner) |
 | --- | --- |
-| `select` and `defer` reserved; a program using either as a name is E0050 | Typing of `select`, guards, arms, bindings; E0620, E0621, E0622 (#174 SEL-1) |
+| `select` and `defer` reserved; a program using either as a name is E0050 | Typing of `select`, guards, arms, bindings; E0620, E0622 (#174 SEL-1) |
 | `TypeDecl` `[ Requires ]`, in `.agl` and `.agli` | E0500 with `requires`, E0504 (#173 RS-2) |
 | `"defer" Expr` statement, and E0505 (decidable from syntax, below) | What a deferred call does, its order, `?` on it (#173, runtime later) |
 | `select { … }` with `SelArm` and `else` arms, as a `Primary` (so `select { … }?` parses) | The stream runtime (#175), std signatures (#172) |

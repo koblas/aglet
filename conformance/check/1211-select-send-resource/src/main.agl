@@ -3,10 +3,9 @@ module app
 import std.fs
 import std.stream
 
-// The message of a send arm must not hold a resource (E0621). A resource in
-// a message is already E0422 at the channel's type (DOC-SPEC 10, rule 6),
-// which is the one diagnostic: E0621 is not reported (decision SEL-5,
-// ruling #192).
+// The message of a send arm must not hold a resource. That is the rule for
+// any message: E0422 at the channel's type (DOC-SPEC 10, rule 6; decision
+// SEL-5).
 fn pass(io: Io, out: Sender<stream.Reader<fs.File>>, files: Fs)
   -> Result<Int, fs.Error | Cancelled>
 {

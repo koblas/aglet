@@ -18,7 +18,7 @@ fn guarded(io: Io, a: Receiver<Int>, n: Int) -> Result<Int, Cancelled> {
   return Ok(got)
 }
 
-// A recv arm binds `Option<T>`, a send arm `()`.
+// A recv arm binds `Option<T>`, a send arm `Result<(), Closed>`.
 fn bound(io: Io, a: Receiver<Int>; out: Sender<Int>) -> Result<Int, Cancelled> {
   let got = select {
     x = a.recv(io) => {
@@ -28,6 +28,17 @@ fn bound(io: Io, a: Receiver<Int>; out: Sender<Int>) -> Result<Int, Cancelled> {
     s = out.send(io, 2) => s,
   }?
   return Ok(got)
+}
+
+// A send arm's `Closed` under `?` needs a place in the function's error.
+fn closed_unhandled(io: Io, out: Sender<Int>) -> Result<Int, Cancelled> {
+  let n = select {
+    sent = out.send(io, 1) => {
+      sent?
+      1
+    },
+  }?
+  return Ok(n)
 }
 
 // The `else` body has the arms' type too.

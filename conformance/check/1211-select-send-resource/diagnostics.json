@@ -10,12 +10,12 @@
     "span": {
       "end": {
         "col": 52,
-        "line": 10
+        "line": 9
       },
       "file": "src/main.agl",
       "start": {
         "col": 22,
-        "line": 10
+        "line": 9
       }
     }
   }

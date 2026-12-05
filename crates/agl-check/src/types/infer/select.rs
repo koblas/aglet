@@ -1,6 +1,5 @@
 //! `select` (spec section 11, "Select"): what each arm is, what its name
-//! binds, and the type of the whole. E0620, E0622 and E0623; E0621 is
-//! E0422's until ruling #192.
+//! binds, and the type of the whole. E0620, E0622 and E0623.
 //! Design note 042.
 //!
 //! An arm is `name = channel-expression [if guard] => body`. The channel
@@ -72,7 +71,8 @@ impl Walk<'_, '_> {
     }
 
     /// Classifies the open arm as its body opens, and binds its name: a
-    /// `recv` arm's to `Option<T>`, a `send` arm's to `()` (rule 5). Any
+    /// `recv` arm's to `Option<T>`, a `send` arm's to `Result<(), Closed>`
+    /// (rule 5). Any
     /// other expression is E0620, and the name is left unknown so that the
     /// body reports nothing about it.
     pub(super) fn select_arm_body(&mut self, parts: ArmParts) {
@@ -93,9 +93,27 @@ impl Walk<'_, '_> {
                 }
                 _ => Ty::Unknown,
             },
-            // A resource in a message is already E0422 at the channel's
-            // type (DOC-SPEC 10 rule 6), so E0621 is not reported (#192).
-            Some(Op::Send) => Ty::Unit,
+            // `Result<(), Closed>`: the call's own result less `Cancelled`,
+            // which the select reports for itself (rule 5, ruling #190).
+            Some(Op::Send) => match self.tab.resolve(&op_ty) {
+                Ty::Named(Def::Prelude("Result"), args) => {
+                    let cancelled = Ty::prelude("Cancelled", Vec::new());
+                    let errs: Vec<Ty> = args
+                        .get(1)
+                        .map(Ty::members)
+                        .unwrap_or_default()
+                        .into_iter()
+                        .filter(|m| *m != cancelled)
+                        .collect();
+                    match (args.first(), errs.is_empty()) {
+                        (Some(ok), false) => {
+                            Ty::prelude("Result", vec![ok.clone(), Ty::union(errs)])
+                        }
+                        _ => Ty::Unknown,
+                    }
+                }
+                _ => Ty::Unknown,
+            },
             None => {
                 let span = self.ast.span(op);
                 // An unknown name or a bad call in the expression is its

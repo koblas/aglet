@@ -377,9 +377,6 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0620", "select-arm-not-channel-op", false,
         "select arm is not a direct recv or send",
         "A `select` makes exactly one of the channel operations written in its arms, so each arm's expression must end in a direct call to `recv` on a `Receiver` or `send` on a `Sender`. A helper that calls `recv` inside it, a `?` after the call, or a method of the same name on another type is not one.\n\nExample: `x = inbox.recv(io)? => …`, `x = next(inbox, io) => …`, `x = items.first() => …`.\n\nFix: write the channel call itself as the arm's expression, `x = inbox.recv(io) => …`, and handle the value in the arm's body.";
-    "E0621", "select-send-resource", false,
-        "message of a send arm holds a resource",
-        "Only one arm of a `select` runs, so the message of every other `send` arm is evaluated and not sent. A resource there would have to be given back to its owner, so a `send` arm's message must not hold one. A channel whose message type holds a resource is already E0422 where its type is written, so this code is not reported for now (ruling #192): E0422 is the diagnostic.\n\nExample: `_ = out.send(io, reader) => …` with `out: Sender<stream.Reader<fs.File>>`.\n\nFix: send plain data, such as a path or an id, and open the resource in the receiving task.";
     "E0622", "select-else", false,
         "`else` arm missing or unreachable",
         "An `else` arm runs when every other arm of a `select` is off, which only a false guard does. So `else` is required when every arm has a guard, and an error when some arm has none, because then it could never run.\n\nExample: `select { x = a.recv(io) if open => … }`, or `select { x = a.recv(io) => …, else => … }`.\n\nFix: add `else => …` when every arm is guarded; otherwise remove the `else` arm.";

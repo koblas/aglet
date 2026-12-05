@@ -2,6 +2,7 @@ module app
 
 import std.net
 import std.stream
+import std.task
 import std.time
 
 // DOC-SPEC 11 "Select", the section's own program.
@@ -46,8 +47,8 @@ fn gave_up(out: Console) -> Result<(), Cancelled> {
   out.print("idle for 30s, giving up")
 }
 
-// A recv arm binds `Option<T>`, a send arm `()`; every body has one type,
-// and the select is `Result<T, Cancelled>`.
+// A recv arm binds `Option<T>`, a send arm `Result<(), Closed>` (SEL-4);
+// every body has one type, and the select is `Result<T, Cancelled>`.
 fn first_of(io: Io, a: Receiver<Int>; b: Receiver<Int>) -> Result<Option<Int>, Cancelled> {
   let got: Option<Int> = select {
     x = a.recv(io) => x,
@@ -59,13 +60,27 @@ fn first_of(io: Io, a: Receiver<Int>; b: Receiver<Int>) -> Result<Option<Int>, C
 fn offer(io: Io, out: Sender<String>, words: Receiver<String>) -> Result<Int, Cancelled> {
   let r: Result<Int, Cancelled> = select {
     sent = out.send(io, "hello") => {
-      let () = sent
-      1
+      let r: Result<(), task.Closed> = sent
+      match r {
+        Ok(()) => 1,
+        Err(_) => 0,
+      }
     },
     w = words.recv(io) => w.map(fn(s) { s.len() })
       .or(0),
   }
   return r
+}
+
+// A send arm's `Closed` goes up with `?` like any error.
+fn offer_or_fail(io: Io, out: Sender<Int>) -> Result<Int, task.Closed | Cancelled> {
+  let n = select {
+    sent = out.send(io, 1) => {
+      sent?
+      1
+    },
+  }?
+  return Ok(n)
 }
 
 // A select used as a value.

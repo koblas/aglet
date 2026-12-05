@@ -1,7 +1,8 @@
 # 042: Check select
 
-**Implements:** DOC-SPEC (rev 412) 11 "Select" rules 2, 4 (the guard's type), 5, 7, 8; 14 codes
-E0620–E0623; ruling #176 (E0623). **Pitfalls:** W-2. **Issues:** #174; rulings #189, #190, #192.
+**Implements:** DOC-SPEC (rev 423) 11 "Select" rules 2, 4 (the guard's type), 5, 7, 8; 14 codes
+E0620, E0622, E0623; rulings #176 (E0623), #190 (SEL-4), #192 (E0621 retired). **Pitfalls:** W-2.
+**Issues:** #174; ruling #189 ruled, its E0624 deferred to #200.
 **Status:** built
 
 ## Scope
@@ -9,10 +10,10 @@ E0620–E0623; ruling #176 (E0623). **Pitfalls:** W-2. **Issues:** #174; rulings
 | In | Out |
 | --- | --- |
 | E0620: an arm's expression is a direct `recv` on a `Receiver` or `send` on a `Sender` | Running `select` (#157); lowering stays not built, its message now names #157 |
-| E0621 registered; not reported, since E0422 already covers a resource in a message (ruling #192, SEL-5) | Guard purity: no code and no expression-purity predicate yet (ruling #189, SEL-3) |
-| E0622: `else` missing when every arm is guarded, or unreachable when one is not | What a `send` arm does on a closed channel (ruling #190, SEL-4) |
+| A resource in a `send` arm's message is E0422, as for any message; E0621 is retired (ruling #192, SEL-5) | Guard purity, E0624: lands with E0720, which needs the same predicate (#200, SEL-3) |
+| E0622: `else` missing when every arm is guarded, or unreachable when one is not | |
 | E0623: no channel arm (ruling #176) | Random choice, waiter registration (#157) |
-| Typing: guard `Bool`, arm name `Option<T>` / `()`, one body type `T`, select `Result<T, Cancelled>` | |
+| Typing: guard `Bool`, arm name `Option<T>` / `Result<(), Closed>` (ruling #190), one body type `T`, select `Result<T, Cancelled>` | |
 | Flow: bodies are exclusive branches in the linearity pass; `break`/`continue`/`return` in bodies; E0330 for a select whose result is dropped; E0161 for an unused arm name (scope, already) | |
 
 ## Design
@@ -34,9 +35,10 @@ All in `agl-check`, `types/infer.rs` unless noted; codes in `agl-syntax/src/code
   type is the prelude handle, so a package type's own `recv` does not qualify.
   - `recv`: the name is bound to `Option<T>`, where `T` comes from the call's result
     `Result<Option<T>, Cancelled>`.
-  - `send`: the name is bound to `()`. No E0621: a `Sender` whose `T` holds a resource is
-    already E0422 where its type is written (DOC-SPEC 10 rule 6), so E0621 would repeat it
-    (SEL-5, ruling #192).
+  - `send`: the name is bound to `Result<(), Closed>`: the call's result
+    `Result<(), Closed | Cancelled>` less `Cancelled`, which the select reports for itself
+    (SEL-4, ruling #190). A `Sender` whose `T` holds a resource is E0422 where its type is
+    written (DOC-SPEC 10 rule 6), as for any message (SEL-5, ruling #192).
   - Otherwise: E0620 at the channel expression, and the name is bound to `Unknown` so the body
     cascades nothing. The E0620 is skipped when a diagnostic already lies inside the channel
     expression, or when its type is unknown (an unknown name is reported by the scope pass).
@@ -57,9 +59,9 @@ All in `agl-check`, `types/infer.rs` unless noted; codes in `agl-syntax/src/code
   does, and the bodies' end states are joined. The no-arm path is `Err(Cancelled)`: it is joined in too,
   unless the `select` is the operand of `?`, which abandons what it holds (SEL-7). The arm's
   parts are decoded once, `select::arm_parts`, for both passes.
-- **Codes**: E0620 `select-arm-not-channel-op`, E0621 `select-send-resource`, E0622
-  `select-else`, E0623 `select-no-channel-arm`. None is provisional, since DOC-SPEC 14 assigns
-  them.
+- **Codes**: E0620 `select-arm-not-channel-op`, E0622 `select-else`, E0623
+  `select-no-channel-arm`. None is provisional, since DOC-SPEC 14 assigns them. E0621 is retired
+  (rev 423).
 
 ## Errors and recovery
 
@@ -67,7 +69,8 @@ All in `agl-check`, `types/infer.rs` unless noted; codes in `agl-syntax/src/code
 | --- | --- | --- |
 | `x = a.first() => x`, `x = a.recv(io)? => x`, `x = wrap(a, io) => x`, `x = c.close(io) => x`, a package type's `recv` | E0620 at the channel expression | Nothing from the body that is about `x`; no E0623 |
 | `x = nope.recv(io) => x` | E0199 alone | E0620 |
-| `_ = out.send(io, reader) => …` with `out: Sender<stream.Reader<fs.File>>` | E0422 at the parameter type (existing) | E0621 |
+| `_ = out.send(io, reader) => …` with `out: Sender<stream.Reader<fs.File>>` | E0422 at the parameter type (existing) | |
+| `s = out.send(io, 1) => { s?; 1 }` where the function's error lacks `Closed` | E0320 | |
 | `select { x = a.recv(io) if p => … }` | E0622 at `select` | |
 | `select { x = a.recv(io) => …, else => … }` | E0622 at `else` | |
 | `select {}`, `select { else => 0, }` | E0623 at `select` | E0622 |
@@ -78,14 +81,15 @@ All in `agl-check`, `types/infer.rs` unless noted; codes in `agl-syntax/src/code
 
 ## Spec gaps
 
-Rows SEL-1 to SEL-8 in `docs/decisions.md` ("Select"). Rulings asked: #189 (what makes a guard
-pure, and its code), #190 (a `send` arm on a closed channel), #192 (E0621 repeats E0422).
+Rows SEL-1 to SEL-8 in `docs/decisions.md` ("Select"). Rulings asked and given in rev 423: #189
+(a pure guard names no second-class value or resource; E0624, deferred to #200), #190 (a `send`
+arm binds `Result<(), Closed>`), #192 (E0621 retired).
 
 ## Conformance plan
 
 | Case | Accepts / rejects | Pins |
 | --- | --- | --- |
-| `check/0090-select` | accepts | The §11 program; recv, send and timer arms; guards; `else`; `break`, `continue`, `return` in bodies; `?`; a typed `let`; all-`Never` bodies |
+| `check/0090-select` | accepts | The §11 program; recv, send (`Result<(), Closed>`, `?` on it) and timer arms; guards; `else`; `break`, `continue`, `return` in bodies; `?`; a typed `let`; all-`Never` bodies |
 | `check/0091-select-resources` | accepts | SEL-7: a resource finished in every body (an `else` included), or returned |
 | unit test `parenthesised_select_arm_is_a_channel_op` | accepts | SEL-1 (`agl fmt` removes the parentheses) |
 | `check/0080-select-arm-scope` (rewritten on channels) | accepts | RS-10 |
@@ -94,7 +98,7 @@ pure, and its code), #190 (a `send` arm on a closed channel), #192 (E0621 repeat
 | `check/1211-select-send-resource` | rejects | SEL-5: E0422 alone |
 | `check/1212-select-else` | rejects | E0622, both halves |
 | `check/1213-select-no-channel-arm` | rejects | E0623 alone, `select {}` and `else` only |
-| `check/1214-select-types` | rejects | E0200: bodies, `else` body, guard, binding types, annotation; E0330; E0320; E0161 |
+| `check/1214-select-types` | rejects | E0200: bodies, `else` body, guard, binding types (a send arm's `Result<(), Closed>`), annotation; E0330; E0320 (a send arm's `Closed` under `?`); E0161 |
 | `check/1215-select-resources` | rejects | SEL-7: E0500 for a body that does not finish it, a guarded channel expression that takes it, the no-arm path of a `select` without `?`, and an `else` |
 | `test/1016-defer-select-not-built` | re-blessed | The not-built message names #157 |
 

@@ -63,7 +63,7 @@
     "code": "E0200",
     "docs": "agl explain E0200",
     "fixes": [],
-    "message": "expected `Int`, found `()`",
+    "message": "expected `Int`, found `Result<(), task.Closed>`",
     "related": [],
     "rule": "type-mismatch",
     "severity": "error",
@@ -80,6 +80,26 @@
     }
   },
   {
+    "code": "E0320",
+    "docs": "agl explain E0320",
+    "fixes": [],
+    "message": "`?` can return `task.Closed`, which this function's error set `Cancelled` does not include",
+    "related": [],
+    "rule": "try-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 37
+      }
+    }
+  },
+  {
     "code": "E0200",
     "docs": "agl explain E0200",
     "fixes": [],
@@ -90,12 +110,12 @@
     "span": {
       "end": {
         "col": 19,
-        "line": 37
+        "line": 48
       },
       "file": "src/main.agl",
       "start": {
         "col": 13,
-        "line": 37
+        "line": 48
       }
     }
   },
@@ -110,12 +130,12 @@
     "span": {
       "end": {
         "col": 4,
-        "line": 46
+        "line": 57
       },
       "file": "src/main.agl",
       "start": {
         "col": 16,
-        "line": 44
+        "line": 55
       }
     }
   },
@@ -130,12 +150,12 @@
     "span": {
       "end": {
         "col": 4,
-        "line": 55
+        "line": 66
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 53
+        "line": 64
       }
     }
   },
@@ -150,12 +170,12 @@
     "span": {
       "end": {
         "col": 5,
-        "line": 61
+        "line": 72
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 59
+        "line": 70
       }
     }
   },
@@ -171,12 +191,12 @@
             "span": {
               "end": {
                 "col": 6,
-                "line": 68
+                "line": 79
               },
               "file": "src/main.agl",
               "start": {
                 "col": 5,
-                "line": 68
+                "line": 79
               }
             }
           }
@@ -191,12 +211,12 @@
     "span": {
       "end": {
         "col": 6,
-        "line": 68
+        "line": 79
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 68
+        "line": 79
       }
     }
   }
