@@ -1,0 +1,22 @@
+module app
+
+import std.json
+import std.rand
+import std.string
+
+// A `rand.Secure` holds a capability, so it is not Data (DOC-SPEC 4, 8):
+// no `==`, no `string.debug`, no JSON codec.
+fn same(io: Io) -> Bool {
+  let s = rand.Secure.from(io.rand)
+  return s == s
+}
+
+fn shown(io: Io) -> String {
+  let s = rand.Secure.from(io.rand)
+  return string.debug(s)
+}
+
+fn encoded(io: Io) -> String {
+  let s = rand.Secure.from(io.rand)
+  return json.encode(s)
+}

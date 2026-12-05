@@ -1,0 +1,74 @@
+module app
+
+import std.json
+import std.rand
+
+// `Rand` has one method, `bytes` (DOC-SPEC 13): the draws are
+// `rand.Secure`'s and `rand.Seeded`'s, and each has only its listing.
+fn removed(io: Io) -> Int {
+  io.rand.int(low: 1, high: 6)
+}
+
+fn removed_float(io: Io) -> Float {
+  io.rand.float()
+}
+
+fn seeded_has_no_hex(seed: Int) -> String {
+  var g = rand.Seeded.from(seed)
+  return g.hex(bytes: 4)
+}
+
+fn seeded_has_no_token_or_uuid(seed: Int) -> Int {
+  var g = rand.Seeded.from(seed)
+  let token = g.token(bytes: 4)
+  return token.len() + g.uuid().len()
+}
+
+fn secure_has_no_split(io: Io) -> Int {
+  let s = rand.Secure.from(io.rand)
+  return s.split().len()
+}
+
+// The two are different types (DOC-SPEC 13, "Randomness.").
+fn wants_secure(s: rand.Secure) -> String {
+  s.uuid()
+}
+
+fn passes_seeded(seed: Int) -> String {
+  wants_secure(rand.Seeded.from(seed))
+}
+
+// Seeded's draws take `mut self`: a `let` cannot advance.
+fn let_bound(seed: Int) -> Int {
+  let g = rand.Seeded.from(seed)
+  return g.int(low: 1, high: 6)
+}
+
+// An opaque std type has no JSON codec outside its module (DOC-SPEC 4).
+fn encoded(seed: Int) -> String {
+  json.encode(rand.Seeded.from(seed))
+}
+
+// A closed std type has only its listed associated functions (SL-24).
+fn unknown_function(seed: Int) -> Int {
+  rand.Seeded.nope(seed)
+}
+
+// `Rand`, `rand.Secure` and `rand.Seeded` are three types.
+fn passes_rand(io: Io) -> String {
+  wants_secure(io.rand)
+}
+
+fn wants_rand(r: Rand) -> Int {
+  r.bytes(1).len()
+}
+
+fn passes_secure(io: Io) -> Int {
+  let s = rand.Secure.from(io.rand)
+  return wants_rand(s)
+}
+
+fn built_from_io(io: Io) -> String {
+  let s = rand.Secure.from(io)
+  return s.uuid()
+}

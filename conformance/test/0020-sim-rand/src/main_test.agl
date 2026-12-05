@@ -1,23 +1,25 @@
 module app
 
 import std.bytes
+import std.rand
 
-// SplitMix64 from seed 0: the first output is 0xe220a8397b1dcdaf.
+// SplitMix64 from seed 0: the first output is 0xe220a8397b1dcdaf. A
+// `rand.Secure` takes one output per draw (decision RN-6).
 fn ints_follow_splitmix64(t: Test) {
-  t.equal(rolls(t.io.rand), want: [2, 1, 2, 5, 2])
+  t.equal(rolls(rand.Secure.from(t.io.rand)), want: [2, 1, 2, 5, 2])
 }
 
 fn each_test_starts_from_the_same_seed(t: Test) {
-  t.equal(rolls(t.io.rand), want: [2, 1, 2, 5, 2])
+  t.equal(rolls(rand.Secure.from(t.io.rand)), want: [2, 1, 2, 5, 2])
 }
 
 fn the_stream_continues_across_calls(t: Test) {
-  let first = rolls(t.io.rand)
-  t.not_equal(rolls(t.io.rand), unwanted: first)
+  let first = rolls(rand.Secure.from(t.io.rand))
+  t.not_equal(rolls(rand.Secure.from(t.io.rand)), unwanted: first)
 }
 
 fn floats_take_the_top_53_bits(t: Test) {
-  t.equal(t.io.rand.float(), want: 0.8833108082136426)
+  t.equal(rand.Secure.from(t.io.rand).float(), want: 0.8833108082136426)
 }
 
 fn bytes_are_little_endian_outputs(t: Test) {
@@ -26,7 +28,7 @@ fn bytes_are_little_endian_outputs(t: Test) {
 }
 
 fn bounds_are_inclusive(t: Test) {
-  let r = t.io.rand
+  let r = rand.Secure.from(t.io.rand)
   var i = 0
   while i < 200 {
     let n = r.int(low: -2, high: 2)
@@ -39,6 +41,6 @@ fn bounds_are_inclusive(t: Test) {
 }
 
 fn the_full_range_works(t: Test) {
-  let n = t.io.rand.int(low: -9223372036854775807 - 1, high: 9223372036854775807)
+  let n = rand.Secure.from(t.io.rand).int(low: -9223372036854775807 - 1, high: 9223372036854775807)
   t.equal(n, want: 7070836379803831727)
 }

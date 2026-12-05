@@ -1,0 +1,277 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Rand` has no field or method `int`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Rand` has no field or method `float`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `rand.Seeded` has no field or method `hex`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `rand.Seeded` has no field or method `token`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `rand.Seeded` has no field or method `uuid`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `rand.Secure` has no field or method `split`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `rand.Secure`, found `rand.Seeded`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`g` cannot be changed by `int`, which takes `mut self`: `g` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`g` is bound here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 43
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 43
+          }
+        }
+      }
+    ],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "E0253",
+    "docs": "agl explain E0253",
+    "fixes": [],
+    "message": "`rand.Seeded` does not implement `Json`, which `json.encode`'s parameter `T` needs: `rand.Seeded` is an opaque type of another module, which only its own module can encode or decode",
+    "related": [],
+    "rule": "not-json",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 49
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 49
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `rand.Seeded` has no associated function or constant `nope`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 54
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 54
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `rand.Secure`, found `Rand`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 59
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 59
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Rand`, found `rand.Secure`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 68
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 68
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Rand`, found `Io`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 72
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 72
+      }
+    }
+  }
+]

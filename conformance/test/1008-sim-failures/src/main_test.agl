@@ -3,6 +3,7 @@ module app
 import std.env
 import std.fs
 import std.proc
+import std.rand
 import std.testing
 import std.time
 
@@ -41,7 +42,7 @@ fn a_wrong_print(t: Test) {
 }
 
 fn a_wrong_roll(t: Test) {
-  t.equal(t.io.rand.int(low: 1, high: 6), want: 6)
+  t.equal(rand.Secure.from(t.io.rand).int(low: 1, high: 6), want: 6)
 }
 
 fn a_wrong_log(t: Test) {
@@ -74,8 +75,25 @@ fn a_cancelled_sleep_returns_err(t: Test) -> Result<(), Cancelled> {
   }
 }
 
+// Bounds the checker cannot see, so the `requires` is judged at run time.
+fn above(n: Int) -> Int {
+  n + 4
+}
+
 fn reversed_bounds(t: Test) {
-  t.equal(t.io.rand.int(low: 5, high: 1), want: 0)
+  var g = rand.Seeded.from(1)
+  t.equal(g.int(low: above(1), high: 1), want: 0)
+}
+
+// A failure shows a generator as the seed that rebuilds its stream.
+fn a_wrong_generator(t: Test) {
+  var g = rand.Seeded.from(-1)
+  let _ = g.bool()
+  t.equal(g, want: rand.Seeded.from(-1))
+}
+
+fn reversed_secure_bounds(t: Test) {
+  t.equal(rand.Secure.from(t.io.rand).int(low: above(1), high: 1), want: 0)
 }
 
 // The clock stays within an `Instant` (decision SM-5).

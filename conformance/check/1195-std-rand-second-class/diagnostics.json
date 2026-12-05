@@ -1,0 +1,257 @@
+[
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`rand.Secure` is a value that holds a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`rand.Secure` is a value that holds a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`rand.Secure` is a value that holds a capability, a second-class value: it cannot be held in a `var`; bind it with `let`",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Some`'s type argument `T` would be `rand.Secure`, a value that holds a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`rand.Secure` is a value that holds a capability, a second-class value: it cannot be stored in a list; pass it on its own",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "this closure returns `rand.Secure`, a value that holds a capability, a second-class value: a closure outlives the call that made it, so it cannot return one; pass it where it is needed",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "E0441",
+    "docs": "agl explain E0441",
+    "fixes": [],
+    "message": "this closure captures `s`, a value that holds a capability (`rand.Secure`): a closure that needs it takes it as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 36
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 36
+          }
+        }
+      }
+    ],
+    "rule": "second-class-captured",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`rand.Secure` is a value that holds a capability, a second-class value: it cannot be stored in a tuple; pass it on its own",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`rand.Secure` is a value that holds a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 43,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`rand.Secure` is a value that holds a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`rand.Secure` is a value that holds a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 57
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 57
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`rand.Secure` is a value that holds a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 48,
+        "line": 60
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 37,
+        "line": 60
+      }
+    }
+  }
+]

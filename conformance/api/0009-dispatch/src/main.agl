@@ -1,5 +1,6 @@
 module app
 
+import std.rand
 import app.ledger
 
 pub type Label = { text: String }
@@ -64,7 +65,23 @@ pub fn wait(failure: Result<Int, Late | Lost>) -> Int {
 }
 
 pub fn roll(r: Rand; low: Int, high: Int) -> Int {
-  r.int(low: low, high: high)
+  rand.Secure.from(r).int(low: low, high: high)
+}
+
+pub interface Describe {
+  fn describe(self) -> String
+}
+
+// A method on a `rand.Secure` reaches `Rand` through its receiver.
+impl Describe for rand.Secure {
+  fn describe(self) -> String {
+    self.uuid()
+  }
+}
+
+// A `rand.Secure` holds `Rand`, so a function given one reaches it.
+pub fn session_key(s: rand.Secure) -> String {
+  s.hex(bytes: 16)
 }
 
 pub fn guarded(n: Int) -> Int

@@ -3,7 +3,7 @@
     "code": "E0198",
     "docs": "agl explain E0198",
     "fixes": [],
-    "message": "`std.nope` is not a standard library module; they are `std.string`, `std.list`, `std.math`, `std.bytes`, `std.time`, `std.json`, `std.task`, `std.fs`, `std.net`, `std.http`, `std.proc`, `std.testing`, `std.env`, `std.service`, `std.sql`, `std.c`",
+    "message": "`std.nope` is not a standard library module; they are `std.string`, `std.list`, `std.math`, `std.bytes`, `std.time`, `std.json`, `std.task`, `std.fs`, `std.net`, `std.http`, `std.proc`, `std.testing`, `std.env`, `std.rand`, `std.service`, `std.sql`, `std.c`",
     "related": [],
     "rule": "unknown-module",
     "severity": "error",
