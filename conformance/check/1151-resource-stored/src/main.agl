@@ -1,6 +1,7 @@
 module app
 
-foreign resource type Handle = "handle"
+// Declares `requires`, so E0500 applies (design 043).
+resource type Handle requires close = { fd: Int }
 
 impl Handle {
   fn size(self) -> Int { 0 }

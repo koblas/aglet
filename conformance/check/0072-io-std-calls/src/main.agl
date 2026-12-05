@@ -20,8 +20,8 @@ impl Ledger {
   }
 }
 
-// DOC-SPEC 10's `copy_file` and `save`, finishing by hand until a
-// resource releases itself (#173, decision SL-35).
+// DOC-SPEC 10's `copy_file` and `save`, finishing by hand rather than
+// with `defer` (`check/0097-defer-finishes`).
 fn copy_file(files: Fs; from: String, to: String)
   -> Result<(), fs.Error | stream.Error | Cancelled>
 {

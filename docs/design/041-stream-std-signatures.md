@@ -25,6 +25,8 @@ streaming calls), 14 (`agl api`'s `reaches`). **Pitfalls:** IMP-23, W-2, W-14.
 | `reaches` lists resource types | |
 | Migrating every case and test that used the old `File`/`Conn`/`Listener` methods, `task.Sender`/`task.Receiver`, or `t.join()?` on a non-`Result` | |
 
+**Since design 043 (#173):** the rows owned by #173 are done there (self-release, E0500 only for `requires`, E0504, `defer`, rule 7 literals, rule 8). SL-35 is superseded, and checking the generic bodies of resource types is #194.
+
 ## Design
 
 **Std text.** `stream.agli` transcribes §13's block. Changes elsewhere follow the rev 405 listing:

@@ -136,9 +136,13 @@ enum Leaf {
     Discard,
     /// A resource or a task.
     Resource,
-    /// A resource, not counting tasks: what must be finished (spec
-    /// section 10, rule 3).
+    /// A resource, not counting tasks: what is linear (spec section 10,
+    /// rule 1).
     Linear,
+    /// A resource whose type declares `requires`, or a value that holds
+    /// one: what must be finished on every normal exit (spec section 10,
+    /// rule 4; decision RS-11).
+    Required,
     /// What `Data` excludes: a function, a handle or capability, a
     /// resource or task, a `Seq`, a type parameter without `Data`
     /// (DOC-SPEC 6, IMP-23).
@@ -179,6 +183,10 @@ struct Walked {
 const CAPABILITY_OWNERS: &[&str] = &[
     "Io", "Group", "Task", "Clock", "Fs", "Net", "Rand", "Env", "Proc", "Console", "Log",
 ];
+
+/// The std resource types that declare `requires`, with the names they
+/// list (spec section 13); a unit test holds this list to the std text.
+pub(crate) const STD_REQUIRED: &[(&str, &str, &[&str])] = &[("stream", "Writer", &["finish"])];
 
 pub(crate) const STD_RESOURCES: &[(&str, &str)] = &[
     ("stream", "Reader"),
@@ -1205,7 +1213,9 @@ impl<'a> Env<'a> {
             Ty::Named(Def::Prelude("Sender" | "Receiver"), _) if leaf == Leaf::Discard => {
                 Tri::Unknown
             }
-            Ty::Named(Def::Prelude("Task"), _) if leaf == Leaf::Linear => Tri::No,
+            Ty::Named(Def::Prelude("Task"), _) if matches!(leaf, Leaf::Linear | Leaf::Required) => {
+                Tri::No
+            }
             Ty::Named(Def::Prelude("Task"), _) => Tri::Yes,
             Ty::Named(Def::Prelude("Result"), _) if leaf == Leaf::Discard => Tri::Yes,
             // A resource may sit in an `Option` (spec section 10).
@@ -1215,14 +1225,27 @@ impl<'a> Env<'a> {
             },
             // A collection holds what its arguments hold.
             Ty::Named(Def::Prelude(_), args) => any(args, w),
+            // A std resource head without `requires` is released by itself,
+            // but abandoning it abandons its arguments (decision RS-11).
+            Ty::Named(Def::Std(m, n), args)
+                if leaf == Leaf::Required && STD_RESOURCES.contains(&(m, n)) =>
+            {
+                if STD_REQUIRED.iter().any(|&(a, b, _)| (a, b) == (*m, *n)) {
+                    Tri::Yes
+                } else {
+                    any(args, w)
+                }
+            }
             Ty::Named(Def::Std(m, n), _) if STD_RESOURCES.contains(&(m, n)) => Tri::Yes,
             // The std resources are a closed list (spec section 13), so
             // another std type holds one only through its arguments.
             Ty::Named(Def::Std(..), args) => match leaf {
                 Leaf::Discard => Tri::Unknown,
-                Leaf::Resource | Leaf::Linear | Leaf::NotData | Leaf::NotJson { .. } => {
-                    any(args, w)
-                }
+                Leaf::Resource
+                | Leaf::Linear
+                | Leaf::Required
+                | Leaf::NotData
+                | Leaf::NotJson { .. } => any(args, w),
             },
             Ty::Named(Def::Pkg { module, name }, _) => {
                 let Some(it) = self.table(*module).and_then(|tb| tb.types.get(&**name)) else {
@@ -1231,7 +1254,18 @@ impl<'a> Env<'a> {
                 let Some(ast) = self.ast(it.unit) else {
                     return Tri::Unknown;
                 };
-                if ast.has_keyword(it.node, Keyword::Resource)
+                // A foreign resource type has no `requires` (spec section
+                // 8): it releases itself. A package resource type that
+                // declares none must be finished when a field must be
+                // (decision RS-11), so its fields are walked below.
+                if leaf == Leaf::Required {
+                    if it.kind == crate::items::ItemKind::ForeignType {
+                        return Tri::No;
+                    }
+                    if ast.node_of(it.node, SyntaxKind::Requires).is_some() {
+                        return Tri::Yes;
+                    }
+                } else if ast.has_keyword(it.node, Keyword::Resource)
                     || it.kind == crate::items::ItemKind::ForeignType
                 {
                     return Tri::Yes;
@@ -1261,9 +1295,10 @@ impl<'a> Env<'a> {
                         let tys: Vec<Ty> = fs.into_iter().map(|(_, x)| x).collect();
                         any(&tys, w)
                     }
+                    // A resource sum holds what its variants carry.
                     None if matches!(
                         leaf,
-                        Leaf::NotData | Leaf::NotJson { .. } | Leaf::Discard
+                        Leaf::NotData | Leaf::NotJson { .. } | Leaf::Discard | Leaf::Required
                     ) =>
                     {
                         match self.payloads(t) {
@@ -1273,7 +1308,9 @@ impl<'a> Env<'a> {
                     }
                     // A sum whose variants carry fields is not walked: a
                     // resource could sit in one (decision MC-11).
-                    None if matches!(leaf, Leaf::Resource | Leaf::Linear) && !self.bare_sum(t) => {
+                    None if matches!(leaf, Leaf::Resource | Leaf::Linear | Leaf::Required)
+                        && !self.bare_sum(t) =>
+                    {
                         Tri::Unknown
                     }
                     None => Tri::No,
@@ -1284,9 +1321,11 @@ impl<'a> Env<'a> {
             }
             _ => match leaf {
                 Leaf::Discard => Tri::No,
-                Leaf::Resource | Leaf::Linear | Leaf::NotData | Leaf::NotJson { .. } => {
-                    Tri::Unknown
-                }
+                Leaf::Resource
+                | Leaf::Linear
+                | Leaf::Required
+                | Leaf::NotData
+                | Leaf::NotJson { .. } => Tri::Unknown,
             },
         }
     }
@@ -1395,10 +1434,40 @@ impl<'a> Env<'a> {
             .is_some_and(|it| it.kind == crate::items::ItemKind::ForeignType)
     }
 
-    /// Whether a value of `t` is, or holds, a resource that must be
-    /// finished: [`Self::holds_resource`] without tasks (spec section 10).
+    /// Whether a value of `t` is, or holds, a resource:
+    /// [`Self::holds_resource`] without tasks (spec section 10, rule 1).
     pub(crate) fn holds_linear(&self, t: &Ty) -> Tri {
         self.holds(t, Leaf::Linear, &mut Walked::default(), 0)
+    }
+
+    /// Whether a value of `t` must be finished on every normal exit: it is,
+    /// or holds, a resource whose type declares `requires` (spec section
+    /// 10, rule 4; decision RS-11).
+    pub(crate) fn holds_required(&self, t: &Ty) -> Tri {
+        self.holds(t, Leaf::Required, &mut Walked::default(), 0)
+    }
+
+    /// The names `t`'s own type lists after `requires`, when it declares
+    /// it: a value of it is finished as a whole, never field by field.
+    pub(crate) fn requires_names(&self, t: &Ty) -> Option<Vec<String>> {
+        match t {
+            Ty::Named(Def::Std(m, n), _) => STD_REQUIRED
+                .iter()
+                .find(|&&(a, b, _)| (a, b) == (*m, *n))
+                .map(|(_, _, names)| names.iter().map(|x| x.to_string()).collect()),
+            Ty::Named(Def::Pkg { module, name }, _) => {
+                let it = self.table(*module)?.types.get(&**name)?;
+                let ast = self.ast(it.unit)?;
+                let req = ast.node_of(it.node, SyntaxKind::Requires)?;
+                Some(
+                    super::requires::names(ast, req)
+                        .into_iter()
+                        .map(|k| ast.text(k).to_string())
+                        .collect(),
+                )
+            }
+            _ => None,
+        }
     }
 
     /// The inherent method or constant `name` of a package type.

@@ -1,0 +1,59 @@
+module app
+
+import std.fs
+import std.net
+import std.stream
+
+// DOC-SPEC 10 rule 3: a resource releases itself. Only a type that
+// declares `requires` must be finished (rule 4), so none of these is.
+foreign resource type Handle = "handle"
+
+fn make() -> Handle { todo }
+
+fn size(h: Handle) -> Int { 0 }
+
+fn opened(files: Fs, path: String) -> Result<Int, fs.Error | stream.Error | Cancelled> {
+  let r = files.open(path)?
+  let line = r.read_line()?
+  return Ok(
+    line.map(fn(s) { s.len() })
+      .or(0),
+  )
+}
+
+fn listening(n: Net) -> Result<net.Conn, net.Error | Cancelled> {
+  let l = n.listen(host: "localhost", port: 8080)?
+  let c = l.accept()?
+  return Ok(c)
+}
+
+fn foreign_left() -> Int {
+  let h = make()
+  return size(h)
+}
+
+fn dropped(files: Fs) -> Result<Int, fs.Error | Cancelled> {
+  let (_, n) = (files.open("a")?, 1)
+  return Ok(n)
+}
+
+// A taken reader may be left unfinished on any path.
+fn maybe(r: take stream.Reader<fs.File>; c: Bool) {
+  if c {
+    r.close()
+  }
+}
+
+resource type Pair = { a: Handle, b: Handle }
+
+fn pair(p: take Pair) -> Int { 0 }
+
+// A task is joined or not; it need not be finished (decision RS-19).
+fn wait(t: Task<Int>) -> Int {
+  t.join()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert args.len() >= 0, "used"
+  return Ok(())
+}

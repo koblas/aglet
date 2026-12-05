@@ -1,0 +1,117 @@
+module app
+
+import std.fs
+import std.stream
+
+// DOC-SPEC 10 rule 4: E0500 for a value that holds a `requires` type and
+// is not finished, returned or given away on a normal path.
+resource type Tx requires commit | rollback = { id: Int }
+
+impl Tx {
+  fn commit(take self) -> Int {
+    self.id
+  }
+
+  fn rollback(take self) -> Int { 0 }
+}
+
+fn begin() -> Tx { todo }
+
+fn id(tx: Tx) -> Int { 0 }
+
+fn left() -> Int {
+  let tx = begin()
+  return id(tx)
+}
+
+fn one_branch(; c: Bool) -> Int {
+  let tx = begin()
+  if c {
+    return tx.commit()
+  }
+  return 0
+}
+
+fn written(files: Fs, path: String) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let w = files.create(path)?
+  w.write_string("x")?
+  return Ok(())
+}
+
+// A holder of a `requires` field (decision RS-11, ruling #191).
+resource type Upload = { out: stream.Writer<fs.File>, name: String }
+
+fn upload(files: Fs) -> Result<Int, fs.Error | Cancelled> {
+  let u = Upload(out: files.create("u")?, name: "u")
+  return Ok(u.name.len())
+}
+
+// A tuple element.
+fn two(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let (a, b) = (files.create("a")?, files.create("b")?)
+  b.write_string("x")?
+  return a.finish()
+}
+
+// A `_` drops a writer unfinished.
+fn dropped(files: Fs) -> Result<Int, fs.Error | Cancelled> {
+  let (_, n) = (files.create("a")?, 1)
+  return Ok(n)
+}
+
+// A `take self` method of the holder must finish its field.
+impl Upload {
+  fn done(take self) -> String {
+    self.name
+  }
+}
+
+// Left at `break`.
+fn broke(files: Fs, names: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  for name in names {
+    let w = files.create(name)?
+    if name.len() == 0 {
+      break
+    }
+    w.finish()?
+  }
+  return Ok(())
+}
+
+// A `take self` method `requires` does not name holds `self` whole, so
+// it must finish it (decision RS-12).
+impl Tx {
+  fn drop_it(take self) {}
+}
+
+// An `Option` holder left in one arm.
+fn maybe(o: take Option<stream.Writer<fs.File>>) -> Result<(), stream.Error | Cancelled> {
+  match o {
+    Some(w) => w.flush(),
+    None => Ok(()),
+  }
+}
+
+// `let _ =` of a writer is E0331's alone.
+fn discarded(files: Fs) -> Result<(), fs.Error | Cancelled> {
+  let w = files.create("x")?
+  let _ = w
+  return Ok(())
+}
+
+// A plain field copied out leaves the value to be finished (decision
+// RS-12): it is not finished field by field.
+fn peeked() -> Int {
+  let tx = begin()
+  return tx.id
+}
+
+fn ignored() {
+  let tx = begin()
+  let _ = tx.id
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert args.len() >= 0, "used"
+  return Ok(())
+}

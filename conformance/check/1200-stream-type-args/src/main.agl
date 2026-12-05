@@ -42,7 +42,7 @@ fn misuse_keep(files: Fs) -> Result<Int, fs.Error | Cancelled> {
 
 // A package resource type that holds its argument bare, in a list, or
 // gives it out through a method could copy a resource: its argument stays
-// E0422's until #173 checks generic bodies (decision SL-29).
+// E0422's until generic bodies are checked (decision SL-29, #194).
 resource type Cell<T> = { x: T }
 
 resource type Bag<T> = { items: List<T> }

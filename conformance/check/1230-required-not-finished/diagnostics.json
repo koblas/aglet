@@ -1,0 +1,427 @@
+[
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`tx` (`Tx`) must be finished on every path that leaves normally, and is not: finish it with `commit` or `rollback` or `defer` that call, return it, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`tx` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 24
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 24
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`tx` (`Tx`) must be finished on every path that leaves normally, and is not: finish it with `commit` or `rollback` or `defer` that call, return it, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`tx` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 32
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 32
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`w` (`stream.Writer<fs.File>`) must be finished on every path that leaves normally, and is not: finish it with `finish` or `defer` that call, return it, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`w` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 38
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 38
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`u.out` (`stream.Writer<fs.File>`) must be finished on every path that leaves normally, and is not: finish it with `finish` or `defer` that call, return it, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`u.out` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 26,
+            "line": 46
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 46
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 45
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`b` (`stream.Writer<fs.File>`) must be finished on every path that leaves normally, and is not: finish it with `finish` or `defer` that call, return it, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`b` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 20,
+            "line": 53
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 53
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "this `_` drops a resource (`stream.Writer<fs.File>`) that must be finished: bind it, then finish it or give it away",
+    "related": [],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 58
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 58
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`self.out` (`stream.Writer<fs.File>`) must be finished on every path that leaves normally, and is not: finish it with `finish` or `defer` that call, return it, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`self.out` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 4,
+            "line": 66
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 66
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 64
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 64
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`w` (`stream.Writer<fs.File>`) must be finished on every path that leaves normally, and is not: finish it with `finish` or `defer` that call, return it, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`w` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 74
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 74
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 72
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 72
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`self` (`Tx`) must be finished on every path that leaves normally, and is not: finish it with `commit` or `rollback` or `defer` that call, return it, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`self` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 27,
+            "line": 84
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 26,
+            "line": 84
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 84
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 84
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`w` (`stream.Writer<fs.File>`) must be finished on every path that leaves normally, and is not: finish it with `finish` or `defer` that call, return it, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`w` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 26,
+            "line": 90
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 5,
+            "line": 90
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 90
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 90
+      }
+    }
+  },
+  {
+    "code": "E0331",
+    "docs": "agl explain E0331",
+    "fixes": [],
+    "message": "`let _ =` discards this `stream.Writer<fs.File>`; handle it with `?` or `match`, or return it",
+    "related": [],
+    "rule": "discarded-result",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 98
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 98
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`tx` (`Tx`) must be finished on every path that leaves normally, and is not: finish it with `commit` or `rollback` or `defer` that call, return it, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`tx` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 15,
+            "line": 106
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 106
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 105
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 105
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`tx` (`Tx`) must be finished on every path that leaves normally, and is not: finish it with `commit` or `rollback` or `defer` that call, return it, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`tx` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 2,
+            "line": 112
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 112
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 110
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 110
+      }
+    }
+  }
+]

@@ -32,7 +32,8 @@ fn dropped(io: Io, files: Fs) -> Int {
   })
 }
 
-// A closure cannot capture a resource (E0421).
+// `spawn`'s literal takes the reader it uses (DOC-SPEC 10, rule 7), so
+// a later use is E0501.
 fn captures(io: Io, files: Fs) -> Result<Int, fs.Error | stream.Error | Cancelled> {
   let file = files.open("a.txt")?
   let n = io.group(fn(g) {

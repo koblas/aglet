@@ -1,0 +1,135 @@
+module app
+
+import std.fs
+import std.stream
+
+// DOC-SPEC 10 rule 4: a `requires` type is finished by a named method,
+// returned or given away on every normal path; each name is a
+// `take self` method of the type (E0504).
+foreign resource type Conn = "conn"
+
+resource type Tx requires commit | rollback = { conn: Conn, id: Int }
+
+impl Tx {
+  fn commit(take self) -> Int {
+    self.id
+  }
+
+  fn rollback(take self) -> Int { 0 }
+
+  // Not in the list: it holds `self` whole, and finishes it with a named
+  // method; a call to it gives the value away (decision RS-12).
+  fn detach(take self) -> Int {
+    self.commit()
+  }
+
+  fn id(self) -> Int {
+    self.id
+  }
+}
+
+fn begin() -> Tx { todo }
+
+fn committed() -> Int {
+  let tx = begin()
+  return tx.commit()
+}
+
+fn either(; c: Bool) -> Int {
+  let tx = begin()
+  if c {
+    return tx.commit()
+  }
+  return tx.rollback()
+}
+
+fn returned() -> Tx {
+  let tx = begin()
+  return tx
+}
+
+fn keep(tx: take Tx) -> Int {
+  tx.rollback()
+}
+
+fn given() -> Int {
+  let tx = begin()
+  return keep(take tx)
+}
+
+fn detached() -> Int {
+  let tx = begin()
+  return tx.detach()
+}
+
+fn in_option() -> Option<Tx> {
+  Some(begin())
+}
+
+fn written(files: Fs, path: String) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let w = files.create(path)?
+  w.write_string("x")?
+  return w.finish()
+}
+
+// A package resource that holds a `requires` field is finished by any of
+// its `take self` methods, which finish each resource field (decision
+// RS-11, ruling #191).
+resource type Upload = { out: stream.Writer<fs.File>, name: String }
+
+impl Upload {
+  fn done(take self) -> Result<String, stream.Error | Cancelled> {
+    self.out.finish()?
+    return Ok(self.name)
+  }
+}
+
+fn upload(files: Fs) -> Result<String, fs.Error | stream.Error | Cancelled> {
+  let u = Upload(out: files.create("u")?, name: "u")
+  return u.done()
+}
+
+// Each element of a tuple is finished on its own.
+fn two(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let (a, b) = (files.create("a")?, files.create("b")?)
+  a.finish()?
+  return b.finish()
+}
+
+// A method an interface's impl gives the type may be named.
+resource type Enc requires finish = { n: Int }
+
+impl stream.Sink for Enc {
+  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+    Ok(())
+  }
+
+  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
+    Ok(())
+  }
+}
+
+fn encoded(e: take Enc) -> Result<(), stream.Error | Cancelled> {
+  e.finish()
+}
+
+// An `Option` holder, finished in each arm.
+fn maybe(o: take Option<stream.Writer<fs.File>>) -> Result<(), stream.Error | Cancelled> {
+  match o {
+    Some(w) => w.finish(),
+    None => Ok(()),
+  }
+}
+
+// A plain field copied out leaves the value whole, to be finished.
+fn read_first() -> Int {
+  let tx = begin()
+  let n = tx.id
+  let _ = tx.commit()
+  return n
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert args.len() >= 0, "used"
+  return Ok(())
+}

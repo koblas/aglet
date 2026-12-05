@@ -828,6 +828,9 @@ impl Walk<'_, '_> {
                     pexpect
                 }
             }
+            // A deferred call's value is dropped as a statement's is: an
+            // unused `Result` is E0330, and `?` hands its `Err` on.
+            SyntaxKind::DeferStmt => Expect::Discard,
             SyntaxKind::LetStmt | SyntaxKind::VarStmt => match p_ann {
                 Some(t) => Expect::Ty(t),
                 None => Expect::None,
@@ -1669,6 +1672,17 @@ impl Walk<'_, '_> {
         }
         match t {
             Ty::Unit | Ty::Unknown | Ty::Var(_) | Ty::Never => t,
+            // A deferred call's plain value is dropped; a `Result`, task
+            // or resource is not (decision RS-18).
+            other
+                if self.env.risky(&other) != Tri::Yes
+                    && self
+                        .frames
+                        .last()
+                        .is_some_and(|p| p.kind == Some(SyntaxKind::DeferStmt)) =>
+            {
+                Ty::Unit
+            }
             other => {
                 let tn = self.name_of(&other);
                 let span = self.ast.span(n);

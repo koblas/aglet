@@ -1,0 +1,33 @@
+module app
+
+// DOC-SPEC 10 rule 8 covers a binding that owns the resource; a lent one
+// keeps E0400 (decision RS-14).
+resource type Counter = { n: Int }
+
+impl Counter {
+  fn bump(mut self) {
+    self.n = self.n + 1
+  }
+}
+
+fn param(c: Counter) {
+  c.bump()
+}
+
+fn part(o: Option<Counter>) {
+  match o {
+    Some(c) => c.bump(),
+    None => {},
+  }
+}
+
+// A capture a scoped literal only uses is lent to it.
+fn lent(io: Io) {
+  let c = Counter(0)
+  io.group(fn(g) { c.bump() })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert args.len() >= 0, "used"
+  return Ok(())
+}

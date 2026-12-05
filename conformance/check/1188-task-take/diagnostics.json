@@ -136,37 +136,37 @@
     }
   },
   {
-    "code": "E0421",
-    "docs": "agl explain E0421",
+    "code": "E0501",
+    "docs": "agl explain E0501",
     "fixes": [],
-    "message": "this closure captures `file`, a resource (`stream.Reader<fs.File>`), which is never copied: pass it to the closure as a parameter",
+    "message": "`file` was given away, so it can no longer be used: a resource or task has one owner",
     "related": [
       {
-        "message": "the closure",
+        "message": "`file` is given away here",
         "span": {
           "end": {
-            "col": 22,
-            "line": 38
+            "col": 33,
+            "line": 40
           },
           "file": "src/main.agl",
           "start": {
-            "col": 20,
-            "line": 38
+            "col": 29,
+            "line": 40
           }
         }
       }
     ],
-    "rule": "closure-captures-resource",
+    "rule": "used-after-take",
     "severity": "error",
     "span": {
       "end": {
-        "col": 33,
-        "line": 39
+        "col": 7,
+        "line": 44
       },
       "file": "src/main.agl",
       "start": {
-        "col": 29,
-        "line": 39
+        "col": 3,
+        "line": 44
       }
     }
   },
@@ -181,12 +181,12 @@
     "span": {
       "end": {
         "col": 14,
-        "line": 49
+        "line": 50
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 49
+        "line": 50
       }
     }
   }
