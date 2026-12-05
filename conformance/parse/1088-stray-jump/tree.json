@@ -1,0 +1,405 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower jumps"]
+  ],
+  "newline \n",
+  "newline \n",
+  "comment // `break` or `continue` outside a loop, or in a lambda nested inside one,",
+  "newline \n",
+  "comment // is E0061 (DOC-SPEC 7; ruling #132, CL-5).",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower top",
+    ["ParamList", "punct (", "punct )"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["BreakStmt", "keyword break"],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower top_continue",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower c",
+        "punct :",
+        ["PathType", "upper Bool"]
+      ],
+      "punct )"
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["IfExpr",
+          "keyword if",
+          ["NameExpr", "lower c"],
+          ["Block",
+            "punct {",
+            "newline \n",
+            ["ContinueStmt", "keyword continue"],
+            "newline \n",
+            "punct }"
+          ]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower in_lambda",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower xs",
+        "punct :",
+        ["PathType",
+          "upper List",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct )"
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ForStmt",
+        "keyword for",
+        ["BindPat", "lower x"],
+        "keyword in",
+        ["NameExpr", "lower xs"],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["LetStmt",
+            "keyword let",
+            ["BindPat", "lower g"],
+            "punct =",
+            ["Lambda",
+              "keyword fn",
+              ["LamParamList", "punct (", "punct )"],
+              ["Block",
+                "punct {",
+                ["BreakStmt", "keyword break"],
+                "punct }"
+              ]
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower in_lambda_while",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower c",
+        "punct :",
+        ["PathType", "upper Bool"]
+      ],
+      "punct )"
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["WhileStmt",
+        "keyword while",
+        ["NameExpr", "lower c"],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["LetStmt",
+            "keyword let",
+            ["BindPat", "lower g"],
+            "punct =",
+            ["Lambda",
+              "keyword fn",
+              ["LamParamList", "punct (", "punct )"],
+              ["Block",
+                "punct {",
+                "newline \n",
+                ["ContinueStmt", "keyword continue"],
+                "newline \n",
+                "punct }"
+              ]
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  "comment // A jump in a loop's header is outside that loop (CL-7).",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower in_header",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower xs",
+        "punct :",
+        ["PathType",
+          "upper List",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct ,",
+      ["Param",
+        "lower c",
+        "punct :",
+        ["PathType", "upper Bool"]
+      ],
+      "punct )"
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["WhileStmt",
+        "keyword while",
+        ["ParenExpr",
+          "punct (",
+          ["IfExpr",
+            "keyword if",
+            ["NameExpr", "lower c"],
+            ["Block",
+              "punct {",
+              ["BreakStmt", "keyword break"],
+              "punct }"
+            ],
+            "keyword else",
+            ["Block",
+              "punct {",
+              ["ExprStmt",
+                ["Literal", "keyword true"]
+              ],
+              "punct }"
+            ]
+          ],
+          "punct )"
+        ],
+        ["Block", "punct {", "newline \n", "punct }"]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower in_for_header",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower xs",
+        "punct :",
+        ["PathType",
+          "upper List",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct ,",
+      ["Param",
+        "lower c",
+        "punct :",
+        ["PathType", "upper Bool"]
+      ],
+      "punct )"
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ForStmt",
+        "keyword for",
+        ["BindPat", "lower x"],
+        "keyword in",
+        ["ParenExpr",
+          "punct (",
+          ["IfExpr",
+            "keyword if",
+            ["NameExpr", "lower c"],
+            ["Block",
+              "punct {",
+              ["BreakStmt", "keyword break"],
+              "punct }"
+            ],
+            "keyword else",
+            ["Block",
+              "punct {",
+              ["ExprStmt",
+                ["NameExpr", "lower xs"]
+              ],
+              "punct }"
+            ]
+          ],
+          "punct )"
+        ],
+        ["Block", "punct {", "newline \n", "punct }"]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower in_while_let_value",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower xs",
+        "punct :",
+        ["PathType",
+          "upper List",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct )"
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["WhileLetStmt",
+        "keyword while",
+        "keyword let",
+        ["CtorPat",
+          "upper Some",
+          ["SubPatList",
+            "punct (",
+            ["BindPat", "lower x"],
+            "punct )"
+          ]
+        ],
+        "punct =",
+        ["ParenExpr",
+          "punct (",
+          ["IfExpr",
+            "keyword if",
+            ["CallExpr",
+              ["FieldExpr",
+                ["NameExpr", "lower xs"],
+                "punct .",
+                "lower is_empty"
+              ],
+              ["ArgList", "punct (", "punct )"]
+            ],
+            ["Block",
+              "punct {",
+              ["ContinueStmt", "keyword continue"],
+              "punct }"
+            ],
+            "keyword else",
+            ["Block",
+              "punct {",
+              ["ExprStmt",
+                ["CallExpr",
+                  ["FieldExpr",
+                    ["NameExpr", "lower xs"],
+                    "punct .",
+                    "lower first"
+                  ],
+                  ["ArgList", "punct (", "punct )"]
+                ]
+              ],
+              "punct }"
+            ]
+          ],
+          "punct )"
+        ],
+        ["Block", "punct {", "newline \n", "punct }"]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower in_match",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower n",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["MatchExpr",
+          "keyword match",
+          ["NameExpr", "lower n"],
+          "punct {",
+          "newline \n",
+          ["MatchArm",
+            ["LiteralPat", "int 0"],
+            "punct =>",
+            ["BreakStmt", "keyword break"],
+            "punct ,"
+          ],
+          "newline \n",
+          ["MatchArm",
+            ["WildcardPat", "wildcard _"],
+            "punct =>",
+            ["NameExpr", "lower n"],
+            "punct ,"
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

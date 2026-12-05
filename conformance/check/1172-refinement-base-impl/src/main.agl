@@ -1,0 +1,158 @@
+module app
+
+import app.meter
+
+// An `impl` on a refinement of an interface its base implements is a
+// second implementation (DOC-SPEC 6, Coherence; ruling #129, DS-R).
+type Pct = Int in 0..=100
+
+impl Ord for Pct {
+  fn cmp(self, other: Pct) -> Ordering {
+    Ordering.Greater
+  }
+}
+
+impl Add for Pct {
+  fn add(self, other: Pct) -> Pct { self }
+}
+
+impl Show for Pct {
+  fn show(self) -> String { "pct" }
+}
+
+// The base implements a package interface through an `impl`.
+interface Walk {
+  fn steps(self) -> Int
+}
+
+impl Walk for Int {
+  fn steps(self) -> Int { self }
+}
+
+impl Walk for Pct {
+  fn steps(self) -> Int { 0 }
+}
+
+// A refinement of a refinement: its base implements `Ord` through `Int`.
+type Small = Pct in 0..=10
+
+impl Ord for Small {
+  fn cmp(self, other: Small) -> Ordering {
+    Ordering.Equal
+  }
+}
+
+// A generic interface: the base implements it with other arguments, and
+// a type implements an interface once, whatever its arguments.
+interface Conv<T> {
+  fn conv(self) -> T
+}
+
+impl Conv<Int> for Int {
+  fn conv(self) -> Int { self }
+}
+
+impl Conv<String> for Pct {
+  fn conv(self) -> String { "pct" }
+}
+
+// A refinement of a refinement, judged through both bases.
+impl Conv<Bool> for Small {
+  fn conv(self) -> Bool { true }
+}
+
+// The rejected impl's members are not judged against the interface.
+impl Sub for Pct {
+  fn sub(self, other: Int) -> Int { 0 }
+}
+
+// A rejected impl does not clash with another interface's function of
+// the same name.
+interface Make {
+  fn make() -> Self
+}
+
+interface Build {
+  fn make() -> Self
+}
+
+impl Make for Int {
+  fn make() -> Int { 0 }
+}
+
+impl Make for Pct {
+  fn make() -> Pct { todo }
+}
+
+impl Build for Pct {
+  fn make() -> Pct { todo }
+}
+
+// An earlier blanket impl covers the refinement too: the duplicate
+// E0231, which a newtype would not escape.
+interface Every {
+  fn every(self) -> Int
+}
+
+impl<T> Every for T {
+  fn every(self) -> Int { 0 }
+}
+
+impl Every for Pct {
+  fn every(self) -> Int { 1 }
+}
+
+// A second impl on the refinement gets the refinement E0231 too.
+impl Show for Pct {
+  fn show(self) -> String { "again" }
+}
+
+// The base's impl in another module.
+impl meter.Gauge for Pct {
+  fn level(self) -> Int { 0 }
+}
+
+// The refinement's impl before the base's.
+interface Late {
+  fn late(self) -> Int
+}
+
+impl Late for Pct {
+  fn late(self) -> Int { 0 }
+}
+
+impl Late for Int {
+  fn late(self) -> Int { self }
+}
+
+// Only the middle refinement has a legal impl; the inner one repeats it.
+interface Label {
+  fn label(self) -> String
+}
+
+impl Label for Pct {
+  fn label(self) -> String { "pct" }
+}
+
+impl Label for Small {
+  fn label(self) -> String { "small" }
+}
+
+// A prelude refinement, in the module that declares the interface.
+impl Walk for Natural {
+  fn steps(self) -> Int { 1 }
+}
+
+// Uses of the rejected impls add nothing: the refinement is its base.
+fn sum<T: Add>(a: T; b: T) -> T {
+  a + b
+}
+
+fn uses(p: Pct; q: Pct) -> String {
+  let less = p < q
+  let order = p.cmp(q)
+  let total = sum(p, b: q)
+  let walked = p.steps()
+  let first = order == Ordering.Less
+  return f"{p}{less}{total}{walked}{first}"
+}

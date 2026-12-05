@@ -508,7 +508,7 @@ impl Walk<'_, '_> {
                 _ => {}
             }
         }
-        for e in &self.env.impls {
+        for e in self.env.live_impls() {
             if let Some(d) = &e.iface
                 && matches!(self.env.iface_member(d, member), IfaceMember::Fn(_))
                 && ms.iter().any(|m| self.env.impl_applies(e, m) != Tri::No)

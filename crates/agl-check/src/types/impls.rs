@@ -2,15 +2,16 @@
 //! design 017).
 //!
 //! - E0231: an `impl` outside the module that defines its interface or
-//!   its type; and a second `impl` of one interface for a type an earlier
-//!   one already covers, whatever the interface's arguments.
+//!   its type; a second `impl` of one interface for a type an earlier
+//!   one already covers, whatever the interface's arguments; and an `impl`
+//!   on a refinement of an interface its base already implements.
 //! - E0230: a member the interface declares that the `impl` lacks, one
 //!   whose signature differs from the interface's, one the interface does
 //!   not declare, and any `impl Data for T`: the compiler implements
 //!   `Data`.
 
 use super::env::{Env, IfaceMember, ImplEntry, Sig, impls_overlap};
-use super::ty::{Def, Mode, ParamId, Ty, subst, write_ty};
+use super::ty::{Def, Mode, ParamId, Ty, has_unknown, subst, write_ty};
 use agl_syntax::diag::Related;
 use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind};
 use std::collections::HashSet;
@@ -43,15 +44,25 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
             c.misplaced(out);
         } else {
             c.unconstrained(out);
+            // An earlier impl that covers this one (a blanket impl, say)
+            // is reported first: a newtype would not escape it.
             let first = env.impls.iter().enumerate().take(i).find(|(j, f)| {
                 misplaced.get(*j) == Some(&false)
+                    && f.over_base.is_none()
                     && f.iface == e.iface
                     && !has_unknown(&f.target, 0)
                     && !has_unknown(&e.target, 0)
                     && impls_overlap(f, e)
             });
-            if let Some((_, f)) = first {
-                c.duplicate(f, out);
+            match (first, &e.over_base) {
+                (Some((_, f)), _) => c.duplicate(f, out),
+                (None, Some(base)) => c.over_base(base, out),
+                (None, None) => {}
+            }
+            // An impl on a refinement must go, so its members are not
+            // judged against the interface: one root cause.
+            if e.over_base.is_some() {
+                continue;
             }
         }
         c.conformance(out);
@@ -274,6 +285,25 @@ impl Check<'_, '_> {
             });
         }
         out.push(d);
+    }
+
+    /// E0231 for an `impl` on a refinement of an interface its base `base`
+    /// already implements: a refinement is its base with a constraint.
+    fn over_base(&self, base: &Ty, out: &mut Vec<Diagnostic>) {
+        let (i, t, b) = (self.iname(), self.show(&self.e.target), self.show(base));
+        // The newtype is declared where the refinement is, under its own
+        // name.
+        let own = match &self.e.target {
+            Ty::Named(Def::Pkg { name, .. }, _) => name.to_string(),
+            _ => t.clone(),
+        };
+        out.push(Diagnostic::error(
+            "E0231",
+            self.header(),
+            format!(
+                "`{t}` is a refinement of `{b}`, which already implements `{i}`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type {own} = new {b}`"
+            ),
+        ));
     }
 
     /// The names of the interface's functions, in declaration order, or
@@ -629,24 +659,6 @@ fn mentions(t: &Ty, owner: u32, index: usize, depth: usize) -> bool {
         Ty::Fn(ps, r) => {
             ps.iter().any(|(_, x)| mentions(x, owner, index, depth + 1))
                 || mentions(r, owner, index, depth + 1)
-        }
-        _ => false,
-    }
-}
-
-/// Whether `t` holds an `Unknown`: a part that did not resolve, which has
-/// its own diagnostic.
-fn has_unknown(t: &Ty, depth: usize) -> bool {
-    if depth > super::ty::MAX_DEPTH {
-        return true;
-    }
-    match t {
-        Ty::Unknown => true,
-        Ty::Named(_, a) | Ty::Tuple(a) | Ty::Union(a) => {
-            a.iter().any(|x| has_unknown(x, depth + 1))
-        }
-        Ty::Fn(ps, r) => {
-            ps.iter().any(|(_, x)| has_unknown(x, depth + 1)) || has_unknown(r, depth + 1)
         }
         _ => false,
     }

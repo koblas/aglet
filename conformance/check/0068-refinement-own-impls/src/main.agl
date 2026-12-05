@@ -1,0 +1,52 @@
+module app
+
+// A refinement may implement an interface its base lacks (DOC-SPEC 6,
+// Coherence; ruling #129, DS-R).
+type Pct = Int in 0..=100
+
+interface Label {
+  fn label(self) -> String
+}
+
+impl Label for Pct {
+  fn label(self) -> String { f"{self}%" }
+}
+
+// A prelude refinement, with an interface `Int` lacks.
+impl Label for Natural {
+  fn label(self) -> String { "natural" }
+}
+
+// A refinement of a refinement, with an interface neither base has.
+type Small = Pct in 0..=10
+
+interface Tiny {
+  fn tiny(self) -> Bool
+}
+
+impl Tiny for Small {
+  fn tiny(self) -> Bool { true }
+}
+
+// A newtype gives a type its own behaviour.
+type Rank = new Int
+
+impl Ord for Rank {
+  fn cmp(self, other: Rank) -> Ordering {
+    other.value.cmp(self.value)
+  }
+}
+
+impl Add for Rank {
+  fn add(self, other: Rank) -> Rank {
+    Rank(self.value + other.value)
+  }
+}
+
+impl Show for Rank {
+  fn show(self) -> String { f"#{self.value}" }
+}
+
+fn uses(p: Pct, s: Small, a: Rank; b: Rank) -> String {
+  f"{p.label()}{s.tiny()}{a + b}{a < b}{p < p}"
+}

@@ -1,0 +1,44 @@
+module jumps
+
+// `break` and `continue` act on the innermost loop (DOC-SPEC 7; ruling
+// #132, CL-5).
+fn f(xs: List<Option<Int>>, c: Bool) -> Int {
+  var n = 0
+  for x in xs {
+    guard let Some(v) = x else {
+      continue
+    }
+    if v == 0 {
+      break
+    }
+    match v {
+      1 => continue,
+      _ => {},
+    }
+    for y in xs {
+      if c {
+        continue
+      }
+      break
+    }
+    n = n + v
+  }
+  while c {
+    break
+  }
+  while let Some(x) = xs.first() {
+    continue
+  }
+  // A jump in an inner loop's header acts on the outer loop.
+  for x in xs {
+    while if c { break } else { false } {}
+  }
+  for x in xs {
+    let g = fn() {
+      for y in xs {
+        break
+      }
+    }
+  }
+  n
+}

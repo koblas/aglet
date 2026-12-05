@@ -87,6 +87,9 @@ pub(crate) struct Parser<'t> {
     /// Parsing an interface file (`Entry::Interface`): a `fn` may have no
     /// body, an `impl` header no members, and `Owner.name(…)` is an item.
     pub(crate) interface: bool,
+    /// How many loop bodies enclose the current token within the current
+    /// function or lambda body: a `break` or `continue` at 0 is E0061.
+    pub(crate) loops: u32,
 }
 
 /// A started node, not yet completed.
@@ -171,6 +174,7 @@ impl<'t> Parser<'t> {
             rest_is_string,
             recog: Recogniser::default(),
             interface: false,
+            loops: 0,
         }
     }
 
@@ -599,6 +603,15 @@ impl<'t> Parser<'t> {
         self.holding = true;
         self.diags.push(d);
         true
+    }
+
+    /// Reports `d`, a rule broken by a complete tree, without holding
+    /// later diagnostics back: nothing cascades from it. Skipped while a
+    /// syntax error is being held, whose cause comes first.
+    pub(crate) fn report_rule(&mut self, d: Diagnostic) {
+        if !self.holding && !self.cur.is_stopped() {
+            self.diags.push(d);
+        }
     }
 
     /// `found ...` text for the token at raw index `i`.

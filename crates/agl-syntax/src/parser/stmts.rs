@@ -273,7 +273,7 @@ fn for_stmt(p: &mut Parser<'_>) {
             missing_bound(p, op, "after");
         }
     }
-    block(p);
+    loop_body(p);
     m.complete(p, SyntaxKind::ForStmt);
 }
 
@@ -303,13 +303,21 @@ fn while_stmt(p: &mut Parser<'_>) {
         patterns::pattern(p);
         p.expect_p(Punct::Eq);
         exprs::expr(p);
-        block(p);
+        loop_body(p);
         m.complete(p, SyntaxKind::WhileLetStmt);
     } else {
         exprs::expr(p);
-        block(p);
+        loop_body(p);
         m.complete(p, SyntaxKind::WhileStmt);
     }
+}
+
+/// A loop's body block, the only place a `break` or `continue` acts on
+/// that loop: its header runs before the body is entered.
+fn loop_body(p: &mut Parser<'_>) {
+    p.loops += 1;
+    block(p);
+    p.loops -= 1;
 }
 
 /// `"assert" Expr "," StringLit` (IMP-5).

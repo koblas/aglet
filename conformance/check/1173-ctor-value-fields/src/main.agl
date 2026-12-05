@@ -1,0 +1,61 @@
+module app
+
+import app.geo
+
+// A constructor with two or more fields is not a value (DOC-SPEC 4;
+// ruling #131, CL-4): E0199, with a lambda as the fix.
+type Size = { width: Int, height: Int }
+
+type Shape =
+  | Rect(w: Int, h: Int)
+  | Dot
+
+type Pair<T> = { left: T, right: T }
+
+// The later call of `make` adds nothing.
+fn bound() -> Size {
+  let make = Size
+  return make(1, 2)
+}
+
+fn variant() -> Shape {
+  let f = Rect
+  return f(1, 2)
+}
+
+fn generic() -> Pair<Int> {
+  let p = Pair
+  return p(1, 2)
+}
+
+fn imported() -> geo.Shape {
+  let a = geo.Size
+  let s = a(1, 2)
+  let b = geo.Rect
+  return b(s.width, s.height)
+}
+
+// An argument position.
+fn mapped(ws: List<Int>) -> Int {
+  ws.map(Rect).len()
+}
+
+// A variant through its type is MB-14's E0199 alone.
+fn through_type() -> Shape {
+  let f = Shape.Rect
+  return f(1, 2)
+}
+
+// A field whose type does not resolve has its own E0199; the lambda is
+// in the message only, since the type cannot be written.
+type Broken = { a: Nope, b: Int }
+
+fn broken() -> Broken {
+  let make = Broken
+  return make(1, 2)
+}
+
+// A call with labels is not a value.
+fn called() -> Size {
+  Size(width: 1, height: 2)
+}

@@ -617,6 +617,9 @@ pub(crate) fn jump(p: &mut Parser<'_>) -> bool {
         TokenKind::Keyword(Keyword::Continue) => SyntaxKind::ContinueStmt,
         _ => return false,
     };
+    if kind != SyntaxKind::ReturnStmt && p.loops == 0 {
+        stray_jump(p, kind == SyntaxKind::BreakStmt);
+    }
     let m = p.start();
     p.bump();
     if kind == SyntaxKind::ReturnStmt && at_expr_start(p) {
@@ -626,9 +629,26 @@ pub(crate) fn jump(p: &mut Parser<'_>) -> bool {
     true
 }
 
+/// E0061 at the current `break` or `continue`: no loop encloses it within
+/// its function or lambda (spec section 7).
+fn stray_jump(p: &mut Parser<'_>, is_break: bool) {
+    let word = if is_break { "break" } else { "continue" };
+    let d = Diagnostic::error(
+        "E0061",
+        p.span_at(p.cur.current_index()),
+        format!(
+            "`{word}` is outside a loop: it acts on the innermost loop of its own function or \
+             lambda, and a lambda cannot leave a loop around it"
+        ),
+    );
+    p.report_rule(d);
+}
+
 /// `Lambda = "fn" "(" [ LamParam { "," LamParam } ] ")" [ "->" Type ] Block`.
 /// The header, from `fn` to the body's `{`, is an Insensitive region.
 fn lambda(p: &mut Parser<'_>) -> Completed {
+    // A loop around the lambda is not one its body can leave.
+    let loops = std::mem::take(&mut p.loops);
     let m = p.start();
     let opener = p.cur.current_index();
     let body = p.with_region(
@@ -656,6 +676,7 @@ fn lambda(p: &mut Parser<'_>) -> Completed {
     if let Some(b) = body {
         stmts::block_rest(p, b);
     }
+    p.loops = loops;
     m.complete(p, SyntaxKind::Lambda)
 }
 

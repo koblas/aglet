@@ -1,0 +1,9 @@
+module app
+
+// E0061 is a syntax error: the names and types passes are skipped for
+// the package (decisions N-1, CL-8), so `wrong`'s E0200 waits for the fix.
+fn stray() {
+  break
+}
+
+fn wrong() -> Int { "x" }

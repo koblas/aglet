@@ -672,6 +672,24 @@ pub(crate) fn find_param(t: &Ty, depth: usize, want: &dyn Fn(&ParamId) -> bool) 
     }
 }
 
+/// Whether `t` holds an `Unknown`: a part that did not resolve, which has
+/// its own diagnostic.
+pub(crate) fn has_unknown(t: &Ty, depth: usize) -> bool {
+    if depth > MAX_DEPTH {
+        return true;
+    }
+    match t {
+        Ty::Unknown => true,
+        Ty::Named(_, a) | Ty::Tuple(a) | Ty::Union(a) => {
+            a.iter().any(|x| has_unknown(x, depth + 1))
+        }
+        Ty::Fn(ps, r) => {
+            ps.iter().any(|(_, x)| has_unknown(x, depth + 1)) || has_unknown(r, depth + 1)
+        }
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

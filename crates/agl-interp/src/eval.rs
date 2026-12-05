@@ -964,9 +964,9 @@ fn refine_holds(r: Refine, v: &Value) -> bool {
 }
 
 /// A `break` or `continue` that left a function or closure body: the
-/// checker accepts one outside a loop (ruling #132, decision CL-5).
+/// parser rejects one outside a loop (E0061), so this is never reached.
 fn outside_a_loop() -> String {
-    "not built yet in the bootstrap interpreter: `break` or `continue` outside a loop (#132)".into()
+    "internal error: `break` or `continue` outside a loop".into()
 }
 
 fn too_deep() -> String {

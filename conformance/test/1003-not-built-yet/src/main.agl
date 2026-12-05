@@ -1,7 +1,5 @@
 module app
 
-pub type Size = { width: Int, height: Int }
-
 fn increment(x: mut Int) {
   x = x + 1
 }

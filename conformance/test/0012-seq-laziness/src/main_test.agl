@@ -28,6 +28,13 @@ fn keep_while_stops_at_the_first_false(t: Test) {
   t.equal(xs.to_list(), want: [0, 1, 2])
 }
 
+fn skip_while_stops_testing_at_the_first_false(t: Test) {
+  // The predicate traps on 3: it is never tested past the first false.
+  let xs = Seq.count_from(0)
+    .skip_while(fn(n) { below(3)(n) < 2 })
+  t.equal(xs.limit(2).to_list(), want: [2, 3])
+}
+
 fn zip_pulls_self_then_other(t: Test) {
   // `other` ends after two items: `self` gives a third, which is pulled.
   let xs = Seq.count_from(0).map(below(3)).zip([7, 8].seq())
