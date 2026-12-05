@@ -16,6 +16,7 @@ mod infer;
 pub(crate) mod inst_cycle;
 mod kinds;
 mod receivers;
+mod requires;
 mod sig;
 pub(crate) mod std_sigs;
 mod test_impls;
@@ -77,6 +78,7 @@ fn check_unit(
     exposed::check_file(env, unit, out);
     kinds::check_file(env, unit, out);
     receivers::check_file(env, unit, out);
+    requires::check_file(env, unit, out);
     test_impls::check_file(env, unit, out);
     let typed = infer::check_file(env, unit, res, out);
     for &(index, value) in &res.wholes {

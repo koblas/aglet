@@ -1,0 +1,189 @@
+[
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`c` cannot be changed by `bump`, which takes `mut self`: `c` is a parameter without `mut`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`c` is bound here",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 13
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 13
+          }
+        }
+      }
+    ],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`c` cannot be changed by `bump`, which takes `mut self`: `c` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`c` is bound here",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 19
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 19
+          }
+        }
+      }
+    ],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`c` cannot be changed by `bump`, which takes `mut self`: `c` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`c` is bound here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 26
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 26
+          }
+        }
+      }
+    ],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0503",
+    "docs": "agl explain E0503",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "take ",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 32
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 32
+              }
+            }
+          }
+        ],
+        "title": "take `t` with `take`"
+      }
+    ],
+    "message": "`t` (`Task<Int>`) is lent to this function, so it may be used but not finished or given away: take `t` with `take` to own it",
+    "related": [],
+    "rule": "lent-resource-given-away",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "E0503",
+    "docs": "agl explain E0503",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "take ",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 36
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 36
+              }
+            }
+          }
+        ],
+        "title": "take `t` with `take`"
+      }
+    ],
+    "message": "`t` (`Task<Int>`) is lent to this function, so it may be used but not finished or given away: take `t` with `take` to own it",
+    "related": [],
+    "rule": "lent-resource-given-away",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 37
+      }
+    }
+  }
+]

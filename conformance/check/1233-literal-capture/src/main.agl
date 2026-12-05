@@ -1,0 +1,124 @@
+module app
+
+import std.fs
+import std.stream
+import std.task
+import std.time
+
+fn apply(f: fn() -> Int) -> Int {
+  f()
+}
+
+// Not the argument of `group`, `within`, `shielded` or `spawn`: E0421.
+fn ordinary(files: Fs) -> Result<Int, fs.Error | Cancelled> {
+  let r = files.open("x")?
+  return Ok(
+    apply(fn() {
+      r.close()
+      return 1
+    }),
+  )
+}
+
+// `isolate` does not lend (DOC-SPEC 16).
+fn isolated(io: Io, files: Fs) -> Result<Bool, fs.Error | Cancelled> {
+  let r = files.open("x")?
+  return Ok(
+    io.isolate(fn(inner) { r.close() })
+      .is_ok(),
+  )
+}
+
+// A literal nested inside a `group` literal that is not itself scoped.
+fn nested(io: Io, files: Fs) -> Result<Int, fs.Error | Cancelled> {
+  let r = files.open("x")?
+  return Ok(
+    io.group(fn(g) {
+      apply(fn() {
+        r.close()
+        return 1
+      })
+    }),
+  )
+}
+
+// A lent writer finished inside: E0503.
+fn lent(io: Io, w: stream.Writer<fs.File>) {
+  let _ = io.within(time.seconds(1), fn(inner) { w.finish().ok() })
+}
+
+// `spawn` takes it, so the task must finish it.
+fn spawned(io: Io, files: Fs) -> Result<(), fs.Error | Cancelled> {
+  let w = files.create("x")?
+  io.group(fn(g) {
+    let job = g.spawn(fn(t) { w.write_string("y").ok() })
+    let _ = job.join()
+  })
+  return Ok(())
+}
+
+// Taken by the literal, then used again.
+fn after(io: Io, files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let w = files.create("x")?
+  let _ = io.shielded(time.seconds(2), fn(inner) { w.finish().ok() })
+  return w.finish()
+}
+
+// A `group` literal whose `spawn` takes the writer takes it too.
+fn through(io: Io, files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let w = files.create("x")?
+  io.group(fn(g) {
+    let job = g.spawn(fn(t) { w.finish().ok() })
+    let _ = job.join()
+  })
+  return w.finish()
+}
+
+// `task.each` does not lend (DOC-SPEC 16).
+fn each(io: Io, files: Fs, xs: List<Int>) -> Result<List<Int>, fs.Error | Cancelled> {
+  let r = files.open("x")?
+  return Ok(
+    task.each(
+      io,
+      xs,
+      fn(t, x) {
+        r.close()
+        return x
+      },
+      limit: 2,
+    ),
+  )
+}
+
+// Not written directly as the argument.
+fn bound(io: Io, files: Fs) -> Result<(), fs.Error | Cancelled> {
+  let r = files.open("x")?
+  let body = fn(g) { r.close() }
+  io.group(body)
+  return Ok(())
+}
+
+// `spawn`'s task takes what it uses, so a lent one is E0503.
+fn shared(io: Io, r: stream.Reader<fs.File>) {
+  io.group(fn(g) {
+    let job = g.spawn(fn(t) { r.read_line().is_ok() })
+    let _ = job.join()
+  })
+}
+
+// A closure that finishes a captured writer has E0421 alone: the writer
+// is not also reported unfinished.
+fn finishing(files: Fs) -> Result<Int, fs.Error | Cancelled> {
+  let w = files.create("x")?
+  return Ok(
+    apply(fn() {
+      let _ = w.finish().ok()
+      return 1
+    }),
+  )
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert args.len() >= 0, "used"
+  return Ok(())
+}

@@ -1700,11 +1700,11 @@ impl<'c, 'a> Body<'c, 'a> {
             SyntaxKind::ForStmt => self.for_stmt(n),
             SyntaxKind::GuardStmt => self.guard(n),
             // A deferred call must run at each normal exit, never in place
-            // and never not at all: until it is built (#173), it is an
+            // and never not at all: until it is built (#175), it is an
             // unsupported node.
             SyntaxKind::DeferStmt => Stmt::Expr(self.unsupported(
                 n,
-                "not built yet in the bootstrap interpreter: `defer` (#173)".into(),
+                "not built yet in the bootstrap interpreter: `defer` (#175)".into(),
             )),
             SyntaxKind::AssertStmt => {
                 let cond = self.exprs(n).first().copied();

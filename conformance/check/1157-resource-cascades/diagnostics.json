@@ -11,12 +11,12 @@
             "span": {
               "end": {
                 "col": 8,
-                "line": 19
+                "line": 20
               },
               "file": "src/main.agl",
               "start": {
                 "col": 7,
-                "line": 19
+                "line": 20
               }
             }
           }
@@ -31,12 +31,12 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 19
+        "line": 20
       },
       "file": "src/main.agl",
       "start": {
         "col": 7,
-        "line": 19
+        "line": 20
       }
     }
   },
@@ -52,12 +52,12 @@
             "span": {
               "end": {
                 "col": 11,
-                "line": 27
+                "line": 28
               },
               "file": "src/main.agl",
               "start": {
                 "col": 10,
-                "line": 27
+                "line": 28
               }
             }
           }
@@ -72,12 +72,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 27
+        "line": 28
       },
       "file": "src/main.agl",
       "start": {
         "col": 10,
-        "line": 27
+        "line": 28
       }
     }
   },
@@ -92,12 +92,12 @@
     "span": {
       "end": {
         "col": 17,
-        "line": 34
+        "line": 35
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 34
+        "line": 35
       }
     }
   },
@@ -112,12 +112,12 @@
         "span": {
           "end": {
             "col": 25,
-            "line": 40
+            "line": 41
           },
           "file": "src/main.agl",
           "start": {
             "col": 24,
-            "line": 40
+            "line": 41
           }
         }
       }
@@ -127,12 +127,12 @@
     "span": {
       "end": {
         "col": 17,
-        "line": 42
+        "line": 43
       },
       "file": "src/main.agl",
       "start": {
         "col": 16,
-        "line": 42
+        "line": 43
       }
     }
   },
@@ -147,12 +147,12 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 51
+        "line": 52
       },
       "file": "src/main.agl",
       "start": {
         "col": 7,
-        "line": 51
+        "line": 52
       }
     }
   },
@@ -160,19 +160,19 @@
     "code": "E0500",
     "docs": "agl explain E0500",
     "fixes": [],
-    "message": "`v` holds a resource (`Handle`) that is not finished, returned or given away on every path: finish it with a `take self` method, or pass it on with `take`",
+    "message": "`v` (`Handle`) must be finished on every path that leaves normally, and is not: finish it with `close` or `defer` that call, return it, or pass it on with `take`",
     "related": [
       {
         "message": "`v` is still held when this path leaves",
         "span": {
           "end": {
             "col": 18,
-            "line": 52
+            "line": 53
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 52
+            "line": 53
           }
         }
       }
@@ -182,12 +182,12 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 51
+        "line": 52
       },
       "file": "src/main.agl",
       "start": {
         "col": 7,
-        "line": 51
+        "line": 52
       }
     }
   },
@@ -202,12 +202,12 @@
     "span": {
       "end": {
         "col": 19,
-        "line": 56
+        "line": 57
       },
       "file": "src/main.agl",
       "start": {
         "col": 13,
-        "line": 56
+        "line": 57
       }
     }
   },
@@ -222,12 +222,12 @@
     "span": {
       "end": {
         "col": 14,
-        "line": 57
+        "line": 58
       },
       "file": "src/main.agl",
       "start": {
         "col": 13,
-        "line": 57
+        "line": 58
       }
     }
   },
@@ -242,12 +242,12 @@
     "span": {
       "end": {
         "col": 38,
-        "line": 61
+        "line": 62
       },
       "file": "src/main.agl",
       "start": {
         "col": 26,
-        "line": 61
+        "line": 62
       }
     }
   },
@@ -262,12 +262,12 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 66
+        "line": 67
       },
       "file": "src/main.agl",
       "start": {
         "col": 7,
-        "line": 66
+        "line": 67
       }
     }
   },
@@ -283,12 +283,12 @@
             "span": {
               "end": {
                 "col": 19,
-                "line": 65
+                "line": 66
               },
               "file": "src/main.agl",
               "start": {
                 "col": 19,
-                "line": 65
+                "line": 66
               }
             }
           }
@@ -303,12 +303,12 @@
     "span": {
       "end": {
         "col": 12,
-        "line": 66
+        "line": 67
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 66
+        "line": 67
       }
     }
   },
@@ -323,12 +323,12 @@
         "span": {
           "end": {
             "col": 14,
-            "line": 81
+            "line": 82
           },
           "file": "src/main.agl",
           "start": {
             "col": 13,
-            "line": 81
+            "line": 82
           }
         }
       }
@@ -338,12 +338,12 @@
     "span": {
       "end": {
         "col": 20,
-        "line": 81
+        "line": 82
       },
       "file": "src/main.agl",
       "start": {
         "col": 19,
-        "line": 81
+        "line": 82
       }
     }
   },
@@ -358,12 +358,12 @@
         "span": {
           "end": {
             "col": 13,
-            "line": 85
+            "line": 86
           },
           "file": "src/main.agl",
           "start": {
             "col": 12,
-            "line": 85
+            "line": 86
           }
         }
       }
@@ -373,12 +373,12 @@
     "span": {
       "end": {
         "col": 24,
-        "line": 85
+        "line": 86
       },
       "file": "src/main.agl",
       "start": {
         "col": 23,
-        "line": 85
+        "line": 86
       }
     }
   },
@@ -393,12 +393,12 @@
         "span": {
           "end": {
             "col": 13,
-            "line": 94
+            "line": 95
           },
           "file": "src/main.agl",
           "start": {
             "col": 12,
-            "line": 94
+            "line": 95
           }
         }
       }
@@ -408,12 +408,12 @@
     "span": {
       "end": {
         "col": 24,
-        "line": 94
+        "line": 95
       },
       "file": "src/main.agl",
       "start": {
         "col": 23,
-        "line": 94
+        "line": 95
       }
     }
   },
@@ -429,12 +429,12 @@
             "span": {
               "end": {
                 "col": 8,
-                "line": 104
+                "line": 105
               },
               "file": "src/main.agl",
               "start": {
                 "col": 7,
-                "line": 104
+                "line": 105
               }
             }
           }
@@ -449,12 +449,12 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 104
+        "line": 105
       },
       "file": "src/main.agl",
       "start": {
         "col": 7,
-        "line": 104
+        "line": 105
       }
     }
   },
@@ -469,12 +469,12 @@
     "span": {
       "end": {
         "col": 19,
-        "line": 104
+        "line": 105
       },
       "file": "src/main.agl",
       "start": {
         "col": 10,
-        "line": 104
+        "line": 105
       }
     }
   },
@@ -482,19 +482,19 @@
     "code": "E0500",
     "docs": "agl explain E0500",
     "fixes": [],
-    "message": "`h` holds a resource (`Handle`) that is not finished, returned or given away on every path: finish it with a `take self` method, or pass it on with `take`",
+    "message": "`h` (`Handle`) must be finished on every path that leaves normally, and is not: finish it with `close` or `defer` that call, return it, or pass it on with `take`",
     "related": [
       {
         "message": "`h` is still held when this path leaves",
         "span": {
           "end": {
             "col": 31,
-            "line": 114
+            "line": 115
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 114
+            "line": 115
           }
         }
       }
@@ -504,12 +504,12 @@
     "span": {
       "end": {
         "col": 18,
-        "line": 112
+        "line": 113
       },
       "file": "src/main.agl",
       "start": {
         "col": 17,
-        "line": 112
+        "line": 113
       }
     }
   },
@@ -524,12 +524,12 @@
     "span": {
       "end": {
         "col": 19,
-        "line": 113
+        "line": 114
       },
       "file": "src/main.agl",
       "start": {
         "col": 16,
-        "line": 113
+        "line": 114
       }
     }
   }

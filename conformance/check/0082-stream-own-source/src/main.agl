@@ -23,7 +23,7 @@ impl Upper {
 }
 
 // A sink of the package's own, over a writer it holds.
-resource type Counted = { out: stream.Writer<fs.File>, written: Int }
+resource type Counted requires finish = { out: stream.Writer<fs.File>, written: Int }
 
 impl stream.Sink for Counted {
   fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {

@@ -128,7 +128,7 @@ fn std_resource_head(env: &Env, d: &Def) -> bool {
 /// resource type's arguments (`Wrap<S> = { inner: stream.Reader<S> }`).
 /// One that holds a bare `T` (`Cell<T> = { x: T }`) or a `List<T>` could
 /// copy or store a resource, so its arguments stay E0422's (decision SL-29;
-/// generic bodies wait for #173).
+/// generic bodies wait for #194).
 fn wraps_resources(env: &Env, module: usize, name: &std::rc::Rc<str>) -> bool {
     let key = (module, name.clone());
     if let Some(&b) = env.wraps_memo.borrow().get(&key) {
@@ -720,7 +720,68 @@ impl Walk<'_, '_> {
         self.report_capture(n, t, SELF_ID, lambda);
     }
 
+    /// Whether every closure from `outer` (the outermost one that
+    /// captures a name) to the innermost one being typed is a literal
+    /// written directly as the argument of `Io.group`, `Io.within`,
+    /// `Io.shielded` or `Group.spawn`, which may use a surrounding resource
+    /// (spec section 10, rule 7). Each such literal is recorded for the
+    /// linearity pass, with whether it is `spawn`'s.
+    fn scoped_path(&mut self, outer: u32) -> Tri {
+        let Some(from) = self.frames.iter().position(|f| f.node == outer) else {
+            return Tri::No;
+        };
+        let mut found = Vec::new();
+        for i in from..self.frames.len() {
+            if self.frames.get(i).and_then(|f| f.kind) != Some(SyntaxKind::Lambda) {
+                continue;
+            }
+            let at = |k: usize| i.checked_sub(k).and_then(|j| self.frames.get(j));
+            let call = match (at(1), at(2), at(3)) {
+                (Some(a), Some(l), Some(c))
+                    if a.kind == Some(SyntaxKind::Arg)
+                        && l.kind == Some(SyntaxKind::ArgList)
+                        && c.kind == Some(SyntaxKind::CallExpr) =>
+                {
+                    c
+                }
+                _ => return Tri::No,
+            };
+            let Some((callee, cty)) = call.kids.first() else {
+                return Tri::No;
+            };
+            let Some(spawn) = self.lin.scoped_callees.get(callee) else {
+                // A callee that did not resolve has its own error.
+                return if matches!(self.tab.resolve(cty), Ty::Unknown) {
+                    Tri::Unknown
+                } else {
+                    Tri::No
+                };
+            };
+            if let Some(f) = self.frames.get(i) {
+                found.push((f.node, *spawn));
+            }
+        }
+        self.lin.scoped.extend(found);
+        Tri::Yes
+    }
+
     fn report_capture(&mut self, n: u32, t: &Ty, id: usize, lambda: u32) {
+        {
+            let t = self.tab.resolve(t);
+            if !second_class(&t)
+                && !holds_second_class(&t, 0)
+                && self.env.holds_resource(&t) == Tri::Yes
+            {
+                match self.scoped_path(lambda) {
+                    Tri::Yes => return,
+                    Tri::Unknown => {
+                        self.lin.capture_errs.insert(id);
+                        return;
+                    }
+                    Tri::No => {}
+                }
+            }
+        }
         let name = || {
             if id == SELF_ID {
                 "self".to_string()
@@ -766,6 +827,8 @@ impl Walk<'_, '_> {
             return;
         };
         self.capture_seen.insert((id, lambda));
+        // The binding's E0421 is its error: no E0500 for it as well.
+        self.lin.capture_errs.insert(id);
         let mut d = d;
         d.related.push(Related {
             span: at,

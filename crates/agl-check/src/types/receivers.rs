@@ -24,7 +24,9 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
         let Some(self_ty) = &sc.self_ty else {
             continue;
         };
-        if env.holds_resource(self_ty) != Tri::No {
+        // A type that declares `requires` but not `resource` has E0504,
+        // whose fix declares it a resource: that is the one root cause.
+        if env.holds_resource(self_ty) != Tri::No || env.requires_names(self_ty).is_some() {
             continue;
         }
         let name = super::ty::plain(self_ty);

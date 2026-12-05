@@ -1,0 +1,29 @@
+module app
+
+import std.fs
+import std.stream
+
+// DOC-SPEC 10 rule 4: a resource type holding a value that must be
+// finished, and declaring no `requires`, is E0506 (decision RS-11). A value
+// of it is not reported again (E0500).
+resource type Upload = { out: stream.Writer<fs.File>, name: String }
+
+// A variant's payload.
+resource type Slot =
+  | Open(out: stream.Writer<fs.File>)
+  | Shut
+
+// Through an `Option`.
+resource type Maybe = { out: Option<stream.Writer<fs.File>> }
+
+fn make() -> Upload { todo }
+
+fn left() -> Int {
+  let u = make()
+  return u.name.len()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert args.len() >= 0, "used"
+  return Ok(())
+}

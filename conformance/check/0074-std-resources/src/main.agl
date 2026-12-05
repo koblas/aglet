@@ -5,7 +5,7 @@ import std.stream
 
 // DOC-SPEC 10: a package resource built from a library one. Its `take
 // self` method finishes it by finishing each resource field.
-resource type Upload = { out: stream.Writer<fs.File>, name: String }
+resource type Upload requires done = { out: stream.Writer<fs.File>, name: String }
 
 impl Upload {
   fn done(take self) -> Result<String, stream.Error | Cancelled> {

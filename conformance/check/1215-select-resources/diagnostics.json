@@ -3,7 +3,7 @@
     "code": "E0500",
     "docs": "agl explain E0500",
     "fixes": [],
-    "message": "`out` holds a resource (`stream.Writer<fs.File>`) that is not finished, returned or given away on every path: finish it with a `take self` method, or pass it on with `take`",
+    "message": "`out` (`stream.Writer<fs.File>`) must be finished on every path that leaves normally, and is not: finish it with `finish` or `defer` that call, return it, or pass it on with `take`",
     "related": [
       {
         "message": "`out` is still held when this path leaves",
@@ -38,7 +38,7 @@
     "code": "E0500",
     "docs": "agl explain E0500",
     "fixes": [],
-    "message": "`out` holds a resource (`stream.Writer<fs.File>`) that is not finished, returned or given away on every path: finish it with a `take self` method, or pass it on with `take`",
+    "message": "`out` (`stream.Writer<fs.File>`) must be finished on every path that leaves normally, and is not: finish it with `finish` or `defer` that call, return it, or pass it on with `take`",
     "related": [
       {
         "message": "`out` is still held when this path leaves",
@@ -73,7 +73,7 @@
     "code": "E0500",
     "docs": "agl explain E0500",
     "fixes": [],
-    "message": "`out` holds a resource (`stream.Writer<fs.File>`) that is not finished, returned or given away on every path: finish it with a `take self` method, or pass it on with `take`",
+    "message": "`out` (`stream.Writer<fs.File>`) must be finished on every path that leaves normally, and is not: finish it with `finish` or `defer` that call, return it, or pass it on with `take`",
     "related": [
       {
         "message": "`out` is still held when this path leaves",
@@ -108,7 +108,7 @@
     "code": "E0500",
     "docs": "agl explain E0500",
     "fixes": [],
-    "message": "`out` holds a resource (`stream.Writer<fs.File>`) that is not finished, returned or given away on every path: finish it with a `take self` method, or pass it on with `take`",
+    "message": "`out` (`stream.Writer<fs.File>`) must be finished on every path that leaves normally, and is not: finish it with `finish` or `defer` that call, return it, or pass it on with `take`",
     "related": [
       {
         "message": "`out` is still held when this path leaves",

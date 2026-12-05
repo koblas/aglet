@@ -55,8 +55,8 @@ fn since_start(io: Io) -> time.Duration {
 }
 
 // Blocking reads go behind a channel: `lines` and `chunks` take a reader.
-// The reader is made inside the group: a literal's use of a surrounding
-// resource is #173's (DOC-SPEC 10, rule 7).
+// The reader is made inside the group here; the literal could also use a
+// surrounding one (DOC-SPEC 10, rule 7; `check/0098-scoped-literal`).
 fn line_feed(io: Io) -> Result<Int, fs.Error | stream.Error | Cancelled> {
   io.group(fn(g) -> Result<Int, fs.Error | stream.Error | Cancelled> {
     let r = g.io.fs.open("log")?

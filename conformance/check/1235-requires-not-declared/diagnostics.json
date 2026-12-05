@@ -1,0 +1,62 @@
+[
+  {
+    "code": "E0506",
+    "docs": "agl explain E0506",
+    "fixes": [],
+    "message": "`Upload` holds field `out` (`stream.Writer<fs.File>`), which must be finished, but declares no `requires`: name the `take self` methods that finish `Upload`, as in `resource type Upload requires finish = …`",
+    "related": [],
+    "rule": "requires-not-declared",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0506",
+    "docs": "agl explain E0506",
+    "fixes": [],
+    "message": "`Slot` holds a `stream.Writer<fs.File>` in a variant, which must be finished, but declares no `requires`: name the `take self` methods that finish `Slot`, as in `resource type Slot requires finish = …`",
+    "related": [],
+    "rule": "requires-not-declared",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0506",
+    "docs": "agl explain E0506",
+    "fixes": [],
+    "message": "`Maybe` holds field `out` (`Option<stream.Writer<fs.File>>`), which must be finished, but declares no `requires`: name the `take self` methods that finish `Maybe`, as in `resource type Maybe requires finish = …`",
+    "related": [],
+    "rule": "requires-not-declared",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 17
+      }
+    }
+  }
+]

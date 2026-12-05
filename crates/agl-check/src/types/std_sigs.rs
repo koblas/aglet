@@ -1215,11 +1215,13 @@ mod tests {
     }
 
     /// Each name a std resource type `requires` is a `take self` method of
-    /// that type (DOC-SPEC 10, rule 4).
+    /// that type (DOC-SPEC 10, rule 4), and the types that declare one are
+    /// `env::STD_REQUIRED`.
     #[test]
     fn required_names_are_take_self_methods() {
         let std = StdSigs::load();
         let mut seen = 0;
+        let mut required = Vec::new();
         for (module, src, _) in FILES {
             let Some(m) = module else { continue };
             let parsed = agl_syntax::parse_interface(src);
@@ -1236,6 +1238,7 @@ mod tests {
                 };
                 let name = ast.upper(item).map(|t| ast.text(t)).expect("a type name");
                 let (m, n) = std_type(m, name).expect("a declared type");
+                required.push((m, n));
                 let ty = Ty::Named(Def::Std(m, n), Vec::new());
                 for t in ast.tokens(req) {
                     if ast.token(t).map(|k| k.kind) != Some(TokenKind::Lower) {
@@ -1252,6 +1255,13 @@ mod tests {
             }
         }
         assert!(seen > 0, "no std type requires anything");
+        required.sort_unstable();
+        let mut listed: Vec<_> = super::super::env::STD_REQUIRED
+            .iter()
+            .map(|&(m, n, _)| (m, n))
+            .collect();
+        listed.sort_unstable();
+        assert_eq!(required, listed);
     }
 
     /// The constructors `std_lib::MODULES` lists for a module are exactly
