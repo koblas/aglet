@@ -527,7 +527,9 @@ impl Flow<'_, '_, '_> {
             .get(&id)
             .map(|t| self.w.tab.resolve(t))
             .unwrap_or(Ty::Unknown);
-        if self.w.env.holds_linear(&t) != Tri::Yes {
+        // A task is lent too: only its owner joins or cancels it (decision
+        // RS-19).
+        if self.w.env.holds_resource(&t) != Tri::Yes {
             return;
         }
         let Some(tok) = ast.lower(p) else { return };
@@ -619,7 +621,7 @@ impl Flow<'_, '_, '_> {
         let Some(t) = self.w.lin.place_tys.get(&e).map(|t| self.w.tab.resolve(t)) else {
             return false;
         };
-        if self.w.env.holds_linear(&t) != Tri::Yes {
+        if self.w.env.holds_resource(&t) != Tri::Yes {
             return false;
         }
         if !self.report || !self.lent_seen.insert(k) {
@@ -731,7 +733,9 @@ impl Flow<'_, '_, '_> {
                 let i = self.slots.len();
                 self.parts.insert((key, f.clone()), i);
                 ids.push(i);
-                let must = self.w.env.holds_required(&ft) == Tri::Yes;
+                // A type that declares no `requires` has E0506 when a
+                // field must be finished: its fields are not reported again.
+                let must = must && self.w.env.holds_required(&ft) == Tri::Yes;
                 self.slots.push(Owned {
                     key,
                     name: format!("{name}.{f}"),

@@ -9,7 +9,7 @@ impl Handle {
   fn close(take self) -> Int { 1 }
 }
 
-resource type Upload = { handle: Handle, name: String }
+resource type Upload requires done = { handle: Handle, name: String }
 
 impl Upload {
   // A `take self` method finishes each resource field.
@@ -85,9 +85,11 @@ fn arm(maybe: take Option<Handle>) -> Int {
   }
 }
 
-resource type Two = { a: Handle, b: Handle }
+// A type holding a `requires` field declares `requires` (E0506), so its
+// fields are finished in its own methods (decision RS-11).
+resource type Two requires close | rest = { a: Handle, b: Handle }
 
-resource type Slot =
+resource type Slot requires finish | drop_it =
   | Full(h: Handle)
   | Empty
 
@@ -99,8 +101,10 @@ impl Slot {
 fn err_res() -> Result<Int, Handle> { todo }
 
 // One field of a record finished, the other left.
-fn one_field(t: take Two) -> Int {
-  t.a.close()
+impl Two {
+  fn close(take self) -> Int {
+    self.a.close()
+  }
 }
 
 // An `else if` chain with no final `else`.
@@ -148,27 +152,33 @@ fn skipped(next: fn() -> Option<Handle>) -> Int {
   return n
 }
 
-resource type Three = { a: Handle, b: Handle, c: Handle, n: Int }
+resource type Three requires close = { a: Handle, b: Handle, c: Handle, n: Int }
 
-resource type Kept =
+resource type Kept requires close =
   | Kept(h: Handle, n: Int)
   | Gone
 
 // A record none of whose fields is finished: one report.
-fn three(p: take Three) -> Int {
-  p.n
+impl Three {
+  fn close(take self) -> Int {
+    self.n
+  }
 }
 
 // `..` skips a resource field.
-fn rest(t: take Two) -> Int {
-  let Two(a: x, ..) = t
-  return x.close()
+impl Two {
+  fn rest(take self) -> Int {
+    let Two(a: x, ..) = self
+    return x.close()
+  }
 }
 
-fn rest_arm(k: take Kept) -> Int {
-  match k {
-    Kept(n: m, ..) => m,
-    Gone => 0,
+impl Kept {
+  fn close(take self) -> Int {
+    match self {
+      Kept(n: m, ..) => m,
+      Gone => 0,
+    }
   }
 }
 

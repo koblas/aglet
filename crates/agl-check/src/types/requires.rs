@@ -15,6 +15,35 @@ pub(crate) fn names(ast: crate::syntax::Ast<'_>, req: u32) -> Vec<u32> {
         .collect()
 }
 
+/// E0506: a resource type that holds a value which must be finished
+/// declares `requires` itself (decision RS-11).
+fn missing(env: &Env<'_>, unit: usize, decl: u32, out: &mut Vec<Diagnostic>) {
+    let Some(ast) = env.ast(unit) else { return };
+    if !ast.has_keyword(decl, Keyword::Resource) {
+        return;
+    }
+    let Some(module) = env.module_of(unit) else {
+        return;
+    };
+    let Some((field, ft)) = env.required_part(module, unit, decl) else {
+        return;
+    };
+    let Some(tok) = ast.upper(decl) else { return };
+    let ty = ast.text(tok);
+    let tn = super::ty::plain(&ft);
+    let part = match field {
+        Some(f) => format!("field `{f}` (`{tn}`)"),
+        None => format!("a `{tn}` in a variant"),
+    };
+    out.push(Diagnostic::error(
+        "E0506",
+        ast.token_span(tok),
+        format!(
+            "`{ty}` holds {part}, which must be finished, but declares no `requires`: name the `take self` methods that finish `{ty}`, as in `resource type {ty} requires finish = …`"
+        ),
+    ));
+}
+
 pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
     let Some(ast) = env.ast(unit) else { return };
     let Some(root) = ast.tree().root() else {
@@ -29,6 +58,7 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
             continue;
         }
         let Some(req) = ast.node_of(decl, SyntaxKind::Requires) else {
+            missing(env, unit, decl, out);
             continue;
         };
         let ty = ast.upper(decl).map_or("", |t| ast.text(t));

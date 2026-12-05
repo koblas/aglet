@@ -39,7 +39,7 @@ fn written(files: Fs, path: String) -> Result<(), fs.Error | stream.Error | Canc
 }
 
 // A holder of a `requires` field (decision RS-11, ruling #191).
-resource type Upload = { out: stream.Writer<fs.File>, name: String }
+resource type Upload requires done = { out: stream.Writer<fs.File>, name: String }
 
 fn upload(files: Fs) -> Result<Int, fs.Error | Cancelled> {
   let u = Upload(out: files.create("u")?, name: "u")

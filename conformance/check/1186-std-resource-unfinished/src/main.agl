@@ -3,7 +3,7 @@ module app
 import std.fs
 import std.stream
 
-resource type Upload = { out: stream.Writer<fs.File>, name: String }
+resource type Upload requires done = { out: stream.Writer<fs.File>, name: String }
 
 // `done` gives `self` up without finishing `self.out` (E0500).
 impl Upload {

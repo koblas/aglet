@@ -24,7 +24,7 @@ fn closed(h: take Handle) -> Int {
 }
 
 // A resource type declared with the keyword, holding a resource field.
-resource type Upload = { out: stream.Writer<fs.File>, name: String }
+resource type Upload requires done = { out: stream.Writer<fs.File>, name: String }
 
 // A std resource field is finished by its std `take self` method.
 impl Upload {

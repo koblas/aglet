@@ -48,9 +48,14 @@ resource type Pair = { a: Handle, b: Handle }
 
 fn pair(p: take Pair) -> Int { 0 }
 
-// A task is joined or not; it need not be finished (decision RS-19).
-fn wait(t: Task<Int>) -> Int {
+// A task need not be joined; its owner may join or cancel it (decision
+// RS-19).
+fn wait(t: take Task<Int>) -> Int {
   t.join()
+}
+
+fn stop(t: take Task<Int>) {
+  t.cancel()
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

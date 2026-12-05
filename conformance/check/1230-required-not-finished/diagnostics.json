@@ -108,10 +108,10 @@
     "code": "E0500",
     "docs": "agl explain E0500",
     "fixes": [],
-    "message": "`u.out` (`stream.Writer<fs.File>`) must be finished on every path that leaves normally, and is not: finish it with `finish` or `defer` that call, return it, or pass it on with `take`",
+    "message": "`u` (`Upload`) must be finished on every path that leaves normally, and is not: finish it with `done` or `defer` that call, return it, or pass it on with `take`",
     "related": [
       {
-        "message": "`u.out` is still held when this path leaves",
+        "message": "`u` is still held when this path leaves",
         "span": {
           "end": {
             "col": 26,

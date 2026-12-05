@@ -75,7 +75,7 @@ fn written(files: Fs, path: String) -> Result<(), fs.Error | stream.Error | Canc
 // A package resource that holds a `requires` field is finished by any of
 // its `take self` methods, which finish each resource field (decision
 // RS-11, ruling #191).
-resource type Upload = { out: stream.Writer<fs.File>, name: String }
+resource type Upload requires done = { out: stream.Writer<fs.File>, name: String }
 
 impl Upload {
   fn done(take self) -> Result<String, stream.Error | Cancelled> {

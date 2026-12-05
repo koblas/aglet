@@ -80,6 +80,47 @@
     }
   },
   {
+    "code": "E0503",
+    "docs": "agl explain E0503",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "take ",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 18
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 18
+              }
+            }
+          }
+        ],
+        "title": "take `job` with `take`"
+      }
+    ],
+    "message": "`job` (`Task<Int>`) is lent to this function, so it may be used but not finished or given away: take `job` with `take` to own it",
+    "related": [],
+    "rule": "lent-resource-given-away",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 19
+      }
+    }
+  },
+  {
     "code": "E0440",
     "docs": "agl explain E0440",
     "fixes": [],

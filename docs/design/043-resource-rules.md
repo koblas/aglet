@@ -24,8 +24,8 @@ Defer, Cleanup after a failure), 5 (Closures, E0421), 14 (codes E0421, E0500–E
   existing `required_names_are_take_self_methods` unit test holds equal to the std text);
 - a package type whose declaration has a `Requires` node;
 - anything that holds one of these: a tuple element, `Option`/`Result` argument, a std resource
-  head's argument (`Reader<W>` where `W` requires), and a field of a package resource type that
-  does not itself declare `requires` (RS-11, a ruling).
+  head's argument (`Reader<W>` where `W` requires). A package resource type with such a field or
+  payload must declare `requires` itself, or it is E0506 and answers No (RS-11, ruled #191).
 
 No for a `foreign resource type` (its grammar has no `Requires`), a task, and every other
 resource. `holds_linear` stays as is: it decides what is tracked (E0501, E0503); `holds_required`
@@ -131,11 +131,12 @@ holder.
 - **RS-11** A package resource type without `requires` holding a `requires` field (§10's own
   `Upload = { out: stream.Writer<fs.File>, name: String }`). Rule 4 says a type that can lose
   data says so in its declaration, but abandoning `Upload` abandons `out` unflushed. Reading: the
-  holder must be finished too (E0500), by any `take self` method or a give-away; this keeps the
-  "never lose data silently" promise. **Ruling issue.**
+  holder must be finished too. **Ruled (#191, rev 423):** the holder declares `requires`
+  itself, or it is E0506 at its name; a tuple, `Option` or `Result` carries the obligation with
+  no declaration.
 - **RS-12** A `take self` method not in the `requires` list: a call to it gives the value away,
   and inside it `self` is held whole, so the method must finish it with a named method, return
-  it or give it away. **Ruling #191**, with RS-11.
+  it or give it away. **Ruled (#191), as built.**
 - **RS-13** Give-away of a resource whose finish is deferred: E0501.
 - **RS-14** Rule 8 covers `let` and pattern bindings only; a read parameter calling `mut self` is
   still E0400 (rule 1: it is lent).
@@ -143,8 +144,8 @@ holder.
 - **RS-17** A deferred call's arguments are evaluated when it runs, at the block's exit.
 - **RS-18** A deferred call's value: E0330 for a `Result`, task or resource (no `let _ =` fix);
   a plain value is dropped, so `defer r.copy_to(w)?` and `defer io.shielded(…)` type.
-- **RS-19** A lent `Task` finished (`fn wait(t: Task<Int>) { t.join() }`): accepted, as FL-14
-  has it; rule 1 may make it E0503. **Ruling #195.**
+- **RS-19** A lent `Task` finished (`fn wait(t: Task<Int>) { t.join() }`). **Ruled (#195, rev
+  423): E0503**, removing FL-14's exemption for tasks.
 - **RS-20, RS-21, RS-22**: E0504 on a plain type, methods from an `impl I for T`, and what
   counts as a scoped literal (decisions).
 - **RS-16** The open item's case-by-case check (DOC-SPEC 16) against E0500–E0503, below.
@@ -156,7 +157,7 @@ holder.
 | Self-release | Narrowed to `requires` holders; `_` and `..` on a non-required resource now drop it legally | Unchanged: a released-then-used name cannot occur, release is at scope end | n/a | Unchanged | No |
 | Resource type argument | `Writer<K>` requires regardless of `K`; `Reader<W>` with a required `W` must be finished (RS-11 reading) | A `take` of the head moves its arguments with it | n/a | A lent `Reader<S>` cannot be finished | Only RS-11 |
 | `mut self` | n/a | n/a | n/a | A lent resource may call `self` methods; `mut self` on it is E0400, not E0503 (RS-14) | No |
-| `Task` | n/a (a task is its group's) | `join`/`cancel` take it | n/a | A lent task joined is accepted today (FL-14); rule 1 says E0503 | RS-19, #195 |
+| `Task` | n/a (a task is its group's) | `join`/`cancel` take it | n/a | A lent task joined or cancelled is E0503 | RS-19, #195 |
 | Literal lending | A required capture only read in a Run literal stays the outer's to finish; Spawn takes it, so the literal must finish it | Outer name dead after a taking literal; Spawn always takes | n/a | A lent capture finished in the literal is E0503 at the use | No |
 
 ## Conformance plan
@@ -200,3 +201,6 @@ E0501 after the call.
 - rust-reviewer (review, 2ab587c): fix-then-ship. BLOCKER fixed: `return` or `break` inside a
   deferred call's argument hung the checker (`run_defers` re-entry). MINORs fixed: `held_mut` is a
   map; the `requires` name scan is shared. Regression cases added in 0097 and 1232.
+- Rulings #191, #195 and #198 (DOC-SPEC rev 423, handoff notes rev 110) folded in afterwards:
+  E0506 for a resource type holding a `requires` value without declaring it (cases 0100, 1235),
+  a lent task joined or cancelled is E0503, and the RS-12 and RS-24 readings stand as built.

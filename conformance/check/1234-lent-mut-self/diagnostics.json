@@ -103,5 +103,87 @@
         "line": 27
       }
     }
+  },
+  {
+    "code": "E0503",
+    "docs": "agl explain E0503",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "take ",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 32
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 32
+              }
+            }
+          }
+        ],
+        "title": "take `t` with `take`"
+      }
+    ],
+    "message": "`t` (`Task<Int>`) is lent to this function, so it may be used but not finished or given away: take `t` with `take` to own it",
+    "related": [],
+    "rule": "lent-resource-given-away",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "E0503",
+    "docs": "agl explain E0503",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "take ",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 36
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 36
+              }
+            }
+          }
+        ],
+        "title": "take `t` with `take`"
+      }
+    ],
+    "message": "`t` (`Task<Int>`) is lent to this function, so it may be used but not finished or given away: take `t` with `take` to own it",
+    "related": [],
+    "rule": "lent-resource-given-away",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 37
+      }
+    }
   }
 ]

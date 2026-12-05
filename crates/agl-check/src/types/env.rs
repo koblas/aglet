@@ -1254,17 +1254,18 @@ impl<'a> Env<'a> {
                 let Some(ast) = self.ast(it.unit) else {
                     return Tri::Unknown;
                 };
-                // A foreign resource type has no `requires` (spec section
-                // 8): it releases itself. A package resource type that
-                // declares none must be finished when a field must be
-                // (decision RS-11), so its fields are walked below.
+                // Only a type that declares `requires` must be finished. A
+                // foreign resource type has none (spec section 8), and a
+                // package type that holds such a value without declaring
+                // it is E0506 (decision RS-11).
                 if leaf == Leaf::Required {
-                    if it.kind == crate::items::ItemKind::ForeignType {
-                        return Tri::No;
-                    }
-                    if ast.node_of(it.node, SyntaxKind::Requires).is_some() {
-                        return Tri::Yes;
-                    }
+                    return if it.kind != crate::items::ItemKind::ForeignType
+                        && ast.node_of(it.node, SyntaxKind::Requires).is_some()
+                    {
+                        Tri::Yes
+                    } else {
+                        Tri::No
+                    };
                 } else if ast.has_keyword(it.node, Keyword::Resource)
                     || it.kind == crate::items::ItemKind::ForeignType
                 {
@@ -1445,6 +1446,28 @@ impl<'a> Env<'a> {
     /// 10, rule 4; decision RS-11).
     pub(crate) fn holds_required(&self, t: &Ty) -> Tri {
         self.holds(t, Leaf::Required, &mut Walked::default(), 0)
+    }
+
+    /// The first part of package type `decl` (a field, by name, or a
+    /// variant's payload) whose value must be finished: E0506 when the
+    /// type declares no `requires` (decision RS-11).
+    pub(crate) fn required_part(
+        &self,
+        module: usize,
+        unit: usize,
+        decl: u32,
+    ) -> Option<(Option<String>, Ty)> {
+        let (t, _) = self.decl_type(module, unit, decl);
+        if let Some(fs) = self.fields(&t) {
+            return fs
+                .into_iter()
+                .find(|(_, ft)| self.holds_required(ft) == Tri::Yes)
+                .map(|(n, ft)| (Some(n), ft));
+        }
+        self.payloads(&t)?
+            .into_iter()
+            .find(|ft| self.holds_required(ft) == Tri::Yes)
+            .map(|ft| (None, ft))
     }
 
     /// The names `t`'s own type lists after `requires`, when it declares

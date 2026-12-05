@@ -1,6 +1,6 @@
 module app
 
-pub resource type Upload = { out: stream.Writer<fs.File>, name: String }
+pub resource type Upload requires done = { out: stream.Writer<fs.File>, name: String }
 
 fn done(take self) -> Result<(), Cancelled | stream.Error>
   reaches Upload
