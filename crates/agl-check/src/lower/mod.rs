@@ -49,6 +49,10 @@ struct Ids {
     types: HashMap<(usize, String), TypeId>,
     /// Prelude types by name.
     prelude: HashMap<&'static str, TypeId>,
+    /// Std types with a body, by (module, name) (design 037).
+    std: HashMap<(&'static str, String), TypeId>,
+    /// Std constructors by (module, name): the type and the variant.
+    std_ctors: HashMap<(&'static str, String), (TypeId, Option<u32>)>,
     /// What each package refinement's `.of` checks, by (unit, `TypeDecl`
     /// node); absent when it is not built (`matching`, a bound that is not
     /// a literal, a refined refinement).
@@ -80,6 +84,7 @@ pub(crate) fn program(input: &Input<'_>) -> (Program, Vec<ConstDecl>) {
     };
     let mut ids = Ids::default();
     prelude_types(&mut prog, &mut ids);
+    std_types(&mut prog, &mut ids);
     let decls = collect(input, &mut prog, &mut ids);
     let std_refs = RefCell::new(Vec::new());
     let lambdas = RefCell::new(Vec::new());
@@ -157,21 +162,72 @@ fn prelude_types(prog: &mut Program, ids: &mut Ids) {
                 .collect(),
         )
     };
-    let all: [(&'static str, Shape); 3] = [
+    let all: [(&'static str, Shape); 7] = [
         ("Option", sum(&[("Some", &["value"]), ("None", &[])])),
         ("Result", sum(&[("Ok", &["value"]), ("Err", &["error"])])),
         (
             "Ordering",
             sum(&[("Less", &[]), ("Equal", &[]), ("Greater", &[])]),
         ),
+        // DOC-SPEC 9 and 11 (design 037).
+        ("Cancelled", sum(&[("Cancelled", &[])])),
+        (
+            "Trap",
+            Shape::Record(
+                ["kind", "message", "location", "trace"]
+                    .iter()
+                    .map(|f| (*f).to_string())
+                    .collect(),
+            ),
+        ),
+        (
+            "TrapKind",
+            sum(&[
+                ("Assertion", &[]),
+                ("Contract", &[]),
+                ("Todo", &[]),
+                ("OutOfMemory", &[]),
+                ("StackOverflow", &[]),
+                ("Overflow", &[]),
+            ]),
+        ),
+        ("Timed", sum(&[("Finished", &["value"]), ("TimedOut", &[])])),
     ];
     for (name, shape) in all {
         let id = push_type(prog, name.to_string(), shape);
         ids.prelude.insert(name, id);
     }
-    prog.prelude.option = ids.prelude.get("Option").copied().unwrap_or_default();
-    prog.prelude.result = ids.prelude.get("Result").copied().unwrap_or_default();
-    prog.prelude.ordering = ids.prelude.get("Ordering").copied().unwrap_or_default();
+    let at = |n: &str| ids.prelude.get(n).copied().unwrap_or_default();
+    prog.prelude.option = at("Option");
+    prog.prelude.result = at("Result");
+    prog.prelude.ordering = at("Ordering");
+    prog.prelude.cancelled = at("Cancelled");
+    prog.prelude.trap = at("Trap");
+    prog.prelude.trap_kind = at("TrapKind");
+    prog.prelude.timed = at("Timed");
+}
+
+/// The std types with a body (design 037): each a type of the program,
+/// with its constructors. A value prints with its unqualified name, as a
+/// package type's does.
+fn std_types(prog: &mut Program, ids: &mut Ids) {
+    for b in crate::types::std_sigs::std_bodies() {
+        let id = push_type(prog, b.name.clone(), b.shape.clone());
+        prog.std_types
+            .push((format!("{}.{}", b.module, b.name), id));
+        match &b.shape {
+            Shape::Sum(vs) => {
+                for (i, v) in vs.iter().enumerate() {
+                    let i = u32::try_from(i).ok();
+                    ids.std_ctors.insert((b.module, v.name.clone()), (id, i));
+                }
+            }
+            _ => {
+                ids.std_ctors.insert((b.module, b.name.clone()), (id, None));
+            }
+        }
+        ids.std.insert((b.module, b.name), id);
+    }
 }
 
 fn push_type(prog: &mut Program, name: String, shape: Shape) -> TypeId {

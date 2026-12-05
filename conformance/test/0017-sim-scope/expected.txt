@@ -1,0 +1,20 @@
+ok    app.quote_times_out
+ok    app.quote_in_time
+ok    app.a_sleep_to_the_deadline_is_cancelled
+ok    app.within_without_blocking_finishes
+ok    app.advance_past_the_deadline_times_out
+ok    app.the_cancelled_operation_reports_it
+ok    app.an_inner_deadline_never_outlasts_its_parent
+ok    app.checkpoint_passes_in_a_live_scope
+ok    app.checkpoint_fails_after_the_deadline
+ok    app.isolate_returns_the_value
+ok    app.isolate_catches_an_overflow
+ok    app.isolate_catches_an_assertion
+ok    app.isolate_catches_a_stack_overflow
+ok    app.isolate_catches_out_of_memory
+ok    app.cancelled_shows
+ok    app.isolate_catches_contract_and_todo
+ok    app.a_trap_inside_within_inside_isolate
+ok    app.a_zero_or_negative_limit_times_out_at_once
+
+18 tests: 18 passed, 0 failed

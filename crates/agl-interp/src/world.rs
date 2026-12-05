@@ -1,0 +1,510 @@
+//! The simulated world a test's `Io` reaches (DOC-SPEC 8 "Simulation and
+//! the real world", 12, 15 "Interpreter"; design note 037): a virtual
+//! clock with the scope tree, an in-memory file system, scripted hosts,
+//! environment and console, log lines and a SplitMix64 generator. Each
+//! test gets a fresh one, so no test sees another's.
+
+use crate::value::Value;
+use std::collections::{BTreeMap, VecDeque};
+use std::rc::Rc;
+
+/// Nanoseconds from 1970-01-01T00:00:00Z to the virtual clock's start,
+/// 2000-01-01T00:00:00Z (decision SM-3).
+pub(crate) const EPOCH: i128 = 946_684_800 * NS_PER_SEC;
+pub(crate) const NS_PER_SEC: i128 = 1_000_000_000;
+
+/// SplitMix64 (DOC-SPEC 12), so results match across implementations.
+#[derive(Clone, Debug)]
+pub(crate) struct SplitMix64(u64);
+
+impl SplitMix64 {
+    pub(crate) fn new(seed: u64) -> Self {
+        SplitMix64(seed)
+    }
+
+    pub(crate) fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    }
+
+    /// An integer in `low..=high` (decision SM-4): the next output modulo
+    /// the span. `None` when `low > high`.
+    pub(crate) fn int(&mut self, low: i128, high: i128) -> Option<i128> {
+        if low > high {
+            return None;
+        }
+        // Unbiased by rejection (decision SM-4): an output at or above the
+        // largest multiple of the span below 2^64 is drawn again.
+        let span = u128::try_from(high - low).ok()? + 1;
+        let zone = (1u128 << 64) - (1u128 << 64) % span;
+        let x = loop {
+            let x = u128::from(self.next());
+            if x < zone {
+                break x;
+            }
+        };
+        Some(low + i128::try_from(x % span).ok()?)
+    }
+
+    /// A float in `0.0..1.0`: the top 53 bits of the next output.
+    pub(crate) fn float(&mut self) -> f64 {
+        #[allow(clippy::cast_precision_loss)]
+        let top = (self.next() >> 11) as f64;
+        top * (1.0 / 9_007_199_254_740_992.0)
+    }
+
+    /// `count` bytes: successive outputs, little-endian.
+    pub(crate) fn bytes(&mut self, count: usize) -> Vec<u8> {
+        let mut out = Vec::with_capacity(count);
+        while out.len() < count {
+            let word = self.next().to_le_bytes();
+            let take = (count - out.len()).min(8);
+            out.extend_from_slice(word.get(..take).unwrap_or(&[]));
+        }
+        out
+    }
+}
+
+/// A scope of the tree (DOC-SPEC 11): the test's at index 0, and one per
+/// `within` or `isolate`.
+#[derive(Clone, Debug)]
+pub(crate) struct Scope {
+    pub(crate) parent: Option<u32>,
+    /// Virtual nanoseconds; never later than the parent's.
+    pub(crate) deadline: Option<i128>,
+    pub(crate) cancelled: bool,
+}
+
+/// A node of the file system.
+#[derive(Clone, Debug)]
+pub(crate) enum Node {
+    File { data: Rc<[u8]>, modified: i128 },
+    Dir { modified: i128 },
+}
+
+/// An open `fs.File`.
+#[derive(Clone, Debug)]
+pub(crate) struct Open {
+    /// The canonical path, and the path as the caller wrote it.
+    pub(crate) path: String,
+    pub(crate) shown: String,
+    pub(crate) pos: usize,
+    /// The content as this handle sees it; a writing handle publishes it
+    /// when it closes (decision SM-10).
+    pub(crate) data: Vec<u8>,
+    pub(crate) writing: bool,
+}
+
+#[derive(Debug)]
+pub(crate) struct World {
+    /// Virtual nanoseconds since 1970 (the instant's representation).
+    pub(crate) now: i128,
+    pub(crate) start: i128,
+    pub(crate) scopes: Vec<Scope>,
+    pub(crate) files: BTreeMap<String, Node>,
+    pub(crate) open: Vec<Option<Open>>,
+    pub(crate) env: BTreeMap<String, String>,
+    /// The `env.Platform` a test set; Linux on X64 when none.
+    pub(crate) platform: Option<Value>,
+    pub(crate) stdin: VecDeque<String>,
+    pub(crate) printed: Vec<String>,
+    pub(crate) log: Vec<String>,
+    /// The programs `testing.program` scripted, by name, with their
+    /// handlers (decision SM-8).
+    pub(crate) programs: BTreeMap<String, Value>,
+    pub(crate) rand: SplitMix64,
+}
+
+impl Default for World {
+    fn default() -> Self {
+        World::new(0)
+    }
+}
+
+impl World {
+    pub(crate) fn new(seed: u64) -> Self {
+        let mut files = BTreeMap::new();
+        files.insert(String::new(), Node::Dir { modified: EPOCH });
+        World {
+            now: EPOCH,
+            start: EPOCH,
+            scopes: vec![Scope {
+                parent: None,
+                deadline: None,
+                cancelled: false,
+            }],
+            files,
+            open: Vec::new(),
+            env: BTreeMap::new(),
+            platform: None,
+            stdin: VecDeque::new(),
+            printed: Vec::new(),
+            log: Vec::new(),
+            programs: BTreeMap::new(),
+            rand: SplitMix64::new(seed),
+        }
+    }
+
+    /// A child scope of `parent` whose deadline is `limit` from now, or
+    /// the parent's when that is earlier.
+    pub(crate) fn child(&mut self, parent: u32, limit: Option<i128>) -> u32 {
+        let inherited = self.deadline(parent);
+        let own = limit.map(|l| self.now.saturating_add(l.max(0)));
+        let deadline = match (inherited, own) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        };
+        self.scopes.push(Scope {
+            parent: Some(parent),
+            deadline,
+            cancelled: false,
+        });
+        u32::try_from(self.scopes.len() - 1).unwrap_or(0)
+    }
+
+    /// The earliest deadline of `scope` and its ancestors.
+    pub(crate) fn deadline(&self, scope: u32) -> Option<i128> {
+        let mut best: Option<i128> = None;
+        let mut at = Some(scope);
+        while let Some(s) = at.and_then(|i| self.scopes.get(i as usize)) {
+            if let Some(d) = s.deadline {
+                best = Some(best.map_or(d, |b| b.min(d)));
+            }
+            at = s.parent;
+        }
+        best
+    }
+
+    /// Whether a blocking operation through `scope` returns
+    /// `Err(Cancelled)` now (DOC-SPEC 8 "Scope", decision SM-2): the scope
+    /// or an ancestor is cancelled, or a deadline is at or before now. A
+    /// passed deadline cancels the scope that holds it.
+    pub(crate) fn blocked(&mut self, scope: u32) -> bool {
+        let now = self.now;
+        let mut at = Some(scope);
+        let mut hit = false;
+        while let Some(i) = at {
+            let Some(s) = self.scopes.get_mut(i as usize) else {
+                break;
+            };
+            if s.deadline.is_some_and(|d| d <= now) {
+                s.cancelled = true;
+            }
+            hit |= s.cancelled;
+            at = s.parent;
+        }
+        hit
+    }
+
+    /// Sleeps `span` in `scope`: `Some(false)` when a deadline comes first,
+    /// and then the clock stops at that deadline; `None` when the wake time
+    /// is past `Instant`'s range (decision SM-5), the clock unmoved.
+    pub(crate) fn sleep(&mut self, scope: u32, span: i128) -> Option<bool> {
+        if self.blocked(scope) {
+            return Some(false);
+        }
+        let wake = self.now.saturating_add(span.max(0));
+        match self.deadline(scope) {
+            Some(d) if d <= wake => {
+                self.now = self.now.max(d);
+                self.blocked(scope);
+                Some(false)
+            }
+            _ => {
+                self.advance(span)?;
+                Some(true)
+            }
+        }
+    }
+
+    /// Moves the clock `span` forward (a negative span leaves it, decision
+    /// SM-12); `None` when that is past `Instant`'s range, the clock unmoved.
+    pub(crate) fn advance(&mut self, span: i128) -> Option<()> {
+        let to = self.now.checked_add(span.max(0))?;
+        i64::try_from(to).ok()?;
+        self.now = to;
+        Some(())
+    }
+}
+
+// ---- paths (decision SM-9) ----
+
+/// The canonical form of `path` under view root `root`: `/`-separated
+/// segments with `.` and empty segments dropped and `..` resolved. `None`
+/// when it climbs above the root.
+pub(crate) fn resolve(root: &str, path: &str) -> Option<String> {
+    let mut parts: Vec<&str> = Vec::new();
+    for seg in path.split('/') {
+        match seg {
+            "" | "." => {}
+            ".." => {
+                parts.pop()?;
+            }
+            s => parts.push(s),
+        }
+    }
+    let tail = parts.join("/");
+    Some(match (root.is_empty(), tail.is_empty()) {
+        (true, _) => tail,
+        (false, true) => root.to_string(),
+        (false, false) => format!("{root}/{tail}"),
+    })
+}
+
+/// The parent of a canonical path; the root's parent is itself.
+pub(crate) fn parent(path: &str) -> &str {
+    path.rfind('/').map_or("", |i| path.get(..i).unwrap_or(""))
+}
+
+/// The last segment of a canonical path.
+pub(crate) fn base_name(path: &str) -> &str {
+    path.rfind('/')
+        .map_or(path, |i| path.get(i + 1..).unwrap_or(""))
+}
+
+// ---- RFC 3339 (decision SM-3) ----
+
+fn days_from_civil(y: i128, m: i128, d: i128) -> i128 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let mp = (m + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+fn civil_from_days(z: i128) -> (i128, i128, i128) {
+    let z = z + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    (if m <= 2 { y + 1 } else { y }, m, d)
+}
+
+fn days_in_month(y: i128, m: i128) -> i128 {
+    match m {
+        2 if (y % 4 == 0 && y % 100 != 0) || y % 400 == 0 => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    }
+}
+
+/// An instant (nanoseconds since 1970) as RFC 3339 text in UTC: a zero
+/// fraction is dropped, any other is written with nine digits.
+pub(crate) fn to_rfc3339(ns: i128) -> String {
+    let secs = ns.div_euclid(NS_PER_SEC);
+    let frac = ns.rem_euclid(NS_PER_SEC);
+    let days = secs.div_euclid(86_400);
+    let rem = secs.rem_euclid(86_400);
+    let (y, m, d) = civil_from_days(days);
+    let (h, mi, s) = (rem / 3600, rem % 3600 / 60, rem % 60);
+    let mut out = format!("{y:04}-{m:02}-{d:02}T{h:02}:{mi:02}:{s:02}");
+    if frac != 0 {
+        out.push_str(&format!(".{frac:09}"));
+    }
+    out.push('Z');
+    out
+}
+
+/// Reads `YYYY-MM-DDTHH:MM:SS[.fraction](Z|±HH:MM)`; `T` may be `t` or a
+/// space, `Z` may be `z`.
+pub(crate) fn parse_rfc3339(text: &str) -> Option<i128> {
+    let b = text.as_bytes();
+    let num = |from: usize, len: usize| -> Option<i128> {
+        let s = b.get(from..from + len)?;
+        if !s.iter().all(u8::is_ascii_digit) {
+            return None;
+        }
+        std::str::from_utf8(s).ok()?.parse().ok()
+    };
+    let sep = |at: usize, cs: &[u8]| b.get(at).is_some_and(|c| cs.contains(c));
+    if !(sep(4, b"-") && sep(7, b"-") && sep(10, b"Tt ") && sep(13, b":") && sep(16, b":")) {
+        return None;
+    }
+    let (y, mo, d) = (num(0, 4)?, num(5, 2)?, num(8, 2)?);
+    let (h, mi, s) = (num(11, 2)?, num(14, 2)?, num(17, 2)?);
+    if !(1..=12).contains(&mo) || d < 1 || d > days_in_month(y, mo) || h > 23 || mi > 59 || s > 59 {
+        return None;
+    }
+    let mut at = 19;
+    let mut frac: i128 = 0;
+    if b.get(at) == Some(&b'.') {
+        at += 1;
+        let begin = at;
+        while b.get(at).is_some_and(u8::is_ascii_digit) {
+            at += 1;
+        }
+        let digits = at - begin;
+        if digits == 0 || digits > 9 {
+            return None;
+        }
+        frac = num(begin, digits)? * 10_i128.pow(u32::try_from(9 - digits).ok()?);
+    }
+    let offset = match b.get(at)? {
+        b'Z' | b'z' => {
+            at += 1;
+            0
+        }
+        c @ (b'+' | b'-') => {
+            if !sep(at + 3, b":") {
+                return None;
+            }
+            let (oh, om) = (num(at + 1, 2)?, num(at + 4, 2)?);
+            if oh > 23 || om > 59 {
+                return None;
+            }
+            at += 6;
+            let o = oh * 3600 + om * 60;
+            if *c == b'-' { -o } else { o }
+        }
+        _ => return None,
+    };
+    if at != b.len() {
+        return None;
+    }
+    let secs = days_from_civil(y, mo, d) * 86_400 + h * 3600 + mi * 60 + s - offset;
+    Some(secs * NS_PER_SEC + frac)
+}
+
+/// `Duration`'s `Show` (decision SM-5): the largest of `h`, `m`, `s`, `ms`,
+/// `us` and `ns` that divides it exactly.
+pub(crate) fn show_duration(ns: i128) -> String {
+    if ns == 0 {
+        return "0s".into();
+    }
+    const UNITS: [(i128, &str); 6] = [
+        (3_600 * NS_PER_SEC, "h"),
+        (60 * NS_PER_SEC, "m"),
+        (NS_PER_SEC, "s"),
+        (1_000_000, "ms"),
+        (1_000, "us"),
+        (1, "ns"),
+    ];
+    for (size, unit) in UNITS {
+        if ns % size == 0 {
+            return format!("{}{unit}", ns / size);
+        }
+    }
+    format!("{ns}ns")
+}
+
+/// `string.debug` of a `Duration`: the `std.time` call that builds it.
+pub(crate) fn debug_duration(ns: i128) -> String {
+    const CALLS: [(i128, &str); 6] = [
+        (3_600 * NS_PER_SEC, "hours"),
+        (60 * NS_PER_SEC, "minutes"),
+        (NS_PER_SEC, "seconds"),
+        (1_000_000, "ms"),
+        (1_000, "us"),
+        (1, "ns"),
+    ];
+    for (size, call) in CALLS {
+        if ns != 0 && ns % size == 0 {
+            return format!("time.{call}({})", ns / size);
+        }
+    }
+    "time.ns(0)".into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn splitmix64_matches_the_reference_vectors() {
+        let mut r = SplitMix64::new(0);
+        assert_eq!(r.next(), 0xe220_a839_7b1d_cdaf);
+        assert_eq!(r.next(), 0x6e78_9e6a_a1b9_65f4);
+        assert_eq!(r.next(), 0x06c4_5d18_8009_454f);
+        let mut r = SplitMix64::new(0);
+        assert_eq!(
+            r.int(i128::from(i64::MIN), i128::from(i64::MAX)),
+            Some(7_070_836_379_803_831_727)
+        );
+        assert_eq!(r.int(3, 2), None);
+    }
+
+    #[test]
+    fn rfc3339_round_trips() {
+        assert_eq!(to_rfc3339(EPOCH), "2000-01-01T00:00:00Z");
+        let t = parse_rfc3339("2024-02-29T12:30:45.5Z").unwrap_or_default();
+        assert_eq!(to_rfc3339(t), "2024-02-29T12:30:45.500000000Z");
+        let o = parse_rfc3339("2024-03-01T01:00:00+02:00").unwrap_or_default();
+        assert_eq!(to_rfc3339(o), "2024-02-29T23:00:00Z");
+        assert_eq!(parse_rfc3339("2023-02-29T00:00:00Z"), None);
+        assert_eq!(parse_rfc3339("2024-01-01T00:00:00"), None);
+        assert_eq!(parse_rfc3339("1969-12-31T23:59:59Z"), Some(-NS_PER_SEC));
+        assert_eq!(to_rfc3339(-1), "1969-12-31T23:59:59.999999999Z");
+    }
+
+    #[test]
+    fn paths_resolve_inside_their_root() {
+        assert_eq!(resolve("", "/a/./b//c/../d").as_deref(), Some("a/b/d"));
+        assert_eq!(resolve("data", "../x"), None);
+        assert_eq!(resolve("data", "in/../x").as_deref(), Some("data/x"));
+        assert_eq!(resolve("data", "").as_deref(), Some("data"));
+        assert_eq!(parent("a/b"), "a");
+        assert_eq!(parent("a"), "");
+        assert_eq!(base_name("a/b"), "b");
+    }
+
+    #[test]
+    fn durations_show_in_their_largest_unit() {
+        assert_eq!(show_duration(800_000_000), "800ms");
+        assert_eq!(show_duration(120 * NS_PER_SEC), "2m");
+        assert_eq!(show_duration(-5), "-5ns");
+        assert_eq!(show_duration(0), "0s");
+        assert_eq!(debug_duration(800_000_000), "time.ms(800)");
+        assert_eq!(debug_duration(0), "time.ns(0)");
+    }
+
+    #[test]
+    fn int_draws_again_above_the_last_whole_span() {
+        // A span of 2^63 + 1 accepts outputs below 2^63 + 1 only; seed 0's
+        // first output, 0xe220a8397b1dcdaf, is above it and drawn again.
+        let span = (1i128 << 63) + 1;
+        assert!(i128::from(SplitMix64::new(0).next()) >= span);
+        let mut raw = SplitMix64::new(0);
+        let want = loop {
+            let x = i128::from(raw.next());
+            if x < span {
+                break x % span;
+            }
+        };
+        let mut r = SplitMix64::new(0);
+        assert_eq!(r.int(0, span - 1), Some(want));
+        assert_eq!(r.0, raw.0);
+    }
+
+    #[test]
+    fn a_sleep_past_a_deadline_stops_there() {
+        let mut w = World::new(0);
+        let inner = w.child(0, Some(800_000_000));
+        assert_eq!(w.sleep(inner, 2 * NS_PER_SEC), Some(false));
+        assert_eq!(w.now - w.start, 800_000_000);
+        assert!(w.blocked(inner));
+        assert!(!w.blocked(0));
+    }
+
+    #[test]
+    fn the_clock_stays_within_an_instant() {
+        let mut w = World::new(0);
+        let room = i128::from(i64::MAX) - w.now;
+        assert_eq!(w.sleep(0, room + 1), None);
+        assert_eq!(w.advance(room + 1), None);
+        assert_eq!(w.now, w.start);
+        assert_eq!(w.advance(room), Some(()));
+        assert_eq!(w.advance(-1), Some(()));
+        assert_eq!(w.now, i128::from(i64::MAX));
+    }
+}

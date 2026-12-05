@@ -1,0 +1,123 @@
+module app
+
+import std.env
+import std.fs
+import std.proc
+import std.testing
+import std.time
+
+// Each test fails, and its report shows the simulated values.
+fn a_wrong_file_content(t: Test) -> Result<(), fs.Error | Cancelled> {
+  testing.file(t.io, "a", content: "alpha")
+  t.equal(t.io.fs.read_string("a")?, want: "beta")
+  return Ok(())
+}
+
+fn a_missing_file_returns_err(t: Test) -> Result<(), fs.Error | Cancelled> {
+  let _ = t.io.fs.read_string("missing/a")?
+  return Ok(())
+}
+
+fn a_wrong_error(t: Test) {
+  t.equal(t.io.fs.read_string("x"), want: Err(fs.Denied("x")))
+}
+
+fn a_wrong_duration(t: Test) {
+  t.io.clock.sleep(time.ms(1500)).or(())
+  t.equal(t.io.elapsed(), want: time.seconds(1))
+}
+
+fn a_wrong_instant(t: Test) {
+  t.equal(t.io.now(), want: t.io.now().plus(time.ns(1)))
+}
+
+fn a_wrong_platform(t: Test) {
+  t.equal(t.io.env.platform(), want: env.Platform(os: env.Windows, arch: env.Arm64))
+}
+
+fn a_wrong_print(t: Test) {
+  t.io.console.print("hello").or(())
+  t.equal(testing.printed(t.io), want: ["goodbye"])
+}
+
+fn a_wrong_roll(t: Test) {
+  t.equal(t.io.rand.int(low: 1, high: 6), want: 6)
+}
+
+fn a_wrong_log(t: Test) {
+  t.io.log.info("x")
+  t.equal(testing.log_lines(t.io), want: [])
+}
+
+fn a_trap_outside_isolate_ends_the_test(t: Test) {
+  t.equal(grow(4611686018427387904), want: 0)
+}
+
+// `isolate` catches traps only (decision SM-11).
+fn not_built_inside_isolate_is_not_caught(t: Test) {
+  let r = t.io
+    .isolate(fn(inner) {
+      inner.group(fn(g) { 1 })
+    })
+  t.equal(r.is_ok(), want: true)
+}
+
+fn a_duration_out_of_range(t: Test) {
+  t.equal(time.hours(4611686018427387904).to_ms(), want: 0)
+}
+
+fn a_cancelled_sleep_returns_err(t: Test) -> Result<(), Cancelled> {
+  let r = t.io.within(time.ms(5), fn(inner) { inner.clock.sleep(time.ms(10)) })
+  return match r {
+    Finished(x) => x,
+    TimedOut => Err(Cancelled),
+  }
+}
+
+fn reversed_bounds(t: Test) {
+  t.equal(t.io.rand.int(low: 5, high: 1), want: 0)
+}
+
+// The clock stays within an `Instant` (decision SM-5).
+fn the_clock_cannot_pass_the_last_instant(t: Test) {
+  testing.advance(t.io, time.ns(9223372036854775807))
+  t.equal(t.io.elapsed().to_ms(), want: 0)
+}
+
+fn a_scripted_file_under_a_file(t: Test) {
+  testing.file(t.io, "a", content: "x")
+  testing.file(t.io, "a/b", content: "y")
+}
+
+fn a_scripted_file_over_a_directory(t: Test) -> Result<(), fs.Error | Cancelled> {
+  t.io.fs.make_dir("d")?
+  testing.file(t.io, "d", content: "y")
+  return Ok(())
+}
+
+// Std bodies are untyped until #149: a field the value lacks is not built.
+fn a_field_of_an_untyped_payload(t: Test) {
+  match t.io.fs.read_string("nope") {
+    Err(fs.NotFound(p)) => t.equal(p.path, want: ""),
+    _ => t.fail("read a missing file"),
+  }
+}
+
+// A std record or sum has no derived `Show` (DOC-SPEC 4).
+fn a_platform_does_not_show(t: Test) {
+  t.equal(f"{t.io.env.platform()}", want: "")
+}
+
+// Forward only: a negative span traps `Contract` (DOC-SPEC 11, SM-12).
+fn a_negative_advance(t: Test) {
+  testing.advance(t.io, time.seconds(-5))
+}
+
+fn a_wrong_program_output(t: Test) -> Result<(), proc.Error | Cancelled> {
+  testing.program(t.io, "true", handler: fn(args, input) {
+    proc.Output(status: 0, stdout: input, stderr: Bytes.empty())
+  })
+  let out = t.io.proc.run("true", args: [], stdin: Bytes.empty())?
+  t.equal(out.status, want: 1)
+  return Ok(())
+}

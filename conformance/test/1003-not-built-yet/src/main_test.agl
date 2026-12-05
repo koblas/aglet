@@ -1,7 +1,7 @@
 module app
 
-import std.json
-import std.time
+import std.net
+import std.testing
 
 fn mut_argument_through_a_function_value(t: Test) {
   var n = 1
@@ -20,19 +20,25 @@ fn generated_values(t: Test) {
   t.forall<Int>(fn(each, n) { each.equal(n, want: n) })
 }
 
-fn simulated_io(t: Test) {
-  let _ = t.io
+fn a_second_world(t: Test) {
+  let _ = t.simulated(seed: 1)
 }
 
 fn associated_constant(t: Test) {
   t.equal(Int.max_value, want: 0)
 }
 
-// The I/O std is typed but runs in build step 5 (design 036).
-fn io_std_function(t: Test) {
-  t.equal(json.encode(1), want: "1")
+// Tasks run in the next part of build step 5 (#157); foreign calls and
+// their stand-ins later (design 037).
+fn a_group(t: Test) {
+  t.equal(t.io.group(fn(g) { 1 }), want: 1)
 }
 
-fn io_std_method(t: Test) {
-  t.equal(time.ms(5).to_ms(), want: 5)
+fn a_listener(t: Test) -> Result<(), net.Error | Cancelled> {
+  let l = t.io.net.listen(host: "localhost", port: 8080)?
+  return l.close(t.io.net)
+}
+
+fn a_stand_in(t: Test) {
+  testing.stand_in(t.io, increment, with: increment)
 }

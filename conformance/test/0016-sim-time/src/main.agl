@@ -1,0 +1,10 @@
+module app
+
+import std.time
+
+// Sleeps `span` and reports how long the clock says it took.
+pub fn nap(clock: Clock, span: time.Duration) -> Result<time.Duration, Cancelled> {
+  let start = clock.now()
+  clock.sleep(span)?
+  return Ok(clock.now().since(start))
+}

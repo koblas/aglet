@@ -45,6 +45,19 @@ pub struct Program {
     /// were built with, each once; [`TypeArgs`] indexes them, and index 0
     /// is "none" (design 034).
     pub type_args: Vec<String>,
+    /// The std types with a body, as `module.Name` (`fs.Error`), and
+    /// where each is in [`Program::types`] (design 037).
+    pub std_types: Vec<(String, TypeId)>,
+}
+
+impl Program {
+    /// Where std type `name` (`fs.Error`) is in [`Program::types`].
+    pub fn std_type(&self, name: &str) -> Option<TypeId> {
+        self.std_types
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|&(_, id)| id)
+    }
 }
 
 /// Which set of type arguments a package value was built with: an index
@@ -88,6 +101,15 @@ pub struct PreludeTypes {
     pub result: TypeId,
     /// `Less`, `Equal`, `Greater` are variants 0, 1, 2.
     pub ordering: TypeId,
+    /// `Cancelled`, its one variant 0.
+    pub cancelled: TypeId,
+    /// The record `Trap { kind, message, location, trace }`.
+    pub trap: TypeId,
+    /// `Assertion`, `Contract`, `Todo`, `OutOfMemory`, `StackOverflow`,
+    /// `Overflow` are variants 0 to 5.
+    pub trap_kind: TypeId,
+    /// `Finished` is variant 0, `TimedOut` variant 1.
+    pub timed: TypeId,
 }
 
 /// A source position: file index, 1-based line and column.

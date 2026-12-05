@@ -5,6 +5,7 @@ module std.testing
 
 pub fn file(io: Io, path: String; content: String)
 pub fn host(io: Io, name: String; handler: fn(Io, http.Request) -> http.Response)
+pub fn program(io: Io, name: String; handler: fn(List<String>, Bytes) -> proc.Output)
 pub fn env(io: Io, name: String; value: String)
 pub fn platform(io: Io, value: env.Platform)
 pub fn stdin(io: Io, lines: List<String>)

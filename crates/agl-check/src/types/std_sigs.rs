@@ -12,31 +12,114 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 /// The embedded files: the module each one fills (`None` for the prelude's
-/// methods), its text, and whether the interpreter runs what it declares.
-/// The I/O std is typed but runs on the simulated `Io` of build step 5
-/// (design 036).
+/// methods), its text, and whether the interpreter runs what it declares;
+/// of a run file, all but [`NOT_BUILT`] runs (design 037).
 const FILES: &[(Option<&str>, &str, bool)] = &[
     (None, include_str!("../../std/prelude.agli"), true),
     (Some("string"), include_str!("../../std/string.agli"), true),
     (Some("math"), include_str!("../../std/math.agli"), true),
     (Some("bytes"), include_str!("../../std/bytes.agli"), true),
     (Some("list"), include_str!("../../std/list.agli"), true),
-    (None, include_str!("../../std/io.agli"), false),
-    (Some("time"), include_str!("../../std/time.agli"), false),
-    (Some("json"), include_str!("../../std/json.agli"), false),
-    (Some("task"), include_str!("../../std/task.agli"), false),
-    (Some("fs"), include_str!("../../std/fs.agli"), false),
-    (Some("net"), include_str!("../../std/net.agli"), false),
-    (Some("http"), include_str!("../../std/http.agli"), false),
-    (Some("proc"), include_str!("../../std/proc.agli"), false),
-    (Some("env"), include_str!("../../std/env.agli"), false),
+    (None, include_str!("../../std/io.agli"), true),
+    (Some("time"), include_str!("../../std/time.agli"), true),
+    (Some("json"), include_str!("../../std/json.agli"), true),
+    (Some("task"), include_str!("../../std/task.agli"), true),
+    (Some("fs"), include_str!("../../std/fs.agli"), true),
+    (Some("net"), include_str!("../../std/net.agli"), true),
+    (Some("http"), include_str!("../../std/http.agli"), true),
+    (Some("proc"), include_str!("../../std/proc.agli"), true),
+    (Some("env"), include_str!("../../std/env.agli"), true),
     (
         Some("testing"),
         include_str!("../../std/testing.agli"),
-        false,
+        true,
     ),
     (Some("c"), include_str!("../../std/c.agli"), false),
 ];
+
+/// The members of the run files the interpreter does not run yet, by
+/// owner (design 037): tasks, groups and channels, and the serving loops
+/// and listeners, which run each connection as a task (#157); the network
+/// (#159) and `std.json` (#158); foreign stand-ins (#160).
+const NOT_BUILT: &[(&str, &[&str])] = &[
+    ("Io", &["group"]),
+    ("Group", &["spawn"]),
+    ("Task", &["join", "cancel"]),
+    ("task", &["channel", "locked", "each"]),
+    ("Sender", &["send", "close"]),
+    ("Receiver", &["recv"]),
+    ("Locked", &["with", "read"]),
+    ("Net", &["connect", "listen", "only"]),
+    ("Listener", &["accept", "close"]),
+    ("Conn", &["read", "read_into", "write", "close"]),
+    ("net", &["serve"]),
+    ("http", &["send", "get", "serve", "text", "json"]),
+    ("json", &["parse", "encode", "decode"]),
+    ("testing", &["host", "stand_in"]),
+];
+
+/// The body of a std type with one: its module, name and fields
+/// (`Record`), or variants (`Sum`), as the embedded text writes them
+/// (design 037). Opaque and resource types, and refinements, have none.
+#[derive(Clone, Debug)]
+pub(crate) struct StdBody {
+    pub module: &'static str,
+    pub name: String,
+    pub shape: agl_ir::Shape,
+}
+
+/// Every std type body in the embedded files, in file order.
+pub(crate) fn std_bodies() -> Vec<StdBody> {
+    let mut out = Vec::new();
+    for (module, src, _) in FILES {
+        let Some(m) = module else { continue };
+        let parsed = agl_syntax::parse_interface(src);
+        let ast = Ast {
+            src,
+            parsed: &parsed,
+        };
+        let Some(root) = ast.tree().root() else {
+            continue;
+        };
+        let fields = |n: u32| -> Vec<String> {
+            ast.nodes(n)
+                .filter(|&c| ast.kind(c) == Some(SyntaxKind::Field))
+                .filter_map(|c| ast.lower(c).map(|t| ast.text(t).to_string()))
+                .collect()
+        };
+        for item in ast.nodes(root) {
+            if ast.kind(item) != Some(SyntaxKind::TypeDecl) {
+                continue;
+            }
+            let Some(name) = ast.upper(item).map(|t| ast.text(t).to_string()) else {
+                continue;
+            };
+            for body in ast.nodes(item) {
+                let shape = match ast.kind(body) {
+                    Some(SyntaxKind::RecordDef) => agl_ir::Shape::Record(fields(body)),
+                    Some(SyntaxKind::NewtypeDef) => agl_ir::Shape::Newtype,
+                    Some(SyntaxKind::SumDef) => agl_ir::Shape::Sum(
+                        ast.nodes(body)
+                            .filter_map(|v| {
+                                ast.upper(v).map(|t| agl_ir::Variant {
+                                    name: ast.text(t).to_string(),
+                                    fields: fields(v),
+                                })
+                            })
+                            .collect(),
+                    ),
+                    _ => continue,
+                };
+                out.push(StdBody {
+                    module: m,
+                    name: name.clone(),
+                    shape,
+                });
+            }
+        }
+    }
+    out
+}
 
 /// The `unit` of the type parameters of the first std file; file `i` has
 /// `STD_UNIT - i`. Below the prelude's `usize::MAX`, and far above any
@@ -158,6 +241,10 @@ impl StdSigs {
                 unknown: false,
             }
             .file();
+        }
+        for (owner, names) in NOT_BUILT {
+            let set = out.unbuilt.entry(owner).or_default();
+            set.extend(names.iter().map(|n| (*n).to_string()));
         }
         out
     }
@@ -831,47 +918,20 @@ mod tests {
     }
 
     /// The constructors `std_lib::MODULES` lists for a module are exactly
-    /// the ones its file's type bodies declare: a record's or newtype's name,
-    /// and each variant, with their field counts.
+    /// the ones [`std_bodies`] reads from its file: a record's or newtype's
+    /// name, and each variant, with their field counts.
     #[test]
     fn listed_constructors_match_the_type_bodies() {
-        for (module, src, _) in FILES {
+        let bodies = std_bodies();
+        for (module, _, _) in FILES {
             let Some(m) = module else { continue };
-            let parsed = agl_syntax::parse_interface(src);
-            let ast = Ast {
-                src,
-                parsed: &parsed,
-            };
-            let Some(root) = ast.tree().root() else {
-                continue;
-            };
-            let fields = |n: u32| {
-                ast.nodes(n)
-                    .filter(|&c| ast.kind(c) == Some(SyntaxKind::Field))
-                    .count()
-            };
             let mut declared: Vec<(String, usize)> = Vec::new();
-            for item in ast.nodes(root) {
-                if ast.kind(item) != Some(SyntaxKind::TypeDecl) {
-                    continue;
-                }
-                let name = ast.upper(item).map(|t| ast.text(t).to_string());
-                for body in ast.nodes(item) {
-                    match ast.kind(body) {
-                        Some(SyntaxKind::RecordDef) => {
-                            declared.extend(name.clone().map(|n| (n, fields(body))));
-                        }
-                        Some(SyntaxKind::NewtypeDef) => {
-                            declared.extend(name.clone().map(|n| (n, 1)));
-                        }
-                        Some(SyntaxKind::SumDef) => {
-                            for v in ast.nodes(body) {
-                                if let Some(t) = ast.upper(v) {
-                                    declared.push((ast.text(t).to_string(), fields(v)));
-                                }
-                            }
-                        }
-                        _ => {}
+            for b in bodies.iter().filter(|b| b.module == *m) {
+                match &b.shape {
+                    agl_ir::Shape::Record(f) => declared.push((b.name.clone(), f.len())),
+                    agl_ir::Shape::Newtype => declared.push((b.name.clone(), 1)),
+                    agl_ir::Shape::Sum(vs) => {
+                        declared.extend(vs.iter().map(|v| (v.name.clone(), v.fields.len())));
                     }
                 }
             }

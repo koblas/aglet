@@ -1,0 +1,10 @@
+ok    app.stdin_lines_are_read_in_order
+ok    app.nothing_printed_is_empty
+ok    app.variables_are_scripted
+ok    app.the_platform_defaults_to_linux_on_x64
+ok    app.a_test_sets_the_platform
+ok    app.every_level_logs_one_json_line
+ok    app.an_unscripted_program_is_not_found
+ok    app.a_scripted_program_runs_its_handler
+
+8 tests: 8 passed, 0 failed

@@ -9,14 +9,17 @@
 //! writes it back. Nothing here panics on a program.
 
 mod coll;
+mod fs;
 mod num;
 mod opt;
 mod order;
 mod seq;
+mod sys;
 mod text;
+pub(crate) mod time;
 
 use crate::eval::{Eval, Interp, Stop, fail, internal};
-use crate::value::{Text, Value};
+use crate::value::{Cap, Text, Value};
 use agl_ir::{FloatTy, IntTy, Loc};
 use std::rc::Rc;
 
@@ -43,6 +46,9 @@ const TABLES: &[&[Entry]] = &[
     coll::ENTRIES,
     opt::ENTRIES,
     seq::ENTRIES,
+    time::ENTRIES,
+    fs::ENTRIES,
+    sys::ENTRIES,
 ];
 
 /// The native for member `name` of `owner`, when one is built.
@@ -65,7 +71,7 @@ pub fn members() -> Vec<(&'static str, &'static str)> {
 
 // ---- arguments ----
 
-fn wrong<T>() -> Eval<T> {
+pub(super) fn wrong<T>() -> Eval<T> {
     internal("a std call with an argument of the wrong type")
 }
 
@@ -146,4 +152,17 @@ pub(crate) fn receiver(args: &mut [Value]) -> Eval<&mut Value> {
         Some(v) => Ok(v),
         None => internal("a std call with no receiver"),
     }
+}
+
+/// The capability argument `i`.
+pub(crate) fn cap(args: &[Value], i: usize) -> Eval<&Cap> {
+    match arg(args, i)? {
+        Value::Cap(c) => Ok(c),
+        _ => wrong(),
+    }
+}
+
+/// The scope of the capability argument `i`.
+pub(crate) fn scope(args: &[Value], i: usize) -> Eval<u32> {
+    cap(args, i).map(|c| c.scope)
 }

@@ -1,0 +1,23 @@
+ok    app.a_scripted_file_reads_back
+ok    app.a_missing_path_is_not_found
+ok    app.writes_replace_the_content
+ok    app.a_write_needs_its_directory
+ok    app.directories_list_by_name
+ok    app.remove_and_rename
+ok    app.handles_copy_in_chunks
+ok    app.handles_read_lines_and_bytes
+ok    app.a_directory_view_sees_only_its_tree
+ok    app.a_read_only_view_cannot_write
+ok    app.each_test_gets_a_fresh_file_system
+ok    app.an_abandoned_handle_leaves_an_empty_file
+ok    app.errors_name_the_path_as_written
+ok    app.rename_replaces_a_file
+ok    app.a_read_handle_cannot_write
+ok    app.a_handle_closes_only_through_a_writable_view
+ok    app.a_handle_reads_only_inside_its_view
+ok    app.a_view_above_the_root_is_denied
+ok    app.a_handle_cannot_close_over_a_directory
+ok    app.an_error_shows_its_debug_text
+ok    app.a_view_cannot_remove_its_root
+
+21 tests: 21 passed, 0 failed

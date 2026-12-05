@@ -1,0 +1,72 @@
+module app
+
+import std.testing
+import std.time
+
+fn the_clock_starts_at_the_epoch(t: Test) {
+  t.equal(t.io.now().to_rfc3339(), want: "2000-01-01T00:00:00Z")
+  t.equal(t.io.clock.now(), want: t.io.now())
+  t.equal(t.io.elapsed(), want: time.ns(0))
+}
+
+fn sleep_moves_the_virtual_clock(t: Test) -> Result<(), Cancelled> {
+  t.equal(nap(t.io.clock, time.seconds(2))?, want: time.ms(2000))
+  t.io.clock.sleep(time.ms(500))?
+  t.equal(t.io.elapsed(), want: time.ms(2500))
+  return Ok(())
+}
+
+fn advance_moves_the_clock(t: Test) {
+  let before = t.io.now()
+  testing.advance(t.io, time.minutes(3))
+  t.equal(t.io.now().since(before), want: time.seconds(180))
+  t.equal(t.io.elapsed().to_ms(), want: 180000)
+}
+
+// Forward only (DOC-SPEC 11, decision SM-12).
+fn a_zero_advance_leaves_the_clock(t: Test) {
+  let before = t.io.now()
+  testing.advance(t.io, time.ns(0))
+  t.equal(t.io.now(), want: before)
+}
+
+fn durations_add_and_compare(t: Test) {
+  let a = time.ms(1500)
+  let b = time.us(500000)
+  t.equal(a + b, want: time.seconds(2))
+  t.equal(a - b, want: time.seconds(1))
+  t.equal(b - a, want: time.ms(-1000))
+  t.check(that: b < a, reason: "500 ms is less than 1.5 s")
+  t.equal(time.hours(1), want: time.minutes(60))
+  t.equal(time.ns(1000), want: time.us(1))
+  t.equal(time.ms(250).times(4), want: time.seconds(1))
+  t.equal(time.ms(1500).to_seconds(), want: 1.5)
+  t.equal(time.us(2500).to_ms(), want: 2)
+}
+
+fn durations_show(t: Test) {
+  t.equal(f"{time.ms(800)}", want: "800ms")
+  t.equal(f"{time.seconds(120)}", want: "2m")
+  t.equal(f"{time.ms(1500)}", want: "1500ms")
+  t.equal(f"{time.ns(-5)}", want: "-5ns")
+  t.equal(f"{time.ns(0)}", want: "0s")
+  t.equal(f"{time.hours(2)}", want: "2h")
+}
+
+fn instants_move_and_order(t: Test) {
+  let start = t.io.now()
+  let later = start.plus(time.seconds(90))
+  t.check(that: start < later, reason: "plus moves forward")
+  t.equal(later.minus(time.seconds(90)), want: start)
+  t.equal(later.since(start), want: time.seconds(90))
+  t.equal(later.to_rfc3339(), want: "2000-01-01T00:01:30Z")
+}
+
+fn rfc3339_reads_and_writes(t: Test) {
+  let i = time.parse_rfc3339("2024-02-29T12:30:45.5Z")
+  t.equal(i.map(fn(x) { x.to_rfc3339() }), want: Some("2024-02-29T12:30:45.500000000Z"))
+  let offset = time.parse_rfc3339("2024-03-01T01:00:00+02:00")
+  t.equal(offset.map(fn(x) { x.to_rfc3339() }), want: Some("2024-02-29T23:00:00Z"))
+  t.equal(time.parse_rfc3339("2024-02-30T00:00:00Z"), want: None)
+  t.equal(time.parse_rfc3339("yesterday"), want: None)
+}

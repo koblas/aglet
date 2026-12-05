@@ -1,0 +1,5 @@
+ok    app.every_blocking_call_returns_cancelled
+ok    app.the_same_calls_pass_in_a_live_scope
+ok    app.a_file_handle_in_a_cancelled_scope
+
+3 tests: 3 passed, 0 failed

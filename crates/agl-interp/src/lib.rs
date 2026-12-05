@@ -14,6 +14,7 @@ mod limits;
 mod natives;
 mod seq;
 mod value;
+mod world;
 
 pub use consts::{ConstFault, FaultKind, eval_constants};
 pub use limits::{COMPILE_TIME_STEPS, Limits, STACK_SIZE, heap_now};

@@ -728,12 +728,15 @@ impl<'c, 'a> Body<'c, 'a> {
         if let Target::Fail(why) = &target {
             if let Some(name) = facts.and_then(|f| f.show_names.get(&e)) {
                 let head = name.split('<').next().unwrap_or_default();
+                // A type the checker could not settle: a std body's field or
+                // pattern (#149) or TY-2 (#49). Its value is shown by what it
+                // holds at run time, when that has a built-in `Show`.
+                if head == "_" {
+                    let v = self.expr(e);
+                    return Expr::Show(Box::new(v));
+                }
                 let issue = match head {
                     "Option" | "Result" | "Seq" => Some("#121"),
-                    // A type the checker could not settle (TY-2).
-                    "_" => Some("#49"),
-                    // Only `io.isolate` makes a `Trap` value.
-                    "Trap" | "Cancelled" => Some("step 5"),
                     _ => None,
                 };
                 if let Some(issue) = issue {
@@ -857,6 +860,25 @@ impl<'c, 'a> Body<'c, 'a> {
         if facts.is_some_and(|f| f.items.contains_key(&n) || f.ctors.contains_key(&n)) {
             return self.item_or_ctor(n);
         }
+        if let Some((m, c)) = facts.and_then(|f| f.std_ctors.get(&n)).cloned() {
+            return self.std_ctor(n, m, &c, None);
+        }
+        // `t.io`, a capability's accessor, a field of a std record: read by
+        // name (design 037).
+        let io = facts
+            .and_then(|f| f.test_methods.get(&n))
+            .is_some_and(|m| m == "io");
+        if io || facts.is_some_and(|f| f.loose_fields.contains(&n)) {
+            let base = match self.exprs(n).first() {
+                Some(&b) => self.expr(b),
+                None => return self.unsupported(n, "internal error: a field of nothing".into()),
+            };
+            return Expr::Field {
+                base: Box::new(base),
+                name: self.member_name(n),
+                loc: self.loc(n),
+            };
+        }
         if let Some(s) = facts.and_then(|f| f.std.get(&n)) {
             if !s.built {
                 return self.unsupported(n, io_not_built(s.owner, &s.name));
@@ -907,6 +929,95 @@ impl<'c, 'a> Body<'c, 'a> {
             .unwrap_or_default()
     }
 
+    /// A std module's constructor at node `n` (`env.Platform`,
+    /// `fs.NotFound`), its body untyped until #149 (design 037): applied
+    /// to `args`, or as a value when `args` is `None`.
+    fn std_ctor(
+        &mut self,
+        n: u32,
+        module: &'static str,
+        name: &str,
+        args: Option<Vec<Expr>>,
+    ) -> Expr {
+        let Some(&(ty, variant)) = self.cx.ids.std_ctors.get(&(module, name.to_string())) else {
+            return self.unsupported(
+                n,
+                format!("internal error: the constructor `{module}.{name}`"),
+            );
+        };
+        if let Some(args) = args {
+            return Expr::Construct {
+                ty,
+                targs: 0,
+                variant,
+                args,
+            };
+        }
+        match self.field_count(ty, variant) {
+            0 => Expr::Construct {
+                ty,
+                targs: 0,
+                variant,
+                args: Vec::new(),
+            },
+            _ => Expr::CtorFunc {
+                ty,
+                targs: 0,
+                variant,
+            },
+        }
+    }
+
+    /// The arguments of std constructor `module.name` in declaration
+    /// order: the checker does not type its labels yet (#149), so they are
+    /// placed by name, and a label the body lacks or a wrong count is not
+    /// built.
+    fn std_ctor_args(
+        &mut self,
+        module: &'static str,
+        name: &str,
+        args: &[u32],
+    ) -> Result<Vec<Expr>, String> {
+        let wrong = || not_built(&format!("this call of `{module}.{name}`"), "#149");
+        let Some(&(ty, variant)) = self.cx.ids.std_ctors.get(&(module, name.to_string())) else {
+            return Err(format!("internal error: the constructor `{module}.{name}`"));
+        };
+        let fields: Vec<String> = match self.cx.prog_types.get(ty as usize).map(|t| &t.shape) {
+            Some(Shape::Record(fs)) => fs.clone(),
+            Some(Shape::Sum(vs)) => variant
+                .and_then(|v| vs.get(v as usize))
+                .map(|v| v.fields.clone())
+                .unwrap_or_default(),
+            _ => vec!["value".to_string()],
+        };
+        if fields.len() != args.len() {
+            return Err(wrong());
+        }
+        let mut slots: Vec<Option<Expr>> = (0..fields.len()).map(|_| None).collect();
+        for (i, &a) in args.iter().enumerate() {
+            let at = match self.label(a) {
+                Some(l) => fields.iter().position(|f| *f == l).ok_or_else(wrong)?,
+                None => i,
+            };
+            let v = self.arg_value(a);
+            match slots.get_mut(at) {
+                Some(slot @ None) => *slot = Some(v),
+                _ => return Err(wrong()),
+            }
+        }
+        slots.into_iter().map(|v| v.ok_or_else(wrong)).collect()
+    }
+
+    /// The label of argument node `a`, `os` in `os: env.Linux`.
+    fn label(&self, a: u32) -> Option<String> {
+        let mut toks = self.ast().tokens(a);
+        let first = toks.next()?;
+        let second = toks.next()?;
+        let is_label = self.ast().token(first)?.kind == TokenKind::Lower
+            && self.ast().token(second)?.kind == TokenKind::Punct(Punct::Colon);
+        is_label.then(|| self.ast().text(first).to_string())
+    }
+
     /// A record, newtype or variant value of `owner`, the constructor at
     /// node `n`.
     fn construct(&mut self, n: u32, owner: &Ty, args: Vec<Expr>) -> Expr {
@@ -923,6 +1034,7 @@ impl<'c, 'a> Body<'c, 'a> {
                 self.cx.ids.types.get(&(*module, name.to_string())).copied()
             }
             Ty::Named(Def::Prelude(p), _) => self.cx.ids.prelude.get(p).copied(),
+            Ty::Named(Def::Std(m, t), _) => self.cx.ids.std.get(&(*m, (*t).to_string())).copied(),
             _ => None,
         };
         let Some(ty) = ty else {
@@ -998,6 +1110,13 @@ impl<'c, 'a> Body<'c, 'a> {
         if let Some(owner) = facts.and_then(|f| f.ctors.get(&callee)) {
             let values = args.iter().map(|&a| self.arg_value(a)).collect();
             return self.construct(callee, owner, values);
+        }
+        if let Some((m, c)) = facts.and_then(|f| f.std_ctors.get(&callee)).cloned() {
+            let values = self.std_ctor_args(m, &c, &args);
+            return match values {
+                Ok(v) => self.std_ctor(callee, m, &c, Some(v)),
+                Err(why) => self.unsupported(n, why),
+            };
         }
         if let Some(s) = facts.and_then(|f| f.std.get(&callee)) {
             if !s.built {
@@ -1148,8 +1267,9 @@ impl<'c, 'a> Body<'c, 'a> {
                 Err(e) => return e,
             }
         }
-        for &a in args {
-            out.push(Arg::Value(self.arg_value(a)));
+        match self.call_args(args) {
+            Ok(a) => out.extend(a),
+            Err(e) => return e,
         }
         Expr::Std {
             op: self.std_op(owner, name),

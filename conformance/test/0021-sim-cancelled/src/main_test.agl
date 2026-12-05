@@ -1,0 +1,53 @@
+module app
+
+import std.testing
+import std.time
+
+fn every_blocking_call_returns_cancelled(t: Test) {
+  testing.file(t.io, "f", content: "x")
+  let r = t.io
+    .within(time.ms(10), fn(inner) {
+      testing.advance(inner, time.ms(10))
+      after_the_deadline(inner)
+    })
+  t.equal(r, want: TimedOut)
+  let c = "{\"level\":\"info\",\"message\":\"cancelled\"}"
+  t.equal(testing.log_lines(t.io), want: [c, c, c, c, c, c, c])
+  t.equal(testing.printed(t.io), want: [])
+  t.equal(t.io.fs.read_string("g").is_ok(), want: false)
+}
+
+fn the_same_calls_pass_in_a_live_scope(t: Test) {
+  testing.file(t.io, "f", content: "x")
+  after_the_deadline(t.io)
+  t.equal(
+    testing.log_lines(t.io),
+    want: [
+      "{\"level\":\"info\",\"message\":\"ok\"}",
+      "{\"level\":\"info\",\"message\":\"ok\"}",
+      "{\"level\":\"info\",\"message\":\"ok\"}",
+      "{\"level\":\"info\",\"message\":\"ok\"}",
+      "{\"level\":\"info\",\"message\":\"ok\"}",
+      "{\"level\":\"info\",\"message\":\"ok\"}",
+      "{\"level\":\"info\",\"message\":\"proc error\"}",
+    ],
+  )
+}
+
+fn a_file_handle_in_a_cancelled_scope(t: Test) {
+  testing.file(t.io, "f", content: "x")
+  let r = t.io
+    .within(time.ms(1), fn(inner) {
+      match inner.fs.open("f") {
+        Ok(file) => {
+          testing.advance(inner, time.ms(1))
+          inner.log.info(fs_outcome(file.read(inner.fs, max: 1)))
+          inner.log.info(fs_outcome(file.close(inner.fs)))
+        },
+        Err(_) => inner.log.info("no file"),
+      }
+    })
+  t.equal(r, want: TimedOut)
+  let c = "{\"level\":\"info\",\"message\":\"cancelled\"}"
+  t.equal(testing.log_lines(t.io), want: [c, c])
+}
