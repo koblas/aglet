@@ -1,0 +1,18 @@
+module m
+
+resource type A requires = { id: Int }
+
+resource type B requires finish | = { id: Int }
+
+resource type C requires | finish = { id: Int }
+
+resource type D requires Finish = { id: Int }
+
+resource type E requires finish | finish = { id: Int }
+
+resource type F requires finish
+
+foreign resource type H requires close = "h_close"
+
+resource type G requires
+  | finish = { id: Int }

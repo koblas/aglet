@@ -1,0 +1,42 @@
+module m
+
+fn f(io: Io, a: Receiver<Int>) -> Int {
+  let x = select {
+    Some(n) = a.recv(io) => n,
+    n.v = a.recv(io) => 1,
+    n a.recv(io) => 2,
+    n = a.recv(io) 3,
+    n = a.recv(io) + 1 => 4,
+    n = a.recv(io) => 5
+    m = a.recv(io) => 6
+  }
+  let d = defer a.close()
+  let e = select {
+    else => 0,
+    n = a.recv(io) => n,
+  }
+  let g = select {
+    n = a.recv(io) if c => n,
+    else => 0,
+    else => 1,
+  }
+  let h = select {
+    n = a.recv(io) if c => if n == None { 1 }
+    else => 2,
+  }
+  let i = select {
+    else if c => 0,
+  }
+  let j = select {
+    n = a.recv(io) => 1 2,
+    m = a.recv(io) => 3,
+  }
+  let l = select {
+    n = a.recv(io) if => 1,
+    m = => 2,
+  }
+  let k = select {
+    n = a.recv(io) if c => 1 else => 2,
+  }
+  return 0
+}

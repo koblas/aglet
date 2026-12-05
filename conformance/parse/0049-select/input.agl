@@ -1,0 +1,44 @@
+module relay
+
+fn pump(io: Io, a: Receiver<Int>, b: Receiver<Int>, out: Sender<Int>) -> Result<(), Cancelled> {
+  var a_open = true
+  var b_open = true
+  while a_open || b_open {
+    select {
+      n = a.recv(io) if a_open => { a_open = forward(n) },
+      n = b.recv(io) if b_open => handle(n),
+      _ = out.send(io, 0) => continue,
+      _ = io.clock.after(time.seconds(30)).recv(io) => break,
+      else => return Ok(()),
+    }?
+  }
+  let picked = select {
+    x = a.recv(io) => x,
+  }
+  let chosen = select {
+    x = a.recv(io) if ready => if x == None { 1 } else { 2 },
+    else => 0,
+  }
+  let nothing = select {}
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | stream.Error | Cancelled> {
+  return io.group(fn(g) -> Result<(), net.Error | stream.Error | Cancelled> {
+    let alpha_conn = g.io.net.connect(host: "alpha.example.com", port: 7000)?
+    let beta_conn = g.io.net.connect(host: "beta.example.com", port: 7000)?
+    let alpha = g.lines(take alpha_conn.reader())
+    let beta = g.lines(take beta_conn.reader())
+    var alpha_open = true
+    var beta_open = true
+
+    while alpha_open || beta_open {
+      select {
+        line = alpha.recv(g.io) if alpha_open => { alpha_open = show(g.io.console, "alpha", line)? },
+        line = beta.recv(g.io) if beta_open => { beta_open = show(g.io.console, "beta", line)? },
+        _ = g.io.clock.after(time.seconds(30)).recv(g.io) => { return gave_up(g.io.console) },
+      }?
+    }
+    return Ok(())
+  })
+}

@@ -1,5 +1,6 @@
-fn save(files: Fs, path: String; content: String) -> Result<(), fs.Error | Cancelled> {
-  let file = files.create(path)?
-  file.write(files, content.to_bytes())?   // on Err, the runtime abandons file
-  return file.close(files)                        // finishing call: flushes and reports
+fn save(files: Fs, path: String; content: String) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let out = files.create(path)?
+  defer out.finish()?                      // on normal exit: flushes and reports
+  out.write_string(content)?               // on Err, the runtime abandons out, and finish does not run
+  return Ok(())
 }

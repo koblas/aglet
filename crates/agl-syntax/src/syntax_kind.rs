@@ -36,6 +36,8 @@ syntax_kinds! {
     ModPath,
     /// `TypeDecl`.
     TypeDecl,
+    /// `Requires = "requires" lower { "|" lower }`.
+    Requires,
     /// `TypeParams = "<" TypeParam { "," TypeParam } ">"`.
     TypeParams,
     /// `TypeParam = Upper [ ":" Bound { "+" Bound } ]`.
@@ -132,6 +134,8 @@ syntax_kinds! {
     AssertStmt,
     /// `Expr` as a statement, the final expression of a block included.
     ExprStmt,
+    /// `"defer" Expr`.
+    DeferStmt,
 
     /// `IntLit | FloatLit | DurationLit | "true" | "false"`.
     Literal,
@@ -157,6 +161,14 @@ syntax_kinds! {
     MatchExpr,
     /// `Pattern "=>" ( Expr | Block | Jump ) ","`.
     MatchArm,
+    /// `Select = "select" "{" { SelArm "," } "}"`.
+    SelectExpr,
+    /// `( lower | "_" ) "=" Postfix [ SelectGuard ] "=>" ( Expr | Block | Jump ) ","`.
+    SelectArm,
+    /// `"if" Expr`, the guard of a select arm.
+    SelectGuard,
+    /// `"else" "=>" ( Expr | Block | Jump ) ","`.
+    SelectElse,
     /// `Lambda = "fn" "(" [ LamParam { "," LamParam } ] ")" [ "->" Type ] Block`.
     Lambda,
     /// `"(" [ LamParam { "," LamParam } ] ")"`.

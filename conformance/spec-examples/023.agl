@@ -1,0 +1,16 @@
+// src/quotes/quote_test.agl
+module my_service.quotes
+
+import std.time
+
+fn quote_times_out(t: Test) {
+  let deps = Deps.fake(pricing_delay: time.seconds(2))
+  t.equal(quote(t.io, deps, "A-100"), want: Ok(Unavailable))
+  t.equal(t.io.elapsed(), want: time.ms(800))
+}
+
+fn discount_never_raises_the_price(t: Test) {
+  t.forall<(Money, Percent)>(fn(each, (price, pct)) {
+    each.check(that: discounted(price, pct) <= price, reason: "the discount raised the price")
+  })
+}

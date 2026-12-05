@@ -157,6 +157,9 @@ fn type_decl(p: &mut Parser<'_>, m: Marker) {
     if p.at_p(Punct::Lt) {
         types::type_params(p);
     }
+    if p.at_kw(Keyword::Requires) {
+        requires(p);
+    }
     if p.interface && (opaque || resource) && !p.at_p(Punct::Eq) {
         m.complete(p, SyntaxKind::TypeDecl);
         return;
@@ -164,6 +167,23 @@ fn type_decl(p: &mut Parser<'_>, m: Marker) {
     p.expect_p(Punct::Eq);
     type_def(p);
     m.complete(p, SyntaxKind::TypeDecl);
+}
+
+/// `Requires = "requires" lower { "|" lower }` (section 10): the methods
+/// that finish the type. Whether each is a `take self` method of a
+/// resource type is the checker's (E0504).
+fn requires(p: &mut Parser<'_>) {
+    let m = p.start();
+    p.bump();
+    loop {
+        if !p.expect(TokenKind::Lower, "a method name") {
+            break;
+        }
+        if !p.eat_p(Punct::Pipe) {
+            break;
+        }
+    }
+    m.complete(p, SyntaxKind::Requires);
 }
 
 /// `TypeDef = RecordDef | SumDef | "new" Type | Type Refine`, decided

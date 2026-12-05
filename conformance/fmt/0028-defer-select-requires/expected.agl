@@ -1,0 +1,18 @@
+module m
+
+resource type Tx requires commit | rollback = { id: Int }
+
+fn f(io: Io, a: Receiver<Int>, files: Fs) -> Result<Int, Cancelled> {
+  let out = files.create("x")?
+  defer out.finish()?
+  let n = select {
+    // the input
+    v = a.recv(io) if ready => v,
+    _ = io.clock.after(time.seconds(1)).recv(io) => {
+      log("timeout")
+      0
+    },
+    else => 0,
+  }?
+  return Ok(n)
+}

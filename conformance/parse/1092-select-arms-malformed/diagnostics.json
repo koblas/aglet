@@ -1,0 +1,379 @@
+[
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected a name, `_` or `else` to start the select arm, found `Some`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected `=`, found `.`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 6
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 6,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected `=`, found `a`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 7,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected `=>`, found `3`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 8
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 20,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected `=>`, found `+`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 9
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 20,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0053",
+    "docs": "agl explain E0053",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ",",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 10
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 24,
+                "line": 10
+              }
+            }
+          },
+          {
+            "replace": ",",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 11
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 24,
+                "line": 11
+              }
+            }
+          }
+        ],
+        "title": "add `,`"
+      }
+    ],
+    "message": "every select arm ends with `,`, the last one included",
+    "related": [],
+    "rule": "match-arm-comma",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 10
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 24,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected an expression, found `defer`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 13
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 11,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "the `else` arm of a `select` is written last, and only once",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 15
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "the `else` arm of a `select` is written last, and only once",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 20
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0053",
+    "docs": "agl explain E0053",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ",",
+            "span": {
+              "end": {
+                "col": 46,
+                "line": 24
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 46,
+                "line": 24
+              }
+            }
+          }
+        ],
+        "title": "add `,`"
+      }
+    ],
+    "message": "every select arm ends with `,`, the last one included",
+    "related": [],
+    "rule": "match-arm-comma",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 46,
+        "line": 24
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 46,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected `=>`, found `if`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 28
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 10,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected `,` after the select arm, found `2`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 31
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 25,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected an expression, found `=>`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 35
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 23,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected an expression, found `=>`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 36
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "E0053",
+    "docs": "agl explain E0053",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ",",
+            "span": {
+              "end": {
+                "col": 29,
+                "line": 39
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 29,
+                "line": 39
+              }
+            }
+          }
+        ],
+        "title": "add `,`"
+      }
+    ],
+    "message": "every select arm ends with `,`, the last one included",
+    "related": [],
+    "rule": "match-arm-comma",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 39
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 29,
+        "line": 39
+      }
+    }
+  }
+]

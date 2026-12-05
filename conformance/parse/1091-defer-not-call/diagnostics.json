@@ -1,0 +1,444 @@
+[
+  {
+    "code": "E0505",
+    "docs": "agl explain E0505",
+    "fixes": [],
+    "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
+    "related": [],
+    "rule": "defer-not-call",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0505",
+    "docs": "agl explain E0505",
+    "fixes": [],
+    "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
+    "related": [],
+    "rule": "defer-not-call",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0505",
+    "docs": "agl explain E0505",
+    "fixes": [],
+    "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
+    "related": [],
+    "rule": "defer-not-call",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 55,
+        "line": 6
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0505",
+    "docs": "agl explain E0505",
+    "fixes": [],
+    "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
+    "related": [],
+    "rule": "defer-not-call",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0505",
+    "docs": "agl explain E0505",
+    "fixes": [],
+    "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
+    "related": [],
+    "rule": "defer-not-call",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 8
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0505",
+    "docs": "agl explain E0505",
+    "fixes": [],
+    "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
+    "related": [],
+    "rule": "defer-not-call",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 9
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0505",
+    "docs": "agl explain E0505",
+    "fixes": [],
+    "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
+    "related": [],
+    "rule": "defer-not-call",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 10
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0505",
+    "docs": "agl explain E0505",
+    "fixes": [],
+    "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
+    "related": [],
+    "rule": "defer-not-call",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 11
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "E0505",
+    "docs": "agl explain E0505",
+    "fixes": [],
+    "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
+    "related": [],
+    "rule": "defer-not-call",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 12
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0505",
+    "docs": "agl explain E0505",
+    "fixes": [],
+    "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
+    "related": [],
+    "rule": "defer-not-call",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 13
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0505",
+    "docs": "agl explain E0505",
+    "fixes": [],
+    "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
+    "related": [],
+    "rule": "defer-not-call",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 14
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0505",
+    "docs": "agl explain E0505",
+    "fixes": [],
+    "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
+    "related": [],
+    "rule": "defer-not-call",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 15
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0505",
+    "docs": "agl explain E0505",
+    "fixes": [],
+    "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
+    "related": [],
+    "rule": "defer-not-call",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 16
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0505",
+    "docs": "agl explain E0505",
+    "fixes": [],
+    "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
+    "related": [],
+    "rule": "defer-not-call",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 17
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0505",
+    "docs": "agl explain E0505",
+    "fixes": [],
+    "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
+    "related": [],
+    "rule": "defer-not-call",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 18
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 28,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0505",
+    "docs": "agl explain E0505",
+    "fixes": [],
+    "message": "`defer` takes one call, such as `defer out.finish()?`: the call that finishes a resource, run when the block exits normally",
+    "related": [],
+    "rule": "defer-not-call",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 19
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0031",
+    "docs": "agl explain E0031",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "\n",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 19
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 10,
+                "line": 19
+              }
+            }
+          }
+        ],
+        "title": "remove the `;`"
+      }
+    ],
+    "message": "a statement ends at the end of its line; there is no `;`",
+    "related": [],
+    "rule": "foreign-semicolon",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 19
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 10,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected an expression, found a line end",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 1,
+        "line": 21
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 8,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected an item, found `defer`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 24
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0051",
+    "docs": "agl explain E0051",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ")",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 27
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 20,
+                "line": 27
+              }
+            }
+          }
+        ],
+        "title": "add `)`"
+      }
+    ],
+    "message": "`(` is never closed: expected `)` before `}`",
+    "related": [],
+    "rule": "unclosed-delimiter",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 27
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 19,
+        "line": 27
+      }
+    }
+  }
+]

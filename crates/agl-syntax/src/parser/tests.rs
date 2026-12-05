@@ -37,6 +37,10 @@ pub(crate) fn nests(n: usize) -> Vec<(&'static str, String)> {
             format!("{}a{}", r("match "), r(" { _ => 1, }")),
         ),
         ("lambdas", format!("let f = {}1{}", r("fn() { "), r(" }"))),
+        (
+            "selects",
+            format!("{}1{}", r("select { _ = c.recv(io) => "), r(", }")),
+        ),
         ("types", format!("let x: {}Int{} = 1", r("List<"), r(">"))),
         (
             "tuple types",
@@ -458,6 +462,25 @@ fn every_message_is_reachable() {
         }
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// A resource type in an interface file may list `requires` and have no
+/// definition (DOC-SPEC 13); in a source file the `=` is required.
+#[test]
+fn interface_resource_requires() {
+    let src = "module std.stream\n\npub resource type Writer<K: Sink> requires finish\npub opaque resource type Tx requires commit | rollback\n";
+    let p = parse_interface(src);
+    assert!(p.diagnostics.is_empty(), "{:?}", codes(&p));
+    let requires = p
+        .tree
+        .preorder()
+        .filter(
+            |e| matches!(e, WalkEvent::Enter(n) if p.tree.kind(*n) == Some(SyntaxKind::Requires)),
+        )
+        .count();
+    assert_eq!(requires, 2);
+    let f = parse_file("module m\n\npub resource type Writer requires finish\n");
+    assert_eq!(codes(&f), ["E0050"]);
 }
 
 /// An interface file: bodiless functions, `impl` header lines and

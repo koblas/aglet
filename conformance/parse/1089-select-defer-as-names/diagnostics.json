@@ -1,0 +1,82 @@
+[
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected a function name, found `select`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 4,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected a parameter name, found `defer`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 6,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected a pattern, found `select`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 8
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 7,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected an expression, found `}`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 2,
+        "line": 10
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 10
+      }
+    }
+  }
+]

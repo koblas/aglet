@@ -33,8 +33,8 @@ word_enum! {
         While = "while", Return = "return", Break = "break", Continue = "continue",
         Assert = "assert", Todo = "todo", Bench = "bench", Budget = "budget",
         Requires = "requires", Ensures = "ensures", Noalloc = "noalloc", Law = "law",
-        Foreign = "foreign", Guard = "guard", Deprecated = "deprecated", True = "true",
-        False = "false", SelfValue = "self", SelfType = "Self",
+        Foreign = "foreign", Guard = "guard", Deprecated = "deprecated", Select = "select",
+        Defer = "defer", True = "true", False = "false", SelfValue = "self", SelfType = "Self",
     }
 }
 

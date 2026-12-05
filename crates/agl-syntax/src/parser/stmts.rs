@@ -7,7 +7,8 @@ use super::{LineEnd, Marker, Mode, Parser, exprs, line_seq, patterns, types};
 use crate::diag::{Applicability, Diagnostic, Edit};
 use crate::span::Span;
 use crate::syntax_kind::SyntaxKind;
-use crate::token::{Keyword, Punct, TokenKind};
+use crate::token::{Keyword, Punct, Token, TokenKind};
+use crate::tree::{Child, Tree, WalkEvent};
 
 /// The root of `parse_stmts`.
 pub(crate) fn stmt_list(p: &mut Parser<'_>) {
@@ -60,8 +61,175 @@ fn stmt(p: &mut Parser<'_>) {
         }
         TokenKind::Keyword(Keyword::Assert) => assert_stmt(p),
         TokenKind::Keyword(Keyword::Guard) => guard_stmt(p),
+        TokenKind::Keyword(Keyword::Defer) => defer_stmt(p),
         _ => expr_stmt(p),
     }
+}
+
+/// `"defer" Expr` (section 10). Whether the expression is one call is
+/// checked on the finished tree, by [`defer_not_call`].
+fn defer_stmt(p: &mut Parser<'_>) {
+    let m = p.start();
+    p.bump();
+    exprs::expr(p);
+    m.complete(p, SyntaxKind::DeferStmt);
+}
+
+/// E0505 for each `defer` whose expression is not one call (section 10):
+/// after parentheses, a `CallExpr`, or a `?` on one, whose callee does not
+/// end in an `Upper` name (that is a constructor, not a call). Which
+/// function it calls is the checker's. A `defer` that already has a
+/// diagnostic in its span, or holds a lexer error token, gets none: that
+/// is the root cause.
+pub(crate) fn defer_not_call(tree: &Tree, tokens: &[Token], diags: &mut Vec<Diagnostic>) {
+    // Diagnostic spans sorted by start, with the furthest end so far, so
+    // each `defer` asks "does any diagnostic overlap me" in log time.
+    let mut spans: Vec<(u32, u32)> = diags.iter().map(|d| (d.span.start, d.span.end)).collect();
+    spans.sort_unstable();
+    let mut reach = Vec::with_capacity(spans.len());
+    let mut furthest = 0;
+    for &(_, end) in &spans {
+        furthest = furthest.max(end);
+        reach.push(furthest);
+    }
+    // Strict overlap: a diagnostic that only touches the expression, such
+    // as E0031 at a `;` after it, has another cause.
+    let overlaps = |s: Span| {
+        let before = spans.partition_point(|&(start, _)| start < s.end);
+        before
+            .checked_sub(1)
+            .and_then(|i| reach.get(i))
+            .is_some_and(|&end| end > s.start)
+    };
+    let mut found = Vec::new();
+    for n in 0..tree.len() as u32 {
+        if tree.kind(n) != Some(SyntaxKind::DeferStmt) {
+            continue;
+        }
+        let Some(e) = first_node(tree, n) else {
+            continue;
+        };
+        let Some(span) = tree.node(e).map(|d| d.span) else {
+            continue;
+        };
+        if overlaps(span) || has_error(tree, tokens, e) || is_one_call(tree, tokens, e) {
+            continue;
+        }
+        found.push(Diagnostic::error(
+            "E0505",
+            span,
+            "`defer` takes one call, such as `defer out.finish()?`: the call that finishes \
+             a resource, run when the block exits normally",
+        ));
+    }
+    diags.extend(found);
+}
+
+fn first_node(tree: &Tree, n: u32) -> Option<u32> {
+    tree.children(n).iter().find_map(|c| match c {
+        Child::Node(c) => Some(*c),
+        Child::Token(_) => None,
+    })
+}
+
+fn unparen(tree: &Tree, mut n: u32) -> Option<u32> {
+    while tree.kind(n) == Some(SyntaxKind::ParenExpr) {
+        n = first_node(tree, n)?;
+    }
+    Some(n)
+}
+
+/// One call (RS-3): `f(…)` or `f(…)?`, parentheses aside, whose callee
+/// does not end in an `Upper` name and holds no other call, `?` or
+/// function literal, and whose arguments hold no `?` outside a function
+/// literal's body. So the call is the
+/// last thing the statement does, and nothing before it can fail.
+fn is_one_call(tree: &Tree, tokens: &[Token], e: u32) -> bool {
+    let Some(mut e) = unparen(tree, e) else {
+        return false;
+    };
+    if tree.kind(e) == Some(SyntaxKind::TryExpr) {
+        match first_node(tree, e).and_then(|o| unparen(tree, o)) {
+            Some(o) => e = o,
+            None => return false,
+        }
+    }
+    if tree.kind(e) != Some(SyntaxKind::CallExpr) {
+        return false;
+    }
+    let Some(callee) = first_node(tree, e) else {
+        return false;
+    };
+    let last = tree
+        .preorder_from(callee)
+        .filter_map(|w| match w {
+            WalkEvent::Token(t) => tokens.get(t as usize).map(|t| t.kind),
+            _ => None,
+        })
+        .filter(|k| {
+            !matches!(
+                k,
+                TokenKind::Newline | TokenKind::Comment | TokenKind::DocComment
+            )
+        })
+        .last();
+    if matches!(last, Some(TokenKind::Upper) | None) {
+        return false;
+    }
+    let holds = |n: u32, kinds: &[SyntaxKind]| {
+        tree.preorder_from(n).any(|w| match w {
+            WalkEvent::Enter(c) => tree.kind(c).is_some_and(|k| kinds.contains(&k)),
+            _ => false,
+        })
+    };
+    let args = tree.children(e).iter().find_map(|c| match c {
+        Child::Node(a) if tree.kind(*a) == Some(SyntaxKind::ArgList) => Some(*a),
+        _ => None,
+    });
+    !holds(
+        callee,
+        &[
+            SyntaxKind::CallExpr,
+            SyntaxKind::TryExpr,
+            SyntaxKind::Lambda,
+        ],
+    ) && !args.is_some_and(|a| try_outside_lambda(tree, a))
+}
+
+/// Whether a `?` in `n` runs before the call: one inside a function
+/// literal's body runs only when the literal is called.
+fn try_outside_lambda(tree: &Tree, n: u32) -> bool {
+    let mut lambdas = 0u32;
+    tree.preorder_from(n).any(|w| match w {
+        WalkEvent::Enter(c) => match tree.kind(c) {
+            Some(SyntaxKind::Lambda) => {
+                lambdas += 1;
+                false
+            }
+            Some(SyntaxKind::TryExpr) => lambdas == 0,
+            _ => false,
+        },
+        WalkEvent::Leave(c) => {
+            if tree.kind(c) == Some(SyntaxKind::Lambda) {
+                lambdas = lambdas.saturating_sub(1);
+            }
+            false
+        }
+        WalkEvent::Token(_) => false,
+    })
+}
+
+fn has_error(tree: &Tree, tokens: &[Token], e: u32) -> bool {
+    tree.preorder_from(e).any(|w| match w {
+        WalkEvent::Enter(n) => matches!(
+            tree.kind(n),
+            Some(SyntaxKind::Error | SyntaxKind::ErrorExpr)
+        ),
+        WalkEvent::Token(t) => tokens
+            .get(t as usize)
+            .is_some_and(|t| t.kind == TokenKind::Error),
+        WalkEvent::Leave(_) => false,
+    })
 }
 
 /// `"guard" "let" Pattern "=" Expr "else" [ lower | "_" ] Block` (section

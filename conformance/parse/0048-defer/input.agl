@@ -1,0 +1,18 @@
+module files
+
+fn save(files: Fs, path: String; content: String) -> Result<(), fs.Error> {
+  let out = files.create(path)?
+  defer out.finish()?
+  defer out.close()
+  defer cleanup(out)
+  defer (out.finish())?
+  defer (out.sync()?)
+  defer store.flush<Int>(out)
+  defer self.inner.done(take out)
+  defer out.finish(level(), mode: fast)
+  defer io.shielded(time.seconds(2), fn(inner) { out.rollback()? })
+  if ready {
+    defer log.done()
+  }
+  return Ok(())
+}

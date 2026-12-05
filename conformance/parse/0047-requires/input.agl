@@ -1,0 +1,23 @@
+module store
+
+pub resource type Writer<K: Sink> requires finish = {
+  sink: K,
+  buffered: Int,
+}
+
+resource type Tx requires commit | rollback = { id: Int }
+
+pub opaque resource type Batch requires flush | abandon_all | close = {
+  count: Int,
+}
+
+resource type Handle requires done =
+  | Open(id: Int)
+  | Closed
+
+resource type Plain = { id: Int }
+
+type Loose requires finish = { id: Int }
+
+resource type Split requires commit
+  | rollback = { id: Int }

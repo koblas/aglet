@@ -1,0 +1,28 @@
+module m
+
+fn f(out: Writer, x: Int) -> Int {
+  defer out
+  defer x + 1
+  defer if x > 0 { out.finish() } else { out.close() }
+  defer Some(x)
+  defer store.Closed(x)
+  defer out.finish()?.size
+  defer out.finish()??
+  defer [out.finish()]
+  defer fn() { out.finish() }
+  defer f()?.g()
+  defer out.finish(x?)
+  defer (fn() { out.finish() })()
+  defer files.create(p)?.finish()
+  defer out.parts().finish()
+  defer apply(fn() { defer 1 })
+  defer x; g()
+  defer
+  return 0
+}
+
+defer out.finish()
+
+fn g(out: Writer) -> Int {
+  defer out.finish(
+}

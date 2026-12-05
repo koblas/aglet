@@ -502,6 +502,7 @@ fn is_expr(k: SyntaxKind) -> bool {
             | SyntaxKind::ListExpr
             | SyntaxKind::IfExpr
             | SyntaxKind::MatchExpr
+            | SyntaxKind::SelectExpr
             | SyntaxKind::Lambda
             | SyntaxKind::BinExpr
             | SyntaxKind::PrefixExpr
@@ -1300,6 +1301,9 @@ impl Walk<'_, '_> {
                 }
             }
             SyntaxKind::IfExpr => self.if_type(&f, &expect),
+            // Typed by SEL-1 (#174); unknown until then, so `select { … }?`
+            // reports nothing false.
+            SyntaxKind::SelectExpr => Ty::Unknown,
             SyntaxKind::MatchExpr => {
                 let scrut = kid(0);
                 self.check_match(n, &scrut, f.pat_errs);

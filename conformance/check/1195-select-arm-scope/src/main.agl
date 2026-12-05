@@ -1,0 +1,12 @@
+module app
+
+// The channel expression and the guard run before the arm binds its name,
+// and the name ends with the arm.
+pub fn pump(a: List<Int>; b: List<Int>) -> Int {
+  let r = select {
+    x = x.first() => x,
+    y = b.first() if y == None => 1,
+    z = a.first() => 2,
+  }
+  return r + z
+}

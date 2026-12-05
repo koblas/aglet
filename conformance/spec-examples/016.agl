@@ -1,10 +1,10 @@
-fn copy_file(files: Fs; from: String, to: String) -> Result<(), fs.Error | Cancelled> {
-  let source = files.open(from)?
+fn copy_file(files: Fs; from: String, to: String) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let source = files.open(from)?           // a reader; it releases itself at scope exit
   let target = files.create(to)?
+  defer target.finish()?                   // on normal exit: flushes and reports
   var chunk = Bytes.empty()
-  while let Some(_) = source.read_into(files, mut chunk, max: 65536)? {
-    target.write(files, chunk)?            // lends chunk: no copy
+  while let Some(_) = source.read_into(mut chunk, max: 65536)? {
+    target.write(chunk)?                   // lends chunk: no copy
   }
-  source.close(files)?
-  return target.close(files)
+  return Ok(())
 }

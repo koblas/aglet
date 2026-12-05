@@ -1,0 +1,21 @@
+module m
+
+resource   type Tx   requires commit|rollback = { id: Int }
+
+fn f(io: Io, a: Receiver<Int>, b: Receiver<Int>) -> Result<Int, Cancelled> {
+  defer   (a.close())
+  let n = select { v = a.recv(io) => v, w = b.recv(io)  if  ok => { w }, else => { 0 }, }?
+  let m = select {
+    // above the first arm
+    v = a.recv(io) => v, // trailing the first arm
+    w = b.recv(io) => {
+      // inside the arm's block
+      w
+    },
+
+    // above else, after a blank line
+    else => 0, // trailing else
+    // before the closing brace
+  }?
+  return Ok(n + m)
+}

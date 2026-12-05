@@ -1,0 +1,10 @@
+module m
+
+fn select() -> Int {
+  1
+}
+
+fn f(defer: Int) -> Int {
+  let select = 1
+  defer
+}

@@ -371,6 +371,9 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0503", "lent-resource-given-away", false,
         "lent resource finished or given away",
         "A resource passed by read is lent: the caller still owns it, and finishes it. The callee may use it, but must not finish it (a `take self` method), give it away with `take`, bind it with `let` or return it. This holds for a read or `mut` parameter, a read or `mut` `self`, a part a pattern binds of one, and any resource field reached through one.\n\nExample: `fn shut(h: Handle) { h.close() }`, or `self.file.close()` in a method that takes `self`.\n\nFix: take the parameter with `take` (`h: take Handle`, `take self`), and pass it with `take` at each call.";
+    "E0505", "defer-not-call", false,
+        "`defer` of something that is not a call",
+        "`defer` states, where a resource is acquired, the one call that finishes it; the call runs when the enclosing block exits normally, in reverse order of the `defer`s. It takes exactly one call, optionally with a trailing `?`, which makes an `Err` from the call the function's result. A name, an operator, an `if`, a constructor such as `Some(x)` or a field read after the call is not a call.\n\nExample: `defer out`, `defer if ok { tx.commit() } else { tx.rollback() }`, `defer out.finish()?.size`.\n\nFix: write the finishing call itself, `defer out.finish()?`; for a choice between calls, make it at the end of the block instead of in a `defer`.";
     "E0800", "test-outside-test-file", false,
         "`Test` parameter outside a test file",
         "`Test` is a capability that exists only in test files: the `*_test.agl` files beside a module's other files, and the files under `spec/`. A test, or a helper that checks something, takes `t: Test` as a parameter; ordinary code never names the type.\n\nExample: `fn check_total(t: Test)` in `src/quotes/quote.agl`.\n\nFix: move the function into `src/quotes/quote_test.agl`.";
