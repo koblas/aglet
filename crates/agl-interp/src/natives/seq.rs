@@ -3,10 +3,10 @@
 //! a cursor and pulls only what it needs, so a bounded consumer ends on
 //! an unbounded source.
 
-use super::{Entry, arg, fits, int, natural, need_ord};
+use super::{Entry, arg, fits, int, natural};
 use crate::eval::{Eval, Interp, Stop, fail};
 use crate::seq::{Cursor, SeqNode, seq};
-use crate::value::{Value, compare};
+use crate::value::Value;
 use agl_ir::Loc;
 use std::cmp::Ordering;
 use std::rc::Rc;
@@ -102,14 +102,10 @@ pub(super) const ENTRIES: &[Entry] = &[
         Ok(Value::list(all(i, a, loc)?))
     }),
     Entry(&["Seq"], "to_set", |i, _, a, loc| {
-        let mut xs = all(i, a, loc)?;
-        for x in &xs {
-            need_ord(x, loc)?;
-        }
+        let xs = all(i, a, loc)?;
         // Stable, so of equal items the first stays (decision SE-3).
-        xs.sort_by(order);
-        xs.dedup_by(|later, kept| order(kept, later) == Ordering::Equal);
-        Ok(Value::Set(Rc::new(xs)))
+        let xs = super::order::sort(i, xs, |x| x, loc)?;
+        Ok(Value::Set(Rc::new(super::order::dedup(i, xs, loc)?)))
     }),
     Entry(&["Seq"], "fold", |i, _, a, loc| {
         let (mut acc, f) = (arg(a, 1)?.clone(), arg(a, 2)?.clone());
@@ -214,19 +210,13 @@ fn extreme(i: &mut Interp<'_>, a: &[Value], want: Ordering, loc: Loc) -> Eval<Va
     let mut c = start(i, a, loc)?;
     let mut best: Option<Value> = None;
     while let Some(x) = i.next(&mut c, loc)? {
-        need_ord(&x, loc)?;
         let better = match &best {
             None => true,
-            Some(b) => order(&x, b) == want,
+            Some(b) => i.order(&x, b, loc)? == want,
         };
         if better {
             best = Some(x);
         }
     }
     Ok(i.option(best))
-}
-
-/// The built-in order of two values that both have it (`need_ord`).
-fn order(x: &Value, y: &Value) -> Ordering {
-    compare(x, y).unwrap_or(Ordering::Equal)
 }

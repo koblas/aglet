@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Bag<Result<Int, A | B>>`, found `Bag<Result<Int, A>>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 69,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 68,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `List<Result<Int, A | B>>`, found `List<Result<Int, A>>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 71,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 70,
+        "line": 17
+      }
+    }
+  }
+]

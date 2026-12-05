@@ -1,0 +1,19 @@
+module app
+
+pub type Bag<T> = { items: List<T> }
+
+/// The value's type argument decides its member.
+pub fn ints() -> Result<Int, Bag<Int> | Bag<String>> {
+  Err(Bag([1]))
+}
+
+/// A written type decides it.
+pub fn written() -> Result<Int, Bag<Int> | Bag<String>> {
+  let b: Bag<String> = Bag([])
+  return Err(b)
+}
+
+/// Nothing decides it: both members fit (decision DI-5).
+pub fn either() -> Result<Int, Bag<Int> | Bag<String>> {
+  Err(Bag([]))
+}

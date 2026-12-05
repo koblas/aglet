@@ -2,9 +2,10 @@
 //! "Collections"). A `mut self` member changes `args[0]` through
 //! `Rc::make_mut`: in place when the caller's value has one owner.
 
-use super::{Entry, arg, list, natural, need_ord, receiver, size};
+use super::order::{dedup, search, sort};
+use super::{Entry, arg, list, natural, receiver, size};
 use crate::eval::{Eval, Interp, internal};
-use crate::value::{Value, compare, equal};
+use crate::value::{Value, equal};
 use agl_ir::Loc;
 use std::cmp::Ordering;
 use std::rc::Rc;
@@ -105,14 +106,10 @@ pub(super) const ENTRIES: &[Entry] = &[
         }
         Ok(i.option(None))
     }),
-    Entry(&["List"], "sort", |_, _, a, loc| {
-        let mut xs = list(a, 0)?.to_vec();
-        if let Some(x) = xs.first() {
-            need_ord(x, loc)?;
-        }
+    Entry(&["List"], "sort", |i, _, a, loc| {
+        let xs = list(a, 0)?.to_vec();
         // Stable (DOC-SPEC 13).
-        xs.sort_by(|x, y| compare(x, y).unwrap_or(Ordering::Equal));
-        Ok(Value::list(xs))
+        Ok(Value::list(sort(i, xs, itself, loc)?))
     }),
     Entry(&["List"], "sort_by", sort_by),
     Entry(&["List"], "reverse", |_, _, a, _| {
@@ -136,20 +133,22 @@ pub(super) const ENTRIES: &[Entry] = &[
                 .collect(),
         ))
     }),
-    Entry(&["Map"], "from", |_, _, a, loc| {
+    Entry(&["Map"], "from", |i, _, a, loc| {
         let mut es = Vec::new();
         for p in list(a, 0)?.iter() {
-            let (k, v) = unpair(p)?;
-            need_ord(&k, loc)?;
-            es.push((k, v));
+            es.push(unpair(p)?);
         }
-        es.sort_by(|x, y| order(&x.0, &y.0));
+        let es = sort(i, es, by_key, loc)?;
         // Of equal keys the first stays and a later pair's value wins
         // (DOC-SPEC 13, SR-13).
         let mut out: Vec<(Value, Value)> = Vec::with_capacity(es.len());
         for (k, v) in es {
+            let same = match out.last() {
+                Some(last) => i.order(&last.0, &k, loc)? == Ordering::Equal,
+                None => false,
+            };
             match out.last_mut() {
-                Some(last) if order(&last.0, &k) == Ordering::Equal => last.1 = v,
+                Some(last) if same => last.1 = v,
                 _ => out.push((k, v)),
             }
         }
@@ -157,22 +156,22 @@ pub(super) const ENTRIES: &[Entry] = &[
     }),
     Entry(&["Map"], "get", |i, _, a, loc| {
         let (es, k) = (entries(a)?, arg(a, 1)?);
-        let v = search(es, by_key, k, loc)?
+        let v = search(i, es, by_key, k, loc)?
             .ok()
             .and_then(|at| es.get(at))
             .map(|e| e.1.clone());
         Ok(i.option(v))
     }),
-    Entry(&["Map"], "has", |_, _, a, loc| {
+    Entry(&["Map"], "has", |i, _, a, loc| {
         let (es, k) = (entries(a)?, arg(a, 1)?);
-        Ok(Value::Bool(search(es, by_key, k, loc)?.is_ok()))
+        Ok(Value::Bool(search(i, es, by_key, k, loc)?.is_ok()))
     }),
-    Entry(&["Map"], "insert", |_, _, a, loc| {
+    Entry(&["Map"], "insert", |i, _, a, loc| {
         let (k, v) = (arg(a, 1)?.clone(), arg(a, 2)?.clone());
         let Value::Map(es) = receiver(a)? else {
             return internal("a `Map` member of a value that is no Map");
         };
-        map_insert(Rc::make_mut(es), k, v, loc)?;
+        map_insert(i, Rc::make_mut(es), k, v, loc)?;
         Ok(Value::Unit)
     }),
     Entry(&["Map"], "remove", |i, _, a, loc| {
@@ -180,7 +179,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         let Value::Map(es) = receiver(a)? else {
             return internal("a `Map` member of a value that is no Map");
         };
-        let at = search(es, by_key, &k, loc)?;
+        let at = search(i, es, by_key, &k, loc)?;
         let v = match at {
             Ok(at) if at < es.len() => Some(Rc::make_mut(es).remove(at).1),
             _ => None,
@@ -205,45 +204,42 @@ pub(super) const ENTRIES: &[Entry] = &[
                 .collect(),
         ))
     }),
-    Entry(&["Set"], "from", |_, _, a, loc| {
-        let mut xs = list(a, 0)?.to_vec();
-        for x in &xs {
-            need_ord(x, loc)?;
-        }
-        xs.sort_by(order);
+    Entry(&["Set"], "from", |i, _, a, loc| {
+        let xs = sort(i, list(a, 0)?.to_vec(), itself, loc)?;
         // Of equal items the first stays (SR-13).
-        xs.dedup_by(|later, kept| order(kept, later) == Ordering::Equal);
-        Ok(Value::Set(Rc::new(xs)))
+        Ok(Value::Set(Rc::new(dedup(i, xs, loc)?)))
     }),
-    Entry(&["Set"], "has", |_, _, a, loc| {
+    Entry(&["Set"], "has", |i, _, a, loc| {
         let (xs, x) = (set(a, 0)?, arg(a, 1)?);
-        Ok(Value::Bool(search(xs, itself, x, loc)?.is_ok()))
+        Ok(Value::Bool(search(i, xs, itself, x, loc)?.is_ok()))
     }),
-    Entry(&["Set"], "insert", |_, _, a, loc| {
+    Entry(&["Set"], "insert", |i, _, a, loc| {
         let x = arg(a, 1)?.clone();
         let Value::Set(xs) = receiver(a)? else {
             return internal("a `Set` member of a value that is no Set");
         };
-        set_insert(Rc::make_mut(xs), x, loc)?;
+        set_insert(i, Rc::make_mut(xs), x, loc)?;
         Ok(Value::Unit)
     }),
-    Entry(&["Set"], "remove", |_, _, a, loc| {
+    Entry(&["Set"], "remove", |i, _, a, loc| {
         let x = arg(a, 1)?.clone();
         let Value::Set(xs) = receiver(a)? else {
             return internal("a `Set` member of a value that is no Set");
         };
-        if let Ok(at) = search(xs, itself, &x, loc)?
+        if let Ok(at) = search(i, xs, itself, &x, loc)?
             && at < xs.len()
         {
             Rc::make_mut(xs).remove(at);
         }
         Ok(Value::Unit)
     }),
-    Entry(&["Set"], "union", |_, _, a, _| union(a)),
-    Entry(&["Set"], "intersect", |_, _, a, loc| {
-        set_filter(a, true, loc)
+    Entry(&["Set"], "union", |i, _, a, loc| union(i, a, loc)),
+    Entry(&["Set"], "intersect", |i, _, a, loc| {
+        set_filter(i, a, true, loc)
     }),
-    Entry(&["Set"], "minus", |_, _, a, loc| set_filter(a, false, loc)),
+    Entry(&["Set"], "minus", |i, _, a, loc| {
+        set_filter(i, a, false, loc)
+    }),
     Entry(&["Set"], "to_list", |_, _, a, _| {
         Ok(Value::list(set(a, 0)?.to_vec()))
     }),
@@ -340,10 +336,7 @@ fn sort_by(i: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value
     for x in xs.iter() {
         keyed.push((i.call_value(&f, vec![x.clone()], loc)?, x.clone()));
     }
-    if let Some((k, _)) = keyed.first() {
-        need_ord(k, loc)?;
-    }
-    keyed.sort_by(|x, y| compare(&x.0, &y.0).unwrap_or(Ordering::Equal));
+    let keyed = sort(i, keyed, by_key, loc)?;
     Ok(Value::list(keyed.into_iter().map(|(_, x)| x).collect()))
 }
 
@@ -361,13 +354,6 @@ fn set(a: &[Value], i: usize) -> Eval<&Rc<Vec<Value>>> {
     }
 }
 
-/// Binary search of `xs`, sorted by `key`, for `k`: its index, or where
-/// it goes.
-fn search<T>(xs: &[T], key: fn(&T) -> &Value, k: &Value, loc: Loc) -> Eval<Result<usize, usize>> {
-    need_ord(k, loc)?;
-    Ok(xs.binary_search_by(|x| compare(key(x), k).unwrap_or(Ordering::Equal)))
-}
-
 fn by_key(e: &(Value, Value)) -> &Value {
     &e.0
 }
@@ -376,8 +362,14 @@ fn itself(v: &Value) -> &Value {
     v
 }
 
-fn map_insert(es: &mut Vec<(Value, Value)>, k: Value, v: Value, loc: Loc) -> Eval<()> {
-    match search(es, by_key, &k, loc)? {
+fn map_insert(
+    i: &mut Interp<'_>,
+    es: &mut Vec<(Value, Value)>,
+    k: Value,
+    v: Value,
+    loc: Loc,
+) -> Eval<()> {
+    match search(i, es, by_key, &k, loc)? {
         Ok(at) => {
             if let Some(e) = es.get_mut(at) {
                 e.1 = v;
@@ -388,26 +380,21 @@ fn map_insert(es: &mut Vec<(Value, Value)>, k: Value, v: Value, loc: Loc) -> Eva
     Ok(())
 }
 
-fn set_insert(xs: &mut Vec<Value>, x: Value, loc: Loc) -> Eval<()> {
-    if let Err(at) = search(xs, itself, &x, loc)? {
+fn set_insert(i: &mut Interp<'_>, xs: &mut Vec<Value>, x: Value, loc: Loc) -> Eval<()> {
+    if let Err(at) = search(i, xs, itself, &x, loc)? {
         xs.insert(at.min(xs.len()), x);
     }
     Ok(())
 }
 
-/// The built-in order of two values that both have it (`need_ord`).
-fn order(x: &Value, y: &Value) -> Ordering {
-    compare(x, y).unwrap_or(Ordering::Equal)
-}
-
 /// A merge of two sorted sets; of equal items the receiver's stays.
-fn union(a: &[Value]) -> Eval<Value> {
+fn union(i: &mut Interp<'_>, a: &[Value], loc: Loc) -> Eval<Value> {
     let (xs, ys) = (set(a, 0)?, set(a, 1)?);
     let mut out = Vec::with_capacity(xs.len() + ys.len());
     let (mut xi, mut yi) = (xs.iter().peekable(), ys.iter().peekable());
     loop {
         let next = match (xi.peek(), yi.peek()) {
-            (Some(x), Some(y)) => match order(x, y) {
+            (Some(x), Some(y)) => match i.order(x, y, loc)? {
                 Ordering::Less => xi.next(),
                 Ordering::Greater => yi.next(),
                 Ordering::Equal => {
@@ -425,11 +412,11 @@ fn union(a: &[Value]) -> Eval<Value> {
 }
 
 /// The items of the receiver that are (`keep`) or are not in the other.
-fn set_filter(a: &[Value], keep: bool, loc: Loc) -> Eval<Value> {
+fn set_filter(i: &mut Interp<'_>, a: &[Value], keep: bool, loc: Loc) -> Eval<Value> {
     let (xs, ys) = (set(a, 0)?, set(a, 1)?);
     let mut out = Vec::new();
     for x in xs.iter() {
-        if search(ys, itself, x, loc)?.is_ok() == keep {
+        if search(i, ys, itself, x, loc)?.is_ok() == keep {
             out.push(x.clone());
         }
     }

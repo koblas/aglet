@@ -1,20 +1,20 @@
 //! Lowering one function or constant body (design note 028).
 
 use super::Ids;
-use crate::items::ItemKind;
+use super::mono::{self, Builtin, Mono, Target};
+use crate::items::{Item, ItemKind};
 use crate::scope::Resolved;
 use crate::syntax::Ast;
-use crate::types::{Def, Facts, RefineOf, ShowFact, Ty};
+use crate::types::{Def, Dispatch, Env, Facts, ParamId, RefineOf, Ty};
 use agl_ir::{
-    self as ir, Arg, BinOp, Expr, FieldKey, FloatTy, IntTy, Loc, MAX_DEPTH, Mode, Pat, Place,
-    Shape, Stmt, TestOp, TypeInfo, UnOp,
+    self as ir, Arg, BinOp, Expr, FieldKey, FloatTy, FuncId, IntTy, Loc, MAX_DEPTH, Mode, OrdBy,
+    Pat, Place, Shape, Stmt, TestOp, TypeInfo, UnOp,
 };
 use agl_syntax::{Child, Keyword, Punct, SourceFile, Span, SyntaxKind, TokenKind};
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
 
-/// The issues that own what this slice leaves out (design note 032).
-const DISPATCH: &str = "#127";
+/// The issue that owns what design note 032 left out.
 const MUT_THROUGH_VALUE: &str = "#130";
 
 /// What every body of one file reads.
@@ -30,6 +30,9 @@ pub(super) struct Cx<'a> {
     pub(super) std: &'a RefCell<Vec<ir::StdRef>>,
     /// The lambdas lowered so far, `Program::lambdas`.
     pub(super) lambdas: &'a RefCell<Vec<ir::Lambda>>,
+    pub(super) env: &'a Env<'a>,
+    /// The instances made so far (design 034).
+    pub(super) mono: &'a RefCell<Mono>,
 }
 
 /// The slots a lambda being lowered reads, and those bound inside it.
@@ -54,14 +57,17 @@ struct Body<'c, 'a> {
     open: Vec<Open>,
     /// The lambdas of this body, whose frame size is known at its end.
     own_lambdas: Vec<usize>,
+    /// What each type parameter stands for in this instance.
+    map: Vec<(ParamId, Ty)>,
 }
 
-fn not_built(what: &str, issue: &str) -> String {
-    format!("not built yet in the bootstrap interpreter: {what} ({issue})")
-}
+use mono::not_built;
 
-pub(super) fn function(cx: &Cx<'_>, f: u32, name: String) -> ir::Func {
+/// Lowers function or method `f`, as the instance `map` gives its type
+/// parameters (empty for one that has none).
+pub(super) fn function(cx: &Cx<'_>, f: u32, name: String, map: Vec<(ParamId, Ty)>) -> ir::Func {
     let mut b = Body::new(cx);
+    b.map = map;
     let loc = b.loc(f);
     let mut params = Vec::new();
     if let Some(list) = cx.ast.node_of(f, SyntaxKind::ParamList) {
@@ -165,7 +171,214 @@ impl<'c, 'a> Body<'c, 'a> {
             lost: false,
             open: Vec::new(),
             own_lambdas: Vec::new(),
+            map: Vec::new(),
         }
+    }
+
+    /// Fact type `t` in this instance.
+    fn ty(&self, t: &Ty) -> Ty {
+        mono::apply(&self.map, t)
+    }
+
+    /// The function that runs item `it` called or named at `n`: its one
+    /// lowering, or for a generic one the instance `n`'s type arguments
+    /// give.
+    fn func_of(&self, it: &Item, n: u32) -> Result<FuncId, String> {
+        let pairs: Vec<(ParamId, Ty)> = self
+            .facts()
+            .and_then(|f| f.targs.get(&n))
+            .map(|ps| ps.iter().map(|(p, t)| (p.clone(), self.ty(t))).collect())
+            .unwrap_or_default();
+        if self.cx.ids.generic.contains(&(it.unit, it.node)) && pairs.is_empty() {
+            return Err("internal error: a generic call with no type arguments".into());
+        }
+        mono::instance(self.cx, it.unit, it.node, pairs)
+    }
+
+    /// The order std member `owner.name` at callee `callee` sorts and
+    /// searches by (design 034, decision DI-2): its key's `Ord` for `Map`
+    /// and `sort_by`, its item's for the rest that order; `Ok(None)` for
+    /// a member that uses none.
+    fn std_ord(&self, callee: u32, owner: &str, name: &str) -> Result<Option<OrdBy>, String> {
+        let param = match (owner, name) {
+            ("List", "sort_by") | ("Map", "from" | "get" | "has" | "insert" | "remove") => "K",
+            ("List", "sort")
+            | ("Set", "from" | "has" | "insert" | "remove" | "union" | "intersect" | "minus")
+            | ("Seq", "to_set" | "min" | "max") => "T",
+            _ => return Ok(None),
+        };
+        let t = self
+            .facts()
+            .and_then(|f| f.targs.get(&callee))
+            .and_then(|ps| ps.iter().find(|(p, _)| &*p.name == param))
+            .map(|(_, t)| self.ty(t));
+        let Some(t) = t else {
+            return Err(format!("internal error: no type for the order of `{name}`"));
+        };
+        // An item type the checker left open (`Seq.empty().min()`): no
+        // package `cmp` can be meant, and the built-in order fails on a
+        // value it does not know rather than guess.
+        if mono::undecided(&t) {
+            return Ok(Some(OrdBy::Builtin));
+        }
+        match mono::resolve(self.cx, &Def::Prelude("Ord"), "cmp", &t) {
+            Target::Func(f) => Ok(Some(OrdBy::Func(f))),
+            Target::Builtin(_) => Ok(Some(OrdBy::Builtin)),
+            Target::Union(_) => Err("internal error: an order of an error union".into()),
+            Target::Fail(why) => Err(why),
+        }
+    }
+
+    /// Runs `target` with `args`, the receiver first.
+    fn run(&mut self, target: Target, args: Vec<Arg>, loc: Loc) -> Expr {
+        let value = |a: Arg| match a {
+            Arg::Value(e) => e,
+            Arg::Mut(p) => place_expr(p),
+        };
+        match target {
+            Target::Func(func) => Expr::Call { func, args, loc },
+            Target::Fail(what) => Expr::Unsupported { what, loc },
+            Target::Builtin(b) => {
+                let mut it = args.into_iter().map(value);
+                let (Some(lhs), rhs) = (it.next(), it.next()) else {
+                    return Expr::Unsupported {
+                        what: "internal error: a built-in method with no receiver".into(),
+                        loc,
+                    };
+                };
+                match (b, rhs) {
+                    (Builtin::Show, _) => Expr::Show(Box::new(lhs)),
+                    (Builtin::Cmp, Some(rhs)) => Expr::Cmp {
+                        lhs: Box::new(lhs),
+                        rhs: Box::new(rhs),
+                        loc,
+                    },
+                    (Builtin::Arith(op), Some(rhs)) => Expr::Binary {
+                        op,
+                        lhs: Box::new(lhs),
+                        rhs: Box::new(rhs),
+                        loc,
+                    },
+                    _ => Expr::Unsupported {
+                        what: "internal error: a built-in method with one operand".into(),
+                        loc,
+                    },
+                }
+            }
+            // DOC-SPEC 9: "a `match` the compiler writes", on the member
+            // the receiver holds. Each argument is evaluated once, first.
+            Target::Union(arms) => {
+                let mut stmts = Vec::new();
+                let mut bound = Vec::new();
+                for a in args {
+                    match a {
+                        Arg::Value(e) => {
+                            let s = self.fresh();
+                            for o in &mut self.open {
+                                o.bound.insert(s);
+                            }
+                            stmts.push(Stmt::Let(Pat::Bind(s), e));
+                            bound.push(Arg::Value(Expr::Local(s)));
+                        }
+                        m @ Arg::Mut(_) => bound.push(m),
+                    }
+                }
+                let Some(first) = bound.first().cloned() else {
+                    return Expr::Unsupported {
+                        what: "internal error: a union method with no receiver".into(),
+                        loc,
+                    };
+                };
+                let mut out = Vec::new();
+                for (ty, targs, t) in arms {
+                    let pat = Pat::Is {
+                        ty,
+                        targs,
+                        pat: Box::new(Pat::Wild),
+                    };
+                    out.push((pat, self.run(t, bound.clone(), loc)));
+                }
+                out.push((
+                    Pat::Wild,
+                    Expr::Unsupported {
+                        what: "internal error: a union value of no member".into(),
+                        loc,
+                    },
+                ));
+                Expr::Block {
+                    stmts,
+                    tail: Some(Box::new(Expr::Match {
+                        scrutinee: Box::new(value(first)),
+                        arms: out,
+                        loc,
+                    })),
+                }
+            }
+        }
+    }
+
+    /// A call through an interface (design 034): the implementation for
+    /// this instance's `Self`, chosen here.
+    fn dispatch_call(&mut self, n: u32, callee: u32, d: &Dispatch, args: &[u32]) -> Expr {
+        let loc = self.loc(n);
+        let self_ty = self.ty(&d.self_ty);
+        let target = mono::resolve(self.cx, &d.iface, &d.member, &self_ty);
+        let mut out = Vec::new();
+        if d.receiver {
+            let Some(recv) = self.exprs(callee).first().copied() else {
+                return self.unsupported(n, "internal error: a method with no receiver".into());
+            };
+            match self.receiver_arg(callee, recv) {
+                Ok(a) => out.push(a),
+                Err(e) => return e,
+            }
+        }
+        match self.call_args(args) {
+            Ok(mut more) => out.append(&mut more),
+            Err(e) => return e,
+        }
+        self.run(target, out, loc)
+    }
+
+    /// The receiver of method callee `callee`: a place for `mut self`.
+    fn receiver_arg(&mut self, callee: u32, recv: u32) -> Result<Arg, Expr> {
+        let mut_self = self
+            .facts()
+            .is_some_and(|f| f.mut_receivers.contains(&callee));
+        if !mut_self {
+            return Ok(Arg::Value(self.expr(recv)));
+        }
+        match self.place(recv) {
+            Some(p) => Ok(Arg::Mut(p)),
+            None => Err(self.unsupported(
+                recv,
+                "internal error: a `mut self` receiver that is no place".into(),
+            )),
+        }
+    }
+
+    /// A call's arguments, a `mut` one as a place.
+    fn call_args(&mut self, args: &[u32]) -> Result<Vec<Arg>, Expr> {
+        let mut out = Vec::new();
+        for &a in args {
+            if !self.ast().has_keyword(a, Keyword::Mut) {
+                out.push(Arg::Value(self.arg_value(a)));
+                continue;
+            }
+            let Some(e) = self.exprs(a).first().copied() else {
+                continue;
+            };
+            match self.place(e) {
+                Some(p) => out.push(Arg::Mut(p)),
+                None => {
+                    return Err(self.unsupported(
+                        e,
+                        "internal error: a `mut` argument that is no place".into(),
+                    ));
+                }
+            }
+        }
+        Ok(out)
     }
 
     /// Gives each lambda of this body the body's frame size.
@@ -401,32 +614,34 @@ impl<'c, 'a> Body<'c, 'a> {
     }
 
     /// The `Show` text of placeholder expression `e`.
+    /// `Show` is chosen for the placeholder's type in this instance
+    /// (design 034); what has none built keeps its owner's message.
     fn show(&mut self, e: u32) -> Expr {
-        let fact = self.facts().and_then(|f| f.shows.get(&e)).cloned();
-        match fact {
-            Some(ShowFact::Builtin) => Expr::Show(Box::new(self.expr(e))),
-            Some(ShowFact::Item(it)) => match self.cx.ids.funcs.get(&(it.unit, it.node)) {
-                Some(&func) => Expr::Call {
-                    func,
-                    args: vec![Arg::Value(self.expr(e))],
-                    loc: self.loc(e),
-                },
-                None => self.unsupported(e, not_built("a foreign `show`", "foreign code")),
-            },
-            Some(ShowFact::Other(name)) => {
+        let facts = self.facts();
+        let Some(t) = facts.and_then(|f| f.show_tys.get(&e)).map(|t| self.ty(t)) else {
+            return self.unsupported(e, "internal error: a placeholder with no type".into());
+        };
+        let target = mono::resolve(self.cx, &Def::Prelude("Show"), "show", &t);
+        if let Target::Fail(why) = &target {
+            if let Some(name) = facts.and_then(|f| f.show_names.get(&e)) {
                 let head = name.split('<').next().unwrap_or_default();
                 let issue = match head {
-                    "Option" | "Result" | "Seq" => "#121",
+                    "Option" | "Result" | "Seq" => Some("#121"),
                     // A type the checker could not settle (TY-2).
-                    "_" => "#49",
-                    "Trap" => "#96",
-                    "Cancelled" => "step 5",
-                    _ => DISPATCH,
+                    "_" => Some("#49"),
+                    "Trap" => Some("#96"),
+                    "Cancelled" => Some("step 5"),
+                    _ => None,
                 };
-                self.unsupported(e, not_built(&format!("`Show` of `{name}`"), issue))
+                if let Some(issue) = issue {
+                    return self.unsupported(e, not_built(&format!("`Show` of `{name}`"), issue));
+                }
             }
-            None => self.unsupported(e, "internal error: a placeholder with no type".into()),
+            return self.unsupported(e, why.clone());
         }
+        let loc = self.loc(e);
+        let v = Arg::Value(self.expr(e));
+        self.run(target, vec![v], loc)
     }
 
     /// The index of std member `name` of `owner` in `Program::std`.
@@ -488,25 +703,25 @@ impl<'c, 'a> Body<'c, 'a> {
                     Some(&id) => Expr::Const(id),
                     None => self.unsupported(n, "internal error: an unknown constant".into()),
                 },
-                ItemKind::Fn => match self.cx.ids.funcs.get(&(it.unit, it.node)) {
-                    Some(&f) => Expr::Func(f),
-                    None => self.unsupported(
-                        n,
-                        not_built("a foreign function as a value", "foreign code"),
-                    ),
+                ItemKind::Fn => match self.func_of(it, n) {
+                    Ok(f) => Expr::Func(f),
+                    Err(why) => self.unsupported(n, why),
                 },
                 _ => self.unsupported(n, "internal error: an item used as a value".into()),
             };
         }
         if let Some(owner) = facts.and_then(|f| f.ctors.get(&n)) {
             return match self.construct(n, owner, Vec::new()) {
-                Expr::Construct { ty, variant, .. } => match self.field_count(ty, variant) {
+                Expr::Construct {
+                    ty, targs, variant, ..
+                } => match self.field_count(ty, variant) {
                     0 => Expr::Construct {
                         ty,
+                        targs,
                         variant,
                         args: Vec::new(),
                     },
-                    1 => Expr::CtorFunc { ty, variant },
+                    1 => Expr::CtorFunc { ty, targs, variant },
                     // The checker rejects one with two or more fields
                     // (E0199), so this is never reached.
                     _ => self.unsupported(
@@ -542,12 +757,23 @@ impl<'c, 'a> Body<'c, 'a> {
                     op: self.std_op(s.owner, &s.name),
                     args: Vec::new(),
                     loc: self.loc(n),
+                    ord: None,
                 };
             }
             if s.method {
                 return self.unsupported(n, "internal error: a std method used as a value".into());
             }
-            return Expr::StdFunc(self.std_op(s.owner, &s.name));
+            let ord = match self.std_ord(n, s.owner, &s.name) {
+                Ok(o) => o,
+                Err(why) => return self.unsupported(n, why),
+            };
+            return Expr::StdFunc {
+                op: self.std_op(s.owner, &s.name),
+                ord,
+            };
+        }
+        if let Some(r) = facts.and_then(|f| f.refine_of.get(&n)).copied() {
+            return self.refine_value(n, r);
         }
         let m = self.member_name(n);
         if facts.is_some_and(|f| f.test_methods.contains_key(&n)) {
@@ -593,6 +819,18 @@ impl<'c, 'a> Body<'c, 'a> {
         let Some(ty) = ty else {
             return self.unsupported(n, format!("internal error: the constructor `{name}`"));
         };
+        // A package type's arguments name it as a union member (design 034).
+        let targs = match owner {
+            Ty::Named(Def::Pkg { .. }, _) => {
+                let args: Vec<Ty> = self
+                    .facts()
+                    .and_then(|f| f.targs.get(&n))
+                    .map(|ps| ps.iter().map(|(_, t)| self.ty(t)).collect())
+                    .unwrap_or_default();
+                mono::type_args(self.cx, &args)
+            }
+            _ => 0,
+        };
         let variant = match self.cx.prog_types.get(ty as usize).map(|t| &t.shape) {
             Some(Shape::Sum(vs)) => match vs.iter().position(|v| v.name == name) {
                 Some(i) => u32::try_from(i).ok(),
@@ -602,7 +840,12 @@ impl<'c, 'a> Body<'c, 'a> {
             },
             _ => None,
         };
-        Expr::Construct { ty, variant, args }
+        Expr::Construct {
+            ty,
+            targs,
+            variant,
+            args,
+        }
     }
 
     /// Not built: a `mut` argument in call `n` through a function value
@@ -650,6 +893,21 @@ impl<'c, 'a> Body<'c, 'a> {
         if let Some(r) = facts.and_then(|f| f.refine_of.get(&callee)).copied() {
             return self.refine_of(n, r, &args);
         }
+        // `self(…)` in an impl for a function type (DOC-SPEC 6).
+        let self_call = self.ast().kind(callee) == Some(SyntaxKind::NameExpr)
+            && self.ast().has_keyword(callee, Keyword::SelfValue);
+        if self_call {
+            if let Some(e) = self.mut_through_value(n, &args) {
+                return e;
+            }
+            let f = self.expr(callee);
+            let values = args.iter().map(|&a| self.arg_value(a)).collect();
+            return Expr::CallValue {
+                callee: Box::new(f),
+                args: values,
+                loc,
+            };
+        }
         if let Some(id) = self.cx.res.and_then(|r| r.locals.get(&callee)).copied() {
             if let Some(e) = self.mut_through_value(n, &args) {
                 return e;
@@ -678,23 +936,21 @@ impl<'c, 'a> Body<'c, 'a> {
                 loc,
             };
         }
+        if let Some(d) = facts.and_then(|f| f.dispatch.get(&callee)) {
+            return self.dispatch_call(n, callee, d, &args);
+        }
+        if let Some((e, want)) = facts.and_then(|f| f.causes.get(&callee)) {
+            return self.find_cause(n, callee, e, want);
+        }
         let Some(it) = facts.and_then(|f| f.items.get(&callee)).copied() else {
+            // A member the std listing leaves open (#100).
             let what = match self.ast().kind(callee) {
-                Some(SyntaxKind::FieldExpr) => format!("`.{}`", self.member_name(callee)),
-                _ => "a call through a function value".into(),
+                Some(SyntaxKind::FieldExpr) => {
+                    not_built(&format!("`.{}`", self.member_name(callee)), "#100")
+                }
+                _ => "internal error: a call of a name with no fact".into(),
             };
-            // A method found through an interface or bound, or one of the
-            // compiler-provided interfaces (`cmp`, `show`, …), is dispatch
-            // (#127); any other is a member the std listing leaves open
-            // (#100).
-            let dispatch = facts.is_some_and(|f| f.receivers.contains(&callee))
-                || ["cmp", "show", "eq", "hash"].contains(&self.member_name(callee).as_str());
-            let issue = if what.starts_with('`') && !dispatch {
-                "#100"
-            } else {
-                DISPATCH
-            };
-            return self.unsupported(callee, not_built(&what, issue));
+            return self.unsupported(callee, what);
         };
         if it.kind == ItemKind::Const {
             // A constant of function type is called as a function value.
@@ -709,54 +965,46 @@ impl<'c, 'a> Body<'c, 'a> {
                 loc,
             };
         }
-        let Some(&func) = self.cx.ids.funcs.get(&(it.unit, it.node)) else {
-            return self.unsupported(
-                callee,
-                not_built("a call of a foreign function", "foreign code"),
-            );
+        let func = match self.func_of(&it, callee) {
+            Ok(f) => f,
+            Err(why) => return self.unsupported(callee, why),
         };
         let mut out = Vec::new();
         if facts.is_some_and(|f| f.receivers.contains(&callee)) {
             let Some(recv) = self.exprs(callee).first().copied() else {
                 return self.unsupported(n, "internal error: a method with no receiver".into());
             };
-            let mut_self = facts.is_some_and(|f| f.mut_receivers.contains(&callee));
-            out.push(if mut_self {
-                match self.place(recv) {
-                    Some(p) => Arg::Mut(p),
-                    None => {
-                        return self.unsupported(
-                            recv,
-                            "internal error: a `mut self` receiver that is no place".into(),
-                        );
-                    }
-                }
-            } else {
-                Arg::Value(self.expr(recv))
-            });
-        }
-        for a in args {
-            if self.ast().has_keyword(a, Keyword::Mut) {
-                let Some(e) = self.exprs(a).first().copied() else {
-                    continue;
-                };
-                match self.place(e) {
-                    Some(p) => out.push(Arg::Mut(p)),
-                    None => {
-                        return self.unsupported(
-                            e,
-                            "internal error: a `mut` argument that is no place".into(),
-                        );
-                    }
-                }
-            } else {
-                out.push(Arg::Value(self.arg_value(a)));
+            match self.receiver_arg(callee, recv) {
+                Ok(a) => out.push(a),
+                Err(e) => return e,
             }
+        }
+        match self.call_args(&args) {
+            Ok(mut more) => out.append(&mut more),
+            Err(e) => return e,
         }
         Expr::Call {
             func,
             args: out,
             loc,
+        }
+    }
+
+    /// `e.find_cause<T>()` (DOC-SPEC 9): the traversal made for `e`'s
+    /// declared type and `T` in this instance.
+    fn find_cause(&mut self, n: u32, callee: u32, e: &Ty, want: &Ty) -> Expr {
+        let (e, want) = (self.ty(e), self.ty(want));
+        let func = match mono::cause_fn(self.cx, &e, &want) {
+            Ok(f) => f,
+            Err(why) => return self.unsupported(n, why),
+        };
+        let Some(recv) = self.exprs(callee).first().copied() else {
+            return self.unsupported(n, "internal error: `find_cause` with no receiver".into());
+        };
+        Expr::Call {
+            func,
+            args: vec![Arg::Value(self.expr(recv))],
+            loc: self.loc(n),
         }
     }
 
@@ -771,27 +1019,19 @@ impl<'c, 'a> Body<'c, 'a> {
         method: bool,
         args: &[u32],
     ) -> Expr {
+        let ord = match self.std_ord(callee, owner, name) {
+            Ok(o) => o,
+            Err(why) => return self.unsupported(n, why),
+        };
         let mut out = Vec::new();
         if method {
             let Some(recv) = self.exprs(callee).first().copied() else {
                 return self.unsupported(n, "internal error: a method with no receiver".into());
             };
-            let mut_self = self
-                .facts()
-                .is_some_and(|f| f.mut_receivers.contains(&callee));
-            out.push(if mut_self {
-                match self.place(recv) {
-                    Some(p) => Arg::Mut(p),
-                    None => {
-                        return self.unsupported(
-                            recv,
-                            "internal error: a `mut self` receiver that is no place".into(),
-                        );
-                    }
-                }
-            } else {
-                Arg::Value(self.expr(recv))
-            });
+            match self.receiver_arg(callee, recv) {
+                Ok(a) => out.push(a),
+                Err(e) => return e,
+            }
         }
         for &a in args {
             out.push(Arg::Value(self.arg_value(a)));
@@ -800,12 +1040,37 @@ impl<'c, 'a> Body<'c, 'a> {
             op: self.std_op(owner, name),
             args: out,
             loc: self.loc(n),
+            ord,
         }
     }
 
-    /// `R.of(value)` for refinement `r`.
-    fn refine_of(&mut self, n: u32, r: RefineOf, args: &[u32]) -> Expr {
-        let check = match r {
+    /// `R.of` as a value: a function of one argument doing what
+    /// `R.of(value)` does.
+    fn refine_value(&mut self, n: u32, r: RefineOf) -> Expr {
+        let Some(check) = self.refine_check(r) else {
+            return self.unsupported(n, refine_not_built());
+        };
+        let s = self.fresh();
+        let mut all = self.cx.lambdas.borrow_mut();
+        let id = all.len();
+        all.push(ir::Lambda {
+            loc: self.loc(n),
+            params: vec![Pat::Bind(s)],
+            captures: Vec::new(),
+            slots: 0,
+            body: Expr::RefineOf {
+                check,
+                value: Box::new(Expr::Local(s)),
+            },
+        });
+        drop(all);
+        self.own_lambdas.push(id);
+        Expr::Closure(u32::try_from(id).unwrap_or(u32::MAX))
+    }
+
+    /// What `.of` of refinement `r` checks, when it is built.
+    fn refine_check(&self, r: RefineOf) -> Option<ir::Refine> {
+        match r {
             RefineOf::Pkg { unit, decl } => self.cx.ids.refines.get(&(unit, decl)).copied(),
             RefineOf::Prelude(name) => match name {
                 "Natural" => Some(ir::Refine::Int {
@@ -822,15 +1087,13 @@ impl<'c, 'a> Body<'c, 'a> {
                 }),
                 _ => None,
             },
-        };
-        let Some(check) = check else {
-            return self.unsupported(
-                n,
-                not_built(
-                    "`.of` on a `matching` refinement or one whose bounds are not literals",
-                    "step 6",
-                ),
-            );
+        }
+    }
+
+    /// `R.of(value)` for refinement `r`.
+    fn refine_of(&mut self, n: u32, r: RefineOf, args: &[u32]) -> Expr {
+        let Some(check) = self.refine_check(r) else {
+            return self.unsupported(n, refine_not_built());
         };
         let Some(&a) = args.first() else {
             return self.unsupported(n, "internal error: `.of` with no value".into());
@@ -1007,14 +1270,38 @@ impl<'c, 'a> Body<'c, 'a> {
             Some(Punct::Ge) => BinOp::Ge,
             _ => return self.unsupported(n, "internal error: a binary operator".into()),
         };
+        let loc = self.loc(n);
+        // `+ - *` and `< <= > >=` on a type with no built-in one call its
+        // `Add`, `Sub`, `Mul` or `Ord` (DOC-SPEC 6).
+        let iface = match op {
+            BinOp::Add => Some(("Add", "add")),
+            BinOp::Sub => Some(("Sub", "sub")),
+            BinOp::Mul => Some(("Mul", "mul")),
+            BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => Some(("Ord", "cmp")),
+            _ => None,
+        };
+        let operand = self
+            .facts()
+            .and_then(|f| f.ops.get(&n))
+            .map(|t| self.ty(t))
+            .filter(|t| !matches!(self.cx.env.root(t), Ty::Prim(_) | Ty::Unit));
+        if let (Some((i, m)), Some(t)) = (iface, operand) {
+            let target = mono::resolve(self.cx, &Def::Prelude(i), m, &t);
+            let args = vec![Arg::Value(self.expr(l)), Arg::Value(self.expr(r))];
+            let call = self.run(target, args, loc);
+            return if i == "Ord" {
+                Expr::OrdTest {
+                    op,
+                    ord: Box::new(call),
+                    loc,
+                }
+            } else {
+                call
+            };
+        }
         let lhs = Box::new(self.expr(l));
         let rhs = Box::new(self.expr(r));
-        Expr::Binary {
-            op,
-            lhs,
-            rhs,
-            loc: self.loc(n),
-        }
+        Expr::Binary { op, lhs, rhs, loc }
     }
 
     fn if_expr(&mut self, n: u32) -> Expr {
@@ -1244,10 +1531,7 @@ impl<'c, 'a> Body<'c, 'a> {
                 Pat::Tuple(kids.into_iter().map(|c| self.pattern(c)).collect())
             }
             SyntaxKind::CtorPat => self.ctor_pattern(p),
-            SyntaxKind::IsPat => Pat::Unsupported {
-                what: not_built("an `is` pattern", DISPATCH),
-                loc,
-            },
+            SyntaxKind::IsPat => self.is_pattern(p, loc),
             _ => Pat::Unsupported {
                 what: format!(
                     "internal error: no lowering for the pattern {}",
@@ -1255,6 +1539,35 @@ impl<'c, 'a> Body<'c, 'a> {
                 ),
                 loc,
             },
+        }
+    }
+
+    /// `e is T`: the member `T` of an error union, by its type and type
+    /// arguments in this instance (design 034).
+    fn is_pattern(&mut self, p: u32, loc: Loc) -> Pat {
+        let t = self
+            .facts()
+            .and_then(|f| f.is_pats.get(&p))
+            .map(|t| self.ty(t));
+        let Some((ty, targs)) = t.as_ref().and_then(|t| mono::member_key(self.cx, t)) else {
+            return Pat::Unsupported {
+                what: not_built(
+                    "an `is` pattern on a member that is no package type",
+                    "step 5",
+                ),
+                loc,
+            };
+        };
+        let bound = self.cx.res.is_some_and(|r| r.binds.contains_key(&p));
+        let pat = if bound {
+            Pat::Bind(self.binding(p))
+        } else {
+            Pat::Wild
+        };
+        Pat::Is {
+            ty,
+            targs,
+            pat: Box::new(pat),
         }
     }
 
@@ -1384,6 +1697,24 @@ impl<'c, 'a> Body<'c, 'a> {
         }
         Pat::Ctor { name, fields }
     }
+}
+
+fn refine_not_built() -> String {
+    not_built(
+        "`.of` on a `matching` refinement or one whose bounds are not literals",
+        "step 6",
+    )
+}
+
+/// The value at place `p`.
+fn place_expr(p: Place) -> Expr {
+    p.fields
+        .into_iter()
+        .fold(Expr::Local(p.root), |base, name| Expr::Field {
+            base: Box::new(base),
+            name,
+            loc: Loc::default(),
+        })
 }
 
 fn is_expr(k: SyntaxKind) -> bool {

@@ -299,6 +299,9 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0250", "not-data", false,
         "type is not `Data`",
         "`==` and `!=`, and anything that needs `Data` (a `T: Data` bound, `json.encode`), take a type that implements `Data`. The compiler implements it for a type whose fields and payloads all do: not for a function type, a `Seq`, a resource, a task, a capability or a handle. A type parameter is `Data` only under the bound `T: Data`.\n\nExample: `a == b` where `a: Holder` and `Holder = { run: fn(Int) -> Int }`.\n\nFix: compare the fields that are `Data`, or add the bound `T: Data`.";
+    "E0251", "instantiation-cycle", false,
+        "generic function needs a copy for ever larger types",
+        "Each set of type arguments gets its own copy of a generic function, so the set of copies must be finite. A generic function that calls itself, directly or through other generic functions, with type arguments that grow on each round would need a copy for every size. The error is at the definition, at the call that closes the cycle.\n\nExample: `fn nest<T: Show>(x: T; depth: Int) -> String` that calls `nest(Wrap(x), depth: depth - 1)`.\n\nFix: keep the type arguments the same on each round, for example by recursing on a sum type such as `type Tree = | Leaf(v: Int) | Node(inner: Tree)`, or by turning the value into one fixed type (`x.show()`) before the call.";
     "E0260", "cyclic-constant", false,
         "constant needs its own value",
         "A constant's initializer is evaluated at compile time, so it must not need the constant's own value, directly or through other constants.\n\nExample: `let ping: Int = pong` and `let pong: Int = ping + 1`.\n\nFix: give one of the constants a value that does not depend on the others, or compute the value in a function.";

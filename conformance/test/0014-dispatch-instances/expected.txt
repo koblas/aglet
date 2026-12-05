@@ -1,0 +1,17 @@
+ok    app.one_head_instances
+ok    app.tuples_unit_and_functions
+ok    app.blanket_impls
+ok    app.associated_functions_through_a_bound
+ok    app.functions_as_values
+ok    app.refinements_use_their_base
+ok    app.union_members_of_one_head
+ok    app.union_equality_sees_the_member
+ok    app.find_cause_by_declared_type
+ok    app.recursion_in_one_instance
+ok    app.orders_by_a_key_and_a_refinement
+ok    app.union_members_with_a_conditional_impl
+ok    app.generic_inherent_methods
+ok    app.refinement_arguments_name_their_own_member
+ok    app.question_mark_widens_a_generic_error
+
+15 tests: 15 passed, 0 failed

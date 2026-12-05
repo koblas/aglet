@@ -1,0 +1,24 @@
+module app
+
+fn a_trapping_cmp_from_sort(t: Test) {
+  t.equal([Hot(3), Hot(2)].sort(), want: [Hot(2), Hot(3)])
+}
+
+fn a_trapping_cmp_from_a_map_key(t: Test) {
+  let m = Map.from([(Hot(3), "b"), (Hot(2), "a")])
+  t.equal(m.len(), want: 2)
+}
+
+fn overflow_in_a_user_add(t: Test) {
+  t.equal(sum(Big(9223372036854775807), b: Big(1)), want: Big(0))
+}
+
+fn an_inconsistent_cmp_gives_a_permutation(t: Test) {
+  let xs = [Chaos(3), Chaos(1), Chaos(2), Chaos(1)]
+  t.equal(values(xs.sort()).sort(), want: [1, 1, 2, 3])
+  t.equal(values(xs.seq().to_set().to_list()).sort(), want: [1, 1, 2, 3])
+}
+
+fn find_cause_in_a_type_that_does_not_close(t: Test) {
+  t.equal(deepest(Leaf(Lost(1))), want: Some(Lost(1)))
+}

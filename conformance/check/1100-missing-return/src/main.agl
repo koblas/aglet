@@ -76,7 +76,7 @@ fn half(n: Int) -> Int
 // A tail from a std member the checker does not model (RT-8, SL-6).
 fn trimmed(s: String) -> String {
   let t = s
-  t.show()
+  t.shouted()
 }
 
 // A tail from a typed std member (design 027).

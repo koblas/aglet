@@ -8,8 +8,8 @@
 use crate::natives::{self, Native};
 use crate::value::{self, Callable, Closure, Value, compare, data_name, equal, field_index};
 use agl_ir::{
-    Arg, BinOp, Expr, FieldKey, FloatTy, FuncId, IntTy, Loc, MAX_DEPTH, Mode, Pat, Place, Program,
-    Refine, Stmt, TestOp, UnOp,
+    Arg, BinOp, Expr, FieldKey, FloatTy, FuncId, IntTy, Loc, MAX_DEPTH, Mode, OrdBy, Pat, Place,
+    Program, Refine, Stmt, TestOp, UnOp,
 };
 use std::cmp::Ordering;
 use std::rc::Rc;
@@ -67,6 +67,8 @@ pub(crate) struct Interp<'p> {
     pub(crate) reports: Vec<Report>,
     /// The native of each entry of `prog.std`, when one is built.
     natives: Vec<Option<Native>>,
+    /// The order the running native sorts and searches by (design 034).
+    ord: Option<OrdBy>,
 }
 
 pub(crate) fn fail<T>(stop: Stop, loc: Loc) -> Eval<T> {
@@ -102,6 +104,7 @@ impl<'p> Interp<'p> {
                 .iter()
                 .map(|r| natives::lookup(&r.owner, &r.name))
                 .collect(),
+            ord: None,
         }
     }
 
@@ -352,13 +355,21 @@ impl<'p> Interp<'p> {
                 self.here = *loc;
                 self.call(*func, values, &back, *loc)
             }
-            Expr::Std { op, args, loc } => self.std_call(*op, args, *loc),
+            Expr::Std { op, args, loc, ord } => {
+                // A package `cmp` the native calls may itself call a native
+                // that orders another type.
+                let outer = std::mem::replace(&mut self.ord, *ord);
+                let r = self.std_call(*op, args, *loc);
+                self.ord = outer;
+                r
+            }
             Expr::Func(f) => Ok(Value::Func(Callable::Named(*f))),
-            Expr::CtorFunc { ty, variant } => Ok(Value::Func(Callable::Ctor {
+            Expr::CtorFunc { ty, targs, variant } => Ok(Value::Func(Callable::Ctor {
                 ty: *ty,
+                targs: *targs,
                 variant: *variant,
             })),
-            Expr::StdFunc(op) => Ok(Value::Func(Callable::Std(*op))),
+            Expr::StdFunc { op, ord } => Ok(Value::Func(Callable::Std { op: *op, ord: *ord })),
             Expr::Closure(id) => {
                 let Some(l) = self.prog.lambdas.get(*id as usize) else {
                     return internal("an unknown lambda");
@@ -400,12 +411,34 @@ impl<'p> Interp<'p> {
                 let ok = refine_holds(*check, &v);
                 Ok(self.option(ok.then_some(v)))
             }
-            Expr::Construct { ty, variant, args } => {
+            Expr::Construct {
+                ty,
+                targs,
+                variant,
+                args,
+            } => {
                 let mut fields = Vec::with_capacity(args.len());
                 for a in args {
                     fields.push(self.eval(a)?);
                 }
-                Ok(Value::data(*ty, *variant, fields))
+                Ok(Value::built(*ty, *targs, *variant, fields))
+            }
+            Expr::Cmp { lhs, rhs, loc } => {
+                let a = self.eval(lhs)?;
+                let b = self.eval(rhs)?;
+                match compare(&a, &b) {
+                    Some(o) => Ok(self.ordering(o)),
+                    None => {
+                        self.here = *loc;
+                        internal("a built-in `cmp` of values with no built-in order")
+                    }
+                }
+            }
+            Expr::OrdTest { op, ord, loc } => {
+                let o = self.eval(ord)?;
+                self.here = *loc;
+                let o = self.ordering_of(&o)?;
+                Ok(Value::Bool(holds(*op, o)))
             }
             Expr::Field { base, name, .. } => {
                 let v = self.eval(base)?;
@@ -733,6 +766,12 @@ impl<'p> Interp<'p> {
                 }
                 Ok(true)
             }
+            Pat::Is { ty, targs, pat } => match v {
+                Value::Data(d) if d.ty == *ty && value::same_args(d.targs, *targs) => {
+                    self.bind(pat, v)
+                }
+                _ => Ok(false),
+            },
             Pat::Unsupported { what, loc } => fail(Stop::Unsupported(what.clone()), *loc),
         }
     }
@@ -809,10 +848,15 @@ impl<'p> Interp<'p> {
     pub(crate) fn call_value(&mut self, f: &Value, args: Vec<Value>, loc: Loc) -> Eval<Value> {
         match f {
             Value::Func(Callable::Named(id)) => self.call(*id, args, &[], loc),
-            Value::Func(Callable::Ctor { ty, variant }) => Ok(Value::data(*ty, *variant, args)),
-            Value::Func(Callable::Std(op)) => {
+            Value::Func(Callable::Ctor { ty, targs, variant }) => {
+                Ok(Value::built(*ty, *targs, *variant, args))
+            }
+            Value::Func(Callable::Std { op, ord }) => {
                 let mut args = args;
-                self.native(*op, &mut args, loc)
+                let outer = std::mem::replace(&mut self.ord, *ord);
+                let r = self.native(*op, &mut args, loc);
+                self.ord = outer;
+                r
             }
             Value::Func(Callable::Closure(c)) => self.call_closure(c, args, loc),
             _ => internal("a call of a value that is no function"),
@@ -864,6 +908,44 @@ impl<'p> Interp<'p> {
         match v {
             Some(v) => Value::data(ty, Some(0), vec![v]),
             None => Value::data(ty, Some(1), Vec::new()),
+        }
+    }
+
+    /// An `Ordering` value.
+    pub(crate) fn ordering(&self, o: Ordering) -> Value {
+        let v = match o {
+            Ordering::Less => 0,
+            Ordering::Equal => 1,
+            Ordering::Greater => 2,
+        };
+        Value::data(self.prog.prelude.ordering, Some(v), Vec::new())
+    }
+
+    /// The order an `Ordering` value names.
+    fn ordering_of(&self, v: &Value) -> Eval<Ordering> {
+        match v {
+            Value::Data(d) if d.ty == self.prog.prelude.ordering => match d.variant {
+                Some(0) => Ok(Ordering::Less),
+                Some(1) => Ok(Ordering::Equal),
+                Some(2) => Ok(Ordering::Greater),
+                _ => internal("an `Ordering` with no variant"),
+            },
+            _ => internal("a `cmp` that gave no `Ordering`"),
+        }
+    }
+
+    /// The order of `a` and `b` that the running native uses (design 034):
+    /// a package `cmp`, which may trap, or the built-in one.
+    pub(crate) fn order(&mut self, a: &Value, b: &Value, loc: Loc) -> Eval<Ordering> {
+        match self.ord {
+            Some(OrdBy::Func(f)) => {
+                let o = self.call(f, vec![a.clone(), b.clone()], &[], loc)?;
+                self.ordering_of(&o)
+            }
+            Some(OrdBy::Builtin) | None => match compare(a, b) {
+                Some(o) => Ok(o),
+                None => internal("an order of values with no built-in order"),
+            },
         }
     }
 
@@ -1023,21 +1105,24 @@ fn unary(op: UnOp, v: Value, loc: Loc) -> Eval<Value> {
     }
 }
 
+/// Whether ordering `o` satisfies comparison `op`.
+fn holds(op: BinOp, o: Ordering) -> bool {
+    match op {
+        BinOp::Lt => o == Ordering::Less,
+        BinOp::Le => o != Ordering::Greater,
+        BinOp::Gt => o == Ordering::Greater,
+        _ => o != Ordering::Less,
+    }
+}
+
 fn binary(op: BinOp, a: Value, b: Value, loc: Loc) -> Eval<Value> {
     match op {
         BinOp::Eq => return Ok(Value::Bool(equal(&a, &b))),
         BinOp::Ne => return Ok(Value::Bool(!equal(&a, &b))),
         BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => {
-            let ord = match compare(&a, &b) {
-                Some(o) => o,
-                None => {
-                    return fail(
-                        Stop::Unsupported(
-                            "not built yet in the bootstrap interpreter: comparing values through `Ord` (#127)".into(),
-                        ),
-                        loc,
-                    );
-                }
+            // Lowering sends a package `cmp` through `OrdTest` (design 034).
+            let Some(ord) = compare(&a, &b) else {
+                return internal("a built-in comparison of values with no built-in order");
             };
             let r = match op {
                 BinOp::Lt => ord == Ordering::Less,
@@ -1081,12 +1166,8 @@ fn binary(op: BinOp, a: Value, b: Value, loc: Loc) -> Eval<Value> {
             };
             Ok(float(r, ty))
         }
-        (Value::Data(_), Value::Data(_)) => fail(
-            Stop::Unsupported(
-                "not built yet in the bootstrap interpreter: arithmetic through `Add`, `Sub` or `Mul` (#127)".into(),
-            ),
-            loc,
-        ),
+        // Lowering sends a package `add`, `sub` or `mul` through a call
+        // (design 034).
         _ => internal("an operator on values of the wrong type"),
     }
 }

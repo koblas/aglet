@@ -1,0 +1,207 @@
+module app
+
+pub interface Describe {
+  fn describe(self) -> String
+}
+
+pub interface Zero {
+  fn zero() -> Self
+}
+
+pub interface Into<U> {
+  fn into(self) -> U
+}
+
+/// Implemented for every type: a blanket impl.
+pub interface Tagged {
+  fn tag(self) -> String
+}
+
+impl<T> Tagged for T {
+  fn tag(self) -> String { "tagged" }
+}
+
+pub type Box<T> = { v: T, w: Int }
+
+impl Describe for Box<Int> {
+  fn describe(self) -> String { f"box of int {self.v}" }
+}
+
+impl Describe for Box<String> {
+  fn describe(self) -> String { f"box of string {self.v}" }
+}
+
+/// Two instances whose values look the same at run time when empty.
+pub type Bag<T> = { items: List<T> }
+
+impl Describe for Bag<Int> {
+  fn describe(self) -> String { "bag of ints" }
+}
+
+impl Describe for Bag<String> {
+  fn describe(self) -> String { "bag of strings" }
+}
+
+impl Show for Box<Int> {
+  fn show(self) -> String { "int box" }
+}
+
+impl Show for Box<String> {
+  fn show(self) -> String { "string box" }
+}
+
+impl Describe for (Int, Int) {
+  fn describe(self) -> String { "two ints" }
+}
+
+impl Describe for (String, String) {
+  fn describe(self) -> String { "two strings" }
+}
+
+impl Describe for () {
+  fn describe(self) -> String { "unit" }
+}
+
+impl Describe for fn(Int) -> Int {
+  fn describe(self) -> String { f"function giving {self(1)}" }
+}
+
+pub type Coin = { cents: Int }
+
+impl Zero for Coin {
+  fn zero() -> Coin {
+    Coin(0)
+  }
+}
+
+impl Into<String> for Coin {
+  fn into(self) -> String { f"{self.cents} cents" }
+}
+
+pub type Pct = Int in 0..=100
+
+/// `Int` has no `Describe`, so this is `Pct`'s own.
+impl Describe for Pct {
+  fn describe(self) -> String { f"{self} percent" }
+}
+
+pub type Holder = { cause: Box<String>, other: Box<Int> }
+
+pub fn d<T: Describe>(x: T) -> String {
+  x.describe()
+}
+
+pub fn both<T: Describe>(a: T; b: T) -> String { f"{a.describe()}+{b.describe()}" }
+
+pub fn made<T: Zero>() -> T {
+  T.zero()
+}
+
+pub fn text<T: Into<String>>(x: T) -> String {
+  x.into()
+}
+
+pub fn shown<T: Show>(x: T) -> String { f"<{x}>" }
+
+pub fn tags<T>(x: T) -> String {
+  x.tag()
+}
+
+pub fn bigger<T: Ord>(a: T; b: T) -> T {
+  if a > b {
+    a
+  } else {
+    b
+  }
+}
+
+pub fn count<T>(xs: List<T>) -> Int {
+  match xs.first() {
+    None => 0,
+    Some(_) => 1 + count(xs.slice(from: 1, to: xs.len())),
+  }
+}
+
+pub fn which(r: Result<Int, Box<Int> | Box<String>>) -> String {
+  match r {
+    Ok(n) => f"ok {n}",
+    Err(e is Box<String>) => f"string {e.v}",
+    Err(e is Box<Int>) => f"int {e.v}",
+  }
+}
+
+pub fn told(r: Result<Int, Box<Int> | Box<String>>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(e) => f"{e.describe()} / {e} / {d(e)}",
+  }
+}
+
+pub fn failing(n: Int) -> Result<Int, Box<Int>> {
+  if n > 0 {
+    Ok(n)
+  } else {
+    Err(Box(v: n, w: 0))
+  }
+}
+
+/// `?` widens `Box<Int>` into the union.
+pub fn widened(n: Int) -> Result<Int, Box<Int> | Box<String>> {
+  let x = failing(n)?
+  if x > 5 {
+    return Err(Box(v: "big", w: 0))
+  }
+  return Ok(x)
+}
+
+/// An order the other way round from `Int`'s.
+pub type Rank = new Int
+
+impl Ord for Rank {
+  fn cmp(self, other: Rank) -> Ordering {
+    other.value.cmp(self.value)
+  }
+}
+
+pub type Tin<T> = { item: T }
+
+/// A conditional impl: each union member below uses its own instance.
+impl<T: Show> Show for Tin<T> {
+  fn show(self) -> String { f"tin of {self.item}" }
+}
+
+pub fn opened(r: Result<Int, Tin<Int> | Tin<String>>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(e) => f"{e}",
+  }
+}
+
+impl Coin {
+  pub fn with<T>(self, x: T) -> (Int, T) {
+    (self.cents, x)
+  }
+}
+
+/// `Box<Pct>` and `Box<Int>` are two members: type arguments are
+/// invariant.
+pub fn kind(r: Result<Int, Box<Pct> | Box<Int>>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(e is Box<Pct>) => f"pct {e.v}",
+    Err(e is Box<Int>) => f"int {e.v}",
+  }
+}
+
+pub fn boxed<T>(x: T; fail: Bool) -> Result<Int, Box<T>> {
+  if fail {
+    return Err(Box(v: x, w: 0))
+  }
+  return Ok(0)
+}
+
+/// `?` widens the instance's `Box<Int>` into the union.
+pub fn rethrown(n: Int) -> Result<Int, Box<Int> | Box<String>> {
+  let _ = boxed(n, fail: n > 0)?
+  return Ok(n)
+}

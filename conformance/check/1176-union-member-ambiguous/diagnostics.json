@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Bag<Int> | Bag<String>`, found `Bag<_>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 18
+      }
+    }
+  }
+]
