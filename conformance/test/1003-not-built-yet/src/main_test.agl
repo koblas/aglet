@@ -1,5 +1,8 @@
 module app
 
+import std.json
+import std.time
+
 fn mut_argument_through_a_function_value(t: Test) {
   var n = 1
   let bump: fn(mut Int) -> () = increment
@@ -23,4 +26,13 @@ fn simulated_io(t: Test) {
 
 fn associated_constant(t: Test) {
   t.equal(Int.max_value, want: 0)
+}
+
+// The I/O std is typed but runs in build step 5 (design 036).
+fn io_std_function(t: Test) {
+  t.equal(json.encode(1), want: "1")
+}
+
+fn io_std_method(t: Test) {
+  t.equal(time.ms(5).to_ms(), want: 5)
 }

@@ -1,0 +1,16 @@
+module app
+
+fn apply(f: fn(Int) -> Int) -> Int {
+  f(1)
+}
+
+// `push` takes `mut self`, so it would change the captured `xs`, which
+// the closure only copies (E0420).
+fn grows() -> Int {
+  var xs = [1]
+  let n = apply(fn(k) {
+    xs.push(k)
+    return k
+  })
+  return n + xs.len()
+}

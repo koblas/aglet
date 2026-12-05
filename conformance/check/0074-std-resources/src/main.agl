@@ -1,0 +1,37 @@
+module app
+
+import std.fs
+
+// DOC-SPEC 10: a package resource built from a library one. Its `take
+// self` method finishes it by finishing each resource field.
+resource type Upload = { file: fs.File, name: String }
+
+impl Upload {
+  fn done(take self, files: Fs) -> Result<String, fs.Error | Cancelled> {
+    self.file.close(files)?
+    return Ok(self.name)
+  }
+}
+
+fn start(files: Fs, name: String) -> Result<Upload, fs.Error | Cancelled> {
+  let file = files.create(name)?
+  return Ok(Upload(file: file, name: name))
+}
+
+// A resource inside `Option` and `Result` is propagated or matched.
+fn maybe(files: Fs, path: String) -> Result<Option<fs.File>, fs.Error | Cancelled> {
+  let file = files.open(path)?
+  return Ok(Some(file))
+}
+
+fn finish(files: Fs, file: take Option<fs.File>) -> Result<(), fs.Error | Cancelled> {
+  match file {
+    Some(f) => f.close(files),
+    None => Ok(()),
+  }
+}
+
+// A read parameter lends the file: it may be used, not finished.
+fn peek(files: Fs, file: fs.File) -> Result<Option<String>, fs.Error | Cancelled> {
+  file.read_line(files)
+}

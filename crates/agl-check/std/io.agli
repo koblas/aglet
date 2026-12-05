@@ -1,0 +1,41 @@
+// The capabilities' methods that no std module holds: DOC-SPEC 11 (`Io`,
+// `Group`, `Task`) and 13 (`Console`, `Rand`, `Log`), in the notation of
+// `api.agli`. Each `impl` header line names the owner of the `fn` lines
+// after it. `Log`'s prose line is spelled out (decision SL-18). The
+// accessors `io.fs`, `io.clock`, … and `g.io` are fields, not listed here
+// (decision SL-15). The other capabilities' methods sit in the file of the
+// module their listing is under (`Clock` in time.agli, `Fs` in fs.agli).
+
+impl Io
+fn group<T>(self, body: fn(Group) -> T) -> T
+fn within<T>(self, limit: time.Duration, body: fn(Io) -> T) -> Timed<T>
+fn isolate<T>(self, body: fn(Io) -> T) -> Result<T, Trap>
+fn checkpoint(self) -> Result<(), Cancelled>
+fn now(self) -> time.Instant
+fn elapsed(self) -> time.Duration
+
+impl Group
+fn spawn<T>(self, body: fn(Io) -> T) -> Task<T>
+
+impl<T> Task<T>
+fn join(take self) -> Result<T, Cancelled>
+fn cancel(take self)
+
+impl Console
+fn print(self, line: String) -> Result<(), Cancelled>
+fn read_line(self) -> Result<Option<String>, Cancelled>
+
+impl Rand
+fn int(self; low: Int, high: Int) -> Int
+fn float(self) -> Float
+fn bytes(self, count: Natural) -> Bytes
+
+impl Log
+fn debug(self, message: String)
+fn debug_with(self, message: String; fields: List<(String, String)>)
+fn info(self, message: String)
+fn info_with(self, message: String; fields: List<(String, String)>)
+fn warn(self, message: String)
+fn warn_with(self, message: String; fields: List<(String, String)>)
+fn error(self, message: String)
+fn error_with(self, message: String; fields: List<(String, String)>)

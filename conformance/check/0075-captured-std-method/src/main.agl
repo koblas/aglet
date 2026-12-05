@@ -1,0 +1,21 @@
+module app
+
+fn apply(f: fn(Int) -> List<Int>) -> List<Int> {
+  f(1)
+}
+
+// A closure that changes only its own list, or returns the new value,
+// changes nothing it captured (DOC-SPEC 5).
+fn own_list() -> List<Int> {
+  apply(fn(k) {
+    var xs = [0]
+    xs.push(k)
+    return xs
+  })
+}
+
+fn returns_new(base: List<Int>) -> List<Int> {
+  apply(fn(k) {
+    base.map(fn(x) { x + k })
+  })
+}

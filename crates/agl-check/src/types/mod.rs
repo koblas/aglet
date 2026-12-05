@@ -89,6 +89,17 @@ pub(crate) fn check_file(
     // scope walk's E0161 on it (fix `t: _`) would leave that standing.
     // Removed last, since `wholes`, `of_fixes` and `plain_fixes` hold
     // indices into `out`.
+    if !typed.mode_misses.is_empty() {
+        let missed = |d: &Diagnostic| {
+            d.related.iter().any(|r| {
+                typed
+                    .mode_misses
+                    .iter()
+                    .any(|p| p.start <= r.span.start && r.span.end <= p.end)
+            })
+        };
+        out.retain(|d| !(d.code == "E0400" && missed(d)));
+    }
     if !typed.stray.is_empty() || !typed.dead.is_empty() {
         let dead = |s: &agl_syntax::Span| {
             typed

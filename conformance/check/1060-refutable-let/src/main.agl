@@ -1,6 +1,6 @@
 module app
 
-import std.json
+import std.http
 
 type Missing = { key: String }
 
@@ -54,7 +54,7 @@ fn nested(o: Option<Option<Int>>) -> Int {
   return a
 }
 
-fn unknown(v: json.Value) -> Int {
+fn unknown(v: http.Response) -> Int {
   let Some(x) = v.get("k")
   return x
 }

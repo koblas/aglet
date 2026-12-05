@@ -16,7 +16,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), task.Closed | Cancelled> {
   let received = io.group(fn(g) -> Result<Option<String>, task.Closed | Cancelled> {
     let pinger = g.spawn(fn(t) { messages.send(t, "ping") })
     let message = inbox.recv(g.io)?
-    pinger.join()?
+    pinger.join()??
     return Ok(message)
   })?
   match received {

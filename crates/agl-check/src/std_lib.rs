@@ -186,9 +186,24 @@ pub(crate) const MODULES: &[StdModule] = &[
             "log_lines",
             "printed",
             "stand_in",
+            "platform",
         ],
         types: &[],
         ctors: &[],
+    },
+    StdModule {
+        name: "env",
+        closed: true,
+        values: &[],
+        types: &[("Platform", false), ("Os", false), ("Arch", false)],
+        ctors: &[
+            ("Platform", 2),
+            ("Linux", 0),
+            ("MacOs", 0),
+            ("Windows", 0),
+            ("X64", 0),
+            ("Arm64", 0),
+        ],
     },
     open("service"),
     // Open: its functions are not listed (STD-1). `Statement` is the type
@@ -207,8 +222,8 @@ pub(crate) const MODULES: &[StdModule] = &[
         // The sized integers are the prelude's (decision N-31); `std.c` adds
         // only what the prelude lacks.
         types: &[("Size", false), ("Str", true)],
-        // Refinements are built with `.of`, not a constructor.
-        ctors: &[],
+        // `Size` is a newtype, built as `c.Size(n)` (DOC-SPEC 4).
+        ctors: &[("Size", 1)],
     },
 ];
 

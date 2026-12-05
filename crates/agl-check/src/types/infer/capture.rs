@@ -442,8 +442,10 @@ impl Walk<'_, '_> {
             return self.type_arg_resource(var, t, callee, param, span);
         }
         // A call with a written one (`t.forall<Io>(…)`) has its report; the
-        // bounds are not judged either.
-        if matches!(var, Ty::Var(v) if self.sc_vars.contains(v)) || self.sc_written.contains(&span)
+        // bounds are not judged either. One a closure's result decides is
+        // reported at the closure.
+        if matches!(var, Ty::Var(v) if self.sc_vars.contains(v) || self.closure_vars.contains(v))
+            || self.sc_written.contains(&span)
         {
             return true;
         }

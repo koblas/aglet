@@ -123,7 +123,7 @@
     "code": "E0320",
     "docs": "agl explain E0320",
     "fixes": [],
-    "message": "`?` needs a function that returns an `Option` or a `Result`; this one returns `Int`",
+    "message": "`?` on a `Result` needs a function that returns a `Result`; this one returns `Int`",
     "related": [],
     "rule": "try-mismatch",
     "severity": "error",

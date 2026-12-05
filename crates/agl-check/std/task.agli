@@ -1,0 +1,24 @@
+module std.task
+
+// DOC-SPEC 11's `std.task` listing, with the handles' methods. The
+// handle types are opaque (decision EX-7).
+
+pub opaque type Sender<T>
+pub opaque type Receiver<T>
+pub opaque type Locked<T>
+pub fn channel<T>(io: Io; capacity: Positive) -> (Sender<T>, Receiver<T>)
+pub fn locked<T>(io: Io, value: T) -> Locked<T>
+pub fn each<A, T>(io: Io, items: List<A>, body: fn(Io, A) -> T; limit: Positive) -> List<T>
+pub type Closed = | Closed
+pub type Poisoned = | Poisoned
+
+impl<T> Sender<T>
+fn send(self, io: Io, message: T) -> Result<(), Closed | Cancelled>
+fn close(self, io: Io)
+
+impl<T> Receiver<T>
+fn recv(self, io: Io) -> Result<Option<T>, Cancelled>
+
+impl<T> Locked<T>
+fn with<R>(self, io: Io, body: fn(mut T) -> R) -> Result<R, Poisoned | Cancelled>
+fn read(self, io: Io) -> Result<T, Poisoned | Cancelled>

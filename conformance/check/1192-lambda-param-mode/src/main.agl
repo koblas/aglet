@@ -1,0 +1,34 @@
+module app
+
+import std.net
+import std.task
+
+// A lambda's parameter modes are part of its type (decision SL-23): a
+// `mut` parameter where none is expected is E0200.
+fn apply(g: fn(Int) -> Int) -> Int {
+  g(1)
+}
+
+fn written_mut() -> Int {
+  apply(fn(mut x) {
+    x = x + 1
+    return x
+  })
+}
+
+// An expected `mut` or `take` left out is that one E0200: no E0400 for
+// assigning the parameter, no E0503 for giving it away.
+fn bump(io: Io, cell: task.Locked<Int>) -> Result<(), task.Poisoned | Cancelled> {
+  cell.with(io, fn(n) { n = n + 1 })
+}
+
+fn finish(io: Io, c: take net.Conn) {
+  match c.close(io.net) {
+    Ok(_) => (),
+    Err(_) => (),
+  }
+}
+
+fn listen(io: Io, l: take net.Listener) -> Result<(), net.Error | Cancelled> {
+  net.serve(io, take l, fn(x, c) { finish(x, take c) })
+}

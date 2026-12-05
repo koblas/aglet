@@ -1,0 +1,12 @@
+module std.proc
+
+// DOC-SPEC 13, "Other capabilities and test controls".
+
+pub type Output = { status: Int, stdout: Bytes, stderr: Bytes }
+pub type Error =
+  | NotFound(program: String)
+  | Denied(program: String)
+  | Failed(reason: String)
+
+impl Proc
+fn run(self, program: String; args: List<String>, stdin: Bytes) -> Result<Output, Error | Cancelled>

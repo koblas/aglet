@@ -493,6 +493,28 @@ fn interface_file_items() {
     );
 }
 
+/// An interface file may declare a type with no body, as `agl api` writes
+/// an opaque one; a source file may not.
+#[test]
+fn interface_type_without_body() {
+    let src = "module std.x\n\npub opaque type Secret\npub resource type File\npub opaque type Cell<T>\npub type Port = Int in 0..=9\n";
+    let p = parse_interface(src);
+    assert!(p.diagnostics.is_empty(), "{:?}", codes(&p));
+    let decls = p
+        .tree
+        .preorder()
+        .filter(
+            |e| matches!(e, WalkEvent::Enter(n) if p.tree.kind(*n) == Some(SyntaxKind::TypeDecl)),
+        )
+        .count();
+    assert_eq!(decls, 4);
+    let p = parse_file("module a\n\npub opaque type Secret\n");
+    assert!(!p.diagnostics.is_empty());
+    // A plain type needs its body even in an interface file.
+    let p = parse_interface("module std.x\n\npub type Bare\n");
+    assert!(!p.diagnostics.is_empty());
+}
+
 /// A source file keeps E0050 on a bodiless `fn`, and has no `Owner.name`
 /// item.
 #[test]

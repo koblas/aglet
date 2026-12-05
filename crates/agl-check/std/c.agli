@@ -1,0 +1,10 @@
+module std.c
+
+// DOC-SPEC 13, "Foreign types". C's fixed-width integers are the
+// prelude's (decision N-31).
+
+pub type Size = new UInt64
+pub opaque type Str
+
+impl Str
+Str.of(text: String) -> Option<Str>

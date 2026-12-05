@@ -3,10 +3,11 @@
 //! interfaces supply, E0197 for a member the use may not see, and the
 //! method idioms E0028 and E0040.
 
-use super::{Callee, Walk, arg_label, arg_mode};
+use super::{Callee, Walk, arg_label};
 use crate::imports::Target;
 use crate::items::{Item, ItemKind};
 use crate::types::env::ImplKey;
+use crate::types::env::param_mode;
 use crate::types::env::{Found, IfaceMember, PRELUDE_IFACE_METHODS, Param, Sig};
 use crate::types::std_sigs::Owner;
 use crate::types::ty::{Bound, Def, Mode, Origin, ParamId, Prim, Tri, Ty, args_match, subst};
@@ -171,17 +172,18 @@ impl Walk<'_, '_> {
                 self.member_error(bt, member, "E0199", span, msg);
                 Ty::Unknown
             }
-            Found::FieldCall => {
+            Found::FieldCall(callable) => {
                 let tn = self.head_name(bt);
-                self.member_error(
-                    bt,
-                    member,
-                    "E0199",
-                    span,
+                let msg = if callable {
                     format!(
                         "type `{tn}` has no method `{member}`; to call the field, write `(….{member})(…)`"
-                    ),
-                );
+                    )
+                } else {
+                    format!(
+                        "type `{tn}` has no method `{member}`; `{member}` is a field: drop the `(…)`"
+                    )
+                };
+                self.member_error(bt, member, "E0199", span, msg);
                 Ty::Unknown
             }
             Found::Ambiguous(ifaces) => {
@@ -260,7 +262,8 @@ impl Walk<'_, '_> {
             Ty::Var(v) if self.tab.origin(v) == Some(Origin::FloatLit) => Ty::Prim(Prim::Float),
             _ => self.env.root(&self.tab.resolve(bt)),
         };
-        if !matches!(root, Ty::Prim(_) | Ty::Unit) {
+        // A std type's impls are its listing's (decision SL-21).
+        if !matches!(root, Ty::Prim(_) | Ty::Unit | Ty::Named(Def::Std(..), _)) {
             return None;
         }
         if self.env.implements(&root, &Bound::bare(iface.clone())) != Tri::Yes {
@@ -1506,7 +1509,7 @@ impl Walk<'_, '_> {
         let mut ok = self.shape_fits(&callee, &nodes) && self.unify(r, &self_ty, 0);
         let rest = callee.params.iter().skip(1);
         for ((a, at), p) in args.iter().skip(1).zip(rest) {
-            ok = ok && arg_mode(&self.ast, *a) == p.mode && self.unify_top(at, &p.ty);
+            ok = ok && param_mode(&self.ast, *a) == p.mode && self.unify_top(at, &p.ty);
         }
         self.tab.rollback(mark);
         self.lit_errs.truncate(errs);
@@ -1852,7 +1855,7 @@ impl Walk<'_, '_> {
         // The receiver takes no marker (decision IP-2); a marker on a place
         // that cannot change is E0400 alone (T-22).
         if let Some(&(a, _)) = pc.args.first().filter(|_| sig.receiver.is_some()) {
-            let marked = arg_mode(&self.ast, a) != Mode::Read;
+            let marked = param_mode(&self.ast, a) != Mode::Read;
             let bad = self.res.bad_mut_args.contains(&a);
             if marked && !bad {
                 self.error(

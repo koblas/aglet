@@ -1,0 +1,28 @@
+module app
+
+import std.time
+
+// `Instant` implements only Ord (decision SL-21): no `+`, no `Show`.
+fn later(at: time.Instant, span: time.Duration) -> time.Instant {
+  at + span
+}
+
+fn shown(at: time.Instant) -> String { f"at {at}" }
+
+// `-` takes two `Duration`s, and `Duration` has no `*` and no
+// unary `-` (DOC-SPEC 6 gives one to `Int` and `Float` only).
+fn apart(a: time.Duration, b: time.Instant) -> time.Duration {
+  a - b
+}
+
+fn less(a: time.Duration, n: Int) -> time.Duration {
+  a - n
+}
+
+fn negated(a: time.Duration) -> time.Duration {
+  -a
+}
+
+fn scaled(a: time.Duration) -> time.Duration {
+  a * a
+}

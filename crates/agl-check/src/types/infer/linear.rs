@@ -275,7 +275,10 @@ impl Flow<'_, '_, '_> {
                 }
                 continue;
             }
-            if ast.has_keyword(p, Keyword::Take) {
+            // A parameter that leaves out an expected `take` is the
+            // lambda's E0200, so it is owned here as if written.
+            if ast.has_keyword(p, Keyword::Take) || self.w.mode_misses.get(&p) == Some(&Mode::Take)
+            {
                 self.declare(p, &mut st);
             } else {
                 self.lend_param(p);

@@ -1,0 +1,25 @@
+module app
+
+import std.fs
+import std.task
+
+// A message is judged at the channel's type argument (decision SL-22).
+fn clocks(io: Io) -> Int {
+  let _ = task.channel<Clock>(io, capacity: 1)
+  return 1
+}
+
+fn files(io: Io) -> Int {
+  let _ = task.channel<fs.File>(io, capacity: 1)
+  return 1
+}
+
+// Written in a type: each written type argument is reported where written.
+fn written(io: Io, ends: (task.Sender<Clock>, task.Receiver<Clock>)) -> Int { 1 }
+
+// A later `send` does not decide `T` (T-9).
+fn undecided(io: Io) -> Int {
+  let (tx, rx) = task.channel(io, capacity: 1)
+  tx.close(io)
+  return 1
+}

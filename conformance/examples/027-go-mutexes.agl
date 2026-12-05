@@ -29,9 +29,9 @@ pub fn main(io: Io, args: List<String>) -> Result<(), task.Poisoned | Cancelled>
     let first = g.spawn(fn(t) { bump(t, counters, name: "a", times: 10000) })
     let second = g.spawn(fn(t) { bump(t, counters, name: "a", times: 10000) })
     let third = g.spawn(fn(t) { bump(t, counters, name: "b", times: 10000) })
-    first.join()?
-    second.join()?
-    return third.join()
+    first.join()??
+    second.join()??
+    return third.join()?
   })?
   let totals = counters.read(io)?
   let parts = totals.entries()

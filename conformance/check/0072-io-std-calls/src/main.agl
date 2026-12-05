@@ -1,0 +1,166 @@
+module app
+
+import std.env
+import std.fs
+import std.http
+import std.json
+import std.net
+import std.proc
+import std.task
+import std.time
+
+type Order = { sku: String, count: Int }
+
+type Ledger = { orders: List<Order> }
+
+impl Ledger {
+  fn record(mut self, order: Order) {
+    self.orders.push(order)
+  }
+}
+
+// DOC-SPEC 10's `copy_file` and `save`, verbatim.
+fn copy_file(files: Fs; from: String, to: String) -> Result<(), fs.Error | Cancelled> {
+  let source = files.open(from)?
+  let target = files.create(to)?
+  var chunk = Bytes.empty()
+  while let Some(_) = source.read_into(files, mut chunk, max: 65536)? {
+    target.write(files, chunk)?
+  }
+  source.close(files)?
+  return target.close(files)
+}
+
+fn save(files: Fs, path: String; content: String) -> Result<(), fs.Error | Cancelled> {
+  let file = files.create(path)?
+  file.write(files, content.to_bytes())?
+  return file.close(files)
+}
+
+// DOC-SPEC 7's `drain`, with the handle qualified (decision EX-7).
+fn drain(io: Io, inbox: task.Receiver<Order>, ledger: mut Ledger) -> Result<(), Cancelled> {
+  while let Some(order) = inbox.recv(io)? {
+    ledger.record(order)
+  }
+  return Ok(())
+}
+
+// A typed result flows on: `read_string` gives a `String`, `parse` a
+// `json.Value`.
+fn load(files: Fs, path: String) -> Result<json.Value, fs.Error | json.Error | Cancelled> {
+  let text = files.read_string(path)?
+  let value = json.parse(text)?
+  return Ok(value)
+}
+
+fn round_trip(order: Order) -> Result<Order, json.Error> {
+  json.decode<Order>(json.encode(order))
+}
+
+fn listing(files: Fs) -> Result<Int, fs.Error | Cancelled> {
+  let entries = files.list("data")?
+  files.write_string("count.txt", content: f"{entries.len()}")?
+  files.rename(from: "count.txt", to: "total.txt")?
+  return Ok(entries.len())
+}
+
+// Groups, tasks and `each` (DOC-SPEC 11).
+fn fan_out(io: Io, items: List<Int>) -> List<Int> {
+  task.each(io, items, fn(t, x) { x + 1 }, limit: 4)
+}
+
+fn spawned(io: Io) -> Result<Int, Cancelled> {
+  io.group(fn(g) {
+    let job = g.spawn(fn(t) { 1 })
+    return job.join()
+  })
+}
+
+fn send_all(io: Io, orders: List<Order>) -> Result<Int, task.Closed | Cancelled> {
+  let (tx, rx) = task.channel<Order>(io, capacity: 2)
+  for o in orders {
+    tx.send(io, o)?
+  }
+  tx.close(io)
+  var count = 0
+  while let Some(_) = rx.recv(io)? {
+    count = count + 1
+  }
+  return Ok(count)
+}
+
+// `with` takes a closure over a `mut` parameter (DOC-SPEC 11).
+fn bump(io: Io, cell: task.Locked<Int>) -> Result<Int, task.Poisoned | Cancelled> {
+  cell.with(io, fn(mut n) { n = n + 1 })?
+  return cell.read(io)
+}
+
+fn timed(io: Io) -> Result<Int, Cancelled> {
+  let start = io.clock.now()
+  io.clock.sleep(time.ms(5))?
+  let spent = io.clock.now().since(start)
+  io.checkpoint()?
+  return Ok(spent.to_ms())
+}
+
+fn within(io: Io) -> Int {
+  match io.within(time.seconds(1), fn(inner) { 2 }) {
+    Finished(v) => v,
+    TimedOut => 0,
+  }
+}
+
+fn testing_only(p: env.Platform) {}
+
+fn other_capabilities(io: Io) -> Result<Int, Cancelled> {
+  io.console.print("hello")?
+  let n = io.rand.int(low: 1, high: 6)
+  io.log.info_with("rolled", fields: [("n", f"{n}")])
+  io.log.warn("careful")
+  let home = io.env.get("HOME").or("/")
+  let platform = io.env.platform()
+  testing_only(platform)
+  return Ok(n + home.len())
+}
+
+fn run(io: Io) -> Result<Int, proc.Error | Cancelled> {
+  let out = io.proc.run("ls", args: ["-l"], stdin: Bytes.empty())?
+  return Ok(out.status)
+}
+
+fn fetch(network: Net) -> Result<Int, http.Error | Cancelled> {
+  let response = http.get(network, "http://example.com")?
+  return Ok(response.body.len())
+}
+
+fn reply() -> http.Response {
+  http.text(200, "ok")
+}
+
+// A listener's `accept` and `close` are read as `Conn`'s (decision SL-17).
+fn accept_one(network: Net) -> Result<(), net.Error | Cancelled> {
+  let listener = network.listen(host: "localhost", port: 8080)?
+  let conn = listener.accept(network)?
+  conn.close(network)?
+  return listener.close(network)
+}
+
+// A function that runs its argument once per outside event passes it
+// `Io` first (section 13 convention 1, decision SL-25).
+fn answer(io: Io, request: http.Request) -> http.Response {
+  io.log.info("request")
+  return http.text(200, "ok")
+}
+
+fn serve_http(io: Io) -> Result<(), http.Error | Cancelled> {
+  http.serve(io, host: "localhost", port: 8080, handler: answer)
+}
+
+fn serve_net(io: Io, listener: take net.Listener) -> Result<(), net.Error | Cancelled> {
+  net.serve(io, take listener, fn(inner, take conn) {
+    match conn.close(inner.net) {
+      Ok(_) => (),
+      Err(_) => (),
+    }
+  })
+}

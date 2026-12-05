@@ -1,10 +1,10 @@
-//! The pure std and prelude signatures of DOC-SPEC 13 (design 027),
-//! read from the interface text under `crates/agl-check/std/` and lowered
-//! once per check into a table keyed by owner and name. The text's syntax
-//! tree is dropped after lowering, so no per-file pass sees it.
+//! The std and prelude signatures of DOC-SPEC 11 and 13 (designs 027 and
+//! 036), read from the interface text under `crates/agl-check/std/` and
+//! lowered once per check into a table keyed by owner and name. The text's
+//! syntax tree is dropped after lowering, so no per-file pass sees it.
 
 use super::env::{Param, Sig};
-use super::ty::{Bound, Def, Mode, ParamId, Prim, Ty};
+use super::ty::{Bound, Def, ParamId, Prim, Ty};
 use crate::std_lib;
 use crate::syntax::Ast;
 use agl_syntax::{Child, Keyword, Punct, SyntaxKind, TokenKind};
@@ -12,13 +12,30 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 /// The embedded files: the module each one fills (`None` for the prelude's
-/// methods) and its text.
-const FILES: &[(Option<&str>, &str)] = &[
-    (None, include_str!("../../std/prelude.agli")),
-    (Some("string"), include_str!("../../std/string.agli")),
-    (Some("math"), include_str!("../../std/math.agli")),
-    (Some("bytes"), include_str!("../../std/bytes.agli")),
-    (Some("list"), include_str!("../../std/list.agli")),
+/// methods), its text, and whether the interpreter runs what it declares.
+/// The I/O std is typed but runs on the simulated `Io` of build step 5
+/// (design 036).
+const FILES: &[(Option<&str>, &str, bool)] = &[
+    (None, include_str!("../../std/prelude.agli"), true),
+    (Some("string"), include_str!("../../std/string.agli"), true),
+    (Some("math"), include_str!("../../std/math.agli"), true),
+    (Some("bytes"), include_str!("../../std/bytes.agli"), true),
+    (Some("list"), include_str!("../../std/list.agli"), true),
+    (None, include_str!("../../std/io.agli"), false),
+    (Some("time"), include_str!("../../std/time.agli"), false),
+    (Some("json"), include_str!("../../std/json.agli"), false),
+    (Some("task"), include_str!("../../std/task.agli"), false),
+    (Some("fs"), include_str!("../../std/fs.agli"), false),
+    (Some("net"), include_str!("../../std/net.agli"), false),
+    (Some("http"), include_str!("../../std/http.agli"), false),
+    (Some("proc"), include_str!("../../std/proc.agli"), false),
+    (Some("env"), include_str!("../../std/env.agli"), false),
+    (
+        Some("testing"),
+        include_str!("../../std/testing.agli"),
+        false,
+    ),
+    (Some("c"), include_str!("../../std/c.agli"), false),
 ];
 
 /// The `unit` of the type parameters of the first std file; file `i` has
@@ -31,16 +48,23 @@ pub(crate) fn is_std_param(p: &ParamId) -> bool {
     p.unit <= STD_UNIT && p.unit > STD_UNIT - FILES.len()
 }
 
-/// The type whose members a std listing gives: `Int`, `List`, …
+/// The type whose members a std listing gives: `Int`, `List`, `Fs`,
+/// `fs.File`, …
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Owner {
     Prim(Prim),
     Prelude(&'static str),
+    /// A std module's type: module, then type.
+    Std(&'static str, &'static str),
 }
 
-/// The prelude types whose members section 13 lists, besides the
-/// primitives `Int`, `Float`, `String` and `Bytes`.
-const PRELUDE_OWNERS: &[&str] = &["List", "Map", "Set", "Option", "Result", "Seq"];
+/// The prelude types whose members sections 11 and 13 list, besides the
+/// primitives `Int`, `Float`, `String` and `Bytes`: the containers, and
+/// the capabilities and `Task`.
+const PRELUDE_OWNERS: &[&str] = &[
+    "List", "Map", "Set", "Option", "Result", "Seq", "Io", "Group", "Task", "Clock", "Fs", "Net",
+    "Rand", "Env", "Proc", "Console", "Log",
+];
 
 impl Owner {
     /// The owner of `t`'s std members: its head, when DOC-SPEC 4 or 13
@@ -50,6 +74,7 @@ impl Owner {
         match t {
             Ty::Prim(p) if *p != Prim::Bool => Some(Owner::Prim(*p)),
             Ty::Named(Def::Prelude(n), _) if PRELUDE_OWNERS.contains(n) => Some(Owner::Prelude(n)),
+            Ty::Named(Def::Std(m, n), _) => Some(Owner::Std(m, n)),
             _ => None,
         }
     }
@@ -69,7 +94,7 @@ impl Owner {
     pub(crate) fn name(self) -> &'static str {
         match self {
             Owner::Prim(p) => p.name(),
-            Owner::Prelude(n) => n,
+            Owner::Prelude(n) | Owner::Std(_, n) => n,
         }
     }
 
@@ -79,6 +104,7 @@ impl Owner {
         match self {
             Owner::Prim(p) => Ty::Prim(p),
             Owner::Prelude(n) => Ty::prelude(n, Vec::new()),
+            Owner::Std(m, n) => Ty::Named(Def::Std(m, n), Vec::new()),
         }
     }
 }
@@ -94,13 +120,30 @@ pub(crate) struct StdSigs {
     /// The type parameters an `impl` header line declares, as opposed to a
     /// member's own: an unmet bound on one is worded as an impl's (MB-5).
     header_params: HashSet<ParamId>,
+    /// The base of each std refinement (`net.Port` is an `Int`).
+    bases: HashMap<(&'static str, &'static str), Ty>,
+    /// The types each std module's file declares, and whether each is a
+    /// `resource type`. Their bodies are not lowered (decision SL-19).
+    types: HashMap<&'static str, Vec<(&'static str, bool)>>,
+    /// The prelude interfaces each std type implements, for the types
+    /// whose listing names them (`impl Ord for Duration`, decision SL-21):
+    /// the list is closed for those.
+    impls: HashMap<(&'static str, &'static str), Vec<&'static str>>,
+    /// The std types with no fields: no body (`pub opaque type Duration`,
+    /// `pub resource type File`) or only variants (`json.Value`). Their
+    /// listing is all they have, so a member it lacks is an error
+    /// (decision SL-24).
+    sealed: HashSet<(&'static str, &'static str)>,
+    /// The `(owner, name)` keys of [`Self::listing`] whose file the
+    /// interpreter does not run yet.
+    unbuilt: HashMap<&'static str, HashSet<String>>,
 }
 
 impl StdSigs {
     /// Parses and lowers every embedded file.
     pub(crate) fn load() -> StdSigs {
         let mut out = StdSigs::default();
-        for (i, (module, src)) in FILES.iter().enumerate() {
+        for (i, (module, src, built)) in FILES.iter().enumerate() {
             let parsed = agl_syntax::parse_interface(src);
             let ast = Ast {
                 src,
@@ -109,10 +152,12 @@ impl StdSigs {
             Lower {
                 ast,
                 unit: STD_UNIT - i,
+                module: *module,
+                built: *built,
                 out: &mut out,
                 unknown: false,
             }
-            .file(*module);
+            .file();
         }
         out
     }
@@ -151,23 +196,47 @@ impl StdSigs {
         out
     }
 
-    /// Every `(owner, name)` the embedded files declare: a type's members
-    /// under the type's name, a module's functions and constants under the
-    /// module's name. Sorted.
+    /// Whether std type `module.name` implements prelude interface `iface`,
+    /// when its listing names its impls; `None` when it does not.
+    /// Whether std type `module.name` has no fields, so its listing is
+    /// closed.
+    pub(crate) fn sealed(&self, module: &str, name: &str) -> bool {
+        std_type(module, name).is_some_and(|k| self.sealed.contains(&k))
+    }
+
+    pub(crate) fn implements(&self, module: &str, name: &str, iface: &str) -> Option<bool> {
+        let have = self.impls.get(&std_type(module, name)?)?;
+        Some(have.contains(&iface))
+    }
+
+    /// Whether the interpreter runs member or function `name` of `owner`
+    /// (a type's or a module's name, as [`Self::listing`] keys them).
+    pub(crate) fn built(&self, owner: &'static str, name: &str) -> bool {
+        !self.unbuilt.get(owner).is_some_and(|ns| ns.contains(name))
+    }
+
+    /// Every `(owner, name)` the embedded files declare that the
+    /// interpreter runs: a type's members under the type's name, a module's
+    /// functions and constants under the module's name. Sorted.
     pub(crate) fn listing(&self) -> Vec<(String, String)> {
         let members = self
             .members
             .iter()
-            .flat_map(|(o, m)| m.keys().map(move |n| (o.name().to_string(), n.clone())));
+            .flat_map(|(o, m)| m.keys().map(move |n| (o.name(), n)));
         let functions = self
             .functions
             .iter()
-            .flat_map(|(o, m)| m.keys().map(move |n| (o.to_string(), n.clone())));
+            .flat_map(|(o, m)| m.keys().map(move |n| (*o, n)));
         let constants = self
             .constants
             .iter()
-            .flat_map(|(o, m)| m.keys().map(move |n| (o.to_string(), n.clone())));
-        let mut out: Vec<_> = members.chain(functions).chain(constants).collect();
+            .flat_map(|(o, m)| m.keys().map(move |n| (*o, n)));
+        let mut out: Vec<_> = members
+            .chain(functions)
+            .chain(constants)
+            .filter(|(o, n)| self.built(o, n))
+            .map(|(o, n)| (o.to_string(), n.clone()))
+            .collect();
         out.sort_unstable();
         out
     }
@@ -175,6 +244,11 @@ impl StdSigs {
     /// The written bounds of a std type parameter.
     pub(crate) fn bounds(&self, p: &ParamId) -> Vec<Bound> {
         self.bounds.get(p).cloned().unwrap_or_default()
+    }
+
+    /// The base of std refinement `module.name`.
+    pub(crate) fn refinement_base(&self, module: &str, name: &str) -> Option<&Ty> {
+        self.bases.get(&std_type(module, name)?)
     }
 
     /// Whether `p` is declared by an `impl` header line.
@@ -187,6 +261,10 @@ impl StdSigs {
 struct Lower<'a, 'o> {
     ast: Ast<'a>,
     unit: usize,
+    /// The module the file fills; `None` for the prelude's members.
+    module: Option<&'static str>,
+    /// Whether the interpreter runs what the file declares.
+    built: bool,
     out: &'o mut StdSigs,
     /// A name the lowering could not resolve, or a member listed twice:
     /// a defect in the embedded text, which a unit test rules out.
@@ -202,36 +280,57 @@ struct Header {
 }
 
 impl Lower<'_, '_> {
-    fn file(&mut self, module: Option<&'static str>) {
+    /// Lowers the file's items. A `pub fn` is a function of the module and
+    /// ends the current `impl` header; a bodiless `fn` is a member of the
+    /// header above it (decision SL-16). A type declaration ends the header
+    /// too.
+    fn file(&mut self) {
         let ast = self.ast;
+        let module = self.module;
         let Some(root) = ast.tree().root() else {
             return;
         };
         let mut header: Option<Header> = None;
         for item in ast.nodes(root) {
             match ast.kind(item) {
+                Some(SyntaxKind::ImplDecl) if ast.has_keyword(item, Keyword::For) => {
+                    header = None;
+                    self.impl_line(item);
+                }
                 Some(SyntaxKind::ImplDecl) => header = self.header(item),
-                Some(SyntaxKind::FnDecl) => match (module, &header) {
-                    (Some(m), _) => {
-                        if let Some((name, sig)) = self.function(item, None) {
-                            let fs = self.out.functions.entry(m).or_default();
-                            self.unknown |= fs.insert(name, Rc::new(sig)).is_some();
+                Some(SyntaxKind::FnDecl) if ast.has_keyword(item, Keyword::Pub) => {
+                    header = None;
+                    let Some(m) = module else {
+                        self.unknown = true;
+                        continue;
+                    };
+                    if let Some((name, sig)) = self.function(item, None) {
+                        if !self.built {
+                            self.out.unbuilt.entry(m).or_default().insert(name.clone());
                         }
+                        let fs = self.out.functions.entry(m).or_default();
+                        self.unknown |= fs.insert(name, Rc::new(sig)).is_some();
                     }
-                    (None, Some(h)) => {
+                }
+                Some(SyntaxKind::FnDecl) => match &header {
+                    Some(h) => {
                         let owner = h.owner;
                         if let Some((name, sig)) = self.function(item, Some(h)) {
                             self.add_member(owner, name, sig);
                         }
                     }
-                    (None, None) => self.unknown = true,
+                    None => self.unknown = true,
                 },
+                Some(SyntaxKind::TypeDecl) => {
+                    header = None;
+                    self.type_decl(item);
+                }
                 Some(SyntaxKind::AssocSig) => {
                     let Some(h) = &header else {
                         self.unknown = true;
                         continue;
                     };
-                    let named = ast.upper(item).and_then(|t| Owner::named(ast.text(t)));
+                    let named = ast.upper(item).and_then(|t| self.owner_named(ast.text(t)));
                     if named != Some(h.owner) {
                         self.unknown = true;
                         continue;
@@ -241,7 +340,7 @@ impl Lower<'_, '_> {
                         self.add_member(owner, name, sig);
                     }
                 }
-                Some(SyntaxKind::ConstDecl) => match module {
+                Some(SyntaxKind::ConstDecl) => match self.module {
                     Some(m) => self.constant(m, item),
                     None => self.unknown = true,
                 },
@@ -272,7 +371,89 @@ impl Lower<'_, '_> {
         self.unknown |= cs.insert(name, ty).is_some();
     }
 
+    /// The owner a type name in this file names: a prelude owner, or one of
+    /// the module's own types.
+    fn owner_named(&self, name: &str) -> Option<Owner> {
+        Owner::named(name).or_else(|| {
+            let m = self.module?;
+            let (_, n) = std_type(m, name)?;
+            Some(Owner::Std(m, n))
+        })
+    }
+
+    /// A type declaration of the module: its name and whether it is a
+    /// resource are recorded, and a refinement's base is kept for
+    /// `Env::refinement_base`. The body is not lowered (decision SL-19).
+    fn type_decl(&mut self, item: u32) {
+        let ast = self.ast;
+        let (Some(m), Some(t)) = (self.module, ast.upper(item)) else {
+            self.unknown = true;
+            return;
+        };
+        let Some((m, name)) = std_type(m, ast.text(t)) else {
+            self.unknown = true;
+            return;
+        };
+        let resource = ast.has_keyword(item, Keyword::Resource);
+        self.out.types.entry(m).or_default().push((name, resource));
+        // Fields would come from a body, which is not lowered: a type with
+        // none, or with only variants, has no fields to miss.
+        let fields = ast.nodes(item).any(|c| {
+            ast.kind(c).is_some_and(|k| {
+                k.is_type()
+                    || matches!(
+                        k,
+                        SyntaxKind::RecordDef | SyntaxKind::NewtypeDef | SyntaxKind::RefineDef
+                    )
+            })
+        });
+        if !fields {
+            self.out.sealed.insert((m, name));
+        }
+        if let Some(rd) = ast.node_of(item, SyntaxKind::RefineDef) {
+            let base = ast
+                .nodes(rd)
+                .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type));
+            match base.map(|b| self.lower(&[], b, 0)) {
+                Some(b) => {
+                    self.out.bases.insert((m, name), b);
+                }
+                None => self.unknown = true,
+            }
+        }
+    }
+
+    /// An `impl Iface for Type` line: std type `Type` of this module
+    /// implements prelude interface `Iface`.
+    fn impl_line(&mut self, item: u32) {
+        let ast = self.ast;
+        let mut types = ast
+            .nodes(item)
+            .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type));
+        let (Some(i), Some(t), Some(m)) = (types.next(), types.next(), self.module) else {
+            self.unknown = true;
+            return;
+        };
+        let iface = ast.upper(i).and_then(|x| {
+            std_lib::PRELUDE_INTERFACES
+                .iter()
+                .find(|p| **p == ast.text(x))
+        });
+        let target = ast.upper(t).and_then(|x| std_type(m, ast.text(x)));
+        match (iface, target) {
+            (Some(i), Some(key)) => self.out.impls.entry(key).or_default().push(i),
+            _ => self.unknown = true,
+        }
+    }
+
     fn add_member(&mut self, owner: Owner, name: String, sig: Sig) {
+        if !self.built {
+            self.out
+                .unbuilt
+                .entry(owner.name())
+                .or_default()
+                .insert(name.clone());
+        }
         let ms = self.out.members.entry(owner).or_default();
         self.unknown |= ms.insert(name, Rc::new(sig)).is_some();
     }
@@ -363,13 +544,7 @@ impl Lower<'_, '_> {
                         }
                     }
                     Child::Node(p) => {
-                        let mode = if ast.has_keyword(*p, Keyword::Mut) {
-                            Mode::Mut
-                        } else if ast.has_keyword(*p, Keyword::Take) {
-                            Mode::Take
-                        } else {
-                            Mode::Read
-                        };
+                        let mode = super::env::param_mode(&ast, *p);
                         if ast.has_keyword(*p, Keyword::SelfValue) {
                             match header {
                                 Some(h) => receiver = Some((mode, h.ty.clone())),
@@ -432,20 +607,15 @@ impl Lower<'_, '_> {
             Some(SyntaxKind::UnitType) => Ty::Unit,
             Some(SyntaxKind::ParenType) => kids(self, n).into_iter().next().unwrap_or(Ty::Unknown),
             Some(SyntaxKind::TupleType) => Ty::Tuple(kids(self, n)),
+            Some(SyntaxKind::UnionType) => Ty::union(kids(self, n)),
             Some(SyntaxKind::FnType) => {
-                let mut ts = kids(self, n);
-                let arrow = ast
-                    .tokens(n)
-                    .any(|t| ast.token(t).map(|k| k.kind) == Some(TokenKind::Punct(Punct::Arrow)));
-                let result = if arrow {
-                    ts.pop().unwrap_or(Ty::Unknown)
-                } else {
-                    Ty::Unit
-                };
-                Ty::Fn(
-                    ts.into_iter().map(|t| (Mode::Read, t)).collect(),
-                    Box::new(result),
-                )
+                let (ps, r) = super::env::fn_type_shape(&ast, n);
+                let params = ps
+                    .into_iter()
+                    .map(|(mode, m)| (mode, self.lower(scope, m, depth + 1)))
+                    .collect();
+                let result = r.map_or(Ty::Unit, |r| self.lower(scope, r, depth + 1));
+                Ty::Fn(params, Box::new(result))
             }
             Some(SyntaxKind::PathType) => {
                 let Some(t) = ast.upper(n) else {
@@ -457,6 +627,17 @@ impl Lower<'_, '_> {
                     .node_of(n, SyntaxKind::TypeArgs)
                     .map(|a| kids(self, a))
                     .unwrap_or_default();
+                // `time.Instant`: a std module's type, with no import in
+                // std text.
+                if let Some(q) = ast.qualifier(n) {
+                    return match std_type(ast.text(q), name) {
+                        Some((m, x)) => Ty::Named(Def::Std(m, x), args),
+                        None => {
+                            self.unknown = true;
+                            Ty::Unknown
+                        }
+                    };
+                }
                 for ids in scope.iter().rev() {
                     if let Some(p) = ids.iter().find(|p| &*p.name == name) {
                         return Ty::Param(p.clone());
@@ -465,8 +646,12 @@ impl Lower<'_, '_> {
                 if let Some(p) = Prim::from_name(name) {
                     return Ty::Prim(p);
                 }
-                match std_lib::PRELUDE_TYPES.iter().find(|x| **x == name) {
-                    Some(x) => Ty::prelude(x, args),
+                if let Some(x) = std_lib::PRELUDE_TYPES.iter().find(|x| **x == name) {
+                    return Ty::prelude(x, args);
+                }
+                // The module's own types are unqualified in its listing.
+                match self.module.and_then(|m| std_type(m, name)) {
+                    Some((m, x)) => Ty::Named(Def::Std(m, x), args),
                     None => {
                         self.unknown = true;
                         Ty::Unknown
@@ -481,6 +666,13 @@ impl Lower<'_, '_> {
     }
 }
 
+/// Type `name` of std module `module`, as `std_lib::MODULES` lists it.
+fn std_type(module: &str, name: &str) -> Option<(&'static str, &'static str)> {
+    let sm = std_lib::module(module)?;
+    let (x, _) = sm.types.iter().find(|(x, _)| *x == name)?;
+    Some((sm.name, x))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -488,7 +680,7 @@ mod tests {
     /// Every embedded file parses clean and lowers with no unresolved name.
     #[test]
     fn std_text_parses_and_lowers() {
-        for (i, (module, src)) in FILES.iter().enumerate() {
+        for (i, (module, src, built)) in FILES.iter().enumerate() {
             let parsed = agl_syntax::parse_interface(src);
             let codes: Vec<&str> = parsed.diagnostics.iter().map(|d| d.code).collect();
             assert!(codes.is_empty(), "{module:?}: {codes:?}");
@@ -499,10 +691,12 @@ mod tests {
                     parsed: &parsed,
                 },
                 unit: STD_UNIT - i,
+                module: *module,
+                built: *built,
                 out: &mut out,
                 unknown: false,
             };
-            l.file(*module);
+            l.file();
             assert!(
                 !l.unknown,
                 "{module:?} has a name the lowering cannot resolve"
@@ -517,10 +711,7 @@ mod tests {
         let std = StdSigs::load();
         let mut bounded: Vec<String> = Vec::new();
         for (owner, ms) in &std.members {
-            let o = match owner {
-                Owner::Prim(p) => p.name(),
-                Owner::Prelude(n) => n,
-            };
+            let o = owner.name();
             for (name, sig) in ms {
                 if sig.tparams.iter().any(|p| !std.bounds(p).is_empty()) {
                     bounded.push(format!("{o}.{name}"));
@@ -546,6 +737,9 @@ mod tests {
                 "Seq.min",
                 "Seq.to_set",
                 "Set.from",
+                "http.json",
+                "json.decode",
+                "json.encode",
                 "string.debug",
             ]
         );
@@ -596,13 +790,116 @@ mod tests {
         assert!(bad.is_empty(), "{bad:?}");
     }
 
+    /// The types each module's file declares are exactly the ones
+    /// `std_lib::MODULES` lists, and the resources among them are the ones
+    /// `Env` treats as resources, so the lists cannot drift.
+    #[test]
+    fn declared_types_match_the_module_lists() {
+        let std = StdSigs::load();
+        let mut resources: Vec<(&str, &str)> = Vec::new();
+        for (module, _, _) in FILES {
+            let Some(m) = module else { continue };
+            let sm = std_lib::module(m).expect("an embedded file's module is listed");
+            let mut declared: Vec<&str> = std
+                .types
+                .get(m)
+                .into_iter()
+                .flatten()
+                .map(|(n, _)| *n)
+                .collect();
+            declared.sort_unstable();
+            let mut listed: Vec<&str> = sm.types.iter().map(|(n, _)| *n).collect();
+            listed.sort_unstable();
+            assert_eq!(declared, listed, "{m}");
+            resources.extend(
+                std.types
+                    .get(m)
+                    .into_iter()
+                    .flatten()
+                    .filter(|(_, r)| *r)
+                    .map(|(n, _)| (*m, *n)),
+            );
+        }
+        resources.sort_unstable();
+        let mut env = super::super::env::STD_RESOURCES.to_vec();
+        env.sort_unstable();
+        assert_eq!(resources, env);
+        assert_eq!(
+            std.refinement_base("http", "Status"),
+            Some(&Ty::Prim(Prim::Int))
+        );
+    }
+
+    /// The constructors `std_lib::MODULES` lists for a module are exactly
+    /// the ones its file's type bodies declare: a record's or newtype's name,
+    /// and each variant, with their field counts.
+    #[test]
+    fn listed_constructors_match_the_type_bodies() {
+        for (module, src, _) in FILES {
+            let Some(m) = module else { continue };
+            let parsed = agl_syntax::parse_interface(src);
+            let ast = Ast {
+                src,
+                parsed: &parsed,
+            };
+            let Some(root) = ast.tree().root() else {
+                continue;
+            };
+            let fields = |n: u32| {
+                ast.nodes(n)
+                    .filter(|&c| ast.kind(c) == Some(SyntaxKind::Field))
+                    .count()
+            };
+            let mut declared: Vec<(String, usize)> = Vec::new();
+            for item in ast.nodes(root) {
+                if ast.kind(item) != Some(SyntaxKind::TypeDecl) {
+                    continue;
+                }
+                let name = ast.upper(item).map(|t| ast.text(t).to_string());
+                for body in ast.nodes(item) {
+                    match ast.kind(body) {
+                        Some(SyntaxKind::RecordDef) => {
+                            declared.extend(name.clone().map(|n| (n, fields(body))));
+                        }
+                        Some(SyntaxKind::NewtypeDef) => {
+                            declared.extend(name.clone().map(|n| (n, 1)));
+                        }
+                        Some(SyntaxKind::SumDef) => {
+                            for v in ast.nodes(body) {
+                                if let Some(t) = ast.upper(v) {
+                                    declared.push((ast.text(t).to_string(), fields(v)));
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            declared.sort();
+            let sm = std_lib::module(m).expect("an embedded file's module is listed");
+            let mut listed: Vec<(String, usize)> =
+                sm.ctors.iter().map(|(n, k)| (n.to_string(), *k)).collect();
+            listed.sort();
+            assert_eq!(declared, listed, "{m}");
+        }
+    }
+
+    /// Every accessor's capability is an owner whose members std lists.
+    #[test]
+    fn accessors_belong_to_capabilities() {
+        for (owner, _, ty) in super::super::env::ACCESSORS {
+            assert!(PRELUDE_OWNERS.contains(owner), "{owner}");
+            assert!(PRELUDE_OWNERS.contains(ty), "{ty}");
+        }
+    }
+
     /// Every module with an embedded file is closed, and the scope walk's
     /// member list (`std_lib::MODULES`) names exactly what the file
     /// declares, so the two cannot drift.
     #[test]
     fn closed_members_match_the_embedded_files() {
         let std = StdSigs::load();
-        for (module, _) in FILES {
+        for (module, _, _) in FILES {
             let Some(m) = module else { continue };
             let sm = std_lib::module(m).expect("an embedded file's module is listed");
             assert!(sm.closed, "{m}");

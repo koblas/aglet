@@ -1,0 +1,48 @@
+module app
+
+import std.fs
+
+// `join` takes the task (DOC-SPEC 10): a second use is E0501.
+fn twice(io: Io) -> Result<Int, Cancelled> {
+  io.group(fn(g) {
+    let t = g.spawn(fn(x) { 1 })
+    let first = t.join()?
+    return Ok(first + t.join()?)
+  })
+}
+
+// `join` gives a `Result` (DOC-SPEC 11): left unused it is E0330.
+fn unjoined(io: Io) -> Int {
+  io.group(fn(g) {
+    g.spawn(fn(x) { 3 })
+      .join()
+    return 0
+  })
+}
+
+// A task and a `Result` are not discarded (E0330, E0331).
+fn dropped(io: Io, files: Fs) -> Int {
+  let _ = files.remove("a.txt")
+  io.group(fn(g) {
+    g.spawn(fn(x) { 1 })
+    let _ = g.spawn(fn(x) { 2 })
+    return 0
+  })
+}
+
+// A closure cannot capture a resource (E0421).
+fn captures(io: Io, files: Fs) -> Result<Int, fs.Error | Cancelled> {
+  let file = files.create("a.txt")?
+  let n = io.group(fn(g) {
+    let t = g.spawn(fn(x) { file.read_line(x.fs) })
+    t.cancel()
+    return 1
+  })
+  file.close(files)?
+  return Ok(n)
+}
+
+// A closure returning a capability: one E0440, at the closure.
+fn leaks(io: Io) -> Group {
+  io.group(fn(g) { g })
+}

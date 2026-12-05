@@ -1,0 +1,17 @@
+module std.http
+
+// DOC-SPEC 13, "Files and network".
+
+pub type Method = | Get | Post | Put | Patch | Delete | Head | Options
+pub type Status = Int in 100..=599
+pub type Request = { method: Method, url: String, headers: List<(String, String)>, body: Bytes }
+pub type Response = { status: Status, headers: List<(String, String)>, body: Bytes }
+pub type Error =
+  | BadUrl(url: String)
+  | Connect(cause: net.Error)
+  | Protocol(reason: String)
+pub fn send(net: Net, request: Request) -> Result<Response, Error | Cancelled>
+pub fn get(net: Net, url: String) -> Result<Response, Error | Cancelled>
+pub fn serve(io: Io; host: String, port: net.Port, handler: fn(Io, Request) -> Response) -> Result<(), Error | Cancelled>
+pub fn text(status: Status, body: String) -> Response
+pub fn json<T: Data>(status: Status, value: T) -> Response

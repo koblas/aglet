@@ -1,6 +1,7 @@
 module app
 
 import std.bytes
+import std.env
 import std.list
 import std.math
 
@@ -10,6 +11,7 @@ fn unknown(x: Float, data: Bytes) -> Float {
   let t: Float = math.tau
   let n = bytes.len(data)
   let _ = list.flatten([[1]])
+  let _ = env.nope()
   return t + x + n
 }
 

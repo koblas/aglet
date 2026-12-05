@@ -1,0 +1,33 @@
+module std.fs
+
+// DOC-SPEC 13, "Files and network".
+
+pub resource type File
+pub type Error =
+  | NotFound(path: String)
+  | Denied(path: String)
+  | Exists(path: String)
+  | Failed(reason: String)
+pub type Entry = { name: String, size: Natural, is_dir: Bool, modified: time.Instant }
+
+impl Fs
+fn read_string(self, path: String) -> Result<String, Error | Cancelled>
+fn read_bytes(self, path: String) -> Result<Bytes, Error | Cancelled>
+fn write_string(self, path: String; content: String) -> Result<(), Error | Cancelled>
+fn write_bytes(self, path: String, content: Bytes) -> Result<(), Error | Cancelled>
+fn list(self, path: String) -> Result<List<Entry>, Error | Cancelled>
+fn stat(self, path: String) -> Result<Entry, Error | Cancelled>
+fn remove(self, path: String) -> Result<(), Error | Cancelled>
+fn make_dir(self, path: String) -> Result<(), Error | Cancelled>
+fn rename(self; from: String, to: String) -> Result<(), Error | Cancelled>
+fn open(self, path: String) -> Result<File, Error | Cancelled>
+fn create(self, path: String) -> Result<File, Error | Cancelled>
+fn dir(self, path: String) -> Fs
+fn read_only(self) -> Fs
+
+impl File
+fn read(self, fs: Fs; max: Positive) -> Result<Option<Bytes>, Error | Cancelled>
+fn read_line(self, fs: Fs) -> Result<Option<String>, Error | Cancelled>
+fn read_into(self, fs: Fs, buffer: mut Bytes; max: Positive) -> Result<Option<Positive>, Error | Cancelled>
+fn write(self, fs: Fs, data: Bytes) -> Result<(), Error | Cancelled>
+fn close(take self, fs: Fs) -> Result<(), Error | Cancelled>

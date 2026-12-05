@@ -23,6 +23,26 @@
     "code": "E0820",
     "docs": "agl explain E0820",
     "fixes": [],
+    "message": "`testing.platform` scripts the simulated `Io`, which exists only in test files: move this call into a `_test.agl` file",
+    "related": [],
+    "rule": "testing-outside-test-file",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0820",
+    "docs": "agl explain E0820",
+    "fixes": [],
     "message": "`testing.printed` scripts the simulated `Io`, which exists only in test files: move this call into a `_test.agl` file",
     "related": [],
     "rule": "testing-outside-test-file",
@@ -30,12 +50,12 @@
     "span": {
       "end": {
         "col": 25,
-        "line": 9
+        "line": 10
       },
       "file": "src/main.agl",
       "start": {
         "col": 10,
-        "line": 9
+        "line": 10
       }
     }
   }

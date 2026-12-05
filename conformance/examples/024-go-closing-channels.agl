@@ -31,7 +31,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), task.Closed | Cancelled> {
     }
     jobs.close(g.io)
     g.io.console.print("sent all jobs")?
-    return worker.join()
+    return Ok(worker.join()??)
   })?
   for j in received {
     console.print(f"received job {j}")?

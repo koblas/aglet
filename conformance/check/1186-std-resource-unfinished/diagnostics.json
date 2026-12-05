@@ -1,0 +1,148 @@
+[
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`self.file` holds a resource (`fs.File`) that is not finished, returned or given away on every path: finish it with a `take self` method, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`self.file` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 4,
+            "line": 11
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 11
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0503",
+    "docs": "agl explain E0503",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "take self",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 14
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 14
+              }
+            }
+          }
+        ],
+        "title": "take `self` with `take`"
+      }
+    ],
+    "message": "`self.file` (`fs.File`) is reached through `self`, which is lent to this function, so it may be used but not finished or given away: take `self` with `take` to own it",
+    "related": [],
+    "rule": "lent-resource-given-away",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`file` holds a resource (`fs.File`) that is not finished, returned or given away on every path: finish it with a `take self` method, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`file` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 23
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 23
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`file` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`file` is given away here",
+        "span": {
+          "end": {
+            "col": 7,
+            "line": 29
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 29
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 30
+      }
+    }
+  }
+]

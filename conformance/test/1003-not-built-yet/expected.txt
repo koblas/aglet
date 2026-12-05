@@ -1,12 +1,16 @@
 FAIL  app.mut_argument_through_a_function_value
-      src/main_test.agl:6:3: not built yet in the bootstrap interpreter: a `mut` argument through a function value (#130)
+      src/main_test.agl:9:3: not built yet in the bootstrap interpreter: a `mut` argument through a function value (#130)
 FAIL  app.mut_argument_through_a_returned_function
-      src/main_test.agl:12:3: not built yet in the bootstrap interpreter: a `mut` argument through a function value (#130)
+      src/main_test.agl:15:3: not built yet in the bootstrap interpreter: a `mut` argument through a function value (#130)
 FAIL  app.generated_values
-      src/main_test.agl:17:3: not built yet in the bootstrap interpreter: `t.forall` (step 6)
+      src/main_test.agl:20:3: not built yet in the bootstrap interpreter: `t.forall` (step 6)
 FAIL  app.simulated_io
-      src/main_test.agl:21:11: not built yet in the bootstrap interpreter: `t.io` (step 5)
+      src/main_test.agl:24:11: not built yet in the bootstrap interpreter: `t.io` (step 5)
 FAIL  app.associated_constant
-      src/main_test.agl:25:11: not built yet in the bootstrap interpreter: `.max_value` (#98)
+      src/main_test.agl:28:11: not built yet in the bootstrap interpreter: `.max_value` (#98)
+FAIL  app.io_std_function
+      src/main_test.agl:33:11: not built yet in the bootstrap interpreter: `json.encode` (step 5)
+FAIL  app.io_std_method
+      src/main_test.agl:37:11: not built yet in the bootstrap interpreter: `Duration.to_ms` (step 5)
 
-5 tests: 0 passed, 5 failed
+7 tests: 0 passed, 7 failed

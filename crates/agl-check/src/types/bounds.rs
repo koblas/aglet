@@ -67,6 +67,13 @@ impl<'a> Env<'a> {
         if *iface == Def::Prelude("Data") {
             return self.is_data(t);
         }
+        // A std type whose listing names its impls has exactly those
+        // (decision SL-21).
+        if let (Ty::Named(Def::Std(m, n), _), Def::Prelude(i)) = (t, iface)
+            && let Some(has) = self.std.implements(m, n, i)
+        {
+            return if has { Tri::Yes } else { Tri::No };
+        }
         match t {
             Ty::Unknown | Ty::Var(_) | Ty::Never => return Tri::Unknown,
             Ty::Param(p) => {

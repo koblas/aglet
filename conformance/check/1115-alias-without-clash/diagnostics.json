@@ -38,12 +38,12 @@
             "replace": "time",
             "span": {
               "end": {
-                "col": 22,
+                "col": 30,
                 "line": 7
               },
               "file": "src/a/a.agl",
               "start": {
-                "col": 17,
+                "col": 25,
                 "line": 7
               }
             }

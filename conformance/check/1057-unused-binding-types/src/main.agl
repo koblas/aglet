@@ -1,6 +1,6 @@
 module app
 
-import std.json
+import std.sql
 
 type Missing = | Missing
 
@@ -12,7 +12,7 @@ fn run(n: Int) -> Int {
   let a = 1
   var b = "text"
   let c = load()
-  let d = json.encode(n)
+  let d = sql.raw(n)
   let e = (1, 2)
   return n
 }
