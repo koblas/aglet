@@ -273,6 +273,12 @@ pub(super) fn resolve(cx: &Cx<'_>, iface: &Def, member: &str, t: &Ty) -> Target 
     }
     match builtin(cx, iface, member, t) {
         Some(b) => Target::Builtin(b),
+        // The checker lets an untyped std body through (#149); a std type
+        // with no such implementation is not built rather than an error.
+        None if matches!(t, Ty::Named(Def::Std(..), _)) => Target::Fail(not_built(
+            &format!("`{member}` of `{}`", cx.env.show_ty(0, t)),
+            "#149",
+        )),
         None => Target::Fail(format!(
             "internal error: no implementation of `{member}` for `{}`",
             cx.env.show_ty(0, t)
@@ -338,6 +344,27 @@ fn builtin(cx: &Cx<'_>, iface: &Def, member: &str, t: &Ty) -> Option<Builtin> {
         ("Add", "add", Ty::Prim(p)) if num(p) => Some(Builtin::Arith(BinOp::Add)),
         ("Sub", "sub", Ty::Prim(p)) if num(p) => Some(Builtin::Arith(BinOp::Sub)),
         ("Mul", "mul", Ty::Prim(p)) if num(p) => Some(Builtin::Arith(BinOp::Mul)),
+        // `Duration` and `Instant` (DOC-SPEC 13; decision SM-5), and the
+        // `Show` every std error type and `Cancelled` have (DOC-SPEC 3;
+        // decision SM-6).
+        ("Ord", "cmp", Ty::Named(Def::Std("time", "Duration" | "Instant"), _)) => {
+            Some(Builtin::Cmp)
+        }
+        ("Add", "add", Ty::Named(Def::Std("time", "Duration"), _)) => {
+            Some(Builtin::Arith(BinOp::Add))
+        }
+        ("Sub", "sub", Ty::Named(Def::Std("time", "Duration"), _)) => {
+            Some(Builtin::Arith(BinOp::Sub))
+        }
+        ("Show", "show", Ty::Named(Def::Std("time", "Duration"), _)) => Some(Builtin::Show),
+        // Only the error types: a std record or sum has no derived `Show`
+        // (DOC-SPEC 4), so `f"{platform}"` stays not built until #149.
+        ("Show", "show", Ty::Named(Def::Std(m, n @ ("Error" | "Closed" | "Poisoned")), _))
+            if cx.ids.std.contains_key(&(*m, (*n).to_string())) =>
+        {
+            Some(Builtin::Show)
+        }
+        ("Show", "show", Ty::Named(Def::Prelude("Cancelled" | "Trap"), _)) => Some(Builtin::Show),
         _ => None,
     }
 }
@@ -363,11 +390,20 @@ pub(super) fn type_args(cx: &Cx<'_>, args: &[Ty]) -> TypeArgs {
 
 /// The type and type arguments that name union member `t`.
 pub(super) fn member_key(cx: &Cx<'_>, t: &Ty) -> Option<(TypeId, TypeArgs)> {
-    let Ty::Named(Def::Pkg { module, name }, args) = t else {
-        return None;
-    };
-    let ty = cx.ids.types.get(&(*module, name.to_string())).copied()?;
-    Some((ty, type_args(cx, args)))
+    match t {
+        Ty::Named(Def::Pkg { module, name }, args) => {
+            let ty = cx.ids.types.get(&(*module, name.to_string())).copied()?;
+            Some((ty, type_args(cx, args)))
+        }
+        // A std error type or `Cancelled` (design 037): no type arguments.
+        Ty::Named(Def::Std(m, n), _) => {
+            Some((cx.ids.std.get(&(*m, (*n).to_string())).copied()?, 0))
+        }
+        Ty::Named(Def::Prelude(p @ ("Cancelled" | "Trap")), _) => {
+            Some((cx.ids.prelude.get(p).copied()?, 0))
+        }
+        _ => None,
+    }
 }
 
 // ---- find_cause ----

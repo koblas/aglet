@@ -7,10 +7,13 @@
 
 use crate::limits::{Budget, Exceeded, Limits, show_bytes};
 use crate::natives::{self, Native};
-use crate::value::{self, Callable, Closure, Value, compare, data_name, equal, field_index};
+use crate::value::{
+    self, Callable, Cap, CapKind, Closure, Value, compare, data_name, equal, field_index,
+};
+use crate::world::World;
 use agl_ir::{
     Arg, BinOp, Expr, FieldKey, FloatTy, FuncId, IntTy, Loc, Mode, OrdBy, Pat, Place, Program,
-    Refine, Stmt, TestOp, UnOp,
+    Refine, Shape, Stmt, TestOp, UnOp,
 };
 use std::cmp::Ordering;
 use std::rc::Rc;
@@ -83,6 +86,8 @@ pub(crate) struct Interp<'p> {
     natives: Vec<Option<Native>>,
     /// The order the running native sorts and searches by (design 034).
     ord: Option<OrdBy>,
+    /// The running test's simulated world (design 037).
+    pub(crate) world: World,
 }
 
 pub(crate) fn fail<T>(stop: Stop, loc: Loc) -> Eval<T> {
@@ -130,6 +135,7 @@ impl<'p> Interp<'p> {
                 .map(|r| natives::lookup(&r.owner, &r.name))
                 .collect(),
             ord: None,
+            world: World::default(),
         }
     }
 
@@ -217,6 +223,7 @@ impl<'p> Interp<'p> {
     /// stopped.
     pub(crate) fn run_test(&mut self, func: FuncId) -> Result<Value, Failure> {
         self.frames.clear();
+        self.world = World::default();
         self.budget = Budget::start(self.budget.limits);
         self.reports.clear();
         let loc = self
@@ -287,6 +294,71 @@ impl<'p> Interp<'p> {
         }
         *cur = new;
         Ok(())
+    }
+
+    /// Built-in `Show` (DOC-SPEC 6, 13): a primitive's or a `Duration`'s;
+    /// `Cancelled` as `cancelled`, a `Trap` as `<Kind>: <message>`, and a
+    /// std error type as its `string.debug` text (decision SM-6).
+    pub(crate) fn show_text(&self, v: &Value) -> Option<String> {
+        if let Some(s) = value::show(v) {
+            return Some(s);
+        }
+        let Value::Data(d) = v else {
+            return None;
+        };
+        let pre = &self.prog.prelude;
+        if d.ty == pre.cancelled {
+            return Some("cancelled".into());
+        }
+        if d.ty == pre.trap {
+            let kind = d.fields.first().map(|k| value::debug(self.prog, k))?;
+            let message = match d.fields.get(1)? {
+                Value::Str(t) => t.str().to_string(),
+                _ => return None,
+            };
+            return Some(format!("{kind}: {message}"));
+        }
+        if self.prog.std_types.iter().any(|(_, id)| *id == d.ty) {
+            return Some(value::debug(self.prog, v));
+        }
+        None
+    }
+
+    /// Field `name` of `v` as an expression reads it: a record's field,
+    /// `t.io`, or a capability's accessor (design 037).
+    fn member(&self, v: &Value, name: &str, loc: Loc) -> Eval<Value> {
+        match v {
+            Value::Test if name == "io" => Ok(Cap::of(CapKind::Io, 0)),
+            Value::Cap(c) => {
+                let kind = match name {
+                    "clock" => CapKind::Clock,
+                    "fs" => CapKind::Fs,
+                    "rand" => CapKind::Rand,
+                    "env" => CapKind::Env,
+                    "proc" => CapKind::Proc,
+                    "console" => CapKind::Console,
+                    "log" => CapKind::Log,
+                    "net" => CapKind::Net,
+                    _ => return internal("an unknown capability accessor"),
+                };
+                Ok(Cap::of(kind, c.scope))
+            }
+            Value::Data(d)
+                if field_index(self.prog, d, name).is_some()
+                    || !self.prog.std_types.iter().any(|(_, id)| *id == d.ty) =>
+            {
+                self.field(v, name)
+            }
+            // A field the checker did not type (#149), on a std value whose
+            // body lacks it or on a value with no fields: not built rather
+            // than an internal error.
+            _ => fail(
+                Stop::Unsupported(format!(
+                    "not built yet in the bootstrap interpreter: `.{name}` of a value the checker does not type yet (#149)"
+                )),
+                loc,
+            ),
+        }
     }
 
     fn field(&self, v: &Value, name: &str) -> Eval<Value> {
@@ -552,9 +624,16 @@ impl<'p> Interp<'p> {
             }
             Expr::Show(e) => {
                 let v = self.eval(e)?;
-                match value::show(&v) {
+                match self.show_text(&v) {
                     Some(s) => Ok(Value::string(&s)),
-                    None => internal("built-in `Show` of a value that has none"),
+                    // Only a placeholder whose type the checker left open
+                    // reaches here (TY-2, #149).
+                    None => fail(
+                        Stop::Unsupported(
+                            "not built yet in the bootstrap interpreter: `Show` of a value whose type the checker did not settle (#49)".into(),
+                        ),
+                        self.here,
+                    ),
                 }
             }
             Expr::RefineOf { check, value } => {
@@ -591,9 +670,9 @@ impl<'p> Interp<'p> {
                 let o = self.ordering_of(&o)?;
                 Ok(Value::Bool(holds(*op, o)))
             }
-            Expr::Field { base, name, .. } => {
+            Expr::Field { base, name, loc } => {
                 let v = self.eval(base)?;
-                self.field(&v, name)
+                self.member(&v, name, *loc)
             }
             Expr::Tuple(items) => Ok(Value::Tuple(Rc::new(self.eval_all(items)?))),
             Expr::List(items) => Ok(Value::List(Rc::new(self.eval_all(items)?))),
@@ -1109,6 +1188,73 @@ impl<'p> Interp<'p> {
         }
     }
 
+    // ---- the simulated world (design 037) ----
+
+    pub(crate) fn prog(&self) -> &'p Program {
+        self.prog
+    }
+
+    /// `Err(Cancelled)` as a `Result`.
+    pub(crate) fn cancelled(&self) -> Value {
+        let c = Value::data(self.prog.prelude.cancelled, Some(0), Vec::new());
+        self.result(Err(c))
+    }
+
+    /// `Ok(())`, or `Err(Cancelled)` when `live` is false.
+    pub(crate) fn unit_or_cancelled(&self, live: bool) -> Value {
+        if live {
+            self.result(Ok(Value::Unit))
+        } else {
+            self.cancelled()
+        }
+    }
+
+    /// A value of std type `ty` (`fs.Error`): its variant `variant`, or the
+    /// record when `variant` is empty.
+    pub(crate) fn std_value(&self, ty: &str, variant: &str, fields: Vec<Value>) -> Eval<Value> {
+        let Some(id) = self.prog.std_type(ty) else {
+            return internal("a std type the program does not hold");
+        };
+        let v = match self.prog.types.get(id as usize).map(|t| &t.shape) {
+            Some(Shape::Sum(vs)) => match vs.iter().position(|v| v.name == variant) {
+                Some(i) => u32::try_from(i).ok(),
+                None => return internal("a std variant the type does not hold"),
+            },
+            _ => None,
+        };
+        Ok(Value::data(id, v, fields))
+    }
+
+    /// The prelude `Trap` value of a trap of `kind` at `loc` (DOC-SPEC 9;
+    /// decision SM-11).
+    pub(crate) fn trap_value(&self, kind: &str, message: &str, loc: Loc) -> Eval<Value> {
+        let pre = &self.prog.prelude;
+        let names = match self
+            .prog
+            .types
+            .get(pre.trap_kind as usize)
+            .map(|t| &t.shape)
+        {
+            Some(Shape::Sum(vs)) => vs,
+            _ => return internal("the prelude `TrapKind`"),
+        };
+        let Some(k) = names.iter().position(|v| v.name == kind) else {
+            return internal("a trap of an unknown kind");
+        };
+        let file = self
+            .prog
+            .files
+            .get(loc.file as usize)
+            .map_or("?", String::as_str);
+        let fields = vec![
+            Value::data(pre.trap_kind, u32::try_from(k).ok(), Vec::new()),
+            Value::string(message),
+            Value::string(&format!("{file}:{}:{}", loc.line, loc.col)),
+            Value::list(Vec::new()),
+        ];
+        Ok(Value::data(pre.trap, None, fields))
+    }
+
     // ---- the Test API ----
 
     fn test_op(&mut self, op: TestOp, args: &[Value], loc: Loc) -> Eval<Value> {
@@ -1335,6 +1481,14 @@ fn binary(op: BinOp, a: Value, b: Value, loc: Loc) -> Eval<Value> {
                 _ => x % y,
             };
             Ok(float(r, ty))
+        }
+        (Value::Duration(x), Value::Duration(y)) => {
+            let r = match op {
+                BinOp::Add => x.checked_add(y),
+                BinOp::Sub => x.checked_sub(y),
+                _ => return internal("an operator on durations that has none"),
+            };
+            crate::natives::time::duration(r, loc)
         }
         // Lowering sends a package `add`, `sub` or `mul` through a call
         // (design 034).

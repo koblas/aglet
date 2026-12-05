@@ -1,0 +1,27 @@
+module app
+
+import std.env
+
+// Echoes each input line, upper-cased, until the input ends.
+pub fn shout(console: Console) -> Result<Int, Cancelled> {
+  var n = 0
+  while let Some(line) = console.read_line()? {
+    console.print(line.upper())?
+    n = n + 1
+  }
+  return Ok(n)
+}
+
+pub fn system_name(e: Env) -> String {
+  let p = e.platform()
+  let os = match p.os {
+    env.Linux => "linux",
+    env.MacOs => "macos",
+    env.Windows => "windows",
+  }
+  let arch = match p.arch {
+    env.X64 => "x64",
+    env.Arm64 => "arm64",
+  }
+  return f"{os}/{arch}"
+}

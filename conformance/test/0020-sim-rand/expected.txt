@@ -1,0 +1,9 @@
+ok    app.ints_follow_splitmix64
+ok    app.each_test_starts_from_the_same_seed
+ok    app.the_stream_continues_across_calls
+ok    app.floats_take_the_top_53_bits
+ok    app.bytes_are_little_endian_outputs
+ok    app.bounds_are_inclusive
+ok    app.the_full_range_works
+
+7 tests: 7 passed, 0 failed

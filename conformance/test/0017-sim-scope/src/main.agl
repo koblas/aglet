@@ -1,0 +1,57 @@
+module app
+
+import std.list
+import std.time
+
+pub type Quote =
+  | Priced(cents: Int)
+  | Unavailable
+
+// DOC-SPEC 12's `quote_times_out`: pricing answers after `delay`, and the
+// quote gives up after 800 ms.
+pub fn quote(io: Io, delay: time.Duration) -> Result<Quote, Cancelled> {
+  match io.within(time.ms(800), fn(inner) { price(inner, delay) }) {
+    Finished(r) => r,
+    TimedOut => Ok(Unavailable),
+  }
+}
+
+fn price(io: Io, delay: time.Duration) -> Result<Quote, Cancelled> {
+  io.clock.sleep(delay)?
+  return Ok(Priced(100))
+}
+
+pub fn grow(n: Int) -> Int {
+  n * n
+}
+
+pub fn forever(n: Int) -> Int {
+  forever(n + 1) + 1
+}
+
+pub fn checked(n: Int) -> Int {
+  assert n > 0, "n must be positive"
+  return n
+}
+
+pub fn huge() -> Int {
+  list.repeat(0, count: 100000000).len()
+}
+
+// Counts the checkpoints passed before the scope is cancelled.
+pub fn spin(io: Io) -> Result<Int, Cancelled> {
+  var n = 0
+  while n < 10 {
+    io.checkpoint()?
+    n = n + 1
+  }
+  return Ok(n)
+}
+
+pub fn halve(n: Int) -> Int
+  requires n % 2 == 0
+{
+  n / 2
+}
+
+pub fn unfinished() -> Int { todo }

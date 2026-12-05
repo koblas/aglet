@@ -1,0 +1,40 @@
+module app
+
+import std.fs
+import std.proc
+
+// What one blocking call through `io` gave.
+pub fn outcome<T>(r: Result<T, Cancelled>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(e) => f"{e}",
+  }
+}
+
+pub fn fs_outcome<T>(r: Result<T, fs.Error | Cancelled>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(e is Cancelled) => f"{e}",
+    Err(_) => "fs error",
+  }
+}
+
+pub fn proc_outcome(r: Result<proc.Output, proc.Error | Cancelled>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(e is Cancelled) => f"{e}",
+    Err(_) => "proc error",
+  }
+}
+
+// Every blocking call through a cancelled scope, each logged before
+// `within` discards the body's value.
+pub fn after_the_deadline(io: Io) {
+  io.log.info(outcome(io.checkpoint()))
+  io.log.info(outcome(io.clock.sleep(io.clock.now().since(io.clock.now()))))
+  io.log.info(outcome(io.console.print("x")))
+  io.log.info(outcome(io.console.read_line()))
+  io.log.info(fs_outcome(io.fs.read_string("f")))
+  io.log.info(fs_outcome(io.fs.write_string("g", content: "y")))
+  io.log.info(proc_outcome(io.proc.run("ls", args: [], stdin: Bytes.empty())))
+}

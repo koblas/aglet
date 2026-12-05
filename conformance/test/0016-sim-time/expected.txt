@@ -1,0 +1,10 @@
+ok    app.the_clock_starts_at_the_epoch
+ok    app.sleep_moves_the_virtual_clock
+ok    app.advance_moves_the_clock
+ok    app.a_zero_advance_leaves_the_clock
+ok    app.durations_add_and_compare
+ok    app.durations_show
+ok    app.instants_move_and_order
+ok    app.rfc3339_reads_and_writes
+
+8 tests: 8 passed, 0 failed

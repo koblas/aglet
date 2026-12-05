@@ -143,6 +143,12 @@ impl Walk<'_, '_> {
                     Ty::Named(Def::Prelude("Test"), _) => {
                         self.facts.test_methods.insert(n, member.to_string());
                     }
+                    // A capability's accessor (`io.fs`, decision SL-15) or a
+                    // prelude record's field (`trap.kind`): read by name at
+                    // run time (design 037).
+                    Ty::Named(Def::Prelude(_) | Def::Std(..), _) => {
+                        self.facts.fields.insert(n);
+                    }
                     _ => {}
                 }
                 if self.env.opaque(bt) && self.owner_module(bt) != Some(self.module) {
@@ -220,6 +226,16 @@ impl Walk<'_, '_> {
                 let at = self.ast.span(n);
                 self.implicit_reach(at, bt);
                 self.no_member(n, bt, member, span, std_origin);
+                // A field of a std record, whose body is not typed yet
+                // (#149): read by name at run time (design 037, SM-1).
+                let lower = !member.starts_with(|c: char| c.is_ascii_uppercase());
+                let loose = matches!(
+                    self.tab.shallow(bt),
+                    Ty::Unknown | Ty::Named(Def::Std(..) | Def::Prelude("Trap"), _)
+                );
+                if lower && loose && !self.is_callee(n) {
+                    self.facts.loose_fields.insert(n);
+                }
                 Ty::Unknown
             }
         }

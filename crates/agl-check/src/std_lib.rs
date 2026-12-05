@@ -180,6 +180,7 @@ pub(crate) const MODULES: &[StdModule] = &[
         values: &[
             "file",
             "host",
+            "program",
             "env",
             "stdin",
             "advance",

@@ -1,0 +1,9 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2027"
+
+# Small limits keep the traps inside `isolate` cheap (decision TL-9).
+[bootstrap.limits]
+calls = 500
+heap_mib = 16

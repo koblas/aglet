@@ -1,0 +1,85 @@
+module app
+
+import std.env
+import std.proc
+import std.string
+import std.testing
+
+fn stdin_lines_are_read_in_order(t: Test) {
+  testing.stdin(t.io, ["a", "b"])
+  testing.stdin(t.io, ["c"])
+  t.equal(shout(t.io.console), want: Ok(3))
+  t.equal(testing.printed(t.io), want: ["A", "B", "C"])
+  t.equal(t.io.console.read_line(), want: Ok(None))
+}
+
+fn nothing_printed_is_empty(t: Test) {
+  t.equal(testing.printed(t.io), want: [])
+  t.equal(t.io.console.read_line(), want: Ok(None))
+}
+
+fn variables_are_scripted(t: Test) {
+  t.equal(t.io.env.get("HOME"), want: None)
+  testing.env(t.io, "HOME", value: "/home/a")
+  testing.env(t.io, "HOME", value: "/home/b")
+  t.equal(t.io.env.get("HOME"), want: Some("/home/b"))
+}
+
+fn the_platform_defaults_to_linux_on_x64(t: Test) {
+  t.equal(system_name(t.io.env), want: "linux/x64")
+  t.equal(t.io.env.platform(), want: env.Platform(os: env.Linux, arch: env.X64))
+}
+
+fn a_test_sets_the_platform(t: Test) {
+  testing.platform(t.io, env.Platform(os: env.MacOs, arch: env.Arm64))
+  t.equal(system_name(t.io.env), want: "macos/arm64")
+  testing.platform(t.io, env.Platform(os: env.Windows, arch: env.X64))
+  t.equal(system_name(t.io.env), want: "windows/x64")
+}
+
+fn every_level_logs_one_json_line(t: Test) {
+  let log = t.io.log
+  log.debug("d")
+  log.info("i")
+  log.warn("w")
+  log.error("e")
+  log.debug_with("dw", fields: [("k", "v")])
+  log.info_with("iw", fields: [("user", "ann"), ("n", "2")])
+  log.warn_with("ww", fields: [])
+  log.error_with("ew \"q\"", fields: [("k", "a\nb")])
+  t.equal(
+    testing.log_lines(t.io),
+    want: [
+      "{\"level\":\"debug\",\"message\":\"d\"}",
+      "{\"level\":\"info\",\"message\":\"i\"}",
+      "{\"level\":\"warn\",\"message\":\"w\"}",
+      "{\"level\":\"error\",\"message\":\"e\"}",
+      "{\"level\":\"debug\",\"message\":\"dw\",\"k\":\"v\"}",
+      "{\"level\":\"info\",\"message\":\"iw\",\"user\":\"ann\",\"n\":\"2\"}",
+      "{\"level\":\"warn\",\"message\":\"ww\"}",
+      "{\"level\":\"error\",\"message\":\"ew \\\"q\\\"\",\"k\":\"a\\nb\"}",
+    ],
+  )
+}
+
+fn an_unscripted_program_is_not_found(t: Test) {
+  let r = t.io.proc.run("ls", args: ["-l"], stdin: Bytes.empty())
+  match r {
+    Err(proc.NotFound(p)) => t.equal(p, want: "ls"),
+    _ => t.fail("a program ran"),
+  }
+}
+
+// `testing.program` scripts a program; its handler gets the arguments and
+// stdin (DOC-SPEC 13, decision SM-8).
+fn a_scripted_program_runs_its_handler(t: Test) -> Result<(), proc.Error | Cancelled> {
+  testing.program(t.io, "echo", handler: fn(args: List<String>, input: Bytes) {
+    let joined = string.join(args, separator: " ").to_bytes()
+    return proc.Output(status: args.len(), stdout: input, stderr: joined)
+  })
+  let out = t.io.proc.run("echo", args: ["a", "b"], stdin: "hi".to_bytes())?
+  t.equal(out.status, want: 2)
+  t.equal(out.stdout, want: "hi".to_bytes())
+  t.equal(out.stderr, want: "a b".to_bytes())
+  return Ok(())
+}

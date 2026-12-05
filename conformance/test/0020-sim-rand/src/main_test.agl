@@ -1,0 +1,44 @@
+module app
+
+import std.bytes
+
+// SplitMix64 from seed 0: the first output is 0xe220a8397b1dcdaf.
+fn ints_follow_splitmix64(t: Test) {
+  t.equal(rolls(t.io.rand), want: [2, 1, 2, 5, 2])
+}
+
+fn each_test_starts_from_the_same_seed(t: Test) {
+  t.equal(rolls(t.io.rand), want: [2, 1, 2, 5, 2])
+}
+
+fn the_stream_continues_across_calls(t: Test) {
+  let first = rolls(t.io.rand)
+  t.not_equal(rolls(t.io.rand), unwanted: first)
+}
+
+fn floats_take_the_top_53_bits(t: Test) {
+  t.equal(t.io.rand.float(), want: 0.8833108082136426)
+}
+
+fn bytes_are_little_endian_outputs(t: Test) {
+  t.equal(Some(t.io.rand.bytes(10)), want: bytes.from_hex("afcd1d7b39a820e2f465"))
+  t.equal(t.io.rand.bytes(0).len(), want: 0)
+}
+
+fn bounds_are_inclusive(t: Test) {
+  let r = t.io.rand
+  var i = 0
+  while i < 200 {
+    let n = r.int(low: -2, high: 2)
+    t.check(that: n >= -2 && n <= 2, reason: f"{n} is out of range")
+    let f = r.float()
+    t.check(that: f >= 0.0 && f < 1.0, reason: f"{f} is out of range")
+    i = i + 1
+  }
+  t.equal(r.int(low: 7, high: 7), want: 7)
+}
+
+fn the_full_range_works(t: Test) {
+  let n = t.io.rand.int(low: -9223372036854775807 - 1, high: 9223372036854775807)
+  t.equal(n, want: 7070836379803831727)
+}

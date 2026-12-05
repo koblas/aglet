@@ -1,0 +1,12 @@
+module app
+
+// Five rolls of a die.
+pub fn rolls(r: Rand) -> List<Int> {
+  [
+    r.int(low: 1, high: 6),
+    r.int(low: 1, high: 6),
+    r.int(low: 1, high: 6),
+    r.int(low: 1, high: 6),
+    r.int(low: 1, high: 6),
+  ]
+}

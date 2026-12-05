@@ -32,6 +32,52 @@ pub(crate) enum Value {
     Seq(Rc<SeqNode>),
     /// The test handle `t`.
     Test,
+    /// A `time.Duration`: nanoseconds, within `Int`'s range (decision
+    /// SM-5).
+    Duration(i128),
+    /// A `time.Instant`: nanoseconds since 1970-01-01T00:00:00Z.
+    Instant(i128),
+    /// A capability of the simulated world (design 037).
+    Cap(Rc<Cap>),
+    /// An open `fs.File`: an index into the world's handles.
+    File(u32),
+}
+
+/// Which capability a [`Value::Cap`] is (DOC-SPEC 8).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CapKind {
+    Io,
+    Clock,
+    Fs,
+    Rand,
+    Env,
+    Proc,
+    Console,
+    Log,
+    Net,
+}
+
+/// A capability: the scope of the world it belongs to, and, for an `Fs`,
+/// the narrowing `dir` and `read_only` made.
+#[derive(Clone, Debug)]
+pub(crate) struct Cap {
+    pub(crate) kind: CapKind,
+    pub(crate) scope: u32,
+    /// The canonical path the view sees as its root, `""` for all; `None`
+    /// for a view made above the root, every use of which is `Denied`.
+    pub(crate) root: Option<String>,
+    pub(crate) read_only: bool,
+}
+
+impl Cap {
+    pub(crate) fn of(kind: CapKind, scope: u32) -> Value {
+        Value::Cap(Rc::new(Cap {
+            kind,
+            scope,
+            root: Some(String::new()),
+            read_only: false,
+        }))
+    }
 }
 
 /// What a function value calls.
@@ -277,6 +323,9 @@ pub(crate) fn equal(a: &Value, b: &Value) -> bool {
     while let Some((a, b)) = work.pop() {
         let same = match (a, b) {
             (Value::Unit, Value::Unit) | (Value::Test, Value::Test) => true,
+            (Value::Duration(x), Value::Duration(y)) | (Value::Instant(x), Value::Instant(y)) => {
+                x == y
+            }
             (Value::Bool(x), Value::Bool(y)) => x == y,
             (Value::Int(x, _), Value::Int(y, _)) => x == y,
             (Value::Float(x, _), Value::Float(y, _)) => float_cmp(*x, *y) == Ordering::Equal,
@@ -356,7 +405,9 @@ pub(crate) fn float_cmp(x: f64, y: f64) -> Ordering {
 /// lowering calls instead (design 034).
 pub(crate) fn compare(a: &Value, b: &Value) -> Option<Ordering> {
     Some(match (a, b) {
-        (Value::Int(x, _), Value::Int(y, _)) => x.cmp(y),
+        (Value::Int(x, _), Value::Int(y, _))
+        | (Value::Duration(x), Value::Duration(y))
+        | (Value::Instant(x), Value::Instant(y)) => x.cmp(y),
         (Value::Float(x, _), Value::Float(y, _)) => float_cmp(*x, *y),
         // UTF-8 byte order is scalar-value order.
         (Value::Str(x), Value::Str(y)) | (Value::Bytes(x), Value::Bytes(y)) => {
@@ -375,6 +426,7 @@ pub(crate) fn show(v: &Value) -> Option<String> {
         Value::Int(n, _) => n.to_string(),
         Value::Float(f, ty) => float_text(*f, *ty),
         Value::Str(s) => s.str().to_string(),
+        Value::Duration(ns) => crate::world::show_duration(*ns),
         _ => return None,
     })
 }
@@ -498,6 +550,18 @@ fn write_debug(prog: &Program, v: &Value, cap: Option<usize>, out: &mut String) 
             Value::Func(_) => out.push_str("<fn>"),
             Value::Seq(_) => out.push_str("<seq>"),
             Value::Test => out.push_str("Test"),
+            Value::Duration(ns) => out.push_str(&crate::world::debug_duration(*ns)),
+            Value::Instant(ns) => {
+                let _ = write!(
+                    out,
+                    "time.parse_rfc3339(\"{}\")",
+                    crate::world::to_rfc3339(*ns)
+                );
+            }
+            Value::Cap(c) => {
+                let _ = write!(out, "<{:?}>", c.kind);
+            }
+            Value::File(_) => out.push_str("<fs.File>"),
         }
     }
     // The last piece may cross the cap too.

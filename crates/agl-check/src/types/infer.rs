@@ -414,6 +414,12 @@ pub(crate) struct Facts {
     pub(crate) mut_receivers: HashSet<u32>,
     /// Each `FieldExpr` that reads a field of a package type.
     pub(crate) fields: HashSet<u32>,
+    /// Each `FieldExpr` reading a field of a std record whose body the
+    /// checker does not type yet (#149, design 037): read by name.
+    pub(crate) loose_fields: HashSet<u32>,
+    /// Each node naming a std module's constructor, `env.Platform` or
+    /// `fs.NotFound`: its module and name (design 037).
+    pub(crate) std_ctors: HashMap<u32, (&'static str, String)>,
     /// Each `FieldExpr` that names a method of the prelude `Test`.
     pub(crate) test_methods: HashMap<u32, String>,
     /// Each node that names a constructor: the type it builds.
@@ -2263,6 +2269,11 @@ impl Walk<'_, '_> {
                             f.constant = true;
                         }
                         return t.clone();
+                    }
+                    // A std constructor: built by name at run time, its
+                    // body untyped until #149 (design 037).
+                    if upper && sm.ctors.iter().any(|(c, _)| *c == member) {
+                        self.facts.std_ctors.insert(n, (sm.name, member.clone()));
                     }
                     // A name a closed module lacks is E0199, not a value.
                     if !sm.closed {

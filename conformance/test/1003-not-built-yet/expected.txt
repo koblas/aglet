@@ -4,13 +4,15 @@ FAIL  app.mut_argument_through_a_returned_function
       src/main_test.agl:15:3: not built yet in the bootstrap interpreter: a `mut` argument through a function value (#130)
 FAIL  app.generated_values
       src/main_test.agl:20:3: not built yet in the bootstrap interpreter: `t.forall` (step 6)
-FAIL  app.simulated_io
-      src/main_test.agl:24:11: not built yet in the bootstrap interpreter: `t.io` (step 5)
+FAIL  app.a_second_world
+      src/main_test.agl:24:11: not built yet in the bootstrap interpreter: `t.simulated` (step 5)
 FAIL  app.associated_constant
       src/main_test.agl:28:11: not built yet in the bootstrap interpreter: `.max_value` (#98)
-FAIL  app.io_std_function
-      src/main_test.agl:33:11: not built yet in the bootstrap interpreter: `json.encode` (step 5)
-FAIL  app.io_std_method
-      src/main_test.agl:37:11: not built yet in the bootstrap interpreter: `Duration.to_ms` (step 5)
+FAIL  app.a_group
+      src/main_test.agl:34:11: not built yet in the bootstrap interpreter: `Io.group` (step 5)
+FAIL  app.a_listener
+      src/main_test.agl:38:11: not built yet in the bootstrap interpreter: `Net.listen` (step 5)
+FAIL  app.a_stand_in
+      src/main_test.agl:43:3: not built yet in the bootstrap interpreter: `testing.stand_in` (step 5)
 
-7 tests: 0 passed, 7 failed
+8 tests: 0 passed, 8 failed

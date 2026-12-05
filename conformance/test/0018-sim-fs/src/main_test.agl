@@ -1,0 +1,255 @@
+module app
+
+import std.bytes
+import std.fs
+import std.testing
+
+fn a_scripted_file_reads_back(t: Test) -> Result<(), fs.Error | Cancelled> {
+  testing.file(t.io, "data/a.txt", content: "alpha")
+  t.equal(t.io.fs.read_string("data/a.txt")?, want: "alpha")
+  t.equal(t.io.fs.read_bytes("/data/./a.txt")?, want: "alpha".to_bytes())
+  return Ok(())
+}
+
+fn a_missing_path_is_not_found(t: Test) {
+  t.equal(why(t.io.fs.read_string("nope.txt")), want: "not found: nope.txt")
+}
+
+fn writes_replace_the_content(t: Test) -> Result<(), fs.Error | Cancelled> {
+  let files = t.io.fs
+  files.write_string("note", content: "one")?
+  files.write_string("note", content: "two")?
+  t.equal(files.read_string("note")?, want: "two")
+  files.write_bytes("raw", "xyz".to_bytes())?
+  t.equal(files.read_string("raw")?, want: "xyz")
+  return Ok(())
+}
+
+fn a_write_needs_its_directory(t: Test) {
+  let r = t.io.fs.write_string("missing/note", content: "x")
+  t.equal(why(r.map(fn(u) { "written" })), want: "not found: missing/note")
+}
+
+fn directories_list_by_name(t: Test) -> Result<(), fs.Error | Cancelled> {
+  let files = t.io.fs
+  files.make_dir("d")?
+  files.write_string("d/b", content: "bb")?
+  files.write_string("d/a", content: "a")?
+  files.make_dir("d/sub")?
+  let entries = files.list("d")?
+  t.equal(entries.map(fn(e) { e.name }), want: ["a", "b", "sub"])
+  t.equal(entries.map(fn(e) { e.size }), want: [1, 2, 0])
+  t.equal(entries.map(fn(e) { e.is_dir }), want: [false, false, true])
+  let st = files.stat("d/b")?
+  t.equal(st.size, want: 2)
+  t.equal(st.modified, want: t.io.now())
+  t.equal(
+    why(
+      files.make_dir("d")
+        .map(fn(u) { "made" }),
+    ),
+    want: "exists: d",
+  )
+  return Ok(())
+}
+
+fn remove_and_rename(t: Test) -> Result<(), fs.Error | Cancelled> {
+  let files = t.io.fs
+  files.write_string("old", content: "v")?
+  files.rename(from: "old", to: "new")?
+  t.equal(why(files.read_string("old")), want: "not found: old")
+  t.equal(files.read_string("new")?, want: "v")
+  files.remove("new")?
+  t.equal(why(files.read_string("new")), want: "not found: new")
+  return Ok(())
+}
+
+fn handles_copy_in_chunks(t: Test) -> Result<(), fs.Error | Cancelled> {
+  testing.file(t.io, "in.txt", content: "the quick brown fox")
+  copy_file(t.io.fs, from: "in.txt", to: "out.txt")?
+  t.equal(t.io.fs.read_string("out.txt")?, want: "the quick brown fox")
+  return Ok(())
+}
+
+fn handles_read_lines_and_bytes(t: Test) -> Result<(), fs.Error | Cancelled> {
+  testing.file(t.io, "lines", content: "one\ntwo\r\nthree\n")
+  t.equal(lines_of(t.io.fs, "lines")?, want: ["one", "two", "three"])
+  let f = t.io.fs.open("lines")?
+  t.equal(f.read(t.io.fs, max: 3)?, want: Some("one".to_bytes()))
+  t.equal(
+    f.read(t.io.fs, max: 100)?
+      .map(fn(b) { b.len() }),
+    want: Some(12),
+  )
+  t.equal(f.read(t.io.fs, max: 1)?, want: None)
+  return f.close(t.io.fs)
+}
+
+fn a_directory_view_sees_only_its_tree(t: Test) -> Result<(), fs.Error | Cancelled> {
+  testing.file(t.io, "data/in/a", content: "A")
+  testing.file(t.io, "secret", content: "S")
+  let data = t.io.fs.dir("data")
+  t.equal(data.read_string("in/a")?, want: "A")
+  t.equal(why(data.read_string("../secret")), want: "denied: ../secret")
+  let inner = data.dir("in")
+  t.equal(inner.read_string("a")?, want: "A")
+  data.write_string("b", content: "B")?
+  t.equal(t.io.fs.read_string("data/b")?, want: "B")
+  return Ok(())
+}
+
+fn a_read_only_view_cannot_write(t: Test) -> Result<(), fs.Error | Cancelled> {
+  testing.file(t.io, "f", content: "x")
+  let ro = t.io.fs.read_only()
+  t.equal(ro.read_string("f")?, want: "x")
+  t.equal(
+    why(
+      ro.write_string("f", content: "y")
+        .map(fn(u) { "w" }),
+    ),
+    want: "denied: f",
+  )
+  t.equal(
+    why(
+      ro.remove("f")
+        .map(fn(u) { "r" }),
+    ),
+    want: "denied: f",
+  )
+  t.equal(t.io.fs.read_string("f")?, want: "x")
+  return Ok(())
+}
+
+fn each_test_gets_a_fresh_file_system(t: Test) {
+  t.equal(why(t.io.fs.read_string("note")), want: "not found: note")
+}
+
+// A handle never closed publishes nothing (decision SM-10).
+fn an_abandoned_handle_leaves_an_empty_file(t: Test) -> Result<(), fs.Error | Cancelled> {
+  t.equal(write_then_fail(t.io.fs), want: "not found: nope")
+  t.equal(t.io.fs.read_string("half")?, want: "")
+  return Ok(())
+}
+
+fn errors_name_the_path_as_written(t: Test) -> Result<(), fs.Error | Cancelled> {
+  testing.file(t.io, "d/x", content: "1")
+  t.equal(why(t.io.fs.read_string("./d/../nope")), want: "not found: ./d/../nope")
+  t.equal(why(t.io.fs.read_string("d")), want: "failed: is a directory")
+  t.equal(
+    why(
+      t.io.fs.remove("d")
+        .map(fn(u) { "r" }),
+    ),
+    want: "failed: directory not empty",
+  )
+  t.equal(why(t.io.fs.read_string("../x")), want: "denied: ../x")
+  t.io.fs.write_bytes("bin", bytes.from_hex("ff").or(Bytes.empty()))?
+  t.equal(why(t.io.fs.read_string("bin")), want: "failed: not UTF-8 text")
+  return Ok(())
+}
+
+fn rename_replaces_a_file(t: Test) -> Result<(), fs.Error | Cancelled> {
+  testing.file(t.io, "a", content: "A")
+  testing.file(t.io, "b", content: "B")
+  t.io.fs.rename(from: "a", to: "b")?
+  t.equal(t.io.fs.read_string("b")?, want: "A")
+  t.io.fs.make_dir("dir")?
+  t.equal(
+    why(
+      t.io.fs.rename(from: "b", to: "dir")
+        .map(fn(u) { "r" }),
+    ),
+    want: "exists: dir",
+  )
+  return Ok(())
+}
+
+fn a_read_handle_cannot_write(t: Test) -> Result<(), fs.Error | Cancelled> {
+  testing.file(t.io, "r", content: "x")
+  let f = t.io.fs.open("r")?
+  t.equal(
+    why(
+      f.write(t.io.fs, "y".to_bytes())
+        .map(fn(u) { "w" }),
+    ),
+    want: "denied: r",
+  )
+  return f.close(t.io.fs)
+}
+
+// A handle's operation runs under the view it is passed (decision SM-10).
+fn a_handle_closes_only_through_a_writable_view(t: Test) -> Result<(), fs.Error | Cancelled> {
+  let files = t.io.fs
+  let h = files.create("w")?
+  h.write(files, "y".to_bytes())?
+  t.equal(
+    why(
+      h.close(files.read_only())
+        .map(fn(u) { "closed" }),
+    ),
+    want: "denied: w",
+  )
+  t.equal(files.read_string("w")?, want: "")
+  return Ok(())
+}
+
+fn a_handle_reads_only_inside_its_view(t: Test) -> Result<(), fs.Error | Cancelled> {
+  testing.file(t.io, "secret/s", content: "k")
+  testing.file(t.io, "pub/p", content: "p")
+  let h = t.io.fs.open("secret/s")?
+  let r = h.read(t.io.fs.dir("pub"), max: 4)
+  t.equal(why(r.map(fn(b) { "read" })), want: "denied: secret/s")
+  t.equal(h.read(t.io.fs, max: 4)?, want: Some("k".to_bytes()))
+  h.close(t.io.fs)?
+  return Ok(())
+}
+
+fn a_view_above_the_root_is_denied(t: Test) {
+  let up = t.io.fs.dir("..")
+  t.equal(why(up.read_string("x")), want: "denied: x")
+  t.equal(
+    why(
+      up.make_dir("")
+        .map(fn(u) { "made" }),
+    ),
+    want: "denied: ",
+  )
+  t.equal(
+    why(
+      up.write_string("y", content: "z")
+        .map(fn(u) { "w" }),
+    ),
+    want: "denied: y",
+  )
+}
+
+fn a_handle_cannot_close_over_a_directory(t: Test) -> Result<(), fs.Error | Cancelled> {
+  let files = t.io.fs
+  let h = files.create("x")?
+  files.remove("x")?
+  files.make_dir("x")?
+  t.equal(
+    why(
+      h.close(files)
+        .map(fn(u) { "closed" }),
+    ),
+    want: "failed: is a directory",
+  )
+  t.equal(files.stat("x")?.is_dir, want: true)
+  return Ok(())
+}
+
+fn an_error_shows_its_debug_text(t: Test) {
+  match t.io.fs.read_string("nope") {
+    Err(e) => t.equal(f"{e}", want: "NotFound(\"nope\")"),
+    Ok(_) => t.fail("read a missing file"),
+  }
+}
+
+fn a_view_cannot_remove_its_root(t: Test) -> Result<(), fs.Error | Cancelled> {
+  t.io.fs.make_dir("d")?
+  let r = t.io.fs.dir("d").remove("")
+  t.equal(why(r.map(fn(u) { "removed" })), want: "denied: ")
+  t.equal(t.io.fs.stat("d")?.is_dir, want: true)
+  return Ok(())
+}
