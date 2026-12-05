@@ -655,6 +655,10 @@ impl<'c, 'a> Body<'c, 'a> {
             SyntaxKind::BinExpr => self.binary(n),
             SyntaxKind::IfExpr => self.if_expr(n),
             SyntaxKind::MatchExpr => self.match_expr(n),
+            SyntaxKind::SelectExpr => self.unsupported(
+                n,
+                "not built yet in the bootstrap interpreter: `select` (#174)".into(),
+            ),
             SyntaxKind::Block => self.block(n),
             SyntaxKind::ReturnStmt => {
                 let v = self.exprs(n).first().map(|&e| Box::new(self.expr(e)));
@@ -1695,6 +1699,13 @@ impl<'c, 'a> Body<'c, 'a> {
             }
             SyntaxKind::ForStmt => self.for_stmt(n),
             SyntaxKind::GuardStmt => self.guard(n),
+            // A deferred call must run at each normal exit, never in place
+            // and never not at all: until it is built (#173), it is an
+            // unsupported node.
+            SyntaxKind::DeferStmt => Stmt::Expr(self.unsupported(
+                n,
+                "not built yet in the bootstrap interpreter: `defer` (#173)".into(),
+            )),
             SyntaxKind::AssertStmt => {
                 let cond = self.exprs(n).first().copied();
                 let msg = self.ast().node_of(n, SyntaxKind::StringLit);
@@ -2008,6 +2019,7 @@ fn is_expr(k: SyntaxKind) -> bool {
             | SyntaxKind::ListExpr
             | SyntaxKind::IfExpr
             | SyntaxKind::MatchExpr
+            | SyntaxKind::SelectExpr
             | SyntaxKind::Lambda
             | SyntaxKind::BinExpr
             | SyntaxKind::PrefixExpr
@@ -2036,6 +2048,7 @@ fn is_stmt(k: SyntaxKind) -> bool {
             | SyntaxKind::BreakStmt
             | SyntaxKind::ContinueStmt
             | SyntaxKind::AssertStmt
+            | SyntaxKind::DeferStmt
             | SyntaxKind::ExprStmt
     )
 }

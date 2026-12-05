@@ -1,0 +1,18 @@
+module app
+
+// A select arm's binder is seen by its body only, as a match arm's
+// pattern is (design 039). `first` stands in for `recv` until channels
+// are typed (#172, #174); the arm expressions are not checked here.
+pub fn pump(a: List<Int>; b: List<Int>, more: Bool) -> Result<Int, Cancelled> {
+  while more {
+    select {
+      line = a.first() => line,
+      line = b.first() if more => line,
+      else => None,
+    }
+  }
+  let got = select {
+    x = a.first() => x,
+  }?
+  return Ok(got.or(0))
+}

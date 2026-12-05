@@ -3,5 +3,6 @@
   "011": "adjacent items with no blank line; a trailing comment aligned by hand (F-19)",
   "015": "adjacent items with no blank line between them",
   "016": "a trailing comment aligned by hand (F-19)",
-  "017": "a trailing comment aligned by hand (F-19)"
+  "017": "a trailing comment aligned by hand (F-19)",
+  "018": "a trailing comment aligned by hand (F-19)"
 }

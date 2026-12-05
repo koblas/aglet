@@ -1,0 +1,322 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower files"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower save",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower files",
+        "punct :",
+        ["PathType", "upper Fs"]
+      ],
+      "punct ,",
+      ["Param",
+        "lower path",
+        "punct :",
+        ["PathType", "upper String"]
+      ],
+      "punct ;",
+      ["Param",
+        "lower content",
+        "punct :",
+        ["PathType", "upper String"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType",
+      "upper Result",
+      ["TypeArgs",
+        "punct <",
+        ["UnitType", "punct (", "punct )"],
+        "punct ,",
+        ["PathType", "lower fs", "punct .", "upper Error"],
+        "punct >"
+      ]
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower out"],
+        "punct =",
+        ["TryExpr",
+          ["CallExpr",
+            ["FieldExpr",
+              ["NameExpr", "lower files"],
+              "punct .",
+              "lower create"
+            ],
+            ["ArgList",
+              "punct (",
+              ["Arg",
+                ["NameExpr", "lower path"]
+              ],
+              "punct )"
+            ]
+          ],
+          "punct ?"
+        ]
+      ],
+      "newline \n",
+      ["DeferStmt",
+        "keyword defer",
+        ["TryExpr",
+          ["CallExpr",
+            ["FieldExpr",
+              ["NameExpr", "lower out"],
+              "punct .",
+              "lower finish"
+            ],
+            ["ArgList", "punct (", "punct )"]
+          ],
+          "punct ?"
+        ]
+      ],
+      "newline \n",
+      ["DeferStmt",
+        "keyword defer",
+        ["CallExpr",
+          ["FieldExpr",
+            ["NameExpr", "lower out"],
+            "punct .",
+            "lower close"
+          ],
+          ["ArgList", "punct (", "punct )"]
+        ]
+      ],
+      "newline \n",
+      ["DeferStmt",
+        "keyword defer",
+        ["CallExpr",
+          ["NameExpr", "lower cleanup"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["NameExpr", "lower out"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["DeferStmt",
+        "keyword defer",
+        ["TryExpr",
+          ["ParenExpr",
+            "punct (",
+            ["CallExpr",
+              ["FieldExpr",
+                ["NameExpr", "lower out"],
+                "punct .",
+                "lower finish"
+              ],
+              ["ArgList", "punct (", "punct )"]
+            ],
+            "punct )"
+          ],
+          "punct ?"
+        ]
+      ],
+      "newline \n",
+      ["DeferStmt",
+        "keyword defer",
+        ["ParenExpr",
+          "punct (",
+          ["TryExpr",
+            ["CallExpr",
+              ["FieldExpr",
+                ["NameExpr", "lower out"],
+                "punct .",
+                "lower sync"
+              ],
+              ["ArgList", "punct (", "punct )"]
+            ],
+            "punct ?"
+          ],
+          "punct )"
+        ]
+      ],
+      "newline \n",
+      ["DeferStmt",
+        "keyword defer",
+        ["CallExpr",
+          ["FieldExpr",
+            ["NameExpr", "lower store"],
+            "punct .",
+            "lower flush"
+          ],
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["NameExpr", "lower out"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["DeferStmt",
+        "keyword defer",
+        ["CallExpr",
+          ["FieldExpr",
+            ["FieldExpr",
+              ["NameExpr", "keyword self"],
+              "punct .",
+              "lower inner"
+            ],
+            "punct .",
+            "lower done"
+          ],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              "keyword take",
+              ["NameExpr", "lower out"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["DeferStmt",
+        "keyword defer",
+        ["CallExpr",
+          ["FieldExpr",
+            ["NameExpr", "lower out"],
+            "punct .",
+            "lower finish"
+          ],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["CallExpr",
+                ["NameExpr", "lower level"],
+                ["ArgList", "punct (", "punct )"]
+              ]
+            ],
+            "punct ,",
+            ["Arg",
+              "lower mode",
+              "punct :",
+              ["NameExpr", "lower fast"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["DeferStmt",
+        "keyword defer",
+        ["CallExpr",
+          ["FieldExpr",
+            ["NameExpr", "lower io"],
+            "punct .",
+            "lower shielded"
+          ],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["CallExpr",
+                ["FieldExpr",
+                  ["NameExpr", "lower time"],
+                  "punct .",
+                  "lower seconds"
+                ],
+                ["ArgList",
+                  "punct (",
+                  ["Arg",
+                    ["Literal", "int 2"]
+                  ],
+                  "punct )"
+                ]
+              ]
+            ],
+            "punct ,",
+            ["Arg",
+              ["Lambda",
+                "keyword fn",
+                ["LamParamList",
+                  "punct (",
+                  ["LamParam", "lower inner"],
+                  "punct )"
+                ],
+                ["Block",
+                  "punct {",
+                  ["ExprStmt",
+                    ["TryExpr",
+                      ["CallExpr",
+                        ["FieldExpr",
+                          ["NameExpr", "lower out"],
+                          "punct .",
+                          "lower rollback"
+                        ],
+                        ["ArgList", "punct (", "punct )"]
+                      ],
+                      "punct ?"
+                    ]
+                  ],
+                  "punct }"
+                ]
+              ]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["IfExpr",
+          "keyword if",
+          ["NameExpr", "lower ready"],
+          ["Block",
+            "punct {",
+            "newline \n",
+            ["DeferStmt",
+              "keyword defer",
+              ["CallExpr",
+                ["FieldExpr",
+                  ["NameExpr", "lower log"],
+                  "punct .",
+                  "lower done"
+                ],
+                ["ArgList", "punct (", "punct )"]
+              ]
+            ],
+            "newline \n",
+            "punct }"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["ReturnStmt",
+        "keyword return",
+        ["CallExpr",
+          ["NameExpr", "upper Ok"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["UnitExpr", "punct (", "punct )"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

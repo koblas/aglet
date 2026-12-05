@@ -292,6 +292,7 @@ fn starts_expr(k: TokenKind) -> bool {
                 | Keyword::Todo
                 | Keyword::If
                 | Keyword::Match
+                | Keyword::Select
                 | Keyword::Fn
         ),
         TokenKind::Punct(op) => matches!(
@@ -320,6 +321,7 @@ fn primary(p: &mut Parser<'_>) -> Option<Completed> {
         TokenKind::Punct(Punct::LBracket) => Some(list(p)),
         TokenKind::Keyword(Keyword::If) => Some(if_expr(p)),
         TokenKind::Keyword(Keyword::Match) => Some(match_expr(p)),
+        TokenKind::Keyword(Keyword::Select) => Some(select_expr(p)),
         TokenKind::Keyword(Keyword::Fn) => Some(lambda(p)),
         _ => {
             p.error("expected an expression");
@@ -489,9 +491,11 @@ fn if_expr(p: &mut Parser<'_>) -> Completed {
     let mut inner = Vec::new();
     if_head(p);
     loop {
-        if !p.eat_kw(Keyword::Else) {
+        // `else =>` starts a select arm on the next line, not an else branch.
+        if !p.at_kw(Keyword::Else) || p.nth_p(1, Punct::FatArrow) {
             break;
         }
+        p.bump();
         if !p.at_kw(Keyword::If) {
             stmts::block(p);
             break;
@@ -546,6 +550,39 @@ fn arm(p: &mut Parser<'_>, comma: &mut Option<(usize, bool)>) {
         m.abandon(p);
         return;
     }
+    arm_body(p, Arms::Match, comma);
+    m.complete(p, SyntaxKind::MatchArm);
+}
+
+/// Which list of arms an arm belongs to: the word for messages, and what
+/// starts the next arm.
+#[derive(Clone, Copy)]
+enum Arms {
+    Match,
+    Select,
+}
+
+impl Arms {
+    fn word(self) -> &'static str {
+        match self {
+            Arms::Match => "match",
+            Arms::Select => "select",
+        }
+    }
+
+    fn starts_arm(self, k: TokenKind) -> bool {
+        match self {
+            Arms::Match => patterns::starts_pattern(k),
+            Arms::Select => matches!(
+                k,
+                TokenKind::Lower | TokenKind::Wildcard | TokenKind::Keyword(Keyword::Else)
+            ),
+        }
+    }
+}
+
+/// `"=>" ( Expr | Block | Jump ) ","`, the end of a match or select arm.
+fn arm_body(p: &mut Parser<'_>, arms: Arms, comma: &mut Option<(usize, bool)>) {
     p.expect_p(Punct::FatArrow);
     if p.at_p(Punct::LBrace) {
         stmts::block(p);
@@ -553,25 +590,136 @@ fn arm(p: &mut Parser<'_>, comma: &mut Option<(usize, bool)>) {
         expr(p);
     }
     if !p.eat_p(Punct::Comma) {
-        if p.at(TokenKind::Newline) || p.at_any_closer() {
-            missing_comma(p, comma);
+        let next_else = p.at_kw(Keyword::Else) && p.nth_p(1, Punct::FatArrow);
+        if p.at(TokenKind::Newline) || p.at_any_closer() || next_else {
+            missing_comma(p, arms, comma);
         } else {
-            p.error("expected `,` after the match arm");
+            p.error(&format!("expected `,` after the {} arm", arms.word()));
             recover::skip_arm(p);
         }
     }
-    m.complete(p, SyntaxKind::MatchArm);
 }
 
-/// E0053. Every arm of one match that lacks its `,` adds to one
+/// `Select = "select" "{" { SelArm "," } "}"` (section 11). Which arms
+/// are channel operations, and where an `else` may stand, are the
+/// checker's (E0620, E0622).
+fn select_expr(p: &mut Parser<'_>) -> Completed {
+    let m = p.start();
+    p.bump();
+    p.delimited(
+        Punct::LBrace,
+        TokenKind::Punct(Punct::RBrace),
+        Mode::Sensitive,
+        |p| {
+            let mut comma = None;
+            let mut last_else = None;
+            line_seq(p, LineEnd::Arm, |p| {
+                select_arm(p, &mut comma, &mut last_else)
+            });
+        },
+    );
+    m.complete(p, SyntaxKind::SelectExpr)
+}
+
+/// E0050 when a select arm's expression or guard is missing before its
+/// `=>`. Reported here rather than by `expr`, whose idiom check would read
+/// the `=>` as a foreign lambda (E0035).
+fn missing_arm_expr(p: &mut Parser<'_>) -> bool {
+    if !p.at_p(Punct::FatArrow) {
+        return false;
+    }
+    let d = Diagnostic::error(
+        "E0050",
+        p.span_at(p.cur.current_index()),
+        "expected an expression, found `=>`",
+    );
+    p.report(d);
+    true
+}
+
+/// E0050 at an `else` arm that another arm follows (RS-5). Arms other
+/// than `else` are tried in no order (section 11, rule 6), so `else` is
+/// written last and at most once, and each select has one spelling.
+fn else_not_last(p: &mut Parser<'_>, last_else: &mut Option<usize>) {
+    if let Some(at) = last_else.take() {
+        let d = Diagnostic::error(
+            "E0050",
+            p.span_at(at),
+            "the `else` arm of a `select` is written last, and only once",
+        );
+        p.report_rule(d);
+    }
+}
+
+/// `SelArm = ( lower | "_" ) "=" Postfix [ "if" Expr ] "=>" ( Expr | Block
+/// | Jump ) | "else" "=>" ( Expr | Block | Jump )`, with its `,`.
+fn select_arm(
+    p: &mut Parser<'_>,
+    comma: &mut Option<(usize, bool)>,
+    last_else: &mut Option<usize>,
+) {
+    let m = p.start();
+    if p.at_kw(Keyword::Else) {
+        else_not_last(p, last_else);
+        *last_else = Some(p.cur.current_index());
+        p.bump();
+        arm_body(p, Arms::Select, comma);
+        m.complete(p, SyntaxKind::SelectElse);
+        return;
+    }
+    let binder = match p.current() {
+        TokenKind::Lower => SyntaxKind::BindPat,
+        TokenKind::Wildcard => SyntaxKind::WildcardPat,
+        _ => {
+            p.error("expected a name, `_` or `else` to start the select arm");
+            m.abandon(p);
+            return;
+        }
+    };
+    else_not_last(p, last_else);
+    let b = p.start();
+    p.bump();
+    b.complete(p, binder);
+    if !p.expect_p(Punct::Eq) {
+        recover::skip_arm(p);
+        m.complete(p, SyntaxKind::SelectArm);
+        return;
+    }
+    if !missing_arm_expr(p) {
+        postfix(p);
+    }
+    if p.at_kw(Keyword::If) {
+        let g = p.start();
+        p.bump();
+        if !missing_arm_expr(p) {
+            nested_expr(p);
+        }
+        g.complete(p, SyntaxKind::SelectGuard);
+    }
+    if !p.at_p(Punct::FatArrow) {
+        p.error("expected `=>`");
+        recover::skip_arm(p);
+        m.complete(p, SyntaxKind::SelectArm);
+        return;
+    }
+    arm_body(p, Arms::Select, comma);
+    m.complete(p, SyntaxKind::SelectArm);
+}
+
+/// E0053. Every arm of one match or select that lacks its `,` adds to one
 /// diagnostic, whose safe fix adds the `,` after each such arm's last
-/// token. If any such arm is followed by a line that starts no pattern,
+/// token. If any such arm is followed by a line that starts no arm,
 /// the diagnostic has no fix: adding the `,` there would leave that line's
 /// error, and a safe fix must clear its diagnostic.
-fn missing_comma(p: &mut Parser<'_>, comma: &mut Option<(usize, bool)>) {
+fn missing_comma(p: &mut Parser<'_>, arms: Arms, comma: &mut Option<(usize, bool)>) {
     let Some(last) = p.last_tok else { return };
     let end = p.span_at(last).end as usize;
-    let fixable = p.at_any_closer() || patterns::starts_pattern(p.nth(1));
+    let next = if p.at(TokenKind::Newline) {
+        p.nth(1)
+    } else {
+        p.current()
+    };
+    let fixable = p.at_any_closer() || arms.starts_arm(next);
     let edit = Edit {
         span: Span::new(end, end),
         replace: ",".to_string(),
@@ -589,7 +737,10 @@ fn missing_comma(p: &mut Parser<'_>, comma: &mut Option<(usize, bool)>) {
     let mut d = Diagnostic::error(
         "E0053",
         Span::new(end, end),
-        "every match arm ends with `,`, the last one included",
+        format!(
+            "every {} arm ends with `,`, the last one included",
+            arms.word()
+        ),
     );
     if fixable {
         d.fixes.push(add_comma(vec![edit]));

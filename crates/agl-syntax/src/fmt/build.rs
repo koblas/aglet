@@ -824,7 +824,7 @@ impl<'a> Builder<'a> {
                 spaced: true,
             },
             K::ImplDecl | K::InterfaceDecl => Layout::Braced { blank: true },
-            K::MatchExpr => Layout::Braced { blank: false },
+            K::MatchExpr | K::SelectExpr => Layout::Braced { blank: false },
             K::FnDecl => Layout::FnDecl,
             K::Lambda => Layout::Lambda,
             K::SumDef => Layout::SumDef,
@@ -875,7 +875,7 @@ impl<'a> Builder<'a> {
                     group: true,
                     head: self.interp == 0 && self.trailing_lambda(),
                 },
-                Some((K::MatchArm, _)) => Layout::Block {
+                Some((K::MatchArm | K::SelectArm | K::SelectElse, _)) => Layout::Block {
                     flat: false,
                     group: true,
                     head: false,

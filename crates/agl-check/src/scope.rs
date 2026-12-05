@@ -406,6 +406,7 @@ fn opens_scope(k: SyntaxKind) -> bool {
             | SyntaxKind::LawDecl
             | SyntaxKind::Lambda
             | SyntaxKind::MatchArm
+            | SyntaxKind::SelectArm
             | SyntaxKind::Block
     )
 }
@@ -433,6 +434,17 @@ impl Walk<'_, '_> {
                 names.push(name);
             }
             self.tparams.push((n, names));
+        }
+        if let Some(arm) = self.parent()
+            && self.ast.kind(arm) == Some(SyntaxKind::SelectArm)
+            && self.ast.nodes(arm).last() == Some(n)
+            && !matches!(
+                kind,
+                SyntaxKind::BindPat | SyntaxKind::WildcardPat | SyntaxKind::SelectGuard
+            )
+            && let Some(ids) = self.pending.remove(&arm)
+        {
+            self.activate_all(ids);
         }
         match kind {
             SyntaxKind::Block => {
@@ -658,6 +670,9 @@ impl Walk<'_, '_> {
         for &n in self.open.iter().rev() {
             match self.ast.kind(n) {
                 Some(SyntaxKind::MatchArm | SyntaxKind::LamParam) => return Owner::Now,
+                // A select arm's channel expression and guard run before
+                // anything is bound: the name is seen by the body only.
+                Some(SyntaxKind::SelectArm) => return Owner::Later(n),
                 Some(
                     SyntaxKind::LetStmt
                     | SyntaxKind::ForStmt

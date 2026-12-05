@@ -1,0 +1,917 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower relay"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower pump",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower io",
+        "punct :",
+        ["PathType", "upper Io"]
+      ],
+      "punct ,",
+      ["Param",
+        "lower a",
+        "punct :",
+        ["PathType",
+          "upper Receiver",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct ,",
+      ["Param",
+        "lower b",
+        "punct :",
+        ["PathType",
+          "upper Receiver",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct ,",
+      ["Param",
+        "lower out",
+        "punct :",
+        ["PathType",
+          "upper Sender",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType",
+      "upper Result",
+      ["TypeArgs",
+        "punct <",
+        ["UnitType", "punct (", "punct )"],
+        "punct ,",
+        ["PathType", "upper Cancelled"],
+        "punct >"
+      ]
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["VarStmt",
+        "keyword var",
+        "lower a_open",
+        "punct =",
+        ["Literal", "keyword true"]
+      ],
+      "newline \n",
+      ["VarStmt",
+        "keyword var",
+        "lower b_open",
+        "punct =",
+        ["Literal", "keyword true"]
+      ],
+      "newline \n",
+      ["WhileStmt",
+        "keyword while",
+        ["BinExpr",
+          ["NameExpr", "lower a_open"],
+          "punct ||",
+          ["NameExpr", "lower b_open"]
+        ],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ExprStmt",
+            ["TryExpr",
+              ["SelectExpr",
+                "keyword select",
+                "punct {",
+                "newline \n",
+                ["SelectArm",
+                  ["BindPat", "lower n"],
+                  "punct =",
+                  ["CallExpr",
+                    ["FieldExpr",
+                      ["NameExpr", "lower a"],
+                      "punct .",
+                      "lower recv"
+                    ],
+                    ["ArgList",
+                      "punct (",
+                      ["Arg",
+                        ["NameExpr", "lower io"]
+                      ],
+                      "punct )"
+                    ]
+                  ],
+                  ["SelectGuard",
+                    "keyword if",
+                    ["NameExpr", "lower a_open"]
+                  ],
+                  "punct =>",
+                  ["Block",
+                    "punct {",
+                    ["AssignStmt",
+                      ["NameExpr", "lower a_open"],
+                      "punct =",
+                      ["CallExpr",
+                        ["NameExpr", "lower forward"],
+                        ["ArgList",
+                          "punct (",
+                          ["Arg",
+                            ["NameExpr", "lower n"]
+                          ],
+                          "punct )"
+                        ]
+                      ]
+                    ],
+                    "punct }"
+                  ],
+                  "punct ,"
+                ],
+                "newline \n",
+                ["SelectArm",
+                  ["BindPat", "lower n"],
+                  "punct =",
+                  ["CallExpr",
+                    ["FieldExpr",
+                      ["NameExpr", "lower b"],
+                      "punct .",
+                      "lower recv"
+                    ],
+                    ["ArgList",
+                      "punct (",
+                      ["Arg",
+                        ["NameExpr", "lower io"]
+                      ],
+                      "punct )"
+                    ]
+                  ],
+                  ["SelectGuard",
+                    "keyword if",
+                    ["NameExpr", "lower b_open"]
+                  ],
+                  "punct =>",
+                  ["CallExpr",
+                    ["NameExpr", "lower handle"],
+                    ["ArgList",
+                      "punct (",
+                      ["Arg",
+                        ["NameExpr", "lower n"]
+                      ],
+                      "punct )"
+                    ]
+                  ],
+                  "punct ,"
+                ],
+                "newline \n",
+                ["SelectArm",
+                  ["WildcardPat", "wildcard _"],
+                  "punct =",
+                  ["CallExpr",
+                    ["FieldExpr",
+                      ["NameExpr", "lower out"],
+                      "punct .",
+                      "lower send"
+                    ],
+                    ["ArgList",
+                      "punct (",
+                      ["Arg",
+                        ["NameExpr", "lower io"]
+                      ],
+                      "punct ,",
+                      ["Arg",
+                        ["Literal", "int 0"]
+                      ],
+                      "punct )"
+                    ]
+                  ],
+                  "punct =>",
+                  ["ContinueStmt", "keyword continue"],
+                  "punct ,"
+                ],
+                "newline \n",
+                ["SelectArm",
+                  ["WildcardPat", "wildcard _"],
+                  "punct =",
+                  ["CallExpr",
+                    ["FieldExpr",
+                      ["CallExpr",
+                        ["FieldExpr",
+                          ["FieldExpr",
+                            ["NameExpr", "lower io"],
+                            "punct .",
+                            "lower clock"
+                          ],
+                          "punct .",
+                          "lower after"
+                        ],
+                        ["ArgList",
+                          "punct (",
+                          ["Arg",
+                            ["CallExpr",
+                              ["FieldExpr",
+                                ["NameExpr", "lower time"],
+                                "punct .",
+                                "lower seconds"
+                              ],
+                              ["ArgList",
+                                "punct (",
+                                ["Arg",
+                                  ["Literal", "int 30"]
+                                ],
+                                "punct )"
+                              ]
+                            ]
+                          ],
+                          "punct )"
+                        ]
+                      ],
+                      "punct .",
+                      "lower recv"
+                    ],
+                    ["ArgList",
+                      "punct (",
+                      ["Arg",
+                        ["NameExpr", "lower io"]
+                      ],
+                      "punct )"
+                    ]
+                  ],
+                  "punct =>",
+                  ["BreakStmt", "keyword break"],
+                  "punct ,"
+                ],
+                "newline \n",
+                ["SelectElse",
+                  "keyword else",
+                  "punct =>",
+                  ["ReturnStmt",
+                    "keyword return",
+                    ["CallExpr",
+                      ["NameExpr", "upper Ok"],
+                      ["ArgList",
+                        "punct (",
+                        ["Arg",
+                          ["UnitExpr", "punct (", "punct )"]
+                        ],
+                        "punct )"
+                      ]
+                    ]
+                  ],
+                  "punct ,"
+                ],
+                "newline \n",
+                "punct }"
+              ],
+              "punct ?"
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower picked"],
+        "punct =",
+        ["SelectExpr",
+          "keyword select",
+          "punct {",
+          "newline \n",
+          ["SelectArm",
+            ["BindPat", "lower x"],
+            "punct =",
+            ["CallExpr",
+              ["FieldExpr",
+                ["NameExpr", "lower a"],
+                "punct .",
+                "lower recv"
+              ],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["NameExpr", "lower io"]
+                ],
+                "punct )"
+              ]
+            ],
+            "punct =>",
+            ["NameExpr", "lower x"],
+            "punct ,"
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower chosen"],
+        "punct =",
+        ["SelectExpr",
+          "keyword select",
+          "punct {",
+          "newline \n",
+          ["SelectArm",
+            ["BindPat", "lower x"],
+            "punct =",
+            ["CallExpr",
+              ["FieldExpr",
+                ["NameExpr", "lower a"],
+                "punct .",
+                "lower recv"
+              ],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["NameExpr", "lower io"]
+                ],
+                "punct )"
+              ]
+            ],
+            ["SelectGuard",
+              "keyword if",
+              ["NameExpr", "lower ready"]
+            ],
+            "punct =>",
+            ["IfExpr",
+              "keyword if",
+              ["BinExpr",
+                ["NameExpr", "lower x"],
+                "punct ==",
+                ["NameExpr", "upper None"]
+              ],
+              ["Block",
+                "punct {",
+                ["ExprStmt",
+                  ["Literal", "int 1"]
+                ],
+                "punct }"
+              ],
+              "keyword else",
+              ["Block",
+                "punct {",
+                ["ExprStmt",
+                  ["Literal", "int 2"]
+                ],
+                "punct }"
+              ]
+            ],
+            "punct ,"
+          ],
+          "newline \n",
+          ["SelectElse",
+            "keyword else",
+            "punct =>",
+            ["Literal", "int 0"],
+            "punct ,"
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower nothing"],
+        "punct =",
+        ["SelectExpr", "keyword select", "punct {", "punct }"]
+      ],
+      "newline \n",
+      ["ReturnStmt",
+        "keyword return",
+        ["CallExpr",
+          ["NameExpr", "upper Ok"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["UnitExpr", "punct (", "punct )"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword pub",
+    "keyword fn",
+    "lower main",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower io",
+        "punct :",
+        ["PathType", "upper Io"]
+      ],
+      "punct ,",
+      ["Param",
+        "lower args",
+        "punct :",
+        ["PathType",
+          "upper List",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper String"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType",
+      "upper Result",
+      ["TypeArgs",
+        "punct <",
+        ["UnitType", "punct (", "punct )"],
+        "punct ,",
+        ["UnionType",
+          ["PathType", "lower net", "punct .", "upper Error"],
+          "punct |",
+          ["PathType", "lower stream", "punct .", "upper Error"],
+          "punct |",
+          ["PathType", "upper Cancelled"]
+        ],
+        "punct >"
+      ]
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ReturnStmt",
+        "keyword return",
+        ["CallExpr",
+          ["FieldExpr",
+            ["NameExpr", "lower io"],
+            "punct .",
+            "lower group"
+          ],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["Lambda",
+                "keyword fn",
+                ["LamParamList",
+                  "punct (",
+                  ["LamParam", "lower g"],
+                  "punct )"
+                ],
+                "punct ->",
+                ["PathType",
+                  "upper Result",
+                  ["TypeArgs",
+                    "punct <",
+                    ["UnitType", "punct (", "punct )"],
+                    "punct ,",
+                    ["UnionType",
+                      ["PathType", "lower net", "punct .", "upper Error"],
+                      "punct |",
+                      ["PathType", "lower stream", "punct .", "upper Error"],
+                      "punct |",
+                      ["PathType", "upper Cancelled"]
+                    ],
+                    "punct >"
+                  ]
+                ],
+                ["Block",
+                  "punct {",
+                  "newline \n",
+                  ["LetStmt",
+                    "keyword let",
+                    ["BindPat", "lower alpha_conn"],
+                    "punct =",
+                    ["TryExpr",
+                      ["CallExpr",
+                        ["FieldExpr",
+                          ["FieldExpr",
+                            ["FieldExpr",
+                              ["NameExpr", "lower g"],
+                              "punct .",
+                              "lower io"
+                            ],
+                            "punct .",
+                            "lower net"
+                          ],
+                          "punct .",
+                          "lower connect"
+                        ],
+                        ["ArgList",
+                          "punct (",
+                          ["Arg",
+                            "lower host",
+                            "punct :",
+                            ["StringLit", "string_start \"", "string_part alpha.example.com", "string_end \""]
+                          ],
+                          "punct ,",
+                          ["Arg",
+                            "lower port",
+                            "punct :",
+                            ["Literal", "int 7000"]
+                          ],
+                          "punct )"
+                        ]
+                      ],
+                      "punct ?"
+                    ]
+                  ],
+                  "newline \n",
+                  ["LetStmt",
+                    "keyword let",
+                    ["BindPat", "lower beta_conn"],
+                    "punct =",
+                    ["TryExpr",
+                      ["CallExpr",
+                        ["FieldExpr",
+                          ["FieldExpr",
+                            ["FieldExpr",
+                              ["NameExpr", "lower g"],
+                              "punct .",
+                              "lower io"
+                            ],
+                            "punct .",
+                            "lower net"
+                          ],
+                          "punct .",
+                          "lower connect"
+                        ],
+                        ["ArgList",
+                          "punct (",
+                          ["Arg",
+                            "lower host",
+                            "punct :",
+                            ["StringLit", "string_start \"", "string_part beta.example.com", "string_end \""]
+                          ],
+                          "punct ,",
+                          ["Arg",
+                            "lower port",
+                            "punct :",
+                            ["Literal", "int 7000"]
+                          ],
+                          "punct )"
+                        ]
+                      ],
+                      "punct ?"
+                    ]
+                  ],
+                  "newline \n",
+                  ["LetStmt",
+                    "keyword let",
+                    ["BindPat", "lower alpha"],
+                    "punct =",
+                    ["CallExpr",
+                      ["FieldExpr",
+                        ["NameExpr", "lower g"],
+                        "punct .",
+                        "lower lines"
+                      ],
+                      ["ArgList",
+                        "punct (",
+                        ["Arg",
+                          "keyword take",
+                          ["CallExpr",
+                            ["FieldExpr",
+                              ["NameExpr", "lower alpha_conn"],
+                              "punct .",
+                              "lower reader"
+                            ],
+                            ["ArgList", "punct (", "punct )"]
+                          ]
+                        ],
+                        "punct )"
+                      ]
+                    ]
+                  ],
+                  "newline \n",
+                  ["LetStmt",
+                    "keyword let",
+                    ["BindPat", "lower beta"],
+                    "punct =",
+                    ["CallExpr",
+                      ["FieldExpr",
+                        ["NameExpr", "lower g"],
+                        "punct .",
+                        "lower lines"
+                      ],
+                      ["ArgList",
+                        "punct (",
+                        ["Arg",
+                          "keyword take",
+                          ["CallExpr",
+                            ["FieldExpr",
+                              ["NameExpr", "lower beta_conn"],
+                              "punct .",
+                              "lower reader"
+                            ],
+                            ["ArgList", "punct (", "punct )"]
+                          ]
+                        ],
+                        "punct )"
+                      ]
+                    ]
+                  ],
+                  "newline \n",
+                  ["VarStmt",
+                    "keyword var",
+                    "lower alpha_open",
+                    "punct =",
+                    ["Literal", "keyword true"]
+                  ],
+                  "newline \n",
+                  ["VarStmt",
+                    "keyword var",
+                    "lower beta_open",
+                    "punct =",
+                    ["Literal", "keyword true"]
+                  ],
+                  "newline \n",
+                  "newline \n",
+                  ["WhileStmt",
+                    "keyword while",
+                    ["BinExpr",
+                      ["NameExpr", "lower alpha_open"],
+                      "punct ||",
+                      ["NameExpr", "lower beta_open"]
+                    ],
+                    ["Block",
+                      "punct {",
+                      "newline \n",
+                      ["ExprStmt",
+                        ["TryExpr",
+                          ["SelectExpr",
+                            "keyword select",
+                            "punct {",
+                            "newline \n",
+                            ["SelectArm",
+                              ["BindPat", "lower line"],
+                              "punct =",
+                              ["CallExpr",
+                                ["FieldExpr",
+                                  ["NameExpr", "lower alpha"],
+                                  "punct .",
+                                  "lower recv"
+                                ],
+                                ["ArgList",
+                                  "punct (",
+                                  ["Arg",
+                                    ["FieldExpr",
+                                      ["NameExpr", "lower g"],
+                                      "punct .",
+                                      "lower io"
+                                    ]
+                                  ],
+                                  "punct )"
+                                ]
+                              ],
+                              ["SelectGuard",
+                                "keyword if",
+                                ["NameExpr", "lower alpha_open"]
+                              ],
+                              "punct =>",
+                              ["Block",
+                                "punct {",
+                                ["AssignStmt",
+                                  ["NameExpr", "lower alpha_open"],
+                                  "punct =",
+                                  ["TryExpr",
+                                    ["CallExpr",
+                                      ["NameExpr", "lower show"],
+                                      ["ArgList",
+                                        "punct (",
+                                        ["Arg",
+                                          ["FieldExpr",
+                                            ["FieldExpr",
+                                              ["NameExpr", "lower g"],
+                                              "punct .",
+                                              "lower io"
+                                            ],
+                                            "punct .",
+                                            "lower console"
+                                          ]
+                                        ],
+                                        "punct ,",
+                                        ["Arg",
+                                          ["StringLit", "string_start \"", "string_part alpha", "string_end \""]
+                                        ],
+                                        "punct ,",
+                                        ["Arg",
+                                          ["NameExpr", "lower line"]
+                                        ],
+                                        "punct )"
+                                      ]
+                                    ],
+                                    "punct ?"
+                                  ]
+                                ],
+                                "punct }"
+                              ],
+                              "punct ,"
+                            ],
+                            "newline \n",
+                            ["SelectArm",
+                              ["BindPat", "lower line"],
+                              "punct =",
+                              ["CallExpr",
+                                ["FieldExpr",
+                                  ["NameExpr", "lower beta"],
+                                  "punct .",
+                                  "lower recv"
+                                ],
+                                ["ArgList",
+                                  "punct (",
+                                  ["Arg",
+                                    ["FieldExpr",
+                                      ["NameExpr", "lower g"],
+                                      "punct .",
+                                      "lower io"
+                                    ]
+                                  ],
+                                  "punct )"
+                                ]
+                              ],
+                              ["SelectGuard",
+                                "keyword if",
+                                ["NameExpr", "lower beta_open"]
+                              ],
+                              "punct =>",
+                              ["Block",
+                                "punct {",
+                                ["AssignStmt",
+                                  ["NameExpr", "lower beta_open"],
+                                  "punct =",
+                                  ["TryExpr",
+                                    ["CallExpr",
+                                      ["NameExpr", "lower show"],
+                                      ["ArgList",
+                                        "punct (",
+                                        ["Arg",
+                                          ["FieldExpr",
+                                            ["FieldExpr",
+                                              ["NameExpr", "lower g"],
+                                              "punct .",
+                                              "lower io"
+                                            ],
+                                            "punct .",
+                                            "lower console"
+                                          ]
+                                        ],
+                                        "punct ,",
+                                        ["Arg",
+                                          ["StringLit", "string_start \"", "string_part beta", "string_end \""]
+                                        ],
+                                        "punct ,",
+                                        ["Arg",
+                                          ["NameExpr", "lower line"]
+                                        ],
+                                        "punct )"
+                                      ]
+                                    ],
+                                    "punct ?"
+                                  ]
+                                ],
+                                "punct }"
+                              ],
+                              "punct ,"
+                            ],
+                            "newline \n",
+                            ["SelectArm",
+                              ["WildcardPat", "wildcard _"],
+                              "punct =",
+                              ["CallExpr",
+                                ["FieldExpr",
+                                  ["CallExpr",
+                                    ["FieldExpr",
+                                      ["FieldExpr",
+                                        ["FieldExpr",
+                                          ["NameExpr", "lower g"],
+                                          "punct .",
+                                          "lower io"
+                                        ],
+                                        "punct .",
+                                        "lower clock"
+                                      ],
+                                      "punct .",
+                                      "lower after"
+                                    ],
+                                    ["ArgList",
+                                      "punct (",
+                                      ["Arg",
+                                        ["CallExpr",
+                                          ["FieldExpr",
+                                            ["NameExpr", "lower time"],
+                                            "punct .",
+                                            "lower seconds"
+                                          ],
+                                          ["ArgList",
+                                            "punct (",
+                                            ["Arg",
+                                              ["Literal", "int 30"]
+                                            ],
+                                            "punct )"
+                                          ]
+                                        ]
+                                      ],
+                                      "punct )"
+                                    ]
+                                  ],
+                                  "punct .",
+                                  "lower recv"
+                                ],
+                                ["ArgList",
+                                  "punct (",
+                                  ["Arg",
+                                    ["FieldExpr",
+                                      ["NameExpr", "lower g"],
+                                      "punct .",
+                                      "lower io"
+                                    ]
+                                  ],
+                                  "punct )"
+                                ]
+                              ],
+                              "punct =>",
+                              ["Block",
+                                "punct {",
+                                ["ReturnStmt",
+                                  "keyword return",
+                                  ["CallExpr",
+                                    ["NameExpr", "lower gave_up"],
+                                    ["ArgList",
+                                      "punct (",
+                                      ["Arg",
+                                        ["FieldExpr",
+                                          ["FieldExpr",
+                                            ["NameExpr", "lower g"],
+                                            "punct .",
+                                            "lower io"
+                                          ],
+                                          "punct .",
+                                          "lower console"
+                                        ]
+                                      ],
+                                      "punct )"
+                                    ]
+                                  ]
+                                ],
+                                "punct }"
+                              ],
+                              "punct ,"
+                            ],
+                            "newline \n",
+                            "punct }"
+                          ],
+                          "punct ?"
+                        ]
+                      ],
+                      "newline \n",
+                      "punct }"
+                    ]
+                  ],
+                  "newline \n",
+                  ["ReturnStmt",
+                    "keyword return",
+                    ["CallExpr",
+                      ["NameExpr", "upper Ok"],
+                      ["ArgList",
+                        "punct (",
+                        ["Arg",
+                          ["UnitExpr", "punct (", "punct )"]
+                        ],
+                        "punct )"
+                      ]
+                    ]
+                  ],
+                  "newline \n",
+                  "punct }"
+                ]
+              ]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

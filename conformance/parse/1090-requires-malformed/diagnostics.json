@@ -1,0 +1,142 @@
+[
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected a method name, found `=`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 26,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected a method name, found `=`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 35,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected a method name, found `|`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 26,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected a method name, found `Finish`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 9
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 26,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected `=`, found a line end",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 1,
+        "line": 14
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 32,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected `=`, found `requires`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 15
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 25,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected a method name, found `|`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 18
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 18
+      }
+    }
+  }
+]

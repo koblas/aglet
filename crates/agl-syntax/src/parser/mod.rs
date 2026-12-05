@@ -201,7 +201,9 @@ impl<'t> Parser<'t> {
             ));
         }
         let events = linearize(&mut self.events);
-        (build(&events, self.tokens), self.diags)
+        let tree = build(&events, self.tokens);
+        stmts::defer_not_call(&tree, self.tokens, &mut self.diags);
+        (tree, self.diags)
     }
 
     // ---- events ----
