@@ -1,0 +1,223 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Bool`, found `Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `Option<Int>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `Result<(), task.Closed>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0320",
+    "docs": "agl explain E0320",
+    "fixes": [],
+    "message": "`?` can return `task.Closed`, which this function's error set `Cancelled` does not include",
+    "related": [],
+    "rule": "try-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 48
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 48
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `Result<Int, Cancelled>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 57
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 55
+      }
+    }
+  },
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [],
+    "message": "this `Result<Option<Int>, Cancelled>` is never used; handle it with `?` or `match`, or return it",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 66
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 64
+      }
+    }
+  },
+  {
+    "code": "E0320",
+    "docs": "agl explain E0320",
+    "fixes": [],
+    "message": "`?` can return `Cancelled`, which this function's error set `String` does not include",
+    "related": [],
+    "rule": "try-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 5,
+        "line": 72
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 70
+      }
+    }
+  },
+  {
+    "code": "E0161",
+    "docs": "agl explain E0161",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "_",
+            "span": {
+              "end": {
+                "col": 6,
+                "line": 79
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 79
+              }
+            }
+          }
+        ],
+        "title": "replace with `_`"
+      }
+    ],
+    "message": "`x` is never used",
+    "related": [],
+    "rule": "unused-binding",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 79
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 79
+      }
+    }
+  }
+]

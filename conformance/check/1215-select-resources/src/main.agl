@@ -1,0 +1,75 @@
+module app
+
+import std.fs
+import std.stream
+import std.task
+
+fn feed(io: Io, out: take stream.Writer<fs.File>)
+  -> Result<Receiver<Int>, stream.Error | Cancelled>
+{
+  out.finish()?
+  let (_, rx): (Sender<Int>, Receiver<Int>) = task.channel(io, capacity: 1)
+  return Ok(rx)
+}
+
+// A body that does not run leaves the resource unfinished (E0500).
+fn one_arm(io: Io, files: Fs, a: Receiver<Int>; b: Receiver<Int>)
+  -> Result<Int, fs.Error | stream.Error | Cancelled>
+{
+  let out = files.create("a.txt")?
+  let n = select {
+    x = a.recv(io) => {
+      out.finish()?
+      x.or(0)
+    },
+    y = b.recv(io) => y.or(1),
+  }?
+  return Ok(n)
+}
+
+// A false guard skips its arm's channel expression, so the resource that
+// expression takes may still be held (DOC-SPEC 11 rule 4): E0500.
+fn guarded(io: Io, files: Fs, t: Receiver<Int>; ready: Bool)
+  -> Result<Int, fs.Error | stream.Error | Cancelled>
+{
+  let out = files.create("a.txt")?
+  let n = select {
+    x = feed(io, take out)?.recv(io) if ready => x.or(0),
+    _ = t.recv(io) => 0,
+  }?
+  return Ok(n)
+}
+
+// Without `?`, the path where no arm runs (`Err(Cancelled)`) keeps the
+// resource too (decision SEL-7): E0500.
+fn matched(io: Io, files: Fs, a: Receiver<Int>)
+  -> Result<Int, fs.Error | stream.Error | Cancelled>
+{
+  let out = files.create("a.txt")?
+  let r = select {
+    x = a.recv(io) => {
+      out.finish()?
+      x.or(0)
+    },
+  }
+  match r {
+    Ok(n) => return Ok(n),
+    Err(_) => return Ok(0),
+  }
+}
+
+// An `else` body is a branch like any other: E0500 when the guarded arm's
+// body does not finish the resource.
+fn otherwise(io: Io, files: Fs, a: Receiver<Int>; ready: Bool)
+  -> Result<Int, fs.Error | stream.Error | Cancelled>
+{
+  let out = files.create("a.txt")?
+  let n = select {
+    x = a.recv(io) if ready => x.or(0),
+    else => {
+      out.finish()?
+      1
+    },
+  }?
+  return Ok(n)
+}

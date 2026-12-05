@@ -505,7 +505,7 @@ pinned by a conformance case. Each is a candidate for DOC-SPEC section 16
 
 ## Defer, select and requires syntax (design 039, DOC-SPEC rev 400)
 
-`select` and `defer` are reserved, `TypeDecl` takes `requires`, `defer Expr` is a statement and `select { … }` a primary (DOC-SPEC 1, 2). The parser owns E0505; E0504 and every typing rule are RS-2's (#173), E0620–E0622 SEL-1's (#174).
+`select` and `defer` are reserved, `TypeDecl` takes `requires`, `defer Expr` is a statement and `select { … }` a primary (DOC-SPEC 1, 2). The parser owns E0505; E0504 and every typing rule are RS-2's (#173), E0620, E0622 and E0623 SEL-1's (#174, design 042).
 
 | ID | Topic | Choice | Pinned by |
 | --- | --- | --- | --- |
@@ -517,7 +517,7 @@ pinned by a conformance case. Each is a candidate for DOC-SPEC section 16
 | RS-6 | `select {}`, `select { else => x, }` | Parse; whether they are errors is ruling #176 | `parse/0049-select` |
 | RS-7 | `fmt` of a long `requires` header | Never broken: the names are short method names, so a header that passes 100 columns is unlikely; it then stays long. Revisit if a case needs it | `fmt/0028-defer-select-requires` |
 | RS-8 | `else =>` on the line after an arm body ending in `if … { … }` | Not an `else` branch: the `if` stops before `else =>`, so a missing `,` there is one E0053. In a match the same input gives two diagnostics (#179) | `parse/1092-select-arms-malformed` (`h`) |
-| RS-9 | `defer` and `select` before they run | Lowering turns a `DeferStmt` or `SelectExpr` into a not-built node, so `agl test` fails at it rather than dropping it (#175 runs `defer`, #174 types `select`). The checker types a `select` as unknown until #174, so `select { … }?` reports nothing false | `test/1016-defer-select-not-built`, `check/0080-select-arm-scope` |
+| RS-9 | `defer` and `select` before they run | Lowering turns a `DeferStmt` or `SelectExpr` into a not-built node, so `agl test` fails at it rather than dropping it (#175 runs `defer`). Since design 042 the checker types a `select` (SEL rows below); running it is #157 | `test/1016-defer-select-not-built`, `check/0080-select-arm-scope` |
 | RS-10 | Scope of a select arm's name | Bound for the arm's body only: the channel expression and guard run first (DOC-SPEC 11 rules 3, 5), and the name ends with the arm. Two arms may bind the same name | `check/0080-select-arm-scope`, `check/1195-select-arm-scope` |
 
 ## Resource rules (design 043, DOC-SPEC rev 412)
@@ -540,6 +540,21 @@ A resource releases itself through its abandon action. E0500 holds only a value 
 | RS-22 | Rule 7's literals | A `Lambda` that is directly the argument (no parentheses, no `let`) of a call resolving to `Io.group`, `Io.within`, `Io.shielded` or `Group.spawn`. In nested literals every one between the use and the binding must be such. Without `spawn`, a capture the literal gives away on some path (a silent walk finds it) is taken, so the outer name is dead after the call. Any other capture is lent. `spawn` takes all it uses, so a lent one there is E0503. `isolate`, `task.each` and any other call stay E0421 | `check/0098-scoped-literal`, `check/1233-literal-capture`, `check/1188-task-take` |
 | RS-24 | DOC-NOTES IMP-12 and D-18 (every resource finished on each path) against DOC-SPEC 10 rule 3 (self-release) | **Ruled (#198, handoff notes rev 110):** the notes now match self-release. Nothing to build | `check/0095-self-release` |
 | RS-23 | A resource a closure captures with E0421 | E0421 is its one error: no E0500 or E0501 for the outer binding as well. A literal argument of a callee that did not resolve gets neither, since the callee has its own error | `check/1233-literal-capture` (`finishing`) |
+
+## Select (design 042, DOC-SPEC rev 423)
+
+The checker half of `select` (DOC-SPEC 11): E0620, E0622, E0623 (ruling #176), the arm names' types and `Result<T, Cancelled>`. Running it is #157.
+
+| ID | Topic | Choice | Pinned by |
+| --- | --- | --- | --- |
+| SEL-1 | `(a.recv(io))` as an arm | Parentheses are looked through. `agl fmt` removes them anyway (E0010), so there is one spelling | unit test `parenthesised_select_arm_is_a_channel_op` |
+| SEL-2 | E0620 arms and E0622, E0623 | An arm that got E0620 still counts as an arm, so one cause gives one diagnostic. E0623 only when no arm but `else` exists, so `select {}` is not also E0622. No E0620 when the arm's expression already has a diagnostic or an unknown type (an unknown std member is silent: #193) | `check/1210-select-arm-not-channel`, `check/1213-select-no-channel-arm`, `check/1195-select-arm-scope` |
+| SEL-3 | "A guard must be pure" | **Ruled (#189, rev 423)**: pure means it names no second-class value and no resource; an impure guard is E0624. Not built yet: E0624 lands with E0720, which needs the same predicate (#200). Only the guard's `Bool` type is checked | `check/1214-select-types` (`guarded`) |
+| SEL-4 | A `send` arm on a closed channel | **Ruled (#190, rev 423)**: the name binds `Result<(), Closed>` (`task.Closed`), `Err(Closed)` when the channel is closed or its last `Receiver` is gone. `Cancelled` is the select's own | `check/0090-select` (`offer`, `offer_or_fail`), `check/1214-select-types` (`bound`, `closed_unhandled`) |
+| SEL-5 | A resource in a `send` arm's message | **Ruled (#192, rev 423)**: E0621 is retired. A resource in any message, a `send` arm's included, is E0422 at the channel's type (DOC-SPEC 10 rule 6) | `check/1211-select-send-resource` (E0422 alone) |
+| SEL-6 | Every body leaves | `T` is `Never`, so `select { … }?` can end a function body | `check/0090-select` (`wait_once`), `check/0091-select-resources` (`handed_back`) |
+| SEL-7 | Linearity | Guards run on entry; an arm's channel expression only on its guard's true path, so what it takes may still be held (rule 4), and that arm's body sees it taken. `else` runs from the state before any channel expression, since every guard was false (rule 7). Then exactly one body runs. The no-arm path is `Err(Cancelled)`: joined into the state after the `select`, unless the `select` is the operand of `?`, which abandons what it holds | `check/0091-select-resources`, `check/1215-select-resources` |
+| SEL-8 | A dropped `select` | One E0330 at the `select`; its bodies are typed as for a value `match`, not as statements | `check/1214-select-types` (`dropped`) |
 
 ## Randomness (design 040; DOC-SPEC rev 400)
 

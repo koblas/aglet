@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Sender<stream.Reader<fs.File>>` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 52,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 9
+      }
+    }
+  }
+]

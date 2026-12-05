@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0622",
+    "docs": "agl explain E0622",
+    "fixes": [],
+    "message": "every arm of this `select` has a guard, so it needs an `else` arm for when every guard is false",
+    "related": [],
+    "rule": "select-else",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0622",
+    "docs": "agl explain E0622",
+    "fixes": [],
+    "message": "this `else` arm can never run: an arm without a guard is always on",
+    "related": [],
+    "rule": "select-else",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 17
+      }
+    }
+  }
+]

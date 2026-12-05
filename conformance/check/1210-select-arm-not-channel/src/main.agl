@@ -1,0 +1,46 @@
+module app
+
+type Pipe = { n: Int }
+
+impl Pipe {
+  fn recv(self, io: Io) -> Option<Int> {
+    Some(self.n)
+  }
+}
+
+fn helper(a: Receiver<Int>, io: Io) -> Result<Option<Int>, Cancelled> {
+  a.recv(io)
+}
+
+// An arm's expression ends in a direct `recv` on a `Receiver` or `send` on
+// a `Sender` (E0620); the name of an arm that is not one is not typed, so
+// its body reports nothing more. Such an arm still counts as an arm: no
+// E0623, no E0622 (SEL-2).
+fn arms(io: Io, a: Receiver<Int>; out: Sender<Int>, xs: List<Int>, p: Pipe)
+  -> Result<Int, Cancelled>
+{
+  let first = select {
+    x = xs.first() => x.or(0),
+  }?
+  let tried = select {
+    x = a.recv(io)? => x.or(0),
+  }?
+  let wrapped = select {
+    x = helper(a, io) => x.or(0),
+  }?
+  let closed = select {
+    _ = out.close(io) => 0,
+  }?
+  let own = select {
+    x = p.recv(io) => x.or(0),
+  }?
+  let mixed = select {
+    x = a.recv(io) => x.or(0),
+    y = xs.last() => y.or(0),
+  }?
+  // An unknown name is E0199 alone.
+  let unknown = select {
+    x = nope.recv(io) => x.or(0),
+  }?
+  return Ok(first + tried + wrapped + closed + own + mixed + unknown)
+}

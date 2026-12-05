@@ -380,6 +380,15 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0506", "requires-not-declared", false,
         "resource type holds a field that requires finishing but declares no requires",
         "A value whose type declares `requires` must be finished, and so must anything that holds it. A resource type that has such a field, or a variant carrying one, declares `requires` itself, naming the `take self` methods that finish it, and each of those finishes the field. A tuple, `Option` or `Result` holding such a value carries the obligation with no declaration.\n\nExample: `resource type Upload = { out: stream.Writer<fs.File>, name: String }`.\n\nFix: `resource type Upload requires finish = { … }`, with `fn finish(take self)` finishing `out`.";
+    "E0620", "select-arm-not-channel-op", false,
+        "select arm is not a direct recv or send",
+        "A `select` makes exactly one of the channel operations written in its arms, so each arm's expression must end in a direct call to `recv` on a `Receiver` or `send` on a `Sender`. A helper that calls `recv` inside it, a `?` after the call, or a method of the same name on another type is not one.\n\nExample: `x = inbox.recv(io)? => …`, `x = next(inbox, io) => …`, `x = items.first() => …`.\n\nFix: write the channel call itself as the arm's expression, `x = inbox.recv(io) => …`, and handle the value in the arm's body.";
+    "E0622", "select-else", false,
+        "`else` arm missing or unreachable",
+        "An `else` arm runs when every other arm of a `select` is off, which only a false guard does. So `else` is required when every arm has a guard, and an error when some arm has none, because then it could never run.\n\nExample: `select { x = a.recv(io) if open => … }`, or `select { x = a.recv(io) => …, else => … }`.\n\nFix: add `else => …` when every arm is guarded; otherwise remove the `else` arm.";
+    "E0623", "select-no-channel-arm", false,
+        "`select` has no channel arm",
+        "A `select` waits on channel operations and makes one of them, so it needs at least one arm that is a `recv` or a `send`. With none it would never make a call: `select {}` waits for nothing, and `select { else => x, }` is only `Ok(x)`.\n\nExample: `select {}`, `select { else => 0, }`.\n\nFix: add the channel arms the `select` waits on, or write the value without a `select`.";
     "E0800", "test-outside-test-file", false,
         "`Test` parameter outside a test file",
         "`Test` is a capability that exists only in test files: the `*_test.agl` files beside a module's other files, and the files under `spec/`. A test, or a helper that checks something, takes `t: Test` as a parameter; ordinary code never names the type.\n\nExample: `fn check_total(t: Test)` in `src/quotes/quote.agl`.\n\nFix: move the function into `src/quotes/quote_test.agl`.";

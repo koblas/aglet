@@ -1,0 +1,18 @@
+module app
+
+import std.fs
+import std.stream
+
+// The message of a send arm must not hold a resource. That is the rule for
+// any message: E0422 at the channel's type (DOC-SPEC 10, rule 6; decision
+// SEL-5).
+fn pass(io: Io, out: Sender<stream.Reader<fs.File>>, files: Fs)
+  -> Result<Int, fs.Error | Cancelled>
+{
+  let reader = files.open("a.txt")?
+  let n = select {
+    _ = out.send(io, reader) => 1,
+  }?
+  reader.close()
+  return Ok(n)
+}
