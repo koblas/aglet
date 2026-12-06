@@ -154,6 +154,28 @@ pub(crate) struct Resolved {
     /// captured `var`, `mut` parameter or `mut self`, with its name: the
     /// type pass reports E0420 when the method takes `mut self`.
     pub(crate) captured_mut: HashMap<u32, String>,
+    /// Each use of a module-level function, for E0802 and E0803.
+    pub(crate) fn_uses: Vec<FnUse>,
+    /// The file has an unknown lower-case value name (E0199): a misspelt
+    /// call may be why a helper looks unused.
+    pub(crate) unresolved: bool,
+}
+
+/// A use of a module-level function.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct FnUse {
+    /// The declaring file and `FnDecl`.
+    pub(crate) unit: usize,
+    pub(crate) node: u32,
+    /// Where it is used, in the walked file.
+    pub(crate) span: Span,
+    /// The outermost function holding the use, in the walked file: a
+    /// top-level `fn` or a method. `None` outside any function.
+    pub(crate) from: Option<u32>,
+    /// Another diagnostic (E0197, E0801, E0821) already reports the use.
+    pub(crate) reported: bool,
+    /// The whole value of `let _ = f`: dropped, so not a call.
+    pub(crate) discard: bool,
 }
 
 /// The title of E0163's add-`f` fix, which `types::check_file` removes
@@ -882,6 +904,11 @@ impl Walk<'_, '_> {
             self.res.shadowed.insert(n);
         }
         if !self.resolves(n, name) {
+            // A misspelt value may be a call to a helper (E0803 waits);
+            // an idiom such as `assert_eq` cannot be.
+            if !IDIOMS.iter().any(|(w, _, _)| *w == name) {
+                self.res.unresolved = true;
+            }
             self.unknown(t);
             return;
         }
@@ -891,6 +918,12 @@ impl Walk<'_, '_> {
             && let Some(&it) = self.table.lower.get(name)
         {
             self.test_item(&it, name, self.ast.token_span(t));
+            let reported = self.pkg.test_use(self.unit, it.unit).is_some();
+            let discard = self.parent().is_some_and(|p| {
+                self.ast.kind(p) == Some(SyntaxKind::LetStmt)
+                    && self.ast.node_of(p, SyntaxKind::WildcardPat).is_some()
+            });
+            self.fn_use(&it, self.ast.token_span(t), reported, discard);
         }
         let is_fn = self
             .table
@@ -964,6 +997,26 @@ impl Walk<'_, '_> {
             self.out
                 .push(Diagnostic::error(code, span, test_use_message(code, name)));
         }
+    }
+
+    /// Records a use of `it` when it is a function (E0802, E0803).
+    fn fn_use(&mut self, it: &Item, span: Span, reported: bool, discard: bool) {
+        if it.kind != ItemKind::Fn {
+            return;
+        }
+        let from = self
+            .open
+            .iter()
+            .copied()
+            .find(|&o| self.ast.kind(o) == Some(SyntaxKind::FnDecl));
+        self.res.fn_uses.push(FnUse {
+            unit: it.unit,
+            node: it.node,
+            span,
+            from,
+            reported,
+            discard,
+        });
     }
 
     /// An unqualified upper-case name `t`: E0801 for a type or constructor
@@ -1557,15 +1610,30 @@ impl Walk<'_, '_> {
     /// or E0197, once per member per file.
     fn member(&mut self, q: u32, t: u32, want: Want) {
         let (qn, name) = (self.ast.text(q), self.ast.text(t));
-        let Some(target) = self
+        let Some((target, at)) = self
             .imports
             .by_name
             .get(qn)
-            .and_then(|&i| self.imports.list.get(i))
-            .map(|imp| imp.target)
+            .and_then(|&i| self.imports.list.get(i).map(|imp| (imp.target, i)))
         else {
             return;
         };
+        // An import of a module of test files only binds with no target
+        // (E0801 at the import), but a function it names is still used:
+        // that report is the one root cause, so no E0803 joins it.
+        if matches!(target, Target::Unknown)
+            && want == Want::Value
+            && let Some(it) = self
+                .imports
+                .list
+                .get(at)
+                .and_then(|imp| self.pkg.by_path.get(&imp.path))
+                .and_then(|&m| self.tables.get(m))
+                .and_then(|table| table.lower.get(name))
+        {
+            let it = *it;
+            self.fn_use(&it, self.ast.token_span(t), true, false);
+        }
         let what = match want {
             Want::Value => "function or constant",
             Want::Type => "type",
@@ -1585,6 +1653,12 @@ impl Walk<'_, '_> {
                     Want::CtorOrType => table.ctors.get(name).or_else(|| table.types.get(name)),
                     Want::TypeOrCtor => table.types.get(name).or_else(|| table.ctors.get(name)),
                 };
+                // A use of another module's function. `reported` matters
+                // only for a test, which is private there, so E0197 or
+                // E0801 already reports it.
+                if let Some(it) = found {
+                    self.fn_use(it, self.ast.token_span(t), true, false);
+                }
                 match found {
                     None => Some((
                         "E0199",
@@ -1598,6 +1672,22 @@ impl Walk<'_, '_> {
                             module.path
                         ),
                     )),
+                    // A test is private, and making it `pub` is E0802.
+                    Some(it)
+                        if !it.public
+                            && it.kind == ItemKind::Fn
+                            && name.starts_with(crate::test_fns::PREFIX)
+                            && self.pkg.is_test(it.unit) =>
+                    {
+                        Some((
+                            "E0197",
+                            format!(
+                                "`{qn}.{name}` is a test of module `{}`, and only the test \
+                                 runner calls a test",
+                                module.path
+                            ),
+                        ))
+                    }
                     Some(it) if !it.public => Some((
                         "E0197",
                         format!(

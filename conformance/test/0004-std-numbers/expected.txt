@@ -1,11 +1,11 @@
-ok    app.int_members
-ok    app.int_parse
-ok    app.sized_members
-ok    app.float_members
-ok    app.float_parse_reads_show_back
-ok    app.float32
-ok    app.show_text
-ok    app.show_goes_through_the_impl
-ok    app.refinements_check_with_of
+ok    app.test_int_members
+ok    app.test_int_parse
+ok    app.test_sized_members
+ok    app.test_float_members
+ok    app.test_float_parse_reads_show_back
+ok    app.test_float32
+ok    app.test_show_text
+ok    app.test_show_goes_through_the_impl
+ok    app.test_refinements_check_with_of
 
 9 tests: 9 passed, 0 failed

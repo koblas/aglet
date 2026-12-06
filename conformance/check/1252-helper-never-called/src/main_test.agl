@@ -1,0 +1,90 @@
+module app
+
+fn test_runs(t: Test) {
+  t.check(that: true, reason: "true holds")
+  let _ = dropped
+  shared(t)
+}
+
+// A dropped `let _ = f` is not a call: E0803 (TN-8).
+fn dropped(t: Test) {
+  t.check(that: false, reason: "never runs")
+}
+
+// Called only by an uncalled helper: one report, at the caller.
+fn sets_up_twice(t: Test) {
+  sets_up(t)
+  sets_up(t)
+}
+
+fn sets_up(t: Test) {
+  t.check(that: true, reason: "set up")
+}
+
+// Two helpers that only call each other: both are uncalled (TN-5).
+fn ping(n: Int) -> Int {
+  if n == 0 {
+    0
+  } else {
+    pong(n - 1)
+  }
+}
+
+fn pong(n: Int) -> Int {
+  if n == 0 {
+    0
+  } else {
+    ping(n - 1)
+  }
+}
+
+// Test-shaped, but its own body names it: no fix.
+fn retries(t: Test) {
+  if false {
+    retries(t)
+  }
+}
+
+fn shared(t: Test) {
+  t.check(that: true, reason: "shared")
+}
+
+// Test-shaped, without the prefix: the fix adds it.
+fn forgot_the_prefix(t: Test) {
+  t.check(that: true, reason: "never runs")
+}
+
+fn forgot_with_a_result(t: Test) -> Result<(), String> {
+  Ok(())
+}
+
+// Not test-shaped: no fix, since the prefix would give E0802.
+fn unused_setup(n: Int) -> Int {
+  n + 1
+}
+
+// A call from its own body does not count (TN-5).
+fn counts_down(n: Int) -> Int {
+  if n == 0 {
+    0
+  } else {
+    counts_down(n - 1)
+  }
+}
+
+// The prefixed name is taken: no fix.
+fn runs(t: Test) {
+  t.check(that: true, reason: "never runs")
+}
+
+fn test_runs_too(t: Test) {
+  t.check(that: true, reason: "true holds")
+}
+
+fn collides(t: Test) {
+  t.check(that: true, reason: "never runs")
+}
+
+fn shadowed(t: Test) {
+  t.check(that: true, reason: "never runs")
+}

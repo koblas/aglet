@@ -1,204 +1,204 @@
-FAIL  app.a_wrong_kind
+FAIL  app.test_a_wrong_kind
       src/main_test.agl:9:3: t.equal: the values differ
           got:  Err(Error(message: "expected a string, found a number", path: "/name"))
           want: Ok(Item(name: "", pct: 0, sizes: []))
-FAIL  app.a_refinement_out_of_range
+FAIL  app.test_a_refinement_out_of_range
       src/main_test.agl:16:3: t.equal: the values differ
           got:  Err(Error(message: "200 is not a Pct", path: "/pct"))
           want: Ok(Item(name: "", pct: 0, sizes: []))
-FAIL  app.a_bad_list_item
+FAIL  app.test_a_bad_list_item
       src/main_test.agl:23:3: t.equal: the values differ
           got:  Err(Error(message: "expected a number, found a string", path: "/sizes/1"))
           want: Ok(Item(name: "", pct: 0, sizes: []))
-FAIL  app.a_missing_field
+FAIL  app.test_a_missing_field
       src/main_test.agl:30:3: t.equal: the values differ
           got:  Err(Error(message: "missing field \"pct\"", path: ""))
           want: Ok(Item(name: "", pct: 0, sizes: []))
-FAIL  app.a_fraction_for_an_int
+FAIL  app.test_a_fraction_for_an_int
       src/main_test.agl:34:3: t.equal: the values differ
           got:  Err(Error(message: "1.5 is not a whole number", path: ""))
           want: Ok(1)
-FAIL  app.an_int8_out_of_range
+FAIL  app.test_an_int8_out_of_range
       src/main_test.agl:38:3: t.equal: the values differ
           got:  Err(Error(message: "128 is out of range for `Int8`", path: ""))
           want: Ok(0)
-FAIL  app.an_int_past_its_range
+FAIL  app.test_an_int_past_its_range
       src/main_test.agl:42:3: t.equal: the values differ
           got:  Err(Error(message: "9223372036854775808 is out of range for `Int`", path: ""))
           want: Ok(0)
-FAIL  app.a_huge_exponent
+FAIL  app.test_a_huge_exponent
       src/main_test.agl:46:3: t.equal: the values differ
           got:  Err(Error(message: "1e999999999999 is out of range for `Int`", path: ""))
           want: Ok(0)
-FAIL  app.a_float_past_its_range
+FAIL  app.test_a_float_past_its_range
       src/main_test.agl:50:3: t.equal: the values differ
           got:  Err(Error(message: "1e400 is out of range for `Float`", path: ""))
           want: Ok(0.0)
-FAIL  app.a_tuple_of_the_wrong_length
+FAIL  app.test_a_tuple_of_the_wrong_length
       src/main_test.agl:54:3: t.equal: the values differ
           got:  Err(Error(message: "expected an array of 2 items, found an array of 3 items", path: ""))
           want: Ok((0, 0))
-FAIL  app.a_malformed_map_pair
+FAIL  app.test_a_malformed_map_pair
       src/main_test.agl:58:3: t.equal: the values differ
           got:  Err(Error(message: "expected an array of 2 items, found an array of 1 item", path: "/0"))
           want: Ok(Map.from([]))
-FAIL  app.bad_base64
+FAIL  app.test_bad_base64
       src/main_test.agl:62:3: t.equal: the values differ
           got:  Err(Error(message: "expected base64 text", path: ""))
           want: Ok(bytes.from_hex(""))
-FAIL  app.bad_rfc3339
+FAIL  app.test_bad_rfc3339
       src/main_test.agl:66:3: t.equal: the values differ
           got:  Err(Error(message: "expected RFC 3339 text", path: ""))
           want: Ok(time.parse_rfc3339("2000-01-01T00:00:00Z"))
-FAIL  app.a_fractional_duration
+FAIL  app.test_a_fractional_duration
       src/main_test.agl:70:3: t.equal: the values differ
           got:  Err(Error(message: "1.5 is not a whole number", path: ""))
           want: Ok(time.ns(0))
-FAIL  app.an_unknown_tag
+FAIL  app.test_an_unknown_tag
       src/main_test.agl:74:3: t.equal: the values differ
           got:  Err(Error(message: "unknown tag \"Nope\"", path: "/tag"))
           want: Ok(Empty)
-FAIL  app.a_missing_tag
+FAIL  app.test_a_missing_tag
       src/main_test.agl:78:3: t.equal: the values differ
           got:  Err(Error(message: "missing field \"tag\"", path: ""))
           want: Ok(Empty)
-FAIL  app.a_duplicate_key
+FAIL  app.test_a_duplicate_key
       src/main_test.agl:83:3: t.equal: the values differ
           got:  Err(Error(message: "duplicate key \"a\" at line 1, column 10", path: ""))
           want: Ok(Map.from([]))
-FAIL  app.a_duplicate_set_item
+FAIL  app.test_a_duplicate_set_item
       src/main_test.agl:87:3: t.equal: the values differ
           got:  Err(Error(message: "duplicate item", path: "/2"))
           want: Ok(Set.from([]))
-FAIL  app.a_duplicate_key_in_parse
+FAIL  app.test_a_duplicate_key_in_parse
       src/main_test.agl:91:3: t.equal: the values differ
           got:  Err(Error(message: "duplicate key \"a\" at line 1, column 10", path: ""))
           want: Ok(Null)
-FAIL  app.too_deep
+FAIL  app.test_too_deep
       src/main_test.agl:100:3: t.equal: the values differ
           got:  Err(Error(message: "nested too deeply at line 1, column 1001", path: ""))
           want: Ok(Null)
-FAIL  app.a_plus_in_an_escape
+FAIL  app.test_a_plus_in_an_escape
       src/main_test.agl:104:3: t.equal: the values differ
           got:  Err(Error(message: "expected four hex digits at line 1, column 4", path: ""))
           want: Ok("")
-FAIL  app.bad_text
+FAIL  app.test_bad_text
       src/main_test.agl:108:3: t.equal: the values differ
           got:  Err(Error(message: "expected a value at line 2, column 2", path: ""))
           want: Ok(Null)
-FAIL  app.trailing_text
+FAIL  app.test_trailing_text
       src/main_test.agl:112:3: t.equal: the values differ
           got:  Err(Error(message: "text after the value at line 1, column 5", path: ""))
           want: Ok(Null)
-FAIL  app.a_float_string_that_is_not_special
+FAIL  app.test_a_float_string_that_is_not_special
       src/main_test.agl:116:3: t.equal: the values differ
           got:  Err(Error(message: "expected a number, or \"NaN\", \"Infinity\" or \"-Infinity\"", path: ""))
           want: Ok(0.0)
-FAIL  app.an_error_returned
+FAIL  app.test_an_error_returned
       returned Err(Error(message: "expected a string, found a number", path: "/tag"))
-FAIL  app.a_string_too_long
+FAIL  app.test_a_string_too_long
       src/main_test.agl:125:3: t.equal: the values differ
           got:  Err(Error(message: "\"abcd\" is not a Code", path: ""))
           want: Ok("a")
-FAIL  app.a_uint8_below_zero
+FAIL  app.test_a_uint8_below_zero
       src/main_test.agl:129:3: t.equal: the values differ
           got:  Err(Error(message: "-1 is out of range for `UInt8`", path: ""))
           want: Ok(0)
-FAIL  app.a_float32_past_its_range
+FAIL  app.test_a_float32_past_its_range
       src/main_test.agl:133:3: t.equal: the values differ
           got:  Err(Error(message: "1e39 is out of range for `Float32`", path: ""))
           want: Ok(0.0)
-FAIL  app.nan_in_the_wrong_case
+FAIL  app.test_nan_in_the_wrong_case
       src/main_test.agl:137:3: t.equal: the values differ
           got:  Err(Error(message: "expected a number, or \"NaN\", \"Infinity\" or \"-Infinity\"", path: ""))
           want: Ok(math.nan)
-FAIL  app.unit_given_an_item
+FAIL  app.test_unit_given_an_item
       src/main_test.agl:141:3: t.equal: the values differ
           got:  Err(Error(message: "expected an empty array, found an array of 1 item", path: ""))
           want: Ok(())
-FAIL  app.unit_given_null
+FAIL  app.test_unit_given_null
       src/main_test.agl:145:3: t.equal: the values differ
           got:  Err(Error(message: "expected an empty array, found null", path: ""))
           want: Ok(())
-FAIL  app.a_nested_option_given_an_empty_array
+FAIL  app.test_a_nested_option_given_an_empty_array
       src/main_test.agl:149:3: t.equal: the values differ
           got:  Err(Error(message: "expected null or an array of 1 item, found an empty array", path: ""))
           want: Ok(None)
-FAIL  app.a_nested_option_given_two_items
+FAIL  app.test_a_nested_option_given_two_items
       src/main_test.agl:153:3: t.equal: the values differ
           got:  Err(Error(message: "expected null or an array of 1 item, found an array of 2 items", path: ""))
           want: Ok(None)
-FAIL  app.a_string_map_given_an_array
+FAIL  app.test_a_string_map_given_an_array
       src/main_test.agl:157:3: t.equal: the values differ
           got:  Err(Error(message: "expected an object, found an array of 1 item", path: ""))
           want: Ok(Map.from([]))
-FAIL  app.an_int_map_given_an_object
+FAIL  app.test_an_int_map_given_an_object
       src/main_test.agl:161:3: t.equal: the values differ
           got:  Err(Error(message: "expected an array of pairs, found an object", path: ""))
           want: Ok(Map.from([]))
-FAIL  app.a_duplicate_pair_key
+FAIL  app.test_a_duplicate_pair_key
       src/main_test.agl:165:3: t.equal: the values differ
           got:  Err(Error(message: "duplicate key", path: "/1"))
           want: Ok(Map.from([]))
-FAIL  app.a_tagged_form_is_an_object
+FAIL  app.test_a_tagged_form_is_an_object
       src/main_test.agl:170:3: t.equal: the values differ
           got:  Ok(Object(Map.from([("tag", Text("Null"))])))
           want: Ok(Null)
-FAIL  app.a_string_key_out_of_its_refinement
+FAIL  app.test_a_string_key_out_of_its_refinement
       src/main_test.agl:175:3: t.equal: the values differ
           got:  Err(Error(message: "\"abcd\" is not a Code", path: "/abcd"))
           want: Ok(Map.from([]))
-FAIL  app.an_unsettled_std_value
+FAIL  app.test_an_unsettled_std_value
       src/main_test.agl:180:11: not built yet in the bootstrap interpreter: `json.encode` of a type the checker has not settled (#149)
-FAIL  app.a_matching_refinement
+FAIL  app.test_a_matching_refinement
       src/main_test.agl:185:11: not built yet in the bootstrap interpreter: decoding the refinement `Sku`, whose check does not run yet (#106)
-FAIL  app.a_codec_that_does_not_close
+FAIL  app.test_a_codec_that_does_not_close
       src/main_test.agl:191:11: not built yet in the bootstrap interpreter: a JSON codec of more types than the bootstrap holds (decision JS-15)
-FAIL  app.a_lone_surrogate
+FAIL  app.test_a_lone_surrogate
       src/main_test.agl:196:3: t.equal: the values differ
           got:  Err(Error(message: "a lone surrogate at line 1, column 8", path: ""))
           want: Ok(Null)
-FAIL  app.a_leading_bom
+FAIL  app.test_a_leading_bom
       src/main_test.agl:200:3: t.equal: the values differ
           got:  Err(Error(message: "expected a value at line 1, column 1", path: ""))
           want: Ok(Null)
-FAIL  app.a_number_past_float_in_parse
+FAIL  app.test_a_number_past_float_in_parse
       src/main_test.agl:205:3: t.equal: the values differ
           got:  Err(Error(message: "1e400 is out of range for `Float`", path: ""))
           want: Ok(Null)
-FAIL  app.a_duration_past_int
+FAIL  app.test_a_duration_past_int
       src/main_test.agl:210:3: t.equal: the values differ
           got:  Err(Error(message: "9223372036854775808 is out of range for `Duration`", path: ""))
           want: Ok(time.ns(0))
-FAIL  app.a_newtype_given_the_wrong_kind
+FAIL  app.test_a_newtype_given_the_wrong_kind
       src/main_test.agl:214:3: t.equal: the values differ
           got:  Err(Error(message: "expected a number, found a string", path: ""))
           want: Ok(Ref(0))
-FAIL  app.a_list_given_an_object
+FAIL  app.test_a_list_given_an_object
       src/main_test.agl:218:3: t.equal: the values differ
           got:  Err(Error(message: "expected an array, found an object", path: ""))
           want: Ok([])
-FAIL  app.a_set_given_an_object
+FAIL  app.test_a_set_given_an_object
       src/main_test.agl:222:3: t.equal: the values differ
           got:  Err(Error(message: "expected an array, found an object", path: ""))
           want: Ok(Set.from([]))
-FAIL  app.a_float_refinement_given_nan
+FAIL  app.test_a_float_refinement_given_nan
       src/main_test.agl:226:3: t.equal: the values differ
           got:  Err(Error(message: "math.nan is not a Ratio", path: ""))
           want: Ok(0.0)
-FAIL  app.a_float_refinement_out_of_range
+FAIL  app.test_a_float_refinement_out_of_range
       src/main_test.agl:230:3: t.equal: the values differ
           got:  Err(Error(message: "1.5 is not a Ratio", path: ""))
           want: Ok(0.0)
-FAIL  app.a_list_too_short
+FAIL  app.test_a_list_too_short
       src/main_test.agl:234:3: t.equal: the values differ
           got:  Err(Error(message: "[] is not a Few", path: ""))
           want: Ok([1])
-FAIL  app.bytes_too_short
+FAIL  app.test_bytes_too_short
       src/main_test.agl:238:3: t.equal: the values differ
           got:  Err(Error(message: "bytes.from_hex(\"\") is not a Key", path: ""))
           want: Ok(bytes.from_hex("61"))
-FAIL  app.prelude_refinements
+FAIL  app.test_prelude_refinements
       src/main_test.agl:242:3: t.equal: the values differ
           got:  Err(Error(message: "-1 is not a Natural", path: ""))
           want: Ok(0)
@@ -208,11 +208,11 @@ FAIL  app.prelude_refinements
       src/main_test.agl:244:3: t.equal: the values differ
           got:  Err(Error(message: "256 is not a Byte", path: ""))
           want: Ok(0)
-FAIL  app.a_trap
+FAIL  app.test_a_trap
       src/main_test.agl:249:11: not built yet in the bootstrap interpreter: the JSON codec of `Trap` (#168)
-FAIL  app.text_past_the_heap
+FAIL  app.test_text_past_the_heap
       src/main_test.agl:258:11: trap OutOfMemory: the heap passed its limit of 16 MiB
-FAIL  app.a_duplicate_member_under_the_key_order
+FAIL  app.test_a_duplicate_member_under_the_key_order
       src/main_test.agl:263:3: t.equal: the values differ
           got:  Err(Error(message: "duplicate key", path: "/b"))
           want: Ok(Map.from([]))

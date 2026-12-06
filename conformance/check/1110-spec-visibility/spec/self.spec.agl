@@ -3,6 +3,6 @@ module app.spec
 // A spec module importing itself is the ordinary E0154, not E0801.
 import app.spec
 
-fn calls_itself(t: Test) {
+fn test_calls_itself(t: Test) {
   t.equal(spec.fixture(), want: 1)
 }

@@ -1,6 +1,6 @@
 module app
 
-fn builders(t: Test) {
+fn test_builders(t: Test) {
   t.equal(Seq.empty().to_list(), want: [])
   t.equal(Seq.range(from: 2, to: 5).to_list(), want: [2, 3, 4])
   t.equal(Seq.range(from: 5, to: 5).to_list(), want: [])
@@ -15,7 +15,7 @@ fn builders(t: Test) {
   t.equal(low_stock(counts, 5).to_list(), want: ["x", "z"])
 }
 
-fn adapters(t: Test) {
+fn test_adapters(t: Test) {
   let xs = [1, 2, 3, 4, 5].seq()
   t.equal(
     xs.map(fn(x) { x * 10 })
@@ -78,7 +78,7 @@ fn adapters(t: Test) {
   t.equal(Seq.empty().chunks(2).to_list(), want: [])
 }
 
-fn consumers(t: Test) {
+fn test_consumers(t: Test) {
   let xs = [3, 1, 4, 1, 5].seq()
   t.equal(xs.to_set(), want: Set.from([1, 3, 4, 5]))
   t.equal(xs.fold(0, fn(acc, x) { acc + x }), want: 14)
@@ -98,7 +98,7 @@ fn consumers(t: Test) {
   t.equal(["b", "a"].seq().max(), want: Some("b"))
 }
 
-fn split_first_steps_by_hand(t: Test) {
+fn test_split_first_steps_by_hand(t: Test) {
   let xs = [1, 2, 3].seq()
     .map(fn(x) { x * 2 })
   guard let Some(first) = xs.split_first() else {
@@ -121,7 +121,7 @@ fn split_first_steps_by_hand(t: Test) {
   )
 }
 
-fn bounded_consumers_on_unbounded_sources(t: Test) {
+fn test_bounded_consumers_on_unbounded_sources(t: Test) {
   t.equal(Seq.count_from(1).first(), want: Some(1))
   t.equal(
     Seq.count_from(1)
@@ -171,7 +171,7 @@ fn bounded_consumers_on_unbounded_sources(t: Test) {
   )
 }
 
-fn for_over_a_seq(t: Test) {
+fn test_for_over_a_seq(t: Test) {
   var total = 0
   for n in Seq.count_from(1) {
     if n > 4 {
@@ -187,7 +187,7 @@ fn for_over_a_seq(t: Test) {
   t.equal(seen, want: [10, 21])
 }
 
-fn a_seq_traverses_again_from_the_start(t: Test) {
+fn test_a_seq_traverses_again_from_the_start(t: Test) {
   let xs = Seq.range(from: 0, to: 3)
     .map(fn(n) { n * n })
   t.equal(xs.to_list(), want: [0, 1, 4])
@@ -198,7 +198,7 @@ fn a_seq_traverses_again_from_the_start(t: Test) {
   t.equal(ys.zip(ys).to_list(), want: [(1, 1), (2, 2)])
 }
 
-fn a_list_changed_later_does_not_change_its_seq(t: Test) {
+fn test_a_list_changed_later_does_not_change_its_seq(t: Test) {
   var xs = [1, 2]
   let s = xs.seq()
   xs.push(3)

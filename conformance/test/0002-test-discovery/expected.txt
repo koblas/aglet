@@ -1,8 +1,9 @@
-ok    app.spec.quotes.price_of_zero
-ok    app.spec.quotes.price_is_public
-ok    app.doubles_small_numbers
-ok    app.doubles_zero
-ok    app.returns_ok
-ok    app.quotes.prices_one_more
+ok    app.spec.quotes.test_price_of_zero
+ok    app.spec.quotes.test_price_is_public
+ok    app.test_doubles_small_numbers
+ok    app.test_doubles_zero
+ok    app.test_returns_ok
+ok    app.test_calls_a_test_shaped_helper
+ok    app.quotes.test_prices_one_more
 
-6 tests: 6 passed, 0 failed
+7 tests: 7 passed, 0 failed

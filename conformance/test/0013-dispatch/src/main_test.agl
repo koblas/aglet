@@ -4,30 +4,30 @@ fn usd(cents: Int) -> Money {
   Money(cents: cents, currency: "usd")
 }
 
-fn calls_through_a_bound(t: Test) {
+fn test_calls_through_a_bound(t: Test) {
   t.equal(tell(usd(5)), want: "money 5")
   t.equal(tell(3), want: "int 3")
   t.equal(grown(usd(1)), want: usd(2))
 }
 
-fn interface_paths_pick_the_interface(t: Test) {
+fn test_interface_paths_pick_the_interface(t: Test) {
   t.equal(Ord.cmp(usd(1), usd(2)), want: Less)
   t.equal(Rank.cmp(usd(1), usd(2)), want: Greater)
   t.equal(rank_both(usd(1), b: usd(2)), want: (Less, Greater))
 }
 
-fn conditional_impls(t: Test) {
+fn test_conditional_impls(t: Test) {
   t.equal(tell(Pair(left: 1, right: 2)), want: "(int 1, int 2)")
   t.equal(tell(Pair(left: usd(1), right: usd(2))), want: "(money 1, money 2)")
 }
 
-fn show_through_a_bound(t: Test) {
+fn test_show_through_a_bound(t: Test) {
   t.equal(label(1), want: "<1>")
   t.equal(label("x"), want: "<x>")
   t.equal(label(usd(3)), want: "<3c>")
 }
 
-fn user_operators(t: Test) {
+fn test_user_operators(t: Test) {
   t.equal(usd(2) + usd(3), want: usd(5))
   t.equal(usd(2) - usd(3), want: usd(-1))
   t.equal(usd(2) * usd(3), want: usd(6))
@@ -41,7 +41,7 @@ fn user_operators(t: Test) {
   t.equal(largest(["b", "c", "a"]), want: Some("c"))
 }
 
-fn ord_in_collections(t: Test) {
+fn test_ord_in_collections(t: Test) {
   let xs = [usd(3), usd(1), usd(2)]
   t.equal(xs.sort(), want: [usd(1), usd(2), usd(3)])
   t.equal(xs.seq().min(), want: Some(usd(1)))
@@ -57,7 +57,7 @@ fn ord_in_collections(t: Test) {
   t.equal([Chaos(1), Chaos(2), Chaos(3)].sort().len(), want: 3)
 }
 
-fn union_methods(t: Test) {
+fn test_union_methods(t: Test) {
   t.equal(explain(Err(RateLimited(4))), want: "limited 4")
   t.equal(explain(Err(Stale)), want: "stale")
   t.equal(shown(Err(Gone)), want: "[stock]")
@@ -65,12 +65,12 @@ fn union_methods(t: Test) {
   t.equal(passed(Err(Stale)), want: "stale")
 }
 
-fn is_patterns(t: Test) {
+fn test_is_patterns(t: Test) {
   t.equal(which(Err(Gone)), want: "stock gone")
   t.equal(which(Err(Stale)), want: "price stale")
 }
 
-fn find_cause_searches_depth_first(t: Test) {
+fn test_find_cause_searches_depth_first(t: Test) {
   let w = Upstream(RateLimited(2))
   t.equal(w.find_cause<StockError>(), want: Some(RateLimited(2)))
   t.equal(w.find_cause<PriceError>(), want: None)
@@ -86,7 +86,7 @@ fn find_cause_searches_depth_first(t: Test) {
   t.equal(cause_in(Err(Gone)), want: None)
 }
 
-fn compiler_provided_methods(t: Test) {
+fn test_compiler_provided_methods(t: Test) {
   t.equal(1.cmp(2), want: Less)
   t.equal("b".cmp("a"), want: Greater)
   t.equal(2.5.show(), want: "2.5")

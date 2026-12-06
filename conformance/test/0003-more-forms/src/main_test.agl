@@ -1,6 +1,6 @@
 module app
 
-fn literal_patterns(t: Test) {
+fn test_literal_patterns(t: Test) {
   t.equal(greeting("ann"), want: "hi ann")
   t.equal(greeting("bob"), want: "who?")
   t.equal(flag(b: true), want: 1)
@@ -8,26 +8,26 @@ fn literal_patterns(t: Test) {
   t.equal(nothing(()), want: 7)
 }
 
-fn exclusive_ranges(t: Test) {
+fn test_exclusive_ranges(t: Test) {
   t.equal(digit(9), want: true)
   t.equal(digit(10), want: false)
   t.equal(odd_sum(6), want: 9)
 }
 
-fn positional_sub_patterns(t: Test) {
+fn test_positional_sub_patterns(t: Test) {
   t.equal(stopped(Green(0)), want: true)
   t.equal(stopped(Green(3)), want: false)
   t.equal(stopped(Red), want: true)
 }
 
-fn options_and_guards(t: Test) {
+fn test_options_and_guards(t: Test) {
   t.equal(first_plus_one(Some(1)), want: Some(2))
   t.equal(first_plus_one(None), want: None)
   t.equal(explain(-1), want: "negative")
   t.equal(explain(4), want: "fine")
 }
 
-fn floats_and_inequality(t: Test) {
+fn test_floats_and_inequality(t: Test) {
   let f = 1.5
   t.equal(-f, want: -1.5)
   t.not_equal(f, unwanted: -f)
@@ -35,7 +35,7 @@ fn floats_and_inequality(t: Test) {
 
 // A `mut` argument beside a nested call that changes another variable
 // (the same variable is E0410, #108).
-fn mut_beside_nested_mut(t: Test) {
+fn test_mut_beside_nested_mut(t: Test) {
   var a = Tally(0)
   var b = Tally(0)
   add_to(mut a, bump(mut b))
@@ -47,6 +47,6 @@ fn mut_beside_nested_mut(t: Test) {
 
 // IN-13 (#106): a value that leaves its refinement's range is not caught
 // yet. This test passes now; it must fail once the range is checked.
-fn refinement_ranges_are_not_checked_yet(t: Test) {
+fn test_refinement_ranges_are_not_checked_yet(t: Test) {
   t.equal(to_pct(150), want: 150)
 }

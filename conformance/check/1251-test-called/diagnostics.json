@@ -1,0 +1,122 @@
+[
+  {
+    "code": "E0801",
+    "docs": "agl explain E0801",
+    "fixes": [],
+    "message": "`test_checks` is declared in a test file, which builds leave out: only the module's test files may use it",
+    "related": [],
+    "rule": "test-item-used",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`sub.test_hidden` is a test of module `app.sub`, and only the test runner calls a test",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0802",
+    "docs": "agl explain E0802",
+    "fixes": [],
+    "message": "`test_checks` is a test, and only the test runner calls a test; move the shared steps into a helper whose name does not start with `test_`",
+    "related": [],
+    "rule": "test-signature",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 9
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 3,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0802",
+    "docs": "agl explain E0802",
+    "fixes": [],
+    "message": "`test_checks` is a test, and only the test runner calls a test; move the shared steps into a helper whose name does not start with `test_`",
+    "related": [],
+    "rule": "test-signature",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 14
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 11,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0802",
+    "docs": "agl explain E0802",
+    "fixes": [],
+    "message": "`test_recurses` is a test, and only the test runner calls a test; move the shared steps into a helper whose name does not start with `test_`",
+    "related": [],
+    "rule": "test-signature",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 20
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 3,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0802",
+    "docs": "agl explain E0802",
+    "fixes": [],
+    "message": "`test_checks` is a test, and only the test runner calls a test; move the shared steps into a helper whose name does not start with `test_`",
+    "related": [],
+    "rule": "test-signature",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 5
+      },
+      "file": "src/other_test.agl",
+      "start": {
+        "col": 3,
+        "line": 5
+      }
+    }
+  }
+]

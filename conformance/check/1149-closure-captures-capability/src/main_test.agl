@@ -1,6 +1,6 @@
 module app
 
-fn closure_captures_test(t: Test) {
+fn test_closure_captures_test(t: Test) {
   let n = apply(fn(k) {
     t.equal(k, want: 1)
     return k

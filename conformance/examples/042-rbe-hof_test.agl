@@ -1,6 +1,6 @@
 module hof
 
-fn both_styles_agree(t: Test) {
+fn test_both_styles_agree(t: Test) {
   t.equal(imperative(1000), want: 256)
   t.equal(functional(1000), want: imperative(1000))
 }

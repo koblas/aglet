@@ -1,0 +1,19 @@
+module app.spec
+
+import app
+
+fn test_doubles(t: Test) {
+  t.equal(app.double(2), want: 4)
+}
+
+// The same rules hold in a spec file (TN-7).
+fn doubles_zero(t: Test) {
+  t.equal(app.double(0), want: 0)
+}
+
+fn test_takes_two(t: Test, n: Int) {}
+
+// An integration test used from here is E0821 alone.
+fn test_borrows_a_live_test(t: Test) {
+  test_live(t)
+}

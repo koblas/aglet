@@ -1,37 +1,37 @@
-FAIL  app.connect_to_a_scripted_host_returns_refused
+FAIL  app.test_connect_to_a_scripted_host_returns_refused
       returned Err(Refused)
-FAIL  app.connect_to_nothing_returns_unreachable
+FAIL  app.test_connect_to_nothing_returns_unreachable
       returned Err(Unreachable)
-FAIL  app.a_reset_read_returns_err
+FAIL  app.test_a_reset_read_returns_err
       returned Err(Net(Reset))
-FAIL  app.a_second_listen_returns_failed
+FAIL  app.test_a_second_listen_returns_failed
       returned Err(Failed("address in use: SVC.test:7000"))
-FAIL  app.listen_on_a_bad_host_returns_failed
+FAIL  app.test_listen_on_a_bad_host_returns_failed
       returned Err(Failed("not a host name: a b"))
-FAIL  app.a_narrowed_listen_returns_denied
+FAIL  app.test_a_narrowed_listen_returns_denied
       returned Err(Denied("svc.test"))
-FAIL  app.a_trapped_request_returns_reset
+FAIL  app.test_a_trapped_request_returns_reset
       returned Err(Connect(Reset))
-FAIL  app.a_second_http_serve_returns_failed
+FAIL  app.test_a_second_http_serve_returns_failed
       returned Err(Connect(Failed("address in use: api.test:80")))
-FAIL  app.http_to_a_raw_listener_returns_refused
+FAIL  app.test_http_to_a_raw_listener_returns_refused
       returned Err(Connect(Refused))
-FAIL  app.accept_with_no_client_deadlocks
+FAIL  app.test_accept_with_no_client_deadlocks
       src/main_test.agl:88:3: deadlock: no task can run
         the test waits at src/main_test.agl:88:3 to accept a connection
-FAIL  app.a_read_with_a_live_writer_deadlocks
+FAIL  app.test_a_read_with_a_live_writer_deadlocks
       src/main_test.agl:98:13: deadlock: no task can run
         the test waits at src/main_test.agl:98:13 to read from a connection
-FAIL  app.a_stuck_handler_deadlocks
+FAIL  app.test_a_stuck_handler_deadlocks
       src/main_test.agl:111:15: deadlock: no task can run
         the test waits at src/main_test.agl:111:15 for an HTTP response
         task 1 (spawned at src/main_test.agl:109:20) waits at src/main_test.agl:109:37 to accept a connection
         task 2 (spawned at src/main_test.agl:109:37) waits at src/main.agl:24:13 to receive on channel 2
-FAIL  app.a_handler_status_out_of_range
+FAIL  app.test_a_handler_status_out_of_range
       src/main_test.agl:123:9: not built yet in the bootstrap interpreter: refinement checks at run time; a `http.Status` argument is 700 (#106)
-FAIL  app.a_listen_port_out_of_range
+FAIL  app.test_a_listen_port_out_of_range
       src/main_test.agl:133:9: not built yet in the bootstrap interpreter: refinement checks at run time; a `net.Port` argument is 70000 (#106)
-FAIL  app.an_http_serve_port_out_of_range
+FAIL  app.test_an_http_serve_port_out_of_range
       src/main_test.agl:140:3: not built yet in the bootstrap interpreter: refinement checks at run time; a `net.Port` argument is 70000 (#106)
 
 15 tests: 0 passed, 15 failed

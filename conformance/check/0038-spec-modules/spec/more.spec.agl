@@ -4,11 +4,11 @@ import app
 
 // The spec files of one module see each other's items, and a test's
 // parameter may have any name.
-fn totals_agree(check: Test) {
+fn test_totals_agree(check: Test) {
   check.equal(app.total(one()), want: one())
 }
 
 // A deprecated function stays tested until it is removed.
-fn old_total_still_works(t: Test) {
+fn test_old_total_still_works(t: Test) {
   t.equal(app.old_total(1), want: 1)
 }

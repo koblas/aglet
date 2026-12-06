@@ -1,11 +1,11 @@
 module errors
 
-fn f_test(t: Test) {
+fn test_f_test(t: Test) {
   t.equal(f(7), want: Ok(10))
   t.equal(f(42), want: Err(CantWork(42)))
 }
 
-fn make_tea_test(t: Test) {
+fn test_make_tea_test(t: Test) {
   t.equal(make_tea(0), want: Ok(()))
   t.equal(make_tea(4), want: Err(Making(NoPower)))
 }

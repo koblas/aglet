@@ -7,7 +7,7 @@ import std.time
 // Two tasks each wait to receive from the other: no task can run and no
 // timer is pending, so the test fails with a report of what each waits
 // for (DOC-SPEC 11, "Scheduling"; TK-9).
-fn two_tasks_wait_on_each_other(t: Test) -> Result<(), Cancelled> {
+fn test_two_tasks_wait_on_each_other(t: Test) -> Result<(), Cancelled> {
   let (to_a, a_inbox) = task.channel<Int>(t.io, capacity: 1)
   let (to_b, b_inbox) = task.channel<Int>(t.io, capacity: 1)
   return t.io
@@ -28,7 +28,7 @@ fn two_tasks_wait_on_each_other(t: Test) -> Result<(), Cancelled> {
 }
 
 // The test alone, waiting on a channel whose only sender it still holds.
-fn waiting_on_its_own_sender(t: Test) -> Result<(), Cancelled> {
+fn test_waiting_on_its_own_sender(t: Test) -> Result<(), Cancelled> {
   let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
   let _ = rx.recv(t.io)?
   let _ = tx.send(t.io, 1).is_ok()
@@ -37,7 +37,7 @@ fn waiting_on_its_own_sender(t: Test) -> Result<(), Cancelled> {
 
 // A timer that is pending keeps the clock moving: no deadlock here, only
 // a failed check after it fires.
-fn a_pending_timer_is_no_deadlock(t: Test) -> Result<(), Cancelled> {
+fn test_a_pending_timer_is_no_deadlock(t: Test) -> Result<(), Cancelled> {
   let timer = t.io.clock.after(time.seconds(5))
   let _ = timer.recv(t.io)?
   t.equal(t.io.elapsed(), want: time.seconds(4))
@@ -46,7 +46,7 @@ fn a_pending_timer_is_no_deadlock(t: Test) -> Result<(), Cancelled> {
 
 // A trap in a task with no `isolate` ends the test, after its group has
 // waited for the other tasks (DOC-SPEC 9).
-fn a_trap_in_a_task_ends_the_test(t: Test) {
+fn test_a_trap_in_a_task_ends_the_test(t: Test) {
   let n = t.io
     .group(fn(g) {
       let bad = g.spawn(fn(io) { grow(4611686018427387904) })
@@ -56,7 +56,7 @@ fn a_trap_in_a_task_ends_the_test(t: Test) {
 }
 
 // A poisoned cell's error, returned by the test.
-fn a_poisoned_cell(t: Test) -> Result<(), task.Poisoned | Cancelled> {
+fn test_a_poisoned_cell(t: Test) -> Result<(), task.Poisoned | Cancelled> {
   let cell = task.locked(t.io, 4611686018427387904)
   let r = t.io
     .isolate(fn(inner) {
@@ -73,7 +73,7 @@ fn a_poisoned_cell(t: Test) -> Result<(), task.Poisoned | Cancelled> {
 }
 
 // A send on a closed channel, returned by the test.
-fn a_send_on_a_closed_channel(t: Test) -> Result<(), task.Closed | Cancelled> {
+fn test_a_send_on_a_closed_channel(t: Test) -> Result<(), task.Closed | Cancelled> {
   let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
   tx.close(t.io)
   tx.send(t.io, 1)?
@@ -82,7 +82,7 @@ fn a_send_on_a_closed_channel(t: Test) -> Result<(), task.Closed | Cancelled> {
 }
 
 // A wrong value received fails the check, not the test.
-fn a_wrong_message(t: Test) -> Result<(), task.Closed | Cancelled> {
+fn test_a_wrong_message(t: Test) -> Result<(), task.Closed | Cancelled> {
   let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
   tx.send(t.io, 1)?
   t.equal(rx.recv(t.io)?, want: Some(2))
@@ -90,13 +90,13 @@ fn a_wrong_message(t: Test) -> Result<(), task.Closed | Cancelled> {
 }
 
 // A trap in an `each` body with no `isolate` ends the test.
-fn a_trap_in_each_ends_the_test(t: Test) {
+fn test_a_trap_in_each_ends_the_test(t: Test) {
   let r = task.each(t.io, [1, 4611686018427387904], fn(io, n) { grow(n) }, limit: 2)
   t.equal(r, want: [])
 }
 
 // A trap in a `with` body with no `isolate` ends the test.
-fn a_trap_in_with_ends_the_test(t: Test) -> Result<(), task.Poisoned | Cancelled> {
+fn test_a_trap_in_with_ends_the_test(t: Test) -> Result<(), task.Poisoned | Cancelled> {
   let cell = task.locked(t.io, 4611686018427387904)
   cell.with(t.io, fn(mut n) { n = grow(n) })?
   return Ok(())
@@ -104,7 +104,9 @@ fn a_trap_in_with_ends_the_test(t: Test) -> Result<(), task.Poisoned | Cancelled
 
 // A not-built node in a task ends the test at once, with that one
 // failure, while the body waits on a channel it still sends on (TK-8).
-fn a_stop_in_a_task_ends_the_test(t: Test) -> Result<(), http.Error | task.Closed | Cancelled> {
+fn test_a_stop_in_a_task_ends_the_test(t: Test)
+  -> Result<(), http.Error | task.Closed | Cancelled>
+{
   let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
   return t.io
     .group(fn(g) -> Result<(), http.Error | task.Closed | Cancelled> {
@@ -121,7 +123,7 @@ fn a_stop_in_a_task_ends_the_test(t: Test) -> Result<(), http.Error | task.Close
 
 // A not-built node in the body while tasks wait: the tasks are killed,
 // and the one failure is reported.
-fn a_stop_in_the_body_kills_the_tasks(t: Test) -> Result<(), http.Error | Cancelled> {
+fn test_a_stop_in_the_body_kills_the_tasks(t: Test) -> Result<(), http.Error | Cancelled> {
   t.io
     .group(fn(g) -> Result<(), http.Error | Cancelled> {
       let job = g.spawn(fn(io) { io.clock.sleep(time.seconds(10)) })
@@ -132,14 +134,14 @@ fn a_stop_in_the_body_kills_the_tasks(t: Test) -> Result<(), http.Error | Cancel
 }
 
 // A shielded scope's own deadline: a check that expected it to finish.
-fn a_shielded_deadline_fails_a_check(t: Test) {
+fn test_a_shielded_deadline_fails_a_check(t: Test) {
   let r = t.io.shielded(time.ms(5), fn(safe) { safe.clock.sleep(time.ms(10)) })
   t.equal(r, want: Finished(Ok(())))
 }
 
 // At most 1,024 spawned tasks are alive at once; the next spawn traps
 // `OutOfMemory` (TK-13). The test's own task is not counted.
-fn more_than_1024_tasks(t: Test) {
+fn test_more_than_1024_tasks(t: Test) {
   t.io
     .group(fn(g) {
       for _ in 0..1025 {
@@ -151,7 +153,7 @@ fn more_than_1024_tasks(t: Test) {
 
 // A spawned task's host stack counts with the heap: many deep tasks trap
 // `OutOfMemory` rather than exhaust the host (TK-13).
-fn deep_tasks_count_with_the_heap(t: Test) {
+fn test_deep_tasks_count_with_the_heap(t: Test) {
   t.io
     .group(fn(g) {
       for _ in 0..150 {
@@ -164,13 +166,13 @@ fn deep_tasks_count_with_the_heap(t: Test) {
 
 // A capacity below 1 ends the test as not built: `Positive` is not
 // checked at run time yet (TK-15, #106).
-fn a_capacity_of_zero(t: Test) {
+fn test_a_capacity_of_zero(t: Test) {
   let (tx, _) = task.channel<Int>(t.io, capacity: 0)
   t.equal(tx.close(t.io), want: ())
 }
 
 // The body's own trap beats an earlier trap in one of its tasks (TK-7).
-fn the_body_trap_wins(t: Test) {
+fn test_the_body_trap_wins(t: Test) {
   let n = t.io
     .group(fn(g) {
       let bad = g.spawn(fn(io) { grow(4611686018427387904) })
@@ -184,11 +186,11 @@ fn the_body_trap_wins(t: Test) {
 // Failed checks against each rule's value: the group's value, `join`
 // inside a deadline, close on the last release, `after`'s second value,
 // and `each`'s order.
-fn a_group_value_check(t: Test) {
+fn test_a_group_value_check(t: Test) {
   t.equal(t.io.group(fn(g) { "done" }), want: "other")
 }
 
-fn join_inside_a_deadline(t: Test) {
+fn test_join_inside_a_deadline(t: Test) {
   let r = t.io
     .within(time.seconds(1), fn(inner) {
       inner.group(fn(g) {
@@ -202,7 +204,7 @@ fn join_inside_a_deadline(t: Test) {
   t.equal(r, want: Finished(1))
 }
 
-fn closed_on_the_last_release(t: Test) -> Result<(), Cancelled> {
+fn test_closed_on_the_last_release(t: Test) -> Result<(), Cancelled> {
   let rx = no_sender(t.io)
   t.equal(rx.recv(t.io)?, want: Some(1))
   return Ok(())
@@ -213,7 +215,7 @@ fn no_sender(io: Io) -> Receiver<Int> {
   return rx
 }
 
-fn after_gives_one_value(t: Test) -> Result<(), Cancelled> {
+fn test_after_gives_one_value(t: Test) -> Result<(), Cancelled> {
   let timer = t.io.clock.after(time.seconds(1))
   let _ = timer.recv(t.io)?
   let again = match timer.recv(t.io)? {
@@ -224,7 +226,7 @@ fn after_gives_one_value(t: Test) -> Result<(), Cancelled> {
   return Ok(())
 }
 
-fn each_order_check(t: Test) {
+fn test_each_order_check(t: Test) {
   t.equal(task.each(t.io, [1, 2, 3], fn(io, n) { n * 2 }, limit: 2), want: [6, 4, 2])
 }
 

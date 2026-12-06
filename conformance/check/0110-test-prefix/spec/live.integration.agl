@@ -1,0 +1,7 @@
+module app.spec
+
+// Integration tests are named the same way (TN-7).
+fn test_reaches_the_world(t: Test) {
+  let io = t.system()
+  let _ = io
+}

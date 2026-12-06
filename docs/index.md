@@ -69,7 +69,7 @@ pub fn discounted(price: Money, pct: Percent) -> Money
 }
 
 // In the module's test file, `quote_test.agl`:
-fn discount_takes_a_quarter_off(t: Test) {
+fn test_discount_takes_a_quarter_off(t: Test) {
   t.equal(discounted(Money.usd(200), 25), want: Money.usd(150))
 }
 

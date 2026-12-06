@@ -1,4 +1,4 @@
-FAIL  app.a_stream_maker_as_a_value
+FAIL  app.test_a_stream_maker_as_a_value
       src/main_test.agl:11:70: not built yet in the bootstrap interpreter: `Reader.over` as a value (#201)
 
 1 test: 0 passed, 1 failed

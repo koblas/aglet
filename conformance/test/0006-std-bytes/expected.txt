@@ -1,4 +1,4 @@
-ok    app.members
-ok    app.functions
+ok    app.test_members
+ok    app.test_functions
 
 2 tests: 2 passed, 0 failed

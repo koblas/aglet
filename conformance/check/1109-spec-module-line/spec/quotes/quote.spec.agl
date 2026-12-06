@@ -1,6 +1,6 @@
 // `spec/quotes/` is `app.spec.quotes`: E0150.
 module app.quotes
 
-fn twos(t: Test) {
+fn test_twos(t: Test) {
   t.equal(2, want: 2)
 }

@@ -1,5 +1,5 @@
 module hashmap
 
-fn call_test(t: Test) {
+fn test_call_test(t: Test) {
   t.equal(call("000-0000"), want: "Hi! Who is this again?")
 }

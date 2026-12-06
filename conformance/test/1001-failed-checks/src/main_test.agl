@@ -1,16 +1,16 @@
 module app
 
-fn records_differ(t: Test) {
+fn test_records_differ(t: Test) {
   t.equal(Cart(items: [1, 2], owner: "ann"), want: Cart(items: [1], owner: "ann"))
 }
 
-fn sums_differ(t: Test) {
+fn test_sums_differ(t: Test) {
   t.equal(Priced(total: 3, note: "a \"b\"\n"), want: OutOfStock("x"))
   t.equal(Unavailable, want: Priced(total: -1, note: ""))
 }
 
 // A failed check is reported and the test goes on.
-fn keeps_going(t: Test) {
+fn test_keeps_going(t: Test) {
   t.equal(1.5, want: 2.0)
   t.equal((1, true), want: (1, false))
   t.equal([Some(1)], want: [None])
@@ -18,7 +18,7 @@ fn keeps_going(t: Test) {
   t.not_equal("same", unwanted: "same")
 }
 
-fn checks_in_a_helper(t: Test) {
+fn test_checks_in_a_helper(t: Test) {
   must_be_positive(t, -4)
 }
 
@@ -27,17 +27,17 @@ fn must_be_positive(t: Test, n: Int) {
 }
 
 // `t.fail` stops the test: the check after it never runs.
-fn stops_at_fail(t: Test) {
+fn test_stops_at_fail(t: Test) {
   t.fail("gave up")
   t.check(that: false, reason: "unreachable")
 }
 
-fn returns_err(t: Test) -> Result<(), String> {
+fn test_returns_err(t: Test) -> Result<(), String> {
   let n = parse("x")?
   t.equal(n, want: 1)
   return Ok(())
 }
 
-fn passes(t: Test) {
+fn test_passes(t: Test) {
   t.equal(parse("1"), want: Ok(1))
 }

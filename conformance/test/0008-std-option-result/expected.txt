@@ -1,6 +1,6 @@
-ok    app.options
-ok    app.results
-ok    app.question_mark
-ok    app.a_result_test
+ok    app.test_options
+ok    app.test_results
+ok    app.test_question_mark
+ok    app.test_a_result_test
 
 4 tests: 4 passed, 0 failed

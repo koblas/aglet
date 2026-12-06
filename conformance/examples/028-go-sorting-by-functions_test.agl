@@ -1,5 +1,5 @@
 module sorting_by_functions
 
-fn by_length_test(t: Test) {
+fn test_by_length_test(t: Test) {
   t.equal(by_length(["peach", "banana", "kiwi"]), want: ["kiwi", "peach", "banana"])
 }

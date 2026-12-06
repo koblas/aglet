@@ -6,7 +6,7 @@ fn real(t: Test) -> Io {
   t.system()
 }
 
-fn reaches_the_real_world(t: Test) {
+fn test_reaches_the_real_world(t: Test) {
   let io = real(t)
   let _ = io
 }

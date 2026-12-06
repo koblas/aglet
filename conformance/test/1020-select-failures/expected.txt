@@ -1,19 +1,19 @@
-FAIL  app.a_select_deadlocks
+FAIL  app.test_a_select_deadlocks
       src/main_test.agl:12:11: deadlock: no task can run
         the test waits at src/main_test.agl:12:11 to select: receive on channel 0, receive on channel 1
-FAIL  app.a_true_guard_runs_the_channel
+FAIL  app.test_a_true_guard_runs_the_channel
       src/main.agl:71:11: trap Overflow: the result does not fit `Int`
-FAIL  app.a_trap_in_a_body
+FAIL  app.test_a_trap_in_a_body
       src/main_test.agl:41:26: trap Overflow: the result does not fit `Int`
-FAIL  app.a_trap_in_the_reader_reaches_the_opener
+FAIL  app.test_a_trap_in_the_reader_reaches_the_opener
       src/main.agl:13:5: trap Assertion: refill 1 past 0
-FAIL  app.chunks_of_zero
+FAIL  app.test_chunks_of_zero
       src/main_test.agl:63:19: not built yet in the bootstrap interpreter: refinement checks at run time; a `Positive` argument is 0 (#106)
-FAIL  app.a_cancelled_select_is_no_arm
+FAIL  app.test_a_cancelled_select_is_no_arm
       src/main_test.agl:93:3: t.equal: the values differ
           got:  ["\{\"level\":\"info\",\"message\":\"Err(cancelled)\"\}"]
           want: ["\{\"level\":\"info\",\"message\":\"Ok(5)\"\}"]
-FAIL  app.more_than_1024_readers
+FAIL  app.test_more_than_1024_readers
       src/main_test.agl:102:17: trap OutOfMemory: more than 1024 tasks at once
 
 7 tests: 0 passed, 7 failed

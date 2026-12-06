@@ -7,7 +7,7 @@ pub type Quote =
   | Priced(cents: Int)
   | Unavailable
 
-// DOC-SPEC 12's `quote_times_out`: pricing answers after `delay`, and the
+// DOC-SPEC 12's `test_quote_times_out`: pricing answers after `delay`, and the
 // quote gives up after 800 ms.
 pub fn quote(io: Io, delay: time.Duration) -> Result<Quote, Cancelled> {
   match io.within(time.ms(800), fn(inner) { price(inner, delay) }) {

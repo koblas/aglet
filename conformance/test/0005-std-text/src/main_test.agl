@@ -2,13 +2,13 @@ module app
 
 import std.string
 
-fn length_counts_scalars(t: Test) {
+fn test_length_counts_scalars(t: Test) {
   t.equal("héllo".len(), want: 5)
   t.equal("".is_empty(), want: true)
   t.equal("ab".is_empty(), want: false)
 }
 
-fn searching(t: Test) {
+fn test_searching(t: Test) {
   t.equal("hello".contains("ell"), want: true)
   t.equal("hello".starts_with("he"), want: true)
   t.equal("hello".ends_with("lo"), want: true)
@@ -20,7 +20,7 @@ fn searching(t: Test) {
   t.equal("abc".starts_with(""), want: true)
 }
 
-fn slice_clamps(t: Test) {
+fn test_slice_clamps(t: Test) {
   t.equal("héllo".slice(from: 1, to: 3), want: "él")
   t.equal("hello".slice(from: 3, to: 99), want: "lo")
   t.equal("hello".slice(from: 9, to: 12), want: "")
@@ -28,14 +28,14 @@ fn slice_clamps(t: Test) {
   t.equal("hello".slice(from: 1, to: 3).compact(), want: "el")
 }
 
-fn split_keeps_empty_pieces(t: Test) {
+fn test_split_keeps_empty_pieces(t: Test) {
   t.equal("a,,b,".split(","), want: ["a", "", "b", ""])
   t.equal("".split(","), want: [""])
   t.equal("abc".split(""), want: ["abc"])
   t.equal("a--b".split("--"), want: ["a", "b"])
 }
 
-fn lines_and_trim(t: Test) {
+fn test_lines_and_trim(t: Test) {
   t.equal("a\nb\r\nc\n".lines(), want: ["a", "b", "c"])
   t.equal("a\n\nb".lines(), want: ["a", "", "b"])
   t.equal("".lines(), want: [])
@@ -45,25 +45,25 @@ fn lines_and_trim(t: Test) {
   t.equal("straße".upper(), want: "STRASSE")
 }
 
-fn replace_every_occurrence(t: Test) {
+fn test_replace_every_occurrence(t: Test) {
   t.equal("a-b-c".replace(from: "-", to: "+"), want: "a+b+c")
   t.equal("aaa".replace(from: "aa", to: "b"), want: "ba")
   t.equal("abc".replace(from: "", to: "x"), want: "abc")
 }
 
-fn scalars_and_bytes(t: Test) {
+fn test_scalars_and_bytes(t: Test) {
   t.equal("aé".scalars(), want: [97, 233])
   t.equal("aé".to_bytes().len(), want: 3)
   t.equal("aé".to_bytes().to_string(), want: Some("aé"))
 }
 
-fn string_functions(t: Test) {
+fn test_string_functions(t: Test) {
   t.equal(string.concat(["a", "b", "c"]), want: "abc")
   t.equal(string.join(["a", "b", "c"], separator: ", "), want: "a, b, c")
   t.equal(string.join([], separator: ", "), want: "")
 }
 
-fn debug_writes_literal_syntax(t: Test) {
+fn test_debug_writes_literal_syntax(t: Test) {
   let p = Point(x: 1, y: -2)
   t.equal(string.debug(p), want: "Point(x: 1, y: -2)")
   t.equal(string.debug("a\"b\n{c}"), want: "\"a\\\"b\\n\\{c\\}\"")
@@ -85,7 +85,7 @@ fn debug_writes_literal_syntax(t: Test) {
   t.equal(string.debug(one / zero), want: "math.inf")
 }
 
-fn interpolation(t: Test) {
+fn test_interpolation(t: Test) {
   let name = "ann"
   let n = 3
   t.equal(f"{name} has {n} items", want: "ann has 3 items")
@@ -93,14 +93,14 @@ fn interpolation(t: Test) {
   t.equal(f"{n * 2}{n}", want: "63")
 }
 
-fn ordering(t: Test) {
+fn test_ordering(t: Test) {
   t.equal("apple" < "banana", want: true)
   t.equal("é" > "z", want: true)
   t.equal("a".to_bytes() < "b".to_bytes(), want: true)
   t.equal("ab".to_bytes() >= "ab".to_bytes(), want: true)
 }
 
-fn assert_takes_an_f_literal(t: Test) {
+fn test_assert_takes_an_f_literal(t: Test) {
   let n = 2
   assert n == 2, f"n is {n}"
   t.equal(n, want: 2)

@@ -13,6 +13,6 @@ pub fn total(order: Order) -> Money {
   return sum
 }
 
-fn totals_are_zero(t: Test) {
+fn test_totals_are_zero(t: Test) {
   t.equal(total(empty), want: Money.zero)
 }

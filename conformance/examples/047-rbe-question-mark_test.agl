@@ -1,6 +1,6 @@
 module question_mark
 
-fn multiply_test(t: Test) {
+fn test_multiply_test(t: Test) {
   t.equal(multiply("10", second: "2"), want: Ok(20))
   t.equal(multiply("t", second: "2"), want: Err(ParseIntError("t")))
 }

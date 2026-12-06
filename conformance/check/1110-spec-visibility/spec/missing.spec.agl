@@ -4,6 +4,6 @@ module app.spec
 // E0198.
 import app.spec.nope
 
-fn uses_nothing(t: Test) {
+fn test_uses_nothing(t: Test) {
   t.equal(nope.x(), want: 1)
 }

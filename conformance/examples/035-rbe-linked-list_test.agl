@@ -1,6 +1,6 @@
 module linked_list
 
-fn linked_list(t: Test) {
+fn test_linked_list(t: Test) {
   let list = IntList.empty().prepend(1).prepend(2).prepend(3)
   t.equal(list.len(), want: 3)
   t.equal(list.stringify(), want: "3, 2, 1, Nil")

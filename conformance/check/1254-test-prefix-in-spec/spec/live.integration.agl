@@ -1,0 +1,11 @@
+module app.spec
+
+fn test_live(t: Test) {
+  let io = t.system()
+  let _ = io
+}
+
+// And in an integration file.
+fn reaches(t: Test) {
+  let _ = t.system()
+}

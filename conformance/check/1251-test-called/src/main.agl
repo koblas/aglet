@@ -1,0 +1,13 @@
+module app
+
+import app.sub
+
+// A shipped use of a test is E0801 alone: no E0802 joins it (TN-1).
+pub fn grabs() {
+  let _ = test_checks
+}
+
+// Another module's test is private: E0197 alone.
+pub fn reaches() {
+  let _ = sub.test_hidden
+}

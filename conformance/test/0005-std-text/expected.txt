@@ -1,14 +1,14 @@
-ok    app.length_counts_scalars
-ok    app.searching
-ok    app.slice_clamps
-ok    app.split_keeps_empty_pieces
-ok    app.lines_and_trim
-ok    app.replace_every_occurrence
-ok    app.scalars_and_bytes
-ok    app.string_functions
-ok    app.debug_writes_literal_syntax
-ok    app.interpolation
-ok    app.ordering
-ok    app.assert_takes_an_f_literal
+ok    app.test_length_counts_scalars
+ok    app.test_searching
+ok    app.test_slice_clamps
+ok    app.test_split_keeps_empty_pieces
+ok    app.test_lines_and_trim
+ok    app.test_replace_every_occurrence
+ok    app.test_scalars_and_bytes
+ok    app.test_string_functions
+ok    app.test_debug_writes_literal_syntax
+ok    app.test_interpolation
+ok    app.test_ordering
+ok    app.test_assert_takes_an_f_literal
 
 12 tests: 12 passed, 0 failed

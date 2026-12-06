@@ -1,10 +1,10 @@
-ok    app.list_reads
-ok    app.list_changes
-ok    app.higher_order_with_named_functions
-ok    app.sort_is_stable_and_total
-ok    app.maps
-ok    app.sets
-ok    app.for_walks_the_value_at_the_start
-ok    app.list_functions
+ok    app.test_list_reads
+ok    app.test_list_changes
+ok    app.test_higher_order_with_named_functions
+ok    app.test_sort_is_stable_and_total
+ok    app.test_maps
+ok    app.test_sets
+ok    app.test_for_walks_the_value_at_the_start
+ok    app.test_list_functions
 
 8 tests: 8 passed, 0 failed

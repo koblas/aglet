@@ -15,6 +15,6 @@ pub fn toss() -> Coin {
   Heads(1)
 }
 
-fn prices(t: Test) {
+fn test_prices(t: Test) {
   t.equal(fake_price() + secret(), want: 5)
 }

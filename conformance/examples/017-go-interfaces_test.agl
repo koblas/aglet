@@ -1,6 +1,6 @@
 module interfaces
 
-fn detect_circle_test(t: Test) {
+fn test_detect_circle_test(t: Test) {
   t.equal(detect_circle(Round(Circle(5.0))), want: Some(Circle(5.0)))
   t.equal(detect_circle(Boxy(Rect(width: 3.0, height: 4.0))), want: None)
 }

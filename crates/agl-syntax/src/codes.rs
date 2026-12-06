@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 /// E0043's advice for a foreign test form, shared by the lexer (`#[test]`),
 /// the parser's idioms and the checker's unknown names.
-pub const TEST_ADVICE: &str = "a test is a function, `fn name(t: Test)`, in a `_test.agl` \
+pub const TEST_ADVICE: &str = "a test is a function, `fn test_name(t: Test)`, in a `_test.agl` \
      file beside the module's files; check with `t.equal(got, want: w)`";
 
 pub struct CodeInfo {
@@ -217,7 +217,7 @@ Fix: join the delimiter onto the last content line (safe).";
         "Values are embedded with an `f` literal and `{expr}` placeholders. There is no `${x}`, `\\(x)`, `format!`, `%` formatting, and there are no backtick strings.\n\nExample: `` `cost ${price}` ``, `\"%d\" % n`, `format!(\"{}\", x)`.\n\nFix: `f\"cost {price}\"`.";
     "E0043", "foreign-test", false,
         "foreign test form",
-        "A test is an ordinary private function whose only parameter has type `Test`, conventionally named `t`, in a test file: a `*_test.agl` file beside the module's other files, or a file under `spec/`. There is no `test` block, no `expect`, no `#[test]` attribute, no `assert_eq!` and no `func TestX(t *testing.T)`.\n\nExample: `test \"adds\" { expect add(1, 2) == 3 }`.\n\nFix: in `src/calc/calc_test.agl`, write `fn adds(t: Test) { t.equal(add(1, 2), want: 3) }`. `t.check(that: c, reason: \"…\")` checks what `equal` cannot say.";
+        "A test is an ordinary private function whose name starts with `test_` and whose only parameter has type `Test`, conventionally named `t`, in a test file: a `*_test.agl` file beside the module's other files, or a file under `spec/`. There is no `test` block, no `expect`, no `#[test]` attribute, no `assert_eq!` and no `func TestX(t *testing.T)`.\n\nExample: `test \"adds\" { expect add(1, 2) == 3 }`.\n\nFix: in `src/calc/calc_test.agl`, write `fn test_adds(t: Test) { t.equal(add(1, 2), want: 3) }`. `t.check(that: c, reason: \"…\")` checks what `equal` cannot say.";
     "E0049", "foreign-block-comment", true,
         "block comment",
         "There are no block comments. Comments are `//` to the end of the line; `///` documents the next item.\n\nExample: `/* note */` is written `// note`.";
@@ -404,6 +404,12 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0801", "test-item-used", false,
         "test-file item used by other code, or an `impl` in a test file for shipped code",
         "Test files are left out of builds, so nothing outside them may refer to an item a test file declares. The module's test files share its namespace and may use each other's items. For the same reason an `impl` in a test file must be for a type or an interface declared in a test file: a test must not change which `impl` the shipped code sees.\n\nExample: `src/quotes/quote.agl` calls `fake_deps()`, declared in `src/quotes/quote_test.agl`. Or `impl Show for Quote` in `quote_test.agl`, where `Quote` is declared in `quote.agl`.\n\nFix: move the item into an ordinary file of the module, or stop using it outside the tests. Move such an `impl` beside its type, or wrap the type in one the test file declares.";
+    "E0802", "test-signature", false,
+        "`test_` function with another signature, or a call to one",
+        "In a test file, a function whose name starts with `test_` is a test: the runner runs it, and nothing else may call it. A test is private, takes no type parameters, has exactly one parameter, of type `Test`, and returns nothing or a `Result<(), E>`. A `test_` function of any other shape is an error, so a test cannot be skipped by a signature slip; so is any use of a test, since a test's checks report into its own `t`.\n\nExample: `fn test_totals(t: Test, cart: Cart)`, or `test_totals(t)` inside another test.\n\nFix: give the test the signature `fn test_totals(t: Test)`. For shared steps, write a helper without the prefix and call it from each test.";
+    "E0803", "helper-never-called", false,
+        "helper in a test file that nothing calls",
+        "In a test file, every function whose name does not start with `test_` is a helper, and the runner never runs a helper. A helper that nothing calls is an error, so a test whose `test_` prefix was forgotten cannot go unrun in silence. A call from the helper's own body does not count.\n\nExample: `fn totals_match(t: Test) { … }` in `cart_test.agl`, called from nowhere.\n\nFix: if it is a test, name it `test_totals_match`; otherwise call it from a test, or remove it.";
     "E0820", "testing-outside-test-file", false,
         "`std.testing` used outside a test file",
         "The functions of `std.testing` set up the simulated world, and may be used only in test files: the `*_test.agl` files beside a module's other files, and the files under `spec/`. Each takes the simulated `Io` a test gets as `t.io`.\n\nExample: `testing.file(io, \"a.txt\", content: \"a\")` in `src/main.agl`.\n\nFix: move the call into a test in a `*_test.agl` file, passing `t.io`.";

@@ -25,7 +25,7 @@ fn messages(io: Io) -> List<String> {
 // The log line `io.log.info(m)` writes (decision SM-7).
 fn info(m: String) -> String { f"\{\"level\":\"info\",\"message\":\"{m}\"\}" }
 
-fn join_gives_the_result(t: Test) {
+fn test_join_gives_the_result(t: Test) {
   let n = t.io
     .group(fn(g) {
       let a = g.spawn(fn(io) { 20 })
@@ -35,11 +35,11 @@ fn join_gives_the_result(t: Test) {
   t.equal(n, want: 42)
 }
 
-fn the_group_gives_the_body_value(t: Test) {
+fn test_the_group_gives_the_body_value(t: Test) {
   t.equal(t.io.group(fn(g) { "done" }), want: "done")
 }
 
-fn tasks_wait_in_virtual_time(t: Test) {
+fn test_tasks_wait_in_virtual_time(t: Test) {
   t.io
     .group(fn(g) {
       let a = g.spawn(fn(io) { nap(io, "a", time.seconds(2)) })
@@ -53,7 +53,7 @@ fn tasks_wait_in_virtual_time(t: Test) {
 
 // `cancel` sets the flag and returns at once; the group still waits for
 // the task, which sees `Err(Cancelled)` (DOC-SPEC 11, rule 3).
-fn cancel_sets_the_flag_and_returns(t: Test) {
+fn test_cancel_sets_the_flag_and_returns(t: Test) {
   t.io
     .group(fn(g) {
       let job = g.spawn(fn(io) { nap(io, "job", time.seconds(10)) })
@@ -67,7 +67,7 @@ fn cancel_sets_the_flag_and_returns(t: Test) {
 
 // When the body returns, each task not joined is cancelled, and the group
 // waits for it (rule 4).
-fn unjoined_tasks_are_cancelled_at_the_end(t: Test) {
+fn test_unjoined_tasks_are_cancelled_at_the_end(t: Test) {
   leave_unjoined(t.io, early: true)
   t.equal(messages(t.io), want: [info("body ends"), info("job: cancelled")])
   t.equal(t.io.elapsed(), want: time.ns(0))
@@ -76,7 +76,7 @@ fn unjoined_tasks_are_cancelled_at_the_end(t: Test) {
 // Cooperative cancellation: a loop that only calls `checkpoint` stops.
 // Each checkpoint is a switch point, so the body gets turns; the clock
 // never moves while a task is ready (DOC-SPEC 11).
-fn checkpoint_ends_a_spin(t: Test) {
+fn test_checkpoint_ends_a_spin(t: Test) {
   t.io
     .group(fn(g) {
       let job = g.spawn(fn(io) { spin(io) })
@@ -91,7 +91,7 @@ fn checkpoint_ends_a_spin(t: Test) {
 
 // A join whose waiting scope is cancelled cancels the task and keeps
 // waiting; the task's own call reports it (rule 3).
-fn a_cancelled_join_keeps_waiting(t: Test) {
+fn test_a_cancelled_join_keeps_waiting(t: Test) {
   let r = t.io
     .within(time.seconds(1), fn(inner) {
       inner.group(fn(g) {
@@ -109,7 +109,7 @@ fn a_cancelled_join_keeps_waiting(t: Test) {
 
 // A trap in a task cancels its group; the group waits for the other
 // tasks, then the trap goes on in the opener (DOC-SPEC 9).
-fn a_trap_in_a_task_reaches_the_opener(t: Test) {
+fn test_a_trap_in_a_task_reaches_the_opener(t: Test) {
   let r = t.io
     .isolate(fn(inner) {
       inner.group(fn(g) {
@@ -126,7 +126,7 @@ fn a_trap_in_a_task_reaches_the_opener(t: Test) {
 }
 
 // Joining a task that trapped raises its trap in the joiner (TK-6).
-fn joining_a_trapped_task(t: Test) {
+fn test_joining_a_trapped_task(t: Test) {
   let r = t.io
     .isolate(fn(inner) {
       inner.group(fn(g) {
@@ -143,7 +143,7 @@ fn joining_a_trapped_task(t: Test) {
 // Each print is a switch point: two chattering tasks interleave in the
 // order seed 0 gives, the same on every run (DOC-SPEC 11 "Scheduling";
 // TK-2).
-fn the_schedule_follows_the_seed(t: Test) -> Result<(), Cancelled> {
+fn test_the_schedule_follows_the_seed(t: Test) -> Result<(), Cancelled> {
   let n = t.io
     .group(fn(g) -> Result<Int, Cancelled> {
       let a = g.spawn(fn(io) { chatter(io, "a", 3) })
@@ -157,7 +157,7 @@ fn the_schedule_follows_the_seed(t: Test) -> Result<(), Cancelled> {
 
 // A task with nothing to wait for runs when the opener reaches a switch
 // point; until then the opener runs alone.
-fn spawn_is_not_a_switch_point(t: Test) {
+fn test_spawn_is_not_a_switch_point(t: Test) {
   t.io
     .group(fn(g) {
       let job = g.spawn(fn(io) { io.log.info("task") })
@@ -169,7 +169,7 @@ fn spawn_is_not_a_switch_point(t: Test) {
 
 // `testing.advance` moves the clock past a sleeping task's wake: the task
 // wakes at the next decision, and the clock never goes back.
-fn advance_wakes_a_sleeping_task(t: Test) -> Result<(), Cancelled> {
+fn test_advance_wakes_a_sleeping_task(t: Test) -> Result<(), Cancelled> {
   t.io
     .group(fn(g) -> Result<(), Cancelled> {
       let a = g.spawn(fn(io) { nap(io, "a", time.seconds(1)) })
@@ -186,7 +186,7 @@ fn advance_wakes_a_sleeping_task(t: Test) -> Result<(), Cancelled> {
 
 // `each` with `limit: 1` runs one body after another, in input order
 // (TK-14).
-fn each_one_at_a_time(t: Test) -> Result<(), Cancelled> {
+fn test_each_one_at_a_time(t: Test) -> Result<(), Cancelled> {
   let r = task.each(t.io, ["x", "y", "z"], fn(io, s) { io.console.print(s) }, limit: 1)
   t.equal(r.len(), want: 3)
   t.equal(testing.printed(t.io), want: ["x", "y", "z"])

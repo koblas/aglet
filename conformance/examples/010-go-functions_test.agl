@@ -1,9 +1,9 @@
 module functions
 
-fn plus_test(t: Test) {
+fn test_plus_test(t: Test) {
   t.equal(plus(1, b: 2), want: 3)
 }
 
-fn plus_plus_test(t: Test) {
+fn test_plus_plus_test(t: Test) {
   t.equal(plus_plus(1, b: 2, c: 3), want: 6)
 }

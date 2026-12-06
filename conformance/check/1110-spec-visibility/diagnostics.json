@@ -120,6 +120,26 @@
     }
   },
   {
+    "code": "E0803",
+    "docs": "agl explain E0803",
+    "fixes": [],
+    "message": "`quoted` is a helper that nothing calls; call it from a test, or remove it",
+    "related": [],
+    "rule": "helper-never-called",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 6
+      },
+      "file": "spec/quotes/quote.spec.agl",
+      "start": {
+        "col": 8,
+        "line": 6
+      }
+    }
+  },
+  {
     "code": "E0154",
     "docs": "agl explain E0154",
     "fixes": [],

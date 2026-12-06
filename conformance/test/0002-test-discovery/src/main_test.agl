@@ -5,37 +5,25 @@ fn doubles_to(t: Test, n: Int; want: Int) {
   t.equal(double(n), want: want)
 }
 
-fn doubles_small_numbers(t: Test) {
+fn test_doubles_small_numbers(t: Test) {
   doubles_to(t, 2, want: 4)
 }
 
 // Any parameter name is accepted.
-fn doubles_zero(check: Test) {
+fn test_doubles_zero(check: Test) {
   check.equal(double(0), want: 0)
 }
 
-fn returns_ok(t: Test) -> Result<(), String> {
+fn test_returns_ok(t: Test) -> Result<(), String> {
   t.equal(double(1), want: 2)
   return Ok(())
 }
 
-// Near misses are helpers: none of these runs (TS-6).
-pub fn public_is_not_a_test(t: Test) {
-  t.fail("a pub function ran")
+// A test-shaped helper without the prefix is not run: it would be listed.
+fn checks_one(t: Test) {
+  t.equal(double(0), want: 0)
 }
 
-fn generic_is_not_a_test<T>(t: Test) {
-  t.fail("a generic function ran")
-}
-
-fn labeled_is_not_a_test(; t: Test) {
-  t.fail("a labeled Test ran")
-}
-
-fn other_result_is_not_a_test(t: Test) -> Int {
-  t.fail("a function with an Int result ran")
-}
-
-fn optional_result_is_not_a_test(t: Test) -> Option<()> {
-  t.fail("a function with an Option result ran")
+fn test_calls_a_test_shaped_helper(t: Test) {
+  checks_one(t)
 }

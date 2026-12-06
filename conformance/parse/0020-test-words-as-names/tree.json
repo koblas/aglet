@@ -67,7 +67,7 @@
   "newline \n",
   ["FnDecl",
     "keyword fn",
-    "lower reverse_twice",
+    "lower test_reverse_twice",
     ["ParamList",
       "punct (",
       ["Param",

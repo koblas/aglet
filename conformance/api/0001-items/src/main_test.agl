@@ -1,5 +1,5 @@
 module app
 
-fn adds(t: Test) {
+fn test_adds(t: Test) {
   t.equal(add(Money(1), to: Money(2)).cents, want: 3)
 }

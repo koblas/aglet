@@ -1,23 +1,23 @@
-FAIL  app.trap_inside_a_closure
+FAIL  app.test_trap_inside_a_closure
       src/main.agl:5:5: trap Assertion: 3 is odd
-FAIL  app.trap_in_an_adapter_runs_at_the_consumer
+FAIL  app.test_trap_in_an_adapter_runs_at_the_consumer
       src/main_test.agl:9:18: trap Overflow: the result does not fit `Int`
-FAIL  app.count_from_traps_past_the_maximum
+FAIL  app.test_count_from_traps_past_the_maximum
       src/main_test.agl:16:11: trap Overflow: the result does not fit `Int`
-FAIL  app.mismatch_of_a_seq_built_list
+FAIL  app.test_mismatch_of_a_seq_built_list
       src/main_test.agl:20:3: t.equal: the values differ
           got:  [0, 1, 4]
           want: [0, 1, 2]
-FAIL  app.return_in_a_closure_does_not_end_the_test
+FAIL  app.test_return_in_a_closure_does_not_end_the_test
       src/main_test.agl:35:3: t.equal: the values differ
           got:  5
           want: 6
       src/main_test.agl:36:3: t.equal: the values differ
           got:  0
           want: 1
-FAIL  app.a_deep_closure_call_traps
+FAIL  app.test_a_deep_closure_call_traps
       src/main_test.agl:43:22: trap StackOverflow: more than 2000 calls deep
-FAIL  app.a_var_changed_after_capture_is_not_seen
+FAIL  app.test_a_var_changed_after_capture_is_not_seen
       src/main_test.agl:52:3: t.equal: the values differ
           got:  2
           want: 101

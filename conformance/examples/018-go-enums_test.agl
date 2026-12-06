@@ -1,6 +1,6 @@
 module enums
 
-fn transition_test(t: Test) {
+fn test_transition_test(t: Test) {
   t.equal(transition(Idle), want: Connected)
   t.equal(transition(transition(Idle)), want: Idle)
   t.equal(transition(Error), want: Error)

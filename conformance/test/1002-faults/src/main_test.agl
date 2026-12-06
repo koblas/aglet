@@ -4,65 +4,65 @@ import std.bytes
 import std.list
 import std.string
 
-fn int_overflow(t: Test) {
+fn test_int_overflow(t: Test) {
   t.equal(grow(4611686018427387904), want: 0)
 }
 
-fn int8_overflow(t: Test) {
+fn test_int8_overflow(t: Test) {
   t.equal(shrink(-100), want: 0)
 }
 
-fn runaway_recursion(t: Test) {
+fn test_runaway_recursion(t: Test) {
   t.equal(forever(0), want: 0)
 }
 
-fn reaches_todo(t: Test) {
+fn test_reaches_todo(t: Test) {
   t.equal(later(), want: 0)
 }
 
-fn false_assert(t: Test) {
+fn test_false_assert(t: Test) {
   t.equal(checked(-1), want: 0)
 }
 
-fn unsigned_below_zero(t: Test) {
+fn test_unsigned_below_zero(t: Test) {
   t.equal(below_zero(0), want: 0)
 }
 
-fn negating_the_minimum(t: Test) {
+fn test_negating_the_minimum(t: Test) {
   t.equal(negate(-9223372036854775807 - 1), want: 0)
 }
 
-fn minimum_over_minus_one(t: Test) {
+fn test_minimum_over_minus_one(t: Test) {
   t.equal(divide(-9223372036854775807 - 1, 1), want: 0)
 }
 
-fn widest_product(t: Test) {
+fn test_widest_product(t: Test) {
   t.equal(square(18446744073709551615), want: 0)
 }
 
 // Arguments run left to right: the first fault is the one reported.
-fn arguments_left_to_right(t: Test) {
+fn test_arguments_left_to_right(t: Test) {
   t.check(that: first(a: boom(1), b: boom(0)), reason: "unreachable")
 }
 
 // Each fault ends only its own test.
-fn still_runs(t: Test) {
+fn test_still_runs(t: Test) {
   t.equal(grow(1), want: 4)
 }
 
-fn receiver_before_arguments(t: Test) {
+fn test_receiver_before_arguments(t: Test) {
   t.equal(probe(1).plus(argument(1)), want: 0)
 }
 
-fn nesting_too_deep(t: Test) {
+fn test_nesting_too_deep(t: Test) {
   t.equal(deep_body(0), want: 0)
 }
 
-fn a_size_past_the_heap_limit(t: Test) {
+fn test_a_size_past_the_heap_limit(t: Test) {
   t.equal(list.repeat(0, count: 1099511627776).len(), want: 0)
 }
 
-fn a_heap_that_keeps_growing(t: Test) {
+fn test_a_heap_that_keeps_growing(t: Test) {
   var s = "x"
   for {
     s = string.concat([s, s])
@@ -70,41 +70,41 @@ fn a_heap_that_keeps_growing(t: Test) {
   t.equal(s, want: "")
 }
 
-fn a_seq_collected_without_end(t: Test) {
+fn test_a_seq_collected_without_end(t: Test) {
   t.equal(Seq.repeat(0).to_list().len(), want: 0)
 }
 
-fn false_requires(t: Test) {
+fn test_false_requires(t: Test) {
   t.equal(halve(odd()), want: 1)
 }
 
-fn false_ensures(t: Test) {
+fn test_false_ensures(t: Test) {
   t.equal(double(2), want: 4)
 }
 
-fn false_requires_through_a_function_value(t: Test) {
+fn test_false_requires_through_a_function_value(t: Test) {
   let f: fn(Int) -> Int = halve
   t.equal(f(odd()), want: 1)
 }
 
-fn false_requires_on_a_method(t: Test) {
+fn test_false_requires_on_a_method(t: Test) {
   t.equal(Meter(1).advance(minus_one()), want: Meter(0))
 }
 
 // After every trap above, the next test still runs.
-fn runs_after_the_limits(t: Test) {
+fn test_runs_after_the_limits(t: Test) {
   t.equal(grow(2), want: 8)
 }
 
-fn an_old_value_that_traps(t: Test) {
+fn test_an_old_value_that_traps(t: Test) {
   t.equal(eager_old(2), want: 1)
 }
 
-fn a_clause_that_traps(t: Test) {
+fn test_a_clause_that_traps(t: Test) {
   t.equal(squares_positive(large()), want: 0)
 }
 
-fn a_clause_over_lines(t: Test) {
+fn test_a_clause_over_lines(t: Test) {
   t.equal(small(twenty()), want: 20)
 }
 
@@ -114,36 +114,36 @@ fn thirty_two_megabytes() -> String {
   string.concat(list.repeat("abcdefgh", count: 4000000))
 }
 
-fn a_concat_of_one_list_many_times(t: Test) {
+fn test_a_concat_of_one_list_many_times(t: Test) {
   let big = list.repeat(0, count: 1000000)
   t.equal(list.concat(list.repeat(big, count: 100)).len(), want: 0)
 }
 
-fn a_string_concat_past_the_limit(t: Test) {
+fn test_a_string_concat_past_the_limit(t: Test) {
   t.equal(string.concat(list.repeat(thirty_two_megabytes(), count: 50)).len(), want: 0)
 }
 
-fn a_join_whose_separator_is_large(t: Test) {
+fn test_a_join_whose_separator_is_large(t: Test) {
   let parts = list.repeat("x", count: 1000)
   t.equal(string.join(parts, separator: thirty_two_megabytes()).len(), want: 0)
 }
 
-fn a_bytes_concat_past_the_limit(t: Test) {
+fn test_a_bytes_concat_past_the_limit(t: Test) {
   let block = Bytes.zeroed(33554432)
   t.equal(bytes.concat(list.repeat(block, count: 50)).len(), want: 0)
 }
 
-fn a_replace_that_grows(t: Test) {
+fn test_a_replace_that_grows(t: Test) {
   let s = thirty_two_megabytes()
   t.equal(s.replace(from: "a", to: s).len(), want: 0)
 }
 
-fn debug_text_of_a_shared_value(t: Test) {
+fn test_debug_text_of_a_shared_value(t: Test) {
   let big = list.repeat(0, count: 1000000)
   t.equal(string.debug(list.repeat(big, count: 1000)).len(), want: 0)
 }
 
-fn a_list_appended_to_itself(t: Test) {
+fn test_a_list_appended_to_itself(t: Test) {
   var xs = [0]
   for {
     let copy = xs

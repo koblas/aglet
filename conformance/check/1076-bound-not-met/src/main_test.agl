@@ -1,6 +1,6 @@
 module app
 
-fn a_bound_in_a_test_body(t: Test) {
+fn test_a_bound_in_a_test_body(t: Test) {
   let c = Crate(1)
   let r = ranked(c)
   assert r.depth == 1, "depth"

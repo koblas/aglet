@@ -1,5 +1,5 @@
 module app
 
-fn bases(t: Test) {
+fn test_bases(t: Test) {
   t.equal(base(), want: 1)
 }

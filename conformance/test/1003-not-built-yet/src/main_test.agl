@@ -3,35 +3,35 @@ module app
 import std.http
 import std.testing
 
-fn mut_argument_through_a_function_value(t: Test) {
+fn test_mut_argument_through_a_function_value(t: Test) {
   var n = 1
   let bump: fn(mut Int) -> () = increment
   bump(mut n)
   t.equal(n, want: 2)
 }
 
-fn mut_argument_through_a_returned_function(t: Test) {
+fn test_mut_argument_through_a_returned_function(t: Test) {
   var n = 1
   incrementer()(mut n)
   t.equal(n, want: 2)
 }
 
-fn generated_values(t: Test) {
+fn test_generated_values(t: Test) {
   t.forall<Int>(fn(each, n) { each.equal(n, want: n) })
 }
 
-fn a_second_world(t: Test) {
+fn test_a_second_world(t: Test) {
   let _ = t.simulated(seed: 1)
 }
 
-fn associated_constant(t: Test) {
+fn test_associated_constant(t: Test) {
   t.equal(Int.max_value, want: 0)
 }
 
 // The streaming HTTP calls are provisional (#217); foreign calls and their
 // stand-ins come later (design 037). The network runs since designs 047
 // and 048, tasks since design 045.
-fn a_streaming_fetch(t: Test) -> Result<(), http.Error | Cancelled> {
+fn test_a_streaming_fetch(t: Test) -> Result<(), http.Error | Cancelled> {
   let req = http.Request(
     method: http.Get,
     url: "http://api.test/",
@@ -44,6 +44,6 @@ fn a_streaming_fetch(t: Test) -> Result<(), http.Error | Cancelled> {
   return Ok(())
 }
 
-fn a_stand_in(t: Test) {
+fn test_a_stand_in(t: Test) {
   testing.stand_in(t.io, increment, with: increment)
 }

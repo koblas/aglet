@@ -1,0 +1,5 @@
+module app.sub
+
+fn test_hidden(t: Test) {
+  t.equal(one(), want: 1)
+}

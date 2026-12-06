@@ -2,6 +2,6 @@
 // E0150, with a safe fix.
 module app
 
-fn ones(t: Test) {
+fn test_ones(t: Test) {
   t.equal(1, want: 1)
 }

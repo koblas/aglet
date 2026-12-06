@@ -5,18 +5,18 @@ import std.fs
 import std.stream
 import std.testing
 
-fn a_scripted_file_reads_back(t: Test) -> Result<(), fs.Error | Cancelled> {
+fn test_a_scripted_file_reads_back(t: Test) -> Result<(), fs.Error | Cancelled> {
   testing.file(t.io, "data/a.txt", content: "alpha")
   t.equal(t.io.fs.read_string("data/a.txt")?, want: "alpha")
   t.equal(t.io.fs.read_bytes("/data/./a.txt")?, want: "alpha".to_bytes())
   return Ok(())
 }
 
-fn a_missing_path_is_not_found(t: Test) {
+fn test_a_missing_path_is_not_found(t: Test) {
   t.equal(why(t.io.fs.read_string("nope.txt")), want: "not found: nope.txt")
 }
 
-fn writes_replace_the_content(t: Test) -> Result<(), fs.Error | Cancelled> {
+fn test_writes_replace_the_content(t: Test) -> Result<(), fs.Error | Cancelled> {
   let files = t.io.fs
   files.write_string("note", content: "one")?
   files.write_string("note", content: "two")?
@@ -26,12 +26,12 @@ fn writes_replace_the_content(t: Test) -> Result<(), fs.Error | Cancelled> {
   return Ok(())
 }
 
-fn a_write_needs_its_directory(t: Test) {
+fn test_a_write_needs_its_directory(t: Test) {
   let r = t.io.fs.write_string("missing/note", content: "x")
   t.equal(why(r.map(fn(u) { "written" })), want: "not found: missing/note")
 }
 
-fn directories_list_by_name(t: Test) -> Result<(), fs.Error | Cancelled> {
+fn test_directories_list_by_name(t: Test) -> Result<(), fs.Error | Cancelled> {
   let files = t.io.fs
   files.make_dir("d")?
   files.write_string("d/b", content: "bb")?
@@ -54,7 +54,7 @@ fn directories_list_by_name(t: Test) -> Result<(), fs.Error | Cancelled> {
   return Ok(())
 }
 
-fn remove_and_rename(t: Test) -> Result<(), fs.Error | Cancelled> {
+fn test_remove_and_rename(t: Test) -> Result<(), fs.Error | Cancelled> {
   let files = t.io.fs
   files.write_string("old", content: "v")?
   files.rename(from: "old", to: "new")?
@@ -65,7 +65,7 @@ fn remove_and_rename(t: Test) -> Result<(), fs.Error | Cancelled> {
   return Ok(())
 }
 
-fn a_directory_view_sees_only_its_tree(t: Test) -> Result<(), fs.Error | Cancelled> {
+fn test_a_directory_view_sees_only_its_tree(t: Test) -> Result<(), fs.Error | Cancelled> {
   testing.file(t.io, "data/in/a", content: "A")
   testing.file(t.io, "secret", content: "S")
   let data = t.io.fs.dir("data")
@@ -78,7 +78,7 @@ fn a_directory_view_sees_only_its_tree(t: Test) -> Result<(), fs.Error | Cancell
   return Ok(())
 }
 
-fn a_read_only_view_cannot_write(t: Test) -> Result<(), fs.Error | Cancelled> {
+fn test_a_read_only_view_cannot_write(t: Test) -> Result<(), fs.Error | Cancelled> {
   testing.file(t.io, "f", content: "x")
   let ro = t.io.fs.read_only()
   t.equal(ro.read_string("f")?, want: "x")
@@ -100,11 +100,11 @@ fn a_read_only_view_cannot_write(t: Test) -> Result<(), fs.Error | Cancelled> {
   return Ok(())
 }
 
-fn each_test_gets_a_fresh_file_system(t: Test) {
+fn test_each_test_gets_a_fresh_file_system(t: Test) {
   t.equal(why(t.io.fs.read_string("note")), want: "not found: note")
 }
 
-fn errors_name_the_path_as_written(t: Test) -> Result<(), fs.Error | Cancelled> {
+fn test_errors_name_the_path_as_written(t: Test) -> Result<(), fs.Error | Cancelled> {
   testing.file(t.io, "d/x", content: "1")
   t.equal(why(t.io.fs.read_string("./d/../nope")), want: "not found: ./d/../nope")
   t.equal(why(t.io.fs.read_string("d")), want: "failed: is a directory")
@@ -121,7 +121,7 @@ fn errors_name_the_path_as_written(t: Test) -> Result<(), fs.Error | Cancelled> 
   return Ok(())
 }
 
-fn rename_replaces_a_file(t: Test) -> Result<(), fs.Error | Cancelled> {
+fn test_rename_replaces_a_file(t: Test) -> Result<(), fs.Error | Cancelled> {
   testing.file(t.io, "a", content: "A")
   testing.file(t.io, "b", content: "B")
   t.io.fs.rename(from: "a", to: "b")?
@@ -137,7 +137,7 @@ fn rename_replaces_a_file(t: Test) -> Result<(), fs.Error | Cancelled> {
   return Ok(())
 }
 
-fn a_view_above_the_root_is_denied(t: Test) {
+fn test_a_view_above_the_root_is_denied(t: Test) {
   let up = t.io.fs.dir("..")
   t.equal(why(up.read_string("x")), want: "denied: x")
   t.equal(
@@ -156,14 +156,14 @@ fn a_view_above_the_root_is_denied(t: Test) {
   )
 }
 
-fn an_error_shows_its_debug_text(t: Test) {
+fn test_an_error_shows_its_debug_text(t: Test) {
   match t.io.fs.read_string("nope") {
     Err(e) => t.equal(f"{e}", want: "NotFound(\"nope\")"),
     Ok(_) => t.fail("read a missing file"),
   }
 }
 
-fn a_view_cannot_remove_its_root(t: Test) -> Result<(), fs.Error | Cancelled> {
+fn test_a_view_cannot_remove_its_root(t: Test) -> Result<(), fs.Error | Cancelled> {
   t.io.fs.make_dir("d")?
   let r = t.io.fs.dir("d").remove("")
   t.equal(why(r.map(fn(u) { "removed" })), want: "denied: ")
@@ -174,7 +174,7 @@ fn a_view_cannot_remove_its_root(t: Test) -> Result<(), fs.Error | Cancelled> {
 // Decision SM-10's view rules, on readers and writers (design 044): a
 // stream's methods take no capability, so the view is checked when the
 // stream is made.
-fn a_read_only_view_cannot_create(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+fn test_a_read_only_view_cannot_create(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
   match t.io.fs.read_only().create("w") {
     Ok(w) => w.finish()?,
     Err(e) => t.equal(f"{e}", want: "Denied(\"w\")"),
@@ -183,7 +183,9 @@ fn a_read_only_view_cannot_create(t: Test) -> Result<(), fs.Error | stream.Error
   return Ok(())
 }
 
-fn a_stream_opens_only_inside_its_view(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+fn test_a_stream_opens_only_inside_its_view(t: Test)
+  -> Result<(), fs.Error | stream.Error | Cancelled>
+{
   testing.file(t.io, "secret/s", content: "k")
   testing.file(t.io, "pub/p", content: "p")
   let view = t.io.fs.dir("pub")
@@ -209,7 +211,7 @@ fn write_then_fail(files: Fs, path: String; text: String)
 
 // An abandoned writer publishes nothing: an old file keeps its content,
 // and a new one is never made (decision ST-2).
-fn an_abandoned_writer_publishes_nothing(t: Test) -> Result<(), fs.Error | Cancelled> {
+fn test_an_abandoned_writer_publishes_nothing(t: Test) -> Result<(), fs.Error | Cancelled> {
   testing.file(t.io, "old", content: "kept")
   t.equal(write_then_fail(t.io.fs, "old", text: "lost").is_ok(), want: false)
   t.equal(write_then_fail(t.io.fs, "new", text: "lost").is_ok(), want: false)
@@ -218,7 +220,7 @@ fn an_abandoned_writer_publishes_nothing(t: Test) -> Result<(), fs.Error | Cance
   return Ok(())
 }
 
-fn create_over_a_directory_fails(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+fn test_create_over_a_directory_fails(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
   t.io.fs.make_dir("x")?
   match t.io.fs.create("x") {
     Ok(w) => w.finish()?,

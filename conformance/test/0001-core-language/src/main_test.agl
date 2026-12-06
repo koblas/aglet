@@ -2,7 +2,7 @@ module app
 
 import app.shapes
 
-fn literals_and_arithmetic(t: Test) {
+fn test_literals_and_arithmetic(t: Test) {
   let small: Int8 = 100
   let byte: UInt8 = 255
   let f: Float = 1.5
@@ -19,14 +19,14 @@ fn literals_and_arithmetic(t: Test) {
   t.check(that: 1 < 2 && 2 <= 2 || 1 > 2, reason: "comparisons combine")
 }
 
-fn floats_compare_by_total_order(t: Test) {
+fn test_floats_compare_by_total_order(t: Test) {
   let zero = 0.0
   let nan = zero / zero
   t.equal(nan, want: nan)
   t.equal(-0.0, want: 0.0)
 }
 
-fn records_and_copies(t: Test) {
+fn test_records_and_copies(t: Test) {
   let a = Cart(items: [1, 2], owner: "ann")
   var c = a
   c.owner = "bob"
@@ -37,7 +37,7 @@ fn records_and_copies(t: Test) {
   t.equal(c.items, want: [3])
 }
 
-fn methods_and_constants(t: Test) {
+fn test_methods_and_constants(t: Test) {
   var counter = Counter.fresh()
   counter.bump(2)
   t.equal(counter.count, want: 7)
@@ -46,7 +46,7 @@ fn methods_and_constants(t: Test) {
   t.equal(UserId(3).value, want: 3)
 }
 
-fn sums_and_match(t: Test) {
+fn test_sums_and_match(t: Test) {
   t.equal(next(Red), want: Green(10))
   t.equal(next(Green(0)), want: Amber)
   t.equal(next(Green(2)), want: Green(1))
@@ -58,7 +58,7 @@ fn sums_and_match(t: Test) {
   t.equal(area(shapes.Square(4)), want: 16)
 }
 
-fn loops_and_recursion(t: Test) {
+fn test_loops_and_recursion(t: Test) {
   t.equal(fact(10), want: 3628800)
   t.equal(sum_to(5), want: 9)
   t.equal(sum_range(1, UserId(4)), want: 10)
@@ -67,7 +67,7 @@ fn loops_and_recursion(t: Test) {
   t.equal(first_even([1]), want: None)
 }
 
-fn results_and_tuples(t: Test) -> Result<(), String> {
+fn test_results_and_tuples(t: Test) -> Result<(), String> {
   t.equal(quarter(8), want: Ok(2))
   t.equal(quarter(6), want: Err("odd"))
   t.equal(halves(3), want: None)
@@ -78,7 +78,7 @@ fn results_and_tuples(t: Test) -> Result<(), String> {
   return Ok(())
 }
 
-fn float_order(t: Test) {
+fn test_float_order(t: Test) {
   let zero = 0.0
   let nan = zero / zero
   t.check(that: nan > 1.0, reason: "NaN sorts above every number")
@@ -87,7 +87,7 @@ fn float_order(t: Test) {
   t.check(that: 1.0 / zero > 1.0e300, reason: "dividing by zero gives an infinity")
 }
 
-fn integer_division_truncates(t: Test) {
+fn test_integer_division_truncates(t: Test) {
   let min = -9223372036854775807 - 1
   t.equal(-7 / 2, want: -3)
   t.equal(-7 % 2, want: -1)
@@ -95,7 +95,7 @@ fn integer_division_truncates(t: Test) {
   t.equal(last_two(), want: 2)
 }
 
-fn evaluation_order(t: Test) {
+fn test_evaluation_order(t: Test) {
   t.check(that: !(false && boom(1)), reason: "`&&` skips its right side")
   t.check(that: true || boom(1), reason: "`||` skips its right side")
   t.equal(drain(3), want: 6)
@@ -104,7 +104,7 @@ fn evaluation_order(t: Test) {
   t.equal(band(12), want: "mid")
 }
 
-fn mut_arguments_come_back_on_err(t: Test) {
+fn test_mut_arguments_come_back_on_err(t: Test) {
   var c = Counter(0)
   t.equal(count_then_fail(mut c), want: Err("failed after counting"))
   t.equal(c.count, want: 1)

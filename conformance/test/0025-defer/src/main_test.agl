@@ -11,7 +11,7 @@ fn line(text: String) -> String {
 }
 
 // DOC-SPEC 10, "Defer": deferred calls run in reverse order.
-fn deferred_calls_run_last_first(t: Test) {
+fn test_deferred_calls_run_last_first(t: Test) {
   order(t.io.log)
   t.equal(
     testing.log_lines(t.io),
@@ -19,7 +19,7 @@ fn deferred_calls_run_last_first(t: Test) {
   )
 }
 
-fn return_and_tail_run_them(t: Test) {
+fn test_return_and_tail_run_them(t: Test) {
   t.equal(returns(t.io.log), want: 1)
   t.equal(tail(t.io.log), want: 2)
   t.equal(
@@ -28,7 +28,7 @@ fn return_and_tail_run_them(t: Test) {
   )
 }
 
-fn each_iteration_runs_its_own(t: Test) {
+fn test_each_iteration_runs_its_own(t: Test) {
   loops(t.io.log, ["a", "skip", "b", "stop", "c"])
   t.equal(
     testing.log_lines(t.io),
@@ -43,7 +43,7 @@ fn each_iteration_runs_its_own(t: Test) {
   )
 }
 
-fn an_inner_block_runs_its_own(t: Test) {
+fn test_an_inner_block_runs_its_own(t: Test) {
   in_block(t.io.log)
   t.equal(
     testing.log_lines(t.io),
@@ -51,21 +51,21 @@ fn an_inner_block_runs_its_own(t: Test) {
   )
 }
 
-fn arguments_are_evaluated_late(t: Test) {
+fn test_arguments_are_evaluated_late(t: Test) {
   late(t.io.log)
   t.equal(testing.log_lines(t.io), want: [line("n is 2")])
 }
 
 // A failure exit runs none (DOC-SPEC 10): `?` on a `Result` and on an
 // `Option`, a trap, and cancellation.
-fn a_question_mark_skips_them(t: Test) {
+fn test_a_question_mark_skips_them(t: Test) {
   t.equal(leaves(t.io.log, t.io.fs).is_ok(), want: false)
   t.equal(none(t.io.log, None), want: None)
   t.equal(none(t.io.log, Some(1)), want: Some(2))
   t.equal(testing.log_lines(t.io), want: [line("deferred")])
 }
 
-fn a_trap_skips_them(t: Test) {
+fn test_a_trap_skips_them(t: Test) {
   let r = t.io
     .isolate(fn(io) {
       defer io.log.info("deferred")
@@ -75,25 +75,25 @@ fn a_trap_skips_them(t: Test) {
   t.equal(testing.log_lines(t.io), want: [])
 }
 
-fn cancellation_skips_them(t: Test) {
+fn test_cancellation_skips_them(t: Test) {
   let r = t.io.within(time.ms(1), fn(io) { cancelled(io) })
   t.equal(r, want: TimedOut)
   t.equal(testing.log_lines(t.io), want: [])
 }
 
-fn a_deferred_finish_publishes(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+fn test_a_deferred_finish_publishes(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
   save(t.io.fs, "s", content: "saved")?
   t.equal(t.io.fs.read_string("s")?, want: "saved")
   return Ok(())
 }
 
 // The writer `save_then_fail` abandons publishes nothing.
-fn an_abandoned_writer_publishes_nothing(t: Test) {
+fn test_an_abandoned_writer_publishes_nothing(t: Test) {
   t.equal(save_then_fail(t.io.fs, "h").is_ok(), want: false)
   t.equal(t.io.fs.stat("h").is_ok(), want: false)
 }
 
-fn a_deferred_error_is_the_result(t: Test) -> Result<(), fs.Error | Cancelled> {
+fn test_a_deferred_error_is_the_result(t: Test) -> Result<(), fs.Error | Cancelled> {
   t.io.fs.make_dir("d")?
   match finish_fails(t.io.log, t.io.fs) {
     Err(stream.File(fs.NotFound(p))) => t.equal(p, want: "d/x"),
@@ -106,13 +106,13 @@ fn a_deferred_error_is_the_result(t: Test) -> Result<(), fs.Error | Cancelled> {
 // A deferred call that leaves by `return` ends its own block's walk, and
 // the outer block's deferred calls still run: `return` is a normal exit
 // (decision ST-14).
-fn a_deferred_return_runs_the_outer_calls(t: Test) {
+fn test_a_deferred_return_runs_the_outer_calls(t: Test) {
   t.equal(deferred_return(t.io.log), want: 1)
   t.equal(testing.log_lines(t.io), want: [line("inner last"), line("outer")])
 }
 
 // A deferred `continue` ends the body's walk, and the loop goes on.
-fn a_deferred_continue_goes_on(t: Test) {
+fn test_a_deferred_continue_goes_on(t: Test) {
   deferred_continue(t.io.log, [1, 2])
   t.equal(
     testing.log_lines(t.io),
@@ -120,19 +120,19 @@ fn a_deferred_continue_goes_on(t: Test) {
   )
 }
 
-fn a_trap_abandons_a_writer(t: Test) {
+fn test_a_trap_abandons_a_writer(t: Test) {
   let r = t.io.isolate(fn(io) { write_then_trap(io) })
   t.equal(r.is_ok(), want: false)
   t.equal(t.io.fs.stat("trapped").is_ok(), want: false)
 }
 
-fn cancellation_abandons_a_writer(t: Test) {
+fn test_cancellation_abandons_a_writer(t: Test) {
   let r = t.io.within(time.ms(1), fn(io) { write_then_cancelled(io) })
   t.equal(r, want: TimedOut)
   t.equal(t.io.fs.stat("cancelled").is_ok(), want: false)
 }
 
-fn a_returned_cancellation_runs_them(t: Test) {
+fn test_a_returned_cancellation_runs_them(t: Test) {
   let r = t.io.within(time.ms(1), fn(io) { returns_cancelled(io) })
   t.equal(r, want: TimedOut)
   t.equal(testing.log_lines(t.io), want: [line("deferred")])

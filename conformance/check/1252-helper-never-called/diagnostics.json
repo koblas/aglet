@@ -1,0 +1,325 @@
+[
+  {
+    "code": "E0803",
+    "docs": "agl explain E0803",
+    "fixes": [],
+    "message": "`dropped` is a helper that nothing calls; a test's name starts with `test_`, as in `test_dropped`",
+    "related": [],
+    "rule": "helper-never-called",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 10
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 4,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0803",
+    "docs": "agl explain E0803",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "test_sets_up_twice",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 15
+              },
+              "file": "src/main_test.agl",
+              "start": {
+                "col": 4,
+                "line": 15
+              }
+            }
+          }
+        ],
+        "title": "rename to `test_sets_up_twice`"
+      }
+    ],
+    "message": "`sets_up_twice` is a helper that nothing calls; a test's name starts with `test_`, as in `test_sets_up_twice`",
+    "related": [],
+    "rule": "helper-never-called",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 15
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 4,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0803",
+    "docs": "agl explain E0803",
+    "fixes": [],
+    "message": "`ping` is a helper that nothing calls; call it from a test, or remove it",
+    "related": [],
+    "rule": "helper-never-called",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 25
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 4,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0803",
+    "docs": "agl explain E0803",
+    "fixes": [],
+    "message": "`pong` is a helper that nothing calls; call it from a test, or remove it",
+    "related": [],
+    "rule": "helper-never-called",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 33
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 4,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "E0803",
+    "docs": "agl explain E0803",
+    "fixes": [],
+    "message": "`retries` is a helper that nothing calls; a test's name starts with `test_`, as in `test_retries`",
+    "related": [],
+    "rule": "helper-never-called",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 42
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 4,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "E0803",
+    "docs": "agl explain E0803",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "test_forgot_the_prefix",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 53
+              },
+              "file": "src/main_test.agl",
+              "start": {
+                "col": 4,
+                "line": 53
+              }
+            }
+          }
+        ],
+        "title": "rename to `test_forgot_the_prefix`"
+      }
+    ],
+    "message": "`forgot_the_prefix` is a helper that nothing calls; a test's name starts with `test_`, as in `test_forgot_the_prefix`",
+    "related": [],
+    "rule": "helper-never-called",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 53
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 4,
+        "line": 53
+      }
+    }
+  },
+  {
+    "code": "E0803",
+    "docs": "agl explain E0803",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "test_forgot_with_a_result",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 57
+              },
+              "file": "src/main_test.agl",
+              "start": {
+                "col": 4,
+                "line": 57
+              }
+            }
+          }
+        ],
+        "title": "rename to `test_forgot_with_a_result`"
+      }
+    ],
+    "message": "`forgot_with_a_result` is a helper that nothing calls; a test's name starts with `test_`, as in `test_forgot_with_a_result`",
+    "related": [],
+    "rule": "helper-never-called",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 57
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 4,
+        "line": 57
+      }
+    }
+  },
+  {
+    "code": "E0803",
+    "docs": "agl explain E0803",
+    "fixes": [],
+    "message": "`unused_setup` is a helper that nothing calls; call it from a test, or remove it",
+    "related": [],
+    "rule": "helper-never-called",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 62
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 4,
+        "line": 62
+      }
+    }
+  },
+  {
+    "code": "E0803",
+    "docs": "agl explain E0803",
+    "fixes": [],
+    "message": "`counts_down` is a helper that nothing calls; call it from a test, or remove it",
+    "related": [],
+    "rule": "helper-never-called",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 67
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 4,
+        "line": 67
+      }
+    }
+  },
+  {
+    "code": "E0803",
+    "docs": "agl explain E0803",
+    "fixes": [],
+    "message": "`runs` is a helper that nothing calls; a test's name starts with `test_`, as in `test_runs`",
+    "related": [],
+    "rule": "helper-never-called",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 76
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 4,
+        "line": 76
+      }
+    }
+  },
+  {
+    "code": "E0803",
+    "docs": "agl explain E0803",
+    "fixes": [],
+    "message": "`collides` is a helper that nothing calls; a test's name starts with `test_`, as in `test_collides`",
+    "related": [],
+    "rule": "helper-never-called",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 84
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 4,
+        "line": 84
+      }
+    }
+  },
+  {
+    "code": "E0803",
+    "docs": "agl explain E0803",
+    "fixes": [],
+    "message": "`shadowed` is a helper that nothing calls; a test's name starts with `test_`, as in `test_shadowed`",
+    "related": [],
+    "rule": "helper-never-called",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 88
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 4,
+        "line": 88
+      }
+    }
+  },
+  {
+    "code": "E0196",
+    "docs": "agl explain E0196",
+    "fixes": [],
+    "message": "`shared` is already declared in module `app` (first declared in src/main_test.agl); rename one of them",
+    "related": [],
+    "rule": "duplicate-item",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 4
+      },
+      "file": "src/other_test.agl",
+      "start": {
+        "col": 4,
+        "line": 4
+      }
+    }
+  }
+]

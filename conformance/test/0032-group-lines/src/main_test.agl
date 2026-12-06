@@ -16,7 +16,7 @@ fn info(m: String) -> String { f"\{\"level\":\"info\",\"message\":\"{m}\"\}" }
 // `g.lines` sends each line, split as `read_line` splits (ST-7), then
 // closes the channel at the end of input (DOC-SPEC 11, "Blocking I/O goes
 // behind a channel").
-fn lines_sends_each_line(t: Test) -> Result<(), Cancelled> {
+fn test_lines_sends_each_line(t: Test) -> Result<(), Cancelled> {
   let seen = t.io
     .group(fn(g) -> Result<List<String>, Cancelled> {
       let inbox = g.lines(take memory("one\r\ntwo\n\nthree"))
@@ -27,7 +27,7 @@ fn lines_sends_each_line(t: Test) -> Result<(), Cancelled> {
 }
 
 // Empty input: the channel closes at once.
-fn no_lines(t: Test) -> Result<(), Cancelled> {
+fn test_no_lines(t: Test) -> Result<(), Cancelled> {
   let seen = t.io
     .group(fn(g) -> Result<List<String>, Cancelled> { drain(g.io, g.lines(take memory(""))) })?
   t.equal(seen, want: [])
@@ -36,7 +36,7 @@ fn no_lines(t: Test) -> Result<(), Cancelled> {
 
 // `g.chunks` sends what each `read(max)` gives: at most `max` bytes, short
 // wherever the source fills short (TK-21).
-fn chunks_are_reads_of_at_most_max(t: Test) -> Result<(), Cancelled> {
+fn test_chunks_are_reads_of_at_most_max(t: Test) -> Result<(), Cancelled> {
   let seen = t.io
     .group(fn(g) -> Result<List<String>, Cancelled> {
       let inbox = g.chunks(take Parts.over(["abcdef", "gh", "ijklmno"], most: 10), max: 4)
@@ -56,7 +56,7 @@ fn chunks_are_reads_of_at_most_max(t: Test) -> Result<(), Cancelled> {
 }
 
 // An `Err` from the reader is sent, then the channel closes.
-fn an_error_is_sent_then_the_channel_closes(t: Test) -> Result<(), Cancelled> {
+fn test_an_error_is_sent_then_the_channel_closes(t: Test) -> Result<(), Cancelled> {
   let seen = t.io
     .group(fn(g) -> Result<List<String>, Cancelled> { drain(g.io, g.lines(take Breaks.reader())) })?
   t.equal(seen, want: ["first", "error Ended"])
@@ -68,7 +68,7 @@ fn an_error_is_sent_then_the_channel_closes(t: Test) -> Result<(), Cancelled> {
 // line in the channel, one held while it waits). A third refill would
 // trip the source's assertion and trap. The group cancels the task at its
 // end and waits for it.
-fn a_slow_consumer_slows_the_reader(t: Test) -> Result<(), Cancelled> {
+fn test_a_slow_consumer_slows_the_reader(t: Test) -> Result<(), Cancelled> {
   let first = t.io
     .group(fn(g) -> Result<Option<Result<String, stream.Error>>, Cancelled> {
       let inbox = g.lines(take Parts.over(["a\n", "b\n", "c\n", "d\n"], most: 2))
@@ -79,7 +79,7 @@ fn a_slow_consumer_slows_the_reader(t: Test) -> Result<(), Cancelled> {
 }
 
 // A file's reader: each refill is I/O, so a switch point (TK-3).
-fn lines_of_a_file(t: Test) -> Result<(), fs.Error | Cancelled> {
+fn test_lines_of_a_file(t: Test) -> Result<(), fs.Error | Cancelled> {
   testing.file(t.io, "notes", content: "alpha\nbeta\n")
   let reader = t.io.fs.open("notes")?
   let seen = t.io
@@ -92,7 +92,7 @@ fn lines_of_a_file(t: Test) -> Result<(), fs.Error | Cancelled> {
 // carrying on with one when the other closes. Both close at once, so its
 // 30-second idle timer never fires here; the timer arm is pinned in
 // `test/0031-select` (`a_timer_in_the_arm_is_an_idle_timeout`).
-fn the_section_program(t: Test) -> Result<(), stream.Error | Cancelled> {
+fn test_the_section_program(t: Test) -> Result<(), stream.Error | Cancelled> {
   t.io
     .group(fn(g) -> Result<(), stream.Error | Cancelled> {
       let alpha = g.lines(take memory("a1\na2\na3\n"))
@@ -140,7 +140,7 @@ fn show(io: Io, name: String, item: Option<Result<String, stream.Error>>)
 // With its last `Receiver` gone, the reading task's `send` gives
 // `Err(Closed)` and the task stops (TK-20): it does not refill again, or
 // the source's assertion would trap while the body sleeps.
-fn the_reader_stops_when_no_receiver_is_left(t: Test) -> Result<(), Cancelled> {
+fn test_the_reader_stops_when_no_receiver_is_left(t: Test) -> Result<(), Cancelled> {
   let first = t.io
     .group(fn(g) -> Result<String, Cancelled> {
       let first = take_one(g)?
@@ -161,7 +161,7 @@ fn take_one(g: Group) -> Result<String, Cancelled> {
 
 // A chunk is one `read(max)`: it also follows the reader's own buffer,
 // so a reader sized 10 over 10 bytes gives chunks of 4, 4 and 2 (TK-21).
-fn chunks_follow_the_reader_buffer(t: Test) -> Result<(), Cancelled> {
+fn test_chunks_follow_the_reader_buffer(t: Test) -> Result<(), Cancelled> {
   let seen = t.io
     .group(fn(g) -> Result<List<Int>, Cancelled> {
       let reader = stream.Reader
@@ -182,7 +182,7 @@ fn chunks_follow_the_reader_buffer(t: Test) -> Result<(), Cancelled> {
 
 // `lines` and `chunks` start a task but are not switch points (TK-3), as
 // `spawn` is not: the task spawned first runs only at the `join`.
-fn lines_is_not_a_switch_point(t: Test) {
+fn test_lines_is_not_a_switch_point(t: Test) {
   t.io
     .group(fn(g) {
       let job = g.spawn(fn(io) { io.log.info("task") })
@@ -197,7 +197,7 @@ fn lines_is_not_a_switch_point(t: Test) {
 
 // A read that gives `Cancelled` ends the reading task without sending it:
 // the item type has no `Cancelled` (TK-20). The channel then closes.
-fn a_cancelled_read_sends_nothing(t: Test) -> Result<(), Cancelled> {
+fn test_a_cancelled_read_sends_nothing(t: Test) -> Result<(), Cancelled> {
   let seen = t.io
     .group(fn(g) -> Result<List<String>, Cancelled> { drain(g.io, g.lines(take Stops.reader())) })?
   t.equal(seen, want: ["on"])
@@ -206,7 +206,7 @@ fn a_cancelled_read_sends_nothing(t: Test) -> Result<(), Cancelled> {
 
 // Bytes that are not UTF-8 make a line `Err(Failed)` (ST-7): it is sent,
 // then the channel closes, so the line after it is never read (TK-20).
-fn text_that_is_not_utf8(t: Test) -> Result<(), Cancelled> {
+fn test_text_that_is_not_utf8(t: Test) -> Result<(), Cancelled> {
   let data = bytes.from_hex("610aff0a620a").or(Bytes.empty())
   let seen = t.io
     .group(fn(g) -> Result<List<String>, Cancelled> {

@@ -1,6 +1,6 @@
 module app
 
-fn misuses(t: Test) {
+fn test_misuses(t: Test) {
   // `equal` needs `T: Data`; `Io` is second-class, so it is no type
   // argument at all (E0440, not E0250).
   t.equal(double, want: double)

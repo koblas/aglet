@@ -7,19 +7,19 @@ import std.testing
 import std.time
 
 // `read_exact` short of its count (decision ST-11).
-fn reading_past_the_end(t: Test) -> Result<(), stream.Error | Cancelled> {
+fn test_reading_past_the_end(t: Test) -> Result<(), stream.Error | Cancelled> {
   let _ = mem("ab").read_exact(3)?
   return Ok(())
 }
 
 // `read_all` past its bound (ST-9).
-fn reading_too_much(t: Test) -> Result<(), stream.Error | Cancelled> {
+fn test_reading_too_much(t: Test) -> Result<(), stream.Error | Cancelled> {
   let _ = mem("abc").read_all(max: 2)?
   return Ok(())
 }
 
 // A deferred `finish()?` that fails is the function's result.
-fn a_deferred_finish_fails(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+fn test_a_deferred_finish_fails(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
   t.io.fs.make_dir("d")?
   let w = t.io.fs.create("d/x")?
   defer w.finish()?
@@ -29,38 +29,38 @@ fn a_deferred_finish_fails(t: Test) -> Result<(), fs.Error | stream.Error | Canc
 }
 
 // A directory took the path before `finish`.
-fn finishing_over_a_directory(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+fn test_finishing_over_a_directory(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
   let w = t.io.fs.create("x")?
   t.io.fs.make_dir("x")?
   return w.finish()
 }
 
 // A deferred check runs, and fails, at the block's end.
-fn a_deferred_check_fails(t: Test) {
+fn test_a_deferred_check_fails(t: Test) {
   defer t.equal(1, want: 2)
   t.equal(1, want: 1)
 }
 
-fn a_source_that_traps(t: Test) -> Result<(), stream.Error | Cancelled> {
+fn test_a_source_that_traps(t: Test) -> Result<(), stream.Error | Cancelled> {
   let r = stream.Reader.over(take Broken(1))
   let _ = r.read(max: 1)?
   return Ok(())
 }
 
-fn a_source_that_lies(t: Test) -> Result<(), stream.Error | Cancelled> {
+fn test_a_source_that_lies(t: Test) -> Result<(), stream.Error | Cancelled> {
   let r = stream.Reader.over(take Liar(3))
   let _ = r.read(max: 1)?
   return Ok(())
 }
 
-fn opening_a_directory(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+fn test_opening_a_directory(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
   t.io.fs.make_dir("d")?
   let r = t.io.fs.open("d")?
   r.close()
   return Ok(())
 }
 
-fn a_line_that_is_not_text(t: Test) -> Result<(), stream.Error | Cancelled> {
+fn test_a_line_that_is_not_text(t: Test) -> Result<(), stream.Error | Cancelled> {
   let r = stream.Reader.over(take stream.memory(bytes.from_hex("ff0a").or(Bytes.empty())))
   let _ = r.read_line()?
   return Ok(())
@@ -68,7 +68,7 @@ fn a_line_that_is_not_text(t: Test) -> Result<(), stream.Error | Cancelled> {
 
 // A drain that fails breaks the writer: later writes and `finish` give
 // the error again, and nothing is dropped silently (decision ST-17).
-fn a_broken_writer_stays_broken(t: Test) -> Result<(), stream.Error | Cancelled> {
+fn test_a_broken_writer_stays_broken(t: Test) -> Result<(), stream.Error | Cancelled> {
   let w = stream.Writer.over(take Refuses(false))
   w.write_string("abc")?
   t.equal(w.flush().is_ok(), want: false)
@@ -77,7 +77,7 @@ fn a_broken_writer_stays_broken(t: Test) -> Result<(), stream.Error | Cancelled>
   return w.finish()
 }
 
-fn a_sink_that_refuses_to_finish(t: Test) -> Result<(), stream.Error | Cancelled> {
+fn test_a_sink_that_refuses_to_finish(t: Test) -> Result<(), stream.Error | Cancelled> {
   let w = stream.Writer.over(take Refuses(true))
   w.write_string("abc")?
   return w.finish()
@@ -85,7 +85,9 @@ fn a_sink_that_refuses_to_finish(t: Test) -> Result<(), stream.Error | Cancelled
 
 // A file writer whose flush was cancelled inside a scope reports it at
 // `finish`, outside, and publishes nothing.
-fn a_cancelled_flush_is_not_dropped(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+fn test_a_cancelled_flush_is_not_dropped(t: Test)
+  -> Result<(), fs.Error | stream.Error | Cancelled>
+{
   let w = t.io.fs.create("lent")?
   w.write_string("y")?
   let _ = t.io
@@ -98,13 +100,13 @@ fn a_cancelled_flush_is_not_dropped(t: Test) -> Result<(), fs.Error | stream.Err
 }
 
 // A delimiter that is not a `Byte` ends the test as not built (#106).
-fn a_delimiter_out_of_range(t: Test) -> Result<(), stream.Error | Cancelled> {
+fn test_a_delimiter_out_of_range(t: Test) -> Result<(), stream.Error | Cancelled> {
   let _ = mem("a").read_until(300, max: 4)?
   return Ok(())
 }
 
 // A package `fill` error reaches the reader's caller as it is.
-fn a_source_that_fails(t: Test) -> Result<(), stream.Error | Cancelled> {
+fn test_a_source_that_fails(t: Test) -> Result<(), stream.Error | Cancelled> {
   let r = stream.Reader.over(take Fails(1))
   let _ = r.read_line()?
   return Ok(())
