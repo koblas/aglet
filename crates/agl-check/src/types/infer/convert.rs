@@ -429,18 +429,31 @@ impl Walk<'_, '_> {
 
     /// The edits that remove the type name `callee` and keep the
     /// parentheses, with the argument's trailing comma, which would make
-    /// them a tuple; `None` when a comment stands before that comma.
+    /// them a tuple. Line comments may stand between the argument and `)`
+    /// (CV-F): they stay inside the parentheses, so `agl fmt` settles in one
+    /// pass. `None` when anything else stands there.
     fn keep_parens(&self, callee: Span, value_end: u32, call_end: u32) -> Option<Vec<Edit>> {
         let after = self.ast.src.get(value_end as usize..call_end as usize)?;
-        let rest = after.trim_start();
-        let at = value_end + u32::try_from(after.len() - rest.len()).ok()?;
         let mut edits = vec![delete(callee.start, callee.end)];
-        match rest.chars().next() {
-            Some(',') => edits.push(delete(at, at + 1)),
-            Some(')') => {}
-            _ => return None,
+        let mut comma = false;
+        let mut rest = after;
+        loop {
+            let trimmed = rest.trim_start();
+            let at = value_end + u32::try_from(after.len() - trimmed.len()).ok()?;
+            if trimmed.starts_with(')') {
+                return Some(edits);
+            } else if trimmed.starts_with(',') && !comma {
+                comma = true;
+                edits.push(delete(at, at + 1));
+                rest = trimmed.get(1..)?;
+            } else if trimmed.starts_with("//")
+                && !(trimmed.starts_with("///") && !trimmed.starts_with("////"))
+            {
+                rest = trimmed.split_once('\n')?.1;
+            } else {
+                return None;
+            }
         }
-        Some(edits)
     }
 }
 

@@ -531,6 +531,37 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// Prints the pending trailing comments after the first on their own
+    /// lines at continuation indent (+2), where a second pass, reading
+    /// them as leading comments of the next token, puts them too.
+    fn extra_comments(&mut self) {
+        if self.suffix.len() < 2 {
+            return;
+        }
+        let extra = self.suffix.split_off(1);
+        self.push(Doc::IndentOpen);
+        for c in extra {
+            self.push(Doc::HardLine);
+            self.push(Doc::Text(c));
+        }
+        self.push(Doc::IndentClose);
+    }
+
+    /// Before the `}` of an empty body: a trailing comment on its `{`
+    /// ends the line, and `}` starts the next at the outer indent (F-26),
+    /// not at the continuation indent `CommentBreak` would give it.
+    fn close_after_comment(&mut self) {
+        let broke = self
+            .docs
+            .iter()
+            .rev()
+            .take_while(|d| !matches!(d, Doc::Text(_)))
+            .any(|d| matches!(d, Doc::CommentBreak));
+        if broke || !self.suffix.is_empty() {
+            self.push(Doc::HardLine);
+        }
+    }
+
     /// Prints a closer: its leading comments inside the indent, then the
     /// indent's end, `line`, and the closer.
     fn closer(&mut self, t: u32, line: Option<Doc>) {
@@ -1032,6 +1063,10 @@ impl<'a> Builder<'a> {
                         self.push(Doc::IndentClose);
                         f.arrow = false;
                     }
+                    // Trailing comments after the first take the header's
+                    // continuation indent, as they read back as leading
+                    // comments of `{` (FMT-1).
+                    self.extra_comments();
                     // The header group stays open through the body's `{`
                     // (`block_token`), so the body does not count.
                     self.push(Doc::Line);
@@ -1239,6 +1274,7 @@ impl<'a> Builder<'a> {
             Phase::Inside if self.is_punct(t, Punct::RBrace) => {
                 if f.count == 0 && !self.trivia.has_leading(t) {
                     self.push(Doc::IndentClose);
+                    self.close_after_comment();
                     self.emit(t);
                 } else {
                     self.closer(t, Some(Doc::HardLine));
@@ -1255,6 +1291,15 @@ impl<'a> Builder<'a> {
             Phase::Before if self.is_punct(t, Punct::LBrace) => {
                 let header = self.lambda_header_open();
                 if header || head {
+                    if header && self.trivia.has_leading(t) {
+                        // Comments between a header and its `{` take the
+                        // header's continuation indent, and `{` starts the
+                        // next line at the outer one (FMT-1).
+                        self.push(Doc::IndentOpen);
+                        self.leading(t);
+                        self.push(Doc::IndentClose);
+                        self.push(Doc::HardLine);
+                    }
                     self.emit(t);
                     if header {
                         // A lambda's or fn's header group is measured
@@ -1288,6 +1333,7 @@ impl<'a> Builder<'a> {
             Phase::Inside if self.is_punct(t, Punct::RBrace) => {
                 if f.count == 0 && !self.trivia.has_leading(t) {
                     self.push(Doc::IndentClose);
+                    self.close_after_comment();
                     self.emit(t);
                 } else {
                     let mode = if f.count > 0 {

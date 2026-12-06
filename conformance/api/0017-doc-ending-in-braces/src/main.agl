@@ -1,0 +1,12 @@
+module app
+
+// A doc comment that ends in ` {}` keeps its text: only a law's
+// placeholder body is removed from an interface file (API-D4).
+pub interface Shape {
+  /// Returns the empty set {}
+  fn area(self) -> Int
+
+  law positive(s: Self) {
+    s.area() >= 0
+  }
+}

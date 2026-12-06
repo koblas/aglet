@@ -1,0 +1,21 @@
+module m
+
+fn f(x: Int) -> Int
+// why
+{ return x }
+
+fn g()
+  // kept from a dropped result
+  -> () { }
+
+fn h()
+// before the arrow
+-> (()) {}
+
+fn i() // a
+-> (()) // b
+{ }
+
+fn p(x: Bool)
+// c
+-> () requires x { }

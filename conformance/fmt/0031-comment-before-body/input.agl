@@ -1,0 +1,12 @@
+module m
+
+// A comment between a header and its body sits at the header's
+// continuation indent; the `{` starts the next line (FMT-1).
+fn f(x: Int)
+  -> Int
+  // why
+{ x }
+
+fn g()
+  // kept from a dropped result
+{}

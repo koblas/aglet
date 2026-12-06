@@ -176,22 +176,27 @@ fn ident_path(line: &str) -> String {
 
 /// The changes from `old` to `new`, and their label. Files are matched by
 /// the module path each declares, so a moved directory compares by module.
+/// Entries that share a module and key are matched in order (API-D6), so
+/// a change to the second of two is not lost.
 pub fn classify(old: &[ApiFile], new: &[ApiFile]) -> (Label, Vec<Change>) {
-    type Index = BTreeMap<(String, String), String>;
+    type Index = BTreeMap<(String, String, usize), String>;
     let index = |files: &[ApiFile]| -> Index {
         let mut m = Index::new();
+        let mut seen: BTreeMap<(String, String), usize> = BTreeMap::new();
         for f in files {
             let (module, es) = entries(&f.text);
             for e in es {
-                m.entry((module.clone(), e.key)).or_insert(e.text);
+                let n = seen.entry((module.clone(), e.key.clone())).or_default();
+                m.insert((module.clone(), e.key, *n), e.text);
+                *n += 1;
             }
         }
         m
     };
     let (old, new) = (index(old), index(new));
     let mut changes = Vec::new();
-    for ((module, key), text) in &old {
-        let kind = match new.get(&(module.clone(), key.clone())) {
+    for ((module, key, n), text) in &old {
+        let kind = match new.get(&(module.clone(), key.clone(), *n)) {
             None => ChangeKind::Removed,
             Some(t) if without_docs(t) == without_docs(text) => continue,
             Some(t) if without_deprecation(&without_docs(t)) == without_docs(text) => {
@@ -205,8 +210,8 @@ pub fn classify(old: &[ApiFile], new: &[ApiFile]) -> (Label, Vec<Change>) {
             kind,
         });
     }
-    for (module, key) in new.keys() {
-        if !old.contains_key(&(module.clone(), key.clone())) {
+    for (module, key, n) in new.keys() {
+        if !old.contains_key(&(module.clone(), key.clone(), *n)) {
             changes.push(Change {
                 module: module.clone(),
                 key: key.clone(),
@@ -296,6 +301,24 @@ mod tests {
         assert!(es.iter().any(|e| e.text.starts_with("/// Price")));
         let changed = BASE.replace("traps Todo", "traps Assertion, Todo");
         assert_eq!(classify(&[file(BASE)], &[file(&changed)]).0, Label::Major);
+    }
+
+    /// Two entries with one key are both compared: a change to the second
+    /// is major, not a patch (API-D6).
+    #[test]
+    fn entries_sharing_a_key_are_matched_in_order() {
+        let two = "module app\n\npub fn f(a: Int) -> Int\n\npub fn f(a: Int) -> Int\n";
+        let (_, es) = entries(two);
+        assert_eq!(es.len(), 2);
+        let changed = "module app\n\npub fn f(a: Int) -> Int\n\npub fn f(a: Int) -> String\n";
+        let (label, changes) = classify(&[file(two)], &[file(changed)]);
+        assert_eq!(label, Label::Major);
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes.first().map(|c| c.kind), Some(ChangeKind::Changed));
+        let one = "module app\n\npub fn f(a: Int) -> Int\n";
+        let (label, changes) = classify(&[file(two)], &[file(one)]);
+        assert_eq!(label, Label::Major);
+        assert_eq!(changes.first().map(|c| c.kind), Some(ChangeKind::Removed));
     }
 
     #[test]

@@ -21,6 +21,7 @@ use agl_syntax::{
     fmt,
 };
 use graph::Graph;
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
 /// One interface file: its package-relative path and its text.
@@ -51,6 +52,7 @@ pub(crate) fn render(
     units: &[Unit],
     imports: &[FileImports],
     graph: &Graph,
+    internal: &mut Vec<String>,
 ) -> Vec<ApiFile> {
     // A module's canonical qualifier: its package-wide alias, which E0159
     // makes unique, or else its last segment.
@@ -101,8 +103,13 @@ pub(crate) fn render(
                 resources: &resources,
                 quals,
                 qual_tokens: qualifier_tokens(ast),
+                faults: RefCell::new(Vec::new()),
             };
             r.items(&mut entries);
+            let file = units.get(f).map(|u| u.file.name()).unwrap_or_default();
+            for m in r.faults.into_inner() {
+                internal.push(format!("{file}: api: {m}"));
+            }
         }
         entries.sort_by(|a, b| (&a.group, a.rank, &a.name).cmp(&(&b.group, b.rank, &b.name)));
         let mut text = format!("module {}\n", module.path);
@@ -143,6 +150,10 @@ struct Renderer<'a, 'g> {
     /// The qualifier tokens of the file's written types, bounds and
     /// replacement paths, which print canonically.
     qual_tokens: HashSet<u32>,
+    /// Layout steps that could not be done (API-D4): each is a renderer
+    /// bug, reported as an internal error rather than written as a
+    /// different file.
+    faults: RefCell<Vec<String>>,
 }
 
 /// The types and interfaces the files declare, each with whether it is
@@ -230,7 +241,7 @@ impl Renderer<'_, '_> {
                     } else {
                         self.upper_name(n)
                     };
-                    let mut text = format_decl(&join(&self.pieces(n, &[])), "");
+                    let mut text = self.layout(&join(&self.pieces(n, &[])), "");
                     if is_fn {
                         text.push_str(&self.derived(n, "  ", None));
                     }
@@ -240,7 +251,7 @@ impl Renderer<'_, '_> {
                     let name = self.lower_name(n);
                     let head = self.until(n, Punct::Eq);
                     out.push(
-                        self.documented(n, entry(&name, 0, "", format_decl(&join(&head), " = 0"))),
+                        self.documented(n, entry(&name, 0, "", self.layout(&join(&head), " = 0"))),
                     );
                 }
                 Some(SyntaxKind::TypeDecl) if public => {
@@ -248,7 +259,7 @@ impl Renderer<'_, '_> {
                     let text = if ast.has_keyword(n, Keyword::Opaque) {
                         join(&self.until(n, Punct::Eq))
                     } else {
-                        format_decl(&join(&self.pieces(n, &[])), "")
+                        self.layout(&join(&self.pieces(n, &[])), "")
                     };
                     out.push(self.documented(n, entry(&name, 0, "", text)));
                 }
@@ -261,6 +272,19 @@ impl Renderer<'_, '_> {
                 _ => {}
             }
         }
+    }
+
+    /// [`format_decl`], with a refusal recorded as a fault (API-D4) and the
+    /// declaration kept as written.
+    fn layout(&self, src: &str, tail: &str) -> String {
+        format_decl(src, tail).unwrap_or_else(|m| {
+            self.fault(m);
+            src.to_string()
+        })
+    }
+
+    fn fault(&self, m: String) {
+        self.faults.borrow_mut().push(m);
     }
 
     /// A function's header and clauses, then its derived lines. With
@@ -289,11 +313,12 @@ impl Renderer<'_, '_> {
                 rename = Some((format!("fn {pad}{name}"), format!("{owner}.{name}")));
             }
         }
-        let mut text = format_decl(&format!("{} {{}}", join(&ps)), " {}");
-        if let Some((from, to)) = rename
-            && let Some(rest) = text.strip_prefix(&from)
-        {
-            text = format!("{to}{rest}");
+        let mut text = self.layout(&format!("{} {{}}", join(&ps)), " {}");
+        if let Some((from, to)) = rename {
+            match text.strip_prefix(&from) {
+                Some(rest) => text = format!("{to}{rest}"),
+                None => self.fault(format!("`{to}`: the header does not start `{from}`")),
+            }
         }
         text.push_str(&self.derived(n, "  ", owner));
         text
@@ -424,6 +449,7 @@ impl Renderer<'_, '_> {
         let ast = self.ast;
         let head = self.until(n, Punct::LBrace);
         let mut members = Vec::new();
+        let mut laws = 0;
         for m in ast.nodes(n) {
             match ast.kind(m) {
                 Some(SyntaxKind::FnSig) => {
@@ -434,6 +460,7 @@ impl Renderer<'_, '_> {
                     ));
                 }
                 Some(SyntaxKind::LawDecl) => {
+                    laws += 1;
                     members.push(format!(
                         "{}{} {{}}",
                         self.docs(m, ""),
@@ -444,9 +471,22 @@ impl Renderer<'_, '_> {
             }
         }
         let src = format!("{} {{\n{}\n}}", join(&head), members.join("\n"));
-        format_decl(&src, "")
-            .lines()
-            .map(|l| l.strip_suffix(" {}").unwrap_or(l))
+        let text = self.layout(&src, "");
+        // Only a law's placeholder body ends a line with ` {}`; a comment
+        // may end that way too, and keeps its text.
+        let placeholder = |l: &str| l.ends_with(" {}") && !l.trim_start().starts_with("//");
+        let bodies = text.lines().filter(|l| placeholder(l)).count();
+        if bodies != laws {
+            self.fault(format!(
+                "interface `{}`: {bodies} placeholder bodies for {laws} laws",
+                self.upper_name(n)
+            ));
+        }
+        text.lines()
+            .map(|l| match l.strip_suffix(" {}") {
+                Some(head) if placeholder(l) => head,
+                _ => l,
+            })
             .collect::<Vec<_>>()
             .join("\n")
     }
@@ -536,13 +576,13 @@ impl Renderer<'_, '_> {
         fns.sort();
         let header = join(head);
         // The formatted header, which may wrap over several lines.
-        let head_text = format_decl(&format!("{header} {{}}"), " {}");
+        let head_text = self.layout(&format!("{header} {{}}"), " {}");
         let head_lines = head_text.lines().count();
         let mut text = format!("{head_text} {{");
         for (_, m) in fns {
             let sig = join(&self.header(m));
             let src = format!("{header} {{\n{sig} {{}}\n}}");
-            let formatted = format_decl(&src, "");
+            let formatted = self.layout(&src, "");
             let inner: Vec<&str> = formatted
                 .lines()
                 .skip(head_lines)
@@ -809,29 +849,32 @@ fn join(ps: &[Piece]) -> String {
 
 /// Formats one synthetic declaration `src` (completed by `tail`, a
 /// placeholder the declaration needs to parse) and removes the
-/// placeholder again. A declaration the formatter refuses is kept as
-/// written on one line.
-fn format_decl(src: &str, tail: &str) -> String {
+/// placeholder again. `Err` says why it could not: the formatter refused
+/// the declaration, or its output does not end with the placeholder.
+fn format_decl(src: &str, tail: &str) -> Result<String, String> {
     let with_tail = if tail.is_empty() || src.ends_with(tail) {
         src.to_string()
     } else {
         format!("{src}{tail}")
     };
     let file = format!("module m\n\n{with_tail}\n");
-    let formatted = fmt::format(&file).ok();
-    let body = formatted
-        .as_deref()
-        .and_then(|f| f.strip_prefix("module m\n\n"))
-        .map(|s| s.trim_end().to_string())
-        .unwrap_or_else(|| with_tail.clone());
+    let body = match fmt::format(&file) {
+        Ok(f) => f
+            .strip_prefix("module m\n\n")
+            .map(|s| s.trim_end().to_string())
+            .ok_or_else(|| format!("the formatter moved the module line of `{with_tail}`"))?,
+        Err(e) => return Err(format!("the formatter refused `{with_tail}`: {e:?}")),
+    };
     let trimmed = tail.trim_start();
     if trimmed.is_empty() {
-        return body;
+        return Ok(body);
     }
     if let Some(b) = body.strip_suffix(&format!("\n{trimmed}")) {
-        return b.to_string();
+        return Ok(b.to_string());
     }
-    body.strip_suffix(tail).map(str::to_string).unwrap_or(body)
+    body.strip_suffix(tail)
+        .map(str::to_string)
+        .ok_or_else(|| format!("`{body}` does not end with `{tail}`"))
 }
 
 fn entry(group: &str, rank: u8, name: &str, text: String) -> Entry {
@@ -980,4 +1023,25 @@ pub fn stale(expected: &[ApiFile], existing: &[ApiFile]) -> Vec<(String, Stale)>
     }
     out.sort();
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::format_decl;
+
+    #[test]
+    fn format_decl_removes_the_placeholder() {
+        assert_eq!(
+            format_decl("fn f(a: Int) {}", " {}").as_deref(),
+            Ok("fn f(a: Int)")
+        );
+    }
+
+    /// A declaration the formatter refuses is an error, not text written
+    /// as it came (API-D4).
+    #[test]
+    fn format_decl_reports_a_refused_declaration() {
+        let e = format_decl("fn f(", " {}").unwrap_err();
+        assert!(e.contains("refused"), "{e}");
+    }
 }

@@ -318,7 +318,7 @@ fn names(
         u.diagnostics.extend(d);
     }
     let files = graph
-        .map(|g| api::render(&pkg, units, &file_imports, &g))
+        .map(|g| api::render(&pkg, units, &file_imports, &g, internal))
         .unwrap_or_default();
     (files, program)
 }

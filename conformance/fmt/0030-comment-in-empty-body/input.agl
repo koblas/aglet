@@ -1,0 +1,19 @@
+module m
+
+// A trailing comment on the `{` of an empty body: the `}` starts the next
+// line at the outer indent (F-26).
+fn f() { // nothing yet
+}
+
+interface Shape { // no members
+}
+
+fn g(c: Bool) {
+  if c { // later
+  }
+  for { // spin
+  }
+  let h = fn() { // empty
+  }
+  h()
+}
