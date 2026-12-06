@@ -1,0 +1,75 @@
+module app
+
+pub type Error =
+  | Missing(name: String)
+  | Wrapped(code: Int)
+
+pub fn find(name: String) -> Result<Int, Error> {
+  if name == "a" {
+    Ok(1)
+  } else {
+    Err(Missing(name))
+  }
+}
+
+pub fn lookup(name: String) -> Result<Int, Error> {
+  let n = find(name)?
+  return Ok(n + 1)
+}
+
+pub fn outer(name: String) -> Result<Int, Error> {
+  let n = lookup(name)?
+  return Ok(n)
+}
+
+// An `Err(...)` in an arm whose pattern is `Err(...)` continues the
+// matched error's trace (decision TR-3).
+pub fn rewrap(name: String) -> Result<Int, Error> {
+  match find(name) {
+    Ok(n) => Ok(n),
+    Err(_) => Err(Wrapped(7)),
+  }
+}
+
+// A lambda in such an arm starts a trace of its own.
+pub fn fresh_in_lambda(name: String) -> Result<Int, Error> {
+  match find(name) {
+    Ok(n) => Ok(n),
+    Err(_) => {
+      let make = fn() -> Result<Int, Error> { Err(Wrapped(8)) }
+      make()
+    },
+  }
+}
+
+// Each level passes the error up with `?`: more than 16 positions.
+pub fn deep(n: Int) -> Result<Int, Error> {
+  if n == 0 {
+    return Err(Missing("deep"))
+  }
+  let v = deep(n - 1)?
+  return Ok(v)
+}
+
+// `else` acts as an `Err(_)` arm: its `Err(...)` continues the trace
+// (decision TR-7).
+pub fn guarded(name: String) -> Result<Int, Error> {
+  guard let Ok(n) = find(name) else _ {
+    return Err(Wrapped(9))
+  }
+  return Ok(n)
+}
+
+// A `Some` guard inside an `Err` arm leaves that arm in force: its
+// `Err(...)` continues the matched error's trace (decision TR-7).
+pub fn option_guard_in_arm(name: String, o: Option<Int>) -> Result<Int, Error> {
+  match find(name) {
+    Ok(n) => Ok(n),
+    Err(_) => {
+      guard let Some(x) = o else {
+        return Err(Wrapped(1))
+      }
+      Err(Wrapped(x))
+    },
+  }
+}

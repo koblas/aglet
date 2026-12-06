@@ -558,28 +558,134 @@ fn test_json_reports_each_test_and_its_trap() {
             serde_json::json!({
                 "test": "app.test_traps",
                 "passed": false,
+                "seed": 0,
                 "failures": [{
                     "kind": "trap",
                     "trap": "Todo",
                     "message": "trap Todo: reached `todo`",
                     "lines": [],
                     "span": { "file": "src/main.agl", "start": { "line": 3, "col": 21 } },
+                    "return_trace": [],
+                    "return_trace_dropped": 0,
                 }],
             }),
             serde_json::json!({
                 "test": "app.test_adds",
                 "passed": false,
+                "seed": 0,
                 "failures": [{
                     "kind": "check",
                     "trap": null,
                     "message": "t.equal: the values differ",
                     "lines": ["  got:  2", "  want: 3"],
                     "span": { "file": "src/main_test.agl", "start": { "line": 8, "col": 3 } },
+                    "return_trace": [],
+                    "return_trace_dropped": 0,
                 }],
             }),
             serde_json::json!({ "summary": { "tests": 2, "passed": 0, "failed": 2 } }),
         ]
     );
+}
+
+/// `--json` of a test that returned `Err` (decision TR-5): its return
+/// trace as an array of spans, origin first; and the seed of the run
+/// reported, here the base seed `--seed` gave (SD-2).
+#[test]
+fn test_json_reports_the_return_trace_and_the_seed() {
+    let src = "module app\n\npub fn parse(s: String) -> Result<Int, String> {\n  Err(s)\n}\n";
+    let tests = "module app\n\nfn test_parses(t: Test) -> Result<(), String> {\n  let n = parse(\"x\")?\n  t.equal(n, want: 1)\n  return Ok(())\n}\n";
+    let d = package(
+        "test-json-trace",
+        &[("src/main.agl", src), ("src/main_test.agl", tests)],
+    );
+    let o = agl_test(&["--json", "--seed", "7"], &d);
+    assert_eq!(code(&o), 1);
+    let first: serde_json::Value = serde_json::from_str(
+        String::from_utf8_lossy(&o.stdout)
+            .lines()
+            .next()
+            .expect("a line"),
+    )
+    .expect("JSON");
+    assert_eq!(first["seed"], 7);
+    assert_eq!(
+        first["failures"][0]["return_trace"],
+        serde_json::json!([
+            { "file": "src/main.agl", "start": { "line": 4, "col": 3 } },
+            { "file": "src/main_test.agl", "start": { "line": 4, "col": 21 } },
+        ])
+    );
+    assert_eq!(first["failures"][0]["return_trace_dropped"], 0);
+}
+
+/// `--json` counts the positions a trace dropped (TR-5).
+#[test]
+fn test_json_reports_dropped_positions() {
+    let src = "module app\n\npub fn deep(n: Int) -> Result<Int, String> {\n  if n == 0 {\n    return Err(\"deep\")\n  }\n  let v = deep(n - 1)?\n  return Ok(v)\n}\n";
+    let tests = "module app\n\nfn test_deep(t: Test) -> Result<(), String> {\n  let n = deep(20)?\n  t.equal(n, want: 0)\n  return Ok(())\n}\n";
+    let d = package(
+        "test-json-dropped",
+        &[("src/main.agl", src), ("src/main_test.agl", tests)],
+    );
+    let first = first_json(&agl_test(&["--json"], &d));
+    assert_eq!(first["seed"], 0);
+    let trace = &first["failures"][0]["return_trace"];
+    assert_eq!(trace.as_array().map(Vec::len), Some(16));
+    assert_eq!(first["failures"][0]["return_trace_dropped"], 6);
+}
+
+/// `--json` reports the further seed `--explore` failed under (SD-1):
+/// the test pins seed 0's interleaving, which seed 1 does not give.
+#[test]
+fn test_json_reports_the_explored_seed() {
+    let src = "module app\n\npub fn chatter(io: Io, name: String) -> Result<Int, Cancelled> {\n  for i in 0..2 {\n    io.console.print(f\"{name} {i}\")?\n  }\n  return Ok(2)\n}\n";
+    let tests = "module app\n\nimport std.testing\n\nfn test_order(t: Test) -> Result<(), Cancelled> {\n  let n = t.io\n    .group(fn(g) -> Result<Int, Cancelled> {\n      let a = g.spawn(fn(io) { chatter(io, \"a\") })\n      let b = g.spawn(fn(io) { chatter(io, \"b\") })\n      return Ok(a.join()? + b.join()?)\n    })?\n  t.equal(n, want: 4)\n  t.equal(testing.printed(t.io), want: [\"a 0\", \"b 0\", \"a 1\", \"b 1\"])\n  return Ok(())\n}\n";
+    let d = package(
+        "test-json-explore",
+        &[("src/main.agl", src), ("src/main_test.agl", tests)],
+    );
+    assert_eq!(code(&agl_test(&[], &d)), 0);
+    let first = first_json(&agl_test(&["--json", "--explore", "3"], &d));
+    assert_eq!(first["passed"], false);
+    assert_eq!(first["seed"], 1);
+}
+
+/// The first line of a `--json` run, as JSON.
+fn first_json(o: &std::process::Output) -> serde_json::Value {
+    let text = String::from_utf8_lossy(&o.stdout);
+    serde_json::from_str(text.lines().next().expect("a line")).expect("JSON")
+}
+
+/// `--seed` and `--explore` take a whole number from 0 to 2^64 - 1;
+/// anything else is a usage error (decision SD-1). `--explore 0` runs the
+/// base seed alone, as no flag does.
+#[test]
+fn test_seed_and_explore_values() {
+    let d = package(
+        "test-seed-values",
+        &[
+            ("src/main.agl", "module app\n"),
+            ("src/main_test.agl", TWO_TESTS),
+        ],
+    );
+    for flags in [
+        &["--seed", "-1"][..],
+        &["--seed", "x"],
+        &["--seed", "18446744073709551616"],
+        &["--explore", "-1"],
+        &["--explore", "x"],
+    ] {
+        let o = agl_test(flags, &d);
+        assert_eq!(code(&o), 2, "{flags:?}");
+        assert!(o.stdout.is_empty(), "{flags:?}");
+    }
+    let plain = agl_test(&[], &d);
+    let zero = agl_test(&["--explore", "0"], &d);
+    assert_eq!(code(&zero), code(&plain));
+    assert_eq!(zero.stdout, plain.stdout);
+    let top = agl_test(&["--seed", "18446744073709551615"], &d);
+    assert_eq!(code(&top), code(&plain));
 }
 
 /// A package that does not check prints diagnostic objects under `--json`.
@@ -609,12 +715,7 @@ fn test_flags_not_built_yet_exit_2() {
             ("src/main_test.agl", TWO_TESTS),
         ],
     );
-    for flags in [
-        &["--all"][..],
-        &["--seed", "1"],
-        &["--explore", "2"],
-        &["--copies"],
-    ] {
+    for flags in [&["--all"][..], &["--copies"]] {
         let o = agl_test(flags, &d);
         assert_eq!(code(&o), 2, "{flags:?}");
         assert!(o.stdout.is_empty(), "{flags:?}");

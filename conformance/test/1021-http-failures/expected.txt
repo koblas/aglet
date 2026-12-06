@@ -12,10 +12,22 @@ FAIL  app.test_a_wrong_body
           want: Ok(bytes.from_hex("627965"))
 FAIL  app.test_an_unscripted_host_returns_err
       returned Err(Connect(Unreachable))
+        return trace:
+          src/main.agl:7:14        get
+          src/main.agl:7:32        ?
+          src/main_test.agl:35:49  ?
 FAIL  app.test_a_bad_url_returns_err
       returned Err(BadUrl("http://a.test:99999/"))
+        return trace:
+          src/main.agl:7:14        get
+          src/main.agl:7:32        ?
+          src/main_test.agl:40:49  ?
 FAIL  app.test_a_denied_host_returns_err
       returned Err(Connect(Denied("api.test")))
+        return trace:
+          src/main.agl:7:14        get
+          src/main.agl:7:32        ?
+          src/main_test.agl:46:71  ?
 FAIL  app.test_a_trap_in_a_handler_ends_the_test
       src/main_test.agl:13:28: trap Overflow: the result does not fit `Int`
 FAIL  app.test_a_host_name_with_a_port
@@ -32,13 +44,29 @@ FAIL  app.test_a_handler_that_calls_itself
       src/main_test.agl:79:9: trap StackOverflow: more than 2000 calls deep
 FAIL  app.test_a_protocol_error_returns_err
       returned Err(Protocol("a response header is not valid HTTP/1.1"))
+        return trace:
+          src/main.agl:7:14         get
+          src/main.agl:7:32         ?
+          src/main_test.agl:110:45  ?
 FAIL  app.test_connect_to_a_scripted_host_returns_refused
       returned Err(Refused)
+        return trace:
+          src/main_test.agl:117:11  connect
+          src/main_test.agl:117:55  ?
 FAIL  app.test_connect_to_a_bad_host_returns_failed
       returned Err(Failed("not a host name: a b"))
+        return trace:
+          src/main_test.agl:123:11  connect
+          src/main_test.agl:123:50  ?
 FAIL  app.test_connect_to_an_unscripted_host_returns_unreachable
       returned Err(Unreachable)
+        return trace:
+          src/main_test.agl:131:11  connect
+          src/main_test.agl:131:59  ?
 FAIL  app.test_connect_outside_only_returns_denied
       returned Err(Denied("api.test"))
+        return trace:
+          src/main_test.agl:137:11  connect
+          src/main_test.agl:137:71  ?
 
 18 tests: 0 passed, 18 failed

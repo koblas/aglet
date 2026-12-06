@@ -1,0 +1,136 @@
+module app
+
+import std.bytes
+import std.fs
+import std.json
+import std.stream
+import std.task
+
+fn test_a_chain_of_three(t: Test) -> Result<(), Error> {
+  let n = outer("b")?
+  t.equal(n, want: 2)
+  return Ok(())
+}
+
+fn test_returned_directly(t: Test) -> Result<(), Error> {
+  Err(Missing("here"))
+}
+
+fn test_ok_or_starts_one(t: Test) -> Result<(), String> {
+  let n = Int.parse("x").ok_or("not a number")?
+  t.equal(n, want: 1)
+  return Ok(())
+}
+
+fn test_a_std_error_starts_one(t: Test) -> Result<(), fs.Error | Cancelled> {
+  let text = t.io.fs.read_string("nope")?
+  t.equal(text, want: "")
+  return Ok(())
+}
+
+fn test_map_err_continues(t: Test) -> Result<(), String> {
+  let n = lookup("b").map_err(fn(e) { "wrapped" })?
+  t.equal(n, want: 2)
+  return Ok(())
+}
+
+fn test_a_match_arm_continues(t: Test) -> Result<(), Error> {
+  let n = rewrap("b")?
+  t.equal(n, want: 1)
+  return Ok(())
+}
+
+fn test_a_lambda_in_the_arm_starts_fresh(t: Test) -> Result<(), Error> {
+  let n = fresh_in_lambda("b")?
+  t.equal(n, want: 1)
+  return Ok(())
+}
+
+fn test_through_join(t: Test) -> Result<(), Error> {
+  let r = t.io
+    .group(fn(g) {
+      let job = g.spawn(fn(io) { lookup("c") })
+      return job.join()
+    })
+  let n = r?
+  t.equal(n, want: 2)
+  return Ok(())
+}
+
+fn test_through_a_channel(t: Test) -> Result<(), Error | task.Closed | Cancelled> {
+  let (tx, rx) = task.channel<Result<Int, Error>>(t.io, capacity: 1)
+  tx.send(t.io, find("d"))?
+  let got = rx.recv(t.io)?.or(Ok(0))
+  let n = got?
+  t.equal(n, want: 1)
+  return Ok(())
+}
+
+fn test_more_than_sixteen(t: Test) -> Result<(), Error> {
+  let n = deep(20)?
+  t.equal(n, want: 0)
+  return Ok(())
+}
+
+fn test_err_as_a_function_value(t: Test) -> Result<(), String> {
+  let made: Option<Result<Int, String>> = Some("made").map(Err)
+  let r: Result<Int, String> = made.or(Ok(0))
+  let n = r?
+  t.equal(n, want: 0)
+  return Ok(())
+}
+
+// Exactly 16 positions: none dropped.
+fn test_exactly_sixteen(t: Test) -> Result<(), Error> {
+  let n = deep(14)?
+  t.equal(n, want: 0)
+  return Ok(())
+}
+
+fn test_a_guard_else_continues(t: Test) -> Result<(), Error> {
+  let n = guarded("b")?
+  t.equal(n, want: 1)
+  return Ok(())
+}
+
+// A `send` arm on a closed channel: the trace starts at the `select`.
+fn test_a_closed_send_in_a_select(t: Test) -> Result<(), task.Closed | Cancelled> {
+  let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
+  tx.close(t.io)
+  let r = select {
+    r = tx.send(t.io, 1) => r,
+  }?
+  r?
+  t.equal(rx.recv(t.io)?, want: None)
+  return Ok(())
+}
+
+// The reading task of `g.lines` starts the trace at the `lines` call.
+fn test_a_lines_error(t: Test) -> Result<(), stream.Error | Cancelled> {
+  let data = bytes.from_hex("ff0a").or(Bytes.empty())
+  let line = t.io
+    .group(fn(g) -> Result<String, stream.Error | Cancelled> {
+      let inbox = g.lines(take stream.Reader.over(take stream.memory(data)))
+      let item = inbox.recv(g.io)?.or(Ok(""))
+      return Ok(item?)
+    })?
+  t.equal(line, want: "")
+  return Ok(())
+}
+
+fn test_a_some_guard_in_an_err_arm(t: Test) -> Result<(), Error> {
+  let n = option_guard_in_arm("b", None)?
+  t.equal(n, want: 1)
+  return Ok(())
+}
+
+// An `Err` nested in a decoded value has no trace; the first std member
+// that returns it starts one, here `or` (decision TR-4).
+fn test_an_untraced_err_starts_at_the_member_that_returns_it(t: Test) -> Result<(), String> {
+  let decoded: List<Result<Int, String>> = json.decode("[{\"tag\":\"Err\",\"error\":\"inner\"}]")
+    .or([])
+  let r = decoded.get(0).or(Ok(0))
+  let n = r?
+  t.equal(n, want: 0)
+  return Ok(())
+}

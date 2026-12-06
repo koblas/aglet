@@ -1,0 +1,38 @@
+module app
+
+import std.task
+import std.testing
+
+// Passes at seed 0 only: it pins seed 0's interleaving.
+fn test_pins_one_schedule(t: Test) -> Result<(), Cancelled> {
+  t.equal(race(t.io)?, want: 4)
+  t.equal(testing.printed(t.io), want: ["a 0", "b 0", "a 1", "b 1"])
+  return Ok(())
+}
+
+// The same, failing through `?`: the replay gives the same trace.
+fn test_the_schedule_through_try(t: Test) -> Result<(), Off | Cancelled> {
+  t.equal(race(t.io)?, want: 4)
+  in_order(testing.printed(t.io))?
+  return Ok(())
+}
+
+// A `select` with two arms ready: the draw picks one (DOC-SPEC 11, rule 6).
+fn test_a_select_order(t: Test) -> Result<(), Off | task.Closed | Cancelled> {
+  let (ta, ra) = task.channel<Int>(t.io, capacity: 1)
+  let (tb, rb) = task.channel<Int>(t.io, capacity: 1)
+  ta.send(t.io, 1)?
+  tb.send(t.io, 2)?
+  let first = select {
+    m = ra.recv(t.io) => m.or(0),
+    m = rb.recv(t.io) => m.or(0),
+  }?
+  pinned(first)?
+  return Ok(())
+}
+
+// Holds under every seed.
+fn test_the_total(t: Test) -> Result<(), Cancelled> {
+  t.equal(race(t.io)?, want: 4)
+  return Ok(())
+}

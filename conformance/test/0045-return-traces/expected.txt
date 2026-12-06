@@ -1,0 +1,7 @@
+ok    app.test_traces_are_not_compared
+ok    app.test_traces_are_not_printed
+ok    app.test_a_traced_error_travels
+ok    app.test_ok_passes
+ok    app.test_traces_are_not_shown
+
+5 tests: 5 passed, 0 failed

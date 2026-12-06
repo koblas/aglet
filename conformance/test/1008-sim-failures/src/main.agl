@@ -3,3 +3,7 @@ module app
 pub fn grow(n: Int) -> Int {
   n * n
 }
+
+pub fn square(n: Int) -> Int {
+  n * n
+}

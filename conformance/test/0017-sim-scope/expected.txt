@@ -16,5 +16,6 @@ ok    app.test_cancelled_shows
 ok    app.test_isolate_catches_contract_and_todo
 ok    app.test_a_trap_inside_within_inside_isolate
 ok    app.test_a_zero_or_negative_limit_times_out_at_once
+ok    app.test_a_trap_trace_is_the_call_stack
 
-18 tests: 18 passed, 0 failed
+19 tests: 19 passed, 0 failed

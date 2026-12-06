@@ -14,8 +14,14 @@ FAIL  app.test_a_trap_in_a_task_ends_the_test
       src/main.agl:6:3: trap Overflow: the result does not fit `Int`
 FAIL  app.test_a_poisoned_cell
       returned Err(Poisoned)
+        return trace:
+          src/main_test.agl:70:11  read
+          src/main_test.agl:70:26  ?
 FAIL  app.test_a_send_on_a_closed_channel
       returned Err(Closed)
+        return trace:
+          src/main_test.agl:79:3   send
+          src/main_test.agl:79:19  ?
 FAIL  app.test_a_wrong_message
       src/main_test.agl:88:3: t.equal: the values differ
           got:  Some(1)
@@ -35,7 +41,7 @@ FAIL  app.test_a_shielded_deadline_fails_a_check
 FAIL  app.test_more_than_1024_tasks
       src/main_test.agl:148:9: trap OutOfMemory: more than 1024 tasks at once
 FAIL  app.test_deep_tasks_count_with_the_heap
-      src/main.agl:20:14: trap OutOfMemory: the heap passed its limit of 512 MiB
+      src/main.agl:16:6: trap OutOfMemory: the heap passed its limit of 512 MiB
 FAIL  app.test_a_capacity_of_zero
       src/main_test.agl:170:51: refinement not proved: `Positive` is 1.., and the value is 0 (E0700 is not built yet, #241)
 FAIL  app.test_the_body_trap_wins

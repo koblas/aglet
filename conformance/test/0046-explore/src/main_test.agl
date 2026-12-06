@@ -1,0 +1,15 @@
+module app
+
+import std.testing
+
+// What every schedule agrees on passes under every seed.
+fn test_the_total_holds_under_every_seed(t: Test) -> Result<(), Cancelled> {
+  t.equal(race(t.io)?, want: 4)
+  t.equal(testing.printed(t.io).len(), want: 4)
+  return Ok(())
+}
+
+// So does what every draw of `Rand` agrees on.
+fn test_a_draw_has_its_length_under_every_seed(t: Test) {
+  t.equal(t.io.rand.bytes(3).len(), want: 3)
+}

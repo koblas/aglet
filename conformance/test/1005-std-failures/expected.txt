@@ -37,7 +37,13 @@ FAIL  app.test_too_large_to_allocate
       src/main_test.agl:52:11: trap OutOfMemory: the heap passed its limit of 16 MiB
 FAIL  app.test_question_mark_returns_err
       returned Err("no word")
+        return trace:
+          src/main_test.agl:56:14  ok_or
+          src/main_test.agl:56:47  ?
 FAIL  app.test_question_mark_on_none
       returned Err("empty")
+        return trace:
+          src/main_test.agl:62:11  ok_or
+          src/main_test.agl:62:38  ?
 
 12 tests: 0 passed, 12 failed

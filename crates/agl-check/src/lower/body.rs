@@ -60,6 +60,10 @@ struct Body<'c, 'a> {
     /// While an `ensures` clause is lowered: the slot `result` reads, and
     /// each `old(e)` met so far with its slot.
     ensures: Option<(u32, Vec<(u32, Expr)>)>,
+    /// The slot of the innermost `Err(...)` match arm around the node being
+    /// lowered, in this function or lambda body: an `Err(...)` there
+    /// continues the matched error's return trace (decision TR-3).
+    err_arm: Option<u32>,
 }
 
 use mono::not_built;
@@ -183,6 +187,7 @@ impl<'c, 'a> Body<'c, 'a> {
             own_lambdas: Vec::new(),
             map: Vec::new(),
             ensures: None,
+            err_arm: None,
         }
     }
 
@@ -765,7 +770,17 @@ impl<'c, 'a> Body<'c, 'a> {
             SyntaxKind::BreakStmt => Expr::Break(self.outer(n)),
             SyntaxKind::ContinueStmt => Expr::Continue(self.outer(n)),
             SyntaxKind::TryExpr => match self.exprs(n).first() {
-                Some(&e) => Expr::Try(Box::new(self.expr(e))),
+                Some(&e) => {
+                    // The trace records the `?` itself, the node's last token.
+                    let loc = match self.ast().tokens(n).last() {
+                        Some(t) => self.loc_at(self.ast().token_span(t)),
+                        None => self.loc(n),
+                    };
+                    Expr::Try {
+                        value: Box::new(self.expr(e)),
+                        loc,
+                    }
+                }
                 None => self.unsupported(n, "internal error: `?` with no operand".into()),
             },
             SyntaxKind::Lambda => self.lambda(n),
@@ -1215,6 +1230,24 @@ impl<'c, 'a> Body<'c, 'a> {
         }
     }
 
+    /// `value` as an `Err(...)` that starts or continues a return trace at
+    /// `loc` when it builds the prelude `Result`'s `Err` (DOC-SPEC 9).
+    fn err_at(&self, value: Expr, loc: Loc) -> Expr {
+        let result = self.cx.ids.prelude.get("Result").copied();
+        match &value {
+            Expr::Construct {
+                ty,
+                variant: Some(1),
+                ..
+            } if Some(*ty) == result => Expr::ErrAt {
+                value: Box::new(value),
+                from: self.err_arm,
+                loc,
+            },
+            _ => value,
+        }
+    }
+
     /// A call of function value `f` with `args`: a `mut` argument is
     /// copied in and gets the callee's final value back (DOC-SPEC 5, CL-3).
     fn value_call(&mut self, f: Expr, args: &[u32], loc: Loc) -> Expr {
@@ -1255,7 +1288,8 @@ impl<'c, 'a> Body<'c, 'a> {
         }
         if let Some(owner) = facts.and_then(|f| f.ctors.get(&callee)) {
             let values = args.iter().map(|&a| self.arg_value(a)).collect();
-            return self.construct(callee, owner, values);
+            let value = self.construct(callee, owner, values);
+            return self.err_at(value, loc);
         }
         if let Some((m, c)) = facts.and_then(|f| f.std_ctors.get(&callee)).cloned() {
             let values = self.std_ctor_args(m, &c, &args);
@@ -1544,10 +1578,13 @@ impl<'c, 'a> Body<'c, 'a> {
                 params.push(pat);
             }
         }
+        // A lambda body starts fresh traces, even inside an `Err` arm.
+        let outer = self.err_arm.take();
         let body = match self.ast().node_of(n, SyntaxKind::Block) {
             Some(b) => self.expr(b),
             None => self.unsupported(n, "internal error: a lambda with no body".into()),
         };
+        self.err_arm = outer;
         let open = self.open.pop().unwrap_or_default();
         let captures: Vec<u32> = open.used.difference(&open.bound).copied().collect();
         let taken = self
@@ -1743,7 +1780,23 @@ impl<'c, 'a> Body<'c, 'a> {
                 continue;
             };
             let pat = self.pattern(p);
+            // A top-level `Err(...)` arm keeps the matched error's trace for
+            // an `Err(...)` in its body (decision TR-3). No other type may
+            // name a variant `Err` (E0196), so the name decides.
+            let (pat, arm) = match pat {
+                Pat::Ctor { ref name, .. } if name == "Err" => {
+                    let slot = self.fresh();
+                    let pat = Pat::Traced {
+                        slot,
+                        pat: Box::new(pat),
+                    };
+                    (pat, Some(slot))
+                }
+                pat => (pat, self.err_arm),
+            };
+            let outer = std::mem::replace(&mut self.err_arm, arm);
             let body = self.expr(b);
+            self.err_arm = outer;
             arms.push((pat, body));
         }
         Expr::Match {
@@ -2012,11 +2065,27 @@ impl<'c, 'a> Body<'c, 'a> {
             .map(|name| self.binding(name));
         let value = self.expr(v);
         let pat = self.pattern(p);
+        // The `else` of an `Ok` guard acts as an `Err(_)` arm (DOC-SPEC 7),
+        // so an `Err(...)` in it continues the error's trace (decision
+        // TR-7). A `Some` guard leaves the arm around it in force.
+        let is_ok = self
+            .ast()
+            .node_of(n, SyntaxKind::CtorPat)
+            .and_then(|c| self.ast().upper(c))
+            .is_some_and(|t| self.ast().text(t) == "Ok");
+        let trace = is_ok.then(|| self.fresh());
+        let outer = self.err_arm;
+        if trace.is_some() {
+            self.err_arm = trace;
+        }
+        let els = self.expr(b);
+        self.err_arm = outer;
         Stmt::Guard {
             pat,
             value,
             error,
-            els: self.expr(b),
+            trace,
+            els,
         }
     }
 

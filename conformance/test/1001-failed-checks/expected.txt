@@ -28,6 +28,9 @@ FAIL  app.test_stops_at_fail
       src/main_test.agl:31:3: t.fail: gave up
 FAIL  app.test_returns_err
       returned Err("not a number")
+        return trace:
+          src/main.agl:14:5        Err(…)
+          src/main_test.agl:36:21  ?
 ok    app.test_passes
 
 7 tests: 1 passed, 6 failed
