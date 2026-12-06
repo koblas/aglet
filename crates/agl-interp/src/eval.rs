@@ -16,7 +16,7 @@ use agl_ir::{
     Program, Refine, Shape, Stmt, StreamImpl, TestOp, UnOp,
 };
 use std::cmp::Ordering;
-use std::rc::Rc;
+use std::sync::Arc;
 
 /// Why a test stopped early.
 #[derive(Clone, Debug)]
@@ -35,6 +35,12 @@ pub(crate) enum Stop {
     /// While `agl check` evaluates constants: the step budget ran out
     /// (E0262, not a trap).
     Unfinished,
+    /// No task can run and no timer is pending: what each task waits for
+    /// (DOC-SPEC 11, "Scheduling"; design 045).
+    Deadlock(Vec<String>),
+    /// The task was ended by its group, which is failing for another
+    /// reason; never reported.
+    Killed,
 }
 
 #[derive(Clone, Debug)]
@@ -72,7 +78,7 @@ pub(crate) enum ConstState {
 
 pub(crate) struct Interp<'p> {
     prog: &'p Program,
-    frames: Vec<Vec<Value>>,
+    pub(crate) frames: Vec<Vec<Value>>,
     pub(crate) consts: Vec<ConstState>,
     /// Set by `agl check`'s evaluation of constants: a failed constant
     /// stays failed, and a cycle is a [`Stop::Cycle`].
@@ -82,11 +88,11 @@ pub(crate) struct Interp<'p> {
     /// The limits of the running test or constant, and where it began.
     pub(crate) budget: Budget,
     /// The place of the call last made, for a stop at a node with none.
-    here: Loc,
+    pub(crate) here: Loc,
     /// The failed checks of the running test.
     pub(crate) reports: Vec<Report>,
     /// The native of each entry of `prog.std`, when one is built.
-    natives: Vec<Option<Native>>,
+    pub(crate) natives: Vec<Option<Native>>,
     /// The order the running native sorts and searches by (design 034).
     pub(crate) ord: Option<OrdBy>,
     /// The codec of the running JSON native's type argument (design 038).
@@ -100,6 +106,11 @@ pub(crate) struct Interp<'p> {
     /// child of the `within` or `isolate` whose body runs. A resource's
     /// calls follow it (DOC-SPEC 8, "Scope"; design 044).
     pub(crate) scope: u32,
+    /// The running task and its scheduler, while a test runs (design
+    /// 045).
+    pub(crate) task: Option<crate::sched::TaskCtx>,
+    /// The deepest host stack this spawned task has touched (TK-13).
+    pub(crate) stack_peak: usize,
 }
 
 pub(crate) fn fail<T>(stop: Stop, loc: Loc) -> Eval<T> {
@@ -114,7 +125,7 @@ fn quiet_failure(stop: Stop) -> Failure {
     Failure { stop, loc: None }
 }
 
-fn quiet(stop: Stop) -> Flow {
+pub(crate) fn quiet(stop: Stop) -> Flow {
     Flow::Fail(quiet_failure(stop))
 }
 
@@ -151,6 +162,32 @@ impl<'p> Interp<'p> {
             world: World::default(),
             stream: None,
             scope: 0,
+            task: None,
+            stack_peak: 0,
+        }
+    }
+
+    /// The interpreter of a spawned task, on its own thread: the test's
+    /// limits, measured from this thread's stack, and an empty world until
+    /// the task first holds the baton.
+    pub(crate) fn for_task(prog: &'p Program, start: &crate::sched::TaskStart) -> Self {
+        Interp {
+            prog,
+            frames: Vec::new(),
+            consts: Vec::new(),
+            checking: false,
+            faults: Vec::new(),
+            budget: start.budget.rebased(crate::sched::TASK_STACK),
+            here: start.loc,
+            reports: Vec::new(),
+            natives: start.natives.clone(),
+            ord: None,
+            codec: None,
+            world: World::empty(),
+            stream: None,
+            scope: start.scope,
+            task: Some(start.ctx.clone()),
+            stack_peak: 0,
         }
     }
 
@@ -162,6 +199,20 @@ impl<'p> Interp<'p> {
     /// evaluation, in [`Interp::eval`] and in work that recurses outside
     /// it (a sequence's cursor).
     pub(crate) fn enter(&mut self, loc: Loc) -> Eval<()> {
+        // A spawned task's stack counts with the heap: a thousand deep
+        // tasks must trap `OutOfMemory`, not exhaust the host (TK-13).
+        if self.task.as_ref().is_some_and(|t| t.id != 0) {
+            let depth = self.budget.depth();
+            if depth > self.stack_peak {
+                self.world.sched.stacks = self
+                    .world
+                    .sched
+                    .stacks
+                    .saturating_add(depth - self.stack_peak);
+                self.stack_peak = depth;
+            }
+        }
+        self.budget.stacks = self.world.sched.stacks;
         match self.budget.step() {
             None => Ok(()),
             Some(Exceeded::Steps) => fail(Stop::Unfinished, loc),
@@ -248,7 +299,8 @@ impl<'p> Interp<'p> {
             .get(func as usize)
             .map(|f| f.loc)
             .unwrap_or_default();
-        match self.call(func, vec![Value::Test], &[], loc) {
+        let r = crate::sched::run_as_test(self, |i| i.call(func, vec![Value::Test], &[], loc));
+        match r {
             Ok(v) => Ok(v),
             Err(Flow::Fail(f)) => Err(f),
             Err(Flow::Return(v) | Flow::Leave(v)) => Ok(v),
@@ -303,7 +355,7 @@ impl<'p> Interp<'p> {
             let Some(i) = field_index(prog, d, name) else {
                 return internal("an unknown field");
             };
-            let Some(next) = Rc::make_mut(d).fields.get_mut(i) else {
+            let Some(next) = Arc::make_mut(d).fields.get_mut(i) else {
                 return internal("an unknown field");
             };
             cur = next;
@@ -355,6 +407,7 @@ impl<'p> Interp<'p> {
                     "console" => CapKind::Console,
                     "log" => CapKind::Log,
                     "net" => CapKind::Net,
+                    "io" => CapKind::Io,
                     _ => return internal("an unknown capability accessor"),
                 };
                 Ok(Cap::of(kind, c.scope))
@@ -654,7 +707,7 @@ impl<'p> Interp<'p> {
                 for &s in &l.captures {
                     captured.push((s, self.slot(s)?));
                 }
-                Ok(Value::Func(Callable::Closure(Rc::new(Closure {
+                Ok(Value::Func(Callable::Closure(Arc::new(Closure {
                     lambda: *id,
                     captured,
                 }))))
@@ -727,8 +780,8 @@ impl<'p> Interp<'p> {
                 let v = self.eval(base)?;
                 self.member(&v, name, *loc)
             }
-            Expr::Tuple(items) => Ok(Value::Tuple(Rc::new(self.eval_all(items)?))),
-            Expr::List(items) => Ok(Value::List(Rc::new(self.eval_all(items)?))),
+            Expr::Tuple(items) => Ok(Value::Tuple(Arc::new(self.eval_all(items)?))),
+            Expr::List(items) => Ok(Value::List(Arc::new(self.eval_all(items)?))),
             Expr::Unary { op, expr, loc } => {
                 let v = self.eval(expr)?;
                 unary(*op, v, *loc)
@@ -768,9 +821,15 @@ impl<'p> Interp<'p> {
             } => {
                 let v = self.eval(scrutinee)?;
                 for (p, body) in arms {
-                    if self.bind(p, &v)? {
-                        return self.eval(body);
+                    let hit = self.bind(p, &v);
+                    if matches!(hit, Ok(true)) {
+                        let out = self.eval(body);
+                        self.release(p);
+                        return out;
                     }
+                    // A failed match may have bound part of the pattern.
+                    self.release(p);
+                    hit?;
                 }
                 fail(
                     Stop::Unsupported("internal error: no arm matched".into()),
@@ -859,16 +918,11 @@ impl<'p> Interp<'p> {
                 }
                 Ok(())
             }
-            Stmt::WhileSome { pat, value, body } => loop {
-                let v = self.eval(value)?;
-                let Some(inner) = self.some(&v)? else {
-                    return Ok(());
-                };
-                self.bind(pat, &inner)?;
-                if !self.loop_body(body)? {
-                    return Ok(());
-                }
-            },
+            Stmt::WhileSome { pat, value, body } => {
+                let out = self.while_some(pat, value, body);
+                self.release(pat);
+                out
+            }
             Stmt::ForRange {
                 pat,
                 low,
@@ -891,37 +945,9 @@ impl<'p> Interp<'p> {
                 Ok(())
             }
             Stmt::ForEach { pat, items, body } => {
-                // The collection as it was when the loop began; a `Map`
-                // gives `(key, value)` in key order (DOC-SPEC 4).
-                let items = self.eval(items)?;
-                let items: Vec<Value> = match &items {
-                    Value::List(xs) | Value::Set(xs) => xs.to_vec(),
-                    Value::Map(es) => es
-                        .iter()
-                        .map(|(k, v)| Value::Tuple(Rc::new(vec![k.clone(), v.clone()])))
-                        .collect(),
-                    // One item per pass, so a loop that breaks ends on an
-                    // unbounded sequence.
-                    Value::Seq(_) => {
-                        let loc = loc_of(body).unwrap_or(self.here);
-                        let mut c = self.cursor(&items, loc)?;
-                        while let Some(item) = self.next(&mut c, loc)? {
-                            self.bind(pat, &item)?;
-                            if !self.loop_body(body)? {
-                                break;
-                            }
-                        }
-                        return Ok(());
-                    }
-                    _ => return internal("`for` over a value that is no collection"),
-                };
-                for item in &items {
-                    self.bind(pat, item)?;
-                    if !self.loop_body(body)? {
-                        break;
-                    }
-                }
-                Ok(())
+                let out = self.for_each(pat, items, body);
+                self.release(pat);
+                out
             }
             Stmt::Guard {
                 pat,
@@ -964,7 +990,13 @@ impl<'p> Interp<'p> {
     /// runs none. A deferred call that itself leaves ends the walk, and
     /// its flow replaces the block's: so a deferred `finish()?` that gives
     /// `Err` is the function's result.
-    fn block<'e>(&mut self, stmts: &'e [Stmt], tail: Option<&Expr>) -> Eval<Value> {
+    fn block(&mut self, stmts: &[Stmt], tail: Option<&Expr>) -> Eval<Value> {
+        let out = self.block_deferring(stmts, tail);
+        self.release_lets(stmts);
+        out
+    }
+
+    fn block_deferring<'e>(&mut self, stmts: &'e [Stmt], tail: Option<&Expr>) -> Eval<Value> {
         let mut deferred: Vec<&'e Expr> = Vec::new();
         let out = self.block_body(stmts, tail, &mut deferred);
         if deferred.is_empty() {
@@ -978,6 +1010,77 @@ impl<'p> Interp<'p> {
             self.eval(call)?;
         }
         out
+    }
+
+    /// A `for` loop over a collection's items.
+    fn for_each(&mut self, pat: &Pat, items: &Expr, body: &Expr) -> Eval<()> {
+        // The collection as it was when the loop began; a `Map`
+        // gives `(key, value)` in key order (DOC-SPEC 4).
+        let items = self.eval(items)?;
+        let items: Vec<Value> = match &items {
+            Value::List(xs) | Value::Set(xs) => xs.to_vec(),
+            Value::Map(es) => es
+                .iter()
+                .map(|(k, v)| Value::Tuple(Arc::new(vec![k.clone(), v.clone()])))
+                .collect(),
+            // One item per pass, so a loop that breaks ends on an
+            // unbounded sequence.
+            Value::Seq(_) => {
+                let loc = loc_of(body).unwrap_or(self.here);
+                let mut c = self.cursor(&items, loc)?;
+                while let Some(item) = self.next(&mut c, loc)? {
+                    self.bind(pat, &item)?;
+                    if !self.loop_body(body)? {
+                        break;
+                    }
+                }
+                return Ok(());
+            }
+            _ => return internal("`for` over a value that is no collection"),
+        };
+        for item in &items {
+            self.bind(pat, item)?;
+            if !self.loop_body(body)? {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    /// A `while let Some(..)` loop.
+    fn while_some(&mut self, pat: &Pat, value: &Expr, body: &Expr) -> Eval<()> {
+        loop {
+            let v = self.eval(value)?;
+            let Some(inner) = self.some(&v)? else {
+                return Ok(());
+            };
+            self.bind(pat, &inner)?;
+            if !self.loop_body(body)? {
+                return Ok(());
+            }
+        }
+    }
+
+    /// Resets the slots `p` bound, at the end of their scope (TK-10).
+    fn release(&mut self, p: &Pat) {
+        if let Some(frame) = self.frames.last_mut() {
+            clear_bound(p, frame);
+        }
+    }
+
+    /// Releases what the block's `let`s and `guard`s bound, at the end of their scope
+    /// (DOC-SPEC 10 rule 1): a channel closes when its last `Sender` is
+    /// released, so the release must not wait for the function's end
+    /// (design 045, decision TK-10).
+    fn release_lets(&mut self, stmts: &[Stmt]) {
+        let Some(frame) = self.frames.last_mut() else {
+            return;
+        };
+        for s in stmts {
+            if let Stmt::Let(p, _) | Stmt::Guard { pat: p, .. } = s {
+                clear_bound(p, frame);
+            }
+        }
     }
 
     /// A block's statements and tail, gathering what they defer.
@@ -1153,7 +1256,7 @@ impl<'p> Interp<'p> {
             let Some(i) = field_index(prog, d, name) else {
                 return internal("an unknown field");
             };
-            let Some(next) = Rc::make_mut(d).fields.get_mut(i) else {
+            let Some(next) = Arc::make_mut(d).fields.get_mut(i) else {
                 return internal("an unknown field");
             };
             cur = next;
@@ -1179,6 +1282,48 @@ impl<'p> Interp<'p> {
             }
             Value::Func(Callable::Closure(c)) => self.call_closure(c, args, loc),
             _ => internal("a call of a value that is no function"),
+        }
+    }
+
+    /// Calls function value `f`, whose one parameter is `mut`, with
+    /// `arg`: its result and the parameter's final value (`Locked.with`).
+    pub(crate) fn call_mut(&mut self, f: &Value, arg: Value, loc: Loc) -> Eval<(Value, Value)> {
+        match f {
+            Value::Func(Callable::Named(id)) => {
+                let (v, mut finals) = self.call_out(*id, vec![arg], loc)?;
+                let last = finals
+                    .first_mut()
+                    .and_then(Option::take)
+                    .unwrap_or_default();
+                Ok((v, last))
+            }
+            Value::Func(Callable::Closure(c)) => {
+                let Some(l) = self.prog.lambdas.get(c.lambda as usize) else {
+                    return internal("an unknown lambda");
+                };
+                let Some(Pat::Bind(slot)) = l.params.first() else {
+                    return internal("a `mut` parameter that is no name");
+                };
+                let slot = *slot;
+                self.check_calls(loc)?;
+                let mut frame = vec![Value::Unit; l.slots as usize];
+                for (s, v) in &c.captured {
+                    match frame.get_mut(*s as usize) {
+                        Some(x) => *x = v.clone(),
+                        None => return internal("a capture outside its frame"),
+                    }
+                }
+                self.frames.push(frame);
+                let result = self.closure_body(l, &[arg]);
+                let mut frame = self.frames.pop().unwrap_or_default();
+                let v = result?;
+                let last = frame
+                    .get_mut(slot as usize)
+                    .map(std::mem::take)
+                    .unwrap_or_default();
+                Ok((v, last))
+            }
+            _ => internal("a `mut` call of a value that is no function"),
         }
     }
 
@@ -1582,5 +1727,26 @@ fn binary(op: BinOp, a: Value, b: Value, loc: Loc) -> Eval<Value> {
         // Lowering sends a package `add`, `sub` or `mul` through a call
         // (design 034).
         _ => internal("an operator on values of the wrong type"),
+    }
+}
+
+/// Resets every slot pattern `p` binds.
+fn clear_bound(p: &Pat, frame: &mut [Value]) {
+    match p {
+        Pat::Bind(s) => {
+            if let Some(v) = frame.get_mut(*s as usize) {
+                *v = Value::Unit;
+            }
+        }
+        Pat::Tuple(ps) => ps.iter().for_each(|p| clear_bound(p, frame)),
+        Pat::Is { pat, .. } => clear_bound(pat, frame),
+        Pat::Ctor { fields, .. } => fields.iter().for_each(|(_, p)| clear_bound(p, frame)),
+        Pat::Wild
+        | Pat::Int(_)
+        | Pat::Str(_)
+        | Pat::Bool(_)
+        | Pat::Range { .. }
+        | Pat::Unit
+        | Pat::Unsupported { .. } => {}
     }
 }

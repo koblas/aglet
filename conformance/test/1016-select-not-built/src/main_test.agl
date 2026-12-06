@@ -3,8 +3,8 @@ module app
 import std.stream
 import std.time
 
-// `select` must not be dropped: until it is built (#157), reaching one
-// fails the test.
+// `select` must not be dropped: until it is built (#157's second part),
+// reaching one fails the test.
 fn a_select_is_not_dropped(t: Test) {
   let got = select {
     _ = t.io.clock.after(time.ms(1)).recv(t.io) => 1,
@@ -12,15 +12,24 @@ fn a_select_is_not_dropped(t: Test) {
   t.equal(got, want: Ok(2))
 }
 
-// Timers are #157's too (from `1017-streams-not-built`, decision SL-34).
-fn a_timer(t: Test) -> Result<(), Cancelled> {
-  let _ = t.io.clock.after(time.ms(1)).recv(t.io)?
-  return Ok(())
+// `Group.lines` and `chunks` are #157's second part too. Timers, which
+// were here, run since design 045 (`test/0028-channels`).
+fn group_lines(t: Test) {
+  let n = t.io
+    .group(fn(g) {
+      let _ = g.lines(take stream.Reader.over(take stream.memory(Bytes.empty())))
+      return 1
+    })
+  t.equal(n, want: 1)
 }
 
-fn a_timer_on_its_own(t: Test) {
-  let ticks = t.io.clock.after(time.ms(1))
-  t.equal([ticks].len(), want: 1)
+fn group_chunks(t: Test) {
+  let n = t.io
+    .group(fn(g) {
+      let _ = g.chunks(take stream.Reader.over(take stream.memory(Bytes.empty())), max: 4)
+      return 1
+    })
+  t.equal(n, want: 1)
 }
 
 // A stream maker as a value is not built (decision ST-15, #201).

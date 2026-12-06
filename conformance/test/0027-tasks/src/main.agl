@@ -1,0 +1,39 @@
+module app
+
+import std.time
+
+// How one blocking call through an `Io` ended.
+pub fn outcome<T>(r: Result<T, Cancelled>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(e) => f"{e}",
+  }
+}
+
+// Sleeps `span`, then logs how the sleep ended. A log line is not a
+// blocking call, so it is written in a cancelled scope too.
+pub fn nap(io: Io, name: String, span: time.Duration) {
+  let r = io.clock.sleep(span)
+  io.log.info(f"{name}: {outcome(r)}")
+}
+
+// Prints `count` lines naming `name`: each print is a switch point.
+pub fn chatter(io: Io, name: String, count: Int) -> Result<Int, Cancelled> {
+  for i in 0..count {
+    io.console.print(f"{name} {i}")?
+  }
+  return Ok(count)
+}
+
+// Passes checkpoints until the scope is cancelled, then logs it.
+pub fn spin(io: Io) {
+  var n = 0
+  while io.checkpoint().is_ok() {
+    n = n + 1
+  }
+  io.log.info("spin: cancelled")
+}
+
+pub fn grow(n: Int) -> Int {
+  n * n
+}

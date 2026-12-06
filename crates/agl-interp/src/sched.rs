@@ -1,0 +1,913 @@
+//! The seeded scheduler of the simulated world (DOC-SPEC 11, "Scheduling";
+//! 12; design note 045).
+//!
+//! A task is a host thread with a stack of its own, because the evaluator
+//! recurses on the host stack. Exactly one thread runs at a time: the one
+//! holding the baton, which carries the world. Every scheduling decision
+//! is made by that thread with the world in hand, so the schedule is a
+//! function of the program and the seed alone.
+//!
+//! The tasks, groups, channels and cells live in the world
+//! ([`Sched`]), as plain data. A task gives up the baton only in
+//! [`Interp::switch`], at a switch point, and a task is never dropped while
+//! suspended: to end one, the holder hands it the baton with
+//! [`Woke::Killed`], and its stack unwinds through ordinary code.
+
+use crate::eval::{ConstState, Eval, Failure, Flow, Interp, Report, Stop, fail, internal, quiet};
+use crate::limits::Budget;
+use crate::natives::Native;
+use crate::value::{Cap, CapKind, Value};
+use crate::world::{SplitMix64, World};
+use agl_ir::{Loc, Program};
+use std::collections::VecDeque;
+use std::sync::{Arc, Condvar, Mutex, Weak, mpsc};
+
+/// The host stack of a spawned task. The test's own task runs on the
+/// caller's thread.
+pub(crate) const TASK_STACK: usize = 256 << 20;
+
+/// The most tasks alive at once; one more traps `OutOfMemory` on every
+/// host (decision TK-13).
+pub(crate) const MAX_TASKS: usize = 1024;
+
+/// One side of a channel. A handle value holds an `Arc` of it, so the
+/// number of live handles is its strong count (IMP-20).
+#[derive(Debug)]
+pub(crate) struct End {
+    pub(crate) chan: u32,
+}
+
+/// What a blocked task waits for.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Wait {
+    /// Nothing: a switch point where the task could go on.
+    Io,
+    /// The clock to reach this instant.
+    Sleep(i128),
+    /// The task to end.
+    Join(u32),
+    /// Every task of the group to end.
+    GroupEnd(u32),
+    /// More of the group's tasks to have ended than this count (`each`).
+    AnyDone(u32, usize),
+    Recv(u32),
+    Send(u32),
+}
+
+#[derive(Debug)]
+pub(crate) enum TState {
+    Ready,
+    Running,
+    Blocked(Wait),
+    Done(Ended),
+}
+
+/// How a task's function ended.
+#[derive(Debug)]
+pub(crate) enum Ended {
+    Value(Value),
+    Failed(Failure),
+    /// Its value or failure was taken by `join` or `each`.
+    Taken,
+}
+
+#[derive(Debug)]
+pub(crate) struct TaskRec {
+    pub(crate) scope: u32,
+    /// The scope whose cancellation the call it is blocked in checks.
+    pub(crate) waits_in: u32,
+    pub(crate) group: Option<u32>,
+    pub(crate) state: TState,
+    /// Where it is blocked, or where it was spawned.
+    pub(crate) at: Loc,
+    pub(crate) spawned: Option<Loc>,
+    /// The task that killed it, which gets the baton back when it ends.
+    pub(crate) return_to: Option<u32>,
+    /// Joined or cancelled: the group's end need not cancel it (rule 4).
+    pub(crate) settled: bool,
+}
+
+#[derive(Debug)]
+pub(crate) struct GroupRec {
+    pub(crate) scope: u32,
+    pub(crate) tasks: Vec<u32>,
+    /// The first failure of a task (DOC-SPEC 9; decision TK-7).
+    pub(crate) failure: Option<Failure>,
+    pub(crate) opened: Loc,
+}
+
+#[derive(Debug)]
+pub(crate) struct Chan {
+    pub(crate) cap: usize,
+    pub(crate) buf: VecDeque<Value>,
+    pub(crate) closed: bool,
+    pub(crate) senders: Weak<End>,
+    pub(crate) receivers: Weak<End>,
+    /// `Clock.after`'s pending timer: it counts as a live sender until it
+    /// fires (decision TK-11).
+    pub(crate) timer: Option<i128>,
+}
+
+impl Chan {
+    fn no_sender(&self) -> bool {
+        self.senders.strong_count() == 0 && self.timer.is_none()
+    }
+
+    /// Whether a `recv` can complete now.
+    pub(crate) fn recv_ready(&self) -> bool {
+        !self.buf.is_empty() || self.closed || self.no_sender()
+    }
+
+    /// Whether a `send` can complete now.
+    pub(crate) fn send_ready(&self) -> bool {
+        self.buf.len() < self.cap || self.closed || self.receivers.strong_count() == 0
+    }
+
+    /// Whether a `send` gives `Err(Closed)`.
+    pub(crate) fn send_closed(&self) -> bool {
+        self.closed || self.receivers.strong_count() == 0
+    }
+}
+
+#[derive(Debug)]
+pub(crate) struct CellRec {
+    pub(crate) value: Value,
+    pub(crate) poisoned: bool,
+}
+
+/// The scheduler's part of the world.
+#[derive(Debug)]
+pub(crate) struct Sched {
+    pub(crate) tasks: Vec<TaskRec>,
+    pub(crate) groups: Vec<GroupRec>,
+    pub(crate) chans: Vec<Chan>,
+    pub(crate) cells: Vec<CellRec>,
+    /// The tasks not yet ended, in id order: what a decision scans.
+    pub(crate) live: Vec<u32>,
+    /// The channels with an `after` timer pending, in the order made.
+    pub(crate) timers: Vec<u32>,
+    /// The ready tasks of the last decision, kept to reuse the buffer.
+    ready: Vec<u32>,
+    /// The deepest host stack each live spawned task has touched, summed
+    /// (TK-13).
+    pub(crate) stacks: usize,
+    /// Seeded like `Rand`, a stream of its own (decision TK-2).
+    rng: SplitMix64,
+}
+
+impl Sched {
+    pub(crate) fn new(seed: u64) -> Self {
+        Sched {
+            tasks: Vec::new(),
+            groups: Vec::new(),
+            chans: Vec::new(),
+            cells: Vec::new(),
+            live: Vec::new(),
+            timers: Vec::new(),
+            ready: Vec::new(),
+            stacks: 0,
+            rng: SplitMix64::new(seed),
+        }
+    }
+
+    pub(crate) fn task(&mut self, id: u32) -> Eval<&mut TaskRec> {
+        match self.tasks.get_mut(id as usize) {
+            Some(t) => Ok(t),
+            None => internal("an unknown task"),
+        }
+    }
+
+    pub(crate) fn group(&mut self, id: u32) -> Eval<&mut GroupRec> {
+        match self.groups.get_mut(id as usize) {
+            Some(g) => Ok(g),
+            None => internal("an unknown group"),
+        }
+    }
+
+    pub(crate) fn chan(&mut self, id: u32) -> Eval<&mut Chan> {
+        match self.chans.get_mut(id as usize) {
+            Some(c) => Ok(c),
+            None => internal("an unknown channel"),
+        }
+    }
+
+    /// Records how task `id` ended; it leaves the live set.
+    pub(crate) fn end(&mut self, id: u32, ended: Ended) -> Eval<()> {
+        self.task(id)?.state = TState::Done(ended);
+        if let Ok(at) = self.live.binary_search(&id) {
+            self.live.remove(at);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn done(&self, id: u32) -> bool {
+        self.tasks
+            .get(id as usize)
+            .is_some_and(|t| matches!(t.state, TState::Done(_)))
+    }
+
+    fn ended_in(&self, group: u32) -> usize {
+        self.groups
+            .get(group as usize)
+            .map_or(0, |g| g.tasks.iter().filter(|t| self.done(**t)).count())
+    }
+
+    fn all_ended(&self, group: u32) -> bool {
+        self.groups
+            .get(group as usize)
+            .is_none_or(|g| g.tasks.iter().all(|t| self.done(*t)))
+    }
+}
+
+/// How a task got the baton back.
+#[derive(Debug)]
+pub(crate) enum Woke {
+    Go,
+    Killed,
+    Deadlock(Vec<String>),
+    /// A spawned task stopped for a reason other than a trap: the test
+    /// ends with it (decision TK-8).
+    Stop(Failure),
+}
+
+/// What passes between tasks with the baton.
+pub(crate) struct Shared {
+    world: World,
+    reports: Vec<Report>,
+    consts: Vec<ConstState>,
+}
+
+struct Hand {
+    running: u32,
+    shared: Option<Shared>,
+    woke: Option<Woke>,
+}
+
+pub(crate) struct Baton {
+    hand: Mutex<Hand>,
+    turn: Condvar,
+}
+
+impl Baton {
+    pub(crate) fn new() -> Self {
+        Baton {
+            hand: Mutex::new(Hand {
+                running: 0,
+                shared: None,
+                woke: None,
+            }),
+            turn: Condvar::new(),
+        }
+    }
+}
+
+/// A request to the thread that starts tasks, with the answer: whether
+/// the host thread started.
+pub(crate) struct Spawn {
+    pub(crate) start: TaskStart,
+    pub(crate) reply: mpsc::SyncSender<bool>,
+}
+
+/// What a running task carries: its id, the baton, and the way to start
+/// more tasks.
+#[derive(Clone)]
+pub(crate) struct TaskCtx {
+    pub(crate) id: u32,
+    pub(crate) baton: Arc<Baton>,
+    pub(crate) spawner: mpsc::Sender<Spawn>,
+}
+
+/// Everything a new task's thread needs to begin.
+pub(crate) struct TaskStart {
+    pub(crate) ctx: TaskCtx,
+    pub(crate) scope: u32,
+    pub(crate) body: Value,
+    /// The arguments after its `Io`: the item, for `each`.
+    pub(crate) args: Vec<Value>,
+    pub(crate) loc: Loc,
+    pub(crate) budget: Budget,
+    pub(crate) natives: Vec<Option<Native>>,
+}
+
+/// The next step of a scheduling decision.
+enum Decision {
+    Run(u32),
+    Deadlock,
+}
+
+impl World {
+    /// One scheduling decision (DOC-SPEC 11, "Scheduling"; IMP-16): wakes
+    /// what can go on, moves the clock to the earliest timer while no task
+    /// is ready, then picks among the ready tasks, with one draw when there
+    /// are two or more (decision TK-2).
+    fn decide(&mut self) -> Decision {
+        loop {
+            self.fire_timers();
+            self.refresh();
+            let mut ready = std::mem::take(&mut self.sched.ready);
+            ready.clear();
+            ready.extend(self.sched.live.iter().copied().filter(|i| {
+                self.sched
+                    .tasks
+                    .get(*i as usize)
+                    .is_some_and(|t| matches!(t.state, TState::Ready))
+            }));
+            let pick = match ready.len() {
+                0 => None,
+                1 => ready.first().copied(),
+                n => {
+                    let at = self.sched.rng.index(n).unwrap_or(0);
+                    ready.get(at).copied()
+                }
+            };
+            self.sched.ready = ready;
+            if let Some(t) = pick {
+                return Decision::Run(t);
+            }
+            match self.next_timer() {
+                Some(t) => self.now = t,
+                None => return Decision::Deadlock,
+            }
+        }
+    }
+
+    /// Delivers each `after` timer that is due, in the order they were
+    /// made (decision TK-4).
+    fn fire_timers(&mut self) {
+        let now = self.now;
+        let chans = &mut self.sched.chans;
+        self.sched.timers.retain(|id| {
+            let Some(c) = chans.get_mut(*id as usize) else {
+                return false;
+            };
+            match c.timer {
+                Some(t) if t <= now => {
+                    c.buf.push_back(Value::Instant(t));
+                    c.timer = None;
+                    false
+                }
+                Some(_) => true,
+                None => false,
+            }
+        });
+    }
+
+    /// Makes ready each blocked task that can go on, until nothing more
+    /// changes. A waiter whose scope is cancelled wakes, except one in
+    /// `join` or at a group's end, which keeps waiting (DOC-SPEC 11).
+    fn refresh(&mut self) {
+        loop {
+            let mut changed = false;
+            for at in 0..self.sched.live.len() {
+                let Some(i) = self.sched.live.get(at).map(|i| *i as usize) else {
+                    break;
+                };
+                let Some(t) = self.sched.tasks.get(i) else {
+                    continue;
+                };
+                let TState::Blocked(wait) = t.state else {
+                    continue;
+                };
+                let scope = t.waits_in;
+                let ready = match wait {
+                    Wait::Io => true,
+                    Wait::Sleep(until) => self.now >= until || self.blocked(scope),
+                    Wait::Recv(c) => {
+                        self.blocked(scope)
+                            || self
+                                .sched
+                                .chans
+                                .get(c as usize)
+                                .is_none_or(Chan::recv_ready)
+                    }
+                    Wait::Send(c) => {
+                        self.blocked(scope)
+                            || self
+                                .sched
+                                .chans
+                                .get(c as usize)
+                                .is_none_or(Chan::send_ready)
+                    }
+                    Wait::Join(other) => self.sched.done(other),
+                    Wait::GroupEnd(g) => self.sched.all_ended(g),
+                    Wait::AnyDone(g, seen) => self.sched.ended_in(g) > seen,
+                };
+                if ready && let Some(t) = self.sched.tasks.get_mut(i) {
+                    t.state = TState::Ready;
+                    changed = true;
+                }
+            }
+            if !changed {
+                return;
+            }
+        }
+    }
+
+    /// Cancels task `id`'s scope: `Task.cancel`, a cancelled `join`, the
+    /// end of its group's body.
+    pub(crate) fn cancel_task(&mut self, id: u32) {
+        if let Some(s) = self.sched.tasks.get(id as usize).map(|t| t.scope) {
+            self.cancel(s);
+        }
+    }
+
+    /// The earliest instant after now at which something pending happens:
+    /// a sleeper's wake, an `after` timer, or a deadline over a blocked
+    /// task (up to a shield). Instants past `Instant`'s range never come.
+    fn next_timer(&self) -> Option<i128> {
+        let now = self.now;
+        let last = i128::from(i64::MAX);
+        let mut best: Option<i128> = None;
+        let mut offer = |t: i128| {
+            if t > now && t <= last {
+                best = Some(best.map_or(t, |b: i128| b.min(t)));
+            }
+        };
+        for c in &self.sched.timers {
+            if let Some(t) = self.sched.chans.get(*c as usize).and_then(|c| c.timer) {
+                offer(t);
+            }
+        }
+        for t in self
+            .sched
+            .live
+            .iter()
+            .filter_map(|i| self.sched.tasks.get(*i as usize))
+        {
+            let TState::Blocked(wait) = t.state else {
+                continue;
+            };
+            if let Wait::Sleep(until) = wait {
+                offer(until);
+            }
+            if let Some(d) = self.deadline(t.waits_in) {
+                offer(d);
+            }
+        }
+        best
+    }
+}
+
+impl Interp<'_> {
+    fn ctx(&self) -> Eval<&TaskCtx> {
+        match &self.task {
+            Some(c) => Ok(c),
+            None => internal("a switch point outside a task"),
+        }
+    }
+
+    /// The running task's id; 0, the test, outside a scheduler.
+    pub(crate) fn me(&self) -> u32 {
+        self.task.as_ref().map_or(0, |c| c.id)
+    }
+
+    fn pack(&mut self) -> Shared {
+        Shared {
+            world: std::mem::replace(&mut self.world, World::empty()),
+            reports: std::mem::take(&mut self.reports),
+            consts: std::mem::take(&mut self.consts),
+        }
+    }
+
+    fn unpack(&mut self, s: Shared) {
+        self.world = s.world;
+        self.reports = s.reports;
+        self.consts = s.consts;
+    }
+
+    /// Gives the baton, and the world with it, to task `to`.
+    fn hand(&mut self, to: u32, woke: Woke) -> Eval<()> {
+        self.world.sched.task(to)?.state = TState::Running;
+        let shared = self.pack();
+        let ctx = self.ctx()?;
+        let Ok(mut h) = ctx.baton.hand.lock() else {
+            return internal("the scheduler's baton broke");
+        };
+        h.running = to;
+        h.shared = Some(shared);
+        h.woke = Some(woke);
+        ctx.baton.turn.notify_all();
+        Ok(())
+    }
+
+    /// Waits until this task holds the baton, and takes the world.
+    pub(crate) fn await_turn(&mut self) -> Eval<Woke> {
+        let me = self.me();
+        let ctx = self.ctx()?;
+        let Ok(mut h) = ctx.baton.hand.lock() else {
+            return internal("the scheduler's baton broke");
+        };
+        while h.running != me || h.shared.is_none() {
+            h = match ctx.baton.turn.wait(h) {
+                Ok(h) => h,
+                Err(_) => return internal("the scheduler's baton broke"),
+            };
+        }
+        let shared = h.shared.take();
+        let woke = h.woke.take().unwrap_or(Woke::Go);
+        drop(h);
+        if let Some(s) = shared {
+            self.unpack(s);
+        }
+        Ok(woke)
+    }
+
+    /// A switch point (DOC-SPEC 11, "Scheduling"). The running task waits
+    /// for `wait` (`Wait::Io`: for nothing) while the next task picked
+    /// runs. It returns when this task is picked again; the caller then
+    /// checks its operation from the top (decision TK-5).
+    pub(crate) fn switch(&mut self, wait: Wait, scope: u32, loc: Loc) -> Eval<()> {
+        if self.task.is_none() {
+            return match wait {
+                Wait::Io => Ok(()),
+                _ => internal("a blocking call outside a task"),
+            };
+        }
+        let me = self.me();
+        let t = self.world.sched.task(me)?;
+        t.state = match wait {
+            Wait::Io => TState::Ready,
+            w => TState::Blocked(w),
+        };
+        t.at = loc;
+        t.waits_in = scope;
+        match self.world.decide() {
+            Decision::Run(next) if next == me => {
+                self.world.sched.task(me)?.state = TState::Running;
+                Ok(())
+            }
+            Decision::Run(next) => {
+                self.hand(next, Woke::Go)?;
+                let w = self.await_turn()?;
+                self.woken(w, loc)
+            }
+            Decision::Deadlock => {
+                let lines = self.deadlock_report();
+                if me == 0 {
+                    self.world.sched.task(me)?.state = TState::Running;
+                    return fail(Stop::Deadlock(lines), loc);
+                }
+                self.hand(0, Woke::Deadlock(lines))?;
+                let w = self.await_turn()?;
+                self.woken(w, loc)
+            }
+        }
+    }
+
+    fn woken(&self, w: Woke, loc: Loc) -> Eval<()> {
+        match w {
+            Woke::Go => Ok(()),
+            Woke::Killed => Err(quiet(Stop::Killed)),
+            Woke::Deadlock(lines) => fail(Stop::Deadlock(lines), loc),
+            Woke::Stop(f) => Err(Flow::Fail(f)),
+        }
+    }
+
+    /// A blocking call's switch point: after it, whether `scope` is
+    /// cancelled, which gives the call `Err(Cancelled)`.
+    pub(crate) fn io_point(&mut self, scope: u32, loc: Loc) -> Eval<bool> {
+        self.switch(Wait::Io, scope, loc)?;
+        Ok(self.world.blocked(scope))
+    }
+
+    /// Ends task `id` at once: hands it the baton with [`Woke::Killed`]
+    /// and takes it back when its stack has unwound. Not a scheduling
+    /// decision, so nothing is drawn.
+    pub(crate) fn kill(&mut self, id: u32) -> Eval<()> {
+        if self.world.sched.done(id) || self.task.is_none() {
+            return Ok(());
+        }
+        let me = self.me();
+        self.world.sched.task(id)?.return_to = Some(me);
+        self.world.sched.task(me)?.state = TState::Blocked(Wait::Join(id));
+        self.hand(id, Woke::Killed)?;
+        self.await_turn()?;
+        self.world.sched.task(me)?.state = TState::Running;
+        Ok(())
+    }
+
+    /// Kills every task of group `g` that has not ended.
+    pub(crate) fn kill_group(&mut self, g: u32) -> Eval<()> {
+        let tasks = self.world.sched.group(g)?.tasks.clone();
+        for t in tasks {
+            self.kill(t)?;
+        }
+        Ok(())
+    }
+
+    /// The safety net at a test's end: every task still alive is killed,
+    /// so each host thread ends before the test's scope joins them.
+    pub(crate) fn kill_all(&mut self) {
+        let n = self.world.sched.tasks.len();
+        for id in 1..n {
+            let Ok(id) = u32::try_from(id) else {
+                break;
+            };
+            if self.kill(id).is_err() {
+                break;
+            }
+        }
+    }
+
+    /// Starts a task in group `g` running `body(io, args…)`; it is ready
+    /// and runs at a later switch point. Spawning is not a switch point.
+    pub(crate) fn start_task(
+        &mut self,
+        g: u32,
+        body: Value,
+        args: Vec<Value>,
+        loc: Loc,
+    ) -> Eval<u32> {
+        let ctx = self.ctx()?.clone();
+        // The test's own task is not counted (TK-13).
+        if self.world.sched.live.len() > MAX_TASKS {
+            return crate::eval::trap(
+                "OutOfMemory",
+                format!("more than {MAX_TASKS} tasks at once"),
+                loc,
+            );
+        }
+        let group_scope = self.world.sched.group(g)?.scope;
+        let scope = self.world.child(group_scope, None);
+        let Ok(id) = u32::try_from(self.world.sched.tasks.len()) else {
+            return internal("too many tasks");
+        };
+        self.world.sched.tasks.push(TaskRec {
+            scope,
+            waits_in: scope,
+            group: Some(g),
+            state: TState::Ready,
+            at: loc,
+            spawned: Some(loc),
+            return_to: None,
+            settled: false,
+        });
+        self.world.sched.group(g)?.tasks.push(id);
+        self.world.sched.live.push(id);
+        let (reply, answer) = mpsc::sync_channel(1);
+        let start = TaskStart {
+            ctx: TaskCtx { id, ..ctx.clone() },
+            scope,
+            body,
+            args,
+            loc,
+            budget: self.budget,
+            natives: self.natives.clone(),
+        };
+        let started =
+            ctx.spawner.send(Spawn { start, reply }).is_ok() && answer.recv().unwrap_or(false);
+        if started {
+            return Ok(id);
+        }
+        // The host refused a thread: the one allocation the heap limit
+        // does not see.
+        self.world.sched.end(id, Ended::Taken)?;
+        crate::eval::trap("OutOfMemory", "could not start a task", loc)
+    }
+
+    /// Records how the running task ended and passes the baton on: back to
+    /// the task that killed it, or to the next one picked.
+    fn finish(&mut self, outcome: Eval<Value>) -> Eval<()> {
+        let me = self.me();
+        let ended = match outcome {
+            Ok(v) | Err(Flow::Return(v) | Flow::Leave(v)) => Ended::Value(v),
+            Err(Flow::Fail(f)) => Ended::Failed(f),
+            Err(Flow::Break | Flow::Continue) => Ended::Failed(Failure {
+                stop: Stop::Unsupported("internal error: `break` outside a loop".into()),
+                loc: None,
+            }),
+        };
+        self.frames.clear();
+        // The thread ends, and its stack with it.
+        self.world.sched.stacks = self.world.sched.stacks.saturating_sub(self.stack_peak);
+        self.stack_peak = 0;
+        // A stop that is not a trap ends the test at once (TK-8).
+        if let Ended::Failed(f) = &ended
+            && !matches!(f.stop, Stop::Killed | Stop::Trap(..))
+            && self.world.sched.task(me)?.return_to.is_none()
+        {
+            let f = f.clone();
+            self.world.sched.end(me, Ended::Taken)?;
+            return self.hand(0, Woke::Stop(f));
+        }
+        // A trap cancels the task's group, and the first one is passed to
+        // the opener at the group's end (DOC-SPEC 9; TK-7).
+        if let Ended::Failed(f) = &ended
+            && matches!(f.stop, Stop::Trap(..))
+            && let Some(g) = self.world.sched.task(me)?.group
+        {
+            let rec = self.world.sched.group(g)?;
+            let scope = rec.scope;
+            if rec.failure.is_none() {
+                rec.failure = Some(f.clone());
+            }
+            self.world.cancel(scope);
+        }
+        self.world.sched.end(me, ended)?;
+        if let Some(back) = self.world.sched.task(me)?.return_to.take() {
+            return self.hand(back, Woke::Go);
+        }
+        match self.world.decide() {
+            Decision::Run(next) => self.hand(next, Woke::Go),
+            Decision::Deadlock => {
+                let lines = self.deadlock_report();
+                self.hand(0, Woke::Deadlock(lines))
+            }
+        }
+    }
+
+    /// DOC-SPEC 11's deadlock report: one line per task still alive, in id
+    /// order, saying what it waits for and where (decision TK-9).
+    fn deadlock_report(&self) -> Vec<String> {
+        let prog = self.program();
+        let place = |l: Loc| crate::position_text(prog, l);
+        let mut lines = Vec::new();
+        for i in &self.world.sched.live {
+            let Some(t) = self.world.sched.tasks.get(*i as usize) else {
+                continue;
+            };
+            let TState::Blocked(wait) = t.state else {
+                continue;
+            };
+            let who = match t.spawned {
+                Some(at) => format!("task {i} (spawned at {})", place(at)),
+                None => "the test".to_string(),
+            };
+            let what = match wait {
+                Wait::Io => "to run".to_string(),
+                Wait::Sleep(_) => "for the clock".to_string(),
+                Wait::Join(other) => format!("for task {other} to end"),
+                Wait::GroupEnd(g) | Wait::AnyDone(g, _) => {
+                    let opened = self
+                        .world
+                        .sched
+                        .groups
+                        .get(g as usize)
+                        .map_or_else(String::new, |g| place(g.opened));
+                    format!("for the tasks of the group opened at {opened}")
+                }
+                Wait::Recv(c) => format!("to receive on channel {c}"),
+                Wait::Send(c) => format!("to send on channel {c}"),
+            };
+            lines.push(format!("{who} waits at {} {what}", place(t.at)));
+        }
+        lines
+    }
+}
+
+/// The body of a spawned task's thread: waits for its first turn, runs its
+/// function, records how it ended and passes the baton on.
+pub(crate) fn task_main(prog: &Program, start: TaskStart) {
+    let mut i = Interp::for_task(prog, &start);
+    let TaskStart {
+        scope,
+        body,
+        args,
+        loc,
+        ..
+    } = start;
+    let outcome = match i.await_turn() {
+        Ok(Woke::Go) => {
+            i.scope = scope;
+            let mut all = vec![Cap::of(CapKind::Io, scope)];
+            all.extend(args);
+            i.call_value(&body, all, loc)
+        }
+        Ok(Woke::Killed | Woke::Deadlock(_) | Woke::Stop(_)) => {
+            drop(args);
+            Err(quiet(Stop::Killed))
+        }
+        // The baton broke: no task can go on.
+        Err(_) => return,
+    };
+    // Its captures are released before the next decision sees the
+    // channels (IMP-20), on every path.
+    drop(body);
+    let _ = i.finish(outcome);
+}
+
+/// Runs `body` on the calling thread as the test's task (task 0), with a
+/// thread that starts the tasks it spawns. Every task's thread has ended
+/// when it returns.
+pub(crate) fn run_as_test<'p, R>(i: &mut Interp<'p>, body: impl FnOnce(&mut Interp<'p>) -> R) -> R {
+    let prog = i.program();
+    std::thread::scope(|s| {
+        let (spawner, requests) = mpsc::channel::<Spawn>();
+        s.spawn(move || {
+            for req in requests {
+                let start = req.start;
+                let ok = std::thread::Builder::new()
+                    .stack_size(TASK_STACK)
+                    .spawn_scoped(s, move || task_main(prog, start))
+                    .is_ok();
+                let _ = req.reply.send(ok);
+            }
+        });
+        i.world.sched.tasks.push(TaskRec {
+            scope: 0,
+            waits_in: 0,
+            group: None,
+            state: TState::Running,
+            at: agl_ir::Loc::default(),
+            spawned: None,
+            return_to: None,
+            settled: false,
+        });
+        i.world.sched.live.push(0);
+        i.task = Some(TaskCtx {
+            id: 0,
+            baton: Arc::new(Baton::new()),
+            spawner,
+        });
+        let r = body(i);
+        i.kill_all();
+        i.task = None;
+        r
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn blocked(world: &mut World, wait: Wait) -> u32 {
+        let id = u32::try_from(world.sched.tasks.len()).unwrap_or(u32::MAX);
+        world.sched.tasks.push(TaskRec {
+            scope: 0,
+            waits_in: 0,
+            group: None,
+            state: TState::Blocked(wait),
+            at: Loc::default(),
+            spawned: None,
+            return_to: None,
+            settled: false,
+        });
+        world.sched.live.push(id);
+        id
+    }
+
+    // Step 4: with no task ready the clock jumps to the earliest sleeper,
+    // and only that one wakes.
+    #[test]
+    fn the_clock_jumps_to_the_earliest_wake() {
+        let mut w = World::new(1);
+        let t0 = w.now;
+        blocked(&mut w, Wait::Sleep(t0 + 5));
+        let early = blocked(&mut w, Wait::Sleep(t0 + 3));
+        assert!(matches!(w.decide(), Decision::Run(t) if t == early));
+        assert_eq!(w.now, t0 + 3);
+    }
+
+    // An `after` timer due at the same instant as a sleeper fires first,
+    // so the receiver it wakes is ready with the sleeper (TK-4); one
+    // draw picks between them.
+    #[test]
+    fn a_timer_fires_before_the_wakes_at_its_instant() {
+        let mut w = World::new(1);
+        let t0 = w.now;
+        w.sched.chans.push(Chan {
+            cap: 1,
+            buf: VecDeque::new(),
+            closed: false,
+            senders: Weak::new(),
+            receivers: Weak::new(),
+            timer: Some(t0 + 4),
+        });
+        w.sched.timers.push(0);
+        let waiter = blocked(&mut w, Wait::Recv(0));
+        let sleeper = blocked(&mut w, Wait::Sleep(t0 + 4));
+        let Decision::Run(first) = w.decide() else {
+            panic!("a deadlock with a timer pending");
+        };
+        assert!(first == waiter || first == sleeper);
+        assert_eq!(w.now, t0 + 4);
+        assert!(w.sched.timers.is_empty());
+        assert!(matches!(
+            w.sched.tasks.get(waiter as usize).map(|t| &t.state),
+            Some(TState::Ready | TState::Running)
+        ));
+    }
+
+    // Nothing ready and nothing pending: a deadlock.
+    #[test]
+    fn nothing_pending_is_a_deadlock() {
+        let mut w = World::new(1);
+        blocked(&mut w, Wait::Recv(0));
+        w.sched.chans.push(Chan {
+            cap: 1,
+            buf: VecDeque::new(),
+            closed: false,
+            senders: Weak::new(),
+            receivers: Weak::new(),
+            timer: None,
+        });
+        // A channel with no sender left is closed to its receiver, so the
+        // waiter wakes; give it a sender to keep it waiting.
+        let tx = Arc::new(End { chan: 0 });
+        if let Some(c) = w.sched.chans.first_mut() {
+            c.senders = Arc::downgrade(&tx);
+        }
+        assert!(matches!(w.decide(), Decision::Deadlock));
+        drop(tx);
+    }
+}

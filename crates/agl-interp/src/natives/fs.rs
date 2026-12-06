@@ -9,7 +9,7 @@ use super::{Entry, bytes, cap, text};
 use crate::eval::{Eval, Flow, Interp};
 use crate::value::{Cap, Text, Value};
 use crate::world::{self, Node};
-use std::rc::Rc;
+use std::sync::Arc;
 
 /// What a file operation failed with: an `fs.Error` variant and its
 /// field, or a stop of the interpreter itself.
@@ -47,7 +47,8 @@ fn run(
     op: impl FnOnce(&mut Interp<'_>, &Cap) -> Done,
 ) -> Eval<Value> {
     let c = cap(args, at)?.clone();
-    if i.world.blocked(c.scope) {
+    let here = i.here;
+    if i.io_point(c.scope, here)? {
         return Ok(i.cancelled());
     }
     match op(i, &c) {
@@ -75,16 +76,16 @@ fn writable(c: &Cap, p: &str) -> Result<String, Fault> {
     path(c, p)
 }
 
-fn read(i: &Interp<'_>, c: &Cap, p: &str) -> Result<Rc<[u8]>, Fault> {
+fn read(i: &Interp<'_>, c: &Cap, p: &str) -> Result<Arc<[u8]>, Fault> {
     match i.world.files.get(&path(c, p)?) {
-        Some(Node::File { data, .. }) => Ok(Rc::clone(data)),
+        Some(Node::File { data, .. }) => Ok(Arc::clone(data)),
         Some(Node::Dir { .. }) => Err(failed("is a directory")),
         None => Err(not_found(p)),
     }
 }
 
 /// Writes `data` to the file at `p`, whose parent must be a directory.
-fn write(i: &mut Interp<'_>, c: &Cap, p: &str, data: Rc<[u8]>) -> Result<(), Fault> {
+fn write(i: &mut Interp<'_>, c: &Cap, p: &str, data: Arc<[u8]>) -> Result<(), Fault> {
     let at = writable(c, p)?;
     publish(i, at, p, data)
 }
@@ -94,7 +95,7 @@ pub(super) fn publish_bytes(
     i: &mut Interp<'_>,
     at: String,
     shown: &str,
-    data: Rc<[u8]>,
+    data: Arc<[u8]>,
 ) -> Eval<Result<(), Value>> {
     match publish(i, at, shown, data) {
         Ok(()) => Ok(Ok(())),
@@ -123,7 +124,7 @@ fn creatable(i: &Interp<'_>, c: &Cap, p: &str) -> Result<String, Fault> {
 
 /// Puts `data` at canonical path `at`, which the caller wrote as `shown`:
 /// its parent must be a directory, and `at` must not be one.
-fn publish(i: &mut Interp<'_>, at: String, shown: &str, data: Rc<[u8]>) -> Result<(), Fault> {
+fn publish(i: &mut Interp<'_>, at: String, shown: &str, data: Arc<[u8]>) -> Result<(), Fault> {
     match i.world.files.get(world::parent(&at)) {
         Some(Node::Dir { .. }) if !at.is_empty() => {}
         _ => return Err(not_found(shown)),
@@ -170,12 +171,12 @@ pub(super) const ENTRIES: &[Entry] = &[
     }),
     Entry(&["Fs"], "write_string", |i, _, a, _| {
         let p = text(a, 1)?.str().to_string();
-        let data: Rc<[u8]> = Rc::from(text(a, 2)?.bytes());
+        let data: Arc<[u8]> = Arc::from(text(a, 2)?.bytes());
         run(i, a, 0, |i, c| write(i, c, &p, data).map(|()| Value::Unit))
     }),
     Entry(&["Fs"], "write_bytes", |i, _, a, _| {
         let p = text(a, 1)?.str().to_string();
-        let data: Rc<[u8]> = Rc::from(bytes(a, 2)?.bytes());
+        let data: Arc<[u8]> = Arc::from(bytes(a, 2)?.bytes());
         run(i, a, 0, |i, c| write(i, c, &p, data).map(|()| Value::Unit))
     }),
     Entry(&["Fs"], "list", |i, _, a, _| {
@@ -314,11 +315,11 @@ pub(super) const ENTRIES: &[Entry] = &[
         // A view of a path above the root sees nothing: each use of it is
         // `Denied`.
         let root = c.root.as_deref().and_then(|r| world::resolve(r, p));
-        Ok(Value::Cap(Rc::new(Cap { root, ..c.clone() })))
+        Ok(Value::Cap(Arc::new(Cap { root, ..c.clone() })))
     }),
     Entry(&["Fs"], "read_only", |_, _, a, _| {
         let c = cap(a, 0)?;
-        Ok(Value::Cap(Rc::new(Cap {
+        Ok(Value::Cap(Arc::new(Cap {
             read_only: true,
             ..c.clone()
         })))

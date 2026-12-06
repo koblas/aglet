@@ -1,0 +1,36 @@
+module app
+
+import std.task
+
+// Receives until the channel is closed and drained.
+pub fn drain<T>(io: Io, inbox: Receiver<T>) -> Result<List<T>, Cancelled> {
+  var seen: List<T> = []
+  while let Some(m) = inbox.recv(io)? {
+    seen.push(m)
+  }
+  return Ok(seen)
+}
+
+// Sends each of `items`, logging each send as it returns.
+pub fn feed(io: Io, out: Sender<Int>, items: List<Int>) -> Result<(), task.Closed | Cancelled> {
+  for n in items {
+    out.send(io, n)?
+    io.log.info(f"sent {n}")
+  }
+  return Ok(())
+}
+
+pub fn sent(r: Result<(), task.Closed | Cancelled>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(e) => f"{e}",
+  }
+}
+
+pub fn received<T>(r: Result<Option<T>, Cancelled>) -> String {
+  match r {
+    Ok(Some(_)) => "some",
+    Ok(None) => "none",
+    Err(e) => f"{e}",
+  }
+}

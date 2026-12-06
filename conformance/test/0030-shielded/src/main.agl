@@ -1,0 +1,8 @@
+module app
+
+pub fn outcome<T>(r: Result<T, Cancelled>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(e) => f"{e}",
+  }
+}

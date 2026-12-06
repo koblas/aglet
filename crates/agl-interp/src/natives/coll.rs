@@ -1,6 +1,6 @@
 //! `List`, `Map` and `Set` members and `std.list` (DOC-SPEC 13,
 //! "Collections"). A `mut self` member changes `args[0]` through
-//! `Rc::make_mut`: in place when the caller's value has one owner.
+//! `Arc::make_mut`: in place when the caller's value has one owner.
 
 use super::order::{dedup, search, sort};
 use super::{Entry, arg, list, natural, receiver, size};
@@ -8,7 +8,7 @@ use crate::eval::{Eval, Interp, internal};
 use crate::value::{Value, equal};
 use agl_ir::Loc;
 use std::cmp::Ordering;
-use std::rc::Rc;
+use std::sync::Arc;
 
 pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["List", "Map", "Set"], "len", |_, _, a, _| {
@@ -156,7 +156,7 @@ pub(super) const ENTRIES: &[Entry] = &[
                 _ => out.push((k, v)),
             }
         }
-        Ok(Value::Map(Rc::new(out)))
+        Ok(Value::Map(Arc::new(out)))
     }),
     Entry(&["Map"], "get", |i, _, a, loc| {
         let (es, k) = (entries(a)?, arg(a, 1)?);
@@ -175,7 +175,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         let Value::Map(es) = receiver(a)? else {
             return internal("a `Map` member of a value that is no Map");
         };
-        map_insert(i, Rc::make_mut(es), k, v, loc)?;
+        map_insert(i, Arc::make_mut(es), k, v, loc)?;
         Ok(Value::Unit)
     }),
     Entry(&["Map"], "remove", |i, _, a, loc| {
@@ -185,7 +185,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         };
         let at = search(i, es, by_key, &k, loc)?;
         let v = match at {
-            Ok(at) if at < es.len() => Some(Rc::make_mut(es).remove(at).1),
+            Ok(at) if at < es.len() => Some(Arc::make_mut(es).remove(at).1),
             _ => None,
         };
         Ok(i.option(v))
@@ -211,7 +211,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["Set"], "from", |i, _, a, loc| {
         let xs = sort(i, list(a, 0)?.to_vec(), itself, loc)?;
         // Of equal items the first stays (SR-13).
-        Ok(Value::Set(Rc::new(dedup(i, xs, loc)?)))
+        Ok(Value::Set(Arc::new(dedup(i, xs, loc)?)))
     }),
     Entry(&["Set"], "has", |i, _, a, loc| {
         let (xs, x) = (set(a, 0)?, arg(a, 1)?);
@@ -222,7 +222,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         let Value::Set(xs) = receiver(a)? else {
             return internal("a `Set` member of a value that is no Set");
         };
-        set_insert(i, Rc::make_mut(xs), x, loc)?;
+        set_insert(i, Arc::make_mut(xs), x, loc)?;
         Ok(Value::Unit)
     }),
     Entry(&["Set"], "remove", |i, _, a, loc| {
@@ -233,7 +233,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         if let Ok(at) = search(i, xs, itself, &x, loc)?
             && at < xs.len()
         {
-            Rc::make_mut(xs).remove(at);
+            Arc::make_mut(xs).remove(at);
         }
         Ok(Value::Unit)
     }),
@@ -288,7 +288,7 @@ fn truth(v: Value) -> Eval<bool> {
 }
 
 fn pair(a: Value, b: Value) -> Value {
-    Value::Tuple(Rc::new(vec![a, b]))
+    Value::Tuple(Arc::new(vec![a, b]))
 }
 
 fn unpair(p: &Value) -> Eval<(Value, Value)> {
@@ -304,7 +304,7 @@ fn unpair(p: &Value) -> Eval<(Value, Value)> {
 /// The items of the `List` receiver, to change.
 fn items_mut(a: &mut [Value]) -> Eval<&mut Vec<Value>> {
     match receiver(a)? {
-        Value::List(xs) => Ok(Rc::make_mut(xs)),
+        Value::List(xs) => Ok(Arc::make_mut(xs)),
         _ => internal("a `List` member of a value that is no List"),
     }
 }
@@ -351,14 +351,14 @@ fn sort_by(i: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value
     Ok(Value::list(keyed.into_iter().map(|(_, x)| x).collect()))
 }
 
-fn entries(a: &[Value]) -> Eval<&Rc<Vec<(Value, Value)>>> {
+fn entries(a: &[Value]) -> Eval<&Arc<Vec<(Value, Value)>>> {
     match arg(a, 0)? {
         Value::Map(es) => Ok(es),
         _ => internal("a `Map` member of a value that is no Map"),
     }
 }
 
-fn set(a: &[Value], i: usize) -> Eval<&Rc<Vec<Value>>> {
+fn set(a: &[Value], i: usize) -> Eval<&Arc<Vec<Value>>> {
     match arg(a, i)? {
         Value::Set(xs) => Ok(xs),
         _ => internal("a `Set` member of a value that is no Set"),
@@ -419,7 +419,7 @@ fn union(i: &mut Interp<'_>, a: &[Value], loc: Loc) -> Eval<Value> {
         };
         out.extend(next.cloned());
     }
-    Ok(Value::Set(Rc::new(out)))
+    Ok(Value::Set(Arc::new(out)))
 }
 
 /// The items of the receiver that are (`keep`) or are not in the other.
@@ -431,5 +431,5 @@ fn set_filter(i: &mut Interp<'_>, a: &[Value], keep: bool, loc: Loc) -> Eval<Val
             out.push(x.clone());
         }
     }
-    Ok(Value::Set(Rc::new(out)))
+    Ok(Value::Set(Arc::new(out)))
 }

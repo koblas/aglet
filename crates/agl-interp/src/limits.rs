@@ -98,6 +98,10 @@ pub(crate) struct Budget {
     heap_base: usize,
     /// Steps taken since the run began.
     steps: u64,
+    /// Host stack the run's spawned tasks have touched, counted with the
+    /// heap: a task's thread holds its deepest stack until it ends
+    /// (design 045, decision TK-13).
+    pub(crate) stacks: usize,
 }
 
 impl Budget {
@@ -108,7 +112,22 @@ impl Budget {
             stack_base: stack_mark(),
             heap_base: heap_now(),
             steps: 0,
+            stacks: 0,
         }
+    }
+
+    /// The same budget for a task on another thread, whose host stack is
+    /// `stack` bytes: its stack is measured from here, and its share is
+    /// at most that stack less a margin.
+    pub(crate) fn rebased(mut self, stack: usize) -> Budget {
+        self.stack_base = stack_mark();
+        self.limits.stack = self.limits.stack.min(stack.saturating_sub(32 << 20));
+        self
+    }
+
+    /// Bytes of host stack in use below where the run began.
+    pub(crate) fn depth(&self) -> usize {
+        self.stack_base.abs_diff(stack_mark())
     }
 
     /// Counts one evaluation step and checks every limit.
@@ -132,7 +151,7 @@ impl Budget {
 
     /// Whether the run has passed its stack or heap limit.
     pub(crate) fn check(&self) -> Option<Exceeded> {
-        if self.stack_base.abs_diff(stack_mark()) > self.limits.stack {
+        if self.depth() > self.limits.stack {
             return Some(Exceeded::Stack);
         }
         if self.heap_used() > self.limits.heap {
@@ -143,7 +162,9 @@ impl Budget {
 
     /// Heap bytes the process holds beyond the run's start.
     fn heap_used(&self) -> usize {
-        heap_now().saturating_sub(self.heap_base)
+        heap_now()
+            .saturating_sub(self.heap_base)
+            .saturating_add(self.stacks)
     }
 
     /// Heap bytes the run may still allocate.

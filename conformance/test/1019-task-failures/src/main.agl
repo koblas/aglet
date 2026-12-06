@@ -1,0 +1,21 @@
+module app
+
+import std.time
+
+pub fn grow(n: Int) -> Int {
+  n * n
+}
+
+// Sleeps `span`, whatever comes of it.
+pub fn nap(io: Io, span: time.Duration) {
+  let _ = io.clock.sleep(span).is_ok()
+}
+
+// Recurses `n` deep, then naps: the task holds that much host stack.
+pub fn dive(io: Io; n: Int) -> Int {
+  if n == 0 {
+    nap(io, time.seconds(5))
+    return 0
+  }
+  return 1 + dive(io, n: n - 1)
+}

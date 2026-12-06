@@ -99,9 +99,31 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["Clock"], "sleep", |i, _, a, loc| {
         let scope = super::scope(a, 0)?;
         let d = span(a, 1)?;
-        match i.world.sleep(scope, d) {
-            Some(woke) => Ok(i.unit_or_cancelled(woke)),
-            None => clock_overflow(loc),
-        }
+        i.sleep(scope, d, loc)
     }),
 ];
+
+impl crate::eval::Interp<'_> {
+    /// `Clock.sleep` (DOC-SPEC 11; decisions SM-2, SM-5): a switch point,
+    /// then a wait for the clock. A deadline at or before the wake time
+    /// wins, and then the clock stops at it. A wake time past `Instant`'s
+    /// range traps, unless a deadline comes first.
+    fn sleep(&mut self, scope: u32, span: i128, loc: Loc) -> Eval<Value> {
+        let wake = self.world.now.saturating_add(span.max(0));
+        let past = i64::try_from(wake).is_err();
+        if past && !self.world.blocked(scope) && self.world.deadline(scope).is_none_or(|d| d > wake)
+        {
+            return clock_overflow(loc);
+        }
+        self.switch(crate::sched::Wait::Io, scope, loc)?;
+        loop {
+            if self.world.blocked(scope) {
+                return Ok(self.cancelled());
+            }
+            if self.world.now >= wake {
+                return Ok(self.result(Ok(Value::Unit)));
+            }
+            self.switch(crate::sched::Wait::Sleep(wake), scope, loc)?;
+        }
+    }
+}

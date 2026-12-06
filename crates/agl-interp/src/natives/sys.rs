@@ -7,12 +7,12 @@ use crate::eval::{Eval, Flow, Interp, Stop, fail, trap};
 use crate::value::{Cap, CapKind, Value};
 use crate::world::{self, World};
 use agl_ir::Loc;
-use std::rc::Rc;
+use std::sync::Arc;
 
 pub(super) const ENTRIES: &[Entry] = &[
-    Entry(&["Io"], "checkpoint", |i, _, a, _| {
+    Entry(&["Io"], "checkpoint", |i, _, a, loc| {
         let s = scope(a, 0)?;
-        let live = !i.world.blocked(s);
+        let live = !i.io_point(s, loc)?;
         Ok(i.unit_or_cancelled(live))
     }),
     Entry(&["Io"], "within", |i, _, a, loc| {
@@ -20,21 +20,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         let limit = super::time::span(a, 1)?;
         let body = arg(a, 2)?.clone();
         let child = i.world.child(parent, Some(limit));
-        let v = i.in_scope(child, |i| {
-            i.call_value(&body, vec![Cap::of(CapKind::Io, child)], loc)
-        })?;
-        let timed = i.prog().prelude.timed;
-        let out = i.world.deadline(child).is_some_and(|d| d <= i.world.now)
-            || i.world
-                .scopes
-                .get(child as usize)
-                .is_some_and(|s| s.cancelled);
-        Ok(if out {
-            drop(v);
-            Value::data(timed, Some(1), Vec::new())
-        } else {
-            Value::data(timed, Some(0), vec![v])
-        })
+        i.timed(child, &body, loc)
     }),
     Entry(&["Io"], "isolate", |i, _, a, loc| {
         let parent = scope(a, 0)?;
@@ -42,16 +28,16 @@ pub(super) const ENTRIES: &[Entry] = &[
         let child = i.world.child(parent, None);
         i.isolate(&body, child, loc)
     }),
-    Entry(&["Console"], "print", |i, _, a, _| {
+    Entry(&["Console"], "print", |i, _, a, loc| {
         let line = text(a, 1)?.str().to_string();
-        let live = !i.world.blocked(scope(a, 0)?);
+        let live = !i.io_point(scope(a, 0)?, loc)?;
         if live {
             i.world.printed.push(line);
         }
         Ok(i.unit_or_cancelled(live))
     }),
-    Entry(&["Console"], "read_line", |i, _, a, _| {
-        if i.world.blocked(scope(a, 0)?) {
+    Entry(&["Console"], "read_line", |i, _, a, loc| {
+        if i.io_point(scope(a, 0)?, loc)? {
             return Ok(i.cancelled());
         }
         let line = i.world.stdin.pop_front().map(|l| Value::string(&l));
@@ -79,7 +65,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         log(i, "error", a, true)
     }),
     Entry(&["Proc"], "run", |i, _, a, loc| {
-        if i.world.blocked(scope(a, 0)?) {
+        if i.io_point(scope(a, 0)?, loc)? {
             return Ok(i.cancelled());
         }
         // A program `testing.program` scripted runs its handler on the
@@ -94,7 +80,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     }),
     Entry(&["testing"], "file", |i, _, a, loc| {
         let path = text(a, 1)?.str().to_string();
-        let content: Rc<[u8]> = Rc::from(text(a, 2)?.bytes());
+        let content: Arc<[u8]> = Arc::from(text(a, 2)?.bytes());
         let Some(p) = world::resolve("", &path) else {
             return fail(
                 Stop::Fail(format!("testing.file: `{path}` climbs above the root")),
@@ -189,6 +175,31 @@ fn log(i: &mut Interp<'_>, level: &str, a: &[Value], fields: bool) -> Eval<Value
 }
 
 impl Interp<'_> {
+    /// `within` and `shielded` (DOC-SPEC 11): runs `body` in scope
+    /// `child`; `TimedOut` when the scope's deadline passed or it was
+    /// cancelled before the body returned, its value discarded (IMP-18).
+    pub(crate) fn timed(&mut self, child: u32, body: &Value, loc: Loc) -> Eval<Value> {
+        let v = self.in_scope(child, |i| {
+            i.call_value(body, vec![Cap::of(CapKind::Io, child)], loc)
+        })?;
+        let timed = self.prog().prelude.timed;
+        let out = self
+            .world
+            .deadline(child)
+            .is_some_and(|d| d <= self.world.now)
+            || self
+                .world
+                .scopes
+                .get(child as usize)
+                .is_some_and(|s| s.cancelled);
+        Ok(if out {
+            drop(v);
+            Value::data(timed, Some(1), Vec::new())
+        } else {
+            Value::data(timed, Some(0), vec![v])
+        })
+    }
+
     /// Runs `f` with `scope` as the running scope, and restores the outer
     /// one on every path.
     fn in_scope(&mut self, scope: u32, f: impl FnOnce(&mut Self) -> Eval<Value>) -> Eval<Value> {
@@ -237,7 +248,7 @@ impl World {
     /// Puts a file at canonical path `p`, making its parent directories;
     /// refused, with the reason, where a parent is a file or `p` is a
     /// directory.
-    pub(crate) fn put_file(&mut self, p: &str, data: Rc<[u8]>) -> Result<(), &'static str> {
+    pub(crate) fn put_file(&mut self, p: &str, data: Arc<[u8]>) -> Result<(), &'static str> {
         if p.is_empty() || matches!(self.files.get(p), Some(world::Node::Dir { .. })) {
             return Err("is a directory");
         }

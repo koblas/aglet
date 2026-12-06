@@ -1462,12 +1462,11 @@ impl<'c, 'a> Body<'c, 'a> {
         let loc = self.loc(n);
         self.open.push(Open::default());
         let mut params = Vec::new();
-        let mut mut_param = false;
+        // A `mut` parameter is a slot like any other: `Locked.with` reads
+        // its final value back (design 045). A `mut` argument through a
+        // function value is still not built (#130).
         if let Some(list) = self.ast().node_of(n, SyntaxKind::LamParamList) {
             for p in self.ast().nodes(list).collect::<Vec<_>>() {
-                if self.ast().has_keyword(p, Keyword::Mut) {
-                    mut_param = true;
-                }
                 let pat = match self.ast().node_of(p, SyntaxKind::TuplePat) {
                     Some(tp) => self.pattern(tp),
                     None => Pat::Bind(self.binding(p)),
@@ -1480,12 +1479,6 @@ impl<'c, 'a> Body<'c, 'a> {
             None => self.unsupported(n, "internal error: a lambda with no body".into()),
         };
         let open = self.open.pop().unwrap_or_default();
-        if mut_param {
-            return self.unsupported(
-                n,
-                not_built("a lambda with a `mut` parameter", MUT_THROUGH_VALUE),
-            );
-        }
         let captures = open.used.difference(&open.bound).copied().collect();
         let mut all = self.cx.lambdas.borrow_mut();
         let id = all.len();

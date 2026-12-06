@@ -6,7 +6,7 @@
 
 use crate::value::Value;
 use std::collections::{BTreeMap, VecDeque};
-use std::rc::Rc;
+use std::sync::Arc;
 
 /// Nanoseconds from 1970-01-01T00:00:00Z to the virtual clock's start,
 /// 2000-01-01T00:00:00Z (decision SM-3).
@@ -99,19 +99,23 @@ impl SplitMix64 {
 }
 
 /// A scope of the tree (DOC-SPEC 11): the test's at index 0, and one per
-/// `within` or `isolate`.
+/// `within`, `isolate`, `shielded`, group and task.
 #[derive(Clone, Debug)]
 pub(crate) struct Scope {
     pub(crate) parent: Option<u32>,
-    /// Virtual nanoseconds; never later than the parent's.
+    /// Virtual nanoseconds; never later than the parent's, except under a
+    /// shield.
     pub(crate) deadline: Option<i128>,
     pub(crate) cancelled: bool,
+    /// A `shielded` scope: the cancellation and deadlines above it do not
+    /// reach it or its descendants (DOC-SPEC 11).
+    pub(crate) shield: bool,
 }
 
 /// A node of the file system.
 #[derive(Clone, Debug)]
 pub(crate) enum Node {
-    File { data: Rc<[u8]>, modified: i128 },
+    File { data: Arc<[u8]>, modified: i128 },
     Dir { modified: i128 },
 }
 
@@ -136,6 +140,9 @@ pub(crate) struct World {
     /// the index a `Value::Res` holds; `None` once finished or closed
     /// (design 044).
     pub(crate) res: Vec<Option<crate::natives::stream::Res>>,
+    /// The tasks, groups, channels and cells, and the scheduler's
+    /// generator (design 045).
+    pub(crate) sched: crate::sched::Sched,
 }
 
 impl Default for World {
@@ -155,6 +162,7 @@ impl World {
                 parent: None,
                 deadline: None,
                 cancelled: false,
+                shield: false,
             }],
             files,
             env: BTreeMap::new(),
@@ -165,6 +173,27 @@ impl World {
             programs: BTreeMap::new(),
             rand: SplitMix64::new(seed),
             res: Vec::new(),
+            sched: crate::sched::Sched::new(seed),
+        }
+    }
+
+    /// A world that holds nothing, left in a task's place while another
+    /// task holds the real one; it allocates nothing.
+    pub(crate) fn empty() -> Self {
+        World {
+            now: 0,
+            start: 0,
+            scopes: Vec::new(),
+            files: BTreeMap::new(),
+            env: BTreeMap::new(),
+            platform: None,
+            stdin: VecDeque::new(),
+            printed: Vec::new(),
+            log: Vec::new(),
+            programs: BTreeMap::new(),
+            rand: SplitMix64::new(0),
+            res: Vec::new(),
+            sched: crate::sched::Sched::new(0),
         }
     }
 
@@ -181,11 +210,32 @@ impl World {
             parent: Some(parent),
             deadline,
             cancelled: false,
+            shield: false,
         });
         u32::try_from(self.scopes.len() - 1).unwrap_or(0)
     }
 
-    /// The earliest deadline of `scope` and its ancestors.
+    /// A shielded child of `parent` (DOC-SPEC 11): its deadline is `limit`
+    /// from now, its own, and nothing above it reaches it.
+    pub(crate) fn shielded(&mut self, parent: u32, limit: i128) -> u32 {
+        self.scopes.push(Scope {
+            parent: Some(parent),
+            deadline: Some(self.now.saturating_add(limit.max(0))),
+            cancelled: false,
+            shield: true,
+        });
+        u32::try_from(self.scopes.len() - 1).unwrap_or(0)
+    }
+
+    /// Cancels `scope`, and so its descendants up to a shield.
+    pub(crate) fn cancel(&mut self, scope: u32) {
+        if let Some(s) = self.scopes.get_mut(scope as usize) {
+            s.cancelled = true;
+        }
+    }
+
+    /// The earliest deadline of `scope` and its ancestors, up to and
+    /// including the nearest shield.
     pub(crate) fn deadline(&self, scope: u32) -> Option<i128> {
         let mut best: Option<i128> = None;
         let mut at = Some(scope);
@@ -193,7 +243,7 @@ impl World {
             if let Some(d) = s.deadline {
                 best = Some(best.map_or(d, |b| b.min(d)));
             }
-            at = s.parent;
+            at = if s.shield { None } else { s.parent };
         }
         best
     }
@@ -214,30 +264,9 @@ impl World {
                 s.cancelled = true;
             }
             hit |= s.cancelled;
-            at = s.parent;
+            at = if s.shield { None } else { s.parent };
         }
         hit
-    }
-
-    /// Sleeps `span` in `scope`: `Some(false)` when a deadline comes first,
-    /// and then the clock stops at that deadline; `None` when the wake time
-    /// is past `Instant`'s range (decision SM-5), the clock unmoved.
-    pub(crate) fn sleep(&mut self, scope: u32, span: i128) -> Option<bool> {
-        if self.blocked(scope) {
-            return Some(false);
-        }
-        let wake = self.now.saturating_add(span.max(0));
-        match self.deadline(scope) {
-            Some(d) if d <= wake => {
-                self.now = self.now.max(d);
-                self.blocked(scope);
-                Some(false)
-            }
-            _ => {
-                self.advance(span)?;
-                Some(true)
-            }
-        }
     }
 
     /// Moves the clock `span` forward (a negative span leaves it, decision
@@ -507,20 +536,32 @@ mod tests {
     }
 
     #[test]
-    fn a_sleep_past_a_deadline_stops_there() {
+    fn a_passed_deadline_cancels_its_scope_only() {
         let mut w = World::new(0);
         let inner = w.child(0, Some(800_000_000));
-        assert_eq!(w.sleep(inner, 2 * NS_PER_SEC), Some(false));
-        assert_eq!(w.now - w.start, 800_000_000);
+        w.now += 800_000_000;
         assert!(w.blocked(inner));
         assert!(!w.blocked(0));
+    }
+
+    #[test]
+    fn a_shield_stops_cancellation_and_deadlines_from_above() {
+        let mut w = World::new(0);
+        let outer = w.child(0, Some(10));
+        let safe = w.shielded(outer, 1_000);
+        let deep = w.child(safe, Some(5_000));
+        w.cancel(outer);
+        assert!(w.blocked(outer));
+        assert!(!w.blocked(safe));
+        assert_eq!(w.deadline(deep), Some(w.now + 1_000));
+        w.now += 1_000;
+        assert!(w.blocked(deep));
     }
 
     #[test]
     fn the_clock_stays_within_an_instant() {
         let mut w = World::new(0);
         let room = i128::from(i64::MAX) - w.now;
-        assert_eq!(w.sleep(0, room + 1), None);
         assert_eq!(w.advance(room + 1), None);
         assert_eq!(w.now, w.start);
         assert_eq!(w.advance(room), Some(()));

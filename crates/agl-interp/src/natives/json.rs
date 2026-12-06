@@ -15,7 +15,7 @@ use crate::world;
 use agl_ir::{Codec, CodecId, FloatTy, IntTy, Loc, OrdBy, Program, Shape};
 use std::cmp::Ordering;
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 pub(crate) const ENTRIES: &[Entry] = &[
     Entry(&["json"], "parse", |i, _, a, loc| {
@@ -46,7 +46,7 @@ pub(crate) const ENTRIES: &[Entry] = &[
         let Some(ty) = i.prog().std_type("http.Response") else {
             return internal("no `http.Response`");
         };
-        let header = Value::Tuple(Rc::new(vec![
+        let header = Value::Tuple(Arc::new(vec![
             Value::string("content-type"),
             Value::string("application/json"),
         ]));
@@ -595,7 +595,7 @@ fn decode(i: &mut Interp<'_>, c: CodecId, json: &Json, loc: Loc) -> Eval<Decoded
         }
         (Codec::Tuple(cs), Json::Arr(js)) if cs.len() == js.len() => {
             match items(i, cs.iter().copied().zip(js), loc)? {
-                Ok(xs) => Value::Tuple(Rc::new(xs)),
+                Ok(xs) => Value::Tuple(Arc::new(xs)),
                 Err(e) => return Ok(Err(e)),
             }
         }
@@ -613,7 +613,7 @@ fn decode(i: &mut Interp<'_>, c: CodecId, json: &Json, loc: Loc) -> Eval<Decoded
             };
             let keyed: Vec<(usize, Value)> = xs.into_iter().enumerate().collect();
             match sorted(i, keyed, ord, |(_, v)| v, loc)? {
-                Ok(xs) => Value::Set(Rc::new(xs.into_iter().map(|(_, v)| v).collect())),
+                Ok(xs) => Value::Set(Arc::new(xs.into_iter().map(|(_, v)| v).collect())),
                 Err(at) => {
                     return Ok(Err(
                         DecodeError::new("duplicate item".into()).at(Seg::Index(at))
@@ -823,7 +823,7 @@ fn map(
         (false, j) => return Ok(expected("an array of pairs", j)),
     }
     match sorted(i, es, ord, |(_, (k, _))| k, loc)? {
-        Ok(es) => Ok(Ok(Value::Map(Rc::new(
+        Ok(es) => Ok(Ok(Value::Map(Arc::new(
             es.into_iter().map(|(_, e)| e).collect(),
         )))),
         // Two member names equal under the key's order: path of the later.
@@ -934,7 +934,7 @@ fn value_of(i: &mut Interp<'_>, json: &Json, loc: Loc) -> Eval<Decoded> {
                 .into_iter()
                 .map(|(k, v)| (Value::string(k), v))
                 .collect();
-            ("Object", vec![Value::Map(Rc::new(es))])
+            ("Object", vec![Value::Map(Arc::new(es))])
         }
     };
     let v = variant(name)?;

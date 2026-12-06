@@ -1,0 +1,8 @@
+ok    app.shielded_ignores_the_outer_cancellation
+ok    app.shielded_has_its_own_deadline
+ok    app.a_shielded_deadline_outlasts_its_parent
+ok    app.shielded_finishes
+ok    app.within_inside_shielded
+ok    app.a_group_cancellation_stops_at_a_shield
+
+6 tests: 6 passed, 0 failed

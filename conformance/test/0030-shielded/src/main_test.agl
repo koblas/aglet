@@ -1,0 +1,79 @@
+module app
+
+import std.testing
+import std.time
+
+// The surrounding cancellation does not reach a shielded scope: cleanup
+// after a deadline can still do I/O (DOC-SPEC 11, 10).
+fn shielded_ignores_the_outer_cancellation(t: Test) {
+  let r = t.io
+    .within(time.ms(10), fn(inner) {
+      testing.advance(inner, time.ms(10))
+      let outer = outcome(inner.checkpoint())
+      let cleanup = inner.shielded(time.seconds(1), fn(safe) {
+        outcome(safe.console.print("cleanup"))
+      })
+      return (outer, cleanup)
+    })
+  t.equal(r, want: TimedOut)
+  t.equal(testing.printed(t.io), want: ["cleanup"])
+}
+
+// Its own deadline still holds, so it cannot hang.
+fn shielded_has_its_own_deadline(t: Test) {
+  let r = t.io.shielded(time.ms(20), fn(safe) { outcome(safe.clock.sleep(time.seconds(5))) })
+  t.equal(r, want: TimedOut)
+  t.equal(t.io.elapsed(), want: time.ms(20))
+}
+
+// A shielded deadline may be later than its parent's: it is its own
+// (the exception to "never later than its parent's").
+fn a_shielded_deadline_outlasts_its_parent(t: Test) {
+  let r = t.io
+    .within(time.ms(10), fn(inner) {
+      inner.shielded(time.ms(100), fn(safe) { outcome(safe.clock.sleep(time.ms(50))) })
+    })
+  t.equal(r, want: TimedOut)
+  t.equal(t.io.elapsed(), want: time.ms(50))
+}
+
+fn shielded_finishes(t: Test) {
+  t.equal(t.io.shielded(time.seconds(1), fn(safe) { 3 }), want: Finished(3))
+}
+
+// Inside a shielded scope a nested `within` is bounded by the shield's
+// deadline, not the cancelled parent's.
+fn within_inside_shielded(t: Test) {
+  let r = t.io
+    .within(time.ms(10), fn(inner) {
+      testing.advance(inner, time.ms(10))
+      return inner.shielded(time.seconds(1), fn(safe) {
+        let x = safe.within(time.ms(5), fn(deep) { outcome(deep.clock.sleep(time.ms(1))) })
+        let text = match x {
+          Finished(s) => s,
+          TimedOut => "timed out",
+        }
+        return outcome(safe.console.print(text))
+      })
+    })
+  t.equal(r, want: TimedOut)
+  t.equal(testing.printed(t.io), want: ["ok"])
+  t.equal(t.io.elapsed(), want: time.ms(11))
+}
+
+// A group's cancellation stops at a shield: the task's shielded cleanup
+// still prints after the body cancelled it.
+fn a_group_cancellation_stops_at_a_shield(t: Test) {
+  t.io
+    .group(fn(g) {
+      let job = g.spawn(fn(io) {
+        let first = outcome(io.checkpoint())
+        let r = io.shielded(time.seconds(1), fn(safe) {
+          outcome(safe.console.print(f"cleanup after {first}"))
+        })
+        return r
+      })
+      job.cancel()
+    })
+  t.equal(testing.printed(t.io), want: ["cleanup after cancelled"])
+}

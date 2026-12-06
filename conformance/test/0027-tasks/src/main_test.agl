@@ -1,0 +1,194 @@
+module app
+
+import std.task
+import std.testing
+import std.time
+
+// The messages of the test's log lines, in order.
+// Spawns a task and, when `early`, returns before joining it: a task can
+// be left unjoined only on a path (E0331 refuses `let _ =`).
+fn leave_unjoined(io: Io; early: Bool) {
+  io.group(fn(g) {
+    let job = g.spawn(fn(t) { nap(t, "job", time.seconds(10)) })
+    g.io.log.info("body ends")
+    if early {
+      return
+    }
+    job.join()
+  })
+}
+
+fn messages(io: Io) -> List<String> {
+  testing.log_lines(io)
+}
+
+// The log line `io.log.info(m)` writes (decision SM-7).
+fn info(m: String) -> String { f"\{\"level\":\"info\",\"message\":\"{m}\"\}" }
+
+fn join_gives_the_result(t: Test) {
+  let n = t.io
+    .group(fn(g) {
+      let a = g.spawn(fn(io) { 20 })
+      let b = g.spawn(fn(io) { 22 })
+      return a.join() + b.join()
+    })
+  t.equal(n, want: 42)
+}
+
+fn the_group_gives_the_body_value(t: Test) {
+  t.equal(t.io.group(fn(g) { "done" }), want: "done")
+}
+
+fn tasks_wait_in_virtual_time(t: Test) {
+  t.io
+    .group(fn(g) {
+      let a = g.spawn(fn(io) { nap(io, "a", time.seconds(2)) })
+      let b = g.spawn(fn(io) { nap(io, "b", time.seconds(1)) })
+      a.join()
+      b.join()
+    })
+  t.equal(messages(t.io), want: [info("b: ok"), info("a: ok")])
+  t.equal(t.io.elapsed(), want: time.seconds(2))
+}
+
+// `cancel` sets the flag and returns at once; the group still waits for
+// the task, which sees `Err(Cancelled)` (DOC-SPEC 11, rule 3).
+fn cancel_sets_the_flag_and_returns(t: Test) {
+  t.io
+    .group(fn(g) {
+      let job = g.spawn(fn(io) { nap(io, "job", time.seconds(10)) })
+      nap(g.io, "body", time.seconds(1))
+      job.cancel()
+      g.io.log.info("cancelled")
+    })
+  t.equal(messages(t.io), want: [info("body: ok"), info("cancelled"), info("job: cancelled")])
+  t.equal(t.io.elapsed(), want: time.seconds(1))
+}
+
+// When the body returns, each task not joined is cancelled, and the group
+// waits for it (rule 4).
+fn unjoined_tasks_are_cancelled_at_the_end(t: Test) {
+  leave_unjoined(t.io, early: true)
+  t.equal(messages(t.io), want: [info("body ends"), info("job: cancelled")])
+  t.equal(t.io.elapsed(), want: time.ns(0))
+}
+
+// Cooperative cancellation: a loop that only calls `checkpoint` stops.
+// Each checkpoint is a switch point, so the body gets turns; the clock
+// never moves while a task is ready (DOC-SPEC 11).
+fn checkpoint_ends_a_spin(t: Test) {
+  t.io
+    .group(fn(g) {
+      let job = g.spawn(fn(io) { spin(io) })
+      for _ in 0..3 {
+        g.io.log.info(outcome(g.io.checkpoint()))
+      }
+      job.cancel()
+    })
+  t.equal(messages(t.io), want: [info("ok"), info("ok"), info("ok"), info("spin: cancelled")])
+  t.equal(t.io.elapsed(), want: time.ns(0))
+}
+
+// A join whose waiting scope is cancelled cancels the task and keeps
+// waiting; the task's own call reports it (rule 3).
+fn a_cancelled_join_keeps_waiting(t: Test) {
+  let r = t.io
+    .within(time.seconds(1), fn(inner) {
+      inner.group(fn(g) {
+        let job = g.spawn(fn(io) {
+          nap(io, "job", time.seconds(10))
+          return 7
+        })
+        return job.join()
+      })
+    })
+  t.equal(r, want: TimedOut)
+  t.equal(messages(t.io), want: [info("job: cancelled")])
+  t.equal(t.io.elapsed(), want: time.seconds(1))
+}
+
+// A trap in a task cancels its group; the group waits for the other
+// tasks, then the trap goes on in the opener (DOC-SPEC 9).
+fn a_trap_in_a_task_reaches_the_opener(t: Test) {
+  let r = t.io
+    .isolate(fn(inner) {
+      inner.group(fn(g) {
+        let other = g.spawn(fn(io) { nap(io, "other", time.seconds(10)) })
+        let bad = g.spawn(fn(io) { grow(4611686018427387904) })
+        nap(g.io, "body", time.seconds(5))
+        other.join()
+        return bad.join()
+      })
+    })
+  t.equal(r.map_err(fn(e) { e.kind }), want: Err(Overflow))
+  t.equal(messages(t.io), want: [info("body: cancelled"), info("other: cancelled")])
+  t.equal(t.io.elapsed(), want: time.ns(0))
+}
+
+// Joining a task that trapped raises its trap in the joiner (TK-6).
+fn joining_a_trapped_task(t: Test) {
+  let r = t.io
+    .isolate(fn(inner) {
+      inner.group(fn(g) {
+        let bad = g.spawn(fn(io) { grow(4611686018427387904) })
+        let n = bad.join()
+        g.io.log.info("after join")
+        return n
+      })
+    })
+  t.equal(r.map_err(fn(e) { e.kind }), want: Err(Overflow))
+  t.equal(messages(t.io), want: [])
+}
+
+// Each print is a switch point: two chattering tasks interleave in the
+// order seed 0 gives, the same on every run (DOC-SPEC 11 "Scheduling";
+// TK-2).
+fn the_schedule_follows_the_seed(t: Test) -> Result<(), Cancelled> {
+  let n = t.io
+    .group(fn(g) -> Result<Int, Cancelled> {
+      let a = g.spawn(fn(io) { chatter(io, "a", 3) })
+      let b = g.spawn(fn(io) { chatter(io, "b", 3) })
+      return Ok(a.join()? + b.join()?)
+    })?
+  t.equal(n, want: 6)
+  t.equal(testing.printed(t.io), want: ["a 0", "b 0", "a 1", "b 1", "a 2", "b 2"])
+  return Ok(())
+}
+
+// A task with nothing to wait for runs when the opener reaches a switch
+// point; until then the opener runs alone.
+fn spawn_is_not_a_switch_point(t: Test) {
+  t.io
+    .group(fn(g) {
+      let job = g.spawn(fn(io) { io.log.info("task") })
+      g.io.log.info("body")
+      job.join()
+    })
+  t.equal(messages(t.io), want: [info("body"), info("task")])
+}
+
+// `testing.advance` moves the clock past a sleeping task's wake: the task
+// wakes at the next decision, and the clock never goes back.
+fn advance_wakes_a_sleeping_task(t: Test) -> Result<(), Cancelled> {
+  t.io
+    .group(fn(g) -> Result<(), Cancelled> {
+      let a = g.spawn(fn(io) { nap(io, "a", time.seconds(1)) })
+      g.io.clock.sleep(time.ms(1))?
+      testing.advance(g.io, time.seconds(5))
+      g.io.console.print("b")?
+      a.join()
+      return Ok(())
+    })?
+  t.equal(messages(t.io), want: [info("a: ok")])
+  t.equal(t.io.elapsed(), want: time.seconds(5) + time.ms(1))
+  return Ok(())
+}
+
+// `each` with `limit: 1` runs one body after another, in input order
+// (TK-14).
+fn each_one_at_a_time(t: Test) -> Result<(), Cancelled> {
+  let r = task.each(t.io, ["x", "y", "z"], fn(io, s) { io.console.print(s) }, limit: 1)
+  t.equal(r.len(), want: 3)
+  t.equal(testing.printed(t.io), want: ["x", "y", "z"])
+  return Ok(())
+}
