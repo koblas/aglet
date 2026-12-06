@@ -32,7 +32,8 @@ fn literal_in_call(f: fn(m.Opq) -> Int) -> Int {
   f(4)
 }
 
-// A literal compared with one is read at its type too.
+// An operand is read at the base type, a literal included (DOC-SPEC 3,
+// Visibility, rev 472): no E0197.
 fn literal_compared(q: m.Opq) -> Bool {
   q == 3
 }

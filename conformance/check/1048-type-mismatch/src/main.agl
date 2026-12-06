@@ -42,7 +42,7 @@ fn condition(n: Int) -> Int {
 
 fn branches(n: Int) -> Int {
   let v = if n > 0 { 1 } else { "one" }
-  return v
+  return v.len()
 }
 
 fn arms(s: Shape) -> Float {

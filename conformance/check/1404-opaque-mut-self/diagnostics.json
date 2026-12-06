@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`score.Few` is `pub opaque`: only its own module makes its values, so `push`, a `mut self` method of `List<Int>`, cannot change it: it could write any `List<Int>` into it",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`score.Few` is `pub opaque`: only its own module makes its values, so `push`, a `mut self` method of `List<Int>`, cannot change it: it could write any `List<Int>` into it",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 15
+      }
+    }
+  }
+]

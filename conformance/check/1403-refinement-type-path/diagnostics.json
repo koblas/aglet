@@ -1,0 +1,102 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Natural` has no associated function or constant `nope`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Natural` has no associated function or constant `parse`: a refinement's type path reaches only `of` and its own items, and `Int.parse` is its base's",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Natural` has no associated function or constant `max_value`: a refinement's type path reaches only `of` and its own items, and `Int.max_value` is its base's",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Pct` has no associated function or constant `nope`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Pct` has no associated function or constant `parse`: a refinement's type path reaches only `of` and its own items, and `Int.parse` is its base's",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 12
+      }
+    }
+  }
+]

@@ -1,0 +1,32 @@
+module app
+
+// A join whose branches disagree is one E0200: after it the join's type
+// is unknown, so the use that follows adds nothing (#264).
+fn if_join(n: Int) -> Int {
+  let v = if n > 0 { 1 } else { "one" }
+  return v.len()
+}
+
+fn match_join(n: Int) -> Int {
+  let c = n > 0
+  let v = match c {
+    true => 1,
+    false => "x",
+  }
+  return v.len()
+}
+
+fn list_join() -> Int {
+  let v = [1, "x"]
+  let w: List<String> = v
+  return w.len()
+}
+
+// An error inside the first branch is not a mismatch: the join keeps its
+// type, and the later use is judged against it.
+fn inner_error(n: Int) -> Int {
+  let v = if n > 0 { takes("x") } else { 2 }
+  return v.len()
+}
+
+fn takes(n: Int) -> Int { n }

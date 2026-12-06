@@ -1,0 +1,17 @@
+module app
+
+import app.score
+
+type Pct = Int in 0..=100
+
+// A literal list or tuple takes its expected type only through its
+// elements (decision RC-3): a literal is still no value of another
+// module's opaque refinement (VA-8), and an element that misses its slot
+// is its own E0200.
+fn opaque_list() -> List<score.Score> {
+  [5]
+}
+
+fn missed_slot() -> (Pct, Int) {
+  (5, "x")
+}

@@ -1,0 +1,15 @@
+module app
+
+type Pct = Int in 0..=100
+
+// A refinement's type path reaches its `of` and its own items, and
+// nothing of its base: E0199 (decision SB-6).
+fn paths() -> Int {
+  let a = Natural.nope
+  let b = Natural.parse("3")
+  let c = Natural.max_value
+  let d = Pct.nope
+  let e = Pct.parse("3")
+  let _ = (a, b, c, d, e)
+  return 0
+}
