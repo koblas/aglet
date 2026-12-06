@@ -30,11 +30,3 @@ fn test_a_streaming_fetch(t: Test) -> Result<(), http.Error | Cancelled> {
 fn test_a_stand_in(t: Test) {
   testing.stand_in(t.io, increment, with: increment)
 }
-
-// A closure parameter nothing types is `Unknown` (#49): a conversion of
-// it is not run by guesswork.
-fn test_a_conversion_of_an_untyped_value(t: Test) {
-  let g = fn(x) { Int8(x + 0) }
-  let big: Int = 1000
-  t.equal(g(big).to_int(), want: 1000)
-}

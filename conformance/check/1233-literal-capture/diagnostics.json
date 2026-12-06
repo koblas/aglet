@@ -286,6 +286,26 @@
     }
   },
   {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer the type of `g`: a function literal's parameter takes its type from the expected function type or has it written out, and this one has neither; write it after the name, as in `g: Int`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 96
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 96
+      }
+    }
+  },
+  {
     "code": "E0421",
     "docs": "agl explain E0421",
     "fixes": [],

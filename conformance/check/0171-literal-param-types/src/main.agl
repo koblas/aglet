@@ -1,0 +1,29 @@
+module app
+
+import std.fs
+import std.stream
+
+// A function literal's parameter takes its type from the expected
+// function type, or has it written out (DOC-SPEC 5, "Closures").
+fn apply(f: fn(Int) -> Int) -> Int {
+  f(1)
+}
+
+fn over<T>(x: T, f: fn(T) -> Int) -> Int {
+  f(x)
+}
+
+fn typed(files: Fs) -> Result<Int, fs.Error | Cancelled> {
+  let k = fn(x: Int) { x + 1 }
+  let a = apply(fn(x) { x * 2 })
+  let b = over("s", fn(s) { s.len() })
+  let r = files.open("a")?
+  let close = fn(take f: stream.Reader<fs.File>) { f.close() }
+  close(take r)
+  return Ok(k(1) + a + b)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert args.len() >= 0, "used"
+  return Ok(())
+}

@@ -423,5 +423,110 @@
         "line": 110
       }
     }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`o` (`Option<stream.Writer<fs.File>>`) must be finished on every path that leaves normally, and is not: finish what it holds in a `match`, return it, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`o` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 25,
+            "line": 118
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 118
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 117
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 117
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`p` (`(stream.Writer<fs.File>, Int)`) must be finished on every path that leaves normally, and is not: take it apart with `let` and finish each element, return it, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`p` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 21,
+            "line": 125
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 125
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 124
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 124
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`r` (`Result<stream.Writer<fs.File>, Cancelled | fs.Error>`) must be finished on every path that leaves normally, and is not: finish what it holds in a `match`, return it, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`r` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 130
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 130
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 129
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 129
+      }
+    }
   }
 ]

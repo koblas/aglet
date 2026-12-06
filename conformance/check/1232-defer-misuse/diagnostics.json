@@ -184,7 +184,7 @@
     "code": "E0330",
     "docs": "agl explain E0330",
     "fixes": [],
-    "message": "this `Result<(), Cancelled | stream.Error>` is never used; handle it with `?` or `match`, or return it",
+    "message": "this `Result<(), Cancelled | stream.Error>` is never used; handle it with `?`, in a function that returns `Result`, so that an `Err` from the deferred call becomes its result",
     "related": [],
     "rule": "unused-value",
     "severity": "error",
@@ -322,6 +322,76 @@
       "start": {
         "col": 7,
         "line": 90
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`w` (`stream.Writer<fs.File>`) must be finished on every path that leaves normally, and is not: finish it with `finish` or `defer` that call, return it, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`w` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 33,
+            "line": 103
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 21,
+            "line": 103
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 100
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 100
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`w` (`stream.Writer<fs.File>`) must be finished on every path that leaves normally, and is not: finish it with `finish` or `defer` that call, return it, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`w` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 29,
+            "line": 118
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 21,
+            "line": 118
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 116
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 116
       }
     }
   }

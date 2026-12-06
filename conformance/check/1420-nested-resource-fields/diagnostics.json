@@ -1,0 +1,148 @@
+[
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`self.inner.a` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`self.inner.a` is given away here",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 15
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 5,
+            "line": 15
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`self.inner.b` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`self.inner.b` is given away here",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 22
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 22
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`self.inner` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`self.inner` is given away here",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 29
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 29
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "E0503",
+    "docs": "agl explain E0503",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "take self",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 38
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 38
+              }
+            }
+          }
+        ],
+        "title": "take `self` with `take`"
+      }
+    ],
+    "message": "`self.inner.a` (`stream.Reader<fs.File>`) is reached through `self`, which is lent to this function, so it may be used but not finished or given away: take `self` with `take` to own it",
+    "related": [],
+    "rule": "lent-resource-given-away",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 39
+      }
+    }
+  }
+]

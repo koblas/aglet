@@ -45,6 +45,55 @@ fn pair(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
   return Ok(())
 }
 
+// A source whose own type requires `close`.
+resource type Src requires close = { left: Int }
+
+impl Src {
+  fn close(take self) -> Int {
+    self.left
+  }
+}
+
+impl stream.Source for Src {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    Ok(None)
+  }
+}
+
+// A holder in a variant's payload declares `requires` (#197).
+resource type Pending requires settle =
+  | Waiting(out: Option<stream.Writer<fs.File>>)
+  | Idle
+
+impl Pending {
+  fn settle(take self) -> Result<(), stream.Error | Cancelled> {
+    match self {
+      Waiting(Some(w)) => w.finish(),
+      Waiting(None) => Ok(()),
+      Idle => Ok(()),
+    }
+  }
+}
+
+// A resource type's type argument is treated as its field (DOC-SPEC 10,
+// rule 6): one that may hold a value that must be finished declares
+// `requires`, and its `impl` treats a value of the parameter as one to
+// finish (#292).
+resource type Carry<T> requires done = { x: T }
+
+impl<T> Carry<T> {
+  fn done(take self) -> T {
+    self.x
+  }
+}
+
+fn unload(c: take Carry<Src>) -> Int {
+  let s = c.done()
+  return s.close()
+}
+
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   assert args.len() >= 0, "used"
   return Ok(())

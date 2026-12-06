@@ -23,7 +23,7 @@
     "code": "E0506",
     "docs": "agl explain E0506",
     "fixes": [],
-    "message": "`Slot` holds a `stream.Writer<fs.File>` in a variant, which must be finished, but declares no `requires`: name the `take self` methods that finish `Slot`, as in `resource type Slot requires finish = …`",
+    "message": "`Slot` holds `stream.Writer<fs.File>` in a variant, which must be finished, but declares no `requires`: name the `take self` methods that finish `Slot`, as in `resource type Slot requires finish = …`",
     "related": [],
     "rule": "requires-not-declared",
     "severity": "error",
@@ -56,6 +56,66 @@
       "start": {
         "col": 15,
         "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0506",
+    "docs": "agl explain E0506",
+    "fixes": [],
+    "message": "`Pending` holds `Option<stream.Writer<fs.File>>` in a variant, which must be finished, but declares no `requires`: name the `take self` methods that finish `Pending`, as in `resource type Pending requires finish = …`",
+    "related": [],
+    "rule": "requires-not-declared",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 45
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Src` must be finished by its own named method, which `stream.Reader<Src>`, a std resource type, cannot run: it cannot be a std resource type's argument; keep it in a `let` binding or a field of a resource type that declares `requires`",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 45,
+        "line": 49
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 42,
+        "line": 49
+      }
+    }
+  },
+  {
+    "code": "E0506",
+    "docs": "agl explain E0506",
+    "fixes": [],
+    "message": "`Kept` holds field `w` (`stream.Writer<fs.File>`), which must be finished, but declares no `requires`: name the `take self` methods that finish `Kept`, as in `resource type Kept requires finish = …`",
+    "related": [],
+    "rule": "requires-not-declared",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 53
       }
     }
   }

@@ -23,6 +23,43 @@ fn left() -> Int {
   return u.name.len()
 }
 
+// A source whose own type requires `close`.
+resource type Src requires close = { left: Int }
+
+impl Src {
+  fn close(take self) -> Int {
+    self.left
+  }
+}
+
+impl stream.Source for Src {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    Ok(None)
+  }
+}
+
+// A holder in a variant's payload, and a std resource head whose argument
+// must be finished (#197).
+resource type Pending =
+  | Waiting(out: Option<stream.Writer<fs.File>>)
+  | Idle
+
+resource type Piped = { r: stream.Reader<Src> }
+
+// A nested record that declares no `requires` has its own E0506; the
+// record holding it reports nothing more for that field (RS-11).
+resource type Kept = { w: stream.Writer<fs.File>, n: Int }
+
+resource type Keeper requires close = { inner: Kept, x: Int }
+
+impl Keeper {
+  fn close(take self) -> Int {
+    self.x
+  }
+}
+
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   assert args.len() >= 0, "used"
   return Ok(())

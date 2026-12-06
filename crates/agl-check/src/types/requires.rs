@@ -33,7 +33,7 @@ fn missing(env: &Env<'_>, unit: usize, decl: u32, out: &mut Vec<Diagnostic>) {
     let tn = super::ty::plain(&ft);
     let part = match field {
         Some(f) => format!("field `{f}` (`{tn}`)"),
-        None => format!("a `{tn}` in a variant"),
+        None => format!("`{tn}` in a variant"),
     };
     out.push(Diagnostic::error(
         "E0506",
