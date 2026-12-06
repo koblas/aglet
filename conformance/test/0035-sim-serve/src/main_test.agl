@@ -1,0 +1,232 @@
+module app
+
+import std.http
+import std.net
+import std.testing
+import std.time
+
+fn info(m: String) -> String { f"\{\"level\":\"info\",\"message\":\"{m}\"\}" }
+
+// `net.serve` runs each connection in a task of its own; a trap in one is
+// logged and that connection reset, and the next is served (DOC-SPEC 9,
+// NS-5). Cancelled, serve waits for its tasks, returns `Err(Cancelled)`,
+// and releases its listener (NS-7).
+fn net_serve_isolates_each_connection(t: Test) -> Result<(), net.Error | Cancelled> {
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  let replies = t.io
+    .group(fn(g) -> Result<List<String>, Cancelled> {
+      let server = g.spawn(fn(io) { io.log.info(f"serve {served(net.serve(io, take l, echo))}") })
+      let first = ask(g.io.net, "ping")
+      let second = ask(g.io.net, "boom")
+      let third = ask(g.io.net, "again")
+      server.cancel()
+      return Ok([first, second, third])
+    })?
+  t.equal(replies, want: ["echo ping", "reset", "echo again"])
+  let log = testing.log_lines(t.io)
+  t.equal(log.len(), want: 4)
+  t.equal(log.get(3), want: Some(info("serve cancelled")))
+  t.equal(log.get(0), want: Some(info("echoed ping: true true")))
+  t.equal(
+    log.get(1),
+    want: Some(
+      "\{\"level\":\"error\",\"message\":\"the handler trapped\",\"trap\":\"Overflow: the result does not fit `Int`\",\"at\":\"src/main.agl:25:20\"\}",
+    ),
+  )
+  t.equal(log.get(2), want: Some(info("echoed again: true true")))
+  t.equal(ask(t.io.net, "late"), want: "unreachable")
+  return Ok(())
+}
+
+// `http.serve` answers `get` at the default port 80 (NS-6), and its
+// handler gets the request exactly as sent (NH-6).
+fn http_serve_answers(t: Test) -> Result<(), Cancelled> {
+  let got = t.io
+    .group(fn(g) -> Result<String, Cancelled> {
+      let server = g.spawn(fn(io) {
+        log_serve(io, http.serve(io, host: "api.test", port: 80, handler: show))
+      })
+      g.io.clock.sleep(time.ms(1))?
+      let a = answer(http.get(g.io.net, "http://API.test/items?id=3"))
+      server.cancel()
+      return Ok(a)
+    })?
+  t.equal(got, want: "200 http://API.test/items?id=3")
+  t.equal(
+    testing.log_lines(t.io),
+    want: [info("Get http://API.test/items?id=3"), info("serve cancelled")],
+  )
+  return Ok(())
+}
+
+// NS-6's order: an `http.serve` at the host and port before a
+// `testing.host`; a raw listener there is refused; a served host at
+// another port is refused; `testing.host` answers any port.
+fn http_lookup_order(t: Test) -> Result<(), net.Error | Cancelled> {
+  testing.host(t.io, "api.test", handler: from_host)
+  testing.host(t.io, "raw.test", handler: from_host)
+  let raw = t.io.net.listen(host: "raw.test", port: 80)?
+  let got = t.io
+    .group(fn(g) -> Result<List<String>, Cancelled> {
+      let server = g.spawn(fn(io) {
+        http.serve(io, host: "api.test", port: 8080, handler: from_serve)
+      })
+      let other = g.spawn(fn(io) {
+        http.serve(io, host: "only.test", port: 8080, handler: from_serve)
+      })
+      g.io.clock.sleep(time.ms(1))?
+      let seen = [
+        answer(http.get(g.io.net, "http://api.test:8080/")),
+        answer(http.get(g.io.net, "http://api.test/")),
+        answer(http.get(g.io.net, "http://raw.test/")),
+        answer(http.get(g.io.net, "http://only.test/")),
+        answer(http.get(g.io.net, "http://none.test/")),
+      ]
+      server.cancel()
+      other.cancel()
+      return Ok(seen)
+    })?
+  t.equal(got, want: ["200 served", "200 scripted", "refused", "refused", "unreachable"])
+  t.equal(drop_listener(take raw), want: 0)
+  return Ok(())
+}
+
+// A trap in an `http.serve` handler fails that request: the client gets
+// `Connect(Reset)`, and the trap is logged (NS-5). A second `http.serve`
+// on the same host and port is refused while the first runs (NS-1).
+fn http_serve_isolates_a_trap(t: Test) -> Result<(), Cancelled> {
+  let got = t.io
+    .group(fn(g) -> Result<List<String>, Cancelled> {
+      let server = g.spawn(fn(io) {
+        log_serve(io, http.serve(io, host: "api.test", port: 80, handler: boom))
+      })
+      g.io.clock.sleep(time.ms(1))?
+      let again = answer(
+        http.serve(g.io, host: "api.test", port: 80, handler: boom)
+          .map(fn(u) { http.text(200, "") }),
+      )
+      let first = answer(http.get(g.io.net, "http://api.test/"))
+      server.cancel()
+      return Ok([again, first])
+    })?
+  t.equal(got, want: ["failed address in use: api.test:80", "reset"])
+  t.equal(
+    testing.log_lines(t.io),
+    want: [
+      "\{\"level\":\"error\",\"message\":\"the handler trapped\",\"trap\":\"Overflow: the result does not fit `Int`\",\"at\":\"src/main.agl:89:28\"\}",
+      info("serve cancelled"),
+    ],
+  )
+  return Ok(())
+}
+
+// The handler's `Io` is a child of serve's scope, not the client's
+// (NS-11): a client's deadline ends its wait, and the handler sleeps on.
+fn a_client_deadline_does_not_reach_the_handler(t: Test) -> Result<(), Cancelled> {
+  let got = t.io
+    .group(fn(g) -> Result<String, Cancelled> {
+      let server = g.spawn(fn(io) {
+        log_serve(io, http.serve(io, host: "api.test", port: 80, handler: slow))
+      })
+      g.io.clock.sleep(time.ms(1))?
+      let r = g.io.within(time.ms(10), fn(io) { answer(http.get(io.net, "http://api.test/")) })
+      g.io.clock.sleep(time.seconds(2))?
+      server.cancel()
+      return Ok(
+        match r {
+          Finished(a) => a,
+          TimedOut => "timed out",
+        },
+      )
+    })?
+  t.equal(got, want: "timed out")
+  t.equal(testing.log_lines(t.io), want: [info("slept"), info("serve cancelled")])
+  return Ok(())
+}
+
+// NS-7: serve releases its listener as it returns, so the address is
+// free inside the same task, right after.
+fn serve_frees_its_listener_as_it_returns(t: Test) -> Result<(), net.Error | Cancelled> {
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  let _ = t.io
+    .group(fn(g) -> Result<(), Cancelled> {
+      let server = g.spawn(fn(io) {
+        let how = served(net.serve(io, take l, ignore))
+        let o = io.shielded(time.seconds(1), fn(s) { open(s.net, "svc.test", 7000) })
+        let seen = match o {
+          Finished(x) => x,
+          TimedOut => "timed out",
+        }
+        io.log.info(f"{how} {seen}")
+      })
+      g.io.clock.sleep(time.ms(1))?
+      server.cancel()
+      return Ok(())
+    })?
+  t.equal(testing.log_lines(t.io), want: [info("cancelled listening")])
+  return Ok(())
+}
+
+// NS-7: a handler running when serve is cancelled runs to its end, and
+// its response reaches the client; a request that arrives while serve
+// waits for it is queued, then dropped with the listener: its client
+// gets `Connect(Reset)`. A handler that does not shield sees the cancel.
+fn cancel_finishes_in_flight_and_drops_queued(t: Test) -> Result<(), Cancelled> {
+  let got = t.io
+    .group(fn(g) -> Result<List<String>, Cancelled> {
+      let server = g.spawn(fn(io) { http.serve(io, host: "api.test", port: 80, handler: stubborn) })
+      let client = g.spawn(fn(io) { answer(http.get(io.net, "http://api.test/")) })
+      g.io.clock.sleep(time.ms(10))?
+      server.cancel()
+      let queued = answer(http.get(g.io.net, "http://api.test/"))
+      return Ok([client.join(), queued])
+    })?
+  t.equal(got, want: ["200 done", "reset"])
+  let cut = t.io
+    .group(fn(g) -> Result<String, Cancelled> {
+      let server = g.spawn(fn(io) { http.serve(io, host: "api.test", port: 80, handler: slow) })
+      let client = g.spawn(fn(io) { answer(http.get(io.net, "http://api.test/")) })
+      g.io.clock.sleep(time.ms(10))?
+      server.cancel()
+      return Ok(client.join())
+    })?
+  t.equal(cut, want: "503 cancelled")
+  return Ok(())
+}
+
+// NS-1 and NS-2: a raw listener and an `http.serve` share one address
+// space, either way round; a raw `connect` to a served address is
+// refused, while HTTP reaches it (https at 443).
+fn raw_and_http_share_addresses(t: Test) -> Result<(), net.Error | Cancelled> {
+  let l = t.io.net.listen(host: "api.test", port: 80)?
+  let got = t.io
+    .group(fn(g) -> Result<List<String>, Cancelled> {
+      let clash = answer(
+        http.serve(g.io, host: "api.test", port: 80, handler: show)
+          .map(fn(u) { http.text(200, "") }),
+      )
+      let other = g.spawn(fn(io) {
+        http.serve(io, host: "web.test", port: 443, handler: from_serve)
+      })
+      g.io.clock.sleep(time.ms(1))?
+      let seen = [
+        clash,
+        open(g.io.net, "web.test", 443),
+        dial(g.io.net, "web.test", 443),
+        answer(http.get(g.io.net, "https://web.test/")),
+      ]
+      other.cancel()
+      return Ok(seen)
+    })?
+  t.equal(
+    got,
+    want: [
+      "failed address in use: api.test:80",
+      "failed address in use: web.test:443",
+      "refused",
+      "200 served",
+    ],
+  )
+  t.equal(drop_listener(take l), want: 0)
+  return Ok(())
+}

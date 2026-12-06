@@ -1,0 +1,338 @@
+module app
+
+import std.http
+import std.net
+import std.stream
+import std.testing
+import std.time
+
+fn hello(io: Io, req: http.Request) -> http.Response {
+  http.text(200, "hello")
+}
+
+// A loopback connection carries bytes both ways. The client writes and
+// finishes before the server accepts: `connect` queues the peer and never
+// waits (NS-2, NS-3); `finish` gives every byte, then the end (NS-4).
+fn a_connection_carries_bytes_both_ways(t: Test)
+  -> Result<(), net.Error | stream.Error | Cancelled>
+{
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  let c = t.io.net.connect(host: "SVC.test", port: 7000)?
+  let (cr, cw) = c.split()
+  cw.write_string("ping\nagain\n")?
+  cw.finish()?
+  let s = l.accept()?
+  let (sr, sw) = s.split()
+  t.equal(sr.read_line()?, want: Some("ping"))
+  t.equal(sr.read_line()?, want: Some("again"))
+  t.equal(sr.read_line()?, want: None)
+  sr.close()
+  sw.write_string("pong")?
+  sw.finish()?
+  t.equal(chunks(take cr), want: ["pong", "end"])
+  return Ok(())
+}
+
+// Connections are accepted in the order they were made.
+fn accept_takes_the_oldest(t: Test) -> Result<(), net.Error | stream.Error | Cancelled> {
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  let (_, fw) = t.io.net.connect(host: "svc.test", port: 7000)?.split()
+  fw.write_string("first")?
+  fw.finish()?
+  let (_, sw) = t.io.net.connect(host: "svc.test", port: 7000)?.split()
+  sw.write_string("second")?
+  sw.finish()?
+  t.equal(chunks(take l.accept()?.reader()), want: ["first", "end"])
+  t.equal(chunks(take l.accept()?.reader()), want: ["second", "end"])
+  return Ok(())
+}
+
+// `Conn.reader` finishes the write side: the peer reads the end at once.
+fn reader_finishes_the_write_side(t: Test) -> Result<(), net.Error | stream.Error | Cancelled> {
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  let cr = t.io.net.connect(host: "svc.test", port: 7000)?.reader()
+  let (sr, sw) = l.accept()?.split()
+  t.equal(chunks(take sr), want: ["end"])
+  sw.write_string("hi")?
+  sw.finish()?
+  t.equal(chunks(take cr), want: ["hi", "end"])
+  return Ok(())
+}
+
+// An abandoned writer: the peer reads what was drained, then a reset; the
+// bytes still buffered are lost (NS-4). The `take` moves the writer, so
+// it is released inside the helper (NS-9).
+fn an_abandoned_writer_resets_the_peer(t: Test)
+  -> Result<(), net.Error | stream.Error | Cancelled>
+{
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  let cr = t.io.net.connect(host: "svc.test", port: 7000)?.reader()
+  let (sr, sw) = l.accept()?.split()
+  t.equal(outcome(send_then_give_up(take sw)), want: "other")
+  t.equal(chunks(take cr), want: ["sent", "reset"])
+  sr.close()
+  return Ok(())
+}
+
+// A connection released unsplit resets its peer both ways (NS-4).
+fn an_unsplit_connection_resets_the_peer(t: Test)
+  -> Result<(), net.Error | stream.Error | Cancelled>
+{
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  let (cr, cw) = t.io.net.connect(host: "svc.test", port: 7000)?.split()
+  let s = l.accept()?
+  t.equal(drop_conn(take s), want: 0)
+  t.equal(chunks(take cr), want: ["reset"])
+  cw.write_string("late")?
+  t.equal(outcome(cw.finish()), want: "reset")
+  return Ok(())
+}
+
+// A `let` gives the connection away: the new binding alone holds it, so
+// the end of its block releases it (NS-9).
+fn a_let_moves_the_connection(t: Test) -> Result<(), net.Error | Cancelled> {
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  let cr = t.io.net.connect(host: "svc.test", port: 7000)?.reader()
+  let s = l.accept()?
+  if true {
+    let kept = s
+    t.equal(peek(kept), want: 1)
+  }
+  t.equal(chunks(take cr), want: ["reset"])
+  return Ok(())
+}
+
+// A closed reader: the peer's next drain is a reset (NS-4).
+fn a_closed_reader_resets_the_writer(t: Test) -> Result<(), net.Error | stream.Error | Cancelled> {
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  let (cr, cw) = t.io.net.connect(host: "svc.test", port: 7000)?.split()
+  let (sr, sw) = l.accept()?.split()
+  sr.close()
+  t.equal(outcome(cw.write_string("buffered")), want: "ok")
+  t.equal(outcome(cw.flush()), want: "reset")
+  t.equal(outcome(cw.finish()), want: "reset")
+  sw.finish()?
+  t.equal(chunks(take cr), want: ["end"])
+  return Ok(())
+}
+
+// A released listener frees its host and port, and resets the
+// connections still waiting in its backlog (NS-1, NS-4).
+fn a_released_listener_frees_its_port(t: Test) -> Result<(), net.Error | stream.Error | Cancelled> {
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  t.equal(open(t.io.net, "svc.test", 7000), want: "failed address in use: svc.test:7000")
+  t.equal(open(t.io.net, "svc.test", 7001), want: "listening")
+  let waiting = t.io.net.connect(host: "svc.test", port: 7000)?.reader()
+  t.equal(drop_listener(take l), want: 0)
+  t.equal(chunks(take waiting), want: ["reset"])
+  t.equal(dial(t.io.net, "svc.test", 7000), want: "unreachable")
+  t.equal(open(t.io.net, "svc.test", 7000), want: "listening")
+  return Ok(())
+}
+
+// `connect`'s outcomes in NS-2's order: the host rule, narrowing, a
+// `testing.host` host even with a listener there, a listener at the host
+// and port, the host answering elsewhere, nothing.
+fn connect_outcomes(t: Test) -> Result<(), net.Error | Cancelled> {
+  testing.host(t.io, "web.test", handler: hello)
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  let w = t.io.net.listen(host: "web.test", port: 7000)?
+  t.equal(dial(t.io.net, "a b", 7000), want: "failed not a host name: a b")
+  t.equal(dial(t.io.net.only(hosts: ["web.test"]), "svc.test", 7000), want: "denied svc.test")
+  t.equal(dial(t.io.net, "web.test", 7000), want: "refused")
+  t.equal(dial(t.io.net, "svc.test", 7000), want: "connected")
+  t.equal(dial(t.io.net, "svc.test", 7001), want: "refused")
+  t.equal(dial(t.io.net, "none.test", 7000), want: "unreachable")
+  t.equal(drop_listener(take l) + drop_listener(take w), want: 0)
+  return Ok(())
+}
+
+// `listen`'s outcomes: the host rule, narrowing (NS-1).
+fn listen_outcomes(t: Test) {
+  t.equal(open(t.io.net, "a:b", 1), want: "failed not a host name: a:b")
+  t.equal(open(t.io.net.only(hosts: ["web.test"]), "svc.test", 1), want: "denied svc.test")
+  t.equal(open(t.io.net.only(hosts: ["web.test"]), "WEB.test", 0), want: "listening")
+}
+
+// `accept` and a read wait in the running scope; a deadline ends them
+// with `Cancelled`.
+fn accept_and_read_are_cancelled(t: Test) -> Result<(), net.Error | Cancelled> {
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  let accepted = t.io
+    .within(time.ms(10), fn(inner) {
+      match l.accept() {
+        Ok(c) => {
+          c.reader().close()
+          "accepted"
+        },
+        Err(_) => "cancelled",
+      }
+    })
+  t.equal(accepted, want: TimedOut)
+  let (cr, cw) = t.io.net.connect(host: "svc.test", port: 7000)?.split()
+  let read = t.io.within(time.ms(10), fn(inner) { chunks(take cr) })
+  t.equal(read, want: TimedOut)
+  t.equal(t.io.elapsed(), want: time.ms(20))
+  t.equal(outcome(cw.finish()), want: "ok")
+  return Ok(())
+}
+
+// A read waits for the peer's write in another task.
+fn a_read_waits_for_the_peer(t: Test) -> Result<(), net.Error | stream.Error | Cancelled> {
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  let cr = t.io.net.connect(host: "svc.test", port: 7000)?.reader()
+  let (sr, sw) = l.accept()?.split()
+  sr.close()
+  let seen = t.io
+    .group(fn(g) -> Result<List<String>, stream.Error | Cancelled> {
+      let reading = g.spawn(fn(io) { chunks(take cr) })
+      g.io.clock.sleep(time.seconds(1))?
+      sw.write_string("late")?
+      sw.finish()?
+      return Ok(reading.join())
+    })
+  t.equal(seen, want: Ok(["late", "end"]))
+  return Ok(())
+}
+
+// DOC-SPEC 10 rules 3 and 5: a connection released on each path is seen
+// by its peer: a trap through `isolate`, cancellation, `continue`,
+// `break` and `return`.
+fn every_path_resets_the_peer(t: Test) -> Result<(), net.Error | Cancelled> {
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  let isolated = t.io.isolate(fn(io) { connect_and_trap(io.net) })
+  t.equal(trapped(isolated), want: true)
+  t.equal(chunks(take l.accept()?.reader()), want: ["reset"])
+  let timed = t.io.within(time.ms(10), fn(io) { connect_and_wait(io) })
+  t.equal(timed, want: TimedOut)
+  t.equal(chunks(take l.accept()?.reader()), want: ["reset"])
+  t.equal(loop_exits(t.io.net), want: 2)
+  t.equal(chunks(take l.accept()?.reader()), want: ["reset"])
+  t.equal(chunks(take l.accept()?.reader()), want: ["reset"])
+  t.equal(returns_early(t.io.net), want: 1)
+  t.equal(chunks(take l.accept()?.reader()), want: ["reset"])
+  return Ok(())
+}
+
+// A `defer w.finish()?` skipped by `?`, and a package resource type that
+// holds a writer, abandon the writer: a reset, not a clean end.
+fn deferred_and_wrapped_writers_reset(t: Test) -> Result<(), net.Error | Cancelled> {
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  let cr = t.io.net.connect(host: "svc.test", port: 7000)?.reader()
+  let (sr, sw) = l.accept()?.split()
+  t.equal(outcome(deferred_finish(take sw)), want: "other")
+  t.equal(chunks(take cr), want: ["reset"])
+  sr.close()
+  let cr2 = t.io.net.connect(host: "svc.test", port: 7000)?.reader()
+  let (sr2, sw2) = l.accept()?.split()
+  t.equal(outcome(framed_then_give_up(take Framed(sw2))), want: "other")
+  t.equal(chunks(take cr2), want: ["framed\n", "reset"])
+  sr2.close()
+  return Ok(())
+}
+
+// NS-10: a task traps while a task beside it waits in `accept`. The trap
+// releases the trapping task's connection, then cancels the group; the
+// waiter checks cancellation first.
+fn a_trap_cancels_its_peer_first(t: Test) {
+  let r = t.io
+    .isolate(fn(io) {
+      io.group(fn(g) {
+        let acceptor = g.spawn(fn(tio) { accept_and_log(tio) })
+        let trapper = g.spawn(fn(tio) { connect_later_and_trap(tio) })
+        acceptor.join()
+        return trapper.join()
+      })
+    })
+  t.equal(trapped(r), want: true)
+  t.equal(testing.log_lines(t.io), want: ["{\"level\":\"info\",\"message\":\"accept cancelled\"}"])
+}
+
+// A `take` in a match arm releases the connection there: the matched
+// value does not keep it alive, whether it was a call or a local (NS-9).
+fn a_take_in_a_match_arm_releases(t: Test) -> Result<(), net.Error | Cancelled> {
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  let first = match t.io.net.connect(host: "svc.test", port: 7000) {
+    Ok(c) => drop_conn(take c) + chunks(take l.accept()?.reader()).len(),
+    Err(_) => 0,
+  }
+  let r = t.io.net.connect(host: "svc.test", port: 7000)
+  let second = match r {
+    Ok(c) => {
+      let _ = drop_conn(take c)
+      chunks(take l.accept()?.reader())
+    },
+    Err(_) => [],
+  }
+  t.equal(first, want: 1)
+  t.equal(second, want: ["reset"])
+  return Ok(())
+}
+
+// A capture a scoped literal takes is the literal's alone: a `take` in
+// its body releases it there, seen from inside the literal, in a
+// `group`, a `spawn` and a `within` (NS-9).
+fn a_take_in_a_scoped_literal_releases(t: Test) -> Result<(), net.Error | Cancelled> {
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  let a = t.io.net.connect(host: "svc.test", port: 7000)?
+  let b = t.io.net.connect(host: "svc.test", port: 7000)?
+  let seen = t.io
+    .group(fn(g) -> Result<List<List<String>>, net.Error | Cancelled> {
+      let _ = drop_conn(take a)
+      let first = chunks(take l.accept()?.reader())
+      let h = g.spawn(fn(io) -> List<String> {
+        let _ = drop_conn(take b)
+        return match l.accept() {
+          Ok(s) => chunks(take s.reader()),
+          Err(_) => [],
+        }
+      })
+      return Ok([first, h.join()])
+    })?
+  t.equal(seen, want: [["reset"], ["reset"]])
+  return Ok(())
+}
+
+// The same in a `within` literal: the peer's reader is gone before the
+// literal ends, so the flush inside it is a reset.
+fn a_take_in_a_within_literal_releases(t: Test) -> Result<(), net.Error | Cancelled> {
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  let (cr, cw) = t.io.net.connect(host: "svc.test", port: 7000)?.split()
+  let (sr, sw) = l.accept()?.split()
+  let got = t.io
+    .within(time.seconds(1), fn(i) {
+      let gone = drop_reader(take sr)
+      let wrote = outcome(cw.write_string("x"))
+      return f"{gone} {wrote} {outcome(cw.flush())}"
+    })
+  t.equal(got, want: Finished("0 ok reset"))
+  t.equal(outcome(cw.finish()), want: "reset")
+  t.equal(outcome(sw.finish()), want: "ok")
+  t.equal(chunks(take cr), want: ["end"])
+  return Ok(())
+}
+
+// A `while let` binding is the only holder while the body runs (NS-9).
+fn a_take_in_a_while_let_releases(t: Test) -> Result<(), net.Error | Cancelled> {
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  var go = true
+  var seen: List<String> = []
+  while let Some(c) = maybe_conn(t.io.net, go: go) {
+    go = false
+    let _ = drop_conn(take c)
+    seen = chunks(take l.accept()?.reader())
+  }
+  t.equal(seen, want: ["reset"])
+  return Ok(())
+}
+
+// A function with a contract, and a `guard`'s `else`, hold no copy of
+// what their body gives away (NS-9).
+fn a_take_under_a_contract_or_guard_releases(t: Test) -> Result<(), net.Error | Cancelled> {
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  let c = t.io.net.connect(host: "svc.test", port: 7000)?
+  t.equal(contracted(take c, l, 1)?, want: ["reset"])
+  let r: Result<Int, net.Conn> = Err(t.io.net.connect(host: "svc.test", port: 7000)?)
+  t.equal(in_else(take r, l)?, want: ["reset"])
+  return Ok(())
+}

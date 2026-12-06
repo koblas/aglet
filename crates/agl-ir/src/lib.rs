@@ -152,6 +152,10 @@ pub struct Lambda {
     /// The slots read inside that are bound outside: copied into the
     /// closure when it is made ("captures by value").
     pub captures: Vec<Slot>,
+    /// The captures this literal takes (a resource a `spawn`, `group`,
+    /// `within` or `shielded` literal gives away; DOC-SPEC 10 rule 7):
+    /// moved out of the frame when the closure is made (design 048).
+    pub takes: Vec<Slot>,
     pub slots: u32,
     pub body: Expr,
 }
@@ -392,6 +396,10 @@ pub enum Expr {
     Float(f64, FloatTy),
     Str(String),
     Local(Slot),
+    /// A `take` argument that is a place: its value is moved out and the
+    /// place left `()`, so the giver's dead name holds no copy of the
+    /// resource (DOC-SPEC 10 rule 1; design 048).
+    Move(Place),
     Const(ConstId),
     Call {
         func: FuncId,

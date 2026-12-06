@@ -40,17 +40,12 @@ const FILES: &[(Option<&str>, &str, bool)] = &[
 ];
 
 /// The members of the run files the interpreter does not run yet, by
-/// owner (design 037): listeners, connections and the serving loops
-/// (STD-1d5, design 047); the streaming HTTP calls, provisional in
-/// DOC-SPEC 13; foreign stand-ins (#160).
+/// owner (design 037): the streaming HTTP calls, provisional in DOC-SPEC
+/// 13 (#217); foreign stand-ins (#160).
 /// The methods a std type has through an interface's impl line run only
 /// where [`IFACE_BUILT`] lists them.
 const NOT_BUILT: &[(&str, &[&str])] = &[
-    ("Net", &["listen"]),
-    ("Listener", &["accept"]),
-    ("Conn", &["split", "reader"]),
-    ("net", &["serve"]),
-    ("http", &["serve", "fetch", "upload", "serve_streams"]),
+    ("http", &["fetch", "upload", "serve_streams"]),
     ("Responder", &["start"]),
     ("testing", &["stand_in"]),
 ];

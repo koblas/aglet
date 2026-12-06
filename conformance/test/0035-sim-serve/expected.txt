@@ -1,0 +1,10 @@
+ok    app.net_serve_isolates_each_connection
+ok    app.http_serve_answers
+ok    app.http_lookup_order
+ok    app.http_serve_isolates_a_trap
+ok    app.a_client_deadline_does_not_reach_the_handler
+ok    app.serve_frees_its_listener_as_it_returns
+ok    app.cancel_finishes_in_flight_and_drops_queued
+ok    app.raw_and_http_share_addresses
+
+8 tests: 8 passed, 0 failed

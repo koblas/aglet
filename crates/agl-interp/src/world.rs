@@ -112,6 +112,23 @@ pub(crate) struct Scope {
     pub(crate) shield: bool,
 }
 
+/// One slot of `World::res`: the resource, `None` once finished, closed
+/// or released, or while a call holds it; and a `Weak` of the handle the
+/// program holds, so a slot nobody holds is seen (design 048).
+#[derive(Debug)]
+pub(crate) struct ResSlot {
+    pub(crate) res: Option<crate::natives::stream::Res>,
+    pub(crate) handle: std::sync::Weak<crate::value::ResId>,
+}
+
+/// What answers at a host and port: a raw listener or an `http.serve`,
+/// and the channel of its backlog.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Listening {
+    pub(crate) chan: u32,
+    pub(crate) http: bool,
+}
+
 /// A node of the file system.
 #[derive(Clone, Debug)]
 pub(crate) enum Node {
@@ -139,10 +156,13 @@ pub(crate) struct World {
     /// handlers (design 047).
     pub(crate) hosts: BTreeMap<String, Value>,
     pub(crate) rand: SplitMix64,
-    /// The stream readers, writers and memory sources made so far, by
-    /// the index a `Value::Res` holds; `None` once finished or closed
-    /// (design 044).
-    pub(crate) res: Vec<Option<crate::natives::stream::Res>>,
+    /// The stream readers, writers and memory sources, connections and
+    /// listeners made so far, by the index a `Value::Res` holds (designs
+    /// 044 and 048).
+    pub(crate) res: Vec<ResSlot>,
+    /// The open listeners and `http.serve` endpoints, by lower-case host
+    /// and port: the channel of each one's backlog (design 048).
+    pub(crate) listeners: BTreeMap<(String, u16), Listening>,
     /// The tasks, groups, channels and cells, and the scheduler's
     /// generator (design 045).
     pub(crate) sched: crate::sched::Sched,
@@ -177,6 +197,7 @@ impl World {
             hosts: BTreeMap::new(),
             rand: SplitMix64::new(seed),
             res: Vec::new(),
+            listeners: BTreeMap::new(),
             sched: crate::sched::Sched::new(seed),
         }
     }
@@ -198,6 +219,7 @@ impl World {
             hosts: BTreeMap::new(),
             rand: SplitMix64::new(0),
             res: Vec::new(),
+            listeners: BTreeMap::new(),
             sched: crate::sched::Sched::new(0),
         }
     }

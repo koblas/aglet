@@ -634,6 +634,13 @@ impl<'c, 'a> Body<'c, 'a> {
     }
 
     fn expr_inner(&mut self, n: u32) -> Expr {
+        // A place the linearity pass saw given away: moved out, so the
+        // giver's dead name holds no copy of the resource (design 048).
+        if self.facts().is_some_and(|f| f.moves.contains(&n))
+            && let Some(p) = self.place(n)
+        {
+            return Expr::Move(p);
+        }
         let Some(kind) = self.ast().kind(n) else {
             return self.unsupported(n, "internal error: a missing node".into());
         };
@@ -1405,6 +1412,7 @@ impl<'c, 'a> Body<'c, 'a> {
             loc: self.loc(n),
             params: vec![Pat::Bind(s)],
             captures: Vec::new(),
+            takes: Vec::new(),
             slots: 0,
             body: Expr::RefineOf {
                 check,
@@ -1476,13 +1484,24 @@ impl<'c, 'a> Body<'c, 'a> {
             None => self.unsupported(n, "internal error: a lambda with no body".into()),
         };
         let open = self.open.pop().unwrap_or_default();
-        let captures = open.used.difference(&open.bound).copied().collect();
+        let captures: Vec<u32> = open.used.difference(&open.bound).copied().collect();
+        let taken = self
+            .facts()
+            .and_then(|f| f.lambda_takes.get(&n))
+            .cloned()
+            .unwrap_or_default();
+        let takes = taken
+            .into_iter()
+            .map(|id| self.slot_of(id))
+            .filter(|s| captures.contains(s))
+            .collect();
         let mut all = self.cx.lambdas.borrow_mut();
         let id = all.len();
         all.push(ir::Lambda {
             loc,
             params,
             captures,
+            takes,
             slots: 0,
             body,
         });

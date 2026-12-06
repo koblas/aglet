@@ -1,0 +1,236 @@
+module app
+
+import std.net
+import std.stream
+import std.time
+
+// The reads of `r` until the end, a chunk each, then "end", or the error
+// that stopped them (NS-4).
+pub fn chunks(r: take stream.Reader<net.Incoming>) -> List<String> {
+  var seen: List<String> = []
+  var more = true
+  while more {
+    match r.read(max: 100) {
+      Ok(Some(b)) => seen.push(b.to_string().or("?")),
+      Ok(None) => {
+        seen.push("end")
+        more = false
+      },
+      Err(stream.Net(net.Reset)) => {
+        seen.push("reset")
+        more = false
+      },
+      Err(Cancelled) => {
+        seen.push("cancelled")
+        more = false
+      },
+      Err(_) => {
+        seen.push("other")
+        more = false
+      },
+    }
+  }
+  r.close()
+  return seen
+}
+
+// What a write or a finish gave.
+pub fn outcome(r: Result<(), stream.Error | Cancelled>) -> String {
+  match r {
+    Ok(()) => "ok",
+    Err(stream.Net(net.Reset)) => "reset",
+    Err(Cancelled) => "cancelled",
+    Err(_) => "other",
+  }
+}
+
+// What a raw connection attempt gave (NS-2).
+pub fn dial(n: Net, host: String, port: net.Port) -> String {
+  match n.connect(host: host, port: port) {
+    Ok(c) => {
+      c.reader().close()
+      "connected"
+    },
+    Err(net.Refused) => "refused",
+    Err(net.Unreachable) => "unreachable",
+    Err(net.Denied(h)) => f"denied {h}",
+    Err(net.Failed(r)) => f"failed {r}",
+    Err(_) => "other",
+  }
+}
+
+// What `listen` gave; the listener is released at once.
+pub fn open(n: Net, host: String, port: net.Port) -> String {
+  match n.listen(host: host, port: port) {
+    Ok(_) => "listening",
+    Err(net.Denied(h)) => f"denied {h}",
+    Err(net.Failed(r)) => f"failed {r}",
+    Err(_) => "other",
+  }
+}
+
+// Takes a connection and releases it unsplit at its end (TK-10).
+pub fn drop_conn(c: take net.Conn) -> Int { 0 }
+
+pub fn drop_listener(l: take net.Listener) -> Int { 0 }
+
+fn give_up() -> Result<(), stream.Error> {
+  Err(stream.Failed("gave up"))
+}
+
+// Writes and flushes "sent", buffers "lost", then leaves through `?`:
+// the writer is abandoned, so "lost" never reaches the pipe.
+pub fn send_then_give_up(w: take stream.Writer<net.Outgoing>)
+  -> Result<(), stream.Error | Cancelled>
+{
+  w.write_string("sent")?
+  w.flush()?
+  w.write_string("lost")?
+  give_up()?
+  return w.finish()
+}
+
+// Lends a connection: it is neither finished nor given away.
+pub fn peek(c: net.Conn) -> Int { 1 }
+
+// Traps while it holds `c`: the trap abandons it (DOC-SPEC 9 rule 2).
+pub fn trap_holding(c: take net.Conn) -> Int {
+  let n: Int = 9223372036854775807
+  return n + peek(c)
+}
+
+pub fn connect_and_trap(n: Net) -> Int {
+  match n.connect(host: "svc.test", port: 7000) {
+    Ok(c) => trap_holding(take c),
+    Err(_) => 0,
+  }
+}
+
+// Connects, then waits: a cancelled scope leaves through `?` with the
+// connection unfinished.
+pub fn connect_and_wait(io: Io) -> Result<Int, net.Error | Cancelled> {
+  let c = io.net.connect(host: "svc.test", port: 7000)?
+  io.clock.sleep(time.seconds(1))?
+  return Ok(peek(c))
+}
+
+// Releases one connection by `continue`, one by `break` (DOC-SPEC 10 rule
+// 3: on any path).
+pub fn loop_exits(n: Net) -> Int {
+  var made = 0
+  for i in [1, 2, 3] {
+    match n.connect(host: "svc.test", port: 7000) {
+      Ok(c) => {
+        made = made + peek(c)
+        if i == 1 {
+          continue
+        }
+        break
+      },
+      Err(_) => {},
+    }
+  }
+  return made
+}
+
+// Releases its connection by `return`.
+pub fn returns_early(n: Net) -> Int {
+  match n.connect(host: "svc.test", port: 7000) {
+    Ok(c) => {
+      return peek(c)
+    },
+    Err(_) => 0,
+  }
+}
+
+// A deferred `finish` does not run when `?` leaves (DOC-SPEC 10): the
+// writer is abandoned.
+pub fn deferred_finish(w: take stream.Writer<net.Outgoing>)
+  -> Result<(), stream.Error | Cancelled>
+{
+  defer w.finish()?
+  w.write_string("unsent")?
+  give_up()?
+  return Ok(())
+}
+
+// A package resource type holding a connection's writer: abandoning it
+// abandons the writer (DOC-SPEC 10 rule 2).
+pub resource type Framed requires finish = { out: stream.Writer<net.Outgoing> }
+
+impl Framed {
+  pub fn send(self, line: String) -> Result<(), stream.Error | Cancelled> {
+    self.out.write_string(f"{line}\n")?
+    return self.out.flush()
+  }
+
+  pub fn finish(take self) -> Result<(), stream.Error | Cancelled> {
+    self.out.finish()
+  }
+}
+
+pub fn framed_then_give_up(f: take Framed) -> Result<(), stream.Error | Cancelled> {
+  f.send("framed")?
+  give_up()?
+  return f.finish()
+}
+
+// Listens and accepts one connection, and logs what it read; the task
+// trapping beside it cancels its group first (NS-10).
+pub fn accept_and_log(io: Io) {
+  match io.net.listen(host: "svc.test", port: 7000) {
+    Ok(l) => match l.accept() {
+      Ok(c) => io.log.info(chunks(take c.reader()).join(",")),
+      Err(_) => io.log.info("accept cancelled"),
+    },
+    Err(_) => io.log.info("listen failed"),
+  }
+}
+
+// Waits, connects, then traps holding the connection.
+pub fn connect_later_and_trap(io: Io) -> Int {
+  match io.clock.sleep(time.seconds(1)) {
+    Ok(()) => connect_and_trap(io.net),
+    Err(_) => 0,
+  }
+}
+
+pub fn trapped<T>(r: Result<T, Trap>) -> Bool {
+  match r {
+    Ok(_) => false,
+    Err(_) => true,
+  }
+}
+
+pub fn drop_reader(r: take stream.Reader<net.Incoming>) -> Int { 0 }
+
+// A connection when `go`, else none.
+pub fn maybe_conn(n: Net; go: Bool) -> Option<net.Conn> {
+  if !go {
+    return None
+  }
+  return match n.connect(host: "svc.test", port: 7000) {
+    Ok(c) => Some(c),
+    Err(_) => None,
+  }
+}
+
+// Gives `c` away under a contract: the contract keeps no copy of it.
+pub fn contracted(c: take net.Conn, l: net.Listener, n: Int)
+  -> Result<List<String>, net.Error | Cancelled>
+  requires n > 0
+{
+  let _ = drop_conn(take c)
+  return Ok(chunks(take l.accept()?.reader()))
+}
+
+// Gives the `Err` payload away in a `guard`'s `else`.
+pub fn in_else(r: take Result<Int, net.Conn>, l: net.Listener)
+  -> Result<List<String>, net.Error | Cancelled>
+{
+  guard let Ok(n) = r else e {
+    let _ = drop_conn(take e)
+    return Ok(chunks(take l.accept()?.reader()))
+  }
+  return Ok([f"{n}"])
+}
