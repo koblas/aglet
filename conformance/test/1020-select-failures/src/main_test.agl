@@ -1,0 +1,105 @@
+module app
+
+import std.task
+import std.testing
+import std.time
+
+// A select waiting on channels nobody else holds: no task can run, and
+// the report names the channels (DOC-SPEC 11, "Scheduling"; TK-9).
+fn a_select_deadlocks(t: Test) -> Result<(), Cancelled> {
+  let (a_tx, a) = task.channel<Int>(t.io, capacity: 1)
+  let (b_tx, b) = task.channel<Int>(t.io, capacity: 1)
+  let n = select {
+    m = a.recv(t.io) => m.or(0),
+    m = b.recv(t.io) => m.or(0),
+  }?
+  t.equal(n, want: 0)
+  a_tx.close(t.io)
+  b_tx.close(t.io)
+  return Ok(())
+}
+
+// A guard that is true runs its arm's channel expression, here one that
+// traps (rule 3; the counterpart of a false guard skipping it).
+fn a_true_guard_runs_the_channel(t: Test) -> Result<(), Cancelled> {
+  let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
+  let open = true
+  let n = select {
+    m = boom(rx).recv(t.io) if open => m.or(0),
+    else => 1,
+  }?
+  t.equal(n, want: 1)
+  tx.close(t.io)
+  return Ok(())
+}
+
+// A trap in the chosen arm's body goes on through the select.
+fn a_trap_in_a_body(t: Test) -> Result<(), task.Closed | Cancelled> {
+  let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
+  tx.send(t.io, 9223372036854775807)?
+  let n = select {
+    m = rx.recv(t.io) => m.or(0) + 1,
+  }?
+  t.equal(n, want: 0)
+  return Ok(())
+}
+
+// A trap in the reading task of `g.lines` (its source's `fill` asserts)
+// cancels the group and reaches the opener (DOC-SPEC 9; 11 rule 5).
+fn a_trap_in_the_reader_reaches_the_opener(t: Test) -> Result<(), Cancelled> {
+  let seen = t.io
+    .group(fn(g) -> Result<List<String>, Cancelled> {
+      drain(g.io, g.lines(take Parts.over(["a\n"], most: 0)))
+    })?
+  t.equal(seen, want: [])
+  return Ok(())
+}
+
+// `max` below 1 is not checked at run time yet (#106; TK-15).
+fn chunks_of_zero(t: Test) -> Result<(), Cancelled> {
+  let zero = 0
+  let seen = t.io
+    .group(fn(g) -> Result<Int, Cancelled> {
+      let inbox = g.chunks(take memory("abc"), max: zero)
+      var n = 0
+      while let Some(_) = inbox.recv(g.io)? {
+        n = n + 1
+      }
+      return Ok(n)
+    })?
+  t.equal(seen, want: 1)
+  return Ok(())
+}
+
+// A select whose scope is cancelled gives `Err(Cancelled)`, never an
+// arm's value (rule 8): a check that expects the arm fails.
+fn a_cancelled_select_is_no_arm(t: Test) -> Result<(), task.Closed | Cancelled> {
+  let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
+  tx.send(t.io, 5)?
+  let r = t.io
+    .within(time.ns(0), fn(inner) {
+      let s = select {
+        m = rx.recv(inner) => m.or(0),
+      }
+      inner.log
+        .info(
+          match s {
+            Ok(n) => f"Ok({n})",
+            Err(e) => f"Err({e})",
+          },
+        )
+    })
+  t.equal(r, want: TimedOut)
+  t.equal(testing.log_lines(t.io), want: ["\{\"level\":\"info\",\"message\":\"Ok(5)\"\}"])
+  return Ok(())
+}
+
+// Each `lines` task counts against the 1,024 live tasks (TK-13).
+fn more_than_1024_readers(t: Test) {
+  t.io
+    .group(fn(g) {
+      for _ in 0..1025 {
+        let _ = g.lines(take memory(""))
+      }
+    })
+}

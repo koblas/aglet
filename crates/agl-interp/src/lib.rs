@@ -14,6 +14,7 @@ mod jsontext;
 mod limits;
 mod natives;
 mod sched;
+mod select;
 mod seq;
 mod value;
 mod world;

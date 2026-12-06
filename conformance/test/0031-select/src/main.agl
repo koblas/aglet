@@ -1,0 +1,40 @@
+module app
+
+import std.task
+
+// What a `recv` arm bound, as text.
+pub fn got<T: Show>(m: Option<T>) -> String {
+  match m {
+    Some(x) => f"some {x}",
+    None => "none",
+  }
+}
+
+// What a `send` arm bound, as text.
+pub fn sent(r: Result<(), task.Closed>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(e) => f"{e}",
+  }
+}
+
+// Logs `name` and gives `rx` back: a channel expression whose evaluation
+// can be seen.
+pub fn noted<T>(io: Io, name: String, rx: Receiver<T>) -> Receiver<T> {
+  io.log.info(name)
+  return rx
+}
+
+// Logs `name` and gives `n` back: a message whose evaluation can be seen.
+pub fn note(io: Io, name: String, n: Int) -> Int {
+  io.log.info(name)
+  return n
+}
+
+// A select's outcome, as text.
+pub fn said(r: Result<String, Cancelled>) -> String {
+  match r {
+    Ok(s) => f"Ok({s})",
+    Err(e) => f"Err({e})",
+  }
+}

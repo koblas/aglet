@@ -837,6 +837,7 @@ impl<'p> Interp<'p> {
                 )
             }
             Expr::Block { stmts, tail } => self.block(stmts, tail.as_deref()),
+            Expr::Select { arms, els, loc } => self.select(arms, els.as_deref(), *loc),
             Expr::Return(v) => {
                 let v = match v {
                     Some(x) => self.eval(x)?,
@@ -1062,7 +1063,7 @@ impl<'p> Interp<'p> {
     }
 
     /// Resets the slots `p` bound, at the end of their scope (TK-10).
-    fn release(&mut self, p: &Pat) {
+    pub(crate) fn release(&mut self, p: &Pat) {
         if let Some(frame) = self.frames.last_mut() {
             clear_bound(p, frame);
         }
@@ -1126,7 +1127,7 @@ impl<'p> Interp<'p> {
     // ---- patterns ----
 
     /// Matches `v` against `p`, binding its names: whether it matched.
-    fn bind(&mut self, p: &Pat, v: &Value) -> Eval<bool> {
+    pub(crate) fn bind(&mut self, p: &Pat, v: &Value) -> Eval<bool> {
         match p {
             Pat::Wild => Ok(true),
             Pat::Bind(s) => {
@@ -1281,6 +1282,7 @@ impl<'p> Interp<'p> {
                 r
             }
             Value::Func(Callable::Closure(c)) => self.call_closure(c, args, loc),
+            Value::Func(Callable::Pump(p)) => crate::natives::pump(self, p, loc),
             _ => internal("a call of a value that is no function"),
         }
     }
@@ -1614,6 +1616,7 @@ fn loc_of(e: &Expr) -> Option<Loc> {
         | Expr::Unary { loc, .. }
         | Expr::Binary { loc, .. }
         | Expr::Match { loc, .. }
+        | Expr::Select { loc, .. }
         | Expr::Test { loc, .. }
         | Expr::Unsupported { loc, .. }
         | Expr::Todo(loc) => Some(*loc),

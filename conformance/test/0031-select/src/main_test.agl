@@ -1,0 +1,430 @@
+module app
+
+import std.task
+import std.testing
+import std.time
+
+fn messages(io: Io) -> List<String> {
+  testing.log_lines(io)
+}
+
+// The log line `io.log.info(m)` writes (decision SM-7).
+fn info(m: String) -> String { f"\{\"level\":\"info\",\"message\":\"{m}\"\}" }
+
+// A `recv` arm binds `Some(message)`, then `None` once the channel is
+// closed and drained (DOC-SPEC 11 "Select", rule 5).
+fn a_recv_arm_binds_an_option(t: Test) -> Result<(), task.Closed | Cancelled> {
+  let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
+  tx.send(t.io, 7)?
+  tx.close(t.io)
+  let first = select {
+    m = rx.recv(t.io) => got(m),
+  }?
+  let second = select {
+    m = rx.recv(t.io) => got(m),
+  }?
+  t.equal([first, second], want: ["some 7", "none"])
+  return Ok(())
+}
+
+// A `send` arm binds `Ok(())`, or `Err(Closed)` when the channel is
+// closed or its last `Receiver` is gone (rule 5, ruling #190).
+fn a_send_arm_binds_a_result(t: Test) -> Result<(), Cancelled> {
+  let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
+  let a = select {
+    r = tx.send(t.io, 1) => sent(r),
+  }?
+  t.equal(rx.recv(t.io)?, want: Some(1))
+  tx.close(t.io)
+  let b = select {
+    r = tx.send(t.io, 2) => sent(r),
+  }?
+  let lonely = alone(t.io)
+  let c = select {
+    r = lonely.send(t.io, 3) => sent(r),
+  }?
+  t.equal([a, b, c], want: ["ok", "Closed", "Closed"])
+  return Ok(())
+}
+
+fn alone(io: Io) -> Sender<Int> {
+  let (tx, _) = task.channel<Int>(io, capacity: 1)
+  return tx
+}
+
+// On entry each guard runs first; a false guard skips its arm's channel
+// expression. The others run top to bottom: the channel, then the
+// message of a `send` (rules 3 and 4).
+fn guards_then_entry_top_to_bottom(t: Test) -> Result<(), Cancelled> {
+  let (atx, arx) = task.channel<Int>(t.io, capacity: 1)
+  let (_, brx) = task.channel<Int>(t.io, capacity: 1)
+  let (ctx, crx) = task.channel<Int>(t.io, capacity: 1)
+  let skip = false
+  let n = select {
+    m = noted(t.io, "b", brx).recv(t.io) if skip => got(m),
+    m = noted(t.io, "a", arx).recv(t.io) => got(m),
+    r = ctx.send(t.io, note(t.io, "c", 3)) => sent(r),
+  }?
+  t.equal(n, want: "ok")
+  t.equal(messages(t.io), want: [info("a"), info("c")])
+  t.equal(crx.recv(t.io)?, want: Some(3))
+  atx.close(t.io)
+  return Ok(())
+}
+
+// `else` runs when every arm is off (rule 7).
+fn else_when_every_arm_is_off(t: Test) -> Result<(), Cancelled> {
+  let (_, rx) = task.channel<Int>(t.io, capacity: 1)
+  let open = false
+  let n = select {
+    m = noted(t.io, "never", rx).recv(t.io) if open => got(m),
+    else => "else",
+  }?
+  t.equal(n, want: "else")
+  t.equal(messages(t.io), want: [])
+  return Ok(())
+}
+
+// A select is a switch point even when it goes to `else` (DOC-SPEC 11
+// "Scheduling"; TK-2): the spawned task runs at one of them, before the
+// body's log. Were it not, the task would run only at `join`.
+fn else_is_still_a_switch_point(t: Test) {
+  t.io
+    .group(fn(g) {
+      let job = g.spawn(fn(io) { io.log.info("task") })
+      let open = false
+      let (_, rx) = task.channel<Int>(g.io, capacity: 1)
+      for _ in 0..8 {
+        let r = select {
+          m = rx.recv(g.io) if open => got(m),
+          else => "else",
+        }
+        g.io.log.info(said(r))
+      }
+      g.io.log.info("body")
+      job.join()
+    })
+  let seen = messages(t.io)
+  t.equal(seen.first(), want: Some(info("task")))
+  t.equal(seen.last(), want: Some(info("body")))
+}
+
+// With no arm ready, the select waits until one can go on.
+fn waits_until_an_arm_is_ready(t: Test) -> Result<(), Cancelled> {
+  let (tx, rx) = task.channel<String>(t.io, capacity: 1)
+  let (hush, quiet) = task.channel<String>(t.io, capacity: 1)
+  let late = t.io
+    .group(fn(g) -> Result<String, Cancelled> {
+      let job = g.spawn(fn(io) -> Result<(), task.Closed | Cancelled> {
+        io.clock.sleep(time.seconds(2))?
+        return tx.send(io, "late")
+      })
+      let r = select {
+        m = quiet.recv(g.io) => got(m),
+        m = rx.recv(g.io) => got(m),
+      }?
+      let _ = job.join().is_ok()
+      return Ok(r)
+    })?
+  t.equal(late, want: "some late")
+  t.equal(t.io.elapsed(), want: time.seconds(2))
+  hush.close(t.io)
+  return Ok(())
+}
+
+// A timer made in the arm is new each pass: an idle timeout.
+fn a_timer_in_the_arm_is_an_idle_timeout(t: Test) -> Result<(), Cancelled> {
+  let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
+  let seen = t.io
+    .group(fn(g) -> Result<List<Int>, Cancelled> {
+      let job = g.spawn(fn(io) -> Result<(), task.Closed | Cancelled> {
+        for n in [1, 2, 3] {
+          io.clock.sleep(time.seconds(n))?
+          tx.send(io, n)?
+        }
+        // Stays quiet longer than the timeout, keeping the channel open.
+        return io.clock.sleep(time.seconds(60))
+      })
+      var seen: List<Int> = []
+      var going = true
+      while going {
+        select {
+          m = rx.recv(g.io) => {
+            guard let Some(n) = m else {
+              break
+            }
+            seen.push(n)
+          },
+          _ = g.io.clock.after(time.seconds(5)).recv(g.io) => {
+            going = false
+          },
+        }?
+      }
+      job.cancel()
+      return Ok(seen)
+    })?
+  t.equal(seen, want: [1, 2, 3])
+  t.equal(t.io.elapsed(), want: time.seconds(11))
+  return Ok(())
+}
+
+// A timer made once before the loop is an overall deadline.
+fn a_timer_before_the_loop_is_a_deadline(t: Test) -> Result<(), Cancelled> {
+  let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
+  let deadline = t.io.clock.after(time.seconds(5))
+  let seen = t.io
+    .group(fn(g) -> Result<Int, Cancelled> {
+      let job = g.spawn(fn(io) -> Result<(), task.Closed | Cancelled> {
+        var n = 0
+        while true {
+          io.clock.sleep(time.seconds(2))?
+          n = n + 1
+          tx.send(io, n)?
+        }
+        return Ok(())
+      })
+      var count = 0
+      while true {
+        select {
+          _ = rx.recv(g.io) => {
+            count = count + 1
+          },
+          _ = deadline.recv(g.io) => break,
+        }?
+      }
+      job.cancel()
+      return Ok(count)
+    })?
+  t.equal(seen, want: 2)
+  t.equal(t.io.elapsed(), want: time.seconds(5))
+  return Ok(())
+}
+
+// Several arms ready: one is chosen by a draw from the test's seed (rule
+// 6; TK-16). Under one seed the run repeats, so the picks are pinned here.
+fn several_ready_follow_the_seed(t: Test) -> Result<(), task.Closed | Cancelled> {
+  let (atx, arx) = task.channel<String>(t.io, capacity: 8)
+  let (btx, brx) = task.channel<String>(t.io, capacity: 8)
+  for _ in 0..8 {
+    atx.send(t.io, "a")?
+    btx.send(t.io, "b")?
+  }
+  var picks = ""
+  for _ in 0..8 {
+    let p = select {
+      m = arx.recv(t.io) => m.or("-"),
+      m = brx.recv(t.io) => m.or("-"),
+    }?
+    picks = f"{picks}{p}"
+  }
+  t.equal(picks, want: "babababa")
+  return Ok(())
+}
+
+// Two `after` timers due at the same instant are both ready when the
+// select wakes, and the draw picks between them (TK-4, TK-16).
+fn two_timers_due_together(t: Test) -> Result<(), Cancelled> {
+  let one = t.io.clock.after(time.seconds(1))
+  let two = t.io.clock.after(time.seconds(1))
+  let which = select {
+    _ = one.recv(t.io) => "one",
+    _ = two.recv(t.io) => "two",
+  }?
+  t.equal(which, want: "two")
+  t.equal(t.io.elapsed(), want: time.seconds(1))
+  return Ok(())
+}
+
+// A deadline passing during the wait makes the select `Err(Cancelled)`,
+// and no arm runs (rule 8).
+fn cancelled_during_the_wait(t: Test) {
+  let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
+  let r = t.io
+    .within(time.seconds(3), fn(inner) {
+      let s = select {
+        m = rx.recv(inner) => {
+          inner.log.info("arm")
+          got(m)
+        },
+      }
+      inner.log.info(said(s))
+      return s
+    })
+  t.equal(r, want: TimedOut)
+  t.equal(messages(t.io), want: [info("Err(cancelled)")])
+  t.equal(t.io.elapsed(), want: time.seconds(3))
+  tx.close(t.io)
+}
+
+// In a scope already cancelled, a select is `Err(Cancelled)` even when an
+// arm could go on (TK-5, TK-17).
+fn cancelled_on_entry(t: Test) -> Result<(), task.Closed | Cancelled> {
+  let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
+  tx.send(t.io, 1)?
+  let r = t.io
+    .within(time.ns(0), fn(inner) {
+      let s = select {
+        m = rx.recv(inner) => got(m),
+      }
+      inner.log.info(said(s))
+    })
+  t.equal(r, want: TimedOut)
+  t.equal(messages(t.io), want: [info("Err(cancelled)")])
+  t.equal(rx.recv(t.io)?, want: Some(1))
+  return Ok(())
+}
+
+// A deadline beats an `after` arm due at the same instant (TK-4): the
+// select is `Err(Cancelled)`.
+fn a_deadline_beats_an_after_arm(t: Test) {
+  let r = t.io
+    .within(time.seconds(1), fn(inner) {
+      let s = select {
+        _ = inner.clock.after(time.seconds(1)).recv(inner) => "timer",
+      }
+      inner.log.info(said(s))
+    })
+  t.equal(r, want: TimedOut)
+  t.equal(messages(t.io), want: [info("Err(cancelled)")])
+}
+
+// `break`, `continue` and `return` in a body leave through the select.
+fn jumps_leave_through_the_select(t: Test) -> Result<(), task.Closed | Cancelled> {
+  let (tx, rx) = task.channel<Int>(t.io, capacity: 4)
+  for n in [1, 2, 3] {
+    tx.send(t.io, n)?
+  }
+  tx.close(t.io)
+  var odd = 0
+  while true {
+    select {
+      m = rx.recv(t.io) => {
+        guard let Some(n) = m else {
+          break
+        }
+        if n % 2 == 0 {
+          continue
+        }
+        odd = odd + n
+      },
+    }?
+  }
+  t.equal(odd, want: 4)
+  t.equal(first_odd(t.io, [2, 5, 7])?, want: 5)
+  return Ok(())
+}
+
+fn first_odd(io: Io, items: List<Int>) -> Result<Int, task.Closed | Cancelled> {
+  let (tx, rx) = task.channel<Int>(io, capacity: 4)
+  for n in items {
+    tx.send(io, n)?
+  }
+  while true {
+    select {
+      m = rx.recv(io) => {
+        let n = m.or(0)
+        if n % 2 == 1 {
+          return Ok(n)
+        }
+      },
+    }?
+  }
+  return Ok(0)
+}
+
+// Every arm off: `else` runs even in a cancelled scope, since no channel
+// operation is made (TK-22). The select is still a switch point.
+fn else_in_a_cancelled_scope(t: Test) {
+  let (_, rx) = task.channel<Int>(t.io, capacity: 1)
+  let open = false
+  let r = t.io
+    .within(time.ns(0), fn(inner) {
+      let s = select {
+        m = rx.recv(inner) if open => got(m),
+        else => "else",
+      }
+      inner.log.info(said(s))
+    })
+  t.equal(r, want: TimedOut)
+  t.equal(messages(t.io), want: [info("Ok(else)")])
+}
+
+// Exactly one operation is made; the others are not (rule 1): of two
+// `send` arms that could both go on, one channel gets its message, and a
+// `recv` arm not chosen leaves its message where it was.
+fn only_the_chosen_operation_is_made(t: Test) -> Result<(), task.Closed | Cancelled> {
+  let (atx, arx) = task.channel<Int>(t.io, capacity: 1)
+  let (btx, brx) = task.channel<Int>(t.io, capacity: 1)
+  let which = select {
+    _ = atx.send(t.io, 1) => "a",
+    _ = btx.send(t.io, 2) => "b",
+  }?
+  atx.close(t.io)
+  btx.close(t.io)
+  let held = [arx.recv(t.io)?, brx.recv(t.io)?]
+  t.equal(which, want: "b")
+  t.equal(held, want: [None, Some(2)])
+  let (ctx, crx) = task.channel<Int>(t.io, capacity: 1)
+  let (dtx, drx) = task.channel<Int>(t.io, capacity: 1)
+  ctx.send(t.io, 3)?
+  dtx.send(t.io, 4)?
+  let first = select {
+    m = crx.recv(t.io) => got(m),
+    m = drx.recv(t.io) => got(m),
+  }?
+  ctx.close(t.io)
+  dtx.close(t.io)
+  let left = [crx.recv(t.io)?, crx.recv(t.io)?, drx.recv(t.io)?, drx.recv(t.io)?]
+  t.equal(first, want: "some 3")
+  t.equal(left, want: [None, None, Some(4), None])
+  return Ok(())
+}
+
+// A select waiting on two channels is woken by the first that can go on;
+// it withdraws from the other, whose message stays for a later `recv`
+// (DOC-SPEC 11, after rule 8).
+fn the_first_ready_wakes_it_and_the_rest_withdraw(t: Test) -> Result<(), Cancelled> {
+  let (atx, arx) = task.channel<String>(t.io, capacity: 1)
+  let (btx, brx) = task.channel<String>(t.io, capacity: 1)
+  let (picked, later) = t.io
+    .group(fn(g) -> Result<(String, Option<String>), Cancelled> {
+      let job = g.spawn(fn(io) -> Result<(), task.Closed | Cancelled> {
+        io.clock.sleep(time.seconds(1))?
+        btx.send(io, "b")?
+        io.clock.sleep(time.seconds(1))?
+        return atx.send(io, "a")
+      })
+      let picked = select {
+        m = arx.recv(g.io) => got(m),
+        m = brx.recv(g.io) => got(m),
+      }?
+      let _ = job.join().is_ok()
+      return Ok((picked, arx.recv(g.io)?))
+    })?
+  t.equal(picked, want: "some b")
+  t.equal(later, want: Some("a"))
+  return Ok(())
+}
+
+// `else` is no default arm (DOC-SPEC 11: a default would make `select` a
+// poll): with an arm on, the select waits for it, and `else` never runs.
+fn else_is_no_default(t: Test) -> Result<(), Cancelled> {
+  let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
+  let n = t.io
+    .group(fn(g) -> Result<Int, Cancelled> {
+      let job = g.spawn(fn(io) -> Result<(), task.Closed | Cancelled> {
+        io.clock.sleep(time.seconds(1))?
+        return tx.send(io, 5)
+      })
+      let open = true
+      let n = select {
+        m = rx.recv(g.io) if open => m.or(0),
+        else => 99,
+      }?
+      let _ = job.join().is_ok()
+      return Ok(n)
+    })?
+  t.equal(n, want: 5)
+  t.equal(t.io.elapsed(), want: time.seconds(1))
+  return Ok(())
+}

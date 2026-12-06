@@ -1,0 +1,217 @@
+module app
+
+import std.bytes
+import std.fs
+import std.stream
+import std.testing
+import std.time
+
+fn messages(io: Io) -> List<String> {
+  testing.log_lines(io)
+}
+
+// The log line `io.log.info(m)` writes (decision SM-7).
+fn info(m: String) -> String { f"\{\"level\":\"info\",\"message\":\"{m}\"\}" }
+
+// `g.lines` sends each line, split as `read_line` splits (ST-7), then
+// closes the channel at the end of input (DOC-SPEC 11, "Blocking I/O goes
+// behind a channel").
+fn lines_sends_each_line(t: Test) -> Result<(), Cancelled> {
+  let seen = t.io
+    .group(fn(g) -> Result<List<String>, Cancelled> {
+      let inbox = g.lines(take memory("one\r\ntwo\n\nthree"))
+      return drain(g.io, inbox)
+    })?
+  t.equal(seen, want: ["one", "two", "", "three"])
+  return Ok(())
+}
+
+// Empty input: the channel closes at once.
+fn no_lines(t: Test) -> Result<(), Cancelled> {
+  let seen = t.io
+    .group(fn(g) -> Result<List<String>, Cancelled> { drain(g.io, g.lines(take memory(""))) })?
+  t.equal(seen, want: [])
+  return Ok(())
+}
+
+// `g.chunks` sends what each `read(max)` gives: at most `max` bytes, short
+// wherever the source fills short (TK-21).
+fn chunks_are_reads_of_at_most_max(t: Test) -> Result<(), Cancelled> {
+  let seen = t.io
+    .group(fn(g) -> Result<List<String>, Cancelled> {
+      let inbox = g.chunks(take Parts.over(["abcdef", "gh", "ijklmno"], most: 10), max: 4)
+      var seen: List<String> = []
+      while let Some(item) = inbox.recv(g.io)? {
+        seen.push(
+          match item {
+            Ok(b) => b.to_string().or("?"),
+            Err(e) => f"error {e}",
+          },
+        )
+      }
+      return Ok(seen)
+    })?
+  t.equal(seen, want: ["abcd", "ef", "gh", "ijkl", "mno"])
+  return Ok(())
+}
+
+// An `Err` from the reader is sent, then the channel closes.
+fn an_error_is_sent_then_the_channel_closes(t: Test) -> Result<(), Cancelled> {
+  let seen = t.io
+    .group(fn(g) -> Result<List<String>, Cancelled> { drain(g.io, g.lines(take Breaks.reader())) })?
+  t.equal(seen, want: ["first", "error Ended"])
+  return Ok(())
+}
+
+// The channel is bounded at 1 (TK-19, ruling #213): with one line taken
+// and the group ended, the reading task has refilled at most twice (one
+// line in the channel, one held while it waits). A third refill would
+// trip the source's assertion and trap. The group cancels the task at its
+// end and waits for it.
+fn a_slow_consumer_slows_the_reader(t: Test) -> Result<(), Cancelled> {
+  let first = t.io
+    .group(fn(g) -> Result<Option<Result<String, stream.Error>>, Cancelled> {
+      let inbox = g.lines(take Parts.over(["a\n", "b\n", "c\n", "d\n"], most: 2))
+      return inbox.recv(g.io)
+    })?
+  t.equal(first, want: Some(Ok("a")))
+  return Ok(())
+}
+
+// A file's reader: each refill is I/O, so a switch point (TK-3).
+fn lines_of_a_file(t: Test) -> Result<(), fs.Error | Cancelled> {
+  testing.file(t.io, "notes", content: "alpha\nbeta\n")
+  let reader = t.io.fs.open("notes")?
+  let seen = t.io
+    .group(fn(g) -> Result<List<String>, Cancelled> { drain(g.io, g.lines(take reader)) })?
+  t.equal(seen, want: ["alpha", "beta"])
+  return Ok(())
+}
+
+// DOC-SPEC 11's program, over two readers in memory: lines from both,
+// carrying on with one when the other closes. Both close at once, so its
+// 30-second idle timer never fires here; the timer arm is pinned in
+// `test/0031-select` (`a_timer_in_the_arm_is_an_idle_timeout`).
+fn the_section_program(t: Test) -> Result<(), stream.Error | Cancelled> {
+  t.io
+    .group(fn(g) -> Result<(), stream.Error | Cancelled> {
+      let alpha = g.lines(take memory("a1\na2\na3\n"))
+      let beta = g.lines(take memory("b1\n"))
+      var alpha_open = true
+      var beta_open = true
+      while alpha_open || beta_open {
+        select {
+          line = alpha.recv(g.io) if alpha_open => {
+            alpha_open = show(g.io, "alpha", line)?
+          },
+          line = beta.recv(g.io) if beta_open => {
+            beta_open = show(g.io, "beta", line)?
+          },
+          _ = g.io.clock.after(time.seconds(30)).recv(g.io) => {
+            g.io.log.info("idle for 30s, giving up")
+            return Ok(())
+          },
+        }?
+      }
+      return Ok(())
+    })?
+  let got = messages(t.io)
+  t.equal(got.len(), want: 4)
+  t.equal(got.contains(info("beta: b1")), want: true)
+  t.equal(
+    got.filter(fn(m) { m.contains("alpha") }),
+    want: [info("alpha: a1"), info("alpha: a2"), info("alpha: a3")],
+  )
+  t.equal(t.io.elapsed(), want: time.seconds(0))
+  return Ok(())
+}
+
+fn show(io: Io, name: String, item: Option<Result<String, stream.Error>>)
+  -> Result<Bool, stream.Error | Cancelled>
+{
+  guard let Some(line) = item else {
+    return Ok(false)
+  }
+  let text = line?
+  io.log.info(f"{name}: {text}")
+  return Ok(true)
+}
+
+// With its last `Receiver` gone, the reading task's `send` gives
+// `Err(Closed)` and the task stops (TK-20): it does not refill again, or
+// the source's assertion would trap while the body sleeps.
+fn the_reader_stops_when_no_receiver_is_left(t: Test) -> Result<(), Cancelled> {
+  let first = t.io
+    .group(fn(g) -> Result<String, Cancelled> {
+      let first = take_one(g)?
+      g.io.clock.sleep(time.seconds(1))?
+      return Ok(first)
+    })?
+  t.equal(first, want: "a")
+  return Ok(())
+}
+
+fn take_one(g: Group) -> Result<String, Cancelled> {
+  let inbox = g.lines(take Parts.over(["a\n", "b\n", "c\n", "d\n"], most: 2))
+  guard let Some(item) = inbox.recv(g.io)? else {
+    return Ok("")
+  }
+  return Ok(item.or(""))
+}
+
+// A chunk is one `read(max)`: it also follows the reader's own buffer,
+// so a reader sized 10 over 10 bytes gives chunks of 4, 4 and 2 (TK-21).
+fn chunks_follow_the_reader_buffer(t: Test) -> Result<(), Cancelled> {
+  let seen = t.io
+    .group(fn(g) -> Result<List<Int>, Cancelled> {
+      let reader = stream.Reader
+        .sized(take stream.memory("0123456789abcdefghij".to_bytes()), buffer: 10)
+      let inbox = g.chunks(take reader, max: 4)
+      var sizes: List<Int> = []
+      while let Some(item) = inbox.recv(g.io)? {
+        sizes.push(
+          item.map(fn(b) { b.len() })
+            .or(-1),
+        )
+      }
+      return Ok(sizes)
+    })?
+  t.equal(seen, want: [4, 4, 2, 4, 4, 2])
+  return Ok(())
+}
+
+// `lines` and `chunks` start a task but are not switch points (TK-3), as
+// `spawn` is not: the task spawned first runs only at the `join`.
+fn lines_is_not_a_switch_point(t: Test) {
+  t.io
+    .group(fn(g) {
+      let job = g.spawn(fn(io) { io.log.info("task") })
+      let a = g.lines(take memory("x\n"))
+      let b = g.chunks(take memory("y"), max: 1)
+      g.io.log.info("body")
+      job.join()
+      let _ = [a.recv(g.io).is_ok(), b.recv(g.io).is_ok()].len()
+    })
+  t.equal(messages(t.io), want: [info("body"), info("task")])
+}
+
+// A read that gives `Cancelled` ends the reading task without sending it:
+// the item type has no `Cancelled` (TK-20). The channel then closes.
+fn a_cancelled_read_sends_nothing(t: Test) -> Result<(), Cancelled> {
+  let seen = t.io
+    .group(fn(g) -> Result<List<String>, Cancelled> { drain(g.io, g.lines(take Stops.reader())) })?
+  t.equal(seen, want: ["on"])
+  return Ok(())
+}
+
+// Bytes that are not UTF-8 make a line `Err(Failed)` (ST-7): it is sent,
+// then the channel closes, so the line after it is never read (TK-20).
+fn text_that_is_not_utf8(t: Test) -> Result<(), Cancelled> {
+  let data = bytes.from_hex("610aff0a620a").or(Bytes.empty())
+  let seen = t.io
+    .group(fn(g) -> Result<List<String>, Cancelled> {
+      drain(g.io, g.lines(take stream.Reader.over(take stream.memory(data))))
+    })?
+  t.equal(seen, want: ["a", "error Failed(\"not UTF-8 text\")"])
+  return Ok(())
+}

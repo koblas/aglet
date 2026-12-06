@@ -1,0 +1,13 @@
+module app
+
+import std.stream
+
+// What is left of the not-built pins of the stream and task std:
+// `select`, `Group.lines` and `chunks` run since design 046
+// (`test/0031-select`, `test/0032-group-lines`), timers since design 045.
+
+// A stream maker as a value is not built (decision ST-15, #201).
+fn a_stream_maker_as_a_value(t: Test) {
+  let make: fn(take stream.Memory) -> stream.Reader<stream.Memory> = stream.Reader.over
+  t.equal([make].len(), want: 1)
+}

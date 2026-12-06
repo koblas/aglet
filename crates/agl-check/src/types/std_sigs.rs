@@ -40,13 +40,11 @@ const FILES: &[(Option<&str>, &str, bool)] = &[
 ];
 
 /// The members of the run files the interpreter does not run yet, by
-/// owner (design 037): `Group.lines` and `chunks`, and `select` (#157's
-/// second part); the serving loops and listeners; the network (#159),
-/// `http.json` aside; foreign stand-ins (#160).
+/// owner (design 037): the serving loops and listeners; the network
+/// (#159), `http.json` aside; foreign stand-ins (#160).
 /// The methods a std type has through an interface's impl line run only
 /// where [`IFACE_BUILT`] lists them.
 const NOT_BUILT: &[(&str, &[&str])] = &[
-    ("Group", &["lines", "chunks"]),
     ("Net", &["connect", "listen", "only"]),
     ("Listener", &["accept"]),
     ("Conn", &["split", "reader"]),

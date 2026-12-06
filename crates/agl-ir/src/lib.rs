@@ -513,11 +513,36 @@ pub enum Expr {
         args: Vec<Expr>,
         loc: Loc,
     },
+    /// `select` (DOC-SPEC 11, "Select"): one request to the scheduler
+    /// over the arms' channel operations; its value is `Ok(body)` of the
+    /// arm made, or `Err(Cancelled)`.
+    Select {
+        arms: Vec<SelectArm>,
+        /// The `else` arm's body.
+        els: Option<Box<Expr>>,
+        loc: Loc,
+    },
     /// What the interpreter does not run yet: reaching it fails the test.
     Unsupported {
         what: String,
         loc: Loc,
     },
+}
+
+/// One arm of a [`Expr::Select`]: `pat = chan.recv(io)` or
+/// `pat = chan.send(io, message)`, with an optional guard.
+#[derive(Clone, Debug)]
+pub struct SelectArm {
+    pub guard: Option<Expr>,
+    /// The `Receiver` or `Sender`.
+    pub chan: Expr,
+    /// The capability argument.
+    pub io: Expr,
+    /// The message of a `send` arm; `None` for a `recv` arm.
+    pub message: Option<Expr>,
+    /// What the operation's outcome binds.
+    pub pat: Pat,
+    pub body: Expr,
 }
 
 /// The functions of a package type that implements `stream.Source` or

@@ -655,10 +655,7 @@ impl<'c, 'a> Body<'c, 'a> {
             SyntaxKind::BinExpr => self.binary(n),
             SyntaxKind::IfExpr => self.if_expr(n),
             SyntaxKind::MatchExpr => self.match_expr(n),
-            SyntaxKind::SelectExpr => self.unsupported(
-                n,
-                "not built yet in the bootstrap interpreter: `select` (#157)".into(),
-            ),
+            SyntaxKind::SelectExpr => self.select_expr(n),
             SyntaxKind::Block => self.block(n),
             SyntaxKind::ReturnStmt => {
                 let v = self.exprs(n).first().map(|&e| Box::new(self.expr(e)));
@@ -1670,6 +1667,88 @@ impl<'c, 'a> Body<'c, 'a> {
             arms,
             loc: self.loc(n),
         }
+    }
+
+    /// `select` (spec section 11, "Select"). The checker has proved each
+    /// arm's channel expression a std `Receiver.recv` or `Sender.send`
+    /// (E0620), so it lowers to an `Expr::Std` whose arguments are the
+    /// handle, the capability and the message; those are taken apart.
+    fn select_expr(&mut self, n: u32) -> Expr {
+        let mut arms = Vec::new();
+        let mut els = None;
+        for a in self.ast().nodes(n).collect::<Vec<_>>() {
+            let kind = self.ast().kind(a);
+            let parts = crate::syntax::arm_parts(self.ast(), a);
+            if kind == Some(SyntaxKind::SelectElse) {
+                if let Some(b) = parts.body {
+                    els = Some(Box::new(self.expr(b)));
+                }
+                continue;
+            }
+            if kind != Some(SyntaxKind::SelectArm) {
+                continue;
+            }
+            let (Some(p), Some(op), Some(b)) = (parts.pattern, parts.op, parts.body) else {
+                return self.unsupported(n, "internal error: a `select` arm".into());
+            };
+            let guard = parts
+                .guard
+                .and_then(|g| self.exprs(g).first().copied())
+                .map(|g| self.expr(g));
+            let Some((chan, io, message)) = self.channel_op(op) else {
+                return self.unsupported(
+                    op,
+                    "internal error: a `select` arm that is no channel operation".into(),
+                );
+            };
+            let pat = self.pattern(p);
+            let body = self.expr(b);
+            arms.push(ir::SelectArm {
+                guard,
+                chan,
+                io,
+                message,
+                pat,
+                body,
+            });
+        }
+        Expr::Select {
+            arms,
+            els,
+            loc: self.loc(n),
+        }
+    }
+
+    /// The handle, capability and message (for `send`) of a select arm's
+    /// channel call; `None` when it is not one.
+    fn channel_op(&mut self, op: u32) -> Option<(Expr, Expr, Option<Expr>)> {
+        let call = match self.expr(op) {
+            Expr::Std { op, args, .. } => {
+                let send = {
+                    let all = self.cx.std.borrow();
+                    let r = all.get(op as usize)?;
+                    match (r.owner.as_str(), r.name.as_str()) {
+                        ("Receiver", "recv") => false,
+                        ("Sender", "send") => true,
+                        _ => return None,
+                    }
+                };
+                (send, args)
+            }
+            _ => return None,
+        };
+        let (send, args) = call;
+        let mut values = args.into_iter().map(|a| match a {
+            ir::Arg::Value(e) => Some(e),
+            ir::Arg::Mut(_) => None,
+        });
+        let chan = values.next()??;
+        let io = values.next()??;
+        let message = if send { Some(values.next()??) } else { None };
+        if values.next().is_some() {
+            return None;
+        }
+        Some((chan, io, message))
     }
 
     fn block(&mut self, n: u32) -> Expr {
