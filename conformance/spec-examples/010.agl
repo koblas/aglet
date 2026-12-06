@@ -1,7 +1,6 @@
-guard let Some(stock) = inventory.get(sku) else {
-  return Ok(OutOfStock(sku: sku))
-}
-guard let Ok(sku) = Sku.parse(sku_text) else problem {
-  io.log.warn(f"bad sku: {problem}")
-  return Ok(Unavailable)
+fn drain(io: Io, inbox: Receiver<Order>, ledger: mut Ledger) -> Result<(), Cancelled> {
+  while let Some(order) = inbox.recv(io)? {
+    ledger.record(order)
+  }
+  return Ok(())
 }

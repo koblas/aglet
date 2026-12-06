@@ -222,6 +222,8 @@ struct Scope {
 /// A loop being walked: the scope depth of its body and the paths that
 /// leave it.
 struct Loop {
+    /// The loop's node, which a `break` or `continue` names as its target.
+    node: u32,
     depth: usize,
     breaks: State,
     conts: State,
@@ -1232,7 +1234,12 @@ impl Flow<'_, '_, '_> {
                     sc.defers.push(c);
                 }
             }
-            Some(SyntaxKind::WhileStmt | SyntaxKind::WhileLetStmt | SyntaxKind::ForStmt) => {
+            Some(
+                SyntaxKind::WhileStmt
+                | SyntaxKind::WhileLetStmt
+                | SyntaxKind::ForStmt
+                | SyntaxKind::LoopStmt,
+            ) => {
                 self.looped(s, &kids, st);
             }
             _ => self.expr(s, st, tail),
@@ -1311,6 +1318,12 @@ impl Flow<'_, '_, '_> {
         };
         let mut cur = start.clone();
         let (end, l) = self.iteration(s, kids, body, &mut cur);
+        // `for { }` has no condition: only a `break` leaves it normally
+        // (spec section 7, "A loop with no condition").
+        if kind == Some(SyntaxKind::LoopStmt) {
+            *st = l.breaks;
+            return;
+        }
         let mut out = start;
         join(&mut out, &end);
         join(&mut out, &l.conts);
@@ -1323,6 +1336,7 @@ impl Flow<'_, '_, '_> {
     fn iteration(&mut self, s: u32, kids: &[u32], body: u32, st: &mut State) -> (State, Loop) {
         let ast = self.w.ast;
         self.loops.push(Loop {
+            node: s,
             depth: self.scopes.len(),
             breaks: None,
             conts: None,
@@ -1356,6 +1370,7 @@ impl Flow<'_, '_, '_> {
         self.leave(st, depth, close_brace(span));
         self.scopes.pop();
         let l = self.loops.pop().unwrap_or(Loop {
+            node: s,
             depth: 0,
             breaks: None,
             conts: None,
@@ -1658,13 +1673,20 @@ impl Flow<'_, '_, '_> {
                 *st = None;
             }
             SyntaxKind::BreakStmt | SyntaxKind::ContinueStmt => {
-                let Some(depth) = self.loops.last().map(|l| l.depth) else {
+                // The loop it acts on: the innermost, or the one it names.
+                let target = ast.parsed.loops.target(e).map(|t| t.node);
+                let Some(at) = self
+                    .loops
+                    .iter()
+                    .rposition(|l| target.is_none_or(|t| l.node == t))
+                else {
                     *st = None;
                     return;
                 };
+                let depth = self.loops.get(at).map_or(0, |l| l.depth);
                 self.run_defers(st, depth);
                 self.leave(st, depth, span);
-                if let Some(l) = self.loops.last_mut() {
+                if let Some(l) = self.loops.get_mut(at) {
                     let into = if kind == SyntaxKind::BreakStmt {
                         &mut l.breaks
                     } else {

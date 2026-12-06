@@ -63,7 +63,7 @@ fn fact(n: Int) -> Int {
 fn sum_to(n: Int) -> Int {
   var total = 0
   var i = 0
-  while true {
+  for {
     i = i + 1
     if i > n {
       break

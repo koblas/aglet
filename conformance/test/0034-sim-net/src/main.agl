@@ -118,14 +118,14 @@ pub fn connect_and_wait(io: Io) -> Result<Int, net.Error | Cancelled> {
 // 3: on any path).
 pub fn loop_exits(n: Net) -> Int {
   var made = 0
-  for i in [1, 2, 3] {
+  tries: for i in [1, 2, 3] {
     match n.connect(host: "svc.test", port: 7000) {
       Ok(c) => {
         made = made + peek(c)
         if i == 1 {
-          continue
+          continue tries
         }
-        break
+        break tries
       },
       Err(_) => {},
     }

@@ -1,0 +1,67 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower lambdas"]
+  ],
+  "newline \n",
+  "newline \n",
+  "comment // A lambda cannot leave a loop around it: a named jump inside one, with no",
+  "newline \n",
+  "comment // loop of its own, is E0061, and nothing more (DOC-SPEC 7).",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower stray",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower xs",
+        "punct :",
+        ["PathType",
+          "upper List",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct )"
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ForStmt",
+        "lower outer",
+        "punct :",
+        "keyword for",
+        ["BindPat", "lower x"],
+        "keyword in",
+        ["NameExpr", "lower xs"],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["LetStmt",
+            "keyword let",
+            ["BindPat", "lower f"],
+            "punct =",
+            ["Lambda",
+              "keyword fn",
+              ["LamParamList", "punct (", "punct )"],
+              ["Block",
+                "punct {",
+                ["BreakStmt", "keyword break", "lower outer"],
+                "punct }"
+              ]
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

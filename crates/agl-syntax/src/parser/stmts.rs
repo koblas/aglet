@@ -54,8 +54,15 @@ fn stmt(p: &mut Parser<'_>) {
     match p.current() {
         TokenKind::Keyword(Keyword::Let) => let_stmt(p),
         TokenKind::Keyword(Keyword::Var) => var_stmt(p),
-        TokenKind::Keyword(Keyword::For) => for_stmt(p),
-        TokenKind::Keyword(Keyword::While) => while_stmt(p),
+        TokenKind::Keyword(Keyword::For) => {
+            let m = p.start();
+            for_stmt(p, m);
+        }
+        TokenKind::Keyword(Keyword::While) => {
+            let m = p.start();
+            while_stmt(p, m);
+        }
+        TokenKind::Lower if at_label(p) => labelled_loop(p),
         TokenKind::Keyword(Keyword::Return | Keyword::Break | Keyword::Continue) => {
             exprs::jump(p);
         }
@@ -421,10 +428,44 @@ fn var_stmt(p: &mut Parser<'_>) {
     m.complete(p, SyntaxKind::VarStmt);
 }
 
-/// `"for" Pattern "in" Expr [ ( ".." | "..=" ) Expr ] Block`.
-fn for_stmt(p: &mut Parser<'_>) {
+/// Whether the statement starts with a `Label`: `lower ":"`, then `for` or
+/// `while`, all on one line.
+fn at_label(p: &Parser<'_>) -> bool {
+    let name = p.cur.current_index();
+    let Some(colon) = p.cur.next_on_line(name) else {
+        return false;
+    };
+    let Some(kw) = p.cur.next_on_line(colon) else {
+        return false;
+    };
+    p.cur.raw_kind(colon) == TokenKind::Punct(Punct::Colon)
+        && matches!(
+            p.cur.raw_kind(kw),
+            TokenKind::Keyword(Keyword::For | Keyword::While)
+        )
+}
+
+/// `Label` then a loop. The label's two tokens open the loop's node.
+fn labelled_loop(p: &mut Parser<'_>) {
     let m = p.start();
     p.bump();
+    p.bump();
+    if p.at_kw(Keyword::For) {
+        for_stmt(p, m);
+    } else {
+        while_stmt(p, m);
+    }
+}
+
+/// `"for" Pattern "in" Expr [ ( ".." | "..=" ) Expr ] Block`, or `"for"
+/// Block`, inside the started node `m`.
+fn for_stmt(p: &mut Parser<'_>, m: Marker) {
+    p.bump();
+    if p.at_p(Punct::LBrace) {
+        loop_body(p);
+        m.complete(p, SyntaxKind::LoopStmt);
+        return;
+    }
     patterns::pattern(p);
     p.expect_kw(Keyword::In);
     if at_range_op(p) {
@@ -464,8 +505,10 @@ pub(crate) fn missing_bound(p: &mut Parser<'_>, op: usize, side: &str) {
     p.report(d);
 }
 
-fn while_stmt(p: &mut Parser<'_>) {
-    let m = p.start();
+/// `"while" Expr Block` or `"while" "let" Pattern "=" Expr Block`, inside
+/// the started node `m`.
+fn while_stmt(p: &mut Parser<'_>, m: Marker) {
+    let kw = p.cur.current_index();
     p.bump();
     if p.eat_kw(Keyword::Let) {
         patterns::pattern(p);
@@ -474,10 +517,60 @@ fn while_stmt(p: &mut Parser<'_>) {
         loop_body(p);
         m.complete(p, SyntaxKind::WhileLetStmt);
     } else {
+        let start = p.cur.current_index();
         exprs::expr(p);
+        let end = p.last_tok.unwrap_or(start).max(start);
+        paren_true(p, kw, start, end);
         loop_body(p);
         m.complete(p, SyntaxKind::WhileStmt);
     }
+}
+
+/// E0044 for `while (true)`, C's endless loop: the condition at raw tokens
+/// `start..=end` is `true` inside parentheses. Bare `while true` parses, and
+/// the formatter rewrites it (E0010).
+fn paren_true(p: &mut Parser<'_>, kw: usize, start: usize, end: usize) {
+    if p.cur.raw_kind(start) != TokenKind::Punct(Punct::LParen) {
+        return;
+    }
+    let sig: Vec<TokenKind> = (start..=end)
+        .map(|i| p.cur.raw_kind(i))
+        .filter(|k| {
+            !matches!(
+                k,
+                TokenKind::Newline | TokenKind::Comment | TokenKind::DocComment
+            )
+        })
+        .collect();
+    let opens = sig
+        .iter()
+        .take_while(|k| **k == TokenKind::Punct(Punct::LParen))
+        .count();
+    let paren_true = opens > 0
+        && sig.len() == 2 * opens + 1
+        && sig.get(opens) == Some(&TokenKind::Keyword(Keyword::True))
+        && sig
+            .get(opens + 1..)
+            .is_some_and(|rest| rest.iter().all(|k| *k == TokenKind::Punct(Punct::RParen)));
+    if !paren_true {
+        return;
+    }
+    let from = p.span_at(kw).start as usize;
+    let to = p.span_at(end).end as usize;
+    let d = Diagnostic::error(
+        "E0044",
+        p.span_between(kw, end),
+        "the loop with no condition is `for { … }`, not `while (true)`",
+    )
+    .with_fix(
+        "write `for`",
+        Applicability::Safe,
+        vec![Edit {
+            span: Span::new(from, to),
+            replace: "for".to_string(),
+        }],
+    );
+    p.report(d);
 }
 
 /// A loop's body block, the only place a `break` or `continue` acts on

@@ -1,0 +1,72 @@
+[
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`h` (`Handle`) must be finished on every path that leaves normally, and is not: finish it with `close` or `defer` that call, return it, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`h` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 24,
+            "line": 21
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 21
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`h` (`Handle`) must be finished on every path that leaves normally, and is not: finish it with `close` or `defer` that call, return it, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`h` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 22,
+            "line": 36
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 36
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 33
+      }
+    }
+  }
+]

@@ -1,9 +1,6 @@
-let outcome = apply_changes(tx)          // tx is lent; every ? is inside this call
-match outcome {
-  Ok(_) => { tx.commit()? },
-  Err(e) => {
-    // the literal finishes tx, so it takes it. The first error is the one reported
-    let _ = io.shielded(time.seconds(2), fn(inner) { tx.rollback().ok() })
-    return Err(e)
-  },
+fn save(files: Fs, path: String; content: String) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let out = files.create(path)?
+  defer out.finish()?                      // on normal exit: flushes and reports
+  out.write_string(content)?               // on Err, the runtime abandons out, and finish does not run
+  return Ok(())
 }

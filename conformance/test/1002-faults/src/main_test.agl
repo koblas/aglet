@@ -64,7 +64,7 @@ fn a_size_past_the_heap_limit(t: Test) {
 
 fn a_heap_that_keeps_growing(t: Test) {
   var s = "x"
-  while true {
+  for {
     s = string.concat([s, s])
   }
   t.equal(s, want: "")
@@ -145,7 +145,7 @@ fn debug_text_of_a_shared_value(t: Test) {
 
 fn a_list_appended_to_itself(t: Test) {
   var xs = [0]
-  while true {
+  for {
     let copy = xs
     xs.append(copy)
   }

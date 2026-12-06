@@ -50,6 +50,7 @@ fn advice(code: &str) -> &'static str {
         "E0042" => "there is no `format!`: embed values with an `f` literal, `f\"total: {n}\"`",
         "E0041" => "there is no `yield`: return a `Seq` built with `Seq.unfold`",
         "E0043" => crate::codes::TEST_ADVICE,
+        "E0044" => "the loop with no condition is `for { … }`",
         _ => "",
     }
 }
@@ -137,6 +138,9 @@ fn classify(p: &Parser<'_>, i: usize) -> Option<(&'static str, usize)> {
             "switch" | "case" => Some("E0033"),
             "lambda" => Some("E0035"),
             "def" | "func" | "function" => Some("E0036"),
+            // A name directly before `{` is never valid, so `loop {` is
+            // Rust's loop wherever it stands, as a value too.
+            "loop" if k == TokenKind::Punct(Punct::LBrace) => Some("E0044"),
             _ => None,
         };
         if let Some(c) = code {
@@ -165,6 +169,39 @@ fn classify(p: &Parser<'_>, i: usize) -> Option<(&'static str, usize)> {
             "switch" => return Some(("E0033", start)),
             _ => {}
         }
+    }
+
+    // `name: loop {`: a label before Rust's endless loop.
+    if k == TokenKind::Punct(Punct::Colon)
+        && i == start + 1
+        && kind(start) == TokenKind::Lower
+        && let Some(w) = next
+        && word(w) == "loop"
+        && p.cur.next_on_line(w).map(kind) == Some(TokenKind::Punct(Punct::LBrace))
+    {
+        return Some(("E0044", w));
+    }
+
+    // A loop's label, `name:`, comes before its keyword.
+    let start = if kind(start) == TokenKind::Lower
+        && p.cur.next_on_line(start).map(kind) == Some(TokenKind::Punct(Punct::Colon))
+        && i > start + 2
+    {
+        start + 2
+    } else {
+        start
+    };
+
+    // `for (;;)`, C's endless loop.
+    if kind(start) == TokenKind::Keyword(Keyword::For)
+        && let Some(open) = p.cur.next_on_line(start)
+        && kind(open) == TokenKind::Punct(Punct::LParen)
+        && let Some(a) = p.cur.next_on_line(open)
+        && let Some(b) = p.cur.next_on_line(a)
+        && kind(a) == TokenKind::Punct(Punct::Semi)
+        && kind(b) == TokenKind::Punct(Punct::Semi)
+    {
+        return Some(("E0044", start));
     }
 
     // `for (i = 0; …)`: the error lies inside the parentheses after `for`.

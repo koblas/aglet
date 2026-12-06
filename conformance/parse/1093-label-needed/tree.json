@@ -1,0 +1,780 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower needed"]
+  ],
+  "newline \n",
+  "newline \n",
+  "comment // A `break` or `continue` that leaves through a `match` or a `select`, or that",
+  "newline \n",
+  "comment // acts on a loop other than the innermost, must name its loop (E0062). The",
+  "newline \n",
+  "comment // safe fix adds the label (DOC-SPEC 7, 11; D-42).",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower in_match",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower xs",
+        "punct :",
+        ["PathType",
+          "upper List",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct )"
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ForStmt",
+        "keyword for",
+        ["BindPat", "lower x"],
+        "keyword in",
+        ["NameExpr", "lower xs"],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ExprStmt",
+            ["MatchExpr",
+              "keyword match",
+              ["NameExpr", "lower x"],
+              "punct {",
+              "newline \n",
+              ["MatchArm",
+                ["LiteralPat", "int 0"],
+                "punct =>",
+                ["ContinueStmt", "keyword continue"],
+                "punct ,"
+              ],
+              "newline \n",
+              ["MatchArm",
+                ["WildcardPat", "wildcard _"],
+                "punct =>",
+                ["Block", "punct {", "punct }"],
+                "punct ,"
+              ],
+              "newline \n",
+              "punct }"
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  "comment // Two jumps of one unlabelled loop: one diagnostic each, one whole fix.",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower two_in_match",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower xs",
+        "punct :",
+        ["PathType",
+          "upper List",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct )"
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LoopStmt",
+        "keyword for",
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ExprStmt",
+            ["MatchExpr",
+              "keyword match",
+              ["CallExpr",
+                ["FieldExpr",
+                  ["NameExpr", "lower xs"],
+                  "punct .",
+                  "lower len"
+                ],
+                ["ArgList", "punct (", "punct )"]
+              ],
+              "punct {",
+              "newline \n",
+              ["MatchArm",
+                ["LiteralPat", "int 0"],
+                "punct =>",
+                ["BreakStmt", "keyword break"],
+                "punct ,"
+              ],
+              "newline \n",
+              ["MatchArm",
+                ["LiteralPat", "int 1"],
+                "punct =>",
+                ["ContinueStmt", "keyword continue"],
+                "punct ,"
+              ],
+              "newline \n",
+              ["MatchArm",
+                ["WildcardPat", "wildcard _"],
+                "punct =>",
+                ["Block", "punct {", "punct }"],
+                "punct ,"
+              ],
+              "newline \n",
+              "punct }"
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  "comment // A select arm, with the jump inside a block of the arm.",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower in_select",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower g",
+        "punct :",
+        ["PathType", "upper Group"]
+      ],
+      "punct ,",
+      ["Param",
+        "lower rx",
+        "punct :",
+        ["PathType",
+          "upper Receiver",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType",
+      "upper Result",
+      ["TypeArgs",
+        "punct <",
+        ["UnitType", "punct (", "punct )"],
+        "punct ,",
+        ["PathType", "upper Cancelled"],
+        "punct >"
+      ]
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LoopStmt",
+        "keyword for",
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ExprStmt",
+            ["TryExpr",
+              ["SelectExpr",
+                "keyword select",
+                "punct {",
+                "newline \n",
+                ["SelectArm",
+                  ["BindPat", "lower m"],
+                  "punct =",
+                  ["CallExpr",
+                    ["FieldExpr",
+                      ["NameExpr", "lower rx"],
+                      "punct .",
+                      "lower recv"
+                    ],
+                    ["ArgList",
+                      "punct (",
+                      ["Arg",
+                        ["FieldExpr",
+                          ["NameExpr", "lower g"],
+                          "punct .",
+                          "lower io"
+                        ]
+                      ],
+                      "punct )"
+                    ]
+                  ],
+                  "punct =>",
+                  ["Block",
+                    "punct {",
+                    "newline \n",
+                    ["GuardStmt",
+                      "keyword guard",
+                      "keyword let",
+                      ["CtorPat",
+                        "upper Some",
+                        ["SubPatList",
+                          "punct (",
+                          ["BindPat", "lower n"],
+                          "punct )"
+                        ]
+                      ],
+                      "punct =",
+                      ["NameExpr", "lower m"],
+                      ["GuardElse", "keyword else"],
+                      ["Block",
+                        "punct {",
+                        ["BreakStmt", "keyword break"],
+                        "punct }"
+                      ]
+                    ],
+                    "newline \n",
+                    "punct }"
+                  ],
+                  "punct ,"
+                ],
+                "newline \n",
+                "punct }"
+              ],
+              "punct ?"
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["ReturnStmt",
+        "keyword return",
+        ["CallExpr",
+          ["NameExpr", "upper Ok"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["UnitExpr", "punct (", "punct )"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  "comment // The loop already has a label: the fix names it.",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower labelled",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower xs",
+        "punct :",
+        ["PathType",
+          "upper List",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct )"
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ForStmt",
+        "lower scan",
+        "punct :",
+        "keyword for",
+        ["BindPat", "lower x"],
+        "keyword in",
+        ["NameExpr", "lower xs"],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ForStmt",
+            "keyword for",
+            ["BindPat", "lower y"],
+            "keyword in",
+            ["NameExpr", "lower xs"],
+            ["Block",
+              "punct {",
+              "newline \n",
+              ["ExprStmt",
+                ["IfExpr",
+                  "keyword if",
+                  ["BinExpr",
+                    ["NameExpr", "lower y"],
+                    "punct >",
+                    ["NameExpr", "lower x"]
+                  ],
+                  ["Block",
+                    "punct {",
+                    "newline \n",
+                    ["ContinueStmt", "keyword continue", "lower scan"],
+                    "newline \n",
+                    "punct }"
+                  ]
+                ]
+              ],
+              "newline \n",
+              "punct }"
+            ]
+          ],
+          "newline \n",
+          ["ExprStmt",
+            ["MatchExpr",
+              "keyword match",
+              ["NameExpr", "lower x"],
+              "punct {",
+              "newline \n",
+              ["MatchArm",
+                ["LiteralPat", "int 0"],
+                "punct =>",
+                ["BreakStmt", "keyword break"],
+                "punct ,"
+              ],
+              "newline \n",
+              ["MatchArm",
+                ["WildcardPat", "wildcard _"],
+                "punct =>",
+                ["Block", "punct {", "punct }"],
+                "punct ,"
+              ],
+              "newline \n",
+              "punct }"
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  "comment // The fix's name must not repeat an enclosing loop's label.",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower clash",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower xs",
+        "punct :",
+        ["PathType",
+          "upper List",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct )"
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ForStmt",
+        "lower run",
+        "punct :",
+        "keyword for",
+        ["BindPat", "lower x"],
+        "keyword in",
+        ["NameExpr", "lower xs"],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["LoopStmt",
+            "keyword for",
+            ["Block",
+              "punct {",
+              "newline \n",
+              ["ExprStmt",
+                ["MatchExpr",
+                  "keyword match",
+                  ["NameExpr", "lower x"],
+                  "punct {",
+                  "newline \n",
+                  ["MatchArm",
+                    ["LiteralPat", "int 0"],
+                    "punct =>",
+                    ["BreakStmt", "keyword break", "lower run"],
+                    "punct ,"
+                  ],
+                  "newline \n",
+                  ["MatchArm",
+                    ["WildcardPat", "wildcard _"],
+                    "punct =>",
+                    ["BreakStmt", "keyword break"],
+                    "punct ,"
+                  ],
+                  "newline \n",
+                  "punct }"
+                ]
+              ],
+              "newline \n",
+              "punct }"
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  "comment // A jump in a match's scrutinee, or in a select arm's guard, also leaves",
+  "newline \n",
+  "comment // through it.",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower in_scrutinee",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower xs",
+        "punct :",
+        ["PathType",
+          "upper List",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct ,",
+      ["Param",
+        "lower c",
+        "punct :",
+        ["PathType", "upper Bool"]
+      ],
+      "punct )"
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ForStmt",
+        "keyword for",
+        ["BindPat", "lower x"],
+        "keyword in",
+        ["NameExpr", "lower xs"],
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ExprStmt",
+            ["MatchExpr",
+              "keyword match",
+              ["ParenExpr",
+                "punct (",
+                ["IfExpr",
+                  "keyword if",
+                  ["NameExpr", "lower c"],
+                  ["Block",
+                    "punct {",
+                    ["BreakStmt", "keyword break"],
+                    "punct }"
+                  ],
+                  "keyword else",
+                  ["Block",
+                    "punct {",
+                    ["ExprStmt",
+                      ["NameExpr", "lower x"]
+                    ],
+                    "punct }"
+                  ]
+                ],
+                "punct )"
+              ],
+              "punct {",
+              "newline \n",
+              ["MatchArm",
+                ["WildcardPat", "wildcard _"],
+                "punct =>",
+                ["Block", "punct {", "punct }"],
+                "punct ,"
+              ],
+              "newline \n",
+              "punct }"
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower in_guard",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower g",
+        "punct :",
+        ["PathType", "upper Group"]
+      ],
+      "punct ,",
+      ["Param",
+        "lower rx",
+        "punct :",
+        ["PathType",
+          "upper Receiver",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct ,",
+      ["Param",
+        "lower c",
+        "punct :",
+        ["PathType", "upper Bool"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType",
+      "upper Result",
+      ["TypeArgs",
+        "punct <",
+        ["UnitType", "punct (", "punct )"],
+        "punct ,",
+        ["PathType", "upper Cancelled"],
+        "punct >"
+      ]
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LoopStmt",
+        "keyword for",
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ExprStmt",
+            ["TryExpr",
+              ["SelectExpr",
+                "keyword select",
+                "punct {",
+                "newline \n",
+                ["SelectArm",
+                  ["BindPat", "lower m"],
+                  "punct =",
+                  ["CallExpr",
+                    ["FieldExpr",
+                      ["NameExpr", "lower rx"],
+                      "punct .",
+                      "lower recv"
+                    ],
+                    ["ArgList",
+                      "punct (",
+                      ["Arg",
+                        ["FieldExpr",
+                          ["NameExpr", "lower g"],
+                          "punct .",
+                          "lower io"
+                        ]
+                      ],
+                      "punct )"
+                    ]
+                  ],
+                  ["SelectGuard",
+                    "keyword if",
+                    ["ParenExpr",
+                      "punct (",
+                      ["IfExpr",
+                        "keyword if",
+                        ["NameExpr", "lower c"],
+                        ["Block",
+                          "punct {",
+                          ["ContinueStmt", "keyword continue"],
+                          "punct }"
+                        ],
+                        "keyword else",
+                        ["Block",
+                          "punct {",
+                          ["ExprStmt",
+                            ["Literal", "keyword true"]
+                          ],
+                          "punct }"
+                        ]
+                      ],
+                      "punct )"
+                    ]
+                  ],
+                  "punct =>",
+                  ["Block", "punct {", "punct }"],
+                  "punct ,"
+                ],
+                "newline \n",
+                ["SelectElse",
+                  "keyword else",
+                  "punct =>",
+                  ["Block", "punct {", "punct }"],
+                  "punct ,"
+                ],
+                "newline \n",
+                "punct }"
+              ],
+              "punct ?"
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["ReturnStmt",
+        "keyword return",
+        ["CallExpr",
+          ["NameExpr", "upper Ok"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["UnitExpr", "punct (", "punct )"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  "comment // Two unlabelled loops, one inside the other: the fixes give different names.",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower nested_fixes",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower xs",
+        "punct :",
+        ["PathType",
+          "upper List",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct )"
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LoopStmt",
+        "keyword for",
+        ["Block",
+          "punct {",
+          "newline \n",
+          ["ExprStmt",
+            ["MatchExpr",
+              "keyword match",
+              ["CallExpr",
+                ["FieldExpr",
+                  ["NameExpr", "lower xs"],
+                  "punct .",
+                  "lower len"
+                ],
+                ["ArgList", "punct (", "punct )"]
+              ],
+              "punct {",
+              "newline \n",
+              ["MatchArm",
+                ["WildcardPat", "wildcard _"],
+                "punct =>",
+                ["BreakStmt", "keyword break"],
+                "punct ,"
+              ],
+              "newline \n",
+              "punct }"
+            ]
+          ],
+          "newline \n",
+          ["LoopStmt",
+            "keyword for",
+            ["Block",
+              "punct {",
+              "newline \n",
+              ["ExprStmt",
+                ["MatchExpr",
+                  "keyword match",
+                  ["CallExpr",
+                    ["FieldExpr",
+                      ["NameExpr", "lower xs"],
+                      "punct .",
+                      "lower len"
+                    ],
+                    ["ArgList", "punct (", "punct )"]
+                  ],
+                  "punct {",
+                  "newline \n",
+                  ["MatchArm",
+                    ["WildcardPat", "wildcard _"],
+                    "punct =>",
+                    ["ContinueStmt", "keyword continue"],
+                    "punct ,"
+                  ],
+                  "newline \n",
+                  "punct }"
+                ]
+              ],
+              "newline \n",
+              "punct }"
+            ]
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

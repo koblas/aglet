@@ -2,7 +2,7 @@
 //   https://doc.rust-lang.org/rust-by-example/flow_control/loop.html
 // Intent: An infinite loop, with `continue` to skip the rest of an iteration and
 //   `break` to leave the loop.
-// Adaptation: There is no `loop` keyword; `while true` is the endless loop. There is
+// Adaptation: There is no `loop` keyword (E0044); `for {}` is the endless loop. There is
 //   no `+=` (E0022).
 
 module loop_example
@@ -11,7 +11,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let console = io.console
   var count = 0
   console.print("Let's count until infinity!")?
-  while true {
+  for {
     count = count + 1
     if count == 3 {
       console.print("three")?

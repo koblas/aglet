@@ -868,6 +868,7 @@ impl Walk<'_, '_> {
                     Expect::None
                 }
             }
+            SyntaxKind::LoopStmt => Expect::Discard,
             SyntaxKind::WhileStmt => match kind {
                 SyntaxKind::Block => Expect::Discard,
                 _ => Expect::Ty(Ty::Prim(Prim::Bool)),

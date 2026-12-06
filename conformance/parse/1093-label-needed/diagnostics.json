@@ -1,0 +1,566 @@
+[
+  {
+    "code": "E0062",
+    "docs": "agl explain E0062",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": " run",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 9
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 20,
+                "line": 9
+              }
+            }
+          },
+          {
+            "replace": "run: ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 7
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 3,
+                "line": 7
+              }
+            }
+          }
+        ],
+        "title": "name the loop"
+      }
+    ],
+    "message": "this `continue` leaves through a `match` or a `select`, so it names the loop it acts on: `continue run`. A `continue` never stops at a `match` or a `select`",
+    "related": [],
+    "rule": "label-needed",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 9
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 12,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0062",
+    "docs": "agl explain E0062",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": " run",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 19
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 17,
+                "line": 19
+              }
+            }
+          },
+          {
+            "replace": " run",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 20
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 20,
+                "line": 20
+              }
+            }
+          },
+          {
+            "replace": "run: ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 17
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 3,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "name the loop"
+      }
+    ],
+    "message": "this `break` leaves through a `match` or a `select`, so it names the loop it acts on: `break run`. A `break` never stops at a `match` or a `select`",
+    "related": [],
+    "rule": "label-needed",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 19
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 12,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0062",
+    "docs": "agl explain E0062",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": " run",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 19
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 17,
+                "line": 19
+              }
+            }
+          },
+          {
+            "replace": " run",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 20
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 20,
+                "line": 20
+              }
+            }
+          },
+          {
+            "replace": "run: ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 17
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 3,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "name the loop"
+      }
+    ],
+    "message": "this `continue` leaves through a `match` or a `select`, so it names the loop it acts on: `continue run`. A `continue` never stops at a `match` or a `select`",
+    "related": [],
+    "rule": "label-needed",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 20
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 12,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0062",
+    "docs": "agl explain E0062",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": " run",
+            "span": {
+              "end": {
+                "col": 43,
+                "line": 31
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 43,
+                "line": 31
+              }
+            }
+          },
+          {
+            "replace": "run: ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 28
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 3,
+                "line": 28
+              }
+            }
+          }
+        ],
+        "title": "name the loop"
+      }
+    ],
+    "message": "this `break` leaves through a `match` or a `select`, so it names the loop it acts on: `break run`. A `break` never stops at a `match` or a `select`",
+    "related": [],
+    "rule": "label-needed",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 43,
+        "line": 31
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 38,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "E0062",
+    "docs": "agl explain E0062",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": " scan",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 47
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 17,
+                "line": 47
+              }
+            }
+          }
+        ],
+        "title": "name the loop"
+      }
+    ],
+    "message": "this `break` leaves through a `match` or a `select`, so it names the loop it acts on: `break scan`. A `break` never stops at a `match` or a `select`",
+    "related": [],
+    "rule": "label-needed",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 47
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 12,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "E0062",
+    "docs": "agl explain E0062",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": " run2",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 59
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 19,
+                "line": 59
+              }
+            }
+          },
+          {
+            "replace": "run2: ",
+            "span": {
+              "end": {
+                "col": 5,
+                "line": 56
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 5,
+                "line": 56
+              }
+            }
+          }
+        ],
+        "title": "name the loop"
+      }
+    ],
+    "message": "this `break` leaves through a `match` or a `select`, so it names the loop it acts on: `break run2`. A `break` never stops at a `match` or a `select`",
+    "related": [],
+    "rule": "label-needed",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 59
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 14,
+        "line": 59
+      }
+    }
+  },
+  {
+    "code": "E0062",
+    "docs": "agl explain E0062",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": " run",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 69
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 24,
+                "line": 69
+              }
+            }
+          },
+          {
+            "replace": "run: ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 68
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 3,
+                "line": 68
+              }
+            }
+          }
+        ],
+        "title": "name the loop"
+      }
+    ],
+    "message": "this `break` leaves through a `match` or a `select`, so it names the loop it acts on: `break run`. A `break` never stops at a `match` or a `select`",
+    "related": [],
+    "rule": "label-needed",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 69
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 19,
+        "line": 69
+      }
+    }
+  },
+  {
+    "code": "E0062",
+    "docs": "agl explain E0062",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": " run",
+            "span": {
+              "end": {
+                "col": 44,
+                "line": 78
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 44,
+                "line": 78
+              }
+            }
+          },
+          {
+            "replace": "run: ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 76
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 3,
+                "line": 76
+              }
+            }
+          }
+        ],
+        "title": "name the loop"
+      }
+    ],
+    "message": "this `continue` leaves through a `match` or a `select`, so it names the loop it acts on: `continue run`. A `continue` never stops at a `match` or a `select`",
+    "related": [],
+    "rule": "label-needed",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 44,
+        "line": 78
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 36,
+        "line": 78
+      }
+    }
+  },
+  {
+    "code": "E0062",
+    "docs": "agl explain E0062",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": " run",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 89
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 17,
+                "line": 89
+              }
+            }
+          },
+          {
+            "replace": "run: ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 87
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 3,
+                "line": 87
+              }
+            }
+          }
+        ],
+        "title": "name the loop"
+      }
+    ],
+    "message": "this `break` leaves through a `match` or a `select`, so it names the loop it acts on: `break run`. A `break` never stops at a `match` or a `select`",
+    "related": [],
+    "rule": "label-needed",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 89
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 12,
+        "line": 89
+      }
+    }
+  },
+  {
+    "code": "E0062",
+    "docs": "agl explain E0062",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": " run2",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 93
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 22,
+                "line": 93
+              }
+            }
+          },
+          {
+            "replace": "run2: ",
+            "span": {
+              "end": {
+                "col": 5,
+                "line": 91
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 5,
+                "line": 91
+              }
+            }
+          }
+        ],
+        "title": "name the loop"
+      }
+    ],
+    "message": "this `continue` leaves through a `match` or a `select`, so it names the loop it acts on: `continue run2`. A `continue` never stops at a `match` or a `select`",
+    "related": [],
+    "rule": "label-needed",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 93
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 14,
+        "line": 93
+      }
+    }
+  }
+]

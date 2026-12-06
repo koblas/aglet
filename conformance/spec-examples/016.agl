@@ -1,10 +1,2 @@
-fn copy_file(files: Fs; from: String, to: String) -> Result<(), fs.Error | stream.Error | Cancelled> {
-  let source = files.open(from)?           // a reader; it releases itself at scope exit
-  let target = files.create(to)?
-  defer target.finish()?                   // on normal exit: flushes and reports
-  var chunk = Bytes.empty()
-  while let Some(_) = source.read_into(mut chunk, max: 65536)? {
-    target.write(chunk)?                   // lends chunk: no copy
-  }
-  return Ok(())
-}
+pub type Trap = { kind: TrapKind, message: String, location: String, trace: List<String> }
+pub type TrapKind = | Assertion | Contract | Todo | OutOfMemory | StackOverflow | Overflow

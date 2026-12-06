@@ -114,11 +114,14 @@ syntax_kinds! {
     VarStmt,
     /// `Place "=" Expr`.
     AssignStmt,
-    /// `"for" Pattern "in" Expr [ ( ".." | "..=" ) Expr ] Block`.
+    /// `[ Label ] "for" Pattern "in" Expr [ ( ".." | "..=" ) Expr ] Block`.
+    /// A label is its `lower` and `:` tokens, first in the loop's node.
     ForStmt,
-    /// `"while" Expr Block`.
+    /// `[ Label ] "for" Block`: the loop with no condition.
+    LoopStmt,
+    /// `[ Label ] "while" Expr Block`.
     WhileStmt,
-    /// `"while" "let" Pattern "=" Expr Block`.
+    /// `[ Label ] "while" "let" Pattern "=" Expr Block`.
     WhileLetStmt,
     /// `"guard" "let" Pattern "=" Expr "else" [ lower | "_" ] Block`.
     GuardStmt,
@@ -126,9 +129,9 @@ syntax_kinds! {
     GuardElse,
     /// `"return" [ Expr ]`, as a statement or a match-arm jump.
     ReturnStmt,
-    /// `"break"`.
+    /// `"break" [ lower ]`.
     BreakStmt,
-    /// `"continue"`.
+    /// `"continue" [ lower ]`.
     ContinueStmt,
     /// `"assert" Expr "," StringLit`.
     AssertStmt,

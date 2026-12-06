@@ -136,6 +136,9 @@ fn normalise(src: &str, p: &Parsed) -> Normal {
                     // `{ return x }` prints as `{ x }`.
                     let as_kind = if unit.returns.contains(&n) {
                         SyntaxKind::ExprStmt
+                    } else if unit.loops.contains(&n) {
+                        // `while true` prints as `for`.
+                        SyntaxKind::LoopStmt
                     } else {
                         kind
                     };
@@ -163,7 +166,7 @@ fn normalise(src: &str, p: &Parsed) -> Normal {
                     continue;
                 }
                 let (parent, dropped) = stack.last().copied().unwrap_or((SyntaxKind::Error, false));
-                let raw = text(src, tok);
+                let raw = unit.renames.get(&t).copied().unwrap_or(text(src, tok));
                 item = match tok.kind {
                     TokenKind::Newline | TokenKind::Eof => None,
                     TokenKind::Comment => {

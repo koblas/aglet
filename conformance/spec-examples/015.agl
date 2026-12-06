@@ -1,2 +1,10 @@
-pub type Trap = { kind: TrapKind, message: String, location: String, trace: List<String> }
-pub type TrapKind = | Assertion | Contract | Todo | OutOfMemory | StackOverflow | Overflow
+pub interface Retryable {
+  fn retry_after(self) -> Option<time.Duration>
+}
+
+fn delay(outcome: Result<Quote, inventory.Error | pricing.Error>) -> Option<time.Duration> {
+  match outcome {
+    Ok(_) => None,
+    Err(failure) => failure.retry_after(),
+  }
+}

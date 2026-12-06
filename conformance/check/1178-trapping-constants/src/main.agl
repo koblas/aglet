@@ -54,7 +54,7 @@ fn forever(n: Int) -> Int {
 
 fn grow_forever() -> Int {
   var s = "x"
-  while true {
+  for {
     s = string.concat([s, s])
   }
   return s.len()

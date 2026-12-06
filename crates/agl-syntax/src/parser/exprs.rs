@@ -759,8 +759,9 @@ fn add_comma(edits: Vec<Edit>) -> Fix {
     }
 }
 
-/// `Jump = "return" [ Expr ] | "break" | "continue"`. False when the
-/// current token starts none.
+/// `Jump = "return" [ Expr ] | "break" [ lower ] | "continue" [ lower ]`.
+/// A jump's name is on the jump's line. False when the current token
+/// starts none.
 pub(crate) fn jump(p: &mut Parser<'_>) -> bool {
     let kind = match p.current() {
         TokenKind::Keyword(Keyword::Return) => SyntaxKind::ReturnStmt,
@@ -772,9 +773,16 @@ pub(crate) fn jump(p: &mut Parser<'_>) -> bool {
         stray_jump(p, kind == SyntaxKind::BreakStmt);
     }
     let m = p.start();
+    let kw = p.cur.current_index();
     p.bump();
-    if kind == SyntaxKind::ReturnStmt && at_expr_start(p) {
-        expr(p);
+    if kind == SyntaxKind::ReturnStmt {
+        if at_expr_start(p) {
+            expr(p);
+        }
+    } else if p.cur.next_on_line(kw) == Some(p.cur.current_index())
+        && p.current() == TokenKind::Lower
+    {
+        p.bump();
     }
     m.complete(p, kind);
     true

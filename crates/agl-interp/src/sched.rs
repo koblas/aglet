@@ -775,7 +775,7 @@ impl Interp<'_> {
         let ended = match outcome {
             Ok(v) | Err(Flow::Return(v) | Flow::Leave(v)) => Ended::Value(v),
             Err(Flow::Fail(f)) => Ended::Failed(f),
-            Err(Flow::Break | Flow::Continue) => Ended::Failed(Failure {
+            Err(Flow::Break(_) | Flow::Continue(_)) => Ended::Failed(Failure {
                 stop: Stop::Unsupported("internal error: `break` outside a loop".into()),
                 loc: None,
             }),

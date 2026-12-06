@@ -1,1 +1,1 @@
-type Ratio = Float in 0.0..=1.0
+type Percent = Int in 0..=100

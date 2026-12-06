@@ -16,7 +16,7 @@ import std.list
 
 fn grows_past_the_limit(t: Test) {
   var xs = [1]
-  while true {
+  for {
     xs = list.concat([xs, xs])
   }
   t.equal(xs.len(), want: 0)
@@ -24,7 +24,7 @@ fn grows_past_the_limit(t: Test) {
 
 fn appends_to_itself(t: Test) {
   var xs = [1, 2, 3]
-  while true {
+  for {
     let copy = xs
     xs.append(copy)
   }

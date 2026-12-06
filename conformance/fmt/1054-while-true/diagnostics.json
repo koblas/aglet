@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "for {\n    break\n  }\n}\n\nfn empty() {\n  for {}\n}\n\nfn labelled(xs: List<Int>) {\n  outer: for {\n    match xs.len() {\n      0 => break outer,\n      _ => {},\n    }\n  }\n}\n\n// Comments around the loop stay where they are.\nfn commented() {\n  // before\n  for",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 26
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 3,
+                "line": 5
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 5
+      }
+    }
+  }
+]

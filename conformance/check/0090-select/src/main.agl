@@ -96,15 +96,15 @@ fn wrapped(io: Io, a: Receiver<Int>) -> Result<Int, Cancelled> {
 fn pump(io: Io, inbox: Receiver<Int>, out: Sender<Int>; open: Bool) -> Result<Int, Cancelled> {
   var total = 0
   var going = true
-  while going {
+  pump: while going {
     select {
       m = inbox.recv(io) if open => {
         guard let Some(n) = m else {
-          break
+          break pump
         }
         total = total + n
       },
-      _ = out.send(io, total) if total > 10 => continue,
+      _ = out.send(io, total) if total > 10 => continue pump,
       else => {
         going = false
       },
@@ -128,7 +128,7 @@ fn wait_once(io: Io, done: Receiver<()>, deadline: Receiver<time.Instant>)
 fn until(io: Io, inbox: Receiver<Int>) -> Result<Int, Cancelled> {
   let deadline = io.clock.after(time.seconds(5))
   var count = 0
-  while true {
+  listen: for {
     select {
       m = inbox.recv(io) => {
         guard let Some(_) = m else {
@@ -136,7 +136,7 @@ fn until(io: Io, inbox: Receiver<Int>) -> Result<Int, Cancelled> {
         }
         count = count + 1
       },
-      _ = deadline.recv(io) => break,
+      _ = deadline.recv(io) => break listen,
     }?
   }
   return Ok(count)

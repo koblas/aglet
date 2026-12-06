@@ -416,9 +416,10 @@ impl<'a> Builder<'a> {
             return;
         };
         self.leading(t);
-        let doc = match self.block_part(t) {
-            Some(part) => Doc::Block(part),
-            None => Doc::Text(canonical(tok.kind, self.slice(tok))),
+        let doc = match (self.block_part(t), self.unit.renames.get(&t)) {
+            (Some(part), _) => Doc::Block(part),
+            (None, Some(text)) => Doc::Text((*text).to_string()),
+            (None, None) => Doc::Text(canonical(tok.kind, self.slice(tok))),
         };
         self.text_doc(tok.kind, parent, doc);
         for c in self.trivia.take_trailing(t) {

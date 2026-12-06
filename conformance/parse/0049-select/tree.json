@@ -85,6 +85,8 @@
       ],
       "newline \n",
       ["WhileStmt",
+        "lower pump",
+        "punct :",
         "keyword while",
         ["BinExpr",
           ["NameExpr", "lower a_open"],
@@ -200,7 +202,7 @@
                     ]
                   ],
                   "punct =>",
-                  ["ContinueStmt", "keyword continue"],
+                  ["ContinueStmt", "keyword continue", "lower pump"],
                   "punct ,"
                 ],
                 "newline \n",
@@ -252,7 +254,7 @@
                     ]
                   ],
                   "punct =>",
-                  ["BreakStmt", "keyword break"],
+                  ["BreakStmt", "keyword break", "lower pump"],
                   "punct ,"
                 ],
                 "newline \n",

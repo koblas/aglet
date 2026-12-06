@@ -1,20 +1,6 @@
-fn powers_of_two(limit: Positive) -> Seq<Int> {
-  Seq.unfold(1, fn(n) {
-    if n < limit {
-      Some((n, n * 2))
-    } else {
-      None
-    }
-  })
-}
-
-// in the module's test file
-fn powers_stop_at_the_limit(t: Test) {
-  t.equal(powers_of_two(20).to_list(), want: [1, 2, 4, 8, 16])
-}
-
-pub fn low_stock(counts: Map<Sku, Natural>, threshold: Natural) -> Seq<Sku> {
-  counts.seq()
-    .filter(fn((_, count)) { count < threshold })
-    .map(fn((sku, _)) { sku })
+let owner = match accounts.get(id) {
+  Some(found) => found,
+  None => {
+    assert false, "id was validated by the caller"
+  },
 }

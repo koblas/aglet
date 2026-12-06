@@ -1,0 +1,95 @@
+module app
+
+// A labelled jump leaves every loop up to the one it names: what those loops'
+// bodies hold must be finished on that path (DOC-SPEC 7, 10; design 049).
+resource type Handle requires close = { fd: Int }
+
+impl Handle {
+  fn close(take self) -> Int { 1 }
+}
+
+fn make() -> Handle {
+  Handle(0)
+}
+
+// The outer body's resource is finished before the jump that leaves it.
+fn finished_before_break(rows: List<List<Int>>) -> Int {
+  var n = 0
+  rows: for row in rows {
+    let h = make()
+    for x in row {
+      match x {
+        0 => {
+          n = n + h.close()
+          break rows
+        },
+        _ => {},
+      }
+    }
+    n = n + h.close()
+  }
+  return n
+}
+
+// `continue outer` from an inner loop: the inner body's resource is finished
+// first, and the outer loop's next pass makes a new one.
+fn continue_outer(rows: List<List<Int>>) -> Int {
+  var n = 0
+  rows: for row in rows {
+    for x in row {
+      let h = make()
+      if x == 0 {
+        n = n + h.close()
+        continue rows
+      }
+      n = n + h.close()
+    }
+  }
+  return n
+}
+
+// A deferred call runs on the labelled path too.
+fn deferred(rows: List<List<Int>>) -> Int {
+  var n = 0
+  rows: for row in rows {
+    let h = make()
+    defer h.close()
+    for x in row {
+      match x {
+        0 => break rows,
+        _ => {
+          n = n + x
+        },
+      }
+    }
+  }
+  return n
+}
+
+// The bare loop.
+fn forever(xs: List<Int>) -> Int {
+  var n = 0
+  for {
+    let h = make()
+    n = n + h.close()
+    if n > 3 {
+      break
+    }
+  }
+  return n
+}
+
+// `for {}` is left only by `break`: a resource finished before every `break`
+// is finished when the loop ends, though a `continue` skips the call.
+fn endless(; c: Bool) -> Int {
+  let h = make()
+  var n = 0
+  for {
+    if c {
+      continue
+    }
+    n = h.close()
+    break
+  }
+  return n
+}
