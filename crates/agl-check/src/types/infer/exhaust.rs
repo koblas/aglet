@@ -426,7 +426,7 @@ impl Walk<'_, '_> {
     /// The values of an integer refinement: its declared range within its
     /// base's (spec section 12). `None` for any other refinement, or a
     /// bound that is not an integer literal.
-    fn refined_range(&self, t: &Ty, depth: usize) -> Option<(i128, i128)> {
+    pub(super) fn refined_range(&self, t: &Ty, depth: usize) -> Option<(i128, i128)> {
         if depth > 8 {
             return None;
         }

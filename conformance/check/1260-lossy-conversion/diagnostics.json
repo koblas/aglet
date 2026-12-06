@@ -1,0 +1,322 @@
+[
+  {
+    "code": "E0202",
+    "docs": "agl explain E0202",
+    "fixes": [],
+    "message": "`Int` to `Int8` can lose information: write `Int8.of(n)`, which returns an `Option`, or `Int8.truncate(n)`, which keeps the low bits",
+    "related": [],
+    "rule": "lossy-conversion",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 4,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0202",
+    "docs": "agl explain E0202",
+    "fixes": [],
+    "message": "`Int16` to `Int8` can lose information: write `Int8.of(n)`, which returns an `Option`, or `Int8.truncate(n)`, which keeps the low bits; both take an `Int`, so convert with `n.to_int()`",
+    "related": [],
+    "rule": "lossy-conversion",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0202",
+    "docs": "agl explain E0202",
+    "fixes": [],
+    "message": "`UInt32` to `UInt8` can lose information: write `UInt8.of(n)`, which returns an `Option`, or `UInt8.truncate(n)`, which keeps the low bits; both take an `Int`, so convert with `n.to_int()`",
+    "related": [],
+    "rule": "lossy-conversion",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0202",
+    "docs": "agl explain E0202",
+    "fixes": [],
+    "message": "`Int8` to `UInt8` can lose information: write `UInt8.of(n)`, which returns an `Option`, or `UInt8.truncate(n)`, which keeps the low bits; both take an `Int`, so convert with `n.to_int()`",
+    "related": [],
+    "rule": "lossy-conversion",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 4,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0202",
+    "docs": "agl explain E0202",
+    "fixes": [],
+    "message": "`Int` to `UInt64` can lose information: write `UInt64.of(n)`, which returns an `Option`, or `UInt64.truncate(n)`, which keeps the low bits",
+    "related": [],
+    "rule": "lossy-conversion",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0202",
+    "docs": "agl explain E0202",
+    "fixes": [],
+    "message": "`Int8` to `UInt64` can lose information: write `UInt64.of(n)`, which returns an `Option`, or `UInt64.truncate(n)`, which keeps the low bits; both take an `Int`, so convert with `n.to_int()`",
+    "related": [],
+    "rule": "lossy-conversion",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0202",
+    "docs": "agl explain E0202",
+    "fixes": [],
+    "message": "`UInt16` to `UInt8` can lose information: write `UInt8.of(n)`, which returns an `Option`, or `UInt8.truncate(n)`, which keeps the low bits; both take an `Int`, so convert with `n.to_int()`",
+    "related": [],
+    "rule": "lossy-conversion",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0202",
+    "docs": "agl explain E0202",
+    "fixes": [],
+    "message": "`UInt8` to `Int8` can lose information: write `Int8.of(n)`, which returns an `Option`, or `Int8.truncate(n)`, which keeps the low bits; both take an `Int`, so convert with `n.to_int()`",
+    "related": [],
+    "rule": "lossy-conversion",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 4,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0202",
+    "docs": "agl explain E0202",
+    "fixes": [],
+    "message": "`UInt32` to `Int32` can lose information: write `Int32.of(n)`, which returns an `Option`, or `Int32.truncate(n)`, which keeps the low bits; both take an `Int`, so convert with `n.to_int()`",
+    "related": [],
+    "rule": "lossy-conversion",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0202",
+    "docs": "agl explain E0202",
+    "fixes": [],
+    "message": "`UInt64` to `Int` can lose information: write `Int.of(n)`, which returns an `Option`, or `Int.truncate(n)`, which keeps the low bits; both take an `Int`, and `n.to_int()` on a `UInt64` returns an `Option<Int>`",
+    "related": [],
+    "rule": "lossy-conversion",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0202",
+    "docs": "agl explain E0202",
+    "fixes": [],
+    "message": "`Int` to `Float` can lose information: write `n.to_float()`, the nearest value",
+    "related": [],
+    "rule": "lossy-conversion",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 4,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0202",
+    "docs": "agl explain E0202",
+    "fixes": [],
+    "message": "`Int8` to `Float32` can lose information: write `Float32.nearest(n.to_float())`, the nearest value",
+    "related": [],
+    "rule": "lossy-conversion",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0202",
+    "docs": "agl explain E0202",
+    "fixes": [],
+    "message": "`Int` to `Float32` can lose information: write `Float32.nearest(n.to_float())`, the nearest value",
+    "related": [],
+    "rule": "lossy-conversion",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0202",
+    "docs": "agl explain E0202",
+    "fixes": [],
+    "message": "`Float` to `Float32` can lose information: write `Float32.nearest(x)`, the nearest value",
+    "related": [],
+    "rule": "lossy-conversion",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 4,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0202",
+    "docs": "agl explain E0202",
+    "fixes": [],
+    "message": "`Float` to `Int` can lose information: round it first with `x.round()`, which returns an `Option<Int>`, then write `Int.of(n)`, which returns an `Option`, or `Int.truncate(n)`, which keeps the low bits",
+    "related": [],
+    "rule": "lossy-conversion",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0202",
+    "docs": "agl explain E0202",
+    "fixes": [],
+    "message": "`Float32` to `Int32` can lose information: round it first with `Float(x).round()`, which returns an `Option<Int>`, then write `Int32.of(n)`, which returns an `Option`, or `Int32.truncate(n)`, which keeps the low bits",
+    "related": [],
+    "rule": "lossy-conversion",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 28
+      }
+    }
+  }
+]

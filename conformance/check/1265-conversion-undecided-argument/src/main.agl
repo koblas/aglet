@@ -1,0 +1,21 @@
+module app
+
+// A closure parameter that nothing types is `Unknown` (#49): converting
+// it is E0210, never a conversion let through unjudged (INV-11).
+fn later(n: Int) -> Int8 {
+  let g = fn(x) { Int8(x) }
+  return g(n)
+}
+
+// Undecided when the call closes, and still at the end of the file.
+fn pick<T>() -> T { todo }
+
+fn late() -> Int {
+  Int(pick())
+}
+
+// Never decided: E0210, not a conversion of anything.
+fn never() -> Int {
+  let _ = fn(x) { Int(x) }
+  return 0
+}

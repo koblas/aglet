@@ -338,6 +338,13 @@ pub enum FloatTy {
     Float,
 }
 
+/// A numeric type.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Num {
+    Int(IntTy),
+    Float(FloatTy),
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BinOp {
     Add,
@@ -448,6 +455,12 @@ pub enum Expr {
     /// The built-in `Show` text of an `Int`, `Float`, `Bool`, `String` or
     /// `()`.
     Show(Box<Expr>),
+    /// `T(value)`, a lossless conversion: the same number as a `to`. The
+    /// checker admits only pairs where every value of the source fits.
+    Widen {
+        value: Box<Expr>,
+        to: Num,
+    },
     /// `R.of(value)`: `Some(value)` when `check` holds, else `None`.
     RefineOf {
         check: Refine,

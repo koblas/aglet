@@ -1,0 +1,20 @@
+module app
+
+type Score = Int in 0..=1000
+
+type Offset = Int in -1..=100
+
+// A refinement counts by its range (CV-3): a range that does not fit the
+// target is lossy, as its base would be.
+
+fn score(s: Score) -> Int8 {
+  Int8(s)
+}
+
+fn offset(o: Offset) -> UInt8 {
+  UInt8(o)
+}
+
+fn natural(n: Natural) -> Int32 {
+  Int32(n)
+}

@@ -28,6 +28,7 @@ use std::rc::Rc;
 mod member;
 pub(in crate::types) use member::{listed, self_only_receiver};
 mod capture;
+mod convert;
 mod exhaust;
 mod linear;
 mod pattern;
@@ -165,6 +166,17 @@ pub(crate) struct Walk<'e, 'a> {
     /// Interface and type paths called as functions, by `CallExpr`,
     /// resolved once their arguments are typed (design 015).
     path_calls: HashMap<u32, member::PathCall>,
+    /// Conversions `T(value)` being typed, by `CallExpr` (design 050).
+    conversions: HashMap<u32, convert::Conversion>,
+    /// Conversions whose argument was undecided when the call closed,
+    /// judged once the file is typed (design 050).
+    late_conversions: Vec<(u32, convert::Conversion)>,
+    /// Closure parameters with no written and no expected type: `Unknown`
+    /// with nothing reported (#49), so a conversion of one is E0210.
+    untyped_params: HashSet<usize>,
+    /// The spans of the diagnostics the earlier passes reported, sorted by
+    /// start: an error inside a conversion silences its judgment.
+    earlier_errs: Vec<Span>,
     /// Variables a call that reported a diagnostic left undecided (SL-12).
     quiet_vars: Vec<u32>,
     /// Path calls whose `Self` waits for the end of their statement.
@@ -308,6 +320,10 @@ pub(crate) fn check_file(
         value_mismatch: None,
         op_errs: HashSet::new(),
         path_calls: HashMap::new(),
+        conversions: HashMap::new(),
+        late_conversions: Vec::new(),
+        untyped_params: HashSet::new(),
+        earlier_errs: Vec::new(),
         quiet_vars: Vec::new(),
         deferred_paths: Vec::new(),
         bound_uses: Vec::new(),
@@ -332,6 +348,9 @@ pub(crate) fn check_file(
         placeholders: Vec::new(),
     };
     w.sc_written = w.written_second_class();
+    // The earlier passes' errors, sorted, for a conversion's `quiet`.
+    w.earlier_errs = w.out.iter().map(|d| d.span).collect();
+    w.earlier_errs.sort_by_key(|s| (s.start, s.end));
     for ev in ast.tree().preorder() {
         match ev {
             WalkEvent::Enter(n) => w.enter(n),
@@ -341,6 +360,7 @@ pub(crate) fn check_file(
     }
     w.check_bound_uses();
     w.closure_results();
+    w.late_conversions();
     w.linearity();
     w.taken_functions();
     let lits = std::mem::take(&mut w.facts.lits);
@@ -409,6 +429,13 @@ pub(crate) struct Typed {
 /// node, so a fact the pass does not record never runs the wrong code.
 #[derive(Default)]
 pub(crate) struct Facts {
+    /// Each callee `T` of a conversion `T(value)`: the numeric type it
+    /// converts to (design 050).
+    pub(crate) conversions: HashMap<u32, Prim>,
+    /// The safe edits that put typed code into canonical form, which
+    /// `agl fmt` applies before it formats: each removes a conversion to
+    /// the type its value already has (design 050).
+    pub(crate) rewrites: Vec<Vec<Edit>>,
     /// Each node that names a package function or constant: a callee, a
     /// method, an associated function or constant, a qualified name.
     pub(crate) items: HashMap<u32, crate::items::Item>,
@@ -1145,9 +1172,13 @@ impl Walk<'_, '_> {
                     self.mode_misses.insert(p, m);
                 }
                 let from_expected = slot.map(|(_, t)| t.clone());
+                let untyped = ann.is_none() && from_expected.is_none();
                 let ty = ann.or(from_expected).unwrap_or(Ty::Unknown);
                 if let Some(&id) = self.res.binds.get(&p) {
                     self.bindings.insert(id, ty.clone());
+                    if untyped {
+                        self.untyped_params.insert(id);
+                    }
                 }
                 if let Some(tp) = self.ast.node_of(p, SyntaxKind::TuplePat) {
                     let before = self.out.len();
@@ -1381,6 +1412,26 @@ impl Walk<'_, '_> {
                     self.lin.known_calls.insert(n);
                 }
                 let t = self.call_type(&f);
+                if let Some(c) = self.conversions.remove(&n) {
+                    // A nested conversion's E0010 is its own root cause.
+                    // Any error inside the call, the scope pass's included,
+                    // is the report; a nested conversion's E0010 is its own.
+                    let span = self.ast.span(n);
+                    let inside = |s: &Span| span.start <= s.start && s.end <= span.end;
+                    let first = self.earlier_errs.partition_point(|s| s.start < span.start);
+                    let quiet = self
+                        .earlier_errs
+                        .iter()
+                        .skip(first)
+                        .take_while(|s| s.start < span.end)
+                        .any(inside)
+                        || self
+                            .out
+                            .iter()
+                            .skip(f.errs_at)
+                            .any(|d| d.code != "E0010" && inside(&d.span));
+                    self.judge_conversion(n, c, quiet);
+                }
                 if matches!(self.tab.shallow(&t), Ty::Never) {
                     self.lin.never_calls.insert(n);
                 }
@@ -1432,6 +1483,7 @@ impl Walk<'_, '_> {
             }
             SyntaxKind::ArgList => {
                 self.path_args(&f.kids);
+                self.conversion_args(&f.kids);
                 Ty::Unit
             }
             SyntaxKind::Clause => {
@@ -1828,6 +1880,9 @@ impl Walk<'_, '_> {
                 return self.fn_result().unwrap_or(Ty::Unknown);
             }
             return Ty::Unknown;
+        }
+        if let Some(&to) = self.res.conversions.get(&n) {
+            return self.conversion_callee(n, to);
         }
         if let Some(t) = self.ast.upper(n) {
             let name = self.ast.text(t).to_string();
@@ -2534,6 +2589,9 @@ impl Walk<'_, '_> {
         }
         let args: Vec<u32> = self.ast.nodes(list).collect();
         let mut expects = HashMap::new();
+        // A conversion's argument expects nothing: its own type is judged
+        // against the target once typed (design 050).
+        let conversion = self.conversions.contains_key(&call_node);
         if self.shape_fits(&callee, &args) {
             let mut positional = callee.params.iter().filter(|p| !p.labeled);
             let mut labeled = callee.params.iter().filter(|p| p.labeled);
@@ -2564,7 +2622,9 @@ impl Walk<'_, '_> {
                     };
                     self.error("E0200", span, message);
                 }
-                expects.insert(a, p.ty.clone());
+                if !conversion {
+                    expects.insert(a, p.ty.clone());
+                }
             }
         } else {
             if let Some(pc) = self.path_calls.get_mut(&call_node) {

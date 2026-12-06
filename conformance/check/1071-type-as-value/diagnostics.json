@@ -525,16 +525,16 @@
     }
   },
   {
-    "code": "E0199",
-    "docs": "agl explain E0199",
+    "code": "E0202",
+    "docs": "agl explain E0202",
     "fixes": [],
-    "message": "`Int` is a type, not a value: there are no casts; convert with a named method, as `x.to_int()` or `f.round()`",
+    "message": "`Float` to `Int` can lose information: round it first with `x.round()`, which returns an `Option<Int>`, then write `Int.of(n)`, which returns an `Option`, or `Int.truncate(n)`, which keeps the low bits",
     "related": [],
-    "rule": "unknown-name",
+    "rule": "lossy-conversion",
     "severity": "error",
     "span": {
       "end": {
-        "col": 14,
+        "col": 17,
         "line": 57
       },
       "file": "src/main.agl",

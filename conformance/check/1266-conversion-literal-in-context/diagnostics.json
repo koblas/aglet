@@ -1,0 +1,743 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 11
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 11
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 26,
+                "line": 11
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 25,
+                "line": 11
+              }
+            }
+          }
+        ],
+        "title": "remove the conversion to `Int32`"
+      }
+    ],
+    "message": "this value is already `Int32`, so `Int32(…)` converts nothing",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 12
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 12
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 12
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 23,
+                "line": 12
+              }
+            }
+          }
+        ],
+        "title": "remove the conversion to `Int32`"
+      }
+    ],
+    "message": "this value is already `Int32`, so `Int32(…)` converts nothing",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 16
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 16
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 16
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 16
+              }
+            }
+          }
+        ],
+        "title": "remove the conversion to `Int`"
+      }
+    ],
+    "message": "this value is already `Int`, so `Int(…)` converts nothing",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 17
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 20,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "remove the conversion to `Float`"
+      }
+    ],
+    "message": "this value is already `Float`, so `Float(…)` converts nothing",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ": Int32",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 23
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 8,
+                "line": 23
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 23
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 23
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 23
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 23
+              }
+            }
+          }
+        ],
+        "title": "write `Int32` on the binding"
+      }
+    ],
+    "message": "a literal is not converted: write its type on the binding or let the context give it, as in `let x: Int32 = …`",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ": Int8",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 24
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 8,
+                "line": 24
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 24
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 24
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 24
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 20,
+                "line": 24
+              }
+            }
+          }
+        ],
+        "title": "write `Int8` on the binding"
+      }
+    ],
+    "message": "a literal is not converted: write its type on the binding or let the context give it, as in `let x: Int8 = …`",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ": Float32",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 25
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 8,
+                "line": 25
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 25
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 25
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 23,
+                "line": 25
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 22,
+                "line": 25
+              }
+            }
+          }
+        ],
+        "title": "write `Float32` on the binding"
+      }
+    ],
+    "message": "a literal is not converted: write its type on the binding or let the context give it, as in `let x: Float32 = …`",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 33
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 33
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 33,
+                "line": 33
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 32,
+                "line": 33
+              }
+            }
+          }
+        ],
+        "title": "remove the conversion to `Int32`"
+      }
+    ],
+    "message": "this value is already `Int32`, so `Int32(…)` converts nothing",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 30,
+                "line": 33
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 24,
+                "line": 33
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 32,
+                "line": 33
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 31,
+                "line": 33
+              }
+            }
+          }
+        ],
+        "title": "remove the conversion to `Int32`"
+      }
+    ],
+    "message": "this value is already `Int32`, so `Int32(…)` converts nothing",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 34
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 34
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 26,
+                "line": 34
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 25,
+                "line": 34
+              }
+            }
+          }
+        ],
+        "title": "remove the conversion to `Int32`"
+      }
+    ],
+    "message": "this value is already `Int32`, so `Int32(…)` converts nothing",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ": Int32",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 34
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 8,
+                "line": 34
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 23,
+                "line": 34
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 34
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 34
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 24,
+                "line": 34
+              }
+            }
+          }
+        ],
+        "title": "write `Int32` on the binding"
+      }
+    ],
+    "message": "a literal is not converted: write its type on the binding or let the context give it, as in `let x: Int32 = …`",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [],
+    "message": "a literal is not converted: write its type on the binding or let the context give it, as in `let x: Int32 = …`",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [],
+    "message": "a literal is not converted: write its type on the binding or let the context give it, as in `let x: Int32 = …`",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 45
+      }
+    }
+  },
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [],
+    "message": "a literal is not converted: write its type on the binding or let the context give it, as in `let x: Int16 = …`",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [],
+    "message": "a literal is not converted: write its type on the binding or let the context give it, as in `let x: Int32 = …`",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 48
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 48
+      }
+    }
+  }
+]

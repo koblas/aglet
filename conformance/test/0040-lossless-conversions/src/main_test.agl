@@ -1,0 +1,42 @@
+module app
+
+fn test_signed_widening_keeps_the_sign(t: Test) {
+  let low: Int8 = -128
+  t.equal(widen(low), want: -128)
+  t.equal(Int16(low), want: -128)
+  let high: Int32 = 2147483647
+  t.equal(Int(high), want: 2147483647)
+}
+
+fn test_unsigned_widening_zero_extends(t: Test) {
+  let top: UInt32 = 4294967295
+  t.equal(UInt64(top), want: 4294967295)
+  t.equal(Int(top), want: 4294967295)
+  let byte: UInt8 = 255
+  t.equal(Int16(byte), want: 255)
+  t.equal(UInt16(byte).checked_add(1), want: Some(256))
+}
+
+fn test_float32_widens_exactly(t: Test) {
+  let half: Float32 = 0.5
+  t.equal(Float(half), want: 0.5)
+}
+
+fn test_literals_take_the_binding_type(t: Test) {
+  let x: Int8 = -5
+  t.equal(x.to_int(), want: -5)
+  let y: UInt8 = 200
+  t.equal(y.checked_add(100), want: None)
+}
+
+fn test_a_refinement_converts_by_its_range(t: Test) {
+  let b: Byte = 255
+  let p: Percent = 100
+  t.equal(Int32(b).to_int(), want: 255)
+  t.equal(Int8(p).to_int(), want: 100)
+}
+
+fn test_a_closure_converts_its_capture(t: Test) {
+  let f = later(65535)
+  t.equal(f(), want: 65535)
+}

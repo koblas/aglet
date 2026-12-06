@@ -1,0 +1,49 @@
+module app
+
+// A conversion of a literal is E0010 (CV-2, ruling #228): the type goes
+// on the binding or comes from the context.
+
+fn takes(n: Int32) -> Int32 { n }
+
+// Where the literal is a `T` without it, the fix removes the conversion:
+// the annotation, the parameter or the default type decides it.
+fn annotated() -> Int32 {
+  let x: Int32 = Int32(3)
+  return takes(Int32(4)) + x
+}
+
+fn defaults() -> Float {
+  let n = Int(3)
+  let f = Float(2.5)
+  return f + n.to_float()
+}
+
+// A binding's whole value: the fix writes the type on the binding.
+fn bound() -> Int {
+  let a = Int32(3)
+  let c = Int8(-128)
+  var b = Float32(2.5)
+  b = b + b
+  let _ = b
+  return a.to_int() + c.to_int()
+}
+
+// Nested: every conversion goes in one pass, so `agl fmt` settles at once.
+fn nested() -> Int32 {
+  let x: Int32 = Int32(Int32(3))
+  let v = Int32(Int32(4))
+  return x + v
+}
+
+// Elsewhere the type has no one place to go: E0010 with no fix.
+fn wanted(n: Option<Int32>) -> Int32 {
+  n.unwrap_or(0)
+}
+
+fn elsewhere(x: Int32) -> Bool {
+  let v = Some(Int32(3))
+  let z = x + Int32(4)
+  let (p, q) = (Int16(1), 2)
+  let _ = q
+  return wanted(v) < Int32(5).abs() - z + Int32(p)
+}

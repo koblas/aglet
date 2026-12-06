@@ -6,7 +6,7 @@ use super::mono::{self, Builtin, Mono, Target};
 use crate::items::{Item, ItemKind};
 use crate::scope::Resolved;
 use crate::syntax::Ast;
-use crate::types::{Def, Dispatch, Env, Facts, ParamId, RefineOf, Ty};
+use crate::types::{Def, Dispatch, Env, Facts, ParamId, Prim, RefineOf, Ty};
 use agl_ir::{
     self as ir, Arg, BinOp, Expr, FieldKey, FloatTy, FuncId, IntTy, Loc, MAX_DEPTH, Mode, OrdBy,
     Pat, Place, Shape, Stmt, TestOp, TypeInfo, UnOp,
@@ -1175,6 +1175,9 @@ impl<'c, 'a> Body<'c, 'a> {
         if let Some(op) = facts.and_then(|f| f.test_methods.get(&callee)) {
             return self.test_call(n, callee, op, &args);
         }
+        if let Some(&to) = facts.and_then(|f| f.conversions.get(&callee)) {
+            return self.widen(n, to, &args);
+        }
         if let Some(owner) = facts.and_then(|f| f.ctors.get(&callee)) {
             let values = args.iter().map(|&a| self.arg_value(a)).collect();
             return self.construct(callee, owner, values);
@@ -1450,6 +1453,17 @@ impl<'c, 'a> Body<'c, 'a> {
         Expr::RefineOf {
             check,
             value: Box::new(self.arg_value(a)),
+        }
+    }
+
+    /// `T(value)`, a lossless conversion to `to` (design 050).
+    fn widen(&mut self, n: u32, to: Prim, args: &[u32]) -> Expr {
+        let [a] = args else {
+            return self.unsupported(n, "internal error: a conversion of no single value".into());
+        };
+        Expr::Widen {
+            value: Box::new(self.arg_value(*a)),
+            to: num(to),
         }
     }
 
@@ -2248,6 +2262,16 @@ pub(super) fn parse_int(text: &str) -> Option<i128> {
         t.parse::<u64>().ok()?
     };
     Some(i128::from(v))
+}
+
+/// The IR type of a numeric prelude type.
+fn num(p: Prim) -> ir::Num {
+    let t = Ty::Prim(p);
+    if p.is_float() {
+        ir::Num::Float(float_ty(Some(&t)))
+    } else {
+        ir::Num::Int(int_ty(Some(&t)))
+    }
 }
 
 fn int_ty(t: Option<&Ty>) -> IntTy {

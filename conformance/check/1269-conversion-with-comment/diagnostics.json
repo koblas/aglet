@@ -1,0 +1,57 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 6
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 6
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 7,
+                "line": 7
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 6,
+                "line": 7
+              }
+            }
+          }
+        ],
+        "title": "remove the conversion to `Int16`"
+      }
+    ],
+    "message": "this value is already `Int16`, so `Int16(…)` converts nothing",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 6
+      }
+    }
+  }
+]

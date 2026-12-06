@@ -1,0 +1,10 @@
+module app
+
+// A comment inside the parentheses keeps them: the fix removes only the
+// type name, so nothing written is lost (CV-5).
+fn same(x: Int16) -> Int16 {
+  let a = Int16( // keep me
+    x,
+  )
+  return a
+}

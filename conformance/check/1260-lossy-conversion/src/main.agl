@@ -1,0 +1,29 @@
+module app
+
+// Every pair outside the lossless table is E0202 (DOC-SPEC 4).
+
+fn narrowing(a: Int, b: Int16, c: UInt32) -> (Int8, Int8, UInt8) {
+  (Int8(a), Int8(b), UInt8(c))
+}
+
+fn signed_to_unsigned(a: Int8, b: Int) -> (UInt8, UInt64, UInt64) {
+  (UInt8(a), UInt64(b), UInt64(a))
+}
+
+fn unsigned_narrowing(a: UInt16) -> UInt8 {
+  UInt8(a)
+}
+
+// An unsigned type to a signed one of the same width.
+fn same_width(a: UInt8, b: UInt32, c: UInt64) -> (Int8, Int32, Int) {
+  (Int8(a), Int32(b), Int(c))
+}
+
+// Integer to float is not lossless.
+fn to_floats(a: Int, b: Int8) -> (Float, Float32, Float32) {
+  (Float(a), Float32(b), Float32(a))
+}
+
+fn floats(a: Float, b: Float32) -> (Float32, Int, Int32) {
+  (Float32(a), Int(a), Int32(b))
+}

@@ -290,6 +290,9 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0201", "literal-out-of-range", false,
         "literal out of range",
         "A number literal takes its type from context, and its value must fit that type. A `-` written directly on the literal counts; `0xFF` is 255 whatever the type.\n\nExample: `let b: Int8 = 128`, `let u: UInt8 = -1`.\n\nFix: use a wider type, or a value in range.";
+    "E0202", "lossy-conversion", false,
+        "conversion by type name that can lose information",
+        "`T(value)` converts a number to the type `T` only when every value of its type is also a value of `T`: a signed integer to a wider signed one, an unsigned integer to a wider unsigned one or a strictly wider signed one, `Float32` to `Float`, and a literal to any numeric type it fits. It cannot fail. Every other conversion is named, so the code says what happens to a value that does not fit.\n\nExample: `Int8(n)` with `n: Int`, `UInt8(b)` with `b: Int8`, `Float(n)` with `n: Int`.\n\nFix: `Int8.of(n)` returns an `Option`, `None` when the value does not fit; `Int8.truncate(n)` keeps the low bits; `n.to_float()` gives the nearest float; `Float32.nearest(x)` narrows a float.";
     "E0210", "cannot-infer", false,
         "type cannot be inferred",
         "Types are inferred only inside a body, from the value and the expected type. When neither decides, as for `[]`, `None`, or `Ok(1)` with no error type, the binding needs an annotation.\n\nExample: `let xs = []`.\n\nFix: `let xs: List<Int> = []`.";

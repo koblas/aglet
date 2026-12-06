@@ -1,0 +1,39 @@
+module app
+
+type Percent = Int in 0..=100
+
+// A refinement converts to its base (CV-3). `Int(p)` keeps the
+// value but forgets the range, so it is not a conversion to the type the
+// value already has: removing it would change `q`'s type.
+fn forget(p: Percent) -> Int {
+  var q = Int(p)
+  q = 500
+  return q
+}
+
+fn byte_out(b: Byte) -> Int {
+  Int(b)
+}
+
+let small: Int8 = 7
+
+let wide: Int = Int(small)
+
+// A conversion inside a closure reads its capture.
+fn later(x: Int16) -> fn() -> Int {
+  fn() { Int(x) }
+}
+
+// A refinement counts by its range (CV-3): every `Byte` fits an `Int32`,
+// and every `Percent` an `Int8` or a `UInt8`.
+fn byte(b: Byte) -> Int32 {
+  Int32(b)
+}
+
+fn percent(p: Percent) -> Int8 {
+  Int8(p)
+}
+
+fn percent_unsigned(p: Percent) -> UInt8 {
+  UInt8(p)
+}

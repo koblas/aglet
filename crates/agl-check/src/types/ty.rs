@@ -87,6 +87,21 @@ impl Prim {
     pub(crate) fn is_float(self) -> bool {
         matches!(self, Prim::Float | Prim::Float32)
     }
+
+    /// Whether every value of `self` is a value of the other numeric type
+    /// `to`, a different one: `to(value)` is then a conversion that cannot
+    /// fail (DOC-SPEC 4, "Lossless conversions"). Between integers that is
+    /// range containment; between floats, `Float32` to `Float`. No integer
+    /// type converts losslessly to a float one.
+    pub(crate) fn lossless_to(self, to: Prim) -> bool {
+        if self == to {
+            return false;
+        }
+        match (self.int_range(), to.int_range()) {
+            (Some((lo, hi)), Some((tlo, thi))) => tlo <= lo && hi <= thi,
+            _ => self == Prim::Float32 && to == Prim::Float,
+        }
+    }
 }
 
 /// Where a nominal type is declared.
@@ -700,6 +715,39 @@ mod tests {
             value: LitValue::Int(Some(v)),
             negative: false,
             span: Span::new(0, 1),
+        }
+    }
+
+    /// The pairs of DOC-SPEC 4's "Lossless conversions" table, and no
+    /// others.
+    #[test]
+    fn test_lossless_pairs_are_the_spec_table() {
+        use Prim::*;
+        let table = [
+            (Int8, vec![Int16, Int32, Int]),
+            (Int16, vec![Int32, Int]),
+            (Int32, vec![Int]),
+            (Int, vec![]),
+            (UInt8, vec![UInt16, UInt32, UInt64, Int16, Int32, Int]),
+            (UInt16, vec![UInt32, UInt64, Int32, Int]),
+            (UInt32, vec![UInt64, Int]),
+            (UInt64, vec![]),
+            (Float32, vec![Float]),
+            (Float, vec![]),
+        ];
+        let all = [
+            Int8, Int16, Int32, Int, UInt8, UInt16, UInt32, UInt64, Float32, Float,
+        ];
+        for (from, tos) in &table {
+            for to in all {
+                assert_eq!(
+                    from.lossless_to(to),
+                    tos.contains(&to),
+                    "{} to {}",
+                    from.name(),
+                    to.name()
+                );
+            }
         }
     }
 

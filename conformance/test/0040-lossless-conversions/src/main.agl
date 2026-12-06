@@ -1,0 +1,11 @@
+module app
+
+pub fn widen(x: Int8) -> Int {
+  Int(x)
+}
+
+pub fn later(x: UInt16) -> fn() -> Int {
+  fn() { Int(x) }
+}
+
+pub type Percent = Int in 0..=100

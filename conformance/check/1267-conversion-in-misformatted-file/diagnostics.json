@@ -1,0 +1,98 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "let y = Int32(x)\n  return y + ",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 7
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 6
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 6
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 6
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 6
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 20,
+                "line": 6
+              }
+            }
+          }
+        ],
+        "title": "remove the conversion to `Int32`"
+      }
+    ],
+    "message": "this value is already `Int32`, so `Int32(…)` converts nothing",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 6
+      }
+    }
+  }
+]
