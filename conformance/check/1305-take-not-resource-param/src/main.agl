@@ -1,0 +1,84 @@
+module app
+
+type Counter = { count: Int }
+
+// `take` is only for resource types and tasks (E0502): on a parameter,
+// a function type's parameter, and a lambda's parameter, written or
+// inferred.
+fn eat(n: take Int) -> Int { n }
+
+fn eat_counter(c: take Counter) -> Int {
+  c.count
+}
+
+fn apply(f: fn(take String) -> Int) -> Int { 0 }
+
+fn run(f: fn(Int) -> Int) -> Int {
+  f(1)
+}
+
+fn over<T>(x: T, f: fn(take T) -> Int) -> Int { 0 }
+
+// A type parameter bounded by `Data` is never a resource: one report at
+// the declaration, none at its calls.
+fn eat_data<T: Data>(x: take T) -> Int { 0 }
+
+type Hook = { run: fn(take Int) -> Int, name: String }
+
+fn give<T>(x: take T) -> Int { 0 }
+
+pub interface Eats {
+  fn eat(self, n: take Int) -> Int
+}
+
+// The interface's `take` is the root cause: the impl must match it.
+impl Eats for Counter {
+  fn eat(self, n: take Int) -> Int { n }
+}
+
+pub interface Pick {
+  fn pick(self, other: take Self) -> Int
+}
+
+// The interface's `take Self` is judged at each `impl`, where `Self` is
+// known.
+impl Pick for Counter {
+  fn pick(self, other: take Counter) -> Int {
+    other.count
+  }
+}
+
+type Box<T> = { item: Option<T>, size: Int }
+
+impl<T> Box<T> {
+  fn put(self, x: take T) -> Int {
+    self.size
+  }
+}
+
+fn boxed(b: Box<Int>) -> Int {
+  let n = 1
+  return b.put(take n)
+}
+
+fn calls() -> Int {
+  let n = 3
+  // The parameter's own E0502 covers the argument.
+  let a = eat(take n)
+  let b = eat(take n)
+  // A generic `take T` at a value that is not a resource.
+  let c = give(take n)
+  let d = run(fn(x: Int) -> Int { x })
+  let f = fn(take x: Int) -> Int { x }
+  let e = f(take 2)
+  // Inferred: `x` settles to `Int`.
+  let g = over(4, fn(take x) { x })
+  // Its expected slot is a written `fn(take Int)`, reported there.
+  let h: fn(take Int) -> Int = fn(take x) { x }
+  let i = eat_data(take 1) + eat_data(take 2)
+  return i + a + b + c + d + e + g + h(take 5)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  Ok(())
+}

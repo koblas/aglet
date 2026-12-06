@@ -1,0 +1,93 @@
+module app
+
+import app.score
+
+type Card = { score: score.Score, name: String }
+
+fn keep(s: score.Score) -> Int {
+  let _ = s
+  return 0
+}
+
+// Outside its module, a `pub opaque` refinement takes no expression of
+// its base type, proved or not (E0197, spec section 3, Visibility).
+fn values(n: Int, lv: score.Level; c: Bool) -> score.Score {
+  let a = keep(n)
+  let b: score.Score = n % 50
+  let card = Card(score: lv, name: "a")
+  let d = keep(if c { 1 } else { 2 })
+  let e = keep(-5)
+  let f = keep(n.abs())
+  let g: score.Grade = score.make(n)
+  let _ = (a, b, card, d, e, f, g)
+  return n
+}
+
+fn bump(n: mut Int) {
+  n = 50
+}
+
+// An `Option` payload, both orders of a join, an assignment of a base value and of an operator's result,
+// and a `mut` argument whose parameter is wider (decision RC-11).
+fn more(n: Int, s: score.Score; c: Bool) -> Option<score.Score> {
+  let a: score.Score = if c { s } else { n }
+  let b: score.Score = if c { n } else { s }
+  var x = score.make(3)
+  x = n
+  x = x + 1
+  bump(mut x)
+  let _ = (a, b)
+  return Some(n)
+}
+
+// `todo` is `Never` and an unknown name is `Unknown`: neither gets an
+// E0197 of its own. A private member's E0197 is its own cause.
+fn quiet() -> Int {
+  let a = keep(todo)
+  let b = keep(nope)
+  let c = keep(score.hidden(1))
+  return a + b + c
+}
+
+fn id(s: score.Score) -> Int {
+  let _ = s
+  return 0
+}
+
+// An argument inside another argument is a second value, with its own
+// E0197.
+fn nested(n: Int) -> Int {
+  keep(id(n))
+}
+
+fn keep_list(xs: List<score.Score>) -> Int {
+  xs.len()
+}
+
+// A join or a list takes its first value's type (RC-8), so a base value
+// in it is one at `score.Score` even with no type written (decision
+// RC-10).
+fn joins(s: score.Score, n: Int; c: Bool) -> score.Score {
+  let v = if c { s } else { n }
+  let a = keep(v)
+  let xs = [s, n]
+  let b = keep_list(xs)
+  let _ = (a, b)
+  let w = match c {
+    true => s,
+    false => n,
+  }
+  return w
+}
+
+// A value that is already of the opaque type passes.
+fn passes(s: score.Score) -> score.Score {
+  let a = keep(s)
+  let b = keep(score.make(3))
+  let _ = (a, b)
+  return s
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  Ok(())
+}

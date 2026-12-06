@@ -1,0 +1,52 @@
+module app
+
+import std.task
+import app.hidden
+
+type Holder = { inbox: Receiver<Int>, n: Int }
+
+type Job =
+  | Run(f: fn() -> Int)
+  | Stop
+
+type Outbox = { out: Sender<Int> }
+
+// A channel's message type holds no `Receiver` and no function value
+// (E0611).
+fn messages(io: Io) {
+  let _ = task.channel<Receiver<Int>>(io, capacity: 1)
+  let _ = task.channel<fn(Int) -> Int>(io, capacity: 1)
+  let _ = task.channel<Seq<Int>>(io, capacity: 1)
+  let _ = task.channel<Holder>(io, capacity: 1)
+  let _ = task.channel<Job>(io, capacity: 1)
+  let _ = task.channel<Option<(Int, Receiver<String>)>>(io, capacity: 1)
+  let _ = task.channel<List<Receiver<Int>>>(io, capacity: 1)
+  let _ = task.channel<Map<String, fn() -> Int>>(io, capacity: 1)
+  // Another module's opaque type is walked all the same.
+  let _ = task.channel<hidden.Action>(io, capacity: 1)
+}
+
+// The contents of a `Locked` hold no handle and no function value
+// (E0610).
+fn cells(io: Io, tx: Sender<Int>, rx: Receiver<Int>, inner: task.Locked<Int>) {
+  let _ = task.locked(io, tx)
+  let _ = task.locked(io, rx)
+  let _ = task.locked(io, inner)
+  let _ = task.locked(io, hidden.noop())
+  let _ = task.locked(io, fn(n: Int) -> Int { n })
+  let _ = task.locked(io, Outbox(tx))
+  let _ = task.locked(io, Run(fn() -> Int { 1 }))
+}
+
+// A type parameter without `Data` could be either (decision TK-24).
+fn any_cell<T>(io: Io, x: T) -> task.Locked<T> {
+  task.locked(io, x)
+}
+
+fn any_pipe<T>(io: Io) -> (Sender<T>, Receiver<T>) {
+  task.channel<T>(io, capacity: 1)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  Ok(())
+}

@@ -1,0 +1,54 @@
+module app
+
+import std.fs
+import std.stream
+import std.time
+
+fn ready(io: Io) -> Bool {
+  let _ = io
+  return true
+}
+
+fn busy(r: stream.Reader<fs.File>) -> Bool { true }
+
+fn waiting(t: Task<Int>) -> Bool { true }
+
+// A guard names no second-class value and no resource (E0624): one
+// report per guard, at the first such name.
+fn impure(
+  io: Io,
+  a: Receiver<Int>,
+  start: time.Instant,
+  source: stream.Reader<fs.File>,
+  t: Task<Int>,
+)
+  -> Result<Int, Cancelled>
+{
+  let got = select {
+    x = a.recv(io) if io.clock.now() > start => x.or(0),
+    y = a.recv(io) if ready(io) => y.or(1),
+    z = a.recv(io) if busy(source) && io.clock.now() > start => z.or(2),
+    w = a.recv(io) if waiting(t) => w.or(3),
+    // A function literal's capture is E0441's alone (decision SEL-10).
+    v = a.recv(io) if [1].any(fn(k) { k > 0 && io.clock.now() > start }) => v.or(4),
+    else => 5,
+  }?
+  return Ok(got)
+}
+
+resource type Feed = { id: Int }
+
+impl Feed {
+  // A resource `self` is a resource too.
+  fn pick(self, io: Io, a: Receiver<Int>) -> Result<Int, Cancelled> {
+    let got = select {
+      x = a.recv(io) if self.id > 0 => x.or(0),
+      else => 1,
+    }?
+    return Ok(got)
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  Ok(())
+}

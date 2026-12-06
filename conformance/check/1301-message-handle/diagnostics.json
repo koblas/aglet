@@ -1,0 +1,362 @@
+[
+  {
+    "code": "E0611",
+    "docs": "agl explain E0611",
+    "fixes": [],
+    "message": "the message type would be `Receiver<Int>`, which is or holds a function or a `Receiver`: a message is plain data or a `Sender`, so that handles cannot form a cycle",
+    "related": [],
+    "rule": "message-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0611",
+    "docs": "agl explain E0611",
+    "fixes": [],
+    "message": "the message type would be `fn(Int) -> Int`, which is or holds a function or a `Receiver`: a message is plain data or a `Sender`, so that handles cannot form a cycle",
+    "related": [],
+    "rule": "message-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0611",
+    "docs": "agl explain E0611",
+    "fixes": [],
+    "message": "the message type would be `Seq<Int>`, which is or holds a function or a `Receiver`: a message is plain data or a `Sender`, so that handles cannot form a cycle",
+    "related": [],
+    "rule": "message-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0611",
+    "docs": "agl explain E0611",
+    "fixes": [],
+    "message": "the message type would be `Holder`, which is or holds a function or a `Receiver`: a message is plain data or a `Sender`, so that handles cannot form a cycle",
+    "related": [],
+    "rule": "message-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0611",
+    "docs": "agl explain E0611",
+    "fixes": [],
+    "message": "the message type would be `Job`, which is or holds a function or a `Receiver`: a message is plain data or a `Sender`, so that handles cannot form a cycle",
+    "related": [],
+    "rule": "message-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "E0611",
+    "docs": "agl explain E0611",
+    "fixes": [],
+    "message": "the message type would be `Option<(Int, Receiver<String>)>`, which is or holds a function or a `Receiver`: a message is plain data or a `Sender`, so that handles cannot form a cycle",
+    "related": [],
+    "rule": "message-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "E0611",
+    "docs": "agl explain E0611",
+    "fixes": [],
+    "message": "the message type would be `List<Receiver<Int>>`, which is or holds a function or a `Receiver`: a message is plain data or a `Sender`, so that handles cannot form a cycle",
+    "related": [],
+    "rule": "message-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "E0611",
+    "docs": "agl explain E0611",
+    "fixes": [],
+    "message": "the message type would be `Map<String, fn() -> Int>`, which is or holds a function or a `Receiver`: a message is plain data or a `Sender`, so that handles cannot form a cycle",
+    "related": [],
+    "rule": "message-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0611",
+    "docs": "agl explain E0611",
+    "fixes": [],
+    "message": "the message type would be `hidden.Action`, which is or holds a function or a `Receiver`: a message is plain data or a `Sender`, so that handles cannot form a cycle",
+    "related": [],
+    "rule": "message-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "E0610",
+    "docs": "agl explain E0610",
+    "fixes": [],
+    "message": "the contents of a `Locked` would be `Sender<Int>`, which is or holds a function or a handle: a cell holds plain data, so that handles cannot form a cycle",
+    "related": [],
+    "rule": "locked-contents",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "E0610",
+    "docs": "agl explain E0610",
+    "fixes": [],
+    "message": "the contents of a `Locked` would be `Receiver<Int>`, which is or holds a function or a handle: a cell holds plain data, so that handles cannot form a cycle",
+    "related": [],
+    "rule": "locked-contents",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "E0610",
+    "docs": "agl explain E0610",
+    "fixes": [],
+    "message": "the contents of a `Locked` would be `task.Locked<Int>`, which is or holds a function or a handle: a cell holds plain data, so that handles cannot form a cycle",
+    "related": [],
+    "rule": "locked-contents",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "E0610",
+    "docs": "agl explain E0610",
+    "fixes": [],
+    "message": "the contents of a `Locked` would be `hidden.Action`, which is or holds a function or a handle: a cell holds plain data, so that handles cannot form a cycle",
+    "related": [],
+    "rule": "locked-contents",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "E0610",
+    "docs": "agl explain E0610",
+    "fixes": [],
+    "message": "the contents of a `Locked` would be `fn(Int) -> Int`, which is or holds a function or a handle: a cell holds plain data, so that handles cannot form a cycle",
+    "related": [],
+    "rule": "locked-contents",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "E0610",
+    "docs": "agl explain E0610",
+    "fixes": [],
+    "message": "the contents of a `Locked` would be `Outbox`, which is or holds a function or a handle: a cell holds plain data, so that handles cannot form a cycle",
+    "related": [],
+    "rule": "locked-contents",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "E0610",
+    "docs": "agl explain E0610",
+    "fixes": [],
+    "message": "the contents of a `Locked` would be `Job`, which is or holds a function or a handle: a cell holds plain data, so that handles cannot form a cycle",
+    "related": [],
+    "rule": "locked-contents",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "E0610",
+    "docs": "agl explain E0610",
+    "fixes": [],
+    "message": "the contents of a `Locked` would be `T`, which has a type parameter without `Data`, so it may hold a function or a handle: a cell holds plain data, so that handles cannot form a cycle",
+    "related": [],
+    "rule": "locked-contents",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "E0611",
+    "docs": "agl explain E0611",
+    "fixes": [],
+    "message": "the message type would be `T`, which has a type parameter without `Data`, so it may hold a function or a `Receiver`: a message is plain data or a `Sender`, so that handles cannot form a cycle",
+    "related": [],
+    "rule": "message-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 47
+      }
+    }
+  }
+]

@@ -392,6 +392,12 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0506", "requires-not-declared", false,
         "resource type holds a field that requires finishing but declares no requires",
         "A value whose type declares `requires` must be finished, and so must anything that holds it. A resource type that has such a field, or a variant carrying one, declares `requires` itself, naming the `take self` methods that finish it, and each of those finishes the field. A tuple, `Option` or `Result` holding such a value carries the obligation with no declaration.\n\nExample: `resource type Upload = { out: stream.Writer<fs.File>, name: String }`.\n\nFix: `resource type Upload requires finish = { … }`, with `fn finish(take self)` finishing `out`.";
+    "E0610", "locked-contents", false,
+        "`Locked` contents hold a handle or a function",
+        "Values cannot form cycles, which is what lets reference counting free everything. A `Locked` cell can be shared between tasks, so if it could hold a handle (`Sender`, `Receiver`, `Locked`, `Reply`) or a function value, a cell could end up holding a handle to itself. Its contents must be plain data. A type parameter counts unless it is bounded by `Data`.\n\nExample: `task.locked(io, tx)` where `tx` is a `Sender<Int>`, or `task.locked(io, fn(n: Int) -> Int { n })`.\n\nFix: keep the handle outside the cell and lock only the data, or bound the type parameter with `Data`.";
+    "E0611", "message-type", false,
+        "channel message holds a `Receiver` or a function",
+        "Values cannot form cycles. A message that carried a `Receiver` or a function value could take a channel's own receiving end into its buffer, and the channel would keep itself alive. So a channel's message type holds no `Receiver` and no function value. A `Sender` may be sent. A type parameter counts unless it is bounded by `Data`.\n\nExample: `task.channel<Receiver<Int>>(io, capacity: 1)`, or `task.channel<fn(Int) -> Int>(io, capacity: 1)`.\n\nFix: send plain data or a `Sender`, and give the receiving task its `Receiver` when it is spawned.";
     "E0620", "select-arm-not-channel-op", false,
         "select arm is not a direct recv or send",
         "A `select` makes exactly one of the channel operations written in its arms, so each arm's expression must end in a direct call to `recv` on a `Receiver` or `send` on a `Sender`. A helper that calls `recv` inside it, a `?` after the call, or a method of the same name on another type is not one.\n\nExample: `x = inbox.recv(io)? => …`, `x = next(inbox, io) => …`, `x = items.first() => …`.\n\nFix: write the channel call itself as the arm's expression, `x = inbox.recv(io) => …`, and handle the value in the arm's body.";
@@ -401,6 +407,9 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0623", "select-no-channel-arm", false,
         "`select` has no channel arm",
         "A `select` waits on channel operations and makes one of them, so it needs at least one arm that is a `recv` or a `send`. With none it would never make a call: `select {}` waits for nothing, and `select { else => x, }` is only `Ok(x)`.\n\nExample: `select {}`, `select { else => 0, }`.\n\nFix: add the channel arms the `select` waits on, or write the value without a `select`.";
+    "E0624", "select-guard-impure", false,
+        "select guard is not pure",
+        "A guard decides whether an arm is on before any channel operation is made, so it must be pure: it names no capability, no task and no resource. A guard that did I/O, or read a resource, would act even when its arm is not chosen.\n\nExample: `x = a.recv(io) if io.clock.now() > start => …`, or `x = a.recv(io) if ready(io) => …`.\n\nFix: compute the condition before the `select`, into a `Bool` local, and name that local in the guard.";
     "E0800", "test-outside-test-file", false,
         "`Test` parameter outside a test file",
         "`Test` is a capability that exists only in test files: the `*_test.agl` files beside a module's other files, and the files under `spec/`. A test, or a helper that checks something, takes `t: Test` as a parameter; ordinary code never names the type.\n\nExample: `fn check_total(t: Test)` in `src/quotes/quote.agl`.\n\nFix: move the function into `src/quotes/quote_test.agl`.";

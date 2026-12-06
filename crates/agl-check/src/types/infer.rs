@@ -52,6 +52,9 @@ struct Callee {
     result: Ty,
     /// The instantiated type parameters, for explicit type arguments.
     targs: Vec<Ty>,
+    /// The declared types of `params` before instantiation, when the
+    /// callee is a signature: where a type parameter's `take` is judged.
+    decl: Vec<Ty>,
 }
 
 #[derive(Default)]
@@ -239,9 +242,19 @@ pub(crate) struct Walk<'e, 'a> {
     facts: Facts,
     /// Each `f` literal placeholder and its type, for `facts.show_tys`.
     placeholders: Vec<(u32, Ty)>,
-    /// Each expression accepted where a type that may be a refinement was
-    /// expected, with that type and its own: `facts.refine_in`.
-    refine_sites: Vec<(u32, Ty, Ty)>,
+    /// Each value that enters a refinement: its node, the expected and
+    /// its own type, whether its own type is a literal's, and
+    /// Whether the expectation came from the other operand of an operator,
+    /// so the value is only read as the base type.
+    refine_sites: Vec<(u32, Ty, Ty, bool, bool)>,
+    /// Each `mut` argument's place, with its parameter's type: another
+    /// module's opaque refinement passed where a wider type may be written
+    /// is E0197 (decision RC-11).
+    mut_arg_params: Vec<(u32, Ty)>,
+    /// Each `take` whose type a call's type parameter decides: an argument
+    /// at a generic `take T` parameter, or an untyped function literal
+    /// parameter. Judged once settled (E0502, decision MC-14).
+    take_sites: Vec<(u32, Ty)>,
     /// The expression of each `mut` argument: `facts.place_refine`.
     mut_arg_places: Vec<u32>,
     /// The callee node of every call.
@@ -286,6 +299,8 @@ struct BoundUse {
     wrapped: bool,
     span: Span,
     callee: String,
+    /// The callee's node: its std fact names a std function.
+    node: u32,
     vars: Rc<Vec<(ParamId, Ty)>>,
     /// The call's receiver type, for a method called through one.
     recv: Option<Ty>,
@@ -369,6 +384,8 @@ pub(crate) fn check_file(
         facts: Facts::default(),
         placeholders: Vec::new(),
         refine_sites: Vec::new(),
+        mut_arg_params: Vec::new(),
+        take_sites: Vec::new(),
         mut_arg_places: Vec::new(),
     };
     w.sc_written = w.written_second_class();
@@ -383,6 +400,7 @@ pub(crate) fn check_file(
         }
     }
     w.check_bound_uses();
+    w.report_take_sites();
     w.closure_results();
     w.late_conversions();
     w.linearity();
@@ -1590,7 +1608,11 @@ impl Walk<'_, '_> {
                     // value that enters a refinement (decision RC-1).
                     let head = self.tab.walk(&e);
                     if matches!(head, Ty::Var(_)) || self.env.refinement_base(head).is_some() {
-                        self.refine_sites.push((n, e.clone(), ty.clone()));
+                        let lit =
+                            matches!(self.tab.shallow(&ty), Ty::Var(v) if self.tab.is_literal(v));
+                        let read = self.sibling_expect();
+                        self.refine_sites
+                            .push((n, e.clone(), ty.clone(), lit, read));
                     }
                     ty
                 } else {
@@ -2174,6 +2196,7 @@ impl Walk<'_, '_> {
             wrapped: wrapped(p),
             span,
             callee: callee.to_string(),
+            node: n,
             vars: Rc::clone(&all),
             recv: recv.cloned(),
             built: built.cloned(),
@@ -2227,6 +2250,7 @@ impl Walk<'_, '_> {
                     params,
                     result,
                     targs: own,
+                    decl: sig.params.iter().map(|p| p.ty.clone()).collect(),
                 },
             );
         }
@@ -2285,6 +2309,7 @@ impl Walk<'_, '_> {
                     params,
                     result: owner,
                     targs: vars.into_iter().map(|(_, v)| v).collect(),
+                    decl: Vec::new(),
                 },
             );
         }
@@ -2664,6 +2689,7 @@ impl Walk<'_, '_> {
                             .collect(),
                         result: *r,
                         targs: Vec::new(),
+                        decl: Vec::new(),
                     }),
                     Ty::Unknown | Ty::Var(_) | Ty::Never => None,
                     other => {
@@ -2708,6 +2734,9 @@ impl Walk<'_, '_> {
                     && let Some(x) = self.ast.nodes(a).next()
                 {
                     self.mut_arg_places.push(x);
+                    if p.mode == Mode::Mut {
+                        self.mut_arg_params.push((x, p.ty.clone()));
+                    }
                 }
                 let span = self.ast.span(a);
                 // A `mut` marker on a place that cannot be `mut` is E0400
@@ -2733,6 +2762,18 @@ impl Walk<'_, '_> {
                         ),
                     };
                     self.error("E0200", span, message);
+                }
+                let decl = callee
+                    .params
+                    .iter()
+                    .position(|q| std::ptr::eq(q, p))
+                    .and_then(|i| callee.decl.get(i));
+                if let Some(d) = decl {
+                    if mode == Mode::Take && p.mode == Mode::Take && self.env.take_judged_at_use(d)
+                    {
+                        self.take_sites.push((a, p.ty.clone()));
+                    }
+                    self.lambda_takes(a, d, &p.ty);
                 }
                 if !conversion {
                     expects.insert(a, p.ty.clone());
@@ -3132,6 +3173,110 @@ impl Walk<'_, '_> {
         Ty::Prim(Prim::String)
     }
 
+    /// Records each untyped `take x` of a function literal written as
+    /// argument `a`, whose slot in the parameter's declared type `decl` is
+    /// a type parameter judged at use; `pt` is that type instantiated.
+    fn lambda_takes(&mut self, a: u32, decl: &Ty, pt: &Ty) {
+        let (Ty::Fn(dps, _), Ty::Fn(ps, _)) = (decl, self.tab.shallow(pt)) else {
+            return;
+        };
+        let Some(lambda) = self
+            .ast
+            .nodes(a)
+            .find(|&c| self.ast.kind(c) == Some(SyntaxKind::Lambda))
+        else {
+            return;
+        };
+        let Some(list) = self.ast.node_of(lambda, SyntaxKind::LamParamList) else {
+            return;
+        };
+        let lps: Vec<u32> = self.ast.nodes(list).collect();
+        for ((lp, (m, d)), (_, t)) in lps.into_iter().zip(dps.iter()).zip(ps.iter()) {
+            let untyped = !self
+                .ast
+                .nodes(lp)
+                .any(|c| self.ast.kind(c).is_some_and(SyntaxKind::is_type));
+            if *m == Mode::Take
+                && untyped
+                && self.ast.has_keyword(lp, Keyword::Take)
+                && self.env.take_judged_at_use(d)
+            {
+                self.take_sites.push((lp, t.clone()));
+            }
+        }
+    }
+
+    /// E0502 at each `take` in `take_sites` whose settled type holds no
+    /// resource or task (spec section 5, Take row; decision MC-14). It has
+    /// no fix: the parameter asks for the marker.
+    fn report_take_sites(&mut self) {
+        for (n, t) in std::mem::take(&mut self.take_sites) {
+            let t = self.tab.resolve(&t);
+            if self.env.holds_resource(&t) != Tri::No {
+                continue;
+            }
+            let Some(take) = self.ast.tokens(n).find(|&k| {
+                self.ast
+                    .token(k)
+                    .is_some_and(|tok| tok.kind == TokenKind::Keyword(Keyword::Take))
+            }) else {
+                continue;
+            };
+            let tn = self.name_of(&t);
+            let what = match self.ast.kind(n) {
+                Some(SyntaxKind::LamParam) => self.ast.lower(n).map_or_else(
+                    || "this parameter".to_string(),
+                    |k| format!("`{}`", self.ast.text(k)),
+                ),
+                _ => "this argument".to_string(),
+            };
+            self.error(
+                "E0502",
+                self.ast.token_span(take),
+                format!(
+                    "`{tn}` is not a resource type or a task, so {what} cannot be taken: the generic parameter that asks for `take` should be given a resource, or not take"
+                ),
+            );
+        }
+    }
+
+    /// E0610 when `task.locked`'s contents, or E0611 when `task.channel`'s
+    /// message type, `t`, holds a function or a handle that could close a
+    /// cycle of handles (spec section 10, "No cycles"). `node` is the
+    /// callee: only the std functions are judged.
+    fn report_cell_or_message(&mut self, node: u32, t: &Ty, span: Span) -> bool {
+        let Some(fact) = self.facts.std.get(&node) else {
+            return false;
+        };
+        if fact.method || fact.owner != "task" {
+            return false;
+        }
+        let tn = self.name_of(t);
+        // A type parameter without `Data` might be either (decision TK-24).
+        let holds = if has_param(t, 0) {
+            format!("`{tn}`, which has a type parameter without `Data`, so it may hold")
+        } else {
+            format!("`{tn}`, which is or holds")
+        };
+        let (code, message) = match fact.name.as_str() {
+            "locked" if self.env.unlockable(t) == Tri::Yes => (
+                "E0610",
+                format!(
+                    "the contents of a `Locked` would be {holds} a function or a handle: a cell holds plain data, so that handles cannot form a cycle"
+                ),
+            ),
+            "channel" if self.env.unsendable(t) == Tri::Yes => (
+                "E0611",
+                format!(
+                    "the message type would be {holds} a function or a `Receiver`: a message is plain data or a `Sender`, so that handles cannot form a cycle"
+                ),
+            ),
+            _ => return false,
+        };
+        self.error(code, span, message);
+        true
+    }
+
     /// A string literal: `sql.Statement` when one is expected and it is
     /// plain (decision T-17), `String` otherwise.
     fn string_lit(&mut self, n: u32, expect: &Expect) -> Ty {
@@ -3163,6 +3308,7 @@ impl Walk<'_, '_> {
             wrapped,
             span,
             callee,
+            node,
             vars,
             recv,
             built,
@@ -3183,6 +3329,10 @@ impl Walk<'_, '_> {
             } else {
                 self.env.ast(p.unit).and_then(|a| a.kind(p.owner))
             };
+            if self.report_cell_or_message(node, &t, span) {
+                seen.insert((span, p.clone()));
+                continue;
+            }
             if self.type_arg_second_class(&var, &t, owner_kind, wrapped, &callee, &p.name, span) {
                 seen.insert((span, p.clone()));
                 continue;
@@ -3307,6 +3457,24 @@ impl Walk<'_, '_> {
             .get(span.start as usize..span.end as usize)
             .unwrap_or("…");
         format!("write `{{string.debug({text}.to_list())}}`, with `import std.string`")
+    }
+
+    /// Whether the expression being typed is an operator's operand held to
+    /// the other operand's type (`s == n`, `s > n`): it is only read as
+    /// the base type (DOC-SPEC 12). A branch of a join or an element of a
+    /// list is not: the join takes the first one's type (RC-8), so its
+    /// value can reach a refinement later (decision RC-10).
+    fn sibling_expect(&self) -> bool {
+        self.operand()
+    }
+
+    /// Whether an E0200 already covers node `n`: an enclosing mismatch is
+    /// the root cause.
+    fn inside_mismatch(&self, n: u32) -> bool {
+        let span = self.ast.span(n);
+        self.out
+            .iter()
+            .any(|d| d.code == "E0200" && d.span.start <= span.start && d.span.end >= span.end)
     }
 
     /// Whether the expression being typed is an operator operand, looking
@@ -4227,7 +4395,9 @@ impl Walk<'_, '_> {
     /// refinement or one that refines it. Also settles the refined places
     /// of `mut` arguments and receivers into `facts.place_refine`.
     fn settle_refine_sites(&mut self) {
-        for (n, e, a) in std::mem::take(&mut self.refine_sites) {
+        self.opaque_mut_args();
+        let mut reported: Vec<Span> = Vec::new();
+        for (n, e, a, lit, read) in std::mem::take(&mut self.refine_sites) {
             let e = self.tab.settle(&e);
             let a = self.tab.settle(&a);
             if matches!(a, Ty::Never | Ty::Unknown) {
@@ -4235,6 +4405,32 @@ impl Walk<'_, '_> {
             }
             let chain = self.refinement_chain(&e);
             if chain.is_empty() || self.refinement_chain_has(&a, &e) {
+                continue;
+            }
+            // Another module's `pub opaque` refinement takes no value of its
+            // base, proved or not: E0197, and no run-time check (DOC-SPEC 3,
+            // Visibility; decision RC-10). A literal has its E0197 already.
+            let opaque = chain
+                .iter()
+                .take_while(|level| !self.refinement_chain_has(&a, level))
+                .find(|level| self.opaque_elsewhere(level))
+                .cloned();
+            // An operand held to the other operand's type (`s == n`) is only
+            // read as the base type (DOC-SPEC 12), and keeps its run-time
+            // check (RC-8).
+            if let Some(o) = opaque.filter(|_| !read) {
+                if !lit && !self.tail_reported(n, &reported) && !self.inside_mismatch(n) {
+                    reported.push(self.ast.span(n));
+                    let on = self.name_of(&o);
+                    let an = self.name_of(&a);
+                    self.error(
+                        "E0197",
+                        self.ast.span(n),
+                        format!(
+                            "`{on}` is `pub opaque`: only its own module makes its values, so this `{an}` cannot be one here, even one that fits"
+                        ),
+                    );
+                }
                 continue;
             }
             // A level `a` already lies in needs no check.
@@ -4258,6 +4454,93 @@ impl Walk<'_, '_> {
             let levels = self.refine_levels(&t);
             if !levels.is_empty() {
                 self.facts.place_refine.insert(n, levels);
+            }
+        }
+    }
+
+    /// Whether node `n` only passes on a value that already has its E0197:
+    /// `n` is a literal, an `if`, a `match`, a block or parentheses, and a value inside
+    /// it, a literal (VA-8) or another site in `reported`, has one; or `n`
+    /// is an operator whose literal operand has one. Any other node is a
+    /// value of its own, a second cause (decision RC-10).
+    fn tail_reported(&self, n: u32, reported: &[Span]) -> bool {
+        // An operator's literal operand at the refinement has the E0197
+        // (`x + 1` at `x: m.Score`); another operand is a value of its own.
+        let operator = matches!(
+            self.ast.kind(n),
+            Some(SyntaxKind::BinExpr | SyntaxKind::PrefixExpr)
+        );
+        let passes = matches!(
+            self.ast.kind(n),
+            Some(
+                SyntaxKind::IfExpr
+                    | SyntaxKind::MatchExpr
+                    | SyntaxKind::Block
+                    | SyntaxKind::ParenExpr
+                    | SyntaxKind::Literal
+            )
+        );
+        if !operator && !passes {
+            return false;
+        }
+        let span = self.ast.span(n);
+        if passes
+            && reported
+                .iter()
+                .any(|r| r.start >= span.start && r.end <= span.end)
+        {
+            return true;
+        }
+        let lits: Vec<Span> = if operator {
+            self.ast
+                .nodes(n)
+                .filter(|&c| self.ast.kind(c) == Some(SyntaxKind::Literal))
+                .map(|c| self.ast.span(c))
+                .collect()
+        } else {
+            self.ast
+                .tree()
+                .preorder_from(n)
+                .filter_map(|ev| match ev {
+                    WalkEvent::Enter(c) if self.ast.kind(c) == Some(SyntaxKind::Literal) => {
+                        Some(self.ast.span(c))
+                    }
+                    _ => None,
+                })
+                .collect()
+        };
+        self.out
+            .iter()
+            .any(|d| d.code == "E0197" && lits.contains(&d.span))
+    }
+
+    /// E0197 at each `mut` argument whose place is another module's
+    /// `pub opaque` refinement and whose parameter's type is wider: the
+    /// callee could write a base value into it (DOC-SPEC 3, Visibility;
+    /// decision RC-11).
+    fn opaque_mut_args(&mut self) {
+        for (x, pt) in std::mem::take(&mut self.mut_arg_params) {
+            let Some(t) = self.lin.place_tys.get(&x) else {
+                continue;
+            };
+            let t = self.tab.settle(t);
+            let pt = self.tab.settle(&pt);
+            if matches!(pt, Ty::Never | Ty::Unknown) {
+                continue;
+            }
+            let opaque = self.refinement_chain(&t).into_iter().find(|level| {
+                self.opaque_elsewhere(level) && !self.refinement_chain_has(&pt, level)
+            });
+            if let Some(o) = opaque {
+                let on = self.name_of(&o);
+                let pn = self.name_of(&pt);
+                self.error(
+                    "E0197",
+                    self.ast.span(x),
+                    format!(
+                        "`{on}` is `pub opaque`: only its own module makes its values, so it cannot be passed as `mut {pn}`, which could write any `{pn}` into it"
+                    ),
+                );
             }
         }
     }
@@ -4414,4 +4697,17 @@ fn first_param(t: &Ty, depth: usize) -> Option<ParamId> {
 /// An interface's `Self` inside `t`: only a law sees one.
 fn iface_self(t: &Ty) -> Option<ParamId> {
     super::ty::find_param(t, 0, &|p| p.index == usize::MAX)
+}
+
+/// Whether `t` names a type parameter anywhere.
+fn has_param(t: &Ty, depth: usize) -> bool {
+    if depth > MAX_DEPTH {
+        return false;
+    }
+    match t {
+        Ty::Param(_) => true,
+        Ty::Named(_, a) | Ty::Tuple(a) | Ty::Union(a) => a.iter().any(|x| has_param(x, depth + 1)),
+        Ty::Fn(ps, r) => ps.iter().any(|(_, x)| has_param(x, depth + 1)) || has_param(r, depth + 1),
+        _ => false,
+    }
 }

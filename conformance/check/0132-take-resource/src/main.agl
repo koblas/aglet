@@ -1,0 +1,59 @@
+module app
+
+import std.fs
+import std.stream
+
+resource type Handle = { id: Int, name: String }
+
+impl Handle {
+  fn close(take self) -> Int {
+    self.id
+  }
+}
+
+// `take` on a resource, a task, an `Option` of a resource and a type
+// parameter is accepted (spec section 5, Take row).
+fn give(h: take Handle) -> Int {
+  h.close()
+}
+
+fn maybe(h: take Option<Handle>) -> Int {
+  match h {
+    Some(x) => x.close(),
+    None => 0,
+  }
+}
+
+fn wait(t: take Task<Int>) -> Int {
+  t.join()
+}
+
+fn count<S: stream.Source>(source: take stream.Reader<S>) -> Int { 0 }
+
+fn apply(f: fn(take Handle) -> Int, h: take Handle) -> Int {
+  f(take h)
+}
+
+fn all(io: Io, files: Fs) -> Result<Int, fs.Error | Cancelled> {
+  let a = give(take Handle(id: 1, name: "h"))
+  let b = maybe(take Some(Handle(id: 2, name: "h")))
+  let c = apply(fn(take h) { h.close() }, take Handle(id: 3, name: "h"))
+  let d = apply(fn(take h: Handle) -> Int { h.close() }, take Handle(id: 4, name: "h"))
+  let e = count(take files.open("x")?)
+  let f = io.group(fn(g) {
+    wait(
+      take g.spawn(fn(inner) {
+        if inner.checkpoint().is_ok() {
+          1
+        } else {
+          0
+        }
+      }),
+    )
+  })
+  return Ok(a + b + c + d + e + f)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  Ok(())
+}
