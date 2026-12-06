@@ -1,0 +1,8 @@
+module app
+
+// A conversion E0010 is its own diagnostic beside the file's layout
+// E0010 (CV-5, F-2): each safe fix stands alone.
+fn same(x: Int32) -> Int32 {
+    let y = Int32(x)
+    return y+1
+}

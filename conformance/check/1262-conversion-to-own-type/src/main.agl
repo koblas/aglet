@@ -1,0 +1,28 @@
+module app
+
+// A conversion to the type the value already has is not canonical (E0010).
+
+fn same(x: Int32) -> Int32 {
+  let y = Int32(x)
+  return y + 1
+}
+
+fn int_too(n: Int) -> Int {
+  takes(Int(n))
+}
+
+fn takes(n: Int) -> Int { n }
+
+// Not a primary: the fix keeps the parentheses.
+fn grouped(a: Int32; b: Int32) -> Int32 {
+  Int32(a + b).abs()
+}
+
+fn nested(x: Int16) -> Int16 {
+  Int16(Int16(x))
+}
+
+fn float(f: Float) -> Float {
+  let g = Float(f)
+  return g * 2.0
+}

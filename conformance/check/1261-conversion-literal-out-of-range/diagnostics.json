@@ -1,0 +1,102 @@
+[
+  {
+    "code": "E0201",
+    "docs": "agl explain E0201",
+    "fixes": [],
+    "message": "this literal is out of range for `Int8`, which holds -128 to 127",
+    "related": [],
+    "rule": "literal-out-of-range",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0201",
+    "docs": "agl explain E0201",
+    "fixes": [],
+    "message": "this literal is out of range for `UInt8`, which holds 0 to 255",
+    "related": [],
+    "rule": "literal-out-of-range",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "E0201",
+    "docs": "agl explain E0201",
+    "fixes": [],
+    "message": "this literal is out of range for `UInt8`, which holds 0 to 255",
+    "related": [],
+    "rule": "literal-out-of-range",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0201",
+    "docs": "agl explain E0201",
+    "fixes": [],
+    "message": "this literal is out of range for `Float32`",
+    "related": [],
+    "rule": "literal-out-of-range",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "an integer literal is not a `Float`: write it with a fraction, as `3.0`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 23
+      }
+    }
+  }
+]

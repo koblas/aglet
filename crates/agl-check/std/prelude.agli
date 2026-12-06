@@ -163,8 +163,9 @@ fn to_set(self) -> Set<T>
 fn min(self) -> Option<T>
 fn max(self) -> Option<T>
 
-// DOC-SPEC 4, "Every integer type T" and "Conversions go through Int", spelled
-// out per type (decision SL-5). The constants `T.min_value` and `T.max_value`
+// DOC-SPEC 4, "Every integer type T" and "Every other conversion goes through
+// Int", spelled out per type (decision SL-5). A lossless conversion, `T(value)`,
+// is not a member and has no line here (design 050). The constants `T.min_value` and `T.max_value`
 // have no line here: the notation has no associated constant yet (#98).
 
 impl Int

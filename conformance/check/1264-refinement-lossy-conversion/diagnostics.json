@@ -1,0 +1,62 @@
+[
+  {
+    "code": "E0202",
+    "docs": "agl explain E0202",
+    "fixes": [],
+    "message": "`Score`, an `Int`, to `Int8` can lose information: write `Int8.of(n)`, which returns an `Option`, or `Int8.truncate(n)`, which keeps the low bits",
+    "related": [],
+    "rule": "lossy-conversion",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "E0202",
+    "docs": "agl explain E0202",
+    "fixes": [],
+    "message": "`Offset`, an `Int`, to `UInt8` can lose information: write `UInt8.of(n)`, which returns an `Option`, or `UInt8.truncate(n)`, which keeps the low bits",
+    "related": [],
+    "rule": "lossy-conversion",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0202",
+    "docs": "agl explain E0202",
+    "fixes": [],
+    "message": "`Natural`, an `Int`, to `Int32` can lose information: write `Int32.of(n)`, which returns an `Option`, or `Int32.truncate(n)`, which keeps the low bits",
+    "related": [],
+    "rule": "lossy-conversion",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 19
+      }
+    }
+  }
+]

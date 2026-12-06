@@ -1,0 +1,52 @@
+module app
+
+// Every lossless pair of DOC-SPEC 4 "Lossless conversions" (D-43).
+
+fn from_int8(x: Int8) -> (Int16, Int32, Int) {
+  (Int16(x), Int32(x), Int(x))
+}
+
+fn from_int16(x: Int16) -> (Int32, Int) {
+  (Int32(x), Int(x))
+}
+
+fn from_int32(x: Int32) -> Int {
+  Int(x)
+}
+
+fn from_uint8(x: UInt8) -> (UInt16, UInt32, UInt64, Int16, Int32, Int) {
+  (UInt16(x), UInt32(x), UInt64(x), Int16(x), Int32(x), Int(x))
+}
+
+fn from_uint16(x: UInt16) -> (UInt32, UInt64, Int32, Int) {
+  (UInt32(x), UInt64(x), Int32(x), Int(x))
+}
+
+fn from_uint32(x: UInt32) -> (UInt64, Int) {
+  (UInt64(x), Int(x))
+}
+
+fn from_float32(x: Float32) -> Float {
+  Float(x)
+}
+
+// A literal takes its type from the binding, not a conversion (CV-2):
+// this is the form `agl fmt` writes for `let a = Int8(-128)`.
+fn literals() -> Int {
+  let a: Int8 = -128
+  let b: UInt8 = 255
+  let d: UInt64 = 18446744073709551615
+  let e: Float32 = 2.5
+  let _ = (d, e)
+  return a.to_int() + b.to_int()
+}
+
+// A conversion is an ordinary value: an argument, an operand, a receiver.
+fn takes(n: Int) -> Int { n }
+
+fn in_expressions(a: Int8, b: Int16, c: UInt8) -> Int {
+  let sum = Int(a) + Int(b)
+  let wide = Int32(c).checked_add(Int32(b))
+  let _ = wide
+  return takes(Int(c)) + sum
+}

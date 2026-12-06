@@ -926,6 +926,7 @@ pub fn check(expected: &[ApiFile], existing: &[ApiFile]) -> Vec<crate::FileRepor
         out.push(crate::FileReport {
             file,
             diagnostics: vec![d],
+            rewrites: Vec::new(),
         });
     }
     out

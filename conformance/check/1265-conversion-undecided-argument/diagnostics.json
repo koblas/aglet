@@ -1,0 +1,62 @@
+[
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer the type of this closure parameter, which `Int8(…)` converts: annotate it, as in `fn(x: Int8) { … }`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer the type of the value `Int(…)` converts: annotate it, or give a type argument",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer the type of this closure parameter, which `Int(…)` converts: annotate it, as in `fn(x: Int8) { … }`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 19
+      }
+    }
+  }
+]

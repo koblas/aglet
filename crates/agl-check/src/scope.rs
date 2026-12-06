@@ -159,6 +159,9 @@ pub(crate) struct Resolved {
     /// The file has an unknown lower-case value name (E0199): a misspelt
     /// call may be why a helper looks unused.
     pub(crate) unresolved: bool,
+    /// Each `NameExpr` naming a prelude numeric type as a call's callee:
+    /// the conversion `T(value)` to that type (DOC-SPEC 4, design 050).
+    pub(crate) conversions: HashMap<u32, crate::types::Prim>,
 }
 
 /// A use of a module-level function.
@@ -438,6 +441,13 @@ impl Walk<'_, '_> {
         self.open.last().copied()
     }
 
+    /// Whether `node` is the callee of the `CallExpr` it sits in.
+    fn is_callee(&self, node: u32) -> bool {
+        self.parent().is_some_and(|p| {
+            self.ast.kind(p) == Some(SyntaxKind::CallExpr) && self.ast.nodes(p).next() == Some(node)
+        })
+    }
+
     fn enter(&mut self, n: u32) {
         let Some(kind) = self.ast.kind(n) else { return };
         if opens_scope(kind) {
@@ -537,7 +547,16 @@ impl Walk<'_, '_> {
                         self.unknown_upper(t, Want::CtorOrType);
                     } else if !ctor && !self.is_field_base(n) {
                         let what = self.local_kind(name);
-                        self.type_as_value(n, name.to_string(), what);
+                        let conversion = matches!(what, AsValue::Numeric)
+                            .then(|| crate::types::Prim::from_name(name))
+                            .flatten()
+                            .filter(|_| self.is_callee(n));
+                        match conversion {
+                            Some(p) => {
+                                self.res.conversions.insert(n, p);
+                            }
+                            None => self.type_as_value(n, name.to_string(), what),
+                        }
                     }
                 }
             }
@@ -1503,8 +1522,8 @@ impl Walk<'_, '_> {
                  type that implements it"
             ),
             AsValue::Numeric => format!(
-                "`{shown}` is a type, not a value: there are no casts; convert with a named \
-                 method, as `x.to_int()` or `f.round()`"
+                "`{shown}` is a type, not a value: `{shown}(x)` converts a number that always \
+                 fits, and every other conversion is named, as `x.to_int()` or `f.round()`"
             ),
             AsValue::Param => format!("`{shown}` is a type parameter, not a value"),
             AsValue::Other => format!("`{shown}` is a type, not a value"),

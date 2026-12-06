@@ -12,7 +12,7 @@ use crate::value::{
 };
 use crate::world::World;
 use agl_ir::{
-    Arg, BinOp, CodecId, Expr, FieldKey, FloatTy, FuncId, IntTy, Loc, Mode, OrdBy, Pat, Place,
+    Arg, BinOp, CodecId, Expr, FieldKey, FloatTy, FuncId, IntTy, Loc, Mode, Num, OrdBy, Pat, Place,
     Program, Refine, Shape, Stmt, StreamImpl, TestOp, UnOp,
 };
 use std::cmp::Ordering;
@@ -754,6 +754,22 @@ impl<'p> Interp<'p> {
                     ),
                 }
             }
+            Expr::Widen { value, to } => match (self.eval(value)?, to) {
+                (Value::Int(n, _), Num::Int(t)) if t.range().0 <= n && n <= t.range().1 => {
+                    Ok(Value::Int(n, *t))
+                }
+                // The checker admits only `Float32` to `Float`, which is
+                // exact, so nothing is rounded.
+                (Value::Float(x, _), Num::Float(t)) => Ok(Value::Float(x, *t)),
+                // Only a value whose type the checker left open reaches
+                // here (#49): it is not converted by guesswork.
+                _ => fail(
+                    Stop::Unsupported(
+                        "not built yet in the bootstrap interpreter: a conversion of a value whose type the checker did not decide (#49)".into(),
+                    ),
+                    self.here,
+                ),
+            },
             Expr::RefineOf { check, value } => {
                 let v = self.eval(value)?;
                 let ok = refine_holds(*check, &v);

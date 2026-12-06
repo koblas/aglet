@@ -1,0 +1,48 @@
+module app
+
+// A conversion takes one positional number (CV-1, CV-4).
+
+fn none() -> Int32 {
+  Int32()
+}
+
+fn two(a: Int8; b: Int8) -> Int32 {
+  Int32(a, b)
+}
+
+fn labeled(a: Int8) -> Int32 {
+  Int32(value: a)
+}
+
+fn marker() -> Int {
+  var x: Int8 = 1
+  x = 2
+  return Int(mut x)
+}
+
+// A shape error is the one report: the pair is not judged.
+fn labeled_lossy(n: Int) -> Int32 {
+  Int32(value: n)
+}
+
+fn text(s: String) -> Int32 {
+  Int32(s)
+}
+
+fn flag() -> Int {
+  Int(true)
+}
+
+// A conversion is no pattern: `Int32` has no constructor (E0199).
+fn pattern(x: Option<Int32>) -> Int32 {
+  match x {
+    Some(Int32(y)) => y,
+    None => 0,
+  }
+}
+
+// Not called: a type is not a value (VA-1).
+fn as_value() -> Int {
+  let _ = Int16
+  return 0
+}

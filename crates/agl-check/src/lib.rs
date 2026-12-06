@@ -47,6 +47,11 @@ pub struct PackageSource {
 pub struct FileReport {
     pub file: SourceFile,
     pub diagnostics: Vec<Diagnostic>,
+    /// The safe fixes, each a list of edits, that put the file's typed
+    /// code into canonical form: `agl fmt` applies them, each whole or not
+    /// at all, then formats (design 050). Empty for a file the type pass
+    /// did not reach.
+    pub rewrites: Vec<Vec<diag::Edit>>,
 }
 
 /// The result of a check: `agl.toml` first, then the source files by path.
@@ -170,23 +175,32 @@ fn run(src: PackageSource, want: Want) -> (Report, Vec<api::ApiFile>, Option<agl
 
     let mut files = Vec::new();
     let mut program = None;
+    let mut rewrites = vec![Vec::new(); units.len()];
     if let Some(manifest) = &manifest {
         report.limits = manifest.limits.apply(agl_interp::Limits::DEFAULT);
     }
     if let (Some(manifest), false) = (&manifest, broken) {
-        (files, program) = names(manifest, &mut units, want, &mut report.internal);
+        (files, program) = names(
+            manifest,
+            &mut units,
+            want,
+            &mut rewrites,
+            &mut report.internal,
+        );
     }
 
     diag::sort(&mut manifest_diags);
     report.files.push(FileReport {
         file: manifest_file,
         diagnostics: manifest_diags,
+        rewrites: Vec::new(),
     });
-    for mut u in units {
+    for (mut u, rewrites) in units.into_iter().zip(rewrites) {
         diag::sort(&mut u.diagnostics);
         report.files.push(FileReport {
             file: u.file,
             diagnostics: u.diagnostics,
+            rewrites,
         });
     }
     (report, files, program)
@@ -199,6 +213,7 @@ fn names(
     manifest: &manifest::Manifest,
     units: &mut [Unit],
     want: Want,
+    rewrites: &mut [Vec<Vec<diag::Edit>>],
     internal: &mut Vec<String>,
 ) -> (Vec<api::ApiFile>, Option<agl_ir::Program>) {
     let api = want == Want::Api;
@@ -264,6 +279,9 @@ fn names(
                 *slot = f;
             }
         }
+    }
+    for (slot, f) in rewrites.iter_mut().zip(facts.iter_mut()) {
+        *slot = std::mem::take(&mut f.rewrites);
     }
     types::consts::check(&env, &reach, &mut extra);
     types::inst_cycle::check(&env, env.units, &facts, &mut extra);

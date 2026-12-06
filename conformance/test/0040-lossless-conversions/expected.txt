@@ -1,0 +1,8 @@
+ok    app.test_signed_widening_keeps_the_sign
+ok    app.test_unsigned_widening_zero_extends
+ok    app.test_float32_widens_exactly
+ok    app.test_literals_take_the_binding_type
+ok    app.test_a_refinement_converts_by_its_range
+ok    app.test_a_closure_converts_its_capture
+
+6 tests: 6 passed, 0 failed

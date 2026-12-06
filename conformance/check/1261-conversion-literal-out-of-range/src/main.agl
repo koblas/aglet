@@ -1,0 +1,24 @@
+module app
+
+// A literal argument must fit the type (E0201); an integer literal is not
+// a float (CV-7).
+
+fn too_big() -> Int8 {
+  Int8(128)
+}
+
+fn negative() -> UInt8 {
+  UInt8(-1)
+}
+
+fn sum_too_big() -> UInt8 {
+  UInt8(256 + 1)
+}
+
+fn float_too_big() -> Float {
+  Float(Float32(1.0e300))
+}
+
+fn not_a_float() -> Float {
+  Float(3)
+}

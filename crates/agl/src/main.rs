@@ -572,7 +572,10 @@ fn internal(path: &Path, message: &str) -> u8 {
 
 /// `agl fmt`: rewrites each file that is not in canonical form. A file with
 /// syntax errors is left alone and its diagnostics are printed (exit 1); a
-/// formatter failure is reported and gives exit 2 at the end.
+/// formatter failure is reported and gives exit 2 at the end. A file in a
+/// package also loses the conversions to the type their value already
+/// has, when the package can be read and its files parse: that type pass
+/// is best effort, and without it the file is only formatted (design 050).
 fn fmt_cmd(paths: &[PathBuf], json: bool) -> u8 {
     let default = [PathBuf::from(".")];
     let roots = if paths.is_empty() {
@@ -581,6 +584,7 @@ fn fmt_cmd(paths: &[PathBuf], json: bool) -> u8 {
         paths
     };
     let mut status = OK;
+    let mut packages = Rewrites::default();
     for root in roots {
         let files = agl_files(root);
         if files.is_empty() {
@@ -588,13 +592,57 @@ fn fmt_cmd(paths: &[PathBuf], json: bool) -> u8 {
             status = status.max(USAGE);
         }
         for path in files {
-            status = status.max(fmt_file(&path, json));
+            let edits = packages.of(&path);
+            status = status.max(fmt_file(&path, &edits, json));
         }
     }
     status
 }
 
-fn fmt_file(path: &Path, json: bool) -> u8 {
+/// The typed canonical-form edits of the packages `agl fmt` meets (design
+/// 050): each package is checked once, and its files' rewrites kept by
+/// canonical path.
+#[derive(Default)]
+struct Rewrites {
+    checked: std::collections::HashSet<PathBuf>,
+    files: std::collections::HashMap<PathBuf, Vec<Vec<diag::Edit>>>,
+}
+
+impl Rewrites {
+    /// The rewrites of the file at `path`: none for a file outside any
+    /// package or outside its package's `src/` and `spec/`, nor when the
+    /// package cannot be read or does not parse.
+    fn of(&mut self, path: &Path) -> Vec<Vec<diag::Edit>> {
+        let Ok(path) = std::fs::canonicalize(path) else {
+            return Vec::new();
+        };
+        let Some(root) = path
+            .ancestors()
+            .skip(1)
+            .find(|d| d.join("agl.toml").is_file())
+        else {
+            return Vec::new();
+        };
+        if self.checked.insert(root.to_path_buf()) {
+            self.check(root);
+        }
+        self.files.remove(&path).unwrap_or_default()
+    }
+
+    fn check(&mut self, root: &Path) {
+        let Ok(src) = read_package(root, &root.join("agl.toml")) else {
+            return;
+        };
+        let report = agl_check::check_package(src);
+        for f in report.files {
+            if !f.rewrites.is_empty() {
+                self.files.insert(root.join(f.file.name()), f.rewrites);
+            }
+        }
+    }
+}
+
+fn fmt_file(path: &Path, rewrites: &[Vec<diag::Edit>], json: bool) -> u8 {
     let (file, load_error) = match read_source(path) {
         Ok(r) => r,
         Err(s) => return s,
@@ -603,7 +651,9 @@ fn fmt_file(path: &Path, json: bool) -> u8 {
         print_diags(&file, &[d], json, true);
         return REPORTED;
     }
-    match fmt::format(file.text()) {
+    let fixes: Vec<&[diag::Edit]> = rewrites.iter().map(Vec::as_slice).collect();
+    let rewritten = diag::apply_fixes(file.text(), &fixes);
+    match fmt::format(&rewritten) {
         Ok(out) if out == file.text() => OK,
         Ok(out) => match replace_file(path, &out) {
             Ok(()) => OK,
