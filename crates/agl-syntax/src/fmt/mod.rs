@@ -174,7 +174,8 @@ pub(crate) struct UnitResults {
     pub(crate) loops: HashSet<u32>,
     pub(crate) renames: HashMap<u32, &'static str>,
     /// For each dropped final `return`: its tokens, and the `}` that takes
-    /// their comments.
+    /// their comments. For each dropped `-> ()` before a clause or a body:
+    /// its `->`, and the clause's or body's first token.
     pub(crate) ends: Vec<(Vec<u32>, u32)>,
 }
 
@@ -252,12 +253,48 @@ pub(crate) fn unit_results(src: &str, tree: &Tree, tokens: &[Token]) -> UnitResu
                 .is_some_and(|k| !matches!(k.kind, TokenKind::Comment | TokenKind::DocComment))
         });
         if quiet {
+            // Comments before a dropped `->` go to the first clause or the
+            // body's `{`, which print them at the header's continuation
+            // indent (FMT-1).
+            if let Some(brace) = next_start(tree, tokens, kids, result) {
+                out.ends.push((vec![at], brace));
+            }
             out.tokens.insert(at);
             out.tokens.extend(inner);
             out.nodes.extend(nodes);
         }
     }
     out
+}
+
+/// The first token of the clause or body that follows a declaration's
+/// result node `result`: a clause keyword or the body's `{`.
+fn next_start(tree: &Tree, tokens: &[Token], kids: &[Child], result: u32) -> Option<u32> {
+    let mut after = kids
+        .iter()
+        .skip_while(|c| **c != Child::Node(result))
+        .skip(1)
+        .filter_map(|c| match c {
+            Child::Node(m) => Some(*m),
+            Child::Token(_) => None,
+        });
+    let next = after.next()?;
+    if !matches!(
+        tree.kind(next),
+        Some(SyntaxKind::Block | SyntaxKind::Clause)
+    ) {
+        return None;
+    }
+    tree.children(next).iter().find_map(|c| match c {
+        Child::Token(t)
+            if tokens
+                .get(*t as usize)
+                .is_some_and(|k| !matches!(k.kind, TokenKind::Newline | TokenKind::Comment)) =>
+        {
+            Some(*t)
+        }
+        _ => None,
+    })
 }
 
 /// `while true { … }` prints as `for { … }`: the condition is the literal

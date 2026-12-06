@@ -1,0 +1,11 @@
+module m
+
+fn f() { // nothing yet
+  }
+
+fn g(c: Bool) {
+  if c { // later
+      }
+  while true { // spin
+  }
+}

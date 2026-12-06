@@ -675,8 +675,10 @@ fn fmt_file(path: &Path, rewrites: &[Vec<diag::Edit>], json: bool) -> u8 {
 }
 
 /// Writes `text` to a temporary file beside `path`, then renames it over
-/// `path`, so an interrupted write never leaves a truncated file.
+/// `path`, so an interrupted write never leaves a truncated file. A
+/// symlink is written through: its target is the file replaced (FMT-S).
 fn replace_file(path: &Path, text: &str) -> std::io::Result<()> {
+    let path = &std::fs::canonicalize(path)?;
     let name = path
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())

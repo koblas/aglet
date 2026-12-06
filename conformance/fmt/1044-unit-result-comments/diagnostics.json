@@ -7,7 +7,7 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "// trailing\n}\n\nfn a() {}\n\nfn b()\n  -> // c\n    ()\n{}\n\nfn c()\n  -> ( // c\n    )\n{}\n\nfn d() // t\n{}\n\nfn e()\n// c\n{}\n\nfn f(\n  x: Int, // p\n)\n{",
+            "replace": "// trailing\n}\n\nfn a() {}\n\nfn b()\n  -> // c\n    ()\n{}\n\nfn c()\n  -> ( // c\n    )\n{}\n\nfn d() // t\n{}\n\nfn e()\n  // c\n{}\n\nfn f(\n  x: Int, // p\n)\n{",
             "span": {
               "end": {
                 "col": 11,

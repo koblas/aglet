@@ -1,0 +1,8 @@
+module app
+
+pub interface Shape {
+  /// Returns the empty set {}
+  fn area(self) -> Int
+
+  law positive(s: Self)
+}

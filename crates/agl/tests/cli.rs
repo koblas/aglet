@@ -197,6 +197,60 @@ fn test_fmt_keeps_a_conversion_beside_a_broken_file() {
     assert_eq!(read(&f), text);
 }
 
+/// A line comment before the `)` of a conversion keeps the parentheses,
+/// and `agl fmt` settles in one pass (CV-F).
+#[test]
+fn test_fmt_removes_a_conversion_with_a_comment_before_its_close_in_one_pass() {
+    let d = dir("fmt_conversion_comment_close");
+    std::fs::write(d.join("agl.toml"), "[package]\nname = \"app\"\n").unwrap();
+    std::fs::create_dir_all(d.join("src")).unwrap();
+    let f = d.join("src/main.agl");
+    // `////` is a plain comment, as the lexer reads it.
+    for (arg, c) in [
+        ("x // c\n", "// c"),
+        ("x, // c\n", "// c"),
+        ("x // c\n  ,", "// c"),
+        ("x //// c\n", "//// c"),
+    ] {
+        let after = format!(
+            "module app\n\nfn f(x: Int16) -> Int16 {{\n  let a = (\n    x {c}\n  )\n  return a\n}}\n"
+        );
+        let before = format!(
+            "module app\n\nfn f(x: Int16) -> Int16 {{\n  let a = Int16({arg})\n  return a\n}}\n"
+        );
+        std::fs::write(&f, before).unwrap();
+        let o = agl(&["fmt"], &f);
+        assert_eq!(code(&o), 0, "{o:?}");
+        assert_eq!(read(&f), after, "{arg:?}");
+        let o = agl(&["check"], &d);
+        assert_eq!(code(&o), 0, "{arg:?}: {o:?}");
+    }
+}
+
+/// `agl fmt` on a symlink writes through it: the link stays a link and
+/// its target is formatted (FMT-S).
+#[cfg(unix)]
+#[test]
+fn fmt_writes_through_a_symlink() {
+    let d = dir("fmt_symlink");
+    std::fs::create_dir_all(d.join("shared")).unwrap();
+    let target = d.join("shared/m.agl");
+    std::fs::write(&target, MESSY).unwrap();
+    let link = d.join("main.agl");
+    std::os::unix::fs::symlink("shared/m.agl", &link).unwrap();
+    let o = agl(&["fmt"], &link);
+    assert_eq!(code(&o), 0, "{o:?}");
+    assert!(
+        std::fs::symlink_metadata(&link)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+    assert_eq!(read(&target), CANONICAL);
+    assert_eq!(names(&d.join("shared")), ["m.agl"]);
+    assert_eq!(names(&d), ["main.agl", "shared"]);
+}
+
 /// Outside a package there are no types: the conversion stays.
 #[test]
 fn test_fmt_keeps_a_conversion_outside_a_package() {
@@ -364,6 +418,66 @@ fn api_diff_needs_interface_files_at_the_revision() {
     assert!(err.contains("has no api.agli files"), "{err}");
     // `--check` and `--diff` are exclusive.
     assert_eq!(code(&agl(&["api", "--check", "--diff", "HEAD"], &d)), 2);
+}
+
+/// `--diff` on a package below the repository root reads the files at
+/// the revision by their package-relative paths, and `--json` gives the
+/// label and each change (API-D6).
+#[test]
+fn api_diff_in_a_package_below_the_repository_root() {
+    let repo = dir("api_nested");
+    let d = repo.join("pkgs/app");
+    std::fs::create_dir_all(d.join("src")).unwrap();
+    std::fs::write(d.join("agl.toml"), "[package]\nname = \"app\"\n").unwrap();
+    std::fs::write(d.join("src/main.agl"), API_PKG).unwrap();
+    assert_eq!(code(&agl(&["api"], &d)), 0);
+    git(&repo, &["init", "-q"]);
+    git(&repo, &["add", "."]);
+    git(&repo, &["commit", "-q", "-m", "one"]);
+    std::fs::write(d.join("src/main.agl"), "module app\n").unwrap();
+    let o = agl(&["api", "--diff", "HEAD"], &d);
+    assert_eq!(code(&o), 0, "{o:?}");
+    let out = String::from_utf8_lossy(&o.stdout);
+    assert_eq!(out, "major\n  removed app.price\n");
+    let o = agl(&["--json", "api", "--diff", "HEAD"], &d);
+    assert_eq!(code(&o), 0, "{o:?}");
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).expect("json");
+    assert_eq!(
+        v,
+        serde_json::json!({
+            "label": "major",
+            "changes": [{ "module": "app", "item": "price", "change": "removed" }],
+        })
+    );
+}
+
+/// An orphaned `api.agli` that cannot be removed is reported, with exit
+/// status 2.
+#[cfg(unix)]
+#[test]
+fn api_reports_an_orphan_it_cannot_remove() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = dir("api_orphan_locked");
+    std::fs::write(d.join("agl.toml"), "[package]\nname = \"app\"\n").unwrap();
+    std::fs::create_dir_all(d.join("src/old")).unwrap();
+    std::fs::write(d.join("src/main.agl"), API_PKG).unwrap();
+    std::fs::write(
+        d.join("src/api.agli"),
+        "module app\n\npub fn price(sku: String) -> Int\n",
+    )
+    .unwrap();
+    std::fs::write(d.join("src/old/api.agli"), "module app.old\n").unwrap();
+    let locked = d.join("src/old");
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o555)).unwrap();
+    let o = agl(&["api"], &d);
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
+    if !d.join("src/old/api.agli").exists() {
+        // Running as root: the directory's mode does not stop the removal.
+        return;
+    }
+    assert_eq!(code(&o), 2, "{o:?}");
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(err.contains("src/old/api.agli"), "{err}");
 }
 
 /// A package in a fresh directory: `agl.toml` and the given source files.
