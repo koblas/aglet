@@ -1,0 +1,16 @@
+module app
+
+// A closure's result under a written `fn(…) -> R` that stores a
+// capability is reported once, at the written type (#79, FL-7).
+fn apply(f: fn(Int) -> Option<Io>) -> Int { 0 }
+
+fn closure_none() -> Int {
+  apply(fn(k) { None })
+}
+
+// A first-class result is fine.
+fn apply_int(f: fn(Int) -> Option<Int>) -> Int { 0 }
+
+fn closure_int() -> Int {
+  apply_int(fn(k) { None })
+}

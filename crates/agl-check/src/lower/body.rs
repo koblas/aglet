@@ -875,13 +875,6 @@ impl<'c, 'a> Body<'c, 'a> {
                     let v = self.expr(e);
                     return Expr::Show(Box::new(v));
                 }
-                let issue = match head {
-                    "Option" | "Result" | "Seq" => Some("#121"),
-                    _ => None,
-                };
-                if let Some(issue) = issue {
-                    return self.unsupported(e, not_built(&format!("`Show` of `{name}`"), issue));
-                }
             }
             return self.unsupported(e, why.clone());
         }

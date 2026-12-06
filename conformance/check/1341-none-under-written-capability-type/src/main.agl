@@ -1,0 +1,45 @@
+module app
+
+import std.rand
+
+// A written type that stores a capability is E0440 once, where it is
+// written; a `None` it decides is not reported again (#178, FL-7).
+fn none_io() -> Int {
+  let none: Option<Io> = None
+  let _ = none
+  return 0
+}
+
+fn none_secure() -> Int {
+  let none: Option<rand.Secure> = None
+  let _ = none
+  return 0
+}
+
+// Nested inside a call the written type decides, too.
+fn nested() -> Int {
+  let n: Option<Option<Io>> = Some(None)
+  let _ = n
+  return 0
+}
+
+// A type argument a call infers, not a written type, is still reported
+// once: here at `None`, the first type argument judged.
+fn pick<T>(a: T, b: Option<T>) -> Int { 0 }
+
+fn picked(io: Io) -> Int {
+  pick(io, None)
+}
+
+// With nothing written, the call's type argument is reported there.
+fn inferred(io: Io) -> Int {
+  let o = Some(io)
+  let _ = o
+  return 0
+}
+
+// A `None` of a first-class type is fine.
+fn plain() -> Option<Int> {
+  let n: Option<Int> = None
+  return n
+}

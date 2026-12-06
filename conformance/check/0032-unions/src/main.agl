@@ -92,7 +92,8 @@ fn deeper(h: Held, w: Wrap<StockError>) -> Int {
 }
 
 // A self-referential type ends the walk; past the walk's cap (many
-// distinct types, or a type that grows as it unfolds) the check is silent.
+// distinct types) the check is silent. A type that grows as it unfolds is
+// E0251 (`check/1346-growing-generic-type`).
 type Chain =
   | End
   | Link(next: Chain, cause: StockError)
@@ -311,13 +312,10 @@ type Top = {
   last: Held,
 }
 
-type Grows<T> = { next: Option<Grows<List<T>>>, cause: Held }
-
-fn walked(c: Chain, t: Top, g: Grows<Int>) -> Int {
+fn walked(c: Chain, t: Top) -> Int {
   let a = c.find_cause<StockError>()
   let b = t.find_cause<StockError>()
-  let d = g.find_cause<StockError>()
-  return match (a, b, d) {
+  return match (a, b) {
     _ => 0,
   }
 }

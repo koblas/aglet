@@ -1,0 +1,102 @@
+[
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`rand.Secure` is a value that holds a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`None`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Some`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 36
+      }
+    }
+  }
+]

@@ -5,6 +5,5 @@ FAIL  app.test_a_trapping_cmp_from_a_map_key
 FAIL  app.test_overflow_in_a_user_add
       src/main.agl:16:9: trap Overflow: the result does not fit `Int`
 ok    app.test_an_inconsistent_cmp_gives_a_permutation
-ok    app.test_find_cause_in_a_type_that_does_not_close
 
-5 tests: 2 passed, 3 failed
+4 tests: 1 passed, 3 failed

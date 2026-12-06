@@ -1,0 +1,42 @@
+module app
+
+// A `+` or `%` on a `String` is one root cause, reported as E0038 or
+// E0042 at the operator: neither its left operand, handed the numeric
+// expectation, nor its value where an `Int` is expected adds an E0200
+// (#53, decision TY-3).
+fn sum(a: String; b: String) -> Int {
+  let u: Int = a + b
+  return u
+}
+
+fn percent(a: String; n: Int) -> Int {
+  let u: Int = a % n
+  return u
+}
+
+// The right operand need not be a `String`.
+fn plus_one(s: String) -> Int {
+  let x: Int = s + 1
+  return x
+}
+
+fn returned(s: String) -> Int {
+  s + 1
+}
+
+fn chained(s: String) -> Int {
+  let x: Int = s + 1 + 2
+  return x
+}
+
+fn float_percent(s: String) -> Float {
+  let x: Float = s % 2.0
+  return x
+}
+
+// A numeric sum still takes its expected type, and a wrong one is E0200.
+fn numbers(a: Int; b: Float) -> Int {
+  let ok: Int = a + 1
+  let bad: Int = b
+  return ok + bad
+}

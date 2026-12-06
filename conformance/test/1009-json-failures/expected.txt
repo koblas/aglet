@@ -152,69 +152,67 @@ FAIL  app.test_an_unsettled_std_value
       src/main_test.agl:180:11: not built yet in the bootstrap interpreter: `json.encode` of a type the checker has not settled (#149)
 FAIL  app.test_a_matching_refinement
       src/main_test.agl:185:11: not built yet in the bootstrap interpreter: decoding the refinement `Sku`, whose check does not run yet (step 6)
-FAIL  app.test_a_codec_that_does_not_close
-      src/main_test.agl:191:11: not built yet in the bootstrap interpreter: a JSON codec of more types than the bootstrap holds (decision JS-15)
 FAIL  app.test_a_lone_surrogate
-      src/main_test.agl:196:3: t.equal: the values differ
+      src/main_test.agl:190:3: t.equal: the values differ
           got:  Err(Error(message: "a lone surrogate at line 1, column 8", path: ""))
           want: Ok(Null)
 FAIL  app.test_a_leading_bom
-      src/main_test.agl:200:3: t.equal: the values differ
+      src/main_test.agl:194:3: t.equal: the values differ
           got:  Err(Error(message: "expected a value at line 1, column 1", path: ""))
           want: Ok(Null)
 FAIL  app.test_a_number_past_float_in_parse
-      src/main_test.agl:205:3: t.equal: the values differ
+      src/main_test.agl:199:3: t.equal: the values differ
           got:  Err(Error(message: "1e400 is out of range for `Float`", path: ""))
           want: Ok(Null)
 FAIL  app.test_a_duration_past_int
-      src/main_test.agl:210:3: t.equal: the values differ
+      src/main_test.agl:204:3: t.equal: the values differ
           got:  Err(Error(message: "9223372036854775808 is out of range for `Duration`", path: ""))
           want: Ok(time.ns(0))
 FAIL  app.test_a_newtype_given_the_wrong_kind
-      src/main_test.agl:214:3: t.equal: the values differ
+      src/main_test.agl:208:3: t.equal: the values differ
           got:  Err(Error(message: "expected a number, found a string", path: ""))
           want: Ok(Ref(0))
 FAIL  app.test_a_list_given_an_object
-      src/main_test.agl:218:3: t.equal: the values differ
+      src/main_test.agl:212:3: t.equal: the values differ
           got:  Err(Error(message: "expected an array, found an object", path: ""))
           want: Ok([])
 FAIL  app.test_a_set_given_an_object
-      src/main_test.agl:222:3: t.equal: the values differ
+      src/main_test.agl:216:3: t.equal: the values differ
           got:  Err(Error(message: "expected an array, found an object", path: ""))
           want: Ok(Set.from([]))
 FAIL  app.test_a_float_refinement_given_nan
-      src/main_test.agl:226:3: t.equal: the values differ
+      src/main_test.agl:220:3: t.equal: the values differ
           got:  Err(Error(message: "math.nan is not a Ratio", path: ""))
           want: Ok(0.0)
 FAIL  app.test_a_float_refinement_out_of_range
-      src/main_test.agl:230:3: t.equal: the values differ
+      src/main_test.agl:224:3: t.equal: the values differ
           got:  Err(Error(message: "1.5 is not a Ratio", path: ""))
           want: Ok(0.0)
 FAIL  app.test_a_list_too_short
-      src/main_test.agl:234:3: t.equal: the values differ
+      src/main_test.agl:228:3: t.equal: the values differ
           got:  Err(Error(message: "[] is not a Few", path: ""))
           want: Ok([1])
 FAIL  app.test_bytes_too_short
-      src/main_test.agl:238:3: t.equal: the values differ
+      src/main_test.agl:232:3: t.equal: the values differ
           got:  Err(Error(message: "bytes.from_hex(\"\") is not a Key", path: ""))
           want: Ok(bytes.from_hex("61"))
 FAIL  app.test_prelude_refinements
-      src/main_test.agl:242:3: t.equal: the values differ
+      src/main_test.agl:236:3: t.equal: the values differ
           got:  Err(Error(message: "-1 is not a Natural", path: ""))
           want: Ok(0)
-      src/main_test.agl:243:3: t.equal: the values differ
+      src/main_test.agl:237:3: t.equal: the values differ
           got:  Err(Error(message: "0 is not a Positive", path: ""))
           want: Ok(1)
-      src/main_test.agl:244:3: t.equal: the values differ
+      src/main_test.agl:238:3: t.equal: the values differ
           got:  Err(Error(message: "256 is not a Byte", path: ""))
           want: Ok(0)
 FAIL  app.test_a_trap
-      src/main_test.agl:249:11: not built yet in the bootstrap interpreter: the JSON codec of `Trap` (#168)
+      src/main_test.agl:243:11: not built yet in the bootstrap interpreter: the JSON codec of `Trap` (#168)
 FAIL  app.test_text_past_the_heap
-      src/main_test.agl:258:11: trap OutOfMemory: the heap passed its limit of 16 MiB
+      src/main_test.agl:252:11: trap OutOfMemory: the heap passed its limit of 16 MiB
 FAIL  app.test_a_duplicate_member_under_the_key_order
-      src/main_test.agl:263:3: t.equal: the values differ
+      src/main_test.agl:257:3: t.equal: the values differ
           got:  Err(Error(message: "duplicate key", path: "/b"))
           want: Ok(Map.from([]))
 
-56 tests: 0 passed, 56 failed
+55 tests: 0 passed, 55 failed

@@ -287,6 +287,10 @@ struct BoundUse {
     span: Span,
     callee: String,
     vars: Rc<Vec<(ParamId, Ty)>>,
+    /// The call's receiver type, for a method called through one.
+    recv: Option<Ty>,
+    /// The type a call with no receiver returns (`stream.Reader.over`).
+    built: Option<Ty>,
 }
 
 /// Types one file. Returns the settled type of each `let`/`var` value, and
@@ -1376,8 +1380,30 @@ impl Walk<'_, '_> {
                 }
                 Ty::Unknown
             }
-            SyntaxKind::NameExpr => self.name_expr(n),
-            SyntaxKind::FieldExpr => self.field_expr(n, &f.kids),
+            SyntaxKind::NameExpr | SyntaxKind::FieldExpr => {
+                let t = if kind == SyntaxKind::NameExpr {
+                    self.name_expr(n)
+                } else {
+                    self.field_expr(n, &f.kids)
+                };
+                // A constructor with no fields, as `None`, is a value, not
+                // a call: a written expected type decides its type
+                // arguments as it does a call's (decision FL-7), and so
+                // does one written for the call it is an argument of
+                // (`Some(None)` under `Option<Option<Io>>`), through that
+                // call's parameter. An inferred one does not (`pick(io,
+                // None)` keeps `pick`'s E0440).
+                if self.facts.ctors.contains_key(&n) && !self.is_callee(n) {
+                    let e = match &expect {
+                        Expect::Ty(x) if self.argument_of_written_call() => {
+                            Expect::Ty(self.tab.resolve(x))
+                        }
+                        other => other.clone(),
+                    };
+                    self.expected_second_class(&e, &[], &t);
+                }
+                t
+            }
             SyntaxKind::TodoExpr => Ty::Never,
             SyntaxKind::UnitExpr => Ty::Unit,
             SyntaxKind::ErrorExpr => Ty::Unknown,
@@ -1578,6 +1604,10 @@ impl Walk<'_, '_> {
                                 "expected `{en}`, found `()`: an `if` used as a value needs an `else`"
                             ),
                         );
+                    } else if self.string_left_operand(&ty) {
+                        // The operator sees the `String` and reports it as
+                        // E0038 or E0042, the one report (TY-3).
+                        return ty;
                     } else {
                         // An operator operand asks for no SQL (decision SQ-5).
                         let sql = !self.operand() && self.sql_mismatch(n, &e, &ty);
@@ -2131,6 +2161,7 @@ impl Walk<'_, '_> {
         callee: &str,
         vars: &[(ParamId, Ty)],
         wrapped: &dyn Fn(&ParamId) -> bool,
+        (recv, built): (Option<&Ty>, Option<&Ty>),
     ) {
         if !vars.is_empty() {
             self.facts.targs.insert(n, vars.to_vec());
@@ -2144,6 +2175,8 @@ impl Walk<'_, '_> {
             span,
             callee: callee.to_string(),
             vars: Rc::clone(&all),
+            recv: recv.cloned(),
+            built: built.cloned(),
         }));
     }
 
@@ -2155,10 +2188,16 @@ impl Walk<'_, '_> {
             .map(|p| (p.clone(), self.tab.fresh(Origin::Param)))
             .collect();
         let env = self.env;
-        self.record_bound_uses(n, &name, &vars, &|p| {
-            capture::only_in_resources(env, sig, p)
-        });
         let map = |p: &ParamId| vars.iter().find(|(q, _)| q == p).map(|(_, v)| v.clone());
+        let result = subst(&sig.result, &map, 0);
+        let built = receiver.is_none().then_some(&result);
+        self.record_bound_uses(
+            n,
+            &name,
+            &vars,
+            &|p| capture::only_in_resources(env, sig, p),
+            (receiver, built),
+        );
         let params: Vec<Param> = sig
             .params
             .iter()
@@ -2167,7 +2206,6 @@ impl Walk<'_, '_> {
                 ..p.clone()
             })
             .collect();
-        let result = subst(&sig.result, &map, 0);
         if let (Some(recv), Some((_, rt))) = (receiver, &sig.receiver) {
             let rt = subst(rt, &map, 0);
             self.try_unify(recv, &rt);
@@ -2211,7 +2249,7 @@ impl Walk<'_, '_> {
         // A resource type's parameters are its fields (DOC-SPEC 10, rule
         // 6): `Wrap(r)` over a reader stores nothing.
         let resource = matches!(&c.owner, Ty::Named(d, _) if capture::resource_head(self.env, d));
-        self.record_bound_uses(n, name, &vars, &|_| resource);
+        self.record_bound_uses(n, name, &vars, &|_| resource, (None, None));
         let map = |p: &ParamId| vars.iter().find(|(q, _)| q == p).map(|(_, v)| v.clone());
         let owner = subst(&c.owner, &map, 0);
         self.facts.ctors.insert(n, c.owner.clone());
@@ -3036,6 +3074,35 @@ impl Walk<'_, '_> {
         );
     }
 
+    /// Whether the node being closed is an argument of a call whose own
+    /// expected type is written and stores a second-class type, reported
+    /// where it is written (decision FL-7).
+    fn argument_of_written_call(&self) -> bool {
+        let mut up = self.frames.iter().rev();
+        let parent = up.next();
+        let list = up.next();
+        let call = up.next();
+        parent.is_some_and(|f| f.kind == Some(SyntaxKind::Arg))
+            && list.is_some_and(|f| f.kind == Some(SyntaxKind::ArgList))
+            && call.is_some_and(|f| {
+                f.kind == Some(SyntaxKind::CallExpr)
+                    && f.expect.as_ref().is_some_and(|e| self.reported(e))
+            })
+    }
+
+    /// Whether the node being closed, of type `ty`, is a `String` left
+    /// operand of `+` or `%`: the operator reports it as E0038 or E0042,
+    /// so the numeric expectation it was handed is no second cause (TY-3).
+    /// Only a direct operand: a parenthesized one (`(s) + 1`) keeps its
+    /// E0200, and its operator then sees the expected type.
+    fn string_left_operand(&self, ty: &Ty) -> bool {
+        self.frames.last().is_some_and(|p| {
+            p.kind == Some(SyntaxKind::BinExpr)
+                && matches!(p.op, Some(Punct::Plus | Punct::Percent))
+                && p.kids.is_empty()
+        }) && matches!(self.tab.walk(ty), Ty::Prim(Prim::String))
+    }
+
     /// E0038 or E0042 on a typed `String` operand, worded as the parser
     /// words the literal case; once per chain, at the operator.
     fn string_operator(&mut self, n: u32, op: Punct) -> Ty {
@@ -3085,6 +3152,11 @@ impl Walk<'_, '_> {
     fn check_bound_uses(&mut self) {
         let uses = std::mem::take(&mut self.bound_uses);
         let mut seen: HashSet<(Span, ParamId)> = HashSet::new();
+        // The types built by a call through an `impl` whose bound failed
+        // (`stream.Reader.over(take 5)`), with that bound: a method called
+        // on such a value fails the same bound for the same cause (decision
+        // SL-D2). Another bound failing there is a cause of its own.
+        let mut failed: HashSet<(Ty, Ty)> = HashSet::new();
         for BoundUse {
             var,
             param: p,
@@ -3092,6 +3164,8 @@ impl Walk<'_, '_> {
             span,
             callee,
             vars,
+            recv,
+            built,
         } in uses
         {
             let t = self.tab.resolve(&var);
@@ -3128,6 +3202,15 @@ impl Walk<'_, '_> {
                 let b = b.subst(&map);
                 if self.env.implements_in(&t, &b, self.unit) == Tri::No {
                     seen.insert((span, p.clone()));
+                    if owner_kind == Some(SyntaxKind::ImplDecl) {
+                        let key = |r: &Ty| (self.tab.resolve(r), b.as_ty());
+                        if recv.as_ref().is_some_and(|r| failed.contains(&key(r))) {
+                            break;
+                        }
+                        if let Some(r) = &built {
+                            failed.insert(key(r));
+                        }
+                    }
                     let d = super::kinds::unmet(self.env, self.unit, span, &t, &b, &who);
                     self.out.push(d);
                     break;
@@ -3181,6 +3264,8 @@ impl Walk<'_, '_> {
                 "a law sees only its interface's methods on `Self`".to_string()
             }
             Ty::Param(_) => format!("add the bound `{tn}: Show`"),
+            // A `Seq` is not `Data`: its items are, once collected.
+            Ty::Named(Def::Prelude("Seq"), _) => self.debug_fix_seq(e),
             // A refinement of a container counts as its base.
             _ if super::bounds::debug_only(&self.env.root(&t)) => self.debug_fix(e),
             _ if let Some((arg, b)) = self.env.blocked_by(&t, &show) => {
@@ -3210,6 +3295,18 @@ impl Walk<'_, '_> {
             .get(span.start as usize..span.end as usize)
             .unwrap_or("…");
         format!("write `{{string.debug({text})}}`, with `import std.string`")
+    }
+
+    /// E0240's advice for a `Seq` placeholder: collect it first, since a
+    /// `Seq` is not `Data` (DOC-SPEC 7).
+    fn debug_fix_seq(&self, e: u32) -> String {
+        let span = self.ast.span(e);
+        let text = self
+            .ast
+            .src
+            .get(span.start as usize..span.end as usize)
+            .unwrap_or("…");
+        format!("write `{{string.debug({text}.to_list())}}`, with `import std.string`")
     }
 
     /// Whether the expression being typed is an operator operand, looking

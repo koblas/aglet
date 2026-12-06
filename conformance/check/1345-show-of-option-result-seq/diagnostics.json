@@ -1,0 +1,62 @@
+[
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Option<Int>` does not implement `Show`, so `{…}` cannot embed it: write `{string.debug(o)}`, with `import std.string`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 79,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 78,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Result<Int, String>` does not implement `Show`, so `{…}` cannot embed it: write `{string.debug(r)}`, with `import std.string`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 83,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 82,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Seq<Int>` does not implement `Show`, so `{…}` cannot embed it: write `{string.debug(s.to_list())}`, with `import std.string`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 87,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 86,
+        "line": 8
+      }
+    }
+  }
+]

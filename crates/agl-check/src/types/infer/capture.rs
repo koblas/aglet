@@ -440,7 +440,7 @@ impl Walk<'_, '_> {
     /// Whether expectation `e` is a written type that stores a
     /// second-class type. One with a type variable in it was inferred, so
     /// nothing reported it yet.
-    fn reported(&self, e: &Expect) -> bool {
+    pub(super) fn reported(&self, e: &Expect) -> bool {
         matches!(e, Expect::Ty(t) if !has_var(t, 0) && self.stores(t))
     }
 

@@ -1,0 +1,43 @@
+module app
+
+import std.stream
+
+// A value built through an `impl` whose bound fails has that one E0240:
+// the methods called on it fail the same bound for the same cause
+// (#187, decision SL-D2).
+fn reader() -> Int {
+  let r = stream.Reader.over(take 5)
+  let n = match r.read_line() {
+    Ok(_) => 1,
+    Err(_) => 0,
+  }
+  r.close()
+  return n
+}
+
+// Another bound failing on such a value is a cause of its own.
+pub type Box<T> = { v: T }
+
+pub type Plain = { n: Int }
+
+impl<T: Show> Box<T> {
+  pub fn make(v: T) -> Box<T> {
+    Box(v)
+  }
+}
+
+impl<T: Ord> Box<T> {
+  pub fn least(self) -> Int { 0 }
+}
+
+fn two_bounds() -> Int {
+  Box.make(Plain(1)).least()
+}
+
+// A method whose own `impl` bound fails on a sound value is its own
+// cause, each time.
+fn sequences() -> Int {
+  let _ = [true].seq().min()
+  let _ = [false].seq().max()
+  return 0
+}

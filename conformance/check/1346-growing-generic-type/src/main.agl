@@ -1,0 +1,48 @@
+module app
+
+// A generic type whose fields use the type itself with growing type
+// arguments has copies without end: E0251 at its declaration, at the
+// field that closes the cycle, used or not (#256, ruling #251).
+pub type P<T> = { a: Option<P<List<T>>>, d: T }
+
+pub type S<T> =
+  | A(x: S<Set<T>>)
+  | B(y: T)
+
+// Through another type.
+pub type M<T> = { n: Option<N<Option<T>>> }
+
+pub type N<U> = { m: M<U> }
+
+// A generic function that recurses through the growing field has its own
+// E0251 too (T-27; one report for both is #265).
+pub fn depth<T>(p: P<T>) -> Int {
+  match p.a {
+    Some(q) => 1 + depth(q),
+    None => 0,
+  }
+}
+
+// Through a newtype, a refinement's base, a function type or a tuple.
+pub type Nt<T> = new Option<Nt<List<T>>>
+
+pub type Rf<T> = List<Rf<List<T>>> len 0..=3
+
+pub type Fun<T> = { f: fn(Fun<Option<T>>) -> T }
+
+pub type Tup<T> = { t: Option<(Tup<Set<T>>, T)> }
+
+// Two parameters that grow in one field: one report for the field.
+pub type Two<T, U> = { a: Option<Two<List<T>, List<U>>>, d: T, e: U }
+
+// Its E0251 is the one report: a walk over its fields still ends, and
+// says nothing more (decision T-26).
+pub type Gone = | Gone
+
+pub type Grows<T> = { next: Option<Grows<List<T>>>, cause: Gone }
+
+pub fn walked(g: Grows<Int>) -> Int {
+  match g.find_cause<Gone>() {
+    _ => 0,
+  }
+}

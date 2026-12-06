@@ -3,6 +3,7 @@ module app
 import std.http
 import std.net
 import std.stream
+import std.string
 import std.task
 
 pub fn hello(io: Io, req: http.Request) -> http.Response {
@@ -23,7 +24,7 @@ pub fn stuck(io: Io, req: http.Request) -> http.Response {
   let (tx, rx) = task.channel<Int>(io, capacity: 1)
   let got = rx.recv(io)
   tx.close(io)
-  return http.text(200, f"{got}")
+  return http.text(200, f"{string.debug(got)}")
 }
 
 fn give_up() -> Result<(), stream.Error> {

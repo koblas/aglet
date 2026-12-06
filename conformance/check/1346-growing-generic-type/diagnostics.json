@@ -1,0 +1,202 @@
+[
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this field gives `T` of `P` the type `List<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this field gives `T` of `S` the type `Set<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this field gives `U` of `N` the type `Option<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 42,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this call gives `T` the type `List<T>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this field gives `T` of `Nt` the type `List<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this field gives `T` of `Rf` the type `List<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this field gives `T` of `Fun` the type `Option<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 47,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this field gives `T` of `Tup` the type `Set<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 48,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this field gives `T` of `Two` the type `List<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 56,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this field gives `T` of `Grows` the type `List<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 51,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 42
+      }
+    }
+  }
+]

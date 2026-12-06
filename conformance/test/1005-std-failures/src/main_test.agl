@@ -63,8 +63,3 @@ fn test_question_mark_on_none(t: Test) -> Result<(), String> {
   t.equal(n, want: 0)
   return Ok(())
 }
-
-fn test_show_of_an_option(t: Test) {
-  let o = Some(1)
-  t.equal(f"{o}", want: "Some(1)")
-}
