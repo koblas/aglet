@@ -1,0 +1,80 @@
+module app
+
+import std.fs
+import std.stream
+import std.string
+
+fn a_package_source_reads(t: Test) -> Result<(), stream.Error | Cancelled> {
+  let r = stream.Reader.over(take Upper.over("hello\nworld"))
+  t.equal(r.read_line()?, want: Some("HELLO"))
+  t.equal(r.read_all(max: 64)?, want: "WORLD".to_bytes())
+  return Ok(())
+}
+
+// The reader asks its source for its buffer size, or for `max` when a
+// read is at least that large (decision ST-3).
+fn refills_ask_for_the_buffer(t: Test) -> Result<(), stream.Error | Cancelled> {
+  let r = stream.Reader.over(take Asks(3))
+  t.equal(r.read(max: 2)?, want: Some("[8".to_bytes()))
+  t.equal(r.read(max: 100)?, want: Some("192]".to_bytes()))
+  t.equal(r.read(max: 10000)?, want: Some("[10000]".to_bytes()))
+  let s = stream.Reader.sized(take Asks(1), buffer: 4)
+  t.equal(s.read_all(max: 10)?, want: "[4]".to_bytes())
+  return Ok(())
+}
+
+// A package source's own fields change from one refill to the next.
+fn a_source_keeps_its_state(t: Test) -> Result<(), stream.Error | Cancelled> {
+  let u = Upper.over("abc")
+  var b = Bytes.empty()
+  t.equal(u.fill(mut b, max: 2)?, want: Some(2))
+  t.equal(u.fill(mut b, max: 2)?, want: Some(1))
+  t.equal(b, want: "C".to_bytes())
+  t.equal(u.fills, want: 2)
+  return Ok(())
+}
+
+// A writer over a package sink drains when its buffer fills, at `flush`
+// and at `finish`, then finishes the sink.
+fn a_package_sink_writes(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let out = t.io.fs.create("counted")?
+  let w = stream.Writer.over(take Counted(out: out, drains: 0))
+  w.write_string("abc")?
+  w.flush()?
+  w.flush()?
+  var parts: List<String> = []
+  for _ in 0..900 {
+    parts.push("xxxxxxxxxx")
+  }
+  w.write_string(string.concat(parts))?
+  w.write_string("de")?
+  w.finish()?
+  t.equal(t.io.fs.read_string("counted")?, want: "<3><9000><2>#3")
+  return Ok(())
+}
+
+fn an_upload_finishes_its_fields(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let u = Upload.start(t.io.fs, "up")?
+  u.send("data")?
+  u.send("more")?
+  u.finish()?
+  t.equal(t.io.fs.read_string("up")?, want: "datamore")
+  t.equal(t.io.fs.read_string("up.log")?, want: "sent 4\nsent 4\n")
+  return Ok(())
+}
+
+// Abandoning an `Upload` abandons each field: neither file is published.
+fn an_abandoned_upload_publishes_nothing(t: Test) {
+  t.equal(upload_then_fail(t.io.fs).is_ok(), want: false)
+  t.equal(t.io.fs.stat("up").is_ok(), want: false)
+  t.equal(t.io.fs.stat("up.log").is_ok(), want: false)
+}
+
+fn a_generic_wrapper_reads(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  t.io.fs.write_string("w", content: "wrapped\nline")?
+  let w = Wrap(t.io.fs.open("w")?)
+  t.equal(first_line(w)?, want: Some("wrapped"))
+  let m = Wrap(stream.Reader.over(take Upper.over("up")))
+  t.equal(first_line(m)?, want: Some("UP"))
+  return Ok(())
+}

@@ -408,6 +408,9 @@ pub enum Expr {
         ord: Option<OrdBy>,
         /// The codec of its type argument, for a JSON member (design 038).
         codec: Option<CodecId>,
+        /// The package stream its type argument is, for `Reader.over`,
+        /// `Reader.sized` and `Writer.over` (design 044).
+        stream: Option<StreamImpl>,
     },
     /// A named function used as a value.
     Func(FuncId),
@@ -517,6 +520,15 @@ pub enum Expr {
     },
 }
 
+/// The functions of a package type that implements `stream.Source` or
+/// `stream.Sink`, chosen at lowering for the type argument of a call that
+/// makes a reader or a writer over it (design 044).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StreamImpl {
+    Source { fill: FuncId },
+    Sink { drain: FuncId, finish: FuncId },
+}
+
 /// The order a std member sorts and searches by (design 034).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OrdBy {
@@ -592,6 +604,9 @@ pub enum Stmt {
         message: Expr,
         loc: Loc,
     },
+    /// `defer call`: the call, evaluated when its block exits normally
+    /// (DOC-SPEC 10, "Defer").
+    Defer(Expr),
     Expr(Expr),
 }
 

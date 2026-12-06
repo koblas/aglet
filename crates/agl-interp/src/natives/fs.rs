@@ -1,8 +1,9 @@
 //! `Fs` on the world's in-memory file system (DOC-SPEC 13 "Files and
 //! network", 8 "Narrowing"; design note 037, decisions SM-9 and SM-10).
 //! Every error names the path as the caller wrote it. `open` and `create`
-//! give stream readers and writers, which do not run yet (#175, design
-//! 041).
+//! give stream readers and writers (design 044): a reader reads the file
+//! as it was at `open`, and a writer publishes it only at `finish`
+//! (decision ST-2).
 
 use super::{Entry, bytes, cap, text};
 use crate::eval::{Eval, Flow, Interp};
@@ -86,6 +87,38 @@ fn read(i: &Interp<'_>, c: &Cap, p: &str) -> Result<Rc<[u8]>, Fault> {
 fn write(i: &mut Interp<'_>, c: &Cap, p: &str, data: Rc<[u8]>) -> Result<(), Fault> {
     let at = writable(c, p)?;
     publish(i, at, p, data)
+}
+
+/// Publishes a writer's bytes at `finish`: `Err` holds the `fs.Error`.
+pub(super) fn publish_bytes(
+    i: &mut Interp<'_>,
+    at: String,
+    shown: &str,
+    data: Rc<[u8]>,
+) -> Eval<Result<(), Value>> {
+    match publish(i, at, shown, data) {
+        Ok(()) => Ok(Ok(())),
+        Err(Fault::Fs(variant, field)) => Ok(Err(i.std_value(
+            "fs.Error",
+            variant,
+            vec![Value::string(&field)],
+        )?)),
+        Err(Fault::Stop(f)) => Err(f),
+    }
+}
+
+/// The canonical path a writer for `p` would publish to: what
+/// `write_bytes` checks, done at `create` (decision ST-2).
+fn creatable(i: &Interp<'_>, c: &Cap, p: &str) -> Result<String, Fault> {
+    let at = writable(c, p)?;
+    match i.world.files.get(world::parent(&at)) {
+        Some(Node::Dir { .. }) if !at.is_empty() => {}
+        _ => return Err(not_found(p)),
+    }
+    if matches!(i.world.files.get(&at), Some(Node::Dir { .. })) {
+        return Err(failed("is a directory"));
+    }
+    Ok(at)
 }
 
 /// Puts `data` at canonical path `at`, which the caller wrote as `shown`:
@@ -259,6 +292,20 @@ pub(super) const ENTRIES: &[Entry] = &[
             i.world.files.remove(&src);
             i.world.files.insert(dst, node);
             Ok(Value::Unit)
+        })
+    }),
+    Entry(&["Fs"], "open", |i, _, a, _| {
+        let p = text(a, 1)?.str().to_string();
+        run(i, a, 0, |i, c| {
+            let data = read(i, c, &p)?;
+            Ok(super::stream::file_reader(i, data))
+        })
+    }),
+    Entry(&["Fs"], "create", |i, _, a, _| {
+        let p = text(a, 1)?.str().to_string();
+        run(i, a, 0, |i, c| {
+            let at = creatable(i, c, &p)?;
+            Ok(super::stream::file_writer(i, at, p.clone()))
         })
     }),
     Entry(&["Fs"], "dir", |_, _, a, _| {

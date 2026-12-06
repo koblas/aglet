@@ -132,6 +132,10 @@ pub(crate) struct World {
     /// handlers (decision SM-8).
     pub(crate) programs: BTreeMap<String, Value>,
     pub(crate) rand: SplitMix64,
+    /// The stream readers, writers and memory sources made so far, by
+    /// the index a `Value::Res` holds; `None` once finished or closed
+    /// (design 044).
+    pub(crate) res: Vec<Option<crate::natives::stream::Res>>,
 }
 
 impl Default for World {
@@ -160,6 +164,7 @@ impl World {
             log: Vec::new(),
             programs: BTreeMap::new(),
             rand: SplitMix64::new(seed),
+            res: Vec::new(),
         }
     }
 

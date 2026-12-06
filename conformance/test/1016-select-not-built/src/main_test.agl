@@ -1,0 +1,34 @@
+module app
+
+import std.stream
+import std.time
+
+// `select` must not be dropped: until it is built (#157), reaching one
+// fails the test.
+fn a_select_is_not_dropped(t: Test) {
+  let got = select {
+    _ = t.io.clock.after(time.ms(1)).recv(t.io) => 1,
+  }
+  t.equal(got, want: Ok(2))
+}
+
+// Timers are #157's too (from `1017-streams-not-built`, decision SL-34).
+fn a_timer(t: Test) -> Result<(), Cancelled> {
+  let _ = t.io.clock.after(time.ms(1)).recv(t.io)?
+  return Ok(())
+}
+
+fn a_timer_on_its_own(t: Test) {
+  let ticks = t.io.clock.after(time.ms(1))
+  t.equal([ticks].len(), want: 1)
+}
+
+// A stream maker as a value is not built (decision ST-15, #201).
+fn a_stream_maker_as_a_value(t: Test) {
+  let make: fn(take stream.Memory) -> stream.Reader<stream.Memory> = stream.Reader.over
+  t.equal([make].len(), want: 1)
+}
+
+fn no_select(t: Test) {
+  t.equal(bump(1), want: 2)
+}

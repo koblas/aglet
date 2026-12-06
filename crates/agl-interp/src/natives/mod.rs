@@ -16,6 +16,7 @@ mod opt;
 mod order;
 mod rand;
 mod seq;
+pub(crate) mod stream;
 mod sys;
 mod text;
 pub(crate) mod time;
@@ -53,6 +54,7 @@ const TABLES: &[&[Entry]] = &[
     sys::ENTRIES,
     json::ENTRIES,
     rand::ENTRIES,
+    stream::ENTRIES,
 ];
 
 /// The native for member `name` of `owner`, when one is built.

@@ -1,0 +1,57 @@
+module app
+
+import std.stream
+
+pub fn mem(text: String) -> stream.Reader<stream.Memory> {
+  stream.Reader.over(take stream.memory(text.to_bytes()))
+}
+
+// A source that traps on its first refill.
+pub resource type Broken = { n: Int }
+
+impl stream.Source for Broken {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    Ok(Positive.of(self.n + 9223372036854775807))
+  }
+}
+
+// A source that says it gave bytes and gave none (decision ST-5).
+pub resource type Liar = { n: Int }
+
+impl stream.Source for Liar {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    buffer = Bytes.empty()
+    return Ok(Positive.of(self.n))
+  }
+}
+
+// A sink that refuses every drain, or its finish.
+pub resource type Refuses requires finish = { drains: Bool }
+
+impl stream.Sink for Refuses {
+  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+    if self.drains {
+      return Ok(())
+    }
+    return Err(stream.Failed("refused"))
+  }
+
+  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
+    Err(stream.Failed("finish refused"))
+  }
+}
+
+// A source whose refill fails.
+pub resource type Fails = { n: Int }
+
+impl stream.Source for Fails {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    Err(stream.Failed(f"fill {self.n} failed"))
+  }
+}

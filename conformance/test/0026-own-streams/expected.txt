@@ -1,0 +1,9 @@
+ok    app.a_package_source_reads
+ok    app.refills_ask_for_the_buffer
+ok    app.a_source_keeps_its_state
+ok    app.a_package_sink_writes
+ok    app.an_upload_finishes_its_fields
+ok    app.an_abandoned_upload_publishes_nothing
+ok    app.a_generic_wrapper_reads
+
+7 tests: 7 passed, 0 failed

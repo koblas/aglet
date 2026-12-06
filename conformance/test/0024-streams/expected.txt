@@ -1,0 +1,18 @@
+ok    app.lines_and_peeks
+ok    app.until_a_delimiter
+ok    app.exact_and_all
+ok    app.buffers_and_chunks
+ok    app.a_memory_fills
+ok    app.writing_a_file
+ok    app.finishing_replaces_a_file
+ok    app.large_and_small_writes
+ok    app.copying_a_file
+ok    app.a_reader_reads_its_file
+ok    app.copy_to_a_writer
+ok    app.stacked_and_boxed
+ok    app.errors_keep_their_cause
+ok    app.a_split_character_reads_whole
+ok    app.the_largest_counts
+ok    app.finish_publishes_and_stamps
+
+16 tests: 16 passed, 0 failed
