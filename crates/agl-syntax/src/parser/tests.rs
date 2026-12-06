@@ -202,8 +202,9 @@ fn recogniser_agrees_with_the_type_parser() {
 }
 
 /// Any input, valid or not, gives a tree holding every token once, in
-/// order. Runs over the lexer's cases (many invalid) and over truncations
-/// of the parser's.
+/// order. Runs over the lexer's cases (many invalid), over truncations of
+/// the parser's, and over the parser's with one `}` deleted, the layouts
+/// that body recovery (note 053) depends on.
 #[test]
 fn every_input_gives_a_lossless_tree() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance");
@@ -222,6 +223,11 @@ fn every_input_gives_a_lossless_tree() {
             if let Some(s) = src.get(..cut) {
                 all.push(s.to_string());
             }
+        }
+        for (at, _) in src.match_indices('}') {
+            let mut s = src.clone();
+            s.remove(at);
+            all.push(s);
         }
     }
     for src in all {
@@ -573,4 +579,27 @@ fn interface_file_recovers() {
         let p = parse_interface("impl Int {\n  fn abs(self) -> Int\n}\n");
         assert!(p.diagnostics.is_empty(), "{:?}", codes(&p));
     });
+}
+
+/// The fuel message (P-19) has no input that reaches it: a parser that
+/// runs out of fuel reports it once, at the token where it stuck (D2, #33).
+#[test]
+fn out_of_fuel_reports_the_internal_message() {
+    use super::cursor::FUEL;
+    use super::{Entry, Parser};
+    let src = "a";
+    let lexed = crate::lexer::lex(src);
+    let p = Parser::new(src, &lexed.tokens, Vec::new(), false);
+    for _ in 0..=FUEL {
+        p.current();
+    }
+    let (_, diags) = p.parse(Entry::Stmts);
+    let got: Vec<(&str, &str)> = diags.iter().map(|d| (d.code, d.message.as_str())).collect();
+    assert_eq!(
+        got,
+        [(
+            "E0050",
+            "internal: the parser made no progress here; input after this point was not parsed"
+        )]
+    );
 }

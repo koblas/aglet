@@ -1,0 +1,62 @@
+[
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected a field name, found `pub`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected a pattern, found `fn`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 11
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected the end of the statement, found `2`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 17
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 13,
+        "line": 17
+      }
+    }
+  }
+]

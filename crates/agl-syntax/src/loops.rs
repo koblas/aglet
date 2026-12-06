@@ -11,6 +11,14 @@ use crate::token::{Punct, Token, TokenKind};
 use crate::tree::{Child, Tree, WalkEvent};
 use std::collections::HashMap;
 
+/// Whether the first two significant tokens of a loop statement, on its
+/// line, are a label: `lower :` (decision LB-6). The parser, the formatter
+/// and [`label_of`] all ask this one rule; a label is always these two
+/// tokens.
+pub fn is_label(name: TokenKind, colon: TokenKind) -> bool {
+    name == TokenKind::Lower && colon == TokenKind::Punct(Punct::Colon)
+}
+
 /// Whether `k` is a loop statement.
 pub fn is_loop(k: SyntaxKind) -> bool {
     matches!(
@@ -47,14 +55,9 @@ fn lead_tokens(tree: &Tree, tokens: &[Token], n: u32) -> Vec<u32> {
 /// `name :`.
 pub fn label_of(tree: &Tree, tokens: &[Token], n: u32) -> Option<u32> {
     let lead = lead_tokens(tree, tokens, n);
-    let kind = |t: u32| tokens.get(t as usize).map(|k| k.kind);
+    let kind = |t: u32| tokens.get(t as usize).map_or(TokenKind::Eof, |k| k.kind);
     match lead.as_slice() {
-        [name, colon, ..]
-            if kind(*name) == Some(TokenKind::Lower)
-                && kind(*colon) == Some(TokenKind::Punct(Punct::Colon)) =>
-        {
-            Some(*name)
-        }
+        [name, colon, ..] if is_label(kind(*name), kind(*colon)) => Some(*name),
         _ => None,
     }
 }

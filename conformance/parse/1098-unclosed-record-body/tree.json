@@ -1,0 +1,57 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper P",
+    "punct =",
+    ["RecordDef",
+      "punct {",
+      "newline \n",
+      ["Field",
+        "lower a",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct ,",
+      "newline \n",
+      ["Field",
+        "lower b",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct ,"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower g",
+    ["ParamList", "punct (", "punct )"],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower a"],
+        "punct =",
+        ["Literal", "int 1"]
+      ],
+      ["Error", "int 2"],
+      "newline \n",
+      ["ExprStmt",
+        ["NameExpr", "lower a"]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

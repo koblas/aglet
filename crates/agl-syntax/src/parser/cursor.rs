@@ -14,7 +14,7 @@
 //! A bumped newline continues the line, so a run of newlines is one end.
 //! The position is resolved once per bump or region change and cached.
 
-use super::region::{Mode, Region};
+use super::region::{Mode, Region, RegionKind};
 use crate::token::{Keyword, Punct, Token, TokenKind};
 use std::cell::Cell;
 
@@ -203,10 +203,10 @@ impl<'t> Cursor<'t> {
         self.resolve_cache();
     }
 
-    /// Marks the innermost region as a `Block`.
-    pub(crate) fn mark_block(&mut self) {
+    /// Sets what the innermost region holds.
+    pub(crate) fn mark_kind(&mut self, kind: RegionKind) {
         if let Some(r) = self.regions.last_mut() {
-            r.block = true;
+            r.kind = kind;
         }
     }
 
@@ -312,7 +312,7 @@ mod tests {
             mode,
             closer,
             opener: None,
-            block: false,
+            kind: RegionKind::Plain,
         });
         let mut out = Vec::new();
         loop {

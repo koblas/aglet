@@ -1,0 +1,30 @@
+module m
+
+fn f(io: Io, a: Receiver<Int>, c: Bool) -> Int {
+  let x = match c {
+    true => if c { 1 }
+    else => 2,
+  }
+  let y = match c {
+    true => select {
+      n = a.recv(io) => if c { 1 }
+      else => 2,
+    },
+    false => 3,
+  }
+  let z = select {
+    n = a.recv(io) => match c {
+      true => if c { 1 }
+      else => 2,
+    },
+    else => 3,
+  }
+  let w = select {
+    n = a.recv(io) => {
+      if c { 1 }
+      else => 2
+    },
+    else => 3,
+  }
+  x + y + z + w
+}

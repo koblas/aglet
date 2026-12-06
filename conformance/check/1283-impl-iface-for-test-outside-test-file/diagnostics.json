@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`impl Ord for Test` must be in the module that defines `Ord` or the one that defines `Test`, and this module defines neither",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 3
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 3
+      }
+    }
+  }
+]

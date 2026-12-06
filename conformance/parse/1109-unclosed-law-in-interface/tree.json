@@ -1,0 +1,102 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["InterfaceDecl",
+    "keyword interface",
+    "upper Shape",
+    "punct {",
+    "newline \n",
+    ["FnSig",
+      "keyword fn",
+      "lower area",
+      ["ParamList",
+        "punct (",
+        ["Param", "keyword self"],
+        "punct )"
+      ],
+      "punct ->",
+      ["PathType", "upper Int"]
+    ],
+    "newline \n",
+    ["LawDecl",
+      "keyword law",
+      "lower positive",
+      ["ParamList",
+        "punct (",
+        ["Param",
+          "lower s",
+          "punct :",
+          ["PathType", "keyword Self"]
+        ],
+        "punct )"
+      ],
+      ["Block",
+        "punct {",
+        "newline \n",
+        ["AssertStmt",
+          "keyword assert",
+          ["BinExpr",
+            ["CallExpr",
+              ["FieldExpr",
+                ["NameExpr", "lower s"],
+                "punct .",
+                "lower area"
+              ],
+              ["ArgList", "punct (", "punct )"]
+            ],
+            "punct >=",
+            ["Literal", "int 0"]
+          ],
+          "punct ,",
+          ["StringLit", "string_start \"", "string_part an area is never negative", "string_end \""]
+        ],
+        "newline \n"
+      ]
+    ],
+    "newline \n",
+    ["FnSig",
+      "keyword fn",
+      "lower perimeter",
+      ["ParamList",
+        "punct (",
+        ["Param", "keyword self"],
+        "punct )"
+      ],
+      "punct ->",
+      ["PathType", "upper Int"]
+    ],
+    "newline \n",
+    "punct }"
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower h",
+    ["ParamList", "punct (", "punct )"],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower a"],
+        "punct =",
+        ["Literal", "int 1"]
+      ],
+      ["Error", "int 2"],
+      "newline \n",
+      ["ExprStmt",
+        ["NameExpr", "lower a"]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

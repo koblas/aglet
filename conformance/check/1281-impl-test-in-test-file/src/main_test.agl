@@ -1,0 +1,4 @@
+module app
+
+// `Test` is the prelude's, so an inherent impl of it is misplaced here too.
+impl Test {}

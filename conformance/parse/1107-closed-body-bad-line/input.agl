@@ -1,0 +1,19 @@
+module m
+
+type R = {
+  a: Int,
+  pub b: Int,
+}
+
+fn f(x: Int) -> Int {
+  match x {
+    0 => 1,
+    fn helper() -> Int { 2 }
+    _ => 3,
+  }
+}
+
+fn g() -> Int {
+  let a = 1 2
+  a
+}

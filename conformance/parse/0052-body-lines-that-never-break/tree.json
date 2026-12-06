@@ -1,0 +1,278 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper R",
+    "punct =",
+    ["RecordDef",
+      "punct {",
+      "newline \n",
+      ["Field",
+        "lower f",
+        "punct :",
+        "newline \n",
+        ["FnType",
+          "keyword fn",
+          "punct (",
+          ["PathType", "upper Int"],
+          "punct )",
+          "punct ->",
+          ["PathType", "upper Int"]
+        ]
+      ],
+      "punct ,",
+      "newline \n",
+      ["Field",
+        "lower g",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct ,",
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower h",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower x",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct ,",
+      ["Param",
+        "lower c",
+        "punct :",
+        ["PathType", "upper Bool"]
+      ],
+      "punct ,",
+      ["Param",
+        "lower io",
+        "punct :",
+        ["PathType", "upper Io"]
+      ],
+      "punct ,",
+      ["Param",
+        "lower a",
+        "punct :",
+        ["PathType",
+          "upper Receiver",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower k"],
+        "punct =",
+        ["MatchExpr",
+          "keyword match",
+          ["NameExpr", "lower x"],
+          "punct {",
+          "newline \n",
+          ["MatchArm",
+            ["LiteralPat", "int 0"],
+            "punct =>",
+            "newline \n",
+            ["Lambda",
+              "keyword fn",
+              ["LamParamList",
+                "punct (",
+                ["LamParam",
+                  "lower y",
+                  "punct :",
+                  ["PathType", "upper Int"]
+                ],
+                "punct )"
+              ],
+              "punct ->",
+              ["PathType", "upper Int"],
+              ["Block",
+                "punct {",
+                ["ExprStmt",
+                  ["NameExpr", "lower y"]
+                ],
+                "punct }"
+              ]
+            ],
+            "punct ,"
+          ],
+          "newline \n",
+          ["MatchArm",
+            ["WildcardPat", "wildcard _"],
+            "punct =>",
+            ["Lambda",
+              "keyword fn",
+              ["LamParamList",
+                "punct (",
+                ["LamParam",
+                  "lower y",
+                  "punct :",
+                  ["PathType", "upper Int"]
+                ],
+                "punct )"
+              ],
+              "punct ->",
+              ["PathType", "upper Int"],
+              ["Block",
+                "punct {",
+                ["ExprStmt",
+                  ["BinExpr",
+                    ["NameExpr", "lower y"],
+                    "punct +",
+                    ["Literal", "int 1"]
+                  ]
+                ],
+                "punct }"
+              ]
+            ],
+            "punct ,"
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower m"],
+        "punct =",
+        ["MatchExpr",
+          "keyword match",
+          ["NameExpr", "lower x"],
+          "punct {",
+          "newline \n",
+          ["MatchArm",
+            ["LiteralPat", "int 0"],
+            "punct =>",
+            "newline \n",
+            ["ReturnStmt",
+              "keyword return",
+              ["Literal", "int 1"]
+            ],
+            "punct ,"
+          ],
+          "newline \n",
+          ["MatchArm",
+            ["WildcardPat", "wildcard _"],
+            "punct =>",
+            ["IfExpr",
+              "keyword if",
+              ["NameExpr", "lower c"],
+              ["Block",
+                "punct {",
+                ["ExprStmt",
+                  ["Literal", "int 1"]
+                ],
+                "punct }"
+              ],
+              "newline \n",
+              "keyword else",
+              ["Block",
+                "punct {",
+                ["ExprStmt",
+                  ["Literal", "int 2"]
+                ],
+                "punct }"
+              ]
+            ],
+            "punct ,"
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower s"],
+        "punct =",
+        ["SelectExpr",
+          "keyword select",
+          "punct {",
+          "newline \n",
+          ["SelectArm",
+            ["BindPat", "lower n"],
+            "punct =",
+            ["CallExpr",
+              ["FieldExpr",
+                ["NameExpr", "lower a"],
+                "punct .",
+                "lower recv"
+              ],
+              ["ArgList",
+                "punct (",
+                ["Arg",
+                  ["NameExpr", "lower io"]
+                ],
+                "punct )"
+              ]
+            ],
+            "punct =>",
+            ["IfExpr",
+              "keyword if",
+              ["NameExpr", "lower c"],
+              ["Block",
+                "punct {",
+                ["ExprStmt",
+                  ["Literal", "int 1"]
+                ],
+                "punct }"
+              ],
+              "newline \n",
+              "keyword else",
+              ["Block",
+                "punct {",
+                ["ExprStmt",
+                  ["Literal", "int 2"]
+                ],
+                "punct }"
+              ]
+            ],
+            "punct ,"
+          ],
+          "newline \n",
+          ["SelectElse",
+            "keyword else",
+            "punct =>",
+            ["Literal", "int 3"],
+            "punct ,"
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["BinExpr",
+          ["NameExpr", "lower m"],
+          "punct +",
+          ["NameExpr", "lower s"]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

@@ -33,8 +33,34 @@ pub(crate) struct Region {
     pub(crate) closer: TokenKind,
     /// The raw index of the token that opened it, for E0051.
     pub(crate) opener: Option<usize>,
-    /// A `Block`: a line starting at column 1 with an item keyword ends it.
-    pub(crate) block: bool,
+    /// Which lines end the region although they are not its closer.
+    pub(crate) kind: RegionKind,
+}
+
+/// What a Sensitive region holds, which decides the lines that end it when
+/// its closer is missing (note 053). Apart from `Block` (R3) and `Select`'s
+/// `else =>` rule, a kind is set only when the body's `{` has no matching
+/// `}` anywhere in the file, so no break fires on a closed body.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RegionKind {
+    /// Brackets, `< >`, interpolation, a `fn` header, the root, and a
+    /// closed match, record, impl or interface body.
+    Plain,
+    /// A `Block`: a line starting at column 1 with an item keyword (R3).
+    Block,
+    /// An unclosed match body: a line starting with an item keyword or
+    /// `let`, at any column.
+    Arms,
+    /// A select body: an `if` arm body stops before `else =>` (RS-8). When
+    /// its `{` is unclosed, it also breaks as `Arms` does.
+    Select { unclosed: bool },
+    /// An unclosed record type's fields: a line starting with an item or a
+    /// statement keyword, at any column.
+    Record,
+    /// An unclosed impl or interface body: a line starting at column 1 with
+    /// an item keyword, unless another region was reported unclosed at
+    /// that token.
+    Members,
 }
 
 impl Parser<'_> {
@@ -51,7 +77,7 @@ impl Parser<'_> {
             mode,
             closer,
             opener,
-            block: false,
+            kind: RegionKind::Plain,
         });
         let r = f(self);
         self.cur.pop_region();
@@ -65,7 +91,7 @@ impl Parser<'_> {
             mode: Mode::Sensitive,
             closer: TokenKind::Eof,
             opener: None,
-            block: false,
+            kind: RegionKind::Plain,
         });
     }
 

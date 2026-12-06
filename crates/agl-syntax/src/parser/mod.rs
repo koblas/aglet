@@ -29,7 +29,7 @@ use std::borrow::Cow;
 
 pub(crate) use cursor::continues;
 pub(crate) use exprs::{COMPARISON, binop};
-pub(crate) use region::Mode;
+pub(crate) use region::{Mode, RegionKind};
 pub(crate) use types::Recogniser;
 
 /// What a keyword that starts a line begins.
@@ -93,6 +93,14 @@ pub(crate) struct Parser<'t> {
     /// How many loop bodies enclose the current token within the current
     /// function or lambda body: a `break` or `continue` at 0 is E0061.
     pub(crate) loops: u32,
+    /// The raw indices of the `{` tokens that no `}` in the file matches,
+    /// ascending: only such an impl or interface body may break early.
+    unmatched_braces: Vec<usize>,
+    /// The raw index where the last E0051 was reported. Three readers: an
+    /// enclosing `Members` region does not break there too; `release` does
+    /// not resume diagnostics there (that line was read in the wrong
+    /// region); and a second body unclosed there reports its own E0051.
+    unclosed_at: Option<usize>,
 }
 
 /// A started node, not yet completed.
@@ -178,6 +186,8 @@ impl<'t> Parser<'t> {
             recog: Recogniser::default(),
             interface: false,
             loops: 0,
+            unmatched_braces: unmatched_braces(tokens),
+            unclosed_at: None,
         }
     }
 
@@ -478,8 +488,15 @@ impl<'t> Parser<'t> {
     }
 
     /// E0051 at `opener`. At the end of input every open region reports
-    /// one, so it is not held back there.
+    /// one, so it is not held back there; nor is a second one at a line
+    /// that ends two bodies, each missing its own `}` (note 053).
     fn unclosed(&mut self, opener: usize, close: TokenKind, at_eof: bool) {
+        let here = self.cur.current_index();
+        let again = self.unclosed_at == Some(here)
+            && self.cur.region().is_some_and(|r| r.mode == Mode::Sensitive)
+            && self.at_region_break()
+            && !self.text_error_between(opener, here);
+        self.unclosed_at = Some(here);
         let what = closer_text(close);
         let open_text = self.text_at(opener);
         let found = self.found_text(self.cur.current_index());
@@ -505,6 +522,13 @@ impl<'t> Parser<'t> {
                 self.diags.push(d);
             }
             self.holding = true;
+        } else if again {
+            // Its `}` would go where the inner body's does and close that
+            // one instead, so it has no fix until the inner one is fixed.
+            self.diags.push(Diagnostic {
+                fixes: Vec::new(),
+                ..d
+            });
         } else {
             self.report(d);
         }
@@ -542,8 +566,55 @@ impl<'t> Parser<'t> {
         match r.mode {
             Mode::Insensitive => self.cur.at_line_start(i) && self.line_keyword().is_some(),
             Mode::Sensitive => {
-                r.block && self.at_column_one(i) && self.line_keyword() == Some(LineKeyword::Item)
+                let item = || self.line_keyword() == Some(LineKeyword::Item);
+                match r.kind {
+                    RegionKind::Plain => false,
+                    RegionKind::Block => self.at_column_one(i) && item(),
+                    // `let` too: a constant is an item, and no arm starts with it.
+                    RegionKind::Arms | RegionKind::Select { unclosed: true } => {
+                        self.cur.at_line_start(i)
+                            && (item() || self.current() == TokenKind::Keyword(Keyword::Let))
+                    }
+                    RegionKind::Select { unclosed: false } => false,
+                    RegionKind::Record => {
+                        self.cur.at_line_start(i) && self.line_keyword().is_some()
+                    }
+                    RegionKind::Members => {
+                        self.unclosed_at != Some(i) && self.at_column_one(i) && item()
+                    }
+                }
             }
+        }
+    }
+
+    /// Whether a region was just reported unclosed at the current token.
+    pub(crate) fn unwound_here(&self) -> bool {
+        self.unclosed_at == Some(self.cur.current_index())
+    }
+
+    /// Whether the innermost region is a select body.
+    pub(crate) fn in_select_body(&self) -> bool {
+        self.cur
+            .region()
+            .is_some_and(|r| matches!(r.kind, RegionKind::Select { .. }))
+    }
+
+    /// Whether the innermost region's `{` has no matching `}` in the file.
+    pub(crate) fn body_unclosed(&self) -> bool {
+        self.cur
+            .region()
+            .and_then(|r| r.opener)
+            .is_some_and(|o| self.unmatched_braces.binary_search(&o).is_ok())
+    }
+
+    /// Sets the innermost region's kind when its `{` is unclosed. An impl
+    /// or interface body also needs its first member indented: with
+    /// column-1 members a column-1 item line is no sign of a missing `}`,
+    /// and the stack pass cannot tell which `}` is missing.
+    pub(crate) fn mark_if_unclosed(&mut self, kind: RegionKind) {
+        let indented = || !self.at_column_one(self.cur.current_index());
+        if self.body_unclosed() && (kind != RegionKind::Members || indented()) {
+            self.cur.mark_kind(kind);
         }
     }
 
@@ -681,6 +752,17 @@ impl<'t> Parser<'t> {
 
     /// Whether the lexer reported a broken text literal on the line of raw
     /// token `i`.
+    /// Whether the lexer reported a broken text literal between raw tokens
+    /// `a` and `b`: an E0051 there may be its consequence.
+    fn text_error_between(&self, a: usize, b: usize) -> bool {
+        if self.rest_is_string {
+            return true;
+        }
+        let (start, end) = (self.span_at(a).start, self.span_at(b).start);
+        let first = self.text_errors.partition_point(|&e| e < start);
+        self.text_errors.get(first).is_some_and(|&e| e < end)
+    }
+
     pub(crate) fn text_error_on_line(&self, i: usize) -> bool {
         if self.rest_is_string {
             return true;
@@ -705,8 +787,11 @@ impl<'t> Parser<'t> {
     /// A new item or statement begins: diagnostics are reported again once
     /// it consumes a token.
     pub(crate) fn release(&mut self) {
-        self.release_pending = true;
-        self.stmt_start = self.cur.current_index();
+        let here = self.cur.current_index();
+        // The line where a region was reported unclosed is read in the
+        // wrong region, so its errors are that E0051's (note 053).
+        self.release_pending = self.unclosed_at != Some(here);
+        self.stmt_start = here;
     }
 
     /// A new match arm begins: diagnostics are reported again at once,
@@ -882,6 +967,22 @@ fn linearize(events: &mut [Event]) -> Vec<BuildEvent> {
         }
     }
     out
+}
+
+/// The raw indices of the `{` tokens with no matching `}`, ascending: one
+/// stack pass over the braces, ignoring every other bracket.
+fn unmatched_braces(tokens: &[Token]) -> Vec<usize> {
+    let mut open = Vec::new();
+    for (i, t) in tokens.iter().enumerate() {
+        match t.kind {
+            TokenKind::Punct(Punct::LBrace) => open.push(i),
+            TokenKind::Punct(Punct::RBrace) => {
+                open.pop();
+            }
+            _ => {}
+        }
+    }
+    open
 }
 
 #[cfg(test)]

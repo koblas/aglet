@@ -6,8 +6,8 @@
 //! is built in a loop too.
 
 use super::{
-    Completed, LineEnd, Mode, Parser, comma_list, idioms, items, line_seq, patterns, recover,
-    stmts, types,
+    Completed, LineEnd, Mode, Parser, RegionKind, comma_list, idioms, items, line_seq, patterns,
+    recover, stmts, types,
 };
 use crate::diag::{Applicability, Diagnostic, Edit, Fix};
 use crate::span::Span;
@@ -491,11 +491,23 @@ fn if_expr(p: &mut Parser<'_>) -> Completed {
     let mut inner = Vec::new();
     if_head(p);
     loop {
-        // `else =>` starts a select arm on the next line, not an else branch.
-        if !p.at_kw(Keyword::Else) || p.nth_p(1, Punct::FatArrow) {
+        // In a select body, `else =>` starts the next arm, not an else
+        // branch (RS-8).
+        if !p.at_kw(Keyword::Else) || (p.in_select_body() && p.nth_p(1, Punct::FatArrow)) {
             break;
         }
         p.bump();
+        // `else =>` outside a select: neither a branch nor an arm. Reported
+        // here, since the idiom check would read `=>` as a foreign lambda.
+        if p.at_p(Punct::FatArrow) {
+            let d = Diagnostic::error(
+                "E0050",
+                p.span_at(p.cur.current_index()),
+                "expected `{` or `if` after `else`, found `=>`: only a select has an `else =>` arm, and a match's catch-all arm is `_ =>`",
+            );
+            p.report(d);
+            break;
+        }
         if !p.at_kw(Keyword::If) {
             stmts::block(p);
             break;
@@ -535,6 +547,7 @@ fn match_expr(p: &mut Parser<'_>) -> Completed {
         TokenKind::Punct(Punct::RBrace),
         Mode::Sensitive,
         |p| {
+            p.mark_if_unclosed(RegionKind::Arms);
             let mut comma = None;
             line_seq(p, LineEnd::Arm, |p| arm(p, &mut comma));
         },
@@ -590,6 +603,11 @@ fn arm_body(p: &mut Parser<'_>, arms: Arms, comma: &mut Option<(usize, bool)>) {
         expr(p);
     }
     if !p.eat_p(Punct::Comma) {
+        // A body in the arm was reported unclosed here: that E0051 is the
+        // cause, and the line belongs to an enclosing region (note 053).
+        if p.unwound_here() {
+            return;
+        }
         let next_else = p.at_kw(Keyword::Else) && p.nth_p(1, Punct::FatArrow);
         if p.at(TokenKind::Newline) || p.at_any_closer() || next_else {
             missing_comma(p, arms, comma);
@@ -611,6 +629,8 @@ fn select_expr(p: &mut Parser<'_>) -> Completed {
         TokenKind::Punct(Punct::RBrace),
         Mode::Sensitive,
         |p| {
+            let unclosed = p.body_unclosed();
+            p.cur.mark_kind(RegionKind::Select { unclosed });
             let mut comma = None;
             let mut last_else = None;
             line_seq(p, LineEnd::Arm, |p| {
@@ -687,6 +707,12 @@ fn select_arm(
     }
     if !missing_arm_expr(p) {
         postfix(p);
+    }
+    // A guard on the next line: one E0050 at the line end, then the guard
+    // and the body parse as one arm (#179).
+    if p.at(TokenKind::Newline) && p.nth(1) == TokenKind::Keyword(Keyword::If) {
+        p.error("expected `if` or `=>` on the same line");
+        p.bump();
     }
     if p.at_kw(Keyword::If) {
         let g = p.start();

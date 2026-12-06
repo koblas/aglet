@@ -266,13 +266,20 @@ pub(crate) fn unit_results(src: &str, tree: &Tree, tokens: &[Token]) -> UnitResu
 fn while_true(tree: &Tree, tokens: &[Token], n: u32, out: &mut UnitResults) {
     let kind = |t: u32| tokens.get(t as usize).map(|k| k.kind);
     // A label's two tokens come first.
-    let mut kids = tree.children(n).iter().skip_while(
-        |c| !matches!(c, Child::Token(t) if kind(*t) == Some(TokenKind::Keyword(Keyword::While))),
-    );
+    let mut kids = tree.children(n).iter().filter(|c| {
+        !matches!(c, Child::Token(t) if matches!(
+            kind(*t),
+            Some(TokenKind::Newline | TokenKind::Comment | TokenKind::DocComment)
+        ))
+    });
+    if crate::loops::label_of(tree, tokens, n).is_some() {
+        kids.nth(1);
+    }
     let (Some(Child::Token(kw)), Some(Child::Node(cond))) = (kids.next(), kids.next()) else {
         return;
     };
-    if let [Child::Token(lit)] = tree.children(*cond)
+    if kind(*kw) == Some(TokenKind::Keyword(Keyword::While))
+        && let [Child::Token(lit)] = tree.children(*cond)
         && kind(*lit) == Some(TokenKind::Keyword(Keyword::True))
     {
         out.renames.insert(*kw, "for");

@@ -1,0 +1,27 @@
+module m
+
+type R = {
+  f:
+    fn(Int) -> Int,
+  g: Int,
+}
+
+fn h(x: Int, c: Bool, io: Io, a: Receiver<Int>) -> Int {
+  let k = match x {
+    0 =>
+      fn(y: Int) -> Int { y },
+    _ => fn(y: Int) -> Int { y + 1 },
+  }
+  let m = match x {
+    0 =>
+      return 1,
+    _ => if c { 1 }
+    else { 2 },
+  }
+  let s = select {
+    n = a.recv(io) => if c { 1 }
+    else { 2 },
+    else => 3,
+  }
+  m + s
+}

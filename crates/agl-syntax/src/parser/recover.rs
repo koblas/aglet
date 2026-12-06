@@ -155,8 +155,9 @@ pub(crate) fn end_of_line(p: &mut Parser<'_>, what: &str) {
     match p.current() {
         TokenKind::Newline => p.bump(),
         _ if p.at_any_closer() => {}
-        // A region that a keyword line ended consumed the newline.
-        _ if p.newline_consumed() => {}
+        // A region that a keyword line ended consumed the newline, or
+        // skipped it after a trailing `,` and then unwound (note 053).
+        _ if p.newline_consumed() || p.cur.at_line_start(p.cur.current_index()) => {}
         _ if p.cur.is_stopped() => {}
         _ if p.semi_ended() => {}
         _ => stray(p, &format!("expected {what}")),

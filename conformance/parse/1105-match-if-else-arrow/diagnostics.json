@@ -1,0 +1,103 @@
+[
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected `{` or `if` after `else`, found `=>`: only a select has an `else =>` arm, and a match's catch-all arm is `_ =>`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 6
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 10,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0053",
+    "docs": "agl explain E0053",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ",",
+            "span": {
+              "end": {
+                "col": 35,
+                "line": 10
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 35,
+                "line": 10
+              }
+            }
+          }
+        ],
+        "title": "add `,`"
+      }
+    ],
+    "message": "every select arm ends with `,`, the last one included",
+    "related": [],
+    "rule": "match-arm-comma",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 10
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 35,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected `{` or `if` after `else`, found `=>`: only a select has an `else =>` arm, and a match's catch-all arm is `_ =>`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 18
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 12,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected `{` or `if` after `else`, found `=>`: only a select has an `else =>` arm, and a match's catch-all arm is `_ =>`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 25
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 12,
+        "line": 25
+      }
+    }
+  }
+]

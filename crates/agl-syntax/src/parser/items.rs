@@ -4,7 +4,9 @@
 //! follow, before `impl` and `interface` members (gap 8), and before a
 //! variant or a record field. Elsewhere it stays trivia and is E0060.
 
-use super::{LineEnd, Marker, Mode, Parser, comma_list, exprs, line_seq, recover, stmts, types};
+use super::{
+    LineEnd, Marker, Mode, Parser, RegionKind, comma_list, exprs, line_seq, recover, stmts, types,
+};
 use crate::diag::{Applicability, Diagnostic, Edit};
 use crate::span::Span;
 use crate::syntax_kind::SyntaxKind;
@@ -197,6 +199,7 @@ fn type_def(p: &mut Parser<'_>) {
                 TokenKind::Punct(Punct::RBrace),
                 Mode::Sensitive,
                 |p| {
+                    p.mark_if_unclosed(RegionKind::Record);
                     let (n, _) = comma_list(p, field);
                     p.empty_list(n, TokenKind::Punct(Punct::RBrace), "a field");
                 },
@@ -412,6 +415,7 @@ fn members(p: &mut Parser<'_>, interface: bool) {
         TokenKind::Punct(Punct::RBrace),
         Mode::Sensitive,
         |p| {
+            p.mark_if_unclosed(RegionKind::Members);
             line_seq(p, LineEnd::Line("the end of the member"), |p| {
                 member(p, interface);
             });
@@ -730,4 +734,26 @@ fn bench_decl(p: &mut Parser<'_>, m: Marker) {
     );
     stmts::block(p);
     m.complete(p, SyntaxKind::BenchDecl);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::Parser;
+    use crate::lexer::lex;
+
+    /// The recogniser calls `refine_def` only after it has seen `in`, `len`
+    /// or `matching`, so no input reaches this message (D2, #33).
+    #[test]
+    fn refine_without_a_refinement_word() {
+        let src = "Int";
+        let lexed = lex(src);
+        let mut p = Parser::new(src, &lexed.tokens, Vec::new(), false);
+        p.root_region();
+        super::refine_def(&mut p);
+        let messages: Vec<&str> = p.diags.iter().map(|d| d.message.as_str()).collect();
+        assert_eq!(
+            messages,
+            ["expected `in`, `len` or `matching`, found the end of input"]
+        );
+    }
 }
