@@ -1,0 +1,13 @@
+module app
+
+// Parentheses change nothing: `-(128)` is `-128`, the least `Int8`, as
+// `agl fmt` writes it; `-(129)` is out of range as `-129` is (#48).
+fn least() -> Int8 {
+  let a: Int8 = -(128)
+  return a
+}
+
+fn below() -> Int8 {
+  let b: Int8 = -(129)
+  return b
+}

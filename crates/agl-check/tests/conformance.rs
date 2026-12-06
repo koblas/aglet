@@ -8,6 +8,10 @@
 //! Every safe fix is applied on its own and the package re-checked: the fix
 //! must remove its diagnostic and add none.
 //!
+//! Every case must check within [`CASE_LIMIT`]: a case that runs past it
+//! fails instead of stalling the suite, so a hang or a blow-up on input
+//! is a failure the suite reports (#170).
+//!
 //! Set `UPDATE_EXPECT=1` to rewrite the expected files from current output,
 //! then review the diff before committing.
 
@@ -21,6 +25,27 @@ use agl_syntax::diag::apply_edits;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc;
+use std::time::Duration;
+
+/// The most one case may take to check, in a debug build. The slowest
+/// case takes well under a second; a front end that hangs never returns.
+const CASE_LIMIT: Duration = Duration::from_secs(20);
+
+/// Checks `pkg` on its own thread, giving up after [`CASE_LIMIT`]: the
+/// error says whether the check ran past it or panicked. A thread that is
+/// still running is left behind; the test fails anyway.
+fn check_bounded(pkg: PackageSource) -> Result<agl_check::Report, String> {
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        // The receiver is gone only when the case has already failed.
+        let _ = tx.send(check_package(pkg));
+    });
+    rx.recv_timeout(CASE_LIMIT).map_err(|e| match e {
+        mpsc::RecvTimeoutError::Timeout => format!("did not check within {CASE_LIMIT:?}"),
+        mpsc::RecvTimeoutError::Disconnected => "the checker panicked".to_string(),
+    })
+}
 
 fn suite_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/check")
@@ -130,7 +155,16 @@ fn check_fixes(
                     *n -= 1;
                 }
                 expected.retain(|_, n| *n > 0);
-                let after = census(&check_package(fixed).files);
+                let after = match check_bounded(fixed) {
+                    Ok(r) => census(&r.files),
+                    Err(e) => {
+                        failures.push(format!(
+                            "{name}: safe fix {:?} for {} in {fname}: {e}",
+                            f.title, d.code
+                        ));
+                        continue;
+                    }
+                };
                 if after != expected {
                     failures.push(format!(
                         "{name}: safe fix {:?} for {} in {fname}: expected {expected:?}, got {after:?}",
@@ -164,7 +198,13 @@ fn check_suite() {
             }
         };
         let pkg = read_package(&dir);
-        let report = check_package(pkg.clone());
+        let report = match check_bounded(pkg.clone()) {
+            Ok(r) => r,
+            Err(e) => {
+                failures.push(format!("{name}: {e}"));
+                continue;
+            }
+        };
         if !report.internal.is_empty() {
             failures.push(format!("{name}: internal errors {:?}", report.internal));
         }

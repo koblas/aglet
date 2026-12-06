@@ -1,0 +1,63 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "128\n  return a\n}\n\nfn below() -> Int8 {\n  let b: Int8 = -129",
+            "span": {
+              "end": {
+                "col": 23,
+                "line": 11
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 6
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0201",
+    "docs": "agl explain E0201",
+    "fixes": [],
+    "message": "this literal is out of range for `Int8`, which holds -128 to 127",
+    "related": [],
+    "rule": "literal-out-of-range",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 11
+      }
+    }
+  }
+]

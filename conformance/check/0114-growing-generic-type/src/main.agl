@@ -1,0 +1,29 @@
+module app
+
+import std.json
+
+// Generic types that grow their own type argument in more than one way:
+// every walk over their fields meets a new instance at each level, so a
+// walk keyed on whole types never repeats one (#170).
+pub type P<T> = { a: Option<P<List<T>>>, b: Option<P<Set<T>>>, c: Option<P<Map<String, T>>>, d: T }
+
+pub type S<T> =
+  | A(x: S<List<T>>)
+  | B(y: S<Set<T>>)
+  | C(z: T)
+
+fn size<T: Data>(x: T) -> Int { 1 }
+
+pub fn depth(p: P<Int>) -> Int {
+  p.d
+}
+
+pub fn encode(p: P<Int>) -> String {
+  json.encode(p)
+}
+
+pub fn sizes(p: P<Int>, s: S<Int>) -> Int {
+  let _ = p
+  let _ = s
+  return size(p) + size(s)
+}

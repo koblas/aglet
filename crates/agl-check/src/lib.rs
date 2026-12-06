@@ -255,9 +255,11 @@ fn names(
         imports: &file_imports,
         deps: &deps,
         impls: Vec::new(),
+        impls_by_key: Default::default(),
         mismatched: Default::default(),
         bound_memo: Default::default(),
         wraps_memo: Default::default(),
+        holds_memo: Default::default(),
         json_home: Default::default(),
         std: types::std_sigs::StdSigs::load(),
     };
@@ -482,13 +484,13 @@ mod tests {
     fn call_chains_with_nested_changes_check_without_quadratic_cost() {
         // E0410 walks only the narrower positions of each call, a change
         // site it reports leaves the index, and the uses it quiets are kept
-        // as merged spans (design 030). A 16,000-level receiver chain
+        // as merged spans (design 030). A 32,000-level receiver chain
         // changing a new variable at every level, the same chain on one
         // variable (an E0410 per level), and a nest with two arguments per
-        // level must all check without error. The size is held down by the
-        // checker's own superlinear cost on long chains (#114); at 64,000
-        // levels the E0410 work adds a fifth to it.
-        let n = 16_000;
+        // level must all check without error. The size is held down only
+        // by the debug build's speed; `receiver_chains_check_in_linear_time`
+        // checks the cost per level (#114).
+        let n = 32_000;
         let vars: String = (0..n).map(|i| format!("  var a{i} = T(0)\n")).collect();
         let distinct: String = (0..n).map(|i| format!(".f(bump(mut a{i}))")).collect();
         let same = ".f(bump(mut a0))".repeat(n);
@@ -507,6 +509,134 @@ mod tests {
             "{got:?}"
         );
         assert_eq!(overlaps, n - 1);
+    }
+
+    #[test]
+    fn receiver_chains_check_in_linear_time() {
+        // A receiver chain opens a frame per level, and each level's
+        // receiver holds every level before it (#114). Checking eight
+        // times the levels must cost about eight times as much: a scan of
+        // the open frames or of the receiver's names per level made it
+        // sixty-four. Both chains: one passing a variable by read, and one
+        // with an E0410 per level. The best of two runs is taken, and the
+        // bound leaves room for a loaded machine.
+        let src = |n: usize| {
+            let read = ".f(bump(a))".repeat(n);
+            let same = ".f(grow(mut c))".repeat(n);
+            format!(
+                "module app\n\ntype T = {{ n: Int }}\n\nimpl T {{\n  fn f(self, k: Int) -> T {{\n    T(self.n + k)\n  }}\n}}\n\nfn bump(t: T) -> Int {{\n  t.n\n}}\n\nfn grow(t: mut T) -> Int {{\n  t.n = t.n + 1\n  return t.n\n}}\n\nfn h() -> Int {{\n  let a = T(0)\n  var c = T(0)\n  let u = a{read}\n  let w = c{same}\n  return u.n + w.n\n}}\n"
+            )
+        };
+        let time = |n: usize| {
+            let s = src(n);
+            (0..2)
+                .map(|_| {
+                    let at = std::time::Instant::now();
+                    let got = one(MANIFEST, &[("src/main.agl", s.as_bytes())]);
+                    let took = at.elapsed();
+                    let overlaps = got.iter().filter(|(_, c)| *c == "E0410").count();
+                    assert!(
+                        got.iter().all(|(_, c)| *c == "E0010" || *c == "E0410"),
+                        "{got:?}"
+                    );
+                    assert_eq!(overlaps, n, "{n} levels");
+                    took
+                })
+                .min()
+                .unwrap_or_default()
+        };
+        let small = time(4_000);
+        let big = time(32_000);
+        assert!(
+            big < small * 24,
+            "4,000 levels took {small:?}, 32,000 took {big:?}"
+        );
+    }
+
+    #[test]
+    fn a_growing_type_is_walked_once_per_question() {
+        // A type that grows its own arguments costs its whole walk budget
+        // (decision T-26); the answer is kept, so 500 uses cost about one
+        // (#170). In a debug build that is about 0.05 s with the memo and
+        // 6 s without it.
+        let mut src = String::from(
+            "module app\n\nimport std.json\n\ntype P<T> = { a: Option<P<List<T>>>, b: Option<P<Set<T>>>, c: Option<P<Map<String, T>>>, d: T, f: fn() -> Int }\n\nfn size<T: Data>(x: T) -> Int {\n  1\n}\n",
+        );
+        for i in 0..500 {
+            src += &format!(
+                "\nfn f{i}(p: P<Int>) -> Int {{\n  let _ = p\n  return size(p) + json.encode(p).len()\n}}\n"
+            );
+        }
+        let at = std::time::Instant::now();
+        let got = one(MANIFEST, &[("src/main.agl", src.as_bytes())]);
+        let took = at.elapsed();
+        // Its function field is found before the budget runs out: every
+        // use is E0250 and E0253. E0010: the source is not formatted.
+        let count = |code: &str| got.iter().filter(|(_, c)| *c == code).count();
+        assert_eq!((count("E0250"), count("E0253")), (500, 500), "{got:?}");
+        assert_eq!(count("E0250") + count("E0253") + count("E0010"), got.len());
+        assert!(took < std::time::Duration::from_secs(3), "took {took:?}");
+    }
+
+    #[test]
+    fn many_instances_of_a_type_that_does_not_grow_are_all_judged() {
+        // The walk budget counts only an instance nested in one of its own
+        // type (decision T-26): 300 instances of a wrapper side by side
+        // are each judged, so the function in the last one is found.
+        let mut src = String::from("module app\n\ntype W<T> = { v: T }\n");
+        for i in 0..300 {
+            src += &format!("\ntype K{i} = {{ x: Int }}\n");
+        }
+        src += "\ntype Big = {";
+        for i in 0..300 {
+            src += &format!(" f{i}: W<K{i}>,");
+        }
+        src += " bad: W<fn(Int) -> Int> }\n\nfn size<T: Data>(x: T) -> Int {\n  1\n}\n\nfn s(b: Big) -> Int {\n  size(b)\n}\n";
+        let got = one(MANIFEST, &[("src/main.agl", src.as_bytes())]);
+        assert!(got.iter().any(|(_, c)| *c == "E0250"), "{got:?}");
+    }
+
+    #[test]
+    fn union_method_calls_check_in_linear_time() {
+        // A method call on a union looks for the interfaces whose impls
+        // apply to a member; whether an interface has the method is asked
+        // once per interface, not once per impl (#47). With one impl per
+        // type and one call per type, eight times the types must cost
+        // about eight times as much, not sixty-four.
+        let src = |k: usize| {
+            let mut s = String::from("module app\n\ninterface Size {\n  fn size(self) -> Int\n}\n");
+            for i in 0..k {
+                s += &format!(
+                    "\ntype T{i} = {{ n: Int }}\n\nimpl Size for T{i} {{\n  fn size(self) -> Int {{\n    self.n\n  }}\n}}\n"
+                );
+            }
+            for i in 0..k {
+                let j = (i + 1) % k;
+                s += &format!(
+                    "\nfn f{i}(r: Result<Int, T{i} | T{j}>) -> Int {{\n  match r {{\n    Ok(n) => n,\n    Err(e) => e.size(),\n  }}\n}}\n"
+                );
+            }
+            s
+        };
+        let time = |k: usize| {
+            let s = src(k);
+            (0..2)
+                .map(|_| {
+                    let at = std::time::Instant::now();
+                    let got = one(MANIFEST, &[("src/main.agl", s.as_bytes())]);
+                    let took = at.elapsed();
+                    assert!(got.is_empty(), "{got:?}");
+                    took
+                })
+                .min()
+                .unwrap_or_default()
+        };
+        let small = time(250);
+        let big = time(2_000);
+        assert!(
+            big < small * 24,
+            "250 types took {small:?}, 2,000 took {big:?}"
+        );
     }
 
     #[test]

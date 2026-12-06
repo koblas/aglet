@@ -26,6 +26,10 @@ pub(crate) struct Env<'a> {
     pub(crate) deps: &'a crate::deprecate::Deprecations,
     /// Every `impl I for T` of the package, built by [`Env::index_impls`].
     pub(crate) impls: Vec<ImplEntry<'a>>,
+    /// The live entries of [`Env::impls`] by key, in package order: only
+    /// the blanket ones and those keyed by a type's head can apply to it,
+    /// so a lookup need not scan every impl (#47).
+    pub(crate) impls_by_key: std::collections::HashMap<ImplKey, Vec<usize>>,
     /// The functions of `impl I for T` whose signatures differ from `I`'s
     /// (E0230), by unit and `FnDecl`: calls to them are not typed, so the
     /// E0230 is their one diagnostic.
@@ -40,12 +44,16 @@ pub(crate) struct Env<'a> {
     pub(crate) json_home: std::cell::Cell<Option<usize>>,
     /// [`Env::wraps_resources`] per package type, by module and name.
     pub(crate) wraps_memo: std::cell::RefCell<std::collections::HashMap<(usize, Rc<str>), bool>>,
+    /// [`Env::holds`]'s answer per question and type: a type that grows
+    /// its own arguments costs its whole walk budget each time it is asked
+    /// about, so each answer is found once per package (#170).
+    pub(crate) holds_memo: std::cell::RefCell<std::collections::HashMap<(Leaf, Ty), Tri>>,
     /// The pure std and prelude signatures (design 027).
     pub(crate) std: super::std_sigs::StdSigs,
 }
 
 /// What an `impl I for T` applies to.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum ImplKey {
     /// A named type, whatever its arguments.
     Named(Def),
@@ -130,8 +138,8 @@ pub(crate) struct Sig {
 }
 
 /// What [`Env::holds`] looks for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Leaf {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum Leaf {
     /// What `let _ =` must not discard: a `Result`, a task or a resource.
     Discard,
     /// A resource or a task.
@@ -171,12 +179,24 @@ const NOT_DATA_PRELUDE: &[&str] = &[
 const STD_HANDLES: &[&str] = &["Locked", "Reply"];
 
 /// The state of one [`Env::holds`] walk: the package types on the path,
-/// and the answers already found, so a type graph is walked once.
+/// the answers already found, so a type graph is walked once, and how
+/// many instances of each generic package type the walk has opened.
 #[derive(Default)]
 struct Walked {
     path: Vec<Ty>,
-    done: Vec<(Ty, Tri)>,
+    done: std::collections::HashMap<Ty, Tri>,
+    opened: std::collections::HashMap<(usize, Rc<str>), usize>,
 }
+
+/// The most instances of one package type one [`Env::holds`] walk opens
+/// inside another instance of the same type.
+/// Answers are kept per type, so only a generic type that grows its own
+/// arguments in more than one way meets this many: each level of
+/// `type P<T> = { a: Option<P<List<T>>>, b: Option<P<Set<T>>> }` doubles
+/// the instances, and the depth cap alone lets them reach 2^16 (#170).
+/// Only an instance with one of its own type on the path counts, so a
+/// type that does not hold itself is always judged in full.
+const INSTANCE_BUDGET: usize = 256;
 
 /// The std types that are resources (spec section 13).
 /// The prelude owners of section 8 and 11 whose listing is complete.
@@ -230,12 +250,26 @@ impl<'a> Env<'a> {
             }
         }
         self.impls = out;
+        // Judging the flags below looks impls up through the index.
+        self.key_impls();
         // A refinement's impl never applies to its base, so judging every
         // entry with no flag set yet is exact.
         let flags: Vec<Option<Ty>> = self.impls.iter().map(|e| self.refined_base_of(e)).collect();
         for (e, f) in self.impls.iter_mut().zip(flags) {
             e.over_base = f;
         }
+        self.key_impls();
+    }
+
+    /// Fills [`Env::impls_by_key`] from the live entries of [`Env::impls`].
+    fn key_impls(&mut self) {
+        let mut by_key: std::collections::HashMap<ImplKey, Vec<usize>> = Default::default();
+        for (i, e) in self.impls.iter().enumerate() {
+            if e.over_base.is_none() {
+                by_key.entry(e.key.clone()).or_default().push(i);
+            }
+        }
+        self.impls_by_key = by_key;
     }
 
     /// The base of `e`'s target when `e` implements, for a refinement, an
@@ -273,6 +307,62 @@ impl<'a> Env<'a> {
     /// The entries that take part in lookup: all but those [`ImplEntry::over_base`].
     pub(crate) fn live_impls(&self) -> impl Iterator<Item = &ImplEntry<'a>> {
         self.impls.iter().filter(|e| e.over_base.is_none())
+    }
+
+    /// The indices of the live entries that may apply to one of `ts`, in
+    /// package order: the blanket ones, and those keyed by a type's head.
+    /// Every other entry's key rules it out (`fit_impl`, `target_fits`).
+    pub(crate) fn impl_ids_for(&self, ts: &[Ty]) -> Vec<usize> {
+        let mut ids: Vec<usize> = std::iter::once(Some(ImplKey::Blanket))
+            .chain(ts.iter().map(impl_key))
+            .flatten()
+            .filter_map(|k| self.impls_by_key.get(&k))
+            .flatten()
+            .copied()
+            .collect();
+        ids.sort_unstable();
+        ids.dedup();
+        ids
+    }
+
+    /// The live entries that may apply to `t`, in package order: see
+    /// [`Env::impl_ids_for`].
+    pub(crate) fn impls_for(&self, t: &Ty) -> impl Iterator<Item = &ImplEntry<'a>> {
+        let bucket = |k: Option<ImplKey>| {
+            k.and_then(|k| self.impls_by_key.get(&k))
+                .map_or(&[][..], Vec::as_slice)
+        };
+        // Two sorted buckets, merged without allocating: this runs for
+        // every member lookup and bound check.
+        let (mut a, mut b) = (bucket(Some(ImplKey::Blanket)), bucket(impl_key(t)));
+        std::iter::from_fn(move || {
+            let next = match (a.first(), b.first()) {
+                (Some(&x), Some(&y)) if x <= y => {
+                    a = a.get(1..).unwrap_or_default();
+                    x
+                }
+                (_, Some(&y)) => {
+                    b = b.get(1..).unwrap_or_default();
+                    y
+                }
+                (Some(&x), None) => {
+                    a = a.get(1..).unwrap_or_default();
+                    x
+                }
+                (None, None) => return None,
+            };
+            Some(next)
+        })
+        .filter_map(|i| self.impls.get(i))
+    }
+
+    /// The live blanket entries, in package order.
+    fn blanket_impls(&self) -> impl Iterator<Item = &ImplEntry<'a>> {
+        self.impls_by_key
+            .get(&ImplKey::Blanket)
+            .into_iter()
+            .flatten()
+            .filter_map(|&i| self.impls.get(i))
     }
 
     fn impl_entry(&self, module: usize, imp: &'a crate::items::ImplFor) -> Option<ImplEntry<'a>> {
@@ -1141,7 +1231,20 @@ impl<'a> Env<'a> {
     /// Whether binding `t` to `_` would discard what must not be
     /// discarded: a `Result`, a task, or a resource (decision T-8).
     pub(crate) fn risky(&self, t: &Ty) -> Tri {
-        self.holds(t, Leaf::Discard, &mut Walked::default(), 0)
+        self.holds_once(t, Leaf::Discard)
+    }
+
+    /// [`Env::holds`] from a fresh walk, its answer kept for the package:
+    /// the item tables, bounds and std are fixed while a package is
+    /// checked, and an inference variable is `Unknown` whatever it is.
+    fn holds_once(&self, t: &Ty, leaf: Leaf) -> Tri {
+        let key = (leaf, t.clone());
+        if let Some(r) = self.holds_memo.borrow().get(&key) {
+            return *r;
+        }
+        let r = self.holds(t, leaf, &mut Walked::default(), 0);
+        self.holds_memo.borrow_mut().insert(key, r);
+        r
     }
 
     /// Whether `t` is, or holds, what `leaf` asks for. A package type
@@ -1283,12 +1386,27 @@ impl<'a> Env<'a> {
                 if w.path.contains(t) {
                     return Tri::No;
                 }
-                if let Some((_, r)) = w.done.iter().find(|(u, _)| u == t) {
+                if let Some(r) = w.done.get(t) {
                     return *r;
                 }
                 // A refinement holds what its base holds (decision MC-12).
                 if let Some(base) = self.refinement_base(t) {
                     return self.holds(&base, leaf, w, depth + 1);
+                }
+                // An instance opened inside another of its own type is
+                // growth, and counts against that type's budget; past it the
+                // answer is not known, as past the depth cap. Any other
+                // instance is walked in full.
+                let nested = w.path.iter().any(|u| {
+                    matches!(u, Ty::Named(Def::Pkg { module: m, name: n }, _)
+                        if m == module && n == name)
+                });
+                if nested {
+                    let opened = w.opened.entry((*module, Rc::clone(name))).or_default();
+                    if *opened >= INSTANCE_BUDGET {
+                        return Tri::Unknown;
+                    }
+                    *opened += 1;
                 }
                 w.path.push(t.clone());
                 let out = match self.fields(t) {
@@ -1317,7 +1435,7 @@ impl<'a> Env<'a> {
                     None => Tri::No,
                 };
                 w.path.pop();
-                w.done.push((t.clone(), out));
+                w.done.insert(t.clone(), out);
                 out
             }
             _ => match leaf {
@@ -1375,7 +1493,7 @@ impl<'a> Env<'a> {
     /// no opaque type of another module. With no `home`, every opaque
     /// type counts.
     pub(crate) fn is_json(&self, t: &Ty, home: Option<usize>) -> Tri {
-        match self.holds(t, Leaf::NotJson { home }, &mut Walked::default(), 0) {
+        match self.holds_once(t, Leaf::NotJson { home }) {
             Tri::Yes => Tri::No,
             Tri::No => Tri::Yes,
             Tri::Unknown => Tri::Unknown,
@@ -1385,7 +1503,7 @@ impl<'a> Env<'a> {
     /// Whether `t` implements `Data` (DOC-SPEC 6, IMP-23): its values can
     /// hold no function, handle, resource or second-class value.
     pub(crate) fn is_data(&self, t: &Ty) -> Tri {
-        match self.holds(t, Leaf::NotData, &mut Walked::default(), 0) {
+        match self.holds_once(t, Leaf::NotData) {
             Tri::Yes => Tri::No,
             Tri::No => Tri::Yes,
             Tri::Unknown => Tri::Unknown,
@@ -1421,7 +1539,7 @@ impl<'a> Env<'a> {
     /// Whether a value of `t` is, or holds, a resource or a task (spec
     /// sections 5 and 10): what `take self` may consume (decision MC-12).
     pub(crate) fn holds_resource(&self, t: &Ty) -> Tri {
-        self.holds(t, Leaf::Resource, &mut Walked::default(), 0)
+        self.holds_once(t, Leaf::Resource)
     }
 
     /// Whether `t` is a foreign type of the package (a `foreign resource
@@ -1438,14 +1556,14 @@ impl<'a> Env<'a> {
     /// Whether a value of `t` is, or holds, a resource:
     /// [`Self::holds_resource`] without tasks (spec section 10, rule 1).
     pub(crate) fn holds_linear(&self, t: &Ty) -> Tri {
-        self.holds(t, Leaf::Linear, &mut Walked::default(), 0)
+        self.holds_once(t, Leaf::Linear)
     }
 
     /// Whether a value of `t` must be finished on every normal exit: it is,
     /// or holds, a resource whose type declares `requires` (spec section
     /// 10, rule 4; decision RS-11).
     pub(crate) fn holds_required(&self, t: &Ty) -> Tri {
-        self.holds(t, Leaf::Required, &mut Walked::default(), 0)
+        self.holds_once(t, Leaf::Required)
     }
 
     /// The first part of package type `decl` (a field, by name, or a
@@ -1551,17 +1669,11 @@ impl<'a> Env<'a> {
         if let Some(sig) = self.std.member(t, name) {
             return Found::Std(Rc::clone(sig));
         }
-        let key = match t {
-            Ty::Named(d, _) => Some(ImplKey::Named(d.clone())),
-            Ty::Prim(p) => Some(ImplKey::Prim(*p)),
-            Ty::Tuple(ts) => Some(ImplKey::Tuple(ts.len())),
-            Ty::Unit => Some(ImplKey::Unit),
-            _ => None,
-        };
+        let key = impl_key(t);
         // A second impl of one interface for one type breaks coherence
         // (DOC-SPEC 6, slice 009): the first in package order serves.
         let mut hits: Vec<&ImplEntry<'a>> = Vec::new();
-        for e in self.live_impls() {
+        for e in self.impls_for(t) {
             let applies = e.key == ImplKey::Blanket
                 || (key.as_ref() == Some(&e.key) && target_fits(&e.target, e.node, t, 0));
             if applies
@@ -1593,9 +1705,8 @@ impl<'a> Env<'a> {
                 hits.push(Found::Bound(b));
             }
         }
-        for e in self.live_impls() {
-            if e.key == ImplKey::Blanket
-                && e.names.iter().any(|n| n == name)
+        for e in self.blanket_impls() {
+            if e.names.iter().any(|n| n == name)
                 && !seen.contains(&e.iface)
                 && self.impl_applies(e, t) != Tri::No
             {
@@ -1656,14 +1767,8 @@ impl<'a> Env<'a> {
     /// IP-5).
     pub(crate) fn impl_for(&self, t: &Ty, iface: &Def) -> Option<&ImplEntry<'a>> {
         let here = |t: &Ty| {
-            let key = match t {
-                Ty::Named(d, _) => Some(ImplKey::Named(d.clone())),
-                Ty::Prim(p) => Some(ImplKey::Prim(*p)),
-                Ty::Tuple(ts) => Some(ImplKey::Tuple(ts.len())),
-                Ty::Unit => Some(ImplKey::Unit),
-                _ => None,
-            };
-            self.live_impls().find(|e| {
+            let key = impl_key(t);
+            self.impls_for(t).find(|e| {
                 e.iface.as_ref() == Some(iface)
                     && (e.key == ImplKey::Blanket
                         || (key.as_ref() == Some(&e.key) && target_fits(&e.target, e.node, t, 0)))
@@ -1744,6 +1849,18 @@ impl<'a> Env<'a> {
             }
             _ => true,
         }
+    }
+}
+
+/// The key of the impls that apply to `t` by its head; `None` when only
+/// blanket impls can.
+fn impl_key(t: &Ty) -> Option<ImplKey> {
+    match t {
+        Ty::Named(d, _) => Some(ImplKey::Named(d.clone())),
+        Ty::Prim(p) => Some(ImplKey::Prim(*p)),
+        Ty::Tuple(ts) => Some(ImplKey::Tuple(ts.len())),
+        Ty::Unit => Some(ImplKey::Unit),
+        _ => None,
     }
 }
 
