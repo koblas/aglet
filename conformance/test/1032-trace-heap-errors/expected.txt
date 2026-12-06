@@ -1,0 +1,4 @@
+FAIL  app.test_held_errors_still_count_against_the_heap
+      src/main.agl:8:11: trap OutOfMemory: the heap passed its limit of 2 MiB
+
+1 test: 0 passed, 1 failed

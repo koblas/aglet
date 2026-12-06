@@ -1,0 +1,10 @@
+module app
+
+// A kilobyte of text, written again and again.
+pub fn block() -> String {
+  var s = ""
+  for _ in 0..64 {
+    s = f"{s}0123456789abcdef"
+  }
+  return s
+}

@@ -1,0 +1,28 @@
+module app
+
+import std.net
+import std.stream
+
+// The twin of 1030-pipe-heap: ten times the 4 MiB heap goes through a
+// pipe, read as it is written, so the pipe never holds much and no limit
+// is reached. Only bytes the pipe still buffers count (NS-3, #221).
+fn test_drained_pipe_bytes_stop_counting(t: Test)
+  -> Result<(), net.Error | stream.Error | Cancelled>
+{
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  let (cr, w) = t.io.net.connect(host: "svc.test", port: 7000)?.split()
+  let (sr, sw) = l.accept()?.split()
+  let b = block()
+  var total = 0
+  for _ in 0..40000 {
+    w.write_string(b)?
+    w.flush()?
+    total = total + Int(sr.read(max: 2048)?.or(Bytes.empty()).len())
+  }
+  w.finish()?
+  sw.finish()?
+  sr.close()
+  cr.close()
+  t.equal(total, want: 40960000)
+  return Ok(())
+}

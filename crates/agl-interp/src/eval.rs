@@ -1817,8 +1817,9 @@ pub(crate) fn unproved(name: &str, check: Refine, v: &Value) -> Stop {
     ))
 }
 
-/// Whether `v` lies in refinement `r` (DOC-SPEC 12). NaN lies in no
-/// float range.
+/// Whether `v` lies in refinement `r` (DOC-SPEC 12). A float is placed
+/// by DOC-SPEC 4's total order: NaN sorts last, so it lies in a range
+/// with no upper bound and in no other, and `-0.0` equals `0.0`.
 pub(crate) fn refine_holds(r: Refine, v: &Value) -> bool {
     let within = |n: i128, low: Option<i128>, high: Option<i128>| {
         low.is_none_or(|l| n >= l) && high.is_none_or(|h| n <= h)
@@ -1833,9 +1834,15 @@ pub(crate) fn refine_holds(r: Refine, v: &Value) -> bool {
             },
             Value::Float(f, _),
         ) => {
-            !f.is_nan()
-                && low.is_none_or(|l| *f >= l)
-                && high.is_none_or(|h| if high_inclusive { *f <= h } else { *f < h })
+            let at = |b: f64| crate::value::float_cmp(*f, b);
+            low.is_none_or(|l| at(l).is_ge())
+                && high.is_none_or(|h| {
+                    if high_inclusive {
+                        at(h).is_le()
+                    } else {
+                        at(h).is_lt()
+                    }
+                })
         }
         (Refine::Len { low, high }, v) => {
             let n = match v {

@@ -172,7 +172,23 @@ fn prelude(cx: &Cx<'_>, name: &str, args: &[Ty]) -> Codec {
             },
             None => unsupported("an unknown prelude refinement"),
         },
-        "Trap" => Codec::Unsupported(not_built("the JSON codec of `Trap`", "#168")),
+        // DOC-SPEC 9 gives `Trap`'s body: a record, coded as any record is.
+        "Trap" => match cx.ids.prelude.get("Trap") {
+            Some(&ty) => {
+                let text = Ty::Prim(Prim::String);
+                Codec::Record {
+                    ty,
+                    targs: 0,
+                    fields: vec![
+                        codec(cx, &Ty::prelude("TrapKind", Vec::new())),
+                        codec(cx, &text),
+                        codec(cx, &text),
+                        codec(cx, &Ty::prelude("List", vec![text.clone()])),
+                    ],
+                }
+            }
+            None => unsupported("the prelude `Trap`"),
+        },
         _ => {
             let Some(&ty) = cx.ids.prelude.get(name) else {
                 return unsupported("a prelude type that is not Data");

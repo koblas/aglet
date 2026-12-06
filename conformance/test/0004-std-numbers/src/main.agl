@@ -4,6 +4,16 @@ type Percent = Int in 0..=100
 
 type Ratio = Float in 0.0..1.0
 
+type Weight = Float in 0.0..
+
+type Weight32 = Float32 in 0.0..
+
+type Ratio32 = Float32 in 0.0..1.0
+
+type Load = { w: Weight }
+
+type Share = { r: Ratio }
+
 type Name = String len 1..=3
 
 type Cents = new Int

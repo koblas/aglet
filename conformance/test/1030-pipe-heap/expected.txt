@@ -1,0 +1,4 @@
+FAIL  app.test_unread_pipe_bytes_count_against_the_heap
+      src/main_test.agl:17:5: trap OutOfMemory: the heap passed its limit of 4 MiB
+
+1 test: 0 passed, 1 failed

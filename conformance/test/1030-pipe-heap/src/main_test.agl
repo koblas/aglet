@@ -1,0 +1,24 @@
+module app
+
+import std.net
+import std.stream
+
+// A simulated pipe has no bound, so a write never waits (NS-3). The bytes
+// it holds are heap: a writer nobody reads from passes the heap limit and
+// traps `OutOfMemory`, as any other growing value does (#221).
+fn test_unread_pipe_bytes_count_against_the_heap(t: Test)
+  -> Result<(), net.Error | stream.Error | Cancelled>
+{
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  let (cr, w) = t.io.net.connect(host: "svc.test", port: 7000)?.split()
+  let (sr, sw) = l.accept()?.split()
+  let b = block()
+  for _ in 0..100000 {
+    w.write_string(b)?
+  }
+  w.finish()?
+  sw.finish()?
+  sr.close()
+  cr.close()
+  return Ok(())
+}
