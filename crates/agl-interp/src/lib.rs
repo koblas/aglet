@@ -196,6 +196,18 @@ pub fn run_tests_with(
     prog: &Program,
     filter: Option<&str>,
     limits: Limits,
+    done: impl FnMut(&TestResult),
+) -> TestRun {
+    run_tests_in(prog, filter, limits, false, done)
+}
+
+/// [`run_tests_with`], and with `integration` the tests of integration
+/// test files too (`agl test --integration`, DOC-SPEC 12).
+pub fn run_tests_in(
+    prog: &Program,
+    filter: Option<&str>,
+    limits: Limits,
+    integration: bool,
     mut done: impl FnMut(&TestResult),
 ) -> TestRun {
     let mut interp = Interp::new(prog, limits);
@@ -204,7 +216,7 @@ pub fn run_tests_with(
     interp.warm_constants();
     let mut run = TestRun::default();
     for t in &prog.tests {
-        if filter.is_some_and(|f| !t.name.contains(f)) {
+        if filter.is_some_and(|f| !t.name.contains(f)) || (t.integration && !integration) {
             continue;
         }
         let outcome = interp.run_test(t.func);

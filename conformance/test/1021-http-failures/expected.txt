@@ -23,11 +23,11 @@ FAIL  app.test_a_host_name_with_a_port
 FAIL  app.test_an_empty_host_name
       src/main_test.agl:63:3: t.fail: testing.host: `` is not a host name
 FAIL  app.test_a_port_out_of_range
-      src/main_test.agl:68:9: not built yet in the bootstrap interpreter: refinement checks at run time; a `net.Port` argument is 70000 (#106)
+      src/main_test.agl:68:48: refinement not proved: `net.Port` is 0..=65535, and the value is 70000 (E0700 is not built yet, #241)
 FAIL  app.test_a_text_status_out_of_range
-      src/main_test.agl:87:11: not built yet in the bootstrap interpreter: refinement checks at run time; a `http.Status` argument is 99 (#106)
+      src/main_test.agl:87:21: refinement not proved: `http.Status` is 100..=599, and the value is 99 (E0700 is not built yet, #241)
 FAIL  app.test_a_handler_status_out_of_range
-      src/main_test.agl:92:11: not built yet in the bootstrap interpreter: refinement checks at run time; a `http.Status` argument is 700 (#106)
+      src/main_test.agl:92:11: refinement not proved: `http.Status` is 100..=599, and the value is 700 (E0700 is not built yet, #241)
 FAIL  app.test_a_handler_that_calls_itself
       src/main_test.agl:79:9: trap StackOverflow: more than 2000 calls deep
 FAIL  app.test_a_protocol_error_returns_err

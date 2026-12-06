@@ -1,0 +1,134 @@
+module app
+
+// Every place a value enters a refinement checks its range at run time,
+// standing in for E0700 (decision RC-1). These values are all in range.
+
+fn test_a_tail_in_range(t: Test) {
+  t.equal(to_pct(100), want: 100)
+  t.equal(to_pct(0), want: 0)
+}
+
+fn test_a_return_in_range(t: Test) {
+  t.equal(early(70), want: 70)
+  t.equal(early(10), want: 0)
+}
+
+fn test_an_argument_in_range(t: Test) {
+  let n = takes(40)
+  t.equal(takes(n), want: 40)
+}
+
+fn test_a_method_argument_in_range(t: Test) {
+  let g = Gauge(10)
+  t.equal(g.plus(to_pct(5)), want: 15)
+}
+
+fn test_a_function_value_argument_in_range(t: Test) {
+  let f: fn(Pct) -> Int = takes
+  let n = 99
+  t.equal(f(n), want: 99)
+}
+
+fn test_a_lambda_argument_in_range(t: Test) {
+  let f = fn(p: Pct) { p + 1 }
+  let n = 7
+  t.equal(f(n), want: 8)
+}
+
+fn test_a_let_in_range(t: Test) {
+  let n = takes(60)
+  let p: Pct = n
+  t.equal(takes(p), want: 60)
+}
+
+fn test_an_assignment_in_range(t: Test) {
+  var p: Pct = 0
+  let n = takes(30)
+  p = n
+  t.equal(takes(p), want: 30)
+}
+
+fn test_fields_in_range(t: Test) {
+  let n = takes(25)
+  let g = Gauge(n)
+  t.equal(g.level, want: 25)
+  t.equal(Gauge2(g).inner.level, want: 25)
+  t.equal(level_of(n), want: Fixed(25))
+  t.equal(Fixed(n), want: Fixed(25))
+}
+
+fn test_a_prelude_refinement_in_range(t: Test) {
+  let n = takes(4)
+  t.equal(per(n), want: 25)
+  t.equal(2.pow(takes(3)), want: 8)
+}
+
+fn test_len_and_float_ranges(t: Test) {
+  t.equal(name_of("abc").len(), want: 3)
+  t.equal(ratio_of(1.0), want: 1.0)
+}
+
+// A refined value goes wherever its base does, with no check.
+fn test_a_refined_value_as_its_base(t: Test) {
+  let p = to_pct(100)
+  let n: Int = p
+  t.equal(n + 1, want: 101)
+}
+
+fn test_more_sites_in_range(t: Test) {
+  t.equal(maybe(5), want: Some(5))
+  t.equal(result_of(5), want: Ok(5))
+  let p: Pct = same(takes(5))
+  t.equal(takes(p), want: 5)
+  t.equal(pick(9, first: true), want: 9)
+  t.equal(by_match(9), want: 9)
+  let f: fn(Int) -> Pct = fn(x) { x }
+  t.equal(f(9), want: 9)
+  t.equal(maker()(9), want: 9)
+  let q: Pct = 100
+  t.equal(takes(q), want: 100)
+}
+
+fn test_a_std_argument_in_range(t: Test) {
+  var ps: List<Pct> = []
+  ps.push(takes(9))
+  t.equal(ps.len(), want: 1)
+}
+
+fn test_a_write_back_in_range(t: Test) {
+  var p: Pct = 0
+  add_hundred(mut p)
+  t.equal(takes(p), want: 100)
+  var q: Pct = 0
+  let f: fn(mut Int) -> () = add_hundred
+  f(mut q)
+  t.equal(takes(q), want: 100)
+  var s: Short = [1]
+  s.push(2)
+  t.equal(s.len(), want: 2)
+}
+
+fn test_a_constant_in_range(t: Test) {
+  t.equal(read_top(), want: 100)
+}
+
+fn test_bytes_and_exclusive_ranges(t: Test) {
+  t.equal(raw_of("ab".to_bytes()).len(), want: 2)
+  t.equal(unit_of(0.5), want: 0.5)
+}
+
+// RC-2: a refinement of a refinement has no check of its own yet (#124),
+// so only the levels below it run: 50 is outside `Small` and passes.
+fn test_a_refined_refinement_checks_only_its_base(t: Test) {
+  t.equal(to_small(50), want: 50)
+}
+
+// RC-8 (#253): a list or `if` takes its first operand's type, so a base
+// value first makes the join the base, and nothing is checked.
+fn test_a_join_that_starts_with_the_base(t: Test) {
+  let xs = [takes(fifty()) + 100, fifty()]
+  t.equal(xs.len(), want: 2)
+  let first = false
+  let n = if first { takes(fifty()) + 100 } else { fifty() }
+  t.equal(n, want: 50)
+}

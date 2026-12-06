@@ -296,7 +296,7 @@ fn package(cx: &Cx<'_>, module: usize, name: &str, args: &[Ty], t: &Ty) -> Codec
             },
             None => Codec::Unsupported(not_built(
                 &format!("decoding the refinement `{name}`, whose check does not run yet"),
-                "#106",
+                "step 6",
             )),
         };
     }

@@ -452,6 +452,31 @@ impl<'p> Interp<'p> {
 
     // ---- calls ----
 
+    /// The values of a call's arguments, and the `mut` ones with their
+    /// places. Every argument finishes before a `mut` place is read, so a
+    /// write made by an argument reaches the callee (DOC-SPEC 5).
+    #[inline(never)]
+    fn call_args<'a>(&mut self, args: &'a [Arg]) -> Eval<(Vec<Value>, MutPlaces<'a>)> {
+        let mut values = Vec::with_capacity(args.len());
+        let mut back = Vec::new();
+        for (i, a) in args.iter().enumerate() {
+            match a {
+                Arg::Value(x) => values.push(self.eval(x)?),
+                Arg::Mut(p) => {
+                    values.push(Value::Unit);
+                    back.push((i, p));
+                }
+            }
+        }
+        for &(i, p) in &back {
+            let v = self.read_place(p)?;
+            if let Some(slot) = values.get_mut(i) {
+                *slot = v;
+            }
+        }
+        Ok((values, back))
+    }
+
     fn call(
         &mut self,
         func: FuncId,
@@ -671,25 +696,7 @@ impl<'p> Interp<'p> {
             Expr::Const(id) => self.constant(*id),
             Expr::Call { func, args, loc } => {
                 self.here = *loc;
-                // Every argument finishes before a `mut` place is read, so a
-                // write made by an argument reaches the callee (DOC-SPEC 5).
-                let mut values = Vec::with_capacity(args.len());
-                let mut back = Vec::new();
-                for (i, a) in args.iter().enumerate() {
-                    match a {
-                        Arg::Value(x) => values.push(self.eval(x)?),
-                        Arg::Mut(p) => {
-                            values.push(Value::Unit);
-                            back.push((i, p));
-                        }
-                    }
-                }
-                for &(i, p) in &back {
-                    let v = self.read_place(p)?;
-                    if let Some(slot) = values.get_mut(i) {
-                        *slot = v;
-                    }
-                }
+                let (values, back) = self.call_args(args)?;
                 self.here = *loc;
                 self.call(*func, values, &back, *loc)
             }
@@ -724,12 +731,7 @@ impl<'p> Interp<'p> {
                 codec: *codec,
             })),
             Expr::Closure(id) => self.make_closure(*id),
-            Expr::CallValue { callee, args, loc } => {
-                let f = self.eval(callee)?;
-                let args = self.eval_all(args)?;
-                self.here = *loc;
-                self.call_value(&f, args, *loc)
-            }
+            Expr::CallValue { callee, args, loc } => self.call_value_expr(callee, args, *loc),
             Expr::Format(parts) => {
                 let mut out = String::new();
                 for p in parts {
@@ -770,6 +772,7 @@ impl<'p> Interp<'p> {
                     self.here,
                 ),
             },
+            Expr::Refined { value, checks, loc } => self.refined(value, checks, *loc),
             Expr::RefineOf { check, value } => {
                 let v = self.eval(value)?;
                 let ok = refine_holds(*check, &v);
@@ -1333,39 +1336,89 @@ impl<'p> Interp<'p> {
         }
     }
 
+    /// `callee(args)` through a function value; a `mut` argument gets the
+    /// callee's final value back. Kept out of `eval`, whose frame every
+    /// level of a deep recursion pays for.
+    #[inline(never)]
+    fn call_value_expr(&mut self, callee: &Expr, args: &[Arg], loc: Loc) -> Eval<Value> {
+        let f = self.eval(callee)?;
+        let (values, back) = self.call_args(args)?;
+        self.here = loc;
+        if back.is_empty() {
+            return self.call_value(&f, values, loc);
+        }
+        let mut_at: Vec<usize> = back.iter().map(|&(i, _)| i).collect();
+        let (v, mut finals) = self.call_value_out(&f, values, &mut_at, loc)?;
+        for &(i, place) in &back {
+            if let Some(out) = finals.get_mut(i).and_then(Option::take) {
+                self.write_place(place, out)?;
+            }
+        }
+        Ok(v)
+    }
+
+    /// `value`, which must pass each check (decision RC-1). Kept out of
+    /// `eval` as `call_value_expr` is.
+    #[inline(never)]
+    fn refined(&mut self, value: &Expr, checks: &[(String, Refine)], loc: Loc) -> Eval<Value> {
+        let v = self.eval(value)?;
+        for (name, check) in checks {
+            if !refine_holds(*check, &v) {
+                return fail(unproved(name, *check, &v), loc);
+            }
+        }
+        Ok(v)
+    }
+
     /// Calls function value `f`, whose one parameter is `mut`, with
     /// `arg`: its result and the parameter's final value (`Locked.with`).
     pub(crate) fn call_mut(&mut self, f: &Value, arg: Value, loc: Loc) -> Eval<(Value, Value)> {
+        let (v, mut finals) = self.call_value_out(f, vec![arg], &[0], loc)?;
+        let last = finals
+            .first_mut()
+            .and_then(Option::take)
+            .unwrap_or_default();
+        Ok((v, last))
+    }
+
+    /// Calls function value `f` with `args`, of which those at `mut_at`
+    /// are `mut`: its result, and the final value of each `mut` parameter
+    /// by position (`None` for the others).
+    pub(crate) fn call_value_out(
+        &mut self,
+        f: &Value,
+        args: Vec<Value>,
+        mut_at: &[usize],
+        loc: Loc,
+    ) -> Eval<(Value, Vec<Option<Value>>)> {
         match f {
-            Value::Func(Callable::Named(id)) => {
-                let (v, mut finals) = self.call_out(*id, vec![arg], loc)?;
-                let last = finals
-                    .first_mut()
-                    .and_then(Option::take)
-                    .unwrap_or_default();
-                Ok((v, last))
-            }
+            Value::Func(Callable::Named(id)) => self.call_out(*id, args, loc),
             Value::Func(Callable::Closure(c)) => {
                 let Some(l) = self.prog.lambdas.get(c.lambda as usize) else {
                     return internal("an unknown lambda");
                 };
-                let Some(Pat::Bind(slot)) = l.params.first() else {
-                    return internal("a `mut` parameter that is no name");
-                };
-                let slot = *slot;
+                let mut slots = Vec::with_capacity(mut_at.len());
+                for &i in mut_at {
+                    match l.params.get(i) {
+                        Some(Pat::Bind(slot)) => slots.push((i, *slot)),
+                        _ => return internal("a `mut` parameter that is no name"),
+                    }
+                }
                 self.check_calls(loc)?;
                 let frame = closure_frame(c, l)?;
                 self.frames.push(frame);
-                let result = self.closure_body(l, vec![arg]);
+                let result = self.closure_body(l, args);
                 let mut frame = self.frames.pop().unwrap_or_default();
                 let v = result?;
-                let last = frame
-                    .get_mut(slot as usize)
-                    .map(std::mem::take)
-                    .unwrap_or_default();
-                Ok((v, last))
+                let mut finals = vec![None; l.params.len()];
+                for (i, slot) in slots {
+                    if let Some(out) = finals.get_mut(i) {
+                        *out = frame.get_mut(slot as usize).map(std::mem::take);
+                    }
+                }
+                Ok((v, finals))
             }
-            _ => internal("a `mut` call of a value that is no function"),
+            _ => internal("a `mut` call of a value that is neither a function nor a closure"),
         }
     }
 
@@ -1603,6 +1656,78 @@ impl<'p> Interp<'p> {
         }
         Ok(Value::Unit)
     }
+}
+
+/// The `mut` arguments of a call: each one's position and place.
+type MutPlaces<'a> = Vec<(usize, &'a Place)>;
+
+/// The stop for value `v` outside refinement `name`, whose check is
+/// `check`: E0700 would have rejected the program, and it is not built
+/// (decision RC-1), so the test ends as not built rather than trapping.
+pub(crate) fn unproved(name: &str, check: Refine, v: &Value) -> Stop {
+    let bounds = |low: Option<String>, high: Option<String>, inclusive: bool| {
+        let op = if inclusive { "..=" } else { ".." };
+        format!(
+            "{}{}{}",
+            low.unwrap_or_default(),
+            if high.is_some() { op } else { ".." },
+            high.unwrap_or_default()
+        )
+    };
+    let (range, got) = match (check, v) {
+        (Refine::Int { low, high }, Value::Int(n, _)) => (
+            format!(
+                "is {}",
+                bounds(
+                    low.map(|l| l.to_string()),
+                    high.map(|h| h.to_string()),
+                    true
+                )
+            ),
+            format!("the value is {n}"),
+        ),
+        (
+            Refine::Float {
+                low,
+                high,
+                high_inclusive,
+            },
+            Value::Float(f, ty),
+        ) => (
+            format!(
+                "is {}",
+                bounds(
+                    low.map(|l| crate::value::float_debug(l, *ty)),
+                    high.map(|h| crate::value::float_debug(h, *ty)),
+                    high_inclusive
+                )
+            ),
+            format!("the value is {}", crate::value::float_debug(*f, *ty)),
+        ),
+        (Refine::Len { low, high }, v) => {
+            let n = match v {
+                Value::Str(t) => t.str().chars().count(),
+                Value::Bytes(t) => t.bytes().len(),
+                Value::List(xs) => xs.len(),
+                _ => 0,
+            };
+            (
+                format!(
+                    "has a length of {}",
+                    bounds(
+                        low.map(|l| l.to_string()),
+                        high.map(|h| h.to_string()),
+                        true
+                    )
+                ),
+                format!("the value's length is {n}"),
+            )
+        }
+        _ => ("has a range".into(), "the value is of another kind".into()),
+    };
+    Stop::Unsupported(format!(
+        "refinement not proved: `{name}` {range}, and {got} (E0700 is not built yet, #241)"
+    ))
 }
 
 /// Whether `v` lies in refinement `r` (DOC-SPEC 12). NaN lies in no

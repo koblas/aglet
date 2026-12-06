@@ -1,0 +1,92 @@
+[
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`n` cannot be passed as `mut`: `n` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`n` is bound here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 17
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 17
+          }
+        }
+      }
+    ],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this parameter is `mut`: mark the argument `mut` at the call",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "E0410",
+    "docs": "agl explain E0410",
+    "fixes": [],
+    "message": "`n` is passed by read here and as `mut` earlier in the same call: a call may change or give away a variable only through one argument, and read it through no other",
+    "related": [
+      {
+        "message": "`n` is passed as `mut` here",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 34
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 34
+          }
+        }
+      }
+    ],
+    "rule": "overlapping-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 34
+      }
+    }
+  }
+]

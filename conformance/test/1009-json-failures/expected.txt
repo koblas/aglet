@@ -151,7 +151,7 @@ FAIL  app.test_a_string_key_out_of_its_refinement
 FAIL  app.test_an_unsettled_std_value
       src/main_test.agl:180:11: not built yet in the bootstrap interpreter: `json.encode` of a type the checker has not settled (#149)
 FAIL  app.test_a_matching_refinement
-      src/main_test.agl:185:11: not built yet in the bootstrap interpreter: decoding the refinement `Sku`, whose check does not run yet (#106)
+      src/main_test.agl:185:11: not built yet in the bootstrap interpreter: decoding the refinement `Sku`, whose check does not run yet (step 6)
 FAIL  app.test_a_codec_that_does_not_close
       src/main_test.agl:191:11: not built yet in the bootstrap interpreter: a JSON codec of more types than the bootstrap holds (decision JS-15)
 FAIL  app.test_a_lone_surrogate

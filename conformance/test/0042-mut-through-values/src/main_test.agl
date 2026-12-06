@@ -1,0 +1,61 @@
+module app
+
+// A `mut` argument through a function value is copied in, and the callee's
+// final value is written back when the call returns (DOC-SPEC 5, CL-3).
+
+fn test_through_a_local(t: Test) {
+  var n = 1
+  let bump: fn(mut Int) -> () = increment
+  bump(mut n)
+  t.equal(n, want: 2)
+}
+
+fn test_through_a_returned_function(t: Test) {
+  var n = 1
+  incrementer()(mut n)
+  t.equal(n, want: 2)
+}
+
+fn test_through_a_lambda(t: Test) {
+  var n = 5
+  let double: fn(mut Int) -> () = fn(mut x) { x = x * 2 }
+  double(mut n)
+  t.equal(n, want: 10)
+}
+
+fn test_a_lambda_sees_its_captures(t: Test) {
+  let step = 3
+  var n = 1
+  let add: fn(mut Int) -> () = fn(mut x) { x = x + step }
+  add(mut n)
+  add(mut n)
+  t.equal(n, want: 7)
+}
+
+fn test_two_mut_arguments(t: Test) {
+  var n = 1
+  var s = "ab"
+  let f: fn(mut Int, mut String) -> () = grow
+  f(mut n, mut s)
+  t.equal((n, s), want: (3, "ab!"))
+}
+
+fn test_mut_and_value_arguments_with_a_result(t: Test) {
+  var total = 10
+  let f: fn(mut Int, String) -> Int = add_into
+  t.equal(f(mut total, "abcde"), want: 15)
+  t.equal(total, want: 15)
+}
+
+fn test_into_a_field(t: Test) {
+  var c = Counter(0)
+  let bump: fn(mut Int) -> () = increment
+  bump(mut c.count)
+  t.equal(c.count, want: 1)
+}
+
+fn test_through_a_parameter(t: Test) {
+  var n = 0
+  twice(increment, mut n)
+  t.equal(n, want: 2)
+}

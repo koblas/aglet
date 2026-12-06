@@ -662,7 +662,7 @@ fn quote(s: &str, out: &mut String) {
 /// integral value (DOC-SPEC 13).
 /// `string.debug` of a float: Show's text, or for the values with no
 /// literal the expression that builds them (DOC-SPEC 13, "Text formats").
-fn float_debug(f: f64, ty: FloatTy) -> String {
+pub(crate) fn float_debug(f: f64, ty: FloatTy) -> String {
     match f {
         _ if f.is_nan() => "math.nan".into(),
         f64::INFINITY => "math.inf".into(),

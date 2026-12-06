@@ -6,7 +6,7 @@
 //! outputs to values the same way (DOC-SPEC 12, decisions SM-4, RN-1..8).
 
 use super::{Entry, arg, cap, int, list, receiver, size, wrong};
-use crate::eval::{Eval, Interp, Stop, fail, internal, trap};
+use crate::eval::{Eval, Interp, internal, trap};
 use crate::value::{CapKind, Text, Value};
 use crate::world::SplitMix64;
 use agl_ir::{FloatTy, IntTy, Loc};
@@ -163,18 +163,12 @@ fn float(g: &mut SplitMix64) -> Value {
     Value::Float(g.float(), FloatTy::Float)
 }
 
-/// A `Positive` count of bytes about to be allocated. Refinements are not
-/// checked at run time yet (IN-13), so one below 1 ends the test rather
-/// than running on.
+/// A `Positive` count of bytes about to be allocated; one below 1 ends
+/// the test (decision RC-1).
 fn positive(i: &Interp<'_>, args: &[Value], at: usize, loc: Loc) -> Eval<usize> {
     let (n, _) = int(args, at)?;
     if n < 1 {
-        return fail(
-            Stop::Unsupported(format!(
-                "not built yet in the bootstrap interpreter: refinement checks at run time; a `Positive` argument is {n} (#106)"
-            )),
-            loc,
-        );
+        return super::unchecked("Positive", n, loc);
     }
     // The bytes drawn, the text built from them, and the value's copy.
     size(i, args, at, 5, loc)

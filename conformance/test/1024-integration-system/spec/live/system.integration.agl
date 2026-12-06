@@ -1,0 +1,14 @@
+module app.spec.live
+
+import app
+
+// The real `Io` is not built in the bootstrap interpreter (step 5).
+fn test_the_real_world(t: Test) {
+  let io = t.system()
+  io.log.info("reached")
+  t.equal(app.double(1), want: 2)
+}
+
+fn test_a_failing_integration_test(t: Test) {
+  t.equal(app.double(1), want: 3)
+}

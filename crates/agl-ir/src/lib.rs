@@ -289,6 +289,9 @@ pub struct TestFn {
     /// The qualified name the runner prints, `app.quotes.prices_one_more`.
     pub name: String,
     pub func: FuncId,
+    /// Declared in an integration test file: runs only under
+    /// `agl test --integration` (DOC-SPEC 12).
+    pub integration: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -444,10 +447,11 @@ pub enum Expr {
     },
     /// A lambda: evaluating it makes a closure holding its captures.
     Closure(LambdaId),
-    /// A call through a function value.
+    /// A call through a function value; a `mut` argument is copied in and
+    /// out as in [`Expr::Call`].
     CallValue {
         callee: Box<Expr>,
-        args: Vec<Expr>,
+        args: Vec<Arg>,
         loc: Loc,
     },
     /// An `f` literal: the text of each part, joined.
@@ -460,6 +464,14 @@ pub enum Expr {
     Widen {
         value: Box<Expr>,
         to: Num,
+    },
+    /// A value entering a refinement that the checker did not prove in
+    /// range (E0700 is not built): each check, outermost first, must hold,
+    /// or the test stops at `loc` (decision RC-1).
+    Refined {
+        value: Box<Expr>,
+        checks: Vec<(String, Refine)>,
+        loc: Loc,
     },
     /// `R.of(value)`: `Some(value)` when `check` holds, else `None`.
     RefineOf {

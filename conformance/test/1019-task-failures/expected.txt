@@ -37,7 +37,7 @@ FAIL  app.test_more_than_1024_tasks
 FAIL  app.test_deep_tasks_count_with_the_heap
       src/main.agl:20:14: trap OutOfMemory: the heap passed its limit of 512 MiB
 FAIL  app.test_a_capacity_of_zero
-      src/main_test.agl:170:17: not built yet in the bootstrap interpreter: refinement checks at run time; a `Positive` argument is 0 (#106)
+      src/main_test.agl:170:51: refinement not proved: `Positive` is 1.., and the value is 0 (E0700 is not built yet, #241)
 FAIL  app.test_the_body_trap_wins
       src/main_test.agl:180:7: trap Assertion: the body's own
 FAIL  app.test_a_group_value_check

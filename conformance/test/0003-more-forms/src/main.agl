@@ -87,7 +87,3 @@ fn bump(tally: mut Tally) -> Int {
 fn add_to(tally: mut Tally, by: Int) {
   tally.n = tally.n + by
 }
-
-type Pct = Int in 0..=100
-
-fn to_pct(x: Int) -> Pct { x }

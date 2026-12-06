@@ -8,7 +8,7 @@ FAIL  app.test_a_trap_in_a_body
 FAIL  app.test_a_trap_in_the_reader_reaches_the_opener
       src/main.agl:13:5: trap Assertion: refill 1 past 0
 FAIL  app.test_chunks_of_zero
-      src/main_test.agl:63:19: not built yet in the bootstrap interpreter: refinement checks at run time; a `Positive` argument is 0 (#106)
+      src/main_test.agl:63:53: refinement not proved: `Positive` is 1.., and the value is 0 (E0700 is not built yet, #241)
 FAIL  app.test_a_cancelled_select_is_no_arm
       src/main_test.agl:93:3: t.equal: the values differ
           got:  ["\{\"level\":\"info\",\"message\":\"Err(cancelled)\"\}"]

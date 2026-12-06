@@ -3,5 +3,3 @@ module app
 fn increment(x: mut Int) {
   x = x + 1
 }
-
-fn incrementer() -> fn(mut Int) -> () { increment }

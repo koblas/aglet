@@ -1,0 +1,8 @@
+FAIL  app.spec.live.test_the_real_world
+      spec/live/system.integration.agl:7:12: not built yet in the bootstrap interpreter: `t.system` (step 5)
+FAIL  app.spec.live.test_a_failing_integration_test
+      spec/live/system.integration.agl:13:3: t.equal: the values differ
+          got:  2
+          want: 3
+
+2 tests: 0 passed, 2 failed

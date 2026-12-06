@@ -44,9 +44,3 @@ fn test_mut_beside_nested_mut(t: Test) {
   t.equal(a.n, want: 2)
   t.equal(b.n, want: 200)
 }
-
-// IN-13 (#106): a value that leaves its refinement's range is not caught
-// yet. This test passes now; it must fail once the range is checked.
-fn test_refinement_ranges_are_not_checked_yet(t: Test) {
-  t.equal(to_pct(150), want: 150)
-}

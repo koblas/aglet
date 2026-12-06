@@ -228,6 +228,11 @@ pub(crate) struct Walk<'e, 'a> {
     facts: Facts,
     /// Each `f` literal placeholder and its type, for `facts.show_tys`.
     placeholders: Vec<(u32, Ty)>,
+    /// Each expression accepted where a type that may be a refinement was
+    /// expected, with that type and its own: `facts.refine_in`.
+    refine_sites: Vec<(u32, Ty, Ty)>,
+    /// The expression of each `mut` argument: `facts.place_refine`.
+    mut_arg_places: Vec<u32>,
     /// The callee node of every call.
     called: HashSet<u32>,
 }
@@ -346,6 +351,8 @@ pub(crate) fn check_file(
         called: HashSet::new(),
         facts: Facts::default(),
         placeholders: Vec::new(),
+        refine_sites: Vec::new(),
+        mut_arg_places: Vec::new(),
     };
     w.sc_written = w.written_second_class();
     // The earlier passes' errors, sorted, for a conversion's `quiet`.
@@ -375,6 +382,7 @@ pub(crate) fn check_file(
         w.facts.show_tys.insert(n, t);
     }
     w.settle_dispatch_facts();
+    w.settle_refine_sites();
     Typed {
         facts: w.facts,
         values: w.values,
@@ -466,6 +474,15 @@ pub(crate) struct Facts {
     pub(crate) show_names: HashMap<u32, String>,
     /// Each `R.of` callee: the refinement it checks.
     pub(crate) refine_of: HashMap<u32, RefineOf>,
+    /// Each expression whose value enters a refinement without a proof,
+    /// as E0700 would reject it: the refinement, then each refinement it
+    /// refines, down to the base, each with its name as a message shows
+    /// it (decision RC-1).
+    pub(crate) refine_in: HashMap<u32, Vec<(RefineOf, String)>>,
+    /// Each name or field read whose type is a refinement, as `refine_in`
+    /// gives levels: a `mut` argument or receiver there is checked after
+    /// the call writes it back (decision RC-5).
+    pub(crate) place_refine: HashMap<u32, Vec<(RefineOf, String)>>,
     /// Each node that names a generic item (a function, method,
     /// associated function, constructor, std member, or a function used
     /// as a value): what each of its type parameters stands for, the
@@ -525,6 +542,8 @@ pub(crate) enum RefineOf {
     Pkg { unit: usize, decl: u32 },
     /// `Natural`, `Positive` or `Byte`.
     Prelude(&'static str),
+    /// A std refinement, by module and name.
+    Std(&'static str, &'static str),
 }
 
 fn is_expr(k: SyntaxKind) -> bool {
@@ -1507,6 +1526,12 @@ impl Walk<'_, '_> {
                 if self.unknown_statement(n, &e, &ty) {
                     e
                 } else if self.fits(&ty, &e) {
+                    // E0700 is not built: lowering checks the range of a
+                    // value that enters a refinement (decision RC-1).
+                    let head = self.tab.walk(&e);
+                    if matches!(head, Ty::Var(_)) || self.env.refinement_base(head).is_some() {
+                        self.refine_sites.push((n, e.clone(), ty.clone()));
+                    }
                     ty
                 } else {
                     let span = self.ast.span(n);
@@ -2603,6 +2628,11 @@ impl Walk<'_, '_> {
                 };
                 let Some(p) = p else { continue };
                 let mode = super::env::param_mode(&self.ast, a);
+                if mode == Mode::Mut
+                    && let Some(x) = self.ast.nodes(a).next()
+                {
+                    self.mut_arg_places.push(x);
+                }
                 let span = self.ast.span(a);
                 // A `mut` marker on a place that cannot be `mut` is E0400
                 // already: one diagnostic for one marker. A path's receiver
@@ -2612,6 +2642,12 @@ impl Walk<'_, '_> {
                         Mode::Read => format!(
                             "this argument is marked `{}`, but the parameter takes it by read",
                             mode.marker().trim()
+                        ),
+                        // A function value's parameters have no names.
+                        pm if p.name.is_empty() => format!(
+                            "this parameter is `{}`: mark the argument `{}` at the call",
+                            pm.marker().trim(),
+                            pm.marker().trim()
                         ),
                         pm => format!(
                             "the parameter `{}` is `{}`: mark the argument `{}` at the call",
@@ -4041,6 +4077,85 @@ impl Walk<'_, '_> {
             }
         }
         out
+    }
+
+    /// Settles `refine_sites` into `facts.refine_in`: a site stays when
+    /// its expected type is a refinement and its own type is not that
+    /// refinement or one that refines it. Also settles the refined places
+    /// of `mut` arguments and receivers into `facts.place_refine`.
+    fn settle_refine_sites(&mut self) {
+        for (n, e, a) in std::mem::take(&mut self.refine_sites) {
+            let e = self.tab.settle(&e);
+            let a = self.tab.settle(&a);
+            if matches!(a, Ty::Never | Ty::Unknown) {
+                continue;
+            }
+            let chain = self.refinement_chain(&e);
+            if chain.is_empty() || self.refinement_chain_has(&a, &e) {
+                continue;
+            }
+            // A level `a` already lies in needs no check.
+            let levels: Vec<(RefineOf, String)> = chain
+                .iter()
+                .take_while(|level| !self.refinement_chain_has(&a, level))
+                .filter_map(|t| Some((self.refine_of_ty(t)?, self.name_of(t))))
+                .collect();
+            if !levels.is_empty() {
+                self.facts.refine_in.insert(n, levels);
+            }
+        }
+        // Only a `mut` argument or receiver is checked after the call.
+        let mut nodes: Vec<u32> = std::mem::take(&mut self.mut_arg_places);
+        nodes.extend(self.mut_receivers.iter().copied());
+        for n in nodes {
+            let Some(t) = self.lin.place_tys.get(&n) else {
+                continue;
+            };
+            let t = self.tab.settle(t);
+            let levels = self.refine_levels(&t);
+            if !levels.is_empty() {
+                self.facts.place_refine.insert(n, levels);
+            }
+        }
+    }
+
+    /// The refinement `t` names and each it refines, with their names.
+    fn refine_levels(&self, t: &Ty) -> Vec<(RefineOf, String)> {
+        self.refinement_chain(t)
+            .iter()
+            .filter_map(|t| Some((self.refine_of_ty(t)?, self.name_of(t))))
+            .collect()
+    }
+
+    /// `t` and each refinement it refines, while each is a refinement.
+    fn refinement_chain(&self, t: &Ty) -> Vec<Ty> {
+        let mut out = Vec::new();
+        let mut t = t.clone();
+        while out.len() < MAX_DEPTH {
+            let Some(base) = self.env.refinement_base(&t) else {
+                break;
+            };
+            out.push(std::mem::replace(&mut t, base));
+        }
+        out
+    }
+
+    /// Whether `want` is `t` or a refinement `t` refines.
+    fn refinement_chain_has(&self, t: &Ty, want: &Ty) -> bool {
+        t == want || self.refinement_chain(t).iter().any(|x| x == want)
+    }
+
+    /// The refinement `t` names.
+    fn refine_of_ty(&self, t: &Ty) -> Option<RefineOf> {
+        match t {
+            Ty::Named(Def::Prelude(n), _) => Some(RefineOf::Prelude(n)),
+            Ty::Named(Def::Pkg { module, name }, _) => {
+                let (unit, decl) = self.env.type_decl(*module, name)?;
+                Some(RefineOf::Pkg { unit, decl })
+            }
+            Ty::Named(Def::Std(m, n), _) => Some(RefineOf::Std(m, n)),
+            _ => None,
+        }
     }
 
     /// Gives every literal left undecided at the end of a statement its

@@ -1,0 +1,5 @@
+module app
+
+pub fn double(n: Int) -> Int {
+  n * 2
+}

@@ -1,0 +1,72 @@
+FAIL  app.test_a_tail
+      src/main.agl:15:28: refinement not proved: `Pct` is 0..=100, and the value is 150 (E0700 is not built yet, #241)
+FAIL  app.test_a_return
+      src/main.agl:19:12: refinement not proved: `Pct` is 0..=100, and the value is 150 (E0700 is not built yet, #241)
+FAIL  app.test_an_argument
+      src/main_test.agl:17:17: refinement not proved: `Pct` is 0..=100, and the value is 150 (E0700 is not built yet, #241)
+FAIL  app.test_a_negative_argument
+      src/main_test.agl:21:17: refinement not proved: `Pct` is 0..=100, and the value is -1 (E0700 is not built yet, #241)
+FAIL  app.test_a_method_argument
+      src/main_test.agl:26:18: refinement not proved: `Pct` is 0..=100, and the value is 150 (E0700 is not built yet, #241)
+FAIL  app.test_a_function_value_argument
+      src/main_test.agl:31:13: refinement not proved: `Pct` is 0..=100, and the value is 150 (E0700 is not built yet, #241)
+FAIL  app.test_a_lambda_argument
+      src/main_test.agl:36:13: refinement not proved: `Pct` is 0..=100, and the value is 150 (E0700 is not built yet, #241)
+FAIL  app.test_a_let
+      src/main_test.agl:40:16: refinement not proved: `Pct` is 0..=100, and the value is 150 (E0700 is not built yet, #241)
+FAIL  app.test_an_assignment
+      src/main_test.agl:46:7: refinement not proved: `Pct` is 0..=100, and the value is 150 (E0700 is not built yet, #241)
+FAIL  app.test_an_assignment_in_the_callee
+      src/main.agl:37:7: refinement not proved: `Pct` is 0..=100, and the value is 110 (E0700 is not built yet, #241)
+FAIL  app.test_a_record_field
+      src/main_test.agl:57:17: refinement not proved: `Pct` is 0..=100, and the value is 150 (E0700 is not built yet, #241)
+FAIL  app.test_a_variant_field
+      src/main_test.agl:62:17: refinement not proved: `Pct` is 0..=100, and the value is 150 (E0700 is not built yet, #241)
+FAIL  app.test_a_prelude_refinement
+      src/main_test.agl:66:15: refinement not proved: `Positive` is 1.., and the value is 0 (E0700 is not built yet, #241)
+FAIL  app.test_a_len_refinement
+      src/main.agl:30:33: refinement not proved: `Name` has a length of 1..=3, and the value's length is 4 (E0700 is not built yet, #241)
+FAIL  app.test_an_empty_len_refinement
+      src/main.agl:30:33: refinement not proved: `Name` has a length of 1..=3, and the value's length is 0 (E0700 is not built yet, #241)
+FAIL  app.test_a_float_refinement
+      src/main.agl:32:34: refinement not proved: `Ratio` is 0.0..=1.0, and the value is 1.5 (E0700 is not built yet, #241)
+FAIL  app.test_an_assignment_through_a_function_value
+      src/main.agl:37:7: refinement not proved: `Pct` is 0..=100, and the value is 110 (E0700 is not built yet, #241)
+FAIL  app.test_a_some_argument
+      src/main.agl:51:8: refinement not proved: `Pct` is 0..=100, and the value is 150 (E0700 is not built yet, #241)
+FAIL  app.test_an_ok_argument
+      src/main.agl:55:6: refinement not proved: `Pct` is 0..=100, and the value is 150 (E0700 is not built yet, #241)
+FAIL  app.test_a_generic_result
+      src/main_test.agl:97:21: refinement not proved: `Pct` is 0..=100, and the value is 150 (E0700 is not built yet, #241)
+FAIL  app.test_an_if_arm
+      src/main.agl:62:5: refinement not proved: `Pct` is 0..=100, and the value is 150 (E0700 is not built yet, #241)
+FAIL  app.test_a_match_arm
+      src/main.agl:71:10: refinement not proved: `Pct` is 0..=100, and the value is 150 (E0700 is not built yet, #241)
+FAIL  app.test_a_lambda_tail
+      src/main_test.agl:110:35: refinement not proved: `Pct` is 0..=100, and the value is 150 (E0700 is not built yet, #241)
+FAIL  app.test_a_returned_closure
+      src/main.agl:76:11: refinement not proved: `Pct` is 0..=100, and the value is 150 (E0700 is not built yet, #241)
+FAIL  app.test_a_literal
+      src/main_test.agl:119:16: refinement not proved: `Pct` is 0..=100, and the value is 150 (E0700 is not built yet, #241)
+FAIL  app.test_a_std_argument
+      src/main_test.agl:125:11: refinement not proved: `Pct` is 0..=100, and the value is 150 (E0700 is not built yet, #241)
+FAIL  app.test_a_write_back
+      src/main_test.agl:131:19: refinement not proved: `Pct` is 0..=100, and the value is 150 (E0700 is not built yet, #241)
+FAIL  app.test_a_write_back_through_a_function_value
+      src/main_test.agl:138:9: refinement not proved: `Pct` is 0..=100, and the value is 150 (E0700 is not built yet, #241)
+FAIL  app.test_a_mut_self_write_back
+      src/main_test.agl:144:3: refinement not proved: `Short` has a length of 0..=2, and the value's length is 3 (E0700 is not built yet, #241)
+FAIL  app.test_a_constant
+      src/main.agl:83:16: refinement not proved: `Pct` is 0..=100, and the value is 150 (E0700 is not built yet, #241)
+FAIL  app.test_a_bytes_length
+      src/main.agl:95:30: refinement not proved: `Raw` has a length of 1..=2, and the value's length is 3 (E0700 is not built yet, #241)
+FAIL  app.test_an_exclusive_float_bound
+      src/main.agl:97:32: refinement not proved: `Unit` is 0.0..1.0, and the value is 1.0 (E0700 is not built yet, #241)
+FAIL  app.test_nan
+      src/main.agl:32:34: refinement not proved: `Ratio` is 0.0..=1.0, and the value is math.nan (E0700 is not built yet, #241)
+FAIL  app.test_a_refined_refinement_base
+      src/main.agl:93:32: refinement not proved: `Pct` is 0..=100, and the value is 500 (E0700 is not built yet, #241)
+FAIL  app.test_a_join_that_starts_with_the_refinement
+      src/main_test.agl:173:22: refinement not proved: `Pct` is 0..=100, and the value is 150 (E0700 is not built yet, #241)
+
+35 tests: 0 passed, 35 failed
