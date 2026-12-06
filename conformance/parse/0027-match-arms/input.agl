@@ -1,7 +1,7 @@
 module matching
 
 fn f(x: Value, xs: List<Int>) -> Int {
-  for n in xs {
+  each: for n in xs {
     let r = match x {
       0 => 0,
       -1 => 1,
@@ -21,8 +21,8 @@ fn f(x: Value, xs: List<Int>) -> Int {
         log("empty")
         0
       },
-      Skip => continue,
-      Stop => break,
+      Skip => continue each,
+      Stop => break each,
       Fail => return 0,
       Done => return,
     }

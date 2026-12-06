@@ -1,1 +1,1 @@
-type Name = String len 1..=64
+type Ratio = Float in 0.0..=1.0

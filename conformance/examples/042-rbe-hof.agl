@@ -16,7 +16,7 @@ fn is_odd(n: Int) -> Bool {
 fn imperative(upper: Int) -> Int {
   var acc = 0
   var n = 0
-  while true {
+  for {
     let n_squared = n * n
     if n_squared >= upper {
       break

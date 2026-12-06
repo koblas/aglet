@@ -1,0 +1,130 @@
+module loops
+
+// Loop labels and the loop with no condition (DOC-SPEC 2, 7; D-42).
+fn forever() {
+  for {
+    break
+  }
+}
+
+// A jump that leaves through a `select` names its loop (DOC-SPEC 11).
+fn listen(g: Group, rx: Receiver<Int>) -> Result<(), Cancelled> {
+  var seen: List<Int> = []
+  listen: for {
+    select {
+      m = rx.recv(g.io) => {
+        guard let Some(n) = m else { break listen }
+        seen.push(n)
+      },
+      _ = g.io.clock.after(time.seconds(5)).recv(g.io) => { break listen },
+    }?
+  }
+  return Ok(())
+}
+
+// A jump that leaves through a `match`, and one that acts on an outer loop.
+fn search(rows: List<List<Int>>) -> Int {
+  var found = 0
+  rows: for row in rows {
+    cells: for cell in row {
+      match cell {
+        0 => continue cells,
+        1 => continue rows,
+        _ => {},
+      }
+      if cell < 0 {
+        break rows
+      }
+      found = found + cell
+    }
+  }
+  return found
+}
+
+// Labels on `while` and `while let`, and bare jumps where the bare form is the
+// only form: directly in the body, or inside `if` and `guard`.
+fn drain(xs: List<Int>, c: Bool) {
+  outer: while c {
+    inner: while let Some(x) = xs.first() {
+      if x > 3 {
+        continue outer
+      }
+      match x {
+        0 => break inner,
+        _ => {},
+      }
+    }
+    break
+  }
+}
+
+fn nested_bare(xs: List<Int>, o: Option<Int>) {
+  for x in xs {
+    for {
+      if x > 1 {
+        break
+      }
+      guard let Some(v) = o else {
+        continue
+      }
+      continue
+    }
+  }
+}
+
+// Labels are not values: a variable may share a label's name.
+fn names_apart(xs: List<Int>) {
+  let each = 1
+  each: for x in xs {
+    match x + each {
+      0 => break each,
+      _ => {},
+    }
+  }
+}
+
+// A label is in scope only inside its loop: two sibling loops may share one.
+fn siblings(xs: List<Int>) {
+  each: for x in xs {
+    match x {
+      0 => break each,
+      _ => {},
+    }
+  }
+  each: for x in xs {
+    match x {
+      0 => continue each,
+      _ => {},
+    }
+  }
+}
+
+// A lambda inside a loop has its own loops.
+fn in_lambda(xs: List<Int>) {
+  for x in xs {
+    let f = fn() {
+      inner: for {
+        match x {
+          _ => break inner,
+        }
+      }
+    }
+  }
+}
+
+// A lambda is a function: its loops' labels are a fresh scope, so it may
+// reuse the label of a loop around it (decision LB-10).
+fn lambda_reuses_a_label(xs: List<Int>) {
+  each: for x in xs {
+    match x {
+      _ => break each,
+    }
+    let g = fn() {
+      each: for y in xs {
+        match y {
+          _ => break each,
+        }
+      }
+    }
+  }
+}

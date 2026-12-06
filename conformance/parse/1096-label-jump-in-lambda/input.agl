@@ -1,0 +1,9 @@
+module lambdas
+
+// A lambda cannot leave a loop around it: a named jump inside one, with no
+// loop of its own, is E0061, and nothing more (DOC-SPEC 7).
+fn stray(xs: List<Int>) {
+  outer: for x in xs {
+    let f = fn() { break outer }
+  }
+}

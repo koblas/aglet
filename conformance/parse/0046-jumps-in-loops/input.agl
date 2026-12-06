@@ -4,7 +4,7 @@ module jumps
 // #132, CL-5).
 fn f(xs: List<Option<Int>>, c: Bool) -> Int {
   var n = 0
-  for x in xs {
+  each: for x in xs {
     guard let Some(v) = x else {
       continue
     }
@@ -12,7 +12,7 @@ fn f(xs: List<Option<Int>>, c: Bool) -> Int {
       break
     }
     match v {
-      1 => continue,
+      1 => continue each,
       _ => {},
     }
     for y in xs {

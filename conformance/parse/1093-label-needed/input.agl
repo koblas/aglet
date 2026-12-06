@@ -1,0 +1,97 @@
+module needed
+
+// A `break` or `continue` that leaves through a `match` or a `select`, or that
+// acts on a loop other than the innermost, must name its loop (E0062). The
+// safe fix adds the label (DOC-SPEC 7, 11; D-42).
+fn in_match(xs: List<Int>) {
+  for x in xs {
+    match x {
+      0 => continue,
+      _ => {},
+    }
+  }
+}
+
+// Two jumps of one unlabelled loop: one diagnostic each, one whole fix.
+fn two_in_match(xs: List<Int>) {
+  for {
+    match xs.len() {
+      0 => break,
+      1 => continue,
+      _ => {},
+    }
+  }
+}
+
+// A select arm, with the jump inside a block of the arm.
+fn in_select(g: Group, rx: Receiver<Int>) -> Result<(), Cancelled> {
+  for {
+    select {
+      m = rx.recv(g.io) => {
+        guard let Some(n) = m else { break }
+      },
+    }?
+  }
+  return Ok(())
+}
+
+// The loop already has a label: the fix names it.
+fn labelled(xs: List<Int>) {
+  scan: for x in xs {
+    for y in xs {
+      if y > x {
+        continue scan
+      }
+    }
+    match x {
+      0 => break,
+      _ => {},
+    }
+  }
+}
+
+// The fix's name must not repeat an enclosing loop's label.
+fn clash(xs: List<Int>) {
+  run: for x in xs {
+    for {
+      match x {
+        0 => break run,
+        _ => break,
+      }
+    }
+  }
+}
+
+// A jump in a match's scrutinee, or in a select arm's guard, also leaves
+// through it.
+fn in_scrutinee(xs: List<Int>, c: Bool) {
+  for x in xs {
+    match (if c { break } else { x }) {
+      _ => {},
+    }
+  }
+}
+
+fn in_guard(g: Group, rx: Receiver<Int>, c: Bool) -> Result<(), Cancelled> {
+  for {
+    select {
+      m = rx.recv(g.io) if (if c { continue } else { true }) => {},
+      else => {},
+    }?
+  }
+  return Ok(())
+}
+
+// Two unlabelled loops, one inside the other: the fixes give different names.
+fn nested_fixes(xs: List<Int>) {
+  for {
+    match xs.len() {
+      _ => break,
+    }
+    for {
+      match xs.len() {
+        _ => continue,
+      }
+    }
+  }
+}

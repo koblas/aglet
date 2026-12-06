@@ -1,0 +1,25 @@
+module loops
+
+fn forever() {
+  for {
+    break
+  }
+}
+
+fn empty() {
+  for {}
+}
+
+fn search(rows: List<List<Int>>) -> Int {
+  var found = 0
+  rows: for row in rows {
+    for cell in row {
+      match cell {
+        0 => continue rows,
+        _ => {},
+      }
+      found = found + cell
+    }
+  }
+  return found
+}

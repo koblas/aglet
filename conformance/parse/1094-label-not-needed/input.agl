@@ -1,0 +1,164 @@
+module unneeded
+
+// Everywhere a jump needs no name, the bare form is the only form. A label
+// that no jump needs, or a name that labels no enclosing loop, is E0063; the
+// safe fix removes it (DOC-SPEC 7; D-42).
+fn unused(xs: List<Int>) {
+  each: for x in xs {
+    if x > 1 {
+      break
+    }
+  }
+}
+
+// Only named by jumps that need no name: one diagnostic, at the loop's label.
+fn named_needlessly(c: Bool) {
+  spin: while c {
+    if c {
+      continue spin
+    }
+    break spin
+  }
+}
+
+// The label is needed by one jump; another names it where the bare form does.
+fn one_needless(xs: List<Int>) {
+  scan: for x in xs {
+    match x {
+      0 => break scan,
+      _ => {},
+    }
+    if x > 9 {
+      break scan
+    }
+    guard let Some(y) = xs.first() else {
+      continue scan
+    }
+  }
+}
+
+// A name that labels no enclosing loop.
+fn unknown(xs: List<Int>) {
+  for x in xs {
+    if x > 1 {
+      break done
+    }
+  }
+}
+
+// An unknown name inside an arm: removing it leaves a jump that needs a name.
+fn unknown_in_arm(xs: List<Int>) {
+  for x in xs {
+    match x {
+      0 => continue next,
+      _ => {},
+    }
+  }
+}
+
+// A label is in scope only inside its loop.
+fn out_of_scope(xs: List<Int>) {
+  first: for x in xs {
+    match x {
+      0 => break first,
+      _ => {},
+    }
+  }
+  for y in xs {
+    match y {
+      0 => break first,
+      _ => {},
+    }
+  }
+}
+
+// A label must differ from the label of every enclosing loop.
+fn repeated(xs: List<Int>) {
+  rows: for x in xs {
+    rows: for y in xs {
+      match y {
+        0 => break rows,
+        _ => {},
+      }
+    }
+  }
+}
+
+// A lambda cannot leave a loop around it, so the outer label is not in scope.
+fn through_lambda(xs: List<Int>) {
+  outer: for x in xs {
+    match x {
+      0 => break outer,
+      _ => {},
+    }
+    let f = fn() {
+      for {
+        match x {
+          _ => break outer,
+        }
+      }
+    }
+  }
+}
+
+// A label that is not yet in scope: the loop comes later.
+fn later(xs: List<Int>) {
+  for x in xs {
+    match x {
+      _ => break after,
+    }
+  }
+  after: for y in xs {
+    match y {
+      _ => break after,
+    }
+  }
+}
+
+// A label repeated two loops up.
+fn repeated_twice_up(xs: List<Int>) {
+  rows: for x in xs {
+    for y in xs {
+      rows: for z in xs {
+        match z {
+          0 => break rows,
+          _ => {},
+        }
+      }
+    }
+  }
+}
+
+// A jump in a loop's header acts on the loop outside it, which is then its
+// innermost loop: the bare form is the only form (decision LB-9).
+fn in_header(c: Bool) {
+  outer: for {
+    while (if c { break outer } else { true }) {
+    }
+  }
+}
+
+// Named only from a lambda inside the loop: one cause, at the jump.
+fn only_from_lambda(xs: List<Int>) {
+  a: for x in xs {
+    let f = fn() {
+      for {
+        match x {
+          _ => break a,
+        }
+      }
+    }
+  }
+}
+
+// A misspelt name inside a labelled loop: removing it would make the jump act
+// on another loop, so its fix waits for review (decision LB-14).
+fn misspelt(rows: List<List<Int>>) {
+  rows: for r in rows {
+    for c in r {
+      if c == 0 {
+        break rwos
+      }
+    }
+  }
+}

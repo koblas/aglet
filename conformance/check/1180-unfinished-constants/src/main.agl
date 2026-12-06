@@ -25,7 +25,7 @@ fn spend(n: Int) -> Int {
 
 fn forever() -> Int {
   var n = 0
-  while true {
+  for {
     n = n + 1
   }
   return n

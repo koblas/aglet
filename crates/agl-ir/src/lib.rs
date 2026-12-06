@@ -509,8 +509,10 @@ pub enum Expr {
         tail: Option<Box<Expr>>,
     },
     Return(Option<Box<Expr>>),
-    Break,
-    Continue,
+    /// `break`, leaving this many loops before the one it acts on.
+    Break(u32),
+    /// `continue`, leaving this many loops before the one it acts on.
+    Continue(u32),
     /// `e?` on a `Result` or an `Option`.
     Try(Box<Expr>),
     Todo(Loc),

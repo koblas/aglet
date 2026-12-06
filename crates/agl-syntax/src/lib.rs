@@ -8,6 +8,7 @@ pub mod codes;
 pub mod diag;
 pub mod fmt;
 pub mod lexer;
+pub mod loops;
 mod parser;
 pub mod span;
 pub mod syntax_kind;
@@ -80,6 +81,8 @@ pub struct Parsed {
     pub tokens: Vec<Token>,
     pub tree: Tree,
     pub diagnostics: Vec<Diagnostic>,
+    /// Which loop each `break` and `continue` acts on.
+    pub loops: loops::Loops,
 }
 
 /// Which production a source text is parsed as.
@@ -118,11 +121,17 @@ pub fn parse_root(src: &str, root: Root) -> Parsed {
         parser::Parser::new(src, &view, text_errors, rest_is_string).parse(entry);
     let mut diagnostics = lexed.diagnostics;
     diagnostics.extend(parse_diags);
+    let loops = loops::resolve(&tree, &lexed.tokens, src);
+    // The label rules judge whole loops, so a broken parse gets none.
+    if !diagnostics.iter().any(|d| d.severity == Severity::Error) {
+        parser::labels(&tree, &lexed.tokens, src, &loops, &mut diagnostics);
+    }
     diag::sort(&mut diagnostics);
     Parsed {
         tokens: lexed.tokens,
         tree,
         diagnostics,
+        loops,
     }
 }
 

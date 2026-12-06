@@ -54,6 +54,8 @@
       ],
       "newline \n",
       ["ForStmt",
+        "lower each",
+        "punct :",
         "keyword for",
         ["BindPat", "lower x"],
         "keyword in",
@@ -111,7 +113,7 @@
               ["MatchArm",
                 ["LiteralPat", "int 1"],
                 "punct =>",
-                ["ContinueStmt", "keyword continue"],
+                ["ContinueStmt", "keyword continue", "lower each"],
                 "punct ,"
               ],
               "newline \n",

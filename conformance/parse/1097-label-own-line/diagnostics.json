@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected the end of the statement, found `:`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 8,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected the end of the statement, found `:`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 13
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 6,
+        "line": 13
+      }
+    }
+  }
+]

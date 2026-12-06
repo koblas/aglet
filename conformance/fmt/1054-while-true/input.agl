@@ -1,0 +1,36 @@
+module loops
+
+// `while true` is not canonical (E0010): `agl fmt` writes `for`.
+fn forever() {
+  while true {
+    break
+  }
+}
+
+fn empty() {
+  while true {}
+}
+
+fn labelled(xs: List<Int>) {
+  outer: while true {
+    match xs.len() {
+      0 => break outer,
+      _ => {},
+    }
+  }
+}
+
+// Comments around the loop stay where they are.
+fn commented() {
+  // before
+  while true { // after the brace
+    break
+  }
+}
+
+// Only the literal: a condition that is always true is still a condition.
+fn other(c: Bool) {
+  while c || true {
+    break
+  }
+}

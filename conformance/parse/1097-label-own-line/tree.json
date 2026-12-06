@@ -1,0 +1,68 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower labels"]
+  ],
+  "newline \n",
+  "newline \n",
+  "comment // A label shares a line with its loop (decision LB-6).",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower own_line",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower xs",
+        "punct :",
+        ["PathType",
+          "upper List",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct )"
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["NameExpr", "lower outer"]
+      ],
+      ["Error", "punct :", "newline \n", "keyword for", "lower x", "keyword in", "lower xs", "punct {", "newline \n", "keyword break", "newline \n", "punct }"],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  "comment // A label goes only before `for` or `while`.",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower on_if",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower c",
+        "punct :",
+        ["PathType", "upper Bool"]
+      ],
+      "punct )"
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["NameExpr", "lower run"]
+      ],
+      ["Error", "punct :", "keyword if", "lower c", "punct {", "newline \n", "punct }"],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

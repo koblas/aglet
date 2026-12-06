@@ -3,12 +3,12 @@ module relay
 fn pump(io: Io, a: Receiver<Int>, b: Receiver<Int>, out: Sender<Int>) -> Result<(), Cancelled> {
   var a_open = true
   var b_open = true
-  while a_open || b_open {
+  pump: while a_open || b_open {
     select {
       n = a.recv(io) if a_open => { a_open = forward(n) },
       n = b.recv(io) if b_open => handle(n),
-      _ = out.send(io, 0) => continue,
-      _ = io.clock.after(time.seconds(30)).recv(io) => break,
+      _ = out.send(io, 0) => continue pump,
+      _ = io.clock.after(time.seconds(30)).recv(io) => break pump,
       else => return Ok(()),
     }?
   }

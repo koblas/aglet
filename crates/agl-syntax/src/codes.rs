@@ -142,7 +142,13 @@ Fix: join the delimiter onto the last content line (safe).";
         "A `///` line documents the item, member, variant or field that follows it. Before a `bench`, inside a block, or at the end of a file it documents nothing.\n\nExample: `/// measures parsing` above `bench \"parse\" budget(time: 1ms) { … }`.\n\nFix: make it a plain comment, `//`.";
     "E0061", "stray-jump", false,
         "`break` or `continue` outside a loop",
-        "`break` and `continue` act on the innermost loop around them, within their own function or lambda. A lambda is a function, so a `break` inside one cannot leave a loop around it, and a loop's header is not inside the loop.\n\nExample: `for x in xs { let stop = fn() { break } }`, or `break` in a function body with no loop.\n\nFix: move the jump into the loop body, or return a value that tells the loop to stop.";
+        "`break` and `continue` act on the innermost loop around them, or on the loop their label names, within their own function or lambda. A lambda is a function, so a `break` inside one cannot leave a loop around it, and a loop's header is not inside the loop.\n\nExample: `for x in xs { let stop = fn() { break } }`, or `break` in a function body with no loop.\n\nFix: move the jump into the loop body, or return a value that tells the loop to stop.";
+    "E0062", "label-needed", false,
+        "`break` or `continue` that needs a label",
+        "A `break` or `continue` that leaves through a `match` or a `select`, or that acts on a loop other than the innermost, names its loop: `name: for … { … break name … }`. In AGL a jump never stops at a `match` or a `select`, but in Go a bare `break` leaves only a `select`, and in C, Java and Swift only a `switch`, so the code says which loop ends.\n\nExample: `for { select { m = rx.recv(io) => { guard let Some(n) = m else { break } }, }? }`.\n\nFix: label the loop and name it, `listen: for { … break listen … }`. The safe fix adds the label.";
+    "E0063", "label-not-needed", false,
+        "label not needed or not found",
+        "A label is written only where a jump needs it: a jump that leaves through a `match` or a `select`, or acts on an outer loop. Directly in a loop's body, or inside `if` and `guard`, the bare `break` or `continue` is the only form. A label is in scope only inside its loop, and differs from the label of every loop it is inside.\n\nExample: `each: for x in xs { if x > 1 { break each } }`, or `break done` where no loop around it is labelled `done`.\n\nFix: remove the label and the names, `for x in xs { if x > 1 { break } }`. The safe fix removes them.";
     "E0020", "foreign-exceptions", false,
         "exceptions",
         "There are no exceptions: no `try`, `catch` or `throw`.\n\nExample: `try { f() } catch (e) { … }`.\n\nFix: return a `Result` and propagate errors with `?`.";
@@ -215,6 +221,9 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0049", "foreign-block-comment", true,
         "block comment",
         "There are no block comments. Comments are `//` to the end of the line; `///` documents the next item.\n\nExample: `/* note */` is written `// note`.";
+    "E0044", "foreign-loop", false,
+        "foreign endless loop",
+        "The loop with no condition is `for { }`. It repeats until a `break` or a `return` leaves it. There is no `loop` keyword, no `while (true)` and no `for (;;)`, and `while true` is not canonical (E0010).\n\nExample: `loop { … }`.\n\nFix: `for { … }`.";
     "E0021", "foreign-null", false,
         "`null`, `nil` or `undefined`",
         "There is no null value. A value that may be absent has type `Option<T>`, and is `Some(x)` or `None`.\n\nExample: `return null`.\n\nFix: return `None` from a function whose result is an `Option`.";
@@ -316,7 +325,7 @@ Fix: join the delimiter onto the last content line (safe).";
         "A constant's initializer is evaluated at compile time. If evaluating it traps (an overflow, a failed `assert`, a `todo`, a false contract, or a resource limit), the constant has no value, and the program does not compile. The diagnostic names the kind of trap and, when it happens in a function the initializer calls, where.\n\nExample: `let too_big: UInt8 = 200 + 100`.\n\nFix: give the constant a value that fits its type, or compute it in a function that returns a `Result` or an `Option`.";
     "E0262", "unfinished-constant", false,
         "constant initializer does not finish",
-        "A constant's initializer is evaluated at compile time, within a budget of 100,000,000 evaluation steps: each expression evaluated, and each item a sequence yields, is one step. An initializer that has not finished when the budget runs out has no value, and the program does not compile. Running out of the budget is not a trap.\n\nExample: `let spin: Int = forever()`, where `forever` loops with `while true`.\n\nFix: make the computation end, or compute the value at run time in a function.";
+        "A constant's initializer is evaluated at compile time, within a budget of 100,000,000 evaluation steps: each expression evaluated, and each item a sequence yields, is one step. An initializer that has not finished when the budget runs out has no value, and the program does not compile. Running out of the budget is not a trap.\n\nExample: `let spin: Int = forever()`, where `forever` loops with `for {}` and never breaks.\n\nFix: make the computation end, or compute the value at run time in a function.";
     "E0310", "positional-same-type", false,
         "two positional parameters share a type",
         "Positional parameters are told apart by type, so two of them must not have the same declared type; a call could swap them unseen. The receiver does not count.\n\nExample: `fn span(start: Int, end: Int)`.\n\nFix: label one or both after `;`: `fn span(start: Int; end: Int)`, called `span(0, end: 9)`.";

@@ -1,0 +1,42 @@
+module app
+
+// A labelled jump leaves the outer body too: a resource it holds and has not
+// finished is E0500 (DOC-SPEC 7, 10; design 049).
+resource type Handle requires close = { fd: Int }
+
+impl Handle {
+  fn close(take self) -> Int { 1 }
+}
+
+fn make() -> Handle {
+  Handle(0)
+}
+
+fn left_on_break(rows: List<List<Int>>) -> Int {
+  var n = 0
+  rows: for row in rows {
+    let h = make()
+    for x in row {
+      match x {
+        0 => break rows,
+        _ => {},
+      }
+    }
+    n = n + h.close()
+  }
+  return n
+}
+
+fn left_on_continue(rows: List<List<Int>>) -> Int {
+  var n = 0
+  rows: for row in rows {
+    let h = make()
+    for x in row {
+      if x == 0 {
+        continue rows
+      }
+    }
+    n = n + h.close()
+  }
+  return n
+}

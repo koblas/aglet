@@ -1,0 +1,450 @@
+[
+  {
+    "code": "E0063",
+    "docs": "agl explain E0063",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 9,
+                "line": 7
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 3,
+                "line": 7
+              }
+            }
+          }
+        ],
+        "title": "remove the label"
+      }
+    ],
+    "message": "no `break` or `continue` names `each`, so the loop takes no label",
+    "related": [],
+    "rule": "label-not-needed",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0063",
+    "docs": "agl explain E0063",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 9,
+                "line": 16
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 3,
+                "line": 16
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 18
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 15,
+                "line": 18
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 20
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 10,
+                "line": 20
+              }
+            }
+          }
+        ],
+        "title": "remove the label"
+      }
+    ],
+    "message": "no jump needs the label `spin`: each acts on its innermost loop and leaves through no `match` or `select`, so each is written bare",
+    "related": [],
+    "rule": "label-not-needed",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 16
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0063",
+    "docs": "agl explain E0063",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 32
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 12,
+                "line": 32
+              }
+            }
+          }
+        ],
+        "title": "remove the name"
+      }
+    ],
+    "message": "this `break` acts on its innermost loop and leaves through no `match` or `select`, so it is written bare",
+    "related": [],
+    "rule": "label-not-needed",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 32
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 13,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "E0063",
+    "docs": "agl explain E0063",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 35
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 15,
+                "line": 35
+              }
+            }
+          }
+        ],
+        "title": "remove the name"
+      }
+    ],
+    "message": "this `continue` acts on its innermost loop and leaves through no `match` or `select`, so it is written bare",
+    "related": [],
+    "rule": "label-not-needed",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 35
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 16,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "E0063",
+    "docs": "agl explain E0063",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 44
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 12,
+                "line": 44
+              }
+            }
+          }
+        ],
+        "title": "remove the name"
+      }
+    ],
+    "message": "`done` labels no loop around this `break`: a label is in scope only inside its loop, within one function or lambda",
+    "related": [],
+    "rule": "label-not-needed",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 44
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 13,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "E0063",
+    "docs": "agl explain E0063",
+    "fixes": [],
+    "message": "`next` labels no loop around this `continue`: a label is in scope only inside its loop, within one function or lambda",
+    "related": [],
+    "rule": "label-not-needed",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 53
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 21,
+        "line": 53
+      }
+    }
+  },
+  {
+    "code": "E0063",
+    "docs": "agl explain E0063",
+    "fixes": [],
+    "message": "`first` labels no loop around this `break`: a label is in scope only inside its loop, within one function or lambda",
+    "related": [],
+    "rule": "label-not-needed",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 69
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 18,
+        "line": 69
+      }
+    }
+  },
+  {
+    "code": "E0063",
+    "docs": "agl explain E0063",
+    "fixes": [],
+    "message": "`rows` already labels a loop around this one; a label must differ from the label of every loop it is inside",
+    "related": [],
+    "rule": "label-not-needed",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 78
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 78
+      }
+    }
+  },
+  {
+    "code": "E0063",
+    "docs": "agl explain E0063",
+    "fixes": [],
+    "message": "`outer` labels no loop around this `break`: a label is in scope only inside its loop, within one function or lambda",
+    "related": [],
+    "rule": "label-not-needed",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 97
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 22,
+        "line": 97
+      }
+    }
+  },
+  {
+    "code": "E0063",
+    "docs": "agl explain E0063",
+    "fixes": [],
+    "message": "`after` labels no loop around this `break`: a label is in scope only inside its loop, within one function or lambda",
+    "related": [],
+    "rule": "label-not-needed",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 108
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 18,
+        "line": 108
+      }
+    }
+  },
+  {
+    "code": "E0063",
+    "docs": "agl explain E0063",
+    "fixes": [],
+    "message": "`rows` already labels a loop around this one; a label must differ from the label of every loop it is inside",
+    "related": [],
+    "rule": "label-not-needed",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 122
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 7,
+        "line": 122
+      }
+    }
+  },
+  {
+    "code": "E0063",
+    "docs": "agl explain E0063",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 135
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 3,
+                "line": 135
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 30,
+                "line": 136
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 24,
+                "line": 136
+              }
+            }
+          }
+        ],
+        "title": "remove the label"
+      }
+    ],
+    "message": "no jump needs the label `outer`: each acts on its innermost loop and leaves through no `match` or `select`, so each is written bare",
+    "related": [],
+    "rule": "label-not-needed",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 135
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 135
+      }
+    }
+  },
+  {
+    "code": "E0063",
+    "docs": "agl explain E0063",
+    "fixes": [],
+    "message": "`a` labels no loop around this `break`: a label is in scope only inside its loop, within one function or lambda",
+    "related": [],
+    "rule": "label-not-needed",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 147
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 22,
+        "line": 147
+      }
+    }
+  },
+  {
+    "code": "E0063",
+    "docs": "agl explain E0063",
+    "fixes": [],
+    "message": "`rwos` labels no loop around this `break`: a label is in scope only inside its loop, within one function or lambda",
+    "related": [],
+    "rule": "label-not-needed",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 160
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 15,
+        "line": 160
+      }
+    }
+  }
+]

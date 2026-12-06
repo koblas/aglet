@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0061",
+    "docs": "agl explain E0061",
+    "fixes": [],
+    "message": "`break` is outside a loop: it acts on the innermost loop of its own function or lambda, and a lambda cannot leave a loop around it",
+    "related": [],
+    "rule": "stray-jump",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 20,
+        "line": 7
+      }
+    }
+  }
+]

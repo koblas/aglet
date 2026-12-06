@@ -1,0 +1,60 @@
+module app
+
+import std.string
+import std.task
+import std.testing
+import std.time
+
+fn line(text: String) -> String {
+  string.concat(["{\"level\":\"info\",\"message\":\"", text, "\"}"])
+}
+
+fn test_continue_and_break_an_outer_loop(t: Test) {
+  t.equal(search([[1, 2, 0, 3], [4, -1, 5], [6]]), want: [1, 2, 4])
+}
+
+fn test_a_jump_in_a_header_acts_on_an_outer_loop(t: Test) {
+  // 2, then 0 skips 5; 1, then 3.
+  t.equal(header_jump([[2, 0, 5], [1, 3]]), want: 6)
+}
+
+fn test_a_loop_with_no_condition(t: Test) {
+  t.equal(count_to(4), want: 4)
+}
+
+fn test_while_and_while_let_labels(t: Test) {
+  // 1 + 2, `continue outer` at 0, 3, `break inner` at 5, 4, `break outer` at 9.
+  t.equal(drain([1, 2, 0, 3, 5, 4, 9, 7]), want: 103)
+}
+
+fn test_deferred_calls_run_on_a_labelled_break(t: Test) {
+  deferred(t.io.log, [[1, 0, 2], [3]])
+  t.equal(
+    testing.log_lines(t.io),
+    want: [line("cell 1"), line("cell 0"), line("row done"), line("after")],
+  )
+}
+
+// The spec's example: a `select` arm leaves the loop by its label.
+fn test_a_select_arm_names_its_loop(t: Test) -> Result<(), task.Closed | Cancelled> {
+  let (tx, rx) = task.channel<Int>(t.io, capacity: 4)
+  tx.send(t.io, 1)?
+  tx.send(t.io, 2)?
+  tx.close(t.io)
+  var seen: List<Int> = []
+  listen: for {
+    select {
+      m = rx.recv(t.io) => {
+        guard let Some(n) = m else {
+          break listen
+        }
+        seen.push(n)
+      },
+      _ = t.io.clock.after(time.seconds(5)).recv(t.io) => {
+        break listen
+      },
+    }?
+  }
+  t.equal(seen, want: [1, 2])
+  return Ok(())
+}

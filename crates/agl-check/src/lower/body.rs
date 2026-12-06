@@ -613,6 +613,12 @@ impl<'c, 'a> Body<'c, 'a> {
         })
     }
 
+    /// How many loops the `break` or `continue` at `n` leaves before the one
+    /// it acts on (spec section 7, "Loop labels").
+    fn outer(&self, n: u32) -> u32 {
+        self.ast().parsed.loops.target(n).map_or(0, |t| t.outer)
+    }
+
     /// The expression children of `n`.
     fn exprs(&self, n: u32) -> Vec<u32> {
         self.ast()
@@ -668,8 +674,9 @@ impl<'c, 'a> Body<'c, 'a> {
                 let v = self.exprs(n).first().map(|&e| Box::new(self.expr(e)));
                 Expr::Return(v)
             }
-            SyntaxKind::BreakStmt => Expr::Break,
-            SyntaxKind::ContinueStmt => Expr::Continue,
+            // How many loops the jump leaves before the one it acts on.
+            SyntaxKind::BreakStmt => Expr::Break(self.outer(n)),
+            SyntaxKind::ContinueStmt => Expr::Continue(self.outer(n)),
             SyntaxKind::TryExpr => match self.exprs(n).first() {
                 Some(&e) => Expr::Try(Box::new(self.expr(e))),
                 None => self.unsupported(n, "internal error: `?` with no operand".into()),
@@ -1852,6 +1859,16 @@ impl<'c, 'a> Body<'c, 'a> {
                 }
             }
             SyntaxKind::ForStmt => self.for_stmt(n),
+            // `for { }` runs as `while true { }` would.
+            SyntaxKind::LoopStmt => {
+                let Some(&b) = self.exprs(n).first() else {
+                    return Stmt::Expr(self.unsupported(n, "internal error: a `for { }`".into()));
+                };
+                Stmt::While {
+                    cond: Expr::Bool(true),
+                    body: self.expr(b),
+                }
+            }
             SyntaxKind::GuardStmt => self.guard(n),
             // A deferred call runs when its block exits normally (design
             // 044).
@@ -2194,6 +2211,7 @@ fn is_stmt(k: SyntaxKind) -> bool {
             | SyntaxKind::VarStmt
             | SyntaxKind::AssignStmt
             | SyntaxKind::ForStmt
+            | SyntaxKind::LoopStmt
             | SyntaxKind::WhileStmt
             | SyntaxKind::WhileLetStmt
             | SyntaxKind::GuardStmt

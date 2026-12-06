@@ -54,8 +54,10 @@ pub(crate) enum Flow {
     /// A `?` that leaves with its `Err` or `None`: a failure exit, so the
     /// blocks it leaves run no deferred call (DOC-SPEC 10, "Defer").
     Leave(Value),
-    Break,
-    Continue,
+    /// `break`, with how many loops it leaves before the one it acts on.
+    Break(u32),
+    /// `continue`, with how many loops it leaves before the one it acts on.
+    Continue(u32),
     Fail(Failure),
 }
 
@@ -304,7 +306,7 @@ impl<'p> Interp<'p> {
             Ok(v) => Ok(v),
             Err(Flow::Fail(f)) => Err(f),
             Err(Flow::Return(v) | Flow::Leave(v)) => Ok(v),
-            Err(Flow::Break | Flow::Continue) => Err(Failure {
+            Err(Flow::Break(_) | Flow::Continue(_)) => Err(Failure {
                 stop: Stop::Unsupported("internal error: `break` outside a loop".into()),
                 loc: None,
             }),
@@ -517,7 +519,7 @@ impl<'p> Interp<'p> {
     fn body(&mut self, body: &Expr) -> Eval<Value> {
         match self.eval(body) {
             Ok(v) | Err(Flow::Return(v) | Flow::Leave(v)) => Ok(v),
-            Err(Flow::Break | Flow::Continue) => {
+            Err(Flow::Break(_) | Flow::Continue(_)) => {
                 fail(Stop::Unsupported(outside_a_loop()), self.here)
             }
             Err(e) => Err(e),
@@ -859,8 +861,8 @@ impl<'p> Interp<'p> {
                 };
                 Err(Flow::Return(v))
             }
-            Expr::Break => Err(Flow::Break),
-            Expr::Continue => Err(Flow::Continue),
+            Expr::Break(n) => Err(Flow::Break(*n)),
+            Expr::Continue(n) => Err(Flow::Continue(*n)),
             Expr::Try(x) => {
                 let v = self.eval(x)?;
                 let Value::Data(d) = &v else {
@@ -1021,7 +1023,7 @@ impl<'p> Interp<'p> {
             return out;
         }
         match &out {
-            Ok(_) | Err(Flow::Return(_) | Flow::Break | Flow::Continue) => {}
+            Ok(_) | Err(Flow::Return(_) | Flow::Break(_) | Flow::Continue(_)) => {}
             Err(Flow::Leave(_) | Flow::Fail(_)) => return out,
         }
         for call in deferred.iter().rev() {
@@ -1127,11 +1129,14 @@ impl<'p> Interp<'p> {
         }
     }
 
-    /// Runs a loop body: `false` when it breaks.
+    /// Runs a loop body: `false` when it breaks. A jump that acts on a loop
+    /// outside this one leaves it, with one loop fewer to go.
     fn loop_body(&mut self, body: &Expr) -> Eval<bool> {
         match self.eval(body) {
-            Ok(_) | Err(Flow::Continue) => Ok(true),
-            Err(Flow::Break) => Ok(false),
+            Ok(_) | Err(Flow::Continue(0)) => Ok(true),
+            Err(Flow::Break(0)) => Ok(false),
+            Err(Flow::Break(n)) => Err(Flow::Break(n - 1)),
+            Err(Flow::Continue(n)) => Err(Flow::Continue(n - 1)),
             Err(e) => Err(e),
         }
     }
@@ -1400,7 +1405,7 @@ impl<'p> Interp<'p> {
         }
         match self.eval(&l.body) {
             Ok(v) | Err(Flow::Return(v) | Flow::Leave(v)) => Ok(v),
-            Err(Flow::Break | Flow::Continue) => {
+            Err(Flow::Break(_) | Flow::Continue(_)) => {
                 fail(Stop::Unsupported(outside_a_loop()), self.here)
             }
             Err(e) => Err(e),

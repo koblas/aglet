@@ -1,8 +1,9 @@
 {
   "002": "does not parse with any one root (known-defects.json: an item and a call-site statement in one fragment, P-21), so it is never formatted",
-  "011": "adjacent items with no blank line; a trailing comment aligned by hand (F-19)",
-  "015": "adjacent items with no blank line between them",
-  "016": "a trailing comment aligned by hand (F-19)",
+  "007": "a `guard let` block on one line; the formatter always breaks it (DOC-SPEC 14)",
+  "012": "adjacent items with no blank line; a trailing comment aligned by hand (F-19)",
+  "016": "adjacent items with no blank line between them",
   "017": "a trailing comment aligned by hand (F-19)",
-  "018": "a trailing comment aligned by hand (F-19)"
+  "018": "a trailing comment aligned by hand (F-19)",
+  "019": "a trailing comment aligned by hand (F-19)"
 }

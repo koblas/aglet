@@ -1,1 +1,1 @@
-type Sku = String matching "[A-Z]-[0-9]{3}"
+type Name = String len 1..=64

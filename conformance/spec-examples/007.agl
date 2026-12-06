@@ -1,6 +1,9 @@
-let owner = match accounts.get(id) {
-  Some(found) => found,
-  None => {
-    assert false, "id was validated by the caller"
-  },
+listen: for {
+  select {
+    m = rx.recv(g.io) => {
+      guard let Some(n) = m else { break listen }
+      seen.push(n)
+    },
+    _ = g.io.clock.after(time.seconds(5)).recv(g.io) => { break listen },
+  }?
 }

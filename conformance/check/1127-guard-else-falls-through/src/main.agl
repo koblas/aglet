@@ -25,7 +25,7 @@ fn one_branch(o: Option<Int>; strict: Bool) -> Int {
 
 fn while_true(o: Option<Int>) -> Int {
   guard let Some(n) = o else {
-    while true {}
+    for {}
   }
   return n
 }

@@ -10,6 +10,9 @@ mod cursor;
 mod exprs;
 mod idioms;
 mod items;
+mod labels;
+
+pub(crate) use labels::check as labels;
 mod patterns;
 mod recover;
 mod region;

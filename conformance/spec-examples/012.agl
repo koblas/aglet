@@ -1,10 +1,5 @@
-fn count_or_zero(io: Io, deps: Deps, sku: Sku) -> Result<Int, Cancelled> {
-  match inventory.count(io, deps.inventory, sku) {
-    Ok(n) => Ok(n),
-    Err(e is inventory.Error) => {
-      io.log.warn(f"count failed: {e}")
-      Ok(0)
-    },
-    Err(e is Cancelled) => Err(e),
-  }
-}
+foreign resource type Stream = "ZSTD_freeCStream"      // called to abandon one
+
+foreign fn stream_new() -> Option<Stream> = "ZSTD_createCStream"
+foreign fn compress_bound(size: c.Size) -> c.Size = "ZSTD_compressBound"
+foreign fn compress_into(out: mut Bytes; input: Bytes, level: Int32) -> Int = "agl_zstd_compress"

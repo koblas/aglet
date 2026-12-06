@@ -1,0 +1,15 @@
+module labels
+
+// A label shares a line with its loop (decision LB-6).
+fn own_line(xs: List<Int>) {
+  outer:
+  for x in xs {
+    break
+  }
+}
+
+// A label goes only before `for` or `while`.
+fn on_if(c: Bool) {
+  run: if c {
+  }
+}

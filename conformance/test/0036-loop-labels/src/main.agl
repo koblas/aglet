@@ -1,0 +1,91 @@
+module app
+
+// Labelled `break` and `continue` at run time (DOC-SPEC 7, "Loop labels";
+// design 049).
+
+// The first cell of each row up to the first zero; a negative cell ends the
+// whole search.
+pub fn search(rows: List<List<Int>>) -> List<Int> {
+  var out: List<Int> = []
+  rows: for row in rows {
+    for cell in row {
+      match cell {
+        0 => continue rows,
+        _ => {},
+      }
+      if cell < 0 {
+        break rows
+      }
+      out.push(cell)
+    }
+  }
+  return out
+}
+
+// `for {}` repeats until a `break` leaves it.
+pub fn count_to(n: Int) -> Int {
+  var i = 0
+  for {
+    if i == n {
+      break
+    }
+    i = i + 1
+  }
+  return i
+}
+
+// A labelled jump from a `while let` inside a `while`.
+pub fn drain(xs: List<Int>) -> Int {
+  var i = 0
+  var total = 0
+  var rounds = 0
+  outer: while rounds < 3 {
+    rounds = rounds + 1
+    inner: while let Some(x) = xs.get(i) {
+      i = i + 1
+      match x {
+        0 => continue outer,
+        9 => break outer,
+        _ => {},
+      }
+      match x {
+        5 => break inner,
+        _ => {
+          total = total + x
+        },
+      }
+    }
+  }
+  return total * 10 + rounds
+}
+
+// Each deferred call runs as a labelled `break` leaves its block.
+pub fn deferred(log: Log, rows: List<List<Int>>) {
+  rows: for row in rows {
+    defer log.info("row done")
+    for cell in row {
+      defer log.info(f"cell {cell}")
+      match cell {
+        0 => break rows,
+        _ => {},
+      }
+    }
+  }
+  log.info("after")
+}
+
+// A jump in a loop's header acts on the loop outside it: here `continue rows`
+// from the inner `while`'s condition skips the rest of that row.
+pub fn header_jump(rows: List<List<Int>>) -> Int {
+  var seen = 0
+  rows: for row in rows {
+    for cell in row {
+      var i = 0
+      while if cell == 0 { continue rows } else { i < cell } {
+        i = i + 1
+        seen = seen + 1
+      }
+    }
+  }
+  return seen
+}

@@ -26,10 +26,10 @@ pub use imports::import_key;
 
 use crate::diag::{Diagnostic, Severity};
 use crate::syntax_kind::SyntaxKind;
-use crate::token::{Punct, Token, TokenKind};
+use crate::token::{Keyword, Punct, Token, TokenKind};
 use crate::tree::{Child, Tree};
 use crate::{Parsed, Root, parse_root};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 /// The line width.
 pub const WIDTH: usize = 100;
@@ -163,11 +163,16 @@ pub(crate) fn has_errors(parsed: &Parsed) -> bool {
 /// `FieldPat` node, leaving the bare `total` (spec section 7). For a
 /// function or closure body that is only `return x`: the `return` token,
 /// and the `ReturnStmt` in `returns`, which prints and compares as the
-/// `ExprStmt` `x` (spec section 7, "Function results").
+/// `ExprStmt` `x` (spec section 7, "Function results"). For `while true`:
+/// the `while` token in `renames`, printed as `for`, the `true` literal
+/// dropped, and the loop in `loops`, which compares as a `LoopStmt` (spec
+/// section 7, "A loop with no condition").
 pub(crate) struct UnitResults {
     pub(crate) tokens: HashSet<u32>,
     pub(crate) nodes: HashSet<u32>,
     pub(crate) returns: HashSet<u32>,
+    pub(crate) loops: HashSet<u32>,
+    pub(crate) renames: HashMap<u32, &'static str>,
     /// For each dropped final `return`: its tokens, and the `}` that takes
     /// their comments.
     pub(crate) ends: Vec<(Vec<u32>, u32)>,
@@ -178,6 +183,8 @@ pub(crate) fn unit_results(src: &str, tree: &Tree, tokens: &[Token]) -> UnitResu
         tokens: HashSet::new(),
         nodes: HashSet::new(),
         returns: HashSet::new(),
+        loops: HashSet::new(),
+        renames: HashMap::new(),
         ends: Vec::new(),
     };
     let len = u32::try_from(tree.len()).unwrap_or(u32::MAX);
@@ -188,6 +195,9 @@ pub(crate) fn unit_results(src: &str, tree: &Tree, tokens: &[Token]) -> UnitResu
         }
         if matches!(tree.kind(n), Some(SyntaxKind::FnDecl | SyntaxKind::Lambda)) {
             lone_return(tree, tokens, n, &mut out);
+        }
+        if tree.kind(n) == Some(SyntaxKind::WhileStmt) {
+            while_true(tree, tokens, n, &mut out);
         }
         if !matches!(
             tree.kind(n),
@@ -248,6 +258,28 @@ pub(crate) fn unit_results(src: &str, tree: &Tree, tokens: &[Token]) -> UnitResu
         }
     }
     out
+}
+
+/// `while true { … }` prints as `for { … }`: the condition is the literal
+/// `true` itself. A parenthesised `true` is E0044, and a comment cannot sit
+/// between `while` and `true`, so neither reaches here.
+fn while_true(tree: &Tree, tokens: &[Token], n: u32, out: &mut UnitResults) {
+    let kind = |t: u32| tokens.get(t as usize).map(|k| k.kind);
+    // A label's two tokens come first.
+    let mut kids = tree.children(n).iter().skip_while(
+        |c| !matches!(c, Child::Token(t) if kind(*t) == Some(TokenKind::Keyword(Keyword::While))),
+    );
+    let (Some(Child::Token(kw)), Some(Child::Node(cond))) = (kids.next(), kids.next()) else {
+        return;
+    };
+    if let [Child::Token(lit)] = tree.children(*cond)
+        && kind(*lit) == Some(TokenKind::Keyword(Keyword::True))
+    {
+        out.renames.insert(*kw, "for");
+        out.tokens.insert(*lit);
+        out.nodes.insert(*cond);
+        out.loops.insert(n);
+    }
 }
 
 /// `total: total` with nothing else between: drop the label, the `:` and

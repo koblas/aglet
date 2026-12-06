@@ -1,1 +1,9 @@
-type Percent = Int in 0..=100
+let outcome = apply_changes(tx)          // tx is lent; every ? is inside this call
+match outcome {
+  Ok(_) => { tx.commit()? },
+  Err(e) => {
+    // the literal finishes tx, so it takes it. The first error is the one reported
+    let _ = io.shielded(time.seconds(2), fn(inner) { tx.rollback().ok() })
+    return Err(e)
+  },
+}

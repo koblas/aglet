@@ -146,17 +146,16 @@ fn a_timer_in_the_arm_is_an_idle_timeout(t: Test) -> Result<(), Cancelled> {
         return io.clock.sleep(time.seconds(60))
       })
       var seen: List<Int> = []
-      var going = true
-      while going {
+      listen: for {
         select {
           m = rx.recv(g.io) => {
             guard let Some(n) = m else {
-              break
+              break listen
             }
             seen.push(n)
           },
           _ = g.io.clock.after(time.seconds(5)).recv(g.io) => {
-            going = false
+            break listen
           },
         }?
       }
@@ -176,7 +175,7 @@ fn a_timer_before_the_loop_is_a_deadline(t: Test) -> Result<(), Cancelled> {
     .group(fn(g) -> Result<Int, Cancelled> {
       let job = g.spawn(fn(io) -> Result<(), task.Closed | Cancelled> {
         var n = 0
-        while true {
+        for {
           io.clock.sleep(time.seconds(2))?
           n = n + 1
           tx.send(io, n)?
@@ -184,12 +183,12 @@ fn a_timer_before_the_loop_is_a_deadline(t: Test) -> Result<(), Cancelled> {
         return Ok(())
       })
       var count = 0
-      while true {
+      listen: for {
         select {
           _ = rx.recv(g.io) => {
             count = count + 1
           },
-          _ = deadline.recv(g.io) => break,
+          _ = deadline.recv(g.io) => break listen,
         }?
       }
       job.cancel()
@@ -296,14 +295,14 @@ fn jumps_leave_through_the_select(t: Test) -> Result<(), task.Closed | Cancelled
   }
   tx.close(t.io)
   var odd = 0
-  while true {
+  drain: for {
     select {
       m = rx.recv(t.io) => {
         guard let Some(n) = m else {
-          break
+          break drain
         }
         if n % 2 == 0 {
-          continue
+          continue drain
         }
         odd = odd + n
       },
@@ -319,7 +318,7 @@ fn first_odd(io: Io, items: List<Int>) -> Result<Int, task.Closed | Cancelled> {
   for n in items {
     tx.send(io, n)?
   }
-  while true {
+  for {
     select {
       m = rx.recv(io) => {
         let n = m.or(0)

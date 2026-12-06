@@ -1,0 +1,46 @@
+module idioms
+
+// The loop with no condition is `for {}`; another language's spelling is E0044
+// (DOC-SPEC 14).
+fn rust_loop() {
+  loop {
+    break
+  }
+}
+
+fn c_while() {
+  while (true) {
+    break
+  }
+}
+
+fn c_for() {
+  for (;;) {
+    break
+  }
+}
+
+fn labelled_loop() {
+  outer: loop {
+    break
+  }
+}
+
+fn labelled_c_for() {
+  outer: for (;;) {
+    break
+  }
+}
+
+fn labelled_c_while() {
+  outer: while (true) {
+    break
+  }
+}
+
+fn loop_as_value() -> Int {
+  let x = loop {
+    break
+  }
+  return 0
+}

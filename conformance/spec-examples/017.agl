@@ -1,6 +1,10 @@
-fn save(files: Fs, path: String; content: String) -> Result<(), fs.Error | stream.Error | Cancelled> {
-  let out = files.create(path)?
-  defer out.finish()?                      // on normal exit: flushes and reports
-  out.write_string(content)?               // on Err, the runtime abandons out, and finish does not run
+fn copy_file(files: Fs; from: String, to: String) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let source = files.open(from)?           // a reader; it releases itself at scope exit
+  let target = files.create(to)?
+  defer target.finish()?                   // on normal exit: flushes and reports
+  var chunk = Bytes.empty()
+  while let Some(_) = source.read_into(mut chunk, max: 65536)? {
+    target.write(chunk)?                   // lends chunk: no copy
+  }
   return Ok(())
 }
