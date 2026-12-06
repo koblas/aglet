@@ -1,0 +1,33 @@
+module app.score
+
+pub opaque type Score = Int in 0..=100
+
+pub opaque type Few = List<Int> len 0..=3
+
+pub opaque type Other = Int in 0..=50
+
+pub fn make(n: Int) -> Score {
+  if n < 0 {
+    0
+  } else if n > 100 {
+    100
+  } else {
+    n
+  }
+}
+
+// Inside its home module a value of the base may enter it.
+pub fn grow(f: mut Few) {
+  f = [1]
+}
+
+pub fn few() -> Few {
+  []
+}
+
+impl Few {
+  // The type's own `mut self` method keeps its values its own.
+  pub fn drop_all(mut self) {
+    self = []
+  }
+}

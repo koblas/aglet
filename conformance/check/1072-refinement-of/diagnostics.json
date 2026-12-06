@@ -118,25 +118,5 @@
         "line": 32
       }
     }
-  },
-  {
-    "code": "E0197",
-    "docs": "agl explain E0197",
-    "fixes": [],
-    "message": "`m.Opq` is `pub opaque`: only its own module makes its values, so a literal cannot be one here",
-    "related": [],
-    "rule": "private-member",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 9,
-        "line": 37
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 8,
-        "line": 37
-      }
-    }
   }
 ]

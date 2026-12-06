@@ -82,3 +82,9 @@ fn calls() -> Int {
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   Ok(())
 }
+
+// A bare type parameter passed on is never a resource there (DOC-SPEC 10,
+// rule 6), so taking it is E0502 at the call (#271).
+fn outer<T>(x: T) -> Int {
+  give(take x)
+}

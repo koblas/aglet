@@ -253,6 +253,14 @@ pub(crate) struct Walk<'e, 'a> {
     /// module's opaque refinement passed where a wider type may be written
     /// is E0197 (decision RC-11).
     mut_arg_params: Vec<(u32, Ty)>,
+    /// The receiver of each `mut self` method call, the method's receiver
+    /// type and its name (decisions RC-11, IV-7).
+    mut_self_calls: Vec<(u32, Ty, String)>,
+    /// The later branches, arms and elements of joins with no expected
+    /// type, typed against the first one's base (decision RC-8).
+    join_kids: HashSet<u32>,
+    /// The values of each nested join that kept its base type, by node.
+    join_leaves: HashMap<u32, Vec<(u32, Ty)>>,
     /// Each `take` whose type a call's type parameter decides: an argument
     /// at a generic `take T` parameter, or an untyped function literal
     /// parameter. Judged once settled (E0502, decision MC-14).
@@ -262,9 +270,6 @@ pub(crate) struct Walk<'e, 'a> {
     node_tys: Vec<(u32, Ty)>,
     /// Each `/` and `%`: its divisor is judged after the file (E0710).
     div_sites: Vec<u32>,
-    /// Each receiver of a `mut self` method, with the method's `self`
-    /// type: a refined place there is written back (decision IV-7).
-    mut_self_sites: Vec<(u32, Ty)>,
     /// The callee node of every call.
     called: HashSet<u32>,
 }
@@ -393,10 +398,12 @@ pub(crate) fn check_file(
         placeholders: Vec::new(),
         refine_sites: Vec::new(),
         mut_arg_params: Vec::new(),
+        mut_self_calls: Vec::new(),
+        join_kids: HashSet::new(),
+        join_leaves: HashMap::new(),
         take_sites: Vec::new(),
         node_tys: Vec::new(),
         div_sites: Vec::new(),
-        mut_self_sites: Vec::new(),
     };
     w.sc_written = w.written_second_class();
     // The earlier passes' errors, sorted, for a conversion's `quiet`.
@@ -824,6 +831,13 @@ impl Walk<'_, '_> {
         let p_last = parent.last_expr;
         let p_ann = parent.ann.clone();
         let p_kid0 = parent.kids.first().map(|(_, t)| t.clone());
+        // A list's first element that is not `Never` (DOC-SPEC 4, rule 2).
+        let p_live0 = parent
+            .kids
+            .iter()
+            .map(|(_, t)| t)
+            .find(|t| !matches!(self.tab.walk(t), Ty::Never))
+            .cloned();
         let p_range = parent.range;
         let p_has_else = parent.has_else;
         let p_first = parent.first.clone();
@@ -1031,7 +1045,10 @@ impl Walk<'_, '_> {
                         Expect::Ty(_) => Expect::None,
                         Expect::None if !p_has_else => Expect::Discard,
                         Expect::None => match p_first {
-                            Some(t) if index == 2 => Expect::Ty(t),
+                            Some(t) if index == 2 => {
+                                self.join_kids.insert(n);
+                                Expect::Ty(self.join_expect(&t))
+                            }
                             _ => Expect::None,
                         },
                     }
@@ -1042,7 +1059,10 @@ impl Walk<'_, '_> {
                     Expect::Discard => Expect::Discard,
                     Expect::Ty(e) => Expect::Ty(e),
                     Expect::None => match p_first {
-                        Some(t) => Expect::Ty(t),
+                        Some(t) => {
+                            self.join_kids.insert(n);
+                            Expect::Ty(self.join_expect(&t))
+                        }
                         None => Expect::None,
                     },
                 },
@@ -1081,7 +1101,14 @@ impl Walk<'_, '_> {
                     },
                     _ => None,
                 };
-                match elem.or(p_kid0) {
+                let joined = match (&elem, p_live0) {
+                    (None, Some(t)) => {
+                        self.join_kids.insert(n);
+                        Some(self.join_expect(&t))
+                    }
+                    _ => None,
+                };
+                match elem.or(joined) {
                     Some(t) => Expect::Ty(t),
                     None => Expect::None,
                 }
@@ -1359,6 +1386,11 @@ impl Walk<'_, '_> {
                         t if !matches!(op, Punct::EqEq | Punct::NotEq) && !ordered(&t) => {
                             Expect::None
                         }
+                        // An operand is read at the base type, a literal
+                        // included (DOC-SPEC 3, Visibility; DOC-SPEC 12).
+                        t if self.env.refinement_base(&t).is_some() => {
+                            Expect::Ty(self.env.root(&t))
+                        }
                         t => Expect::Ty(t),
                     },
                     _ => Expect::None,
@@ -1442,17 +1474,37 @@ impl Walk<'_, '_> {
                     self.implicit_give(*e, t);
                 }
                 self.element_second_class(kind, &f.kids, &expect);
-                Ty::Tuple(f.kids.iter().map(|(_, t)| t.clone()).collect())
+                // Written where a tuple is expected, each element was checked
+                // against its slot, so the tuple has the expected type: `(5,
+                // 1)` at `(Pct, Int)` (decision RC-3).
+                match &expect {
+                    Expect::Ty(e) => match self.tab.shallow(e) {
+                        Ty::Tuple(ts) if ts.len() == f.kids.len() => Ty::Tuple(ts),
+                        _ => Ty::Tuple(f.kids.iter().map(|(_, t)| t.clone()).collect()),
+                    },
+                    _ => Ty::Tuple(f.kids.iter().map(|(_, t)| t.clone()).collect()),
+                }
             }
             SyntaxKind::ListExpr => {
                 self.sequence_overlap(n, capture::Seq::List);
                 self.element_second_class(kind, &f.kids, &expect);
                 match (&expect, f.kids.first()) {
-                    (_, Some((_, t))) => Ty::prelude("List", vec![t.clone()]),
-                    (Expect::Ty(e), None)
+                    // Written where a list is expected, each element was
+                    // checked against the element type, so the list has the
+                    // expected type: `[5]` at `List<Pct>` (decision RC-3).
+                    (Expect::Ty(e), _)
                         if matches!(self.tab.shallow(e), Ty::Named(Def::Prelude("List"), _)) =>
                     {
                         e.clone()
+                    }
+                    (_, Some((_, t))) => {
+                        let live = f
+                            .kids
+                            .iter()
+                            .map(|(_, t)| t)
+                            .find(|t| !matches!(self.tab.walk(t), Ty::Never));
+                        let t = live.unwrap_or(t).clone();
+                        Ty::prelude("List", vec![self.join_of(&f.kids, t)])
                     }
                     _ => {
                         let v = self.tab.fresh(Origin::EmptyList);
@@ -1485,15 +1537,18 @@ impl Walk<'_, '_> {
                     Expect::Discard => Ty::Unit,
                     // Every arm leaves: `Never`, as for an `if`.
                     Expect::Ty(_) if f.first.is_none() && f.kids.len() > 1 => Ty::Never,
-                    Expect::Ty(e) => e.clone(),
-                    Expect::None => {
-                        let arms: Vec<Ty> = f.kids.iter().skip(1).map(|(_, t)| t.clone()).collect();
-                        match &f.first {
-                            Some(t) => t.clone(),
-                            None if arms.is_empty() => Ty::Unknown,
-                            None => Ty::Never,
-                        }
+                    Expect::Ty(e) => {
+                        let e = e.clone();
+                        self.narrow_join(n, f.kids.get(1..).unwrap_or_default(), &e)
                     }
+                    Expect::None => match &f.first {
+                        Some(t) => {
+                            let t = t.clone();
+                            self.join_of(f.kids.get(1..).unwrap_or_default(), t)
+                        }
+                        None if f.kids.len() <= 1 => Ty::Unknown,
+                        None => Ty::Never,
+                    },
                 }
             }
             SyntaxKind::Block => self.block_type(&f, &expect),
@@ -1613,7 +1668,7 @@ impl Walk<'_, '_> {
                     if matches!(head, Ty::Var(_)) || self.env.refinement_base(head).is_some() {
                         let lit =
                             matches!(self.tab.shallow(&ty), Ty::Var(v) if self.tab.is_literal(v));
-                        let read = self.sibling_expect();
+                        let read = self.operand();
                         self.refine_sites
                             .push((n, e.clone(), ty.clone(), lit, read));
                     }
@@ -1670,17 +1725,247 @@ impl Walk<'_, '_> {
             {
                 Ty::Never
             }
-            Expect::Ty(e) => e.clone(),
+            Expect::Ty(e) => self.narrow_join(f.node, f.kids.get(1..).unwrap_or_default(), e),
             Expect::None => {
                 let then = f.kids.get(1).map(|(_, t)| t.clone()).unwrap_or(Ty::Unknown);
                 let other = f.kids.get(2).map(|(_, t)| t.clone()).unwrap_or(Ty::Unknown);
                 match f.first.clone() {
-                    Some(t) => t,
+                    Some(t) => self.join_of(f.kids.get(1..).unwrap_or_default(), t),
                     None if matches!(self.tab.shallow(&then), Ty::Never) => other,
                     None => then,
                 }
             }
         }
+    }
+
+    /// What a later branch, arm or element of a join with no expected type
+    /// is typed against: the first one's type `t`, or its base when `t` is
+    /// a refinement, so a base value enters no refinement (decision RC-8).
+    /// A base value beside another module's `pub opaque` refinement is
+    /// [`Self::join_opaque`]'s E0197.
+    fn join_expect(&self, t: &Ty) -> Ty {
+        let r = self.tab.resolve(t);
+        if self.env.refinement_base(&r).is_none() {
+            return t.clone();
+        }
+        self.env.root(&r)
+    }
+
+    /// The first level of `t`'s refinement chain that is another module's
+    /// `pub opaque` refinement.
+    fn opaque_level(&self, t: &Ty) -> Option<Ty> {
+        self.refinement_chain(t)
+            .into_iter()
+            .find(|level| self.opaque_elsewhere(level))
+    }
+
+    /// The type of a join with no expected type, of values `vals` whose
+    /// first that is not `Never` has type `first` (DOC-SPEC 4, subtyping
+    /// rule 1; decision RC-8):
+    /// - a later value that does not fit the first's base has its E0200:
+    ///   `Unknown`, so no use after it reports the same cause (#264);
+    /// - a value at another module's opaque refinement: that refinement,
+    ///   with E0197 at each base value (DOC-SPEC 3, Visibility);
+    /// - otherwise the first level of `first`'s refinement chain that every
+    ///   value lies in, else its base. A literal lies in none.
+    fn join_of(&mut self, vals: &[(u32, Ty)], first: Ty) -> Ty {
+        let vals: Vec<(u32, Ty)> = vals
+            .iter()
+            .map(|(n, t)| (*n, self.tab.resolve(t)))
+            .filter(|(_, t)| !matches!(t, Ty::Never | Ty::Unknown))
+            .collect();
+        let head = self.tab.resolve(&first);
+        let want = self.join_expect(&head);
+        let mut past_first = false;
+        for (n, t) in &vals {
+            if !past_first && *t == head {
+                past_first = true;
+                continue;
+            }
+            if !self.trial(|w| w.unify_top(t, &want)) || self.mismatched_at(*n) {
+                return Ty::Unknown;
+            }
+        }
+        if let Some(o) = self.join_opaque(&vals) {
+            return o;
+        }
+        let head = self.tab.resolve(&first);
+        if self.env.refinement_base(&head).is_none() {
+            return first;
+        }
+        self.join_level(&vals, &head)
+            .unwrap_or_else(|| self.env.root(&head))
+    }
+
+    /// The type of a join whose node `n` has the expected type `e`, of
+    /// values `vals` each checked against `e`: `e`, or, when `n` is a
+    /// later value of an outer join (`else if`, an `if` as an arm) and
+    /// `e` is that join's base, the narrower type [`Self::join_of`] would
+    /// give, so a nested join keeps its refinement and its E0197.
+    fn narrow_join(&mut self, n: u32, vals: &[(u32, Ty)], e: &Ty) -> Ty {
+        if !self.under_join(n) {
+            return e.clone();
+        }
+        let base = self.tab.resolve(e);
+        if self.env.refinement_base(&base).is_some() || matches!(base, Ty::Var(_)) {
+            return e.clone();
+        }
+        // A value with its E0200 makes the nested join `Unknown`, as at the
+        // top (#264).
+        if vals.iter().any(|(v, _)| self.mismatched_at(*v)) {
+            return Ty::Unknown;
+        }
+        let vals: Vec<(u32, Ty)> = vals
+            .iter()
+            .map(|(n, t)| (*n, self.tab.resolve(t)))
+            .filter(|(_, t)| !matches!(t, Ty::Never | Ty::Unknown))
+            .collect();
+        if let Some(o) = self.join_opaque(&vals) {
+            return o;
+        }
+        let Some((_, head)) = vals.first().cloned() else {
+            return e.clone();
+        };
+        let t = match self.join_level(&vals, &head) {
+            Some(level) if self.env.root(&level) == base => level,
+            _ => e.clone(),
+        };
+        // An outer join's E0197 goes to each of these values.
+        self.join_leaves.insert(n, vals);
+        t
+    }
+
+    /// Whether value node `n` has an E0200 at its tail expression.
+    fn mismatched_at(&self, n: u32) -> bool {
+        let at = self.ast.span(self.tail_value(n));
+        self.out.iter().any(|d| d.code == "E0200" && d.span == at)
+    }
+
+    /// Whether node `n`, or a block, statement, parentheses or arm that
+    /// passes `n`'s value on, is a later value of a join (`join_kids`).
+    fn under_join(&self, n: u32) -> bool {
+        if self.join_kids.contains(&n) {
+            return true;
+        }
+        for f in self.frames.iter().rev() {
+            if self.join_kids.contains(&f.node) {
+                return true;
+            }
+            if !matches!(
+                f.kind,
+                Some(
+                    SyntaxKind::Block
+                        | SyntaxKind::ExprStmt
+                        | SyntaxKind::ParenExpr
+                        | SyntaxKind::MatchArm
+                )
+            ) {
+                return false;
+            }
+        }
+        false
+    }
+
+    /// The first level of `head`'s refinement chain that every value of
+    /// `vals` lies in.
+    fn join_level(&self, vals: &[(u32, Ty)], head: &Ty) -> Option<Ty> {
+        self.refinement_chain(head).into_iter().find(|level| {
+            vals.iter()
+                .all(|(_, t)| self.refinement_chain_has(t, level))
+        })
+    }
+
+    /// For a join one of whose values is at another module's `pub opaque`
+    /// refinement: E0197 at each value that is not, at its tail expression,
+    /// and that refinement as the join's type (DOC-SPEC 3, Visibility). Of
+    /// two such refinements one of which refines the other, the more refined
+    /// one is the join's. Two that are not on one chain report nothing here:
+    /// the join is their common level, and E0197 falls where it is used at
+    /// either (decision RC-12).
+    fn join_opaque(&mut self, vals: &[(u32, Ty)]) -> Option<Ty> {
+        let levels: Vec<Ty> = vals
+            .iter()
+            .filter_map(|(_, t)| self.opaque_level(t))
+            .collect();
+        let o = levels
+            .iter()
+            .max_by_key(|level| self.refinement_chain(level).len())?
+            .clone();
+        if !levels
+            .iter()
+            .all(|level| self.refinement_chain_has(&o, level))
+        {
+            return None;
+        }
+        let on = self.name_of(&o);
+        let mut base_values = Vec::new();
+        for (n, t) in vals {
+            self.base_leaves(*n, t, &o, &mut base_values, 0);
+        }
+        for (at, t) in &base_values {
+            let (at, t) = (*at, t);
+            if self.inside_mismatch(at) {
+                continue;
+            }
+            let lit = matches!(self.ast.kind(at), Some(SyntaxKind::Literal))
+                || matches!(t, Ty::Var(v) if self.tab.is_literal(*v));
+            let what = if lit {
+                "a literal cannot be one here".to_string()
+            } else {
+                format!(
+                    "this `{}` cannot be one here, even one that fits",
+                    self.name_of(t)
+                )
+            };
+            self.error(
+                "E0197",
+                self.ast.span(at),
+                format!("`{on}` is `pub opaque`: only its own module makes its values, so {what}"),
+            );
+        }
+        Some(o)
+    }
+
+    /// The values of `n` not in opaque refinement `o`, each at its tail
+    /// expression, looking into a nested join (`join_leaves`) whose own
+    /// values are all base values, so each gets its E0197.
+    fn base_leaves(&self, n: u32, t: &Ty, o: &Ty, out: &mut Vec<(u32, Ty)>, depth: usize) {
+        if self.refinement_chain_has(t, o) {
+            return;
+        }
+        let at = self.tail_value(n);
+        match self.join_leaves.get(&at) {
+            Some(inner) if depth < MAX_DEPTH => {
+                for (m, u) in inner {
+                    self.base_leaves(*m, u, o, out, depth + 1);
+                }
+            }
+            _ => out.push((at, t.clone())),
+        }
+    }
+
+    /// The expression whose value node `n` passes on: a block's last
+    /// expression, a match arm's body, the inside of parentheses.
+    fn tail_value(&self, n: u32) -> u32 {
+        let mut n = n;
+        for _ in 0..MAX_DEPTH {
+            let next = match self.ast.kind(n) {
+                Some(SyntaxKind::Block | SyntaxKind::MatchArm) => {
+                    self.ast.nodes(n).last().filter(|&c| {
+                        self.ast
+                            .kind(c)
+                            .is_some_and(|k| k == SyntaxKind::ExprStmt || is_expr(k))
+                    })
+                }
+                Some(SyntaxKind::ParenExpr | SyntaxKind::ExprStmt) => self.ast.nodes(n).next(),
+                _ => None,
+            };
+            match next {
+                Some(c) => n = c,
+                None => return n,
+            }
+        }
+        n
     }
 
     /// E0112: a guard's `else` block whose type is not `Never` can fall
@@ -2609,10 +2894,13 @@ impl Walk<'_, '_> {
             }
             return self.param_member(n, &p, &member, span);
         }
-        if member == "of"
-            && let Some(r) = self.prelude_refinement_path(base)
-        {
-            self.facts.refine_of.insert(n, RefineOf::Prelude(r));
+        if let Some(r) = self.prelude_refinement_path(base) {
+            if member == "of" {
+                self.facts.refine_of.insert(n, RefineOf::Prelude(r));
+            } else {
+                self.refinement_path_member(&Ty::prelude(r, Vec::new()), &member, span);
+                return Ty::Unknown;
+            }
         }
         if !upper
             && let Some(owner) = self
@@ -2933,7 +3221,13 @@ impl Walk<'_, '_> {
             if string(self, &l) || string(self, &r) {
                 return self.string_operator(n, op);
             }
-            if !self.fits(&r, &l) && !matches!(self.tab.walk(&l), Ty::Unknown) {
+            // The right operand is read at the left's base type (DOC-SPEC
+            // 12): `s + 1` at another module's opaque `s` is legal.
+            let lb = match self.tab.shallow(&l) {
+                t if self.env.refinement_base(&t).is_some() => self.env.root(&t),
+                _ => l.clone(),
+            };
+            if !self.fits(&r, &lb) && !matches!(self.tab.walk(&l), Ty::Unknown) {
                 let l = self.env.root(&self.tab.resolve(&l));
                 // A std type with no `+` gets that one report, not a
                 // second one for the other operand.
@@ -3216,8 +3510,12 @@ impl Walk<'_, '_> {
     /// no fix: the parameter asks for the marker.
     fn report_take_sites(&mut self) {
         for (n, t) in std::mem::take(&mut self.take_sites) {
-            let t = self.tab.resolve(&t);
-            if self.env.holds_resource(&t) != Tri::No {
+            let t = self.tab.settle(&t);
+            let never = match &t {
+                Ty::Param(p) => self.env.take_judged_at_use(&t) && self.never_resource(p),
+                _ => false,
+            };
+            if !never && self.env.holds_resource(&t) != Tri::No {
                 continue;
             }
             let Some(take) = self.ast.tokens(n).find(|&k| {
@@ -3242,6 +3540,45 @@ impl Walk<'_, '_> {
                     "`{tn}` is not a resource type or a task, so {what} cannot be taken: the generic parameter that asks for `take` should be given a resource, or not take"
                 ),
             );
+        }
+    }
+
+    /// Whether type parameter `p` of a function never stands for a
+    /// resource: its signature uses it outside every resource type's
+    /// arguments, where a resource is E0422 at each call (DOC-SPEC 10,
+    /// rule 6).
+    fn never_resource(&self, p: &ParamId) -> bool {
+        let Some(ast) = self.env.ast(p.unit) else {
+            return false;
+        };
+        if ast.kind(p.owner) != Some(SyntaxKind::FnDecl) {
+            return false;
+        }
+        let sig = self.env.sig(p.unit, p.owner, None);
+        sig.params
+            .iter()
+            .map(|q| &q.ty)
+            .chain(sig.receiver.as_ref().map(|(_, t)| t))
+            .chain(std::iter::once(&sig.result))
+            .any(|t| self.bare_use(t, p, 0))
+    }
+
+    /// Whether `t` holds `p` other than inside a resource type's arguments.
+    fn bare_use(&self, t: &Ty, p: &ParamId, depth: usize) -> bool {
+        if depth > MAX_DEPTH {
+            return false;
+        }
+        match t {
+            Ty::Param(q) => q == p,
+            Ty::Named(d, _) if capture::resource_head(self.env, d) => false,
+            Ty::Named(_, a) | Ty::Tuple(a) | Ty::Union(a) => {
+                a.iter().any(|x| self.bare_use(x, p, depth + 1))
+            }
+            Ty::Fn(ps, r) => {
+                ps.iter().any(|(_, x)| self.bare_use(x, p, depth + 1))
+                    || self.bare_use(r, p, depth + 1)
+            }
+            _ => false,
         }
     }
 
@@ -3462,15 +3799,6 @@ impl Walk<'_, '_> {
             .get(span.start as usize..span.end as usize)
             .unwrap_or("…");
         format!("write `{{string.debug({text}.to_list())}}`, with `import std.string`")
-    }
-
-    /// Whether the expression being typed is an operator's operand held to
-    /// the other operand's type (`s == n`, `s > n`): it is only read as
-    /// the base type (DOC-SPEC 12). A branch of a join or an element of a
-    /// list is not: the join takes the first one's type (RC-8), so its
-    /// value can reach a refinement later (decision RC-10).
-    fn sibling_expect(&self) -> bool {
-        self.operand()
     }
 
     /// Whether an E0200 already covers node `n`: an enclosing mismatch is
@@ -4452,7 +4780,6 @@ impl Walk<'_, '_> {
         }
         self.out.append(&mut found);
         self.opaque_mut_args();
-        self.write_backs();
         let mut found = Vec::new();
         self.generic_arithmetic(&mut found);
         self.out.append(&mut found);
@@ -4464,8 +4791,9 @@ impl Walk<'_, '_> {
     /// is an operator whose literal operand has one. Any other node is a
     /// value of its own, a second cause (decision RC-10).
     fn tail_reported(&self, n: u32, reported: &[Span]) -> bool {
-        // An operator's literal operand at the refinement has the E0197
-        // (`x + 1` at `x: m.Score`); another operand is a value of its own.
+        // An operator's literal operand is read at the base type (rev 472),
+        // so an operator whose literal operand still has an E0197 (one at a
+        // refinement of its own module's type) passes it on.
         let operator = matches!(
             self.ast.kind(n),
             Some(SyntaxKind::BinExpr | SyntaxKind::PrefixExpr)
@@ -4514,10 +4842,10 @@ impl Walk<'_, '_> {
             .any(|d| d.code == "E0197" && lits.contains(&d.span))
     }
 
-    /// E0197 at each `mut` argument whose place is another module's
-    /// `pub opaque` refinement and whose parameter's type is wider: the
-    /// callee could write a base value into it (DOC-SPEC 3, Visibility;
-    /// decision RC-11).
+    /// E0197 at each `mut` argument, and each receiver of a `mut self`
+    /// method, whose place is another module's `pub opaque` refinement and
+    /// whose parameter's or receiver's type is wider: the callee could
+    /// write a base value into it (DOC-SPEC 3, Visibility; decision RC-11).
     fn opaque_mut_args(&mut self) {
         for (x, pt) in std::mem::take(&mut self.mut_arg_params) {
             let Some(t) = self.lin.place_tys.get(&x) else {
@@ -4551,23 +4879,36 @@ impl Walk<'_, '_> {
                 );
             }
         }
-    }
-
-    /// E0700 at each `mut self` receiver whose place is refined and whose
-    /// method takes a wider `self` (decision IV-7).
-    fn write_backs(&mut self) {
-        for (x, st) in std::mem::take(&mut self.mut_self_sites) {
+        for (x, st, member) in std::mem::take(&mut self.mut_self_calls) {
             let Some(t) = self.lin.place_tys.get(&x) else {
                 continue;
             };
             let t = self.tab.settle(t);
             let st = self.tab.settle(&st);
-            self.written_back(
-                x,
-                &t,
-                &st,
-                "the receiver of a method that takes `mut self` as its base, so the call may write back any value of the base".to_string(),
-            );
+            if matches!(st, Ty::Never | Ty::Unknown) {
+                continue;
+            }
+            let opaque = self.refinement_chain(&t).into_iter().find(|level| {
+                self.opaque_elsewhere(level) && !self.refinement_chain_has(&st, level)
+            });
+            if let Some(o) = opaque {
+                let on = self.name_of(&o);
+                let bn = self.name_of(&self.env.root(&t));
+                self.error(
+                    "E0197",
+                    self.ast.span(x),
+                    format!(
+                        "`{on}` is `pub opaque`: only its own module makes its values, so `{member}`, a `mut self` method of `{bn}`, cannot change it: it could write any `{bn}` into it"
+                    ),
+                );
+            } else {
+                self.written_back(
+                    x,
+                    &t,
+                    &st,
+                    "the receiver of a method that takes `mut self` as its base, so the call may write back any value of the base".to_string(),
+                );
+            }
         }
     }
 

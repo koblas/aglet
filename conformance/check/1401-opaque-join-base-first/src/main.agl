@@ -1,0 +1,82 @@
+module app
+
+import app.score
+
+fn keep(s: score.Score) -> Int {
+  let _ = s
+  return 0
+}
+
+fn keep_list(xs: List<score.Score>) -> Int {
+  xs.len()
+}
+
+// A join or a list that mixes another module's opaque refinement with its
+// base reports E0197 at the base value, whichever comes first (DOC-SPEC 3,
+// Visibility, rev 472). The join has the opaque type, so the uses after it
+// add nothing.
+fn base_first(s: score.Score, n: Int; c: Bool) -> Int {
+  let v = if c { n } else { s }
+  let xs = [n, s, n + 1]
+  let w = match c {
+    true => n,
+    false => s,
+  }
+  let l = if c { 1 } else { s }
+  return keep(v) + keep_list(xs) + keep(w) + keep(l)
+}
+
+fn base_second(s: score.Score, n: Int; c: Bool) -> Int {
+  let v = if c { s } else { n }
+  let xs = [s, n]
+  return keep(v) + keep_list(xs)
+}
+
+// A nested join is a value of the outer one; a literal first is a base
+// value too, with one E0197.
+fn nested(s: score.Score, n: Int; c: Bool) -> Int {
+  let v = if c { n } else if n > 3 { s } else { n }
+  let xs = [5, s]
+  return keep(v) + keep_list(xs)
+}
+
+// The opaque value first: each base value of the nested join gets its own
+// E0197.
+fn nested_second(s: score.Score, n: Int; m: Int, c: Bool) -> Int {
+  let v = if c { s } else if n > 3 { n } else { m }
+  let xs = [s, if c { n } else { m }]
+  return keep(v) + keep_list(xs)
+}
+
+// Not joined yet inside a type argument (#279): only this order reports.
+fn inner_lists(s: score.Score, n: Int) -> Int {
+  let a = [[s], [n]]
+  let b = [[n], [s]]
+  return a.len() + b.len()
+}
+
+// A mismatch is the one report: no E0197 beside it, nested or not.
+fn mismatch(s: score.Score; c: Bool) -> Int {
+  let v = if c { "x" } else { s }
+  let w = if c { s } else if c { 3 } else { "x" }
+  return keep(v) + keep(w)
+}
+
+// Of two opaque refinements one of which refines the other, the more
+// refined one is the join's, in either order. Two that are not on one chain
+// join to the base with no report there; E0197 falls where that base value
+// is used at either refinement (DOC-SPEC 3, Visibility, rev 475; decision
+// RC-12).
+fn two(s: score.Score, g: score.Grade, o: score.Other; c: Bool) -> Int {
+  let a = if c { g } else { s }
+  let b = if c { s } else { g }
+  let d = if c { s } else { o }
+  let e = [o, s]
+  let _ = (a, b)
+  return keep(d) + e.len()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let _ = score.make(1)
+  return Ok(())
+}

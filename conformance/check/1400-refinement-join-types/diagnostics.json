@@ -1,0 +1,425 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found `List<Int>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found `List<Int>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found `List<Int>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found `List<Pct>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found `List<Pct>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found `Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found `Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found `Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 57
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 57
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found `Pct`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 62
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 62
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Pct.of(big())",
+            "span": {
+              "end": {
+                "col": 37,
+                "line": 68
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 32,
+                "line": 68
+              }
+            }
+          }
+        ],
+        "title": "check it with `Pct.of`, which returns an `Option<Pct>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "big().clamp(low: 0, high: 100)",
+            "span": {
+              "end": {
+                "col": 37,
+                "line": 68
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 32,
+                "line": 68
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Pct`"
+      }
+    ],
+    "message": "`Pct` takes 0..=100, but this value may be any `Int`",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 68
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 68
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found `Pct`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 69
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 69
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Pct.of(150)",
+            "span": {
+              "end": {
+                "col": 35,
+                "line": 73
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 32,
+                "line": 73
+              }
+            }
+          }
+        ],
+        "title": "check it with `Pct.of`, which returns an `Option<Pct>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "150.clamp(low: 0, high: 100)",
+            "span": {
+              "end": {
+                "col": 35,
+                "line": 73
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 32,
+                "line": 73
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Pct`"
+      }
+    ],
+    "message": "`Pct` takes 0..=100, but this value is 150",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 73
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 73
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found `Pct`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 74
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 74
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Pct.of(big())",
+            "span": {
+              "end": {
+                "col": 29,
+                "line": 78
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 24,
+                "line": 78
+              }
+            }
+          }
+        ],
+        "title": "check it with `Pct.of`, which returns an `Option<Pct>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "big().clamp(low: 0, high: 100)",
+            "span": {
+              "end": {
+                "col": 29,
+                "line": 78
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 24,
+                "line": 78
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Pct`"
+      }
+    ],
+    "message": "`Pct` takes 0..=100, but this value may be any `Int`",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 78
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 78
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found `List<List<Pct>>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 79
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 79
+      }
+    }
+  }
+]

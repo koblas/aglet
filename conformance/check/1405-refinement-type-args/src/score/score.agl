@@ -1,0 +1,3 @@
+module app.score
+
+pub opaque type Score = Int in 0..=100

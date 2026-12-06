@@ -221,19 +221,6 @@ impl<'p> Interp<'p> {
     /// evaluation, in [`Interp::eval`] and in work that recurses outside
     /// it (a sequence's cursor).
     pub(crate) fn enter(&mut self, loc: Loc) -> Eval<()> {
-        // A spawned task's stack counts with the heap: a thousand deep
-        // tasks must trap `OutOfMemory`, not exhaust the host (TK-13).
-        if self.task.as_ref().is_some_and(|t| t.id != 0) {
-            let depth = self.budget.depth();
-            if depth > self.stack_peak {
-                self.world.sched.stacks = self
-                    .world
-                    .sched
-                    .stacks
-                    .saturating_add(depth - self.stack_peak);
-                self.stack_peak = depth;
-            }
-        }
         self.budget.stacks = self.world.sched.stacks;
         match self.budget.step() {
             None => Ok(()),
@@ -285,11 +272,30 @@ impl<'p> Interp<'p> {
         self.reserve(out.len().max(4), std::mem::size_of::<T>(), loc)
     }
 
-    /// DOC-SPEC 9's `StackOverflow` past the call-depth limit.
-    fn check_calls(&self, loc: Loc) -> Eval<()> {
+    /// DOC-SPEC 9's `StackOverflow` past the call-depth limit, and a
+    /// spawned task's host stack charged to the heap (TK-13): a thousand
+    /// deep tasks must trap `OutOfMemory`, not exhaust the host. The stack
+    /// is charged at each call, never inside one, so the trap lands at a
+    /// call on every host, however large its frames are.
+    fn check_calls(&mut self, loc: Loc) -> Eval<()> {
         let max = self.budget.limits.calls;
         if self.frames.len() >= max {
             return trap("StackOverflow", format!("more than {max} calls deep"), loc);
+        }
+        if self.task.as_ref().is_some_and(|t| t.id != 0) {
+            let depth = self.budget.depth();
+            if depth > self.stack_peak {
+                self.world.sched.stacks = self
+                    .world
+                    .sched
+                    .stacks
+                    .saturating_add(depth - self.stack_peak);
+                self.stack_peak = depth;
+                self.budget.stacks = self.world.sched.stacks;
+                if self.budget.check() == Some(Exceeded::Heap) {
+                    return self.out_of_memory(loc);
+                }
+            }
         }
         Ok(())
     }
