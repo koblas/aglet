@@ -710,9 +710,9 @@ impl Walk<'_, '_> {
     /// the outermost closure captures it.
     pub(super) fn check_self_capture(&mut self, n: u32, t: &Ty) {
         let Some(lambda) = self
-            .frames
-            .iter()
-            .find(|f| f.kind == Some(SyntaxKind::Lambda))
+            .lambdas
+            .first()
+            .and_then(|&i| self.frames.get(i))
             .map(|f| f.node)
         else {
             return;
@@ -886,10 +886,7 @@ impl Walk<'_, '_> {
                 positions.push((e, pass));
             }
         }
-        let in_closure = self
-            .frames
-            .iter()
-            .any(|f| f.kind == Some(SyntaxKind::Lambda));
+        let in_closure = !self.lambdas.is_empty();
         // The `mut` and `take` positions with a place root, for the nested
         // search below: (index in `positions`, root).
         let mut changed: Vec<(usize, Root)> = Vec::new();
@@ -1035,9 +1032,9 @@ impl Walk<'_, '_> {
     fn add_change_site(&mut self, root: Root, e: u32, how: &'static str) {
         let span = self.ast.span(e);
         let closures: Vec<Span> = self
-            .frames
+            .lambdas
             .iter()
-            .filter(|f| f.kind == Some(SyntaxKind::Lambda))
+            .filter_map(|&i| self.frames.get(i))
             .map(|f| self.ast.span(f.node))
             .collect();
         self.change_sites.insert(
@@ -1081,40 +1078,32 @@ impl Walk<'_, '_> {
                 self.roots_named(e, &mut roots, &mut seen);
             }
         }
-        let in_closure = self
-            .frames
-            .iter()
-            .any(|f| f.kind == Some(SyntaxKind::Lambda));
+        let in_closure = !self.lambdas.is_empty();
         // Positions are in source order: a site or a name maps to the one
         // holding it by its start, so each root looks only at the
         // positions that change or name it, not at every pair.
         let spans: Vec<Span> = positions.iter().map(|&(e, _)| self.ast.span(e)).collect();
-        let lo = spans.first().map_or(0, |s| s.start);
         let hi = spans.iter().map(|s| s.end).max().unwrap_or(0);
-        let holder = |at: u32| -> Option<usize> {
-            let i = spans.partition_point(|s| s.start <= at).checked_sub(1)?;
-            spans.get(i).is_some_and(|s| at < s.end).then_some(i)
-        };
         let mut best: Option<Conflict> = None;
         for root in roots {
             if (root == Root::SelfValue && in_closure) || done.contains(&root) {
                 continue;
             }
-            let mut changers: Vec<usize> = self
-                .change_sites
-                .range((root, lo, 0)..(root, hi, 0))
-                .filter_map(|(&(_, at, _), _)| holder(at))
-                .collect();
-            changers.dedup();
+            let changers = holders(&spans, |from| {
+                self.change_sites
+                    .range((root, from, 0)..(root, hi, 0))
+                    .next()
+                    .map(|(&(_, at, _), _)| at)
+            });
             if changers.is_empty() {
                 continue;
             }
-            let mut named: Vec<usize> = self
-                .name_sites
-                .range((root, lo, 0)..(root, hi, 0))
-                .filter_map(|&(_, at, _)| holder(at))
-                .collect();
-            named.dedup();
+            let named = holders(&spans, |from| {
+                self.name_sites
+                    .range((root, from, 0)..(root, hi, 0))
+                    .next()
+                    .map(|&(_, at, _)| at)
+            });
             for ai in changers {
                 // The report goes to the earliest later position: a pair
                 // whose later position is past the best one found cannot
@@ -1589,6 +1578,32 @@ pub(super) fn root_node(ast: crate::syntax::Ast<'_>, e: u32) -> u32 {
     x
 }
 
+/// The positions, in order and once each, that hold a site: `first(from)`
+/// is the offset of the first site at or after `from`. Each step jumps
+/// past the position it found, so a wide position (a receiver chain) with
+/// many sites costs one lookup, not one per site (#114). `spans` are a
+/// call's or a sequence's positions: sibling expressions, in source order
+/// and disjoint.
+fn holders(spans: &[Span], first: impl Fn(u32) -> Option<u32>) -> Vec<usize> {
+    let mut out = Vec::new();
+    let mut from = spans.first().map_or(0, |s| s.start);
+    while let Some(at) = first(from) {
+        let next = spans.partition_point(|s| s.start <= at);
+        match next.checked_sub(1).and_then(|i| Some((i, spans.get(i)?))) {
+            Some((i, s)) if at < s.end => {
+                out.push(i);
+                from = s.end;
+            }
+            // Between positions: go on from the next one.
+            _ => match spans.get(next) {
+                Some(s) => from = s.start,
+                None => break,
+            },
+        }
+    }
+    out
+}
+
 /// The node a give-away of place `e` names: `e` without parentheses, as
 /// the linearity pass reads it.
 fn given_place(ast: crate::syntax::Ast<'_>, e: u32) -> u32 {
@@ -1606,4 +1621,34 @@ fn given_place(ast: crate::syntax::Ast<'_>, e: u32) -> u32 {
 pub(super) enum Root {
     Local(usize),
     SelfValue,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::holders;
+    use agl_syntax::Span;
+
+    fn sp(start: u32, end: u32) -> Span {
+        Span { start, end }
+    }
+
+    /// The holders of `sites` among `spans`, by the lookup `nested_overlap`
+    /// makes.
+    fn held(spans: &[Span], sites: &[u32]) -> Vec<usize> {
+        holders(spans, |from| sites.iter().copied().find(|&at| at >= from))
+    }
+
+    #[test]
+    fn holders_are_found_once_each_in_order() {
+        // Adjacent positions, many sites in one.
+        let spans = [sp(0, 10), sp(10, 12), sp(14, 20)];
+        assert_eq!(held(&spans, &[1, 2, 3, 9, 10, 15]), vec![0, 1, 2]);
+        // A site in a gap between positions, and one past the last.
+        assert_eq!(held(&spans, &[12, 13, 19, 25]), vec![2]);
+        // Before the first position, and none at all.
+        let later = [sp(5, 8)];
+        assert_eq!(held(&later, &[1, 6]), vec![0]);
+        assert_eq!(held(&later, &[]), Vec::<usize>::new());
+        assert_eq!(held(&[], &[1]), Vec::<usize>::new());
+    }
 }

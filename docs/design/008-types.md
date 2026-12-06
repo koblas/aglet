@@ -186,9 +186,9 @@ positional `Bool`; `002` called a newtype's `.value` as a method. All re-authore
 
 | # | Finding | Why deferred |
 | --- | --- | --- |
-| 1 | Each binding stores a settled type up to 128 deep; 20k chained `Some(…)` lets take seconds and hundreds of MB in debug (rust r1 MINOR) | Adversarial input; share types with `Rc` when profiling says so |
-| 2 | `-(128)` as `Int8` is E0201, but `agl fmt` removes the parentheses and `-128` is accepted (spec r1 MINOR) | Folding through `ParenExpr` is one line once the formatter's rule is settled; no user code writes it |
-| 3 | A closure that wrongly returns `Int`, then matched with `Ok`/`Err` arms, gives one E0200 per arm; `f < g` on two different function types gives two (spec r1 MINOR) | Each arm is its own pattern; collapsing needs the pattern pass of 008b |
+| 1 | Each binding stores a settled type up to 128 deep; 20k chained `Some(…)` lets take seconds and hundreds of MB in debug (rust r1 MINOR) | Adversarial input; share types with `Rc` when profiling says so (#247) |
+| 2 | `-(128)` as `Int8` is E0201, but `agl fmt` removes the parentheses and `-128` is accepted (spec r1 MINOR) | Folding through `ParenExpr` is one line once the formatter's rule is settled; no user code writes it. Done in #48 (decision T-24) |
+| 3 | A closure that wrongly returns `Int`, then matched with `Ok`/`Err` arms, gives one E0200 per arm; `f < g` on two different function types gives two (spec r1 MINOR) | Each arm is its own pattern; collapsing needs the pattern pass of 008b. Done in #48 (decision T-25) |
 | 4 | A `mut self` method called on a `let` binding is not E0400 yet | Needs method resolution in the scope walk, slice 008b |
 | 5 | E0171's signature comparison still uses slice 007's stand-in (N-27) | Slice 008b swaps in `Ty` identity with the member work |
 

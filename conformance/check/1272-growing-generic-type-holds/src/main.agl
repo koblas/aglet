@@ -1,0 +1,57 @@
+module app
+
+import std.json
+
+// A type that grows its own type argument two ways is walked only so far
+// (#170, decision T-26), but what it holds before that limit still
+// counts, and so do the other types beside it.
+pub type P<T> = { a: Option<P<List<T>>>, b: Option<P<Set<T>>>, d: T }
+
+pub type Q<T> = { a: Option<Q<List<T>>>, b: Option<Q<Set<T>>>, f: fn(T) -> T }
+
+pub type Hidden = { f: fn(Int) -> Int }
+
+pub type Failed = { r: Result<Int, String> }
+
+// The growing field comes first: the field after it is still judged.
+pub type R = { p: P<Int>, h: Hidden }
+
+pub type S = { p: P<Int>, e: Failed }
+
+fn size<T: Data>(x: T) -> Int { 1 }
+
+fn make() -> S {
+  todo()
+}
+
+pub fn holds_fn(q: Q<Int>) -> Int {
+  size(q)
+}
+
+pub fn beside(r: R) -> Int {
+  size(r)
+}
+
+pub fn encode(r: R) -> String {
+  json.encode(r)
+}
+
+pub fn discard() {
+  let _ = make()
+}
+
+// A wrapper the growing type shares with a later field: its instances
+// inside the growing type use none of the budget the field needs.
+pub type W<T> = { v: T }
+
+pub type G<T> = { a: Option<G<W<T>>>, b: Option<G<Set<T>>>, d: W<T> }
+
+pub type Shared = { g: G<Int>, h: W<fn(Int) -> Int> }
+
+pub fn shared(s: Shared) -> Int {
+  size(s)
+}
+
+pub fn shared_json(s: Shared) -> String {
+  json.encode(s)
+}

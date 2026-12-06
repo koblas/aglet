@@ -1,0 +1,42 @@
+module app
+
+// Arms written for one wrong type share a root cause: the first arm has
+// the one E0200 (#48).
+fn arms() -> Int {
+  let f = fn(x: Int) -> Int { x }
+  match f(1) {
+    Ok(v) => v,
+    Err(_) => 0,
+  }
+}
+
+// `<` on a type with no order is the one E0200: the right operand is not
+// held to the left one's type as well.
+fn order(a: fn(Int) -> Int, b: fn(String) -> Int) -> Bool {
+  a < b
+}
+
+// Arms written for two different wrong types are two mistakes, and a
+// second `match` has its own.
+fn mixed(n: Int) -> Int {
+  match n {
+    Ok(v) => v,
+    Some(w) => w,
+    _ => 0,
+  }
+}
+
+fn again(n: Int) -> Int {
+  match n {
+    Ok(v) => v,
+    _ => 0,
+  }
+}
+
+// A package type may still get `impl Ord`, so comparing one with an `Int`
+// is a second mistake beside the missing order: two E0200s.
+type Point = { x: Int }
+
+fn later(a: Point, b: Int) -> Bool {
+  a < b
+}

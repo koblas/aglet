@@ -89,6 +89,10 @@ struct Frame {
     /// A `match` one of whose patterns got a diagnostic: no E0107 or
     /// E0108 for it.
     pat_errs: bool,
+    /// A `match`: the type heads its arms' constructors were wrongly
+    /// written for, so a second arm of the same wrong type adds no second
+    /// E0200 (#48).
+    wrong_heads: Vec<Def>,
 }
 
 /// The function a `?` or `return` acts on.
@@ -116,6 +120,13 @@ pub(crate) struct Walk<'e, 'a> {
     out: &'e mut Vec<Diagnostic>,
     tab: Table,
     frames: Vec<Frame>,
+    /// The indices in `frames` of the open closures, outermost first, so
+    /// asking whether a node sits in one does not walk every frame: a
+    /// receiver chain opens a frame per level (#114).
+    lambdas: Vec<usize>,
+    /// The match arm whose pattern is being bound, with its `match`'s
+    /// `wrong_heads`.
+    arm: Option<(u32, Vec<Def>)>,
     bindings: HashMap<usize, Ty>,
     scope: Scope,
     saved_scopes: Vec<(u32, Scope)>,
@@ -298,6 +309,8 @@ pub(crate) fn check_file(
         out,
         tab: Table::default(),
         frames: Vec::new(),
+        lambdas: Vec::new(),
+        arm: None,
         bindings: HashMap::new(),
         scope: Scope {
             unit,
@@ -695,6 +708,9 @@ impl Walk<'_, '_> {
             ..Frame::default()
         };
         self.setup(&mut frame);
+        if kind == SyntaxKind::Lambda {
+            self.lambdas.push(self.frames.len());
+        }
         self.frames.push(frame);
     }
 
@@ -708,6 +724,9 @@ impl Walk<'_, '_> {
         let Some(frame) = self.frames.pop() else {
             return;
         };
+        if self.lambdas.last() == Some(&self.frames.len()) {
+            self.lambdas.pop();
+        }
         let kind = frame.kind;
         let node = frame.node;
         let tail = self.frames.last().is_some_and(|p| p.tail == Some(node));
@@ -811,11 +830,21 @@ impl Walk<'_, '_> {
                         .map(|(_, t)| t.clone())
                         .unwrap_or(Ty::Unknown);
                     let before = self.out.len();
+                    let heads = self
+                        .frames
+                        .iter_mut()
+                        .rev()
+                        .nth(1)
+                        .map(|m| std::mem::take(&mut m.wrong_heads))
+                        .unwrap_or_default();
+                    self.arm = Some((n, heads));
                     self.bind_pattern(n, scrut);
-                    if self.out.len() > before
-                        && let Some(m) = self.frames.iter_mut().rev().nth(1)
-                    {
-                        m.pat_errs = true;
+                    let heads = self.arm.take().map(|(_, h)| h).unwrap_or_default();
+                    if let Some(m) = self.frames.iter_mut().rev().nth(1) {
+                        m.wrong_heads = heads;
+                        if self.out.len() > before {
+                            m.pat_errs = true;
+                        }
                     }
                 }
                 _ => {
@@ -1301,6 +1330,11 @@ impl Walk<'_, '_> {
                 match left {
                     Some(t) if index == 1 => match self.tab.shallow(&t) {
                         Ty::Unknown => Expect::None,
+                        // An unordered left operand is the comparison's one
+                        // E0200; the right one is not held to it (#48).
+                        t if !matches!(op, Punct::EqEq | Punct::NotEq) && !ordered(&t) => {
+                            Expect::None
+                        }
                         t => Expect::Ty(t),
                     },
                     _ => Expect::None,
@@ -1824,9 +1858,13 @@ impl Walk<'_, '_> {
         let Some(token) = self.ast.token(tok) else {
             return Ty::Unknown;
         };
+        // Parentheses change nothing: `-(128)` is `-128`, as `agl fmt`
+        // writes it (#48).
         let negative = self
             .frames
-            .last()
+            .iter()
+            .rev()
+            .find(|p| p.kind != Some(SyntaxKind::ParenExpr))
             .is_some_and(|p| p.kind == Some(SyntaxKind::PrefixExpr) && p.op == Some(Punct::Minus));
         match token.kind {
             TokenKind::Keyword(Keyword::True | Keyword::False) => Ty::Prim(Prim::Bool),
@@ -2884,17 +2922,14 @@ impl Walk<'_, '_> {
                 // Built in for numbers, `String` and `Bytes`; through `Ord`
                 // for package types and type parameters. No other built-in
                 // type is ordered (decision T-23).
-                let ordered = match &t {
-                    Ty::Prim(p) => *p != Prim::Bool,
-                    Ty::Unknown | Ty::Var(_) | Ty::Never => true,
-                    // `through_iface` reports its own E0200.
-                    Ty::Named(Def::Pkg { .. } | Def::Std(..), _) | Ty::Param(_) => {
-                        self.through_iface(span, sym, &t, "Ord");
-                        true
-                    }
-                    _ => false,
-                };
-                if !ordered {
+                // `through_iface` reports its own E0200.
+                if matches!(
+                    t,
+                    Ty::Named(Def::Pkg { .. } | Def::Std(..), _) | Ty::Param(_)
+                ) {
+                    self.through_iface(span, sym, &t, "Ord");
+                }
+                if !ordered(&t) {
                     let tn = self.name_of(&t);
                     self.error("E0200", span, format!("`{sym}` is not defined for `{tn}`"));
                 }
@@ -3715,6 +3750,17 @@ impl Walk<'_, '_> {
         let map = |q: &ParamId| vars.iter().find(|(r, _)| r == q).map(|(_, v)| v.clone());
         let owner = subst(&c.owner, &map, 0);
         if !self.fits(&owner, &ty) {
+            // Arms of one `match` written for one wrong type share a root
+            // cause: the first arm reports it.
+            if let (Some((arm, heads)), Ty::Named(head, _)) = (&mut self.arm, &owner)
+                && *arm == p
+            {
+                if heads.contains(head) {
+                    unknown(work, &self.ast);
+                    return;
+                }
+                heads.push(head.clone());
+            }
             let (on, tn) = (self.name_of(&owner), self.name_of(&ty));
             self.error(
                 "E0200",
@@ -4241,6 +4287,18 @@ fn shape_text(c: &Callee, name: impl Fn(&Ty) -> String) -> String {
     }
     s.push(')');
     s
+}
+
+/// Whether `<` and its kin may be defined for `t`: built in for numbers,
+/// `String` and `Bytes`, through `Ord` for package and std types and type
+/// parameters (decision T-23), and not known for an undecided type.
+fn ordered(t: &Ty) -> bool {
+    match t {
+        Ty::Prim(p) => *p != Prim::Bool,
+        Ty::Unknown | Ty::Var(_) | Ty::Never => true,
+        Ty::Named(Def::Pkg { .. } | Def::Std(..), _) | Ty::Param(_) => true,
+        _ => false,
+    }
 }
 
 fn parent_arg_expect(frames: &[Frame], arg: u32) -> Option<Ty> {

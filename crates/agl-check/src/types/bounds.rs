@@ -140,7 +140,7 @@ impl<'a> Env<'a> {
     fn by_impl(&self, t: &Ty, b: &Bound, q: &mut Query) -> Tri {
         let mut acc = Tri::No;
         for e in self
-            .live_impls()
+            .impls_for(t)
             .filter(|e| e.iface.as_ref() == Some(&b.iface))
         {
             match self.applies_in(e, t, Some(&b.args), q) {
@@ -228,7 +228,7 @@ impl<'a> Env<'a> {
     /// "`Pair<Point>` implements `Show` only where `Point: Show`".
     pub(crate) fn blocked_by(&self, t: &Ty, b: &Bound) -> Option<(Ty, Bound)> {
         let q = &mut Query::default();
-        self.live_impls()
+        self.impls_for(t)
             .filter(|e| e.iface.as_ref() == Some(&b.iface))
             .find_map(|e| match self.unmet(e, t, Some(&b.args), q) {
                 Some(Some((arg, b, Tri::No))) => Some((arg, b)),
@@ -248,7 +248,7 @@ impl<'a> Env<'a> {
         {
             return Some(b);
         }
-        self.live_impls()
+        self.impls_for(t)
             .filter(|e| e.iface.as_ref() == Some(iface))
             .find_map(|e| {
                 let binds = fit_impl(e, t)?;

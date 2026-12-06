@@ -614,11 +614,16 @@ impl Walk<'_, '_> {
                 _ => {}
             }
         }
-        for e in self.env.live_impls() {
-            if let Some(d) = &e.iface
-                && matches!(self.env.iface_member(d, member), IfaceMember::Fn(_))
-                && ms.iter().any(|m| self.env.impl_applies(e, m) != Tri::No)
-            {
+        // Whether each interface has `member` is asked once, not once per
+        // impl: a program has many impls of few interfaces (#47).
+        let mut has: std::collections::HashMap<&Def, bool> = Default::default();
+        let ids = self.env.impl_ids_for(ms);
+        for e in ids.iter().filter_map(|&i| self.env.impls.get(i)) {
+            let Some(d) = &e.iface else { continue };
+            let found = *has
+                .entry(d)
+                .or_insert_with(|| matches!(self.env.iface_member(d, member), IfaceMember::Fn(_)));
+            if found && ms.iter().any(|m| self.env.impl_applies(e, m) != Tri::No) {
                 add(d.clone());
             }
         }

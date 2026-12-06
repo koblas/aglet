@@ -1,0 +1,122 @@
+[
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Q<Int>` does not implement `Data`, which `size`'s parameter `T` needs: pass a type that implements `Data`",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`R` does not implement `Data`, which `size`'s parameter `T` needs: pass a type that implements `Data`",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "E0253",
+    "docs": "agl explain E0253",
+    "fixes": [],
+    "message": "`R` does not implement `Json`, which `json.encode`'s parameter `T` needs: it is not `Data`",
+    "related": [],
+    "rule": "not-json",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "E0331",
+    "docs": "agl explain E0331",
+    "fixes": [],
+    "message": "`let _ =` discards this `S`; handle it with `?` or `match`, or return it",
+    "related": [],
+    "rule": "discarded-result",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Shared` does not implement `Data`, which `size`'s parameter `T` needs: pass a type that implements `Data`",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 52
+      }
+    }
+  },
+  {
+    "code": "E0253",
+    "docs": "agl explain E0253",
+    "fixes": [],
+    "message": "`Shared` does not implement `Json`, which `json.encode`'s parameter `T` needs: it is not `Data`",
+    "related": [],
+    "rule": "not-json",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 56
+      }
+    }
+  }
+]
