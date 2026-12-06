@@ -778,6 +778,7 @@ impl Interp<'_> {
             Err(Flow::Break(_) | Flow::Continue(_)) => Ended::Failed(Failure {
                 stop: Stop::Unsupported("internal error: `break` outside a loop".into()),
                 loc: None,
+                stack: None,
             }),
         };
         self.frames.clear();

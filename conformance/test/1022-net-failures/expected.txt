@@ -1,21 +1,47 @@
 FAIL  app.test_connect_to_a_scripted_host_returns_refused
       returned Err(Refused)
+        return trace:
+          src/main_test.agl:12:11  connect
+          src/main_test.agl:12:55  ?
 FAIL  app.test_connect_to_nothing_returns_unreachable
       returned Err(Unreachable)
+        return trace:
+          src/main_test.agl:19:3   connect
+          src/main_test.agl:19:48  ?
 FAIL  app.test_a_reset_read_returns_err
       returned Err(Net(Reset))
+        return trace:
+          src/main_test.agl:29:13  read_all
+          src/main_test.agl:29:34  ?
 FAIL  app.test_a_second_listen_returns_failed
       returned Err(Failed("address in use: SVC.test:7000"))
+        return trace:
+          src/main_test.agl:36:11  listen
+          src/main_test.agl:36:56  ?
 FAIL  app.test_listen_on_a_bad_host_returns_failed
       returned Err(Failed("not a host name: a b"))
+        return trace:
+          src/main_test.agl:43:3   listen
+          src/main_test.agl:43:40  ?
 FAIL  app.test_a_narrowed_listen_returns_denied
       returned Err(Denied("svc.test"))
+        return trace:
+          src/main_test.agl:48:3   listen
+          src/main_test.agl:48:71  ?
 FAIL  app.test_a_trapped_request_returns_reset
       returned Err(Connect(Reset))
+        return trace:
+          src/main_test.agl:57:15  get
+          src/main_test.agl:57:53  ?
 FAIL  app.test_a_second_http_serve_returns_failed
       returned Err(Connect(Failed("address in use: api.test:80")))
+        return trace:
+          src/main_test.agl:68:19  serve
 FAIL  app.test_http_to_a_raw_listener_returns_refused
       returned Err(Connect(Refused))
+        return trace:
+          src/main_test.agl:80:11  get
+          src/main_test.agl:80:49  ?
 FAIL  app.test_accept_with_no_client_deadlocks
       src/main_test.agl:88:3: deadlock: no task can run
         the test waits at src/main_test.agl:88:3 to accept a connection

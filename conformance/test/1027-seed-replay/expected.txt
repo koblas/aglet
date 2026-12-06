@@ -1,0 +1,15 @@
+FAIL  app.test_pins_one_schedule
+      seed 1: replay with `agl test --seed 1`
+      src/main_test.agl:9:3: t.equal: the values differ
+          got:  ["b 0", "b 1", "a 0", "a 1"]
+          want: ["a 0", "b 0", "a 1", "b 1"]
+FAIL  app.test_the_schedule_through_try
+      seed 1: replay with `agl test --seed 1`
+      returned Err(Off("another interleaving"))
+        return trace:
+          src/main.agl:25:5        Err(…)
+          src/main_test.agl:16:34  ?
+ok    app.test_a_select_order
+ok    app.test_the_total
+
+4 tests: 2 passed, 2 failed

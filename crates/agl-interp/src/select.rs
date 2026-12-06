@@ -58,7 +58,7 @@ impl Interp<'_> {
                 let Some(pick) = pick else {
                     return internal("a `select` drew past its arms");
                 };
-                return self.make(&mut live, pick);
+                return self.make(&mut live, pick, loc);
             }
             let me = self.me();
             self.world.sched.task(me)?.select = live
@@ -116,7 +116,7 @@ impl Interp<'_> {
     /// Makes the operation of live arm `pick`, which can go on, exactly as
     /// it would alone, binds its outcome and runs its body (rules 1, 5).
     /// The other arms' handles and messages are dropped with `live`.
-    fn make(&mut self, live: &mut [Live<'_>], pick: usize) -> Eval<Value> {
+    fn make(&mut self, live: &mut [Live<'_>], pick: usize, loc: Loc) -> Eval<Value> {
         let Some(a) = live.get_mut(pick) else {
             return internal("a `select` arm out of range");
         };
@@ -131,7 +131,11 @@ impl Interp<'_> {
             Some(m) => {
                 if ch.send_closed() {
                     let e = self.std_value("task.Closed", "Closed", Vec::new())?;
-                    self.result(Err(e))
+                    let site = crate::trace::Site {
+                        loc,
+                        what: crate::trace::SiteKind::Named("select"),
+                    };
+                    crate::trace::start_if_missing(self.prog(), self.result(Err(e)), site)
                 } else {
                     ch.buf.push_back(m);
                     self.result(Ok(Value::Unit))

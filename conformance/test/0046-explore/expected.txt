@@ -1,0 +1,4 @@
+ok    app.test_the_total_holds_under_every_seed
+ok    app.test_a_draw_has_its_length_under_every_seed
+
+2 tests: 2 passed, 0 failed

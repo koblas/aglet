@@ -1,0 +1,10 @@
+FAIL  app.test_fails_at_the_last_further_seed
+      seed 7: replay with `agl test --seed 7`
+      src/main_test.agl:9:3: t.equal: the values differ
+          got:  ["a 0", "a 1", "b 0", "b 1"]
+          want: ["b 0", "b 1", "a 0", "a 1"]
+FAIL  app.test_fails_at_the_base_seed
+      seed 5: replay with `agl test --seed 5`
+      src/main_test.agl:15:3: t.check: always
+
+2 tests: 0 passed, 2 failed

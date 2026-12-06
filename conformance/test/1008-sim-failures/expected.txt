@@ -4,6 +4,9 @@ FAIL  app.test_a_wrong_file_content
           want: "beta"
 FAIL  app.test_a_missing_file_returns_err
       returned Err(NotFound("missing/a"))
+        return trace:
+          src/main_test.agl:19:11  read_string
+          src/main_test.agl:19:43  ?
 FAIL  app.test_a_wrong_error
       src/main_test.agl:24:3: t.equal: the values differ
           got:  Err(NotFound("x"))
@@ -40,6 +43,8 @@ FAIL  app.test_a_duration_out_of_range
       src/main_test.agl:70:11: trap Overflow: the result does not fit `Duration`
 FAIL  app.test_a_cancelled_sleep_returns_err
       returned Err(Cancelled)
+        return trace:
+          src/main_test.agl:77:17  Err(…)
 FAIL  app.test_reversed_bounds
       src/main_test.agl:88:11: trap Contract: `low <= high` is false; low = 5, high = 1
 FAIL  app.test_a_wrong_generator
@@ -64,5 +69,9 @@ FAIL  app.test_a_wrong_program_output
       src/main_test.agl:142:3: t.equal: the values differ
           got:  0
           want: 1
+FAIL  app.test_a_wrong_trap_trace
+      src/main_test.agl:156:18: t.equal: the values differ
+          got:  ["src/main.agl:8:3", "src/main_test.agl:154:34", "src/main_test.agl:154:9", "src/main_test.agl:153:1"]
+          want: ["somewhere else"]
 
-23 tests: 0 passed, 23 failed
+24 tests: 0 passed, 24 failed

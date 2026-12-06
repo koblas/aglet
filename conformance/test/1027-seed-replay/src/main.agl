@@ -1,0 +1,40 @@
+module app
+
+// Prints `name i` for each i, a switch point at each print.
+pub fn chatter(io: Io, name: String, count: Int) -> Result<Int, Cancelled> {
+  for i in 0..count {
+    io.console.print(f"{name} {i}")?
+  }
+  return Ok(count)
+}
+
+// Two tasks chatter; the order of their lines follows the seed.
+pub fn race(io: Io) -> Result<Int, Cancelled> {
+  io.group(fn(g) -> Result<Int, Cancelled> {
+    let a = g.spawn(fn(t) { chatter(t, "a", 2) })
+    let b = g.spawn(fn(t) { chatter(t, "b", 2) })
+    return Ok(a.join()? + b.join()?)
+  })
+}
+
+// `Ok` when the lines are seed 0's interleaving.
+pub fn in_order(lines: List<String>) -> Result<(), Off> {
+  if lines == ["a 0", "b 0", "a 1", "b 1"] {
+    Ok(())
+  } else {
+    Err(Off("another interleaving"))
+  }
+}
+
+// `Ok` when the second arm of the select won.
+pub fn pinned(first: Int) -> Result<(), Off> {
+  if first == 2 {
+    Ok(())
+  } else {
+    Err(Off("the other arm"))
+  }
+}
+
+// Why a pinned order did not hold.
+pub type Off =
+  | Off(why: String)

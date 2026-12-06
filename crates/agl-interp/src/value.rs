@@ -231,6 +231,9 @@ pub(crate) struct Data {
     pub(crate) targs: TypeArgs,
     pub(crate) variant: Option<u32>,
     pub(crate) fields: Vec<Value>,
+    /// The return trace, on a `Result`'s `Err` only (design 054). Not a
+    /// field: nothing that compares, prints or encodes a value reads it.
+    pub(crate) trace: Option<Arc<crate::trace::Trace>>,
 }
 
 /// Dropping a value walks it with a worklist: a value nested a million
@@ -301,6 +304,7 @@ impl Value {
             targs,
             variant,
             fields,
+            trace: None,
         }))
     }
 

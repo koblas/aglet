@@ -1,0 +1,124 @@
+FAIL  app.test_a_chain_of_three
+      returned Err(Missing("b"))
+        return trace:
+          src/main.agl:11:5        Err(…)
+          src/main.agl:16:21       ?
+          src/main.agl:21:23       ?
+          src/main_test.agl:10:21  ?
+FAIL  app.test_returned_directly
+      returned Err(Missing("here"))
+        return trace:
+          src/main_test.agl:16:3  Err(…)
+FAIL  app.test_ok_or_starts_one
+      returned Err("not a number")
+        return trace:
+          src/main_test.agl:20:11  ok_or
+          src/main_test.agl:20:47  ?
+FAIL  app.test_a_std_error_starts_one
+      returned Err(NotFound("nope"))
+        return trace:
+          src/main_test.agl:26:14  read_string
+          src/main_test.agl:26:41  ?
+FAIL  app.test_map_err_continues
+      returned Err("wrapped")
+        return trace:
+          src/main.agl:11:5        Err(…)
+          src/main.agl:16:21       ?
+          src/main_test.agl:32:11  map_err
+          src/main_test.agl:32:51  ?
+FAIL  app.test_a_match_arm_continues
+      returned Err(Wrapped(7))
+        return trace:
+          src/main.agl:11:5        Err(…)
+          src/main.agl:30:15       Err(…)
+          src/main_test.agl:38:22  ?
+FAIL  app.test_a_lambda_in_the_arm_starts_fresh
+      returned Err(Wrapped(8))
+        return trace:
+          src/main.agl:39:47       Err(…)
+          src/main_test.agl:44:31  ?
+FAIL  app.test_through_join
+      returned Err(Missing("c"))
+        return trace:
+          src/main.agl:11:5        Err(…)
+          src/main.agl:16:21       ?
+          src/main_test.agl:55:12  ?
+FAIL  app.test_through_a_channel
+      returned Err(Missing("d"))
+        return trace:
+          src/main.agl:11:5        Err(…)
+          src/main_test.agl:64:14  ?
+FAIL  app.test_more_than_sixteen
+      returned Err(Missing("deep"))
+        return trace:
+          src/main.agl:48:12  Err(…)
+          src/main.agl:50:22  ?
+          src/main.agl:50:22  ?
+          src/main.agl:50:22  ?
+          src/main.agl:50:22  ?
+          src/main.agl:50:22  ?
+          src/main.agl:50:22  ?
+          src/main.agl:50:22  ?
+          src/main.agl:50:22  ?
+          src/main.agl:50:22  ?
+          src/main.agl:50:22  ?
+          src/main.agl:50:22  ?
+          src/main.agl:50:22  ?
+          src/main.agl:50:22  ?
+          src/main.agl:50:22  ?
+          src/main.agl:50:22  ?
+          … and 6 more
+FAIL  app.test_err_as_a_function_value
+      returned Err("made")
+        return trace:
+          src/main_test.agl:76:43  Err(…)
+          src/main_test.agl:78:12  ?
+FAIL  app.test_exactly_sixteen
+      returned Err(Missing("deep"))
+        return trace:
+          src/main.agl:48:12       Err(…)
+          src/main.agl:50:22       ?
+          src/main.agl:50:22       ?
+          src/main.agl:50:22       ?
+          src/main.agl:50:22       ?
+          src/main.agl:50:22       ?
+          src/main.agl:50:22       ?
+          src/main.agl:50:22       ?
+          src/main.agl:50:22       ?
+          src/main.agl:50:22       ?
+          src/main.agl:50:22       ?
+          src/main.agl:50:22       ?
+          src/main.agl:50:22       ?
+          src/main.agl:50:22       ?
+          src/main.agl:50:22       ?
+          src/main_test.agl:85:19  ?
+FAIL  app.test_a_guard_else_continues
+      returned Err(Wrapped(9))
+        return trace:
+          src/main.agl:11:5        Err(…)
+          src/main.agl:58:12       Err(…)
+          src/main_test.agl:91:23  ?
+FAIL  app.test_a_closed_send_in_a_select
+      returned Err(Closed)
+        return trace:
+          src/main_test.agl:100:11  select
+          src/main_test.agl:103:4   ?
+FAIL  app.test_a_lines_error
+      returned Err(Failed("not UTF-8 text"))
+        return trace:
+          src/main_test.agl:113:19  lines
+          src/main_test.agl:115:21  ?
+          src/main_test.agl:116:7   ?
+FAIL  app.test_a_some_guard_in_an_err_arm
+      returned Err(Wrapped(1))
+        return trace:
+          src/main.agl:11:5         Err(…)
+          src/main.agl:70:16        Err(…)
+          src/main_test.agl:122:41  ?
+FAIL  app.test_an_untraced_err_starts_at_the_member_that_returns_it
+      returned Err("inner")
+        return trace:
+          src/main_test.agl:132:11  or
+          src/main_test.agl:133:12  ?
+
+17 tests: 0 passed, 17 failed

@@ -1,0 +1,11 @@
+module app
+
+import std.testing
+
+// The largest seed's interleaving; the further seed wraps to 0, which
+// gives another (decision SD-1). Seed 0 needs no replay line.
+fn test_the_further_seed_wraps(t: Test) -> Result<(), Cancelled> {
+  t.equal(race(t.io)?, want: 4)
+  t.equal(testing.printed(t.io), want: ["b 0", "a 0", "b 1", "a 1"])
+  return Ok(())
+}

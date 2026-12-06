@@ -1,0 +1,6 @@
+FAIL  app.test_the_further_seed_wraps
+      src/main_test.agl:9:3: t.equal: the values differ
+          got:  ["a 0", "b 0", "a 1", "b 1"]
+          want: ["b 0", "a 0", "b 1", "a 1"]
+
+1 test: 0 passed, 1 failed

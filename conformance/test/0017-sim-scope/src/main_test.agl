@@ -82,6 +82,15 @@ fn test_isolate_catches_an_overflow(t: Test) {
       t.equal(trap.message, want: "the result does not fit `Int`")
       t.equal(trap.location, want: "src/main.agl:25:3")
       t.equal(f"{trap}", want: "Overflow: the result does not fit `Int`")
+      t.equal(
+        trap.trace,
+        want: [
+          "src/main.agl:25:3",
+          "src/main_test.agl:78:34",
+          "src/main_test.agl:78:9",
+          "src/main_test.agl:77:1",
+        ],
+      )
     },
   }
 }
@@ -144,4 +153,23 @@ fn test_a_zero_or_negative_limit_times_out_at_once(t: Test) {
   t.equal(t.io.within(time.ms(-5), fn(inner) { inner.checkpoint() }), want: TimedOut)
   t.equal(t.io.within(time.ns(0), fn(inner) { 3 }), want: TimedOut)
   t.equal(t.io.elapsed(), want: time.ns(0))
+}
+
+// `Trap.trace` is the call stack at the trap, innermost first, as
+// `path:line:col` (DOC-SPEC 9, decision TR-6): where it was raised, then
+// each call site out to the test.
+fn test_a_trap_trace_is_the_call_stack(t: Test) {
+  match t.io.isolate(fn(inner) { twice_grown(4611686018427387904) }) {
+    Ok(_) => t.fail("the overflow was not caught"),
+    Err(trap) => t.equal(
+      trap.trace,
+      want: [
+        "src/main.agl:25:3",
+        "src/main.agl:61:3",
+        "src/main_test.agl:162:34",
+        "src/main_test.agl:162:9",
+        "src/main_test.agl:161:1",
+      ],
+    ),
+  }
 }

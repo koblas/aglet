@@ -1,0 +1,51 @@
+module app
+
+import std.json
+import std.string
+import std.task
+
+// A trace takes no part in `==`: errors made at different places, and
+// passed up different paths, are equal.
+fn test_traces_are_not_compared(t: Test) {
+  t.equal(lookup("b"), want: find("b"))
+  t.equal(lookup("b"), want: Err(Missing("b")))
+}
+
+// Nor in `string.debug` or the JSON codec.
+fn test_traces_are_not_printed(t: Test) {
+  t.equal(string.debug(lookup("b")), want: "Err(Missing(\"b\"))")
+  let r: Result<Int, String> = Int.parse("x").ok_or("no")
+  let plain: Result<Int, String> = Err("no")
+  t.equal(json.encode(r), want: json.encode(plain))
+}
+
+// A message and a `join` carry the error unchanged.
+fn test_a_traced_error_travels(t: Test) -> Result<(), task.Closed | Cancelled> {
+  let (tx, rx) = task.channel<Result<Int, Error>>(t.io, capacity: 1)
+  tx.send(t.io, lookup("b"))?
+  t.equal(rx.recv(t.io)?, want: Some(Err(Missing("b"))))
+  let joined = t.io
+    .group(fn(g) {
+      let job = g.spawn(fn(io) { lookup("c") })
+      return job.join()
+    })
+  t.equal(joined, want: Err(Missing("c")))
+  return Ok(())
+}
+
+// A test that returns `Ok` reports nothing.
+fn test_ok_passes(t: Test) -> Result<(), Error> {
+  let n = lookup("a")?
+  t.equal(n, want: 2)
+  return Ok(())
+}
+
+// Nor in `Show` through an `f` literal (a `Result` is no `Map` key or
+// `Set` member: it does not implement `Ord`).
+fn test_traces_are_not_shown(t: Test) {
+  let shown = match t.io.fs.read_string("nope") {
+    Err(e) => f"{e}",
+    Ok(_) => "",
+  }
+  t.equal(shown, want: "NotFound(\"nope\")")
+}

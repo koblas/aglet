@@ -55,3 +55,8 @@ pub fn halve(n: Int) -> Int
 }
 
 pub fn unfinished() -> Int { todo }
+
+// Two calls deep, then `grow` overflows: the trap's trace is that stack.
+pub fn twice_grown(n: Int) -> Int {
+  grow(n) + 1
+}

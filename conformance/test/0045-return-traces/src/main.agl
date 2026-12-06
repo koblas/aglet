@@ -1,0 +1,17 @@
+module app
+
+pub type Error =
+  | Missing(name: String)
+
+pub fn find(name: String) -> Result<Int, Error> {
+  if name == "a" {
+    Ok(1)
+  } else {
+    Err(Missing(name))
+  }
+}
+
+pub fn lookup(name: String) -> Result<Int, Error> {
+  let n = find(name)?
+  return Ok(n + 1)
+}

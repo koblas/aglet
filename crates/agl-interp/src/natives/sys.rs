@@ -227,7 +227,8 @@ impl Interp<'_> {
                     return Err(Flow::Fail(f));
                 };
                 let at = f.loc.unwrap_or(loc);
-                let t = self.trap_value(kind, &message, at)?;
+                let stack = f.stack.as_deref().unwrap_or(&[]);
+                let t = self.trap_value(kind, &message, at, stack)?;
                 Ok(self.result(Err(t)))
             }
             Err(other) => Err(other),

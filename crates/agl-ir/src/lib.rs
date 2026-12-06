@@ -538,8 +538,21 @@ pub enum Expr {
     Break(u32),
     /// `continue`, leaving this many loops before the one it acts on.
     Continue(u32),
-    /// `e?` on a `Result` or an `Option`.
-    Try(Box<Expr>),
+    /// `e?` on a `Result` or an `Option`; `loc` is the `?`, which an
+    /// `Err` passed up appends to its return trace (DOC-SPEC 9).
+    Try {
+        value: Box<Expr>,
+        loc: Loc,
+    },
+    /// An `Err(...)` written in source: `value` builds it, and its return
+    /// trace starts at `loc` (DOC-SPEC 9). Inside an arm whose pattern is
+    /// `Err(...)`, `from` is the slot [`Pat::Traced`] filled, and the trace
+    /// continues the matched error's, then appends `loc`.
+    ErrAt {
+        value: Box<Expr>,
+        from: Option<Slot>,
+        loc: Loc,
+    },
     Todo(Loc),
     /// A `Test` method; `test` is the handle.
     Test {
@@ -656,6 +669,10 @@ pub enum Stmt {
         value: Expr,
         /// Where the error goes, for `Ok`; `None` for `else _` and `Some`.
         error: Option<Slot>,
+        /// Where a failed `Ok` guard keeps the error's return trace, which
+        /// an `Err(...)` in `els` continues, as in an `Err` arm; `None` for
+        /// a `Some` guard.
+        trace: Option<Slot>,
         els: Expr,
     },
     Assert {
@@ -707,6 +724,13 @@ pub enum Pat {
     Ctor {
         name: String,
         fields: Vec<(FieldKey, Pat)>,
+    },
+    /// A top-level `Err(...)` arm pattern: `pat` matches, and `slot` gets
+    /// the matched error's return trace, so an `Err(...)` in the arm's body
+    /// continues it ([`Expr::ErrAt`]).
+    Traced {
+        slot: Slot,
+        pat: Box<Pat>,
     },
     Unsupported {
         what: String,

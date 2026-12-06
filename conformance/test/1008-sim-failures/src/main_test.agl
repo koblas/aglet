@@ -147,3 +147,12 @@ fn test_a_wrong_program_output(t: Test) -> Result<(), proc.Error | Cancelled> {
 fn bare_get(url: String) -> http.Request {
   http.Request(method: http.Get, url: url, headers: [], body: Bytes.empty())
 }
+
+// A wrong `Trap.trace`: the got line shows the call stack, innermost
+// first (decision TR-6).
+fn test_a_wrong_trap_trace(t: Test) {
+  match t.io.isolate(fn(inner) { square(4611686018427387904) }) {
+    Ok(_) => t.fail("the overflow was not caught"),
+    Err(trap) => t.equal(trap.trace, want: ["somewhere else"]),
+  }
+}

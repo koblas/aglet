@@ -1,0 +1,16 @@
+module app
+
+import std.testing
+
+// Seeds 5 and 6 give this interleaving and seed 7 another: `--seed 5
+// --explore 2` runs 5, 6 and 7, and reports 7 (decision SD-1).
+fn test_fails_at_the_last_further_seed(t: Test) -> Result<(), Cancelled> {
+  t.equal(race(t.io)?, want: 4)
+  t.equal(testing.printed(t.io), want: ["b 0", "b 1", "a 0", "a 1"])
+  return Ok(())
+}
+
+// A failure at the base seed is reported at once, under that seed.
+fn test_fails_at_the_base_seed(t: Test) {
+  t.check(that: false, reason: "always")
+}

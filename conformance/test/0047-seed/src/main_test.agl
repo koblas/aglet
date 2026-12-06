@@ -1,0 +1,11 @@
+module app
+
+import std.testing
+
+// `--seed 1` gives seed 1's interleaving, which seed 0 does not
+// (decision SD-2).
+fn test_seed_one_interleaving(t: Test) -> Result<(), Cancelled> {
+  t.equal(race(t.io)?, want: 4)
+  t.equal(testing.printed(t.io), want: ["b 0", "b 1", "a 0", "a 1"])
+  return Ok(())
+}

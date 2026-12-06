@@ -7,6 +7,7 @@
 
 use crate::limits::{Budget, Exceeded, Limits, show_bytes};
 use crate::natives::{self, Native};
+use crate::trace::{self, Site, SiteKind};
 use crate::value::{
     self, Callable, Cap, CapKind, Closure, Value, compare, data_name, equal, field_index,
 };
@@ -47,6 +48,9 @@ pub(crate) enum Stop {
 pub(crate) struct Failure {
     pub(crate) stop: Stop,
     pub(crate) loc: Option<Loc>,
+    /// For a trap: the call sites open when it was raised, outermost
+    /// first, which `io.isolate` puts in `Trap.trace` (decision TR-6).
+    pub(crate) stack: Option<Box<[Loc]>>,
 }
 
 pub(crate) enum Flow {
@@ -81,6 +85,9 @@ pub(crate) enum ConstState {
 pub(crate) struct Interp<'p> {
     prog: &'p Program,
     pub(crate) frames: Vec<Vec<Value>>,
+    /// The call site of each frame of a function or closure in `frames`,
+    /// outermost first: the call stack a trap reports.
+    calls: Vec<Loc>,
     pub(crate) consts: Vec<ConstState>,
     /// Set by `agl check`'s evaluation of constants: a failed constant
     /// stays failed, and a cycle is a [`Stop::Cycle`].
@@ -95,6 +102,9 @@ pub(crate) struct Interp<'p> {
     pub(crate) reports: Vec<Report>,
     /// The native of each entry of `prog.std`, when one is built.
     pub(crate) natives: Vec<Option<Native>>,
+    /// The `prog.std` entry of `Result.map_err`, which continues its
+    /// receiver's return trace rather than starting one.
+    map_err: Option<u32>,
     /// The order the running native sorts and searches by (design 034).
     pub(crate) ord: Option<OrdBy>,
     /// The codec of the running JSON native's type argument (design 038).
@@ -119,12 +129,17 @@ pub(crate) fn fail<T>(stop: Stop, loc: Loc) -> Eval<T> {
     Err(Flow::Fail(Failure {
         stop,
         loc: Some(loc),
+        stack: None,
     }))
 }
 
 /// A stop with no place: the caller reports it, or no one does.
 fn quiet_failure(stop: Stop) -> Failure {
-    Failure { stop, loc: None }
+    Failure {
+        stop,
+        loc: None,
+        stack: None,
+    }
 }
 
 pub(crate) fn quiet(stop: Stop) -> Flow {
@@ -140,6 +155,7 @@ pub(crate) fn internal<T>(what: &str) -> Eval<T> {
     Err(Flow::Fail(Failure {
         stop: Stop::Unsupported(format!("internal error: {what}")),
         loc: None,
+        stack: None,
     }))
 }
 
@@ -148,6 +164,7 @@ impl<'p> Interp<'p> {
         Interp {
             prog,
             frames: Vec::new(),
+            calls: Vec::new(),
             consts: prog.consts.iter().map(|_| ConstState::Unset).collect(),
             checking: false,
             faults: Vec::new(),
@@ -159,6 +176,7 @@ impl<'p> Interp<'p> {
                 .iter()
                 .map(|r| natives::lookup(&r.owner, &r.name))
                 .collect(),
+            map_err: map_err_op(prog),
             ord: None,
             codec: None,
             world: World::default(),
@@ -176,6 +194,7 @@ impl<'p> Interp<'p> {
         Interp {
             prog,
             frames: Vec::new(),
+            calls: Vec::new(),
             consts: Vec::new(),
             checking: false,
             faults: Vec::new(),
@@ -183,6 +202,7 @@ impl<'p> Interp<'p> {
             here: start.loc,
             reports: Vec::new(),
             natives: start.natives.clone(),
+            map_err: map_err_op(prog),
             ord: None,
             codec: None,
             world: World::empty(),
@@ -287,11 +307,13 @@ impl<'p> Interp<'p> {
         self.frames.clear();
     }
 
-    /// Runs a test function with a fresh stack: its result, or why it
-    /// stopped.
-    pub(crate) fn run_test(&mut self, func: FuncId) -> Result<Value, Failure> {
+    /// Runs test function `func` with a fresh stack, in a simulated world
+    /// seeded with `seed` (its scheduler and its `Rand`, decision SD-2):
+    /// its result, or why it stopped.
+    pub(crate) fn run_test(&mut self, func: FuncId, seed: u64) -> Result<Value, Failure> {
         self.frames.clear();
-        self.world = World::default();
+        self.calls.clear();
+        self.world = World::new(seed);
         self.scope = 0;
         self.budget = Budget::start(self.budget.limits);
         self.reports.clear();
@@ -309,6 +331,7 @@ impl<'p> Interp<'p> {
             Err(Flow::Break(_) | Flow::Continue(_)) => Err(Failure {
                 stop: Stop::Unsupported("internal error: `break` outside a loop".into()),
                 loc: None,
+                stack: None,
             }),
         }
     }
@@ -517,12 +540,10 @@ impl<'p> Interp<'p> {
                 *s = a;
             }
         }
-        self.frames.push(frame);
-        let result = match &f.contract {
-            Some(c) => self.contracted(&f.body, c, loc),
-            None => self.body(&f.body),
-        };
-        let mut frame = self.frames.pop().unwrap_or_default();
+        let (result, mut frame) = self.framed(frame, loc, |i| match &f.contract {
+            Some(c) => i.contracted(&f.body, c, loc),
+            None => i.body(&f.body),
+        });
         let v = result?;
         // Most callees have no `mut` parameter: nothing to collect.
         let finals = if f.params.iter().any(|p| p.mode == Mode::Mut) {
@@ -872,7 +893,14 @@ impl<'p> Interp<'p> {
                 )
             }
             Expr::Block { stmts, tail } => self.block(stmts, tail.as_deref()),
-            Expr::Select { arms, els, loc } => self.select(arms, els.as_deref(), *loc),
+            Expr::Select { arms, els, loc } => {
+                let v = self.select(arms, els.as_deref(), *loc)?;
+                let site = Site {
+                    loc: *loc,
+                    what: SiteKind::Named("select"),
+                };
+                Ok(trace::start_if_missing(self.prog, v, site))
+            }
             Expr::Return(v) => {
                 let v = match v {
                     Some(x) => self.eval(x)?,
@@ -882,7 +910,7 @@ impl<'p> Interp<'p> {
             }
             Expr::Break(n) => Err(Flow::Break(*n)),
             Expr::Continue(n) => Err(Flow::Continue(*n)),
-            Expr::Try(x) => {
+            Expr::Try { value: x, loc } => {
                 let v = self.eval(x)?;
                 let Value::Data(d) = &v else {
                     return internal("`?` on a value that is no Option or Result");
@@ -897,8 +925,25 @@ impl<'p> Interp<'p> {
                         None => internal("a `Some` with no value"),
                     }
                 } else {
-                    Err(Flow::Leave(v.clone()))
+                    let site = Site {
+                        loc: *loc,
+                        what: SiteKind::Try,
+                    };
+                    Err(Flow::Leave(trace::append(self.prog, v, site)))
                 }
+            }
+            Expr::ErrAt { value, from, loc } => {
+                let v = self.eval(value)?;
+                let site = Site {
+                    loc: *loc,
+                    what: SiteKind::Err,
+                };
+                let carried = match from {
+                    Some(s) => self.slot(*s)?,
+                    None => Value::Unit,
+                };
+                let base = trace::of(self.prog, &carried).map(|t| &**t);
+                Ok(trace::continue_from(self.prog, v, base, site))
             }
             Expr::Todo(loc) => trap("Todo", "reached `todo`", *loc),
             Expr::Test {
@@ -989,6 +1034,7 @@ impl<'p> Interp<'p> {
                 pat,
                 value,
                 error,
+                trace,
                 els,
             } => {
                 let v = self.eval(value)?;
@@ -997,6 +1043,11 @@ impl<'p> Interp<'p> {
                 };
                 let inner = d.fields.first().cloned().unwrap_or(Value::Unit);
                 let ok = d.variant == Some(0);
+                // `else` continues the error's trace, as an `Err` arm does
+                // (decision TR-7).
+                if !ok && let Some(slot) = trace {
+                    self.set_slot(*slot, trace::carrier(self.prog, &v))?;
+                }
                 // Only the binding holds the payload while `else` runs (NS-9).
                 drop(v);
                 if ok {
@@ -1241,6 +1292,13 @@ impl<'p> Interp<'p> {
                 }
                 _ => Ok(false),
             },
+            Pat::Traced { slot, pat } => {
+                if !self.bind(pat, v)? {
+                    return Ok(false);
+                }
+                self.set_slot(*slot, trace::carrier(self.prog, v))?;
+                Ok(true)
+            }
             Pat::Unsupported { what, loc } => fail(Stop::Unsupported(what.clone()), *loc),
         }
     }
@@ -1281,10 +1339,23 @@ impl<'p> Interp<'p> {
     fn native(&mut self, op: u32, values: &mut [Value], loc: Loc) -> Eval<Value> {
         let prog = self.prog;
         let owner = prog.std.get(op as usize).map_or("", |r| r.owner.as_str());
-        match self.natives.get(op as usize).copied().flatten() {
-            Some(f) => f(self, owner, values, loc),
-            None => internal("a std member with no native"),
-        }
+        let Some(f) = self.natives.get(op as usize).copied().flatten() else {
+            return internal("a std member with no native");
+        };
+        let site = Site {
+            loc,
+            what: SiteKind::Std(op),
+        };
+        // `map_err` continues the receiver's trace (DOC-SPEC 9).
+        let receiver = match values.first() {
+            Some(v) if self.map_err == Some(op) => trace::of(prog, v).cloned(),
+            _ => None,
+        };
+        let out = f(self, owner, values, loc)?;
+        Ok(match receiver {
+            Some(base) => trace::continue_from(prog, out, Some(&*base), site),
+            None => trace::start_if_missing(prog, out, site),
+        })
     }
 
     /// Moves the value out of place `p`, leaving `()` there.
@@ -1318,7 +1389,12 @@ impl<'p> Interp<'p> {
         match f {
             Value::Func(Callable::Named(id)) => self.call(*id, args, &[], loc),
             Value::Func(Callable::Ctor { ty, targs, variant }) => {
-                Ok(Value::built(*ty, *targs, *variant, args))
+                let v = Value::built(*ty, *targs, *variant, args);
+                let site = Site {
+                    loc,
+                    what: SiteKind::Err,
+                };
+                Ok(trace::start_if_missing(self.prog, v, site))
             }
             Value::Func(Callable::Std { op, ord, codec }) => {
                 let mut args = args;
@@ -1406,9 +1482,7 @@ impl<'p> Interp<'p> {
                 }
                 self.check_calls(loc)?;
                 let frame = closure_frame(c, l)?;
-                self.frames.push(frame);
-                let result = self.closure_body(l, args);
-                let mut frame = self.frames.pop().unwrap_or_default();
+                let (result, mut frame) = self.framed(frame, loc, |i| i.closure_body(l, args));
                 let v = result?;
                 let mut finals = vec![None; l.params.len()];
                 for (i, slot) in slots {
@@ -1455,10 +1529,29 @@ impl<'p> Interp<'p> {
         };
         self.check_calls(loc)?;
         let frame = closure_frame(c, l)?;
+        self.framed(frame, loc, |i| i.closure_body(l, args)).0
+    }
+
+    /// Runs `run` in `frame`, called at `loc`: its result and the frame
+    /// as it ended. A trap leaving the innermost frame records the call
+    /// sites then open (decision TR-6).
+    fn framed<T>(
+        &mut self,
+        frame: Vec<Value>,
+        loc: Loc,
+        run: impl FnOnce(&mut Self) -> Eval<T>,
+    ) -> (Eval<T>, Vec<Value>) {
         self.frames.push(frame);
-        let result = self.closure_body(l, args);
-        self.frames.pop();
-        result
+        self.calls.push(loc);
+        let mut result = run(self);
+        if let Err(Flow::Fail(f)) = &mut result
+            && matches!(f.stop, Stop::Trap(..))
+            && f.stack.is_none()
+        {
+            f.stack = Some(self.calls.as_slice().into());
+        }
+        self.calls.pop();
+        (result, self.frames.pop().unwrap_or_default())
     }
 
     fn closure_body(&mut self, l: &agl_ir::Lambda, args: Vec<Value>) -> Eval<Value> {
@@ -1574,9 +1667,16 @@ impl<'p> Interp<'p> {
         Ok(Value::data(id, v, fields))
     }
 
-    /// The prelude `Trap` value of a trap of `kind` at `loc` (DOC-SPEC 9;
-    /// decision SM-11).
-    pub(crate) fn trap_value(&self, kind: &str, message: &str, loc: Loc) -> Eval<Value> {
+    /// The prelude `Trap` value of a trap of `kind` at `loc`, raised with
+    /// the call sites `stack` open, outermost first (DOC-SPEC 9; decisions
+    /// SM-11 and TR-6).
+    pub(crate) fn trap_value(
+        &self,
+        kind: &str,
+        message: &str,
+        loc: Loc,
+        stack: &[Loc],
+    ) -> Eval<Value> {
         let pre = &self.prog.prelude;
         let names = match self
             .prog
@@ -1590,16 +1690,17 @@ impl<'p> Interp<'p> {
         let Some(k) = names.iter().position(|v| v.name == kind) else {
             return internal("a trap of an unknown kind");
         };
-        let file = self
-            .prog
-            .files
-            .get(loc.file as usize)
-            .map_or("?", String::as_str);
+        // The trace is the call stack, innermost first: where the trap
+        // was raised, then the call site of each frame out to the test.
+        let trace = std::iter::once(loc)
+            .chain(stack.iter().rev().copied())
+            .map(|l| Value::string(&crate::position_text(self.prog, l)))
+            .collect();
         let fields = vec![
             Value::data(pre.trap_kind, u32::try_from(k).ok(), Vec::new()),
             Value::string(message),
-            Value::string(&format!("{file}:{}:{}", loc.line, loc.col)),
-            Value::list(Vec::new()),
+            Value::string(&crate::position_text(self.prog, loc)),
+            Value::list(trace),
         ];
         Ok(Value::data(pre.trap, None, fields))
     }
@@ -1793,6 +1894,15 @@ fn outside_a_loop() -> String {
     "internal error: `break` or `continue` outside a loop".into()
 }
 
+/// The `prog.std` index of `Result.map_err`, when the program calls it.
+fn map_err_op(prog: &Program) -> Option<u32> {
+    let i = prog
+        .std
+        .iter()
+        .position(|r| r.owner == "Result" && r.name == "map_err")?;
+    u32::try_from(i).ok()
+}
+
 fn loc_of(e: &Expr) -> Option<Loc> {
     match e {
         Expr::Call { loc, .. }
@@ -1801,6 +1911,8 @@ fn loc_of(e: &Expr) -> Option<Loc> {
         | Expr::Binary { loc, .. }
         | Expr::Match { loc, .. }
         | Expr::Select { loc, .. }
+        | Expr::Try { loc, .. }
+        | Expr::ErrAt { loc, .. }
         | Expr::Test { loc, .. }
         | Expr::Unsupported { loc, .. }
         | Expr::Todo(loc) => Some(*loc),
@@ -1927,6 +2039,10 @@ fn clear_bound(p: &Pat, frame: &mut [Value]) {
         }
         Pat::Tuple(ps) => ps.iter().for_each(|p| clear_bound(p, frame)),
         Pat::Is { pat, .. } => clear_bound(pat, frame),
+        Pat::Traced { slot, pat } => {
+            clear_bound(&Pat::Bind(*slot), frame);
+            clear_bound(pat, frame);
+        }
         Pat::Ctor { fields, .. } => fields.iter().for_each(|(_, p)| clear_bound(p, frame)),
         Pat::Wild
         | Pat::Int(_)

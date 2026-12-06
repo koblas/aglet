@@ -16,6 +16,7 @@ mod natives;
 mod sched;
 mod select;
 mod seq;
+mod trace;
 mod value;
 mod world;
 
@@ -80,6 +81,18 @@ pub struct Failure {
     /// The lines under it (a check's `got` and `want`).
     pub lines: Vec<String>,
     pub at: Option<Position>,
+    /// For [`FailureKind::ReturnedErr`]: the error's return trace, origin
+    /// first (DOC-SPEC 9), and how many later positions it dropped.
+    pub return_trace: Vec<TraceSite>,
+    pub trace_dropped: u32,
+}
+
+/// One position of a return trace and what recorded it: `Err(…)`, `?`,
+/// `select`, or a std member's name (decision TR-1).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TraceSite {
+    pub at: Position,
+    pub label: String,
 }
 
 impl Failure {
@@ -91,27 +104,61 @@ impl Failure {
         };
         std::iter::once(first)
             .chain(self.lines.iter().map(|l| format!("  {l}")))
+            .chain(self.trace_text().into_iter().map(|l| format!("  {l}")))
             .collect()
     }
 
+    /// `return trace:`, then a line per position with the positions
+    /// padded to one width, then the count dropped (decision TR-5).
+    fn trace_text(&self) -> Vec<String> {
+        if self.return_trace.is_empty() {
+            return Vec::new();
+        }
+        let at = |p: &Position| format!("{}:{}:{}", p.file, p.line, p.col);
+        let width = self
+            .return_trace
+            .iter()
+            .map(|s| at(&s.at).len())
+            .max()
+            .unwrap_or(0);
+        let mut out = vec!["return trace:".to_string()];
+        for s in &self.return_trace {
+            out.push(format!("  {:width$}  {}", at(&s.at), s.label));
+        }
+        if self.trace_dropped > 0 {
+            out.push(format!("  … and {} more", self.trace_dropped));
+        }
+        out
+    }
+
     fn to_json(&self) -> serde_json::Value {
-        let span = self.at.as_ref().map(
-            |p| serde_json::json!({ "file": p.file, "start": { "line": p.line, "col": p.col } }),
-        );
+        let span = self.at.as_ref().map(span_json);
+        let trace: Vec<serde_json::Value> =
+            self.return_trace.iter().map(|s| span_json(&s.at)).collect();
         serde_json::json!({
             "kind": self.kind.as_str(),
             "trap": self.trap,
             "message": self.message,
             "lines": self.lines,
             "span": span,
+            "return_trace": trace,
+            "return_trace_dropped": self.trace_dropped,
         })
     }
+}
+
+/// The diagnostic span shape of a position (decision TL-4).
+fn span_json(p: &Position) -> serde_json::Value {
+    serde_json::json!({ "file": p.file, "start": { "line": p.line, "col": p.col } })
 }
 
 /// How one test ended.
 #[derive(Debug)]
 pub struct TestResult {
     pub name: String,
+    /// The seed of the run reported: the first that failed, else the
+    /// base seed (decision SD-1).
+    pub seed: u64,
     /// The failed checks and the reason it stopped. Empty when it passed.
     pub failures: Vec<Failure>,
 }
@@ -126,6 +173,14 @@ impl TestResult {
         let mut out = String::new();
         let mark = if self.passed() { "ok  " } else { "FAIL" };
         let _ = writeln!(out, "{mark}  {}", self.name);
+        // Seed 0 is the default run: its report needs no replay line.
+        if !self.passed() && self.seed != 0 {
+            let _ = writeln!(
+                out,
+                "      seed {0}: replay with `agl test --seed {0}`",
+                self.seed
+            );
+        }
         for f in &self.failures {
             for line in f.text() {
                 let _ = writeln!(out, "      {line}");
@@ -139,6 +194,7 @@ impl TestResult {
         serde_json::json!({
             "test": self.name,
             "passed": self.passed(),
+            "seed": self.seed,
             "failures": self.failures.iter().map(Failure::to_json).collect::<Vec<_>>(),
         })
     }
@@ -198,56 +254,72 @@ pub fn run_tests_with(
     limits: Limits,
     done: impl FnMut(&TestResult),
 ) -> TestRun {
-    run_tests_in(prog, filter, limits, false, done)
+    let opts = Options {
+        filter,
+        limits,
+        ..Options::default()
+    };
+    run_tests_in(prog, &opts, done)
 }
 
-/// [`run_tests_with`], and with `integration` the tests of integration
-/// test files too (`agl test --integration`, DOC-SPEC 12).
+/// What `agl test` runs, and how (DOC-SPEC 14).
+#[derive(Clone, Debug)]
+pub struct Options<'f> {
+    /// Only the tests whose name contains it.
+    pub filter: Option<&'f str>,
+    pub limits: Limits,
+    /// The tests of integration test files too (`--integration`).
+    pub integration: bool,
+    /// The seed of each test's simulated world (`--seed`, decision SD-2).
+    pub seed: u64,
+    /// How many further seeds each test runs under (`--explore`): `seed +
+    /// 1` to `seed + explore`, stopping at its first failing run (SD-1).
+    pub explore: u64,
+}
+
+impl Default for Options<'_> {
+    fn default() -> Self {
+        Options {
+            filter: None,
+            limits: Limits::DEFAULT,
+            integration: false,
+            seed: 0,
+            explore: 0,
+        }
+    }
+}
+
+/// [`run_tests_with`] under `opts`.
 pub fn run_tests_in(
     prog: &Program,
-    filter: Option<&str>,
-    limits: Limits,
-    integration: bool,
+    opts: &Options<'_>,
     mut done: impl FnMut(&TestResult),
 ) -> TestRun {
-    let mut interp = Interp::new(prog, limits);
+    let mut interp = Interp::new(prog, opts.limits);
     // Constants are compile-time values (DOC-SPEC 5): evaluate them before
     // any test, so no test's limits pay for them, whichever runs first.
     interp.warm_constants();
     let mut run = TestRun::default();
     for t in &prog.tests {
-        if filter.is_some_and(|f| !t.name.contains(f)) || (t.integration && !integration) {
+        if opts.filter.is_some_and(|f| !t.name.contains(f)) || (t.integration && !opts.integration)
+        {
             continue;
         }
-        let outcome = interp.run_test(t.func);
-        let mut failures = Vec::new();
-        for rep in std::mem::take(&mut interp.reports) {
-            let mut lines = rep.lines.into_iter();
-            let message = lines.next().unwrap_or_default();
-            failures.push(Failure {
-                kind: FailureKind::Check,
-                trap: None,
-                message,
-                lines: lines.collect(),
-                at: Some(position(prog, rep.loc)),
-            });
-        }
-        match outcome {
-            Ok(v) => {
-                if let Some(e) = err_value(interp.program(), &v) {
-                    failures.push(Failure {
-                        kind: FailureKind::ReturnedErr,
-                        trap: None,
-                        message: format!("returned Err({e})"),
-                        lines: Vec::new(),
-                        at: None,
-                    });
-                }
+        let mut seed = opts.seed;
+        let mut failures = run_once(&mut interp, prog, t.func, seed);
+        for k in 1..=opts.explore {
+            if !failures.is_empty() {
+                break;
             }
-            Err(f) => failures.push(stopped(prog, f.stop, f.loc)),
+            seed = opts.seed.wrapping_add(k);
+            failures = run_once(&mut interp, prog, t.func, seed);
+        }
+        if failures.is_empty() {
+            seed = opts.seed;
         }
         let result = TestResult {
             name: t.name.clone(),
+            seed,
             failures,
         };
         done(&result);
@@ -256,20 +328,75 @@ pub fn run_tests_in(
     run
 }
 
-/// The debug text of the error when `v` is an `Err`.
-fn err_value(prog: &Program, v: &value::Value) -> Option<String> {
+/// Runs test `func` once under `seed`: its failures.
+fn run_once(
+    interp: &mut Interp<'_>,
+    prog: &Program,
+    func: agl_ir::FuncId,
+    seed: u64,
+) -> Vec<Failure> {
+    let outcome = interp.run_test(func, seed);
+    let mut failures = Vec::new();
+    for rep in std::mem::take(&mut interp.reports) {
+        let mut lines = rep.lines.into_iter();
+        let message = lines.next().unwrap_or_default();
+        failures.push(Failure {
+            kind: FailureKind::Check,
+            trap: None,
+            message,
+            lines: lines.collect(),
+            at: Some(position(prog, rep.loc)),
+            return_trace: Vec::new(),
+            trace_dropped: 0,
+        });
+    }
+    match outcome {
+        Ok(v) => {
+            if let Some(f) = returned_err(prog, &v) {
+                failures.push(f);
+            }
+        }
+        Err(f) => failures.push(stopped(prog, f.stop, f.loc)),
+    }
+    failures
+}
+
+/// The failure of a test that returned `v`, when `v` is an `Err`: its
+/// debug text and its return trace.
+fn returned_err(prog: &Program, v: &value::Value) -> Option<Failure> {
     let value::Value::Data(d) = v else {
         return None;
     };
     if d.ty != prog.prelude.result || d.variant != Some(1) {
         return None;
     }
-    Some(
-        d.fields
-            .first()
-            .map(|e| value::debug(prog, e))
-            .unwrap_or_default(),
-    )
+    let text = d
+        .fields
+        .first()
+        .map(|e| value::debug(prog, e))
+        .unwrap_or_default();
+    let (return_trace, trace_dropped) = match &d.trace {
+        Some(t) => (
+            t.sites
+                .iter()
+                .map(|s| TraceSite {
+                    at: position(prog, s.loc),
+                    label: s.what.label(prog),
+                })
+                .collect(),
+            t.dropped,
+        ),
+        None => (Vec::new(), 0),
+    };
+    Some(Failure {
+        kind: FailureKind::ReturnedErr,
+        trap: None,
+        message: format!("returned Err({text})"),
+        lines: Vec::new(),
+        at: None,
+        return_trace,
+        trace_dropped,
+    })
 }
 
 fn stopped(prog: &Program, stop: Stop, loc: Option<Loc>) -> Failure {
@@ -310,6 +437,8 @@ fn stopped(prog: &Program, stop: Stop, loc: Option<Loc>) -> Failure {
         message,
         lines,
         at: loc.map(|l| position(prog, l)),
+        return_trace: Vec::new(),
+        trace_dropped: 0,
     }
 }
 

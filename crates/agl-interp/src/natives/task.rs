@@ -173,7 +173,20 @@ pub(crate) fn pump(i: &mut Interp<'_>, p: &Pump, loc: Loc) -> Eval<Value> {
             Ok(None) => break,
             Err(e) if i.is_cancelled(&e) => break,
             Ok(Some(v)) => (i.result(Ok(v)), false),
-            Err(e) => (i.result(Err(e)), true),
+            Err(e) => {
+                // The reading task's error starts its trace at the
+                // `lines` or `chunks` call (decision TR-4).
+                let site = crate::trace::Site {
+                    loc,
+                    what: crate::trace::SiteKind::Named(if p.max.is_none() {
+                        "lines"
+                    } else {
+                        "chunks"
+                    }),
+                };
+                let err = i.result(Err(e));
+                (crate::trace::start_if_missing(i.prog(), err, site), true)
+            }
         };
         let sent = i.send(chan, i.scope, message, loc)?;
         if last || !i.is_ok(&sent) {
