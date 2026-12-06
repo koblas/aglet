@@ -248,7 +248,7 @@ No third design round: the round-2 changes are local rules and test additions, a
 
 | ID | Item | Reason |
 | --- | --- | --- |
-| D1 | A missing `}` in a match body, record type or impl/interface body still swallows the rest of the file; R3 fixed this for blocks only | These are item-level regions. A column-1 item keyword is a valid member line inside impl and interface bodies, so the R3 rule cannot simply be extended. It needs its own rule (for example, an indentation heuristic) and its own review. Next parser-touching slice |
-| D2 | Two messages have no test: "expected `in`, `len` or `matching`" (only reachable after the recogniser has seen one) and the internal fuel message (P-19) | Not reachable from input |
+| D1 | **Done in design 053 (#32).** A missing `}` in a match body, record type or impl/interface body still swallows the rest of the file; R3 fixed this for blocks only | These are item-level regions. A column-1 item keyword is a valid member line inside impl and interface bodies, so the R3 rule cannot simply be extended. It needs its own rule (for example, an indentation heuristic) and its own review. Next parser-touching slice |
+| D2 | **Unit-tested in design 053 (#33).** Two messages have no test: "expected `in`, `len` or `matching`" (only reachable after the recogniser has seen one) and the internal fuel message (P-19) | Not reachable from input |
 
 No confirming code-review round: the fixes leave the design unchanged. The orchestrator re-ran each BLOCKER's input against 111fbe9, and verify.sh passes.

@@ -1,0 +1,14 @@
+module m
+
+interface Shape {
+  fn area(self) -> Int
+  law positive(s: Self) {
+    assert s.area() >= 0, "an area is never negative"
+
+fn perimeter(self) -> Int
+}
+
+fn h() -> Int {
+  let a = 1 2
+  a
+}

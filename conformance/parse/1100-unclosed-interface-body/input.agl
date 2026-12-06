@@ -1,0 +1,9 @@
+module m
+
+interface Shape {
+  fn area(self) -> Int
+
+fn g() -> Int {
+  let a = 1 2
+  a
+}

@@ -1,0 +1,9 @@
+module m
+
+let v: Int = select {
+  else => 1,
+
+fn g() -> Int {
+  let a = 1 2
+  a
+}

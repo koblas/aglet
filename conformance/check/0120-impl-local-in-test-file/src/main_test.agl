@@ -1,0 +1,13 @@
+module app
+
+type Probe = { n: Int, m: Int }
+
+impl Probe {
+  fn get(self) -> Int {
+    self.n
+  }
+}
+
+fn test_probe(t: Test) {
+  t.equal(Probe(n: one(), m: 0).get(), want: 1)
+}

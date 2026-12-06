@@ -1,0 +1,10 @@
+module m
+
+let x: Int = match 1 {
+  0 => match 2 {
+    _ => 1,
+
+fn g() -> Int {
+  let a = 1 2
+  a
+}

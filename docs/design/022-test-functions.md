@@ -166,6 +166,6 @@ The §12 `Test` signature listing is now a listing skip, like section 13's. The 
 
 | # | Finding | Reason |
 | --- | --- | --- |
-| TS-D1 | `expect [1] == [1]` as a statement gives E0032 at `[`, not E0043 at `expect` | Still one diagnostic; the parser's operand set would need `[` without breaking an index |
-| TS-D2 | `impl Test { }` gives E0231 beside E0800 at the same name | Pick which one stands with the next checker slice touching impls |
-| TS-D3 | `expect -` then `}` gives E0050 at `}`, not E0043 | One diagnostic, low value |
+| TS-D1 | **Done in design 053 (#38).** `expect [1] == [1]` as a statement gives E0032 at `[`, not E0043 at `expect` | Still one diagnostic; the parser's operand set would need `[` without breaking an index |
+| TS-D2 | **Done in design 053 (#38).** `impl Test { }` gives E0231 beside E0800 at the same name | Pick which one stands with the next checker slice touching impls |
+| TS-D3 | **Done in design 053 (#38).** `expect -` then `}` gives E0050 at `}`, not E0043 | One diagnostic, low value |

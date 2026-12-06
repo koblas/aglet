@@ -1,0 +1,10 @@
+module m
+
+type P = {
+  a: Int,
+  b: Int,
+
+fn g() -> Int {
+  let a = 1 2
+  a
+}

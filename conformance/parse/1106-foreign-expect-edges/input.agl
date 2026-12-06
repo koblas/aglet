@@ -1,0 +1,13 @@
+module m
+
+fn f(expect: List<Int>) {
+  expect [1] == [1]
+}
+
+fn g(expect: List<Int>) {
+  expect[0]
+}
+
+fn h(expect: Int) {
+  expect -
+}

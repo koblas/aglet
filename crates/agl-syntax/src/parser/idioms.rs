@@ -10,6 +10,7 @@
 
 use super::Parser;
 use crate::diag::{Applicability, Diagnostic, Edit};
+use crate::loops::is_label;
 use crate::token::{Keyword, Punct, TokenKind};
 
 /// The most tokens one look scans along a line.
@@ -172,9 +173,8 @@ fn classify(p: &Parser<'_>, i: usize) -> Option<(&'static str, usize)> {
     }
 
     // `name: loop {`: a label before Rust's endless loop.
-    if k == TokenKind::Punct(Punct::Colon)
-        && i == start + 1
-        && kind(start) == TokenKind::Lower
+    if i == start + 1
+        && is_label(kind(start), k)
         && let Some(w) = next
         && word(w) == "loop"
         && p.cur.next_on_line(w).map(kind) == Some(TokenKind::Punct(Punct::LBrace))
@@ -183,9 +183,10 @@ fn classify(p: &Parser<'_>, i: usize) -> Option<(&'static str, usize)> {
     }
 
     // A loop's label, `name:`, comes before its keyword.
-    let start = if kind(start) == TokenKind::Lower
-        && p.cur.next_on_line(start).map(kind) == Some(TokenKind::Punct(Punct::Colon))
-        && i > start + 2
+    let start = if is_label(
+        kind(start),
+        p.cur.next_on_line(start).map_or(TokenKind::Eof, kind),
+    ) && i > start + 2
     {
         start + 2
     } else {
@@ -358,7 +359,18 @@ fn foreign_test(p: &Parser<'_>, i: usize) -> Option<usize> {
         }
     };
     let start = p.stmt_start;
-    if i < start || i - start > 2 {
+    // The error is at most the second significant token after `start`, so
+    // `expect -` then `}` on the next line still counts (TS-D3).
+    let between = (start + 1..i)
+        .take(SCAN)
+        .filter(|&j| {
+            !matches!(
+                kind(j),
+                TokenKind::Newline | TokenKind::Comment | TokenKind::DocComment
+            )
+        })
+        .count();
+    if i < start || i - start > SCAN || between > 1 {
         return None;
     }
     let first = if word(start) == "integration" {
@@ -377,7 +389,9 @@ fn foreign_test(p: &Parser<'_>, i: usize) -> Option<usize> {
                 | TokenKind::StrStart(_)
                 | TokenKind::Keyword(Keyword::True | Keyword::False | Keyword::SelfValue)
                 | TokenKind::Punct(Punct::Bang | Punct::Minus)
-        )
+        ) || (kind(j) == TokenKind::Punct(Punct::LBracket)
+            // `expect [1] == [1]`; `expect[0]` stays an index (TS-D1).
+            && p.span_at(j).start > p.span_at(first).end)
     };
     match word(first) {
         "test"

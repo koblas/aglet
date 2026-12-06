@@ -3,7 +3,7 @@
 //! The final expression of a block is an `ExprStmt` like any other (gap 10);
 //! the checker decides whether it is the block's value.
 
-use super::{LineEnd, Marker, Mode, Parser, exprs, line_seq, patterns, types};
+use super::{LineEnd, Marker, Mode, Parser, RegionKind, exprs, line_seq, patterns, types};
 use crate::diag::{Applicability, Diagnostic, Edit};
 use crate::span::Span;
 use crate::syntax_kind::SyntaxKind;
@@ -37,7 +37,7 @@ pub(crate) fn block_rest(p: &mut Parser<'_>, m: Marker) {
         TokenKind::Punct(Punct::RBrace),
         opener,
         |p| {
-            p.cur.mark_block();
+            p.cur.mark_kind(RegionKind::Block);
             stmt_seq(p);
             p.expect_closer(TokenKind::Punct(Punct::RBrace));
         },
@@ -438,7 +438,7 @@ fn at_label(p: &Parser<'_>) -> bool {
     let Some(kw) = p.cur.next_on_line(colon) else {
         return false;
     };
-    p.cur.raw_kind(colon) == TokenKind::Punct(Punct::Colon)
+    crate::loops::is_label(p.cur.raw_kind(name), p.cur.raw_kind(colon))
         && matches!(
             p.cur.raw_kind(kw),
             TokenKind::Keyword(Keyword::For | Keyword::While)

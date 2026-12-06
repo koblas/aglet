@@ -441,6 +441,25 @@ impl Walk<'_, '_> {
         self.open.last().copied()
     }
 
+    /// Whether type node `n`, naming `name`, is the prelude `Test` as the
+    /// target of an `impl` (the impl's last type). Its E0231 is the one
+    /// cause there, so E0800 is not added: declaring a type of one's own
+    /// clears it in any file, and moving it to a test file would not
+    /// (decision PR-2).
+    fn prelude_test_impl(&self, n: u32, name: &str) -> bool {
+        name == "Test"
+            && !self.table.types.contains_key(name)
+            && self.parent().is_some_and(|p| {
+                self.ast.kind(p) == Some(SyntaxKind::ImplDecl)
+                    && self
+                        .ast
+                        .nodes(p)
+                        .filter(|&c| self.ast.kind(c).is_some_and(SyntaxKind::is_type))
+                        .last()
+                        == Some(n)
+            })
+    }
+
     /// Whether `node` is the callee of the `CallExpr` it sits in.
     fn is_callee(&self, node: u32) -> bool {
         self.parent().is_some_and(|p| {
@@ -583,7 +602,7 @@ impl Walk<'_, '_> {
                         };
                         if !known {
                             self.unknown_upper(t, want);
-                        } else {
+                        } else if !self.prelude_test_impl(n, name) {
                             self.test_upper(t, name, want != Want::Type);
                         }
                     }

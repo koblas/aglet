@@ -1,0 +1,14 @@
+module m
+
+fn f(io: Io, a: Receiver<Int>, c: Bool) -> Int {
+  select {
+    n = a.recv(io)
+      if c => 1,
+    else => 2,
+  }
+}
+
+fn g() -> Int {
+  let a = 1 2
+  a
+}

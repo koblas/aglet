@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "an inherent `impl Test` must be in the module that defines `Test`, and this module does not: declare a type of your own, or an interface",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 4
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 6,
+        "line": 4
+      }
+    }
+  }
+]

@@ -1,0 +1,17 @@
+module m
+
+type P = { a: Int }
+
+impl P {
+  fn get(self) -> Int {
+    self.a
+
+fn g() -> Int {
+  1
+}
+}
+
+fn h() -> Int {
+  let a = 1 2
+  a
+}
