@@ -144,6 +144,35 @@ impl Graph {
     }
 }
 
+impl Graph {
+    /// The nodes of every strongly connected set that holds a growing
+    /// edge.
+    fn growing_nodes(&self) -> Vec<Key> {
+        let shape: Vec<Vec<(usize, ())>> = self
+            .edges
+            .iter()
+            .map(|es| es.iter().map(|e| (e.to, ())).collect())
+            .collect();
+        let comp = components(&shape);
+        let mut grown: Vec<usize> = Vec::new();
+        for (from, es) in self.edges.iter().enumerate() {
+            for e in es.iter().filter(|e| e.grows) {
+                if let (Some(&a), Some(&b)) = (comp.get(from), comp.get(e.to))
+                    && a == b
+                    && !grown.contains(&a)
+                {
+                    grown.push(a);
+                }
+            }
+        }
+        self.ids
+            .iter()
+            .filter(|(_, id)| comp.get(**id).is_some_and(|c| grown.contains(c)))
+            .map(|(k, _)| *k)
+            .collect()
+    }
+}
+
 /// An edge's place in the report order: unit, span, then parameter, so
 /// the output is the same on every run.
 fn order(e: &Edge) -> (usize, u32, u32, &str, &str) {
@@ -241,8 +270,13 @@ fn type_nodes(ast: &crate::syntax::Ast<'_>, n: u32, out: &mut Vec<(u32, u32)>, d
 /// package type; a field type that gives parameter `Q` of a package type
 /// the type `A` adds an edge from every parameter `A` holds to `Q`,
 /// growing when `A` is more than that parameter. One E0251 per cyclic set,
-/// at the field that holds its first growing edge.
-pub(crate) fn check_types(env: &Env<'_>, units: &[Unit], out: &mut [Vec<Diagnostic>]) {
+/// at the field that holds its first growing edge. Returns the declarations
+/// of the types it reported, as (unit, node).
+pub(crate) fn check_types(
+    env: &Env<'_>,
+    units: &[Unit],
+    out: &mut [Vec<Diagnostic>],
+) -> Vec<(usize, u32)> {
     let mut decls: Vec<(usize, u32)> = env
         .tables
         .iter()
@@ -301,13 +335,64 @@ pub(crate) fn check_types(env: &Env<'_>, units: &[Unit], out: &mut [Vec<Diagnost
             v.push(Diagnostic::error("E0251", e.at, message));
         }
     }
+    let mut grown: Vec<(usize, u32)> = g
+        .growing_nodes()
+        .into_iter()
+        .map(|(u, d, _)| (u, d))
+        .collect();
+    grown.sort_unstable();
+    grown.dedup();
+    grown
+}
+
+/// Whether `t` holds parameter `q` other than inside the arguments of a
+/// package type declared at `grown`.
+fn outside_grown(
+    env: &Env<'_>,
+    t: &Ty,
+    q: &super::ParamId,
+    grown: &[(usize, u32)],
+    depth: usize,
+) -> bool {
+    if depth > 64 {
+        return false;
+    }
+    match t {
+        Ty::Param(p) => p == q,
+        Ty::Named(Def::Pkg { module, name }, _)
+            if env
+                .type_decl(*module, name)
+                .is_some_and(|d| grown.binary_search(&d).is_ok()) =>
+        {
+            false
+        }
+        Ty::Named(_, xs) | Ty::Tuple(xs) | Ty::Union(xs) => xs
+            .iter()
+            .any(|x| outside_grown(env, x, q, grown, depth + 1)),
+        Ty::Fn(xs, r) => {
+            xs.iter()
+                .any(|(_, x)| outside_grown(env, x, q, grown, depth + 1))
+                || outside_grown(env, r, q, grown, depth + 1)
+        }
+        Ty::Unknown | Ty::Never | Ty::Unit | Ty::Prim(_) | Ty::Var(_) => false,
+    }
 }
 
 /// The interfaces an operator may go through.
 const OPERATORS: &[&str] = &["Ord", "Add", "Sub", "Mul"];
 
 /// Finds the cycles and pushes one E0251 per cyclic set into `out[unit]`.
-pub(crate) fn check(env: &Env<'_>, units: &[Unit], facts: &[Facts], out: &mut [Vec<Diagnostic>]) {
+/// A use gives no edge to a parameter that the callee's signature holds
+/// only inside a type in `grown`, one that [`check_types`] reported: the
+/// type's E0251 is the root cause, and fixing it ends that cycle too
+/// (#265).
+pub(crate) fn check(
+    env: &Env<'_>,
+    units: &[Unit],
+    facts: &[Facts],
+    grown: &[(usize, u32)],
+    out: &mut [Vec<Diagnostic>],
+) {
     let mut g = Graph::default();
     for (u, (unit, f)) in units.iter().zip(facts).enumerate() {
         let Some(ast) = unit.ast() else { continue };
@@ -315,10 +400,25 @@ pub(crate) fn check(env: &Env<'_>, units: &[Unit], facts: &[Facts], out: &mut [V
         uses.sort();
         for n in uses {
             // Only a package function or method has a body to copy.
-            if !f.items.contains_key(n) {
+            let Some(it) = f.items.get(n) else {
                 continue;
-            }
+            };
+            let sig = (!grown.is_empty()).then(|| env.item_sig(it));
             for (q, a) in f.targs.get(n).into_iter().flatten() {
+                // A parameter the signature holds only inside a type that
+                // grows is given its type through that type's fields.
+                if let Some(sig) = &sig {
+                    let through = sig
+                        .params
+                        .iter()
+                        .map(|p| &p.ty)
+                        .chain(sig.receiver.as_ref().map(|(_, t)| t))
+                        .chain(std::iter::once(&sig.result))
+                        .all(|t| !outside_grown(env, t, q, grown, 0));
+                    if through {
+                        continue;
+                    }
+                }
                 g.give(env, u, ast.span(*n), (q.unit, q.owner, q.index), &q.name, a);
             }
         }

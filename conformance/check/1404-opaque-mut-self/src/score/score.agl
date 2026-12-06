@@ -1,0 +1,13 @@
+module app.score
+
+pub opaque type Few = List<Int> len 0..=3
+
+pub opaque type Tag = String len 1..=4
+
+pub fn few() -> Few {
+  []
+}
+
+pub fn size(f: Few) -> Int {
+  f.len()
+}

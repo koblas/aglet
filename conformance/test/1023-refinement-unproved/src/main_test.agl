@@ -167,9 +167,22 @@ fn test_a_refined_refinement_base(t: Test) {
   t.equal(to_small(500), want: 500)
 }
 
-// RC-8 (#253): a list that starts with a refined value is a list of that
-// refinement, so a later base value is checked against it.
+// RC-8 (#253): a list of a refined value and a base value is a list of the
+// base, so no element is checked; its value is checked where it enters a
+// refinement.
 fn test_a_join_that_starts_with_the_refinement(t: Test) {
   let xs = [fifty(), takes(fifty()) + 100]
   t.equal(xs.len(), want: 2)
+}
+
+fn test_a_join_that_enters_a_refinement(t: Test) {
+  let v = if takes(fifty()) > 0 { takes(fifty()) + 100 } else { fifty() }
+  t.equal(takes(v), want: 150)
+}
+
+// RC-3 (#244): an element of a literal list at a refined type argument is
+// checked.
+fn test_a_literal_list_element(t: Test) {
+  let xs: List<Pct> = [150]
+  t.equal(xs.len(), want: 1)
 }

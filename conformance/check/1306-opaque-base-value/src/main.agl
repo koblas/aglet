@@ -27,7 +27,8 @@ fn bump(n: mut Int) {
   n = 50
 }
 
-// An `Option` payload, both orders of a join, an assignment of a base value and of an operator's result,
+// An `Option` payload, both orders of a join, an assignment of a base value and of an operator's result
+// (E0197 at `x + 1`, whose literal operand is read at the base type),
 // and a `mut` argument whose parameter is wider (decision RC-11).
 fn more(n: Int, s: score.Score; c: Bool) -> Option<score.Score> {
   let a: score.Score = if c { s } else { n }
@@ -64,9 +65,9 @@ fn keep_list(xs: List<score.Score>) -> Int {
   xs.len()
 }
 
-// A join or a list takes its first value's type (RC-8), so a base value
-// in it is one at `score.Score` even with no type written (decision
-// RC-10).
+// A join or a list that mixes the type with its base reports E0197 at the
+// base value, even with no type written (DOC-SPEC 3, Visibility, rev 472);
+// `check/1401` has the other order.
 fn joins(s: score.Score, n: Int; c: Bool) -> score.Score {
   let v = if c { s } else { n }
   let a = keep(v)

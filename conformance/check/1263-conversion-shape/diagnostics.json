@@ -143,7 +143,7 @@
     "code": "E0199",
     "docs": "agl explain E0199",
     "fixes": [],
-    "message": "unknown name `Int32`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "message": "`Int32` is a prelude type with no constructor, so it is not a pattern: bind the value to a name, or match a literal or a range",
     "related": [],
     "rule": "unknown-name",
     "severity": "error",

@@ -373,6 +373,7 @@ impl Walk<'_, '_> {
         if matches!(sig.receiver, Some((Mode::Mut, _))) {
             self.facts.mut_receivers.insert(n);
             self.mut_receiver(n, member);
+            self.mut_self_call(n, sig, member);
         }
         if let Some(owner) = Owner::of(&self.env.root(&self.tab.resolve(bt))) {
             // A literal written as the argument of these may use a
@@ -727,6 +728,7 @@ impl Walk<'_, '_> {
         if matches!(sig.receiver, Some((Mode::Mut, _))) {
             self.facts.mut_receivers.insert(n);
             self.mut_receiver(n, member);
+            self.mut_self_call(n, &sig, member);
         }
         self.take_receiver(n, &sig);
         self.sig_value(n, member.to_string(), &sig, Some(bt))
@@ -885,6 +887,7 @@ impl Walk<'_, '_> {
             if matches!(sig.receiver, Some((Mode::Mut, _))) {
                 self.facts.mut_receivers.insert(n);
                 self.mut_receiver(n, member);
+                self.mut_self_call(n, &sig, member);
             }
             self.take_receiver(n, &sig);
             self.deprecated_method(bt, it, member, span);
@@ -920,6 +923,16 @@ impl Walk<'_, '_> {
     fn mut_receiver(&mut self, n: u32, member: &str) {
         if let Some(receiver) = self.ast.nodes(n).next() {
             self.mut_receiver_at(receiver, member);
+        }
+    }
+
+    /// Records the receiver of `….member(…)`, a `mut self` method, with the
+    /// method's receiver type, for E0197 at another module's opaque
+    /// refinement (decision RC-11).
+    fn mut_self_call(&mut self, n: u32, sig: &Sig, member: &str) {
+        if let (Some((Mode::Mut, t)), Some(receiver)) = (&sig.receiver, self.ast.nodes(n).next()) {
+            self.mut_self_calls
+                .push((receiver, t.clone(), member.to_string()));
         }
     }
 
@@ -1082,7 +1095,13 @@ impl Walk<'_, '_> {
                 return Ty::Unknown;
             }
             _ => {
-                if self.env.closed(&t) {
+                // `of` of a generic refinement is not modelled yet: it
+                // stays untyped.
+                if self.env.refinement_base(&t).is_some() {
+                    if member != "of" {
+                        self.refinement_path_member(&t, member, span);
+                    }
+                } else if self.env.closed(&t) {
                     let tn = self.head_name(&t);
                     self.member_error(
                         &t,
@@ -1536,6 +1555,42 @@ impl Walk<'_, '_> {
     /// (design 027): an associated function is typed from its signature; a
     /// method is a second spelling (E0199, with a fix once the call's
     /// arguments are typed); a name the listing lacks stays `Unknown`.
+    /// E0199 for `R.member`, through the type path of refinement `r`, when
+    /// neither `R.of` nor an item of `R`'s own `impl`s is `member`: a
+    /// refinement's path reaches nothing of its base, whose functions make
+    /// base values (decision SB-6). When the base's path has the member,
+    /// the message names it. A base that is not closed says nothing.
+    pub(super) fn refinement_path_member(&mut self, r: &Ty, member: &str, span: Span) {
+        let root = self.env.root(r);
+        if !self.env.closed(&root) {
+            return;
+        }
+        let int_const = matches!(&root, Ty::Prim(p) if p.int_range().is_some())
+            && matches!(member, "min_value" | "max_value");
+        let base_has = int_const
+            || self
+                .env
+                .std
+                .member(&root, member)
+                .is_some_and(|s| s.receiver.is_none())
+            || match self.env.member(&root, member, true) {
+                Found::Own(it) => {
+                    it.kind == ItemKind::Const || self.env.item_sig(&it).receiver.is_none()
+                }
+                _ => false,
+            };
+        let rn = self.head_name(r);
+        let bn = self.head_name(&root);
+        let message = if base_has {
+            format!(
+                "type `{rn}` has no associated function or constant `{member}`: a refinement's type path reaches only `of` and its own items, and `{bn}.{member}` is its base's"
+            )
+        } else {
+            format!("type `{rn}` has no associated function or constant `{member}`")
+        };
+        self.member_error(r, member, "E0199", span, message);
+    }
+
     pub(super) fn std_type_member(&mut self, n: u32, owner: Owner, member: &str, span: Span) -> Ty {
         let t = owner.ty();
         // `T.min_value` and `T.max_value` of an integer type (DOC-SPEC 4).

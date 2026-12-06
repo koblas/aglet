@@ -1,0 +1,103 @@
+module app
+
+import app.score
+
+type Pct = Int in 0..=100
+
+type Small = Pct in 0..=10
+
+impl Pct {
+  fn half() -> Pct { 50 }
+}
+
+fn fifty() -> Pct { 50 }
+
+fn three() -> Small { 3 }
+
+fn keep(p: Pct) -> Int { p }
+
+fn keep_all(ps: List<Pct>) -> Int {
+  ps.len()
+}
+
+fn same<T>(x: T; other: T) -> T { other }
+
+// A join of values that all lie in one refinement keeps it (decision
+// RC-8): each of these reaches a `Pct` parameter with no check.
+fn joins(n: Int) -> Int {
+  let c = n > 0
+  let xs = [fifty(), fifty()]
+  let ys = [fifty(), three()]
+  let v = if c { fifty() } else { three() }
+  let w = match c {
+    true => three(),
+    false => fifty(),
+  }
+  let g = same(fifty(), other: three())
+  let zs = [three(), fifty()]
+  let u = if c { three() } else { fifty() }
+  let nest = if c { fifty() } else if xs.len() > 1 { three() } else { fifty() }
+  let deep = [[fifty()], [fifty()]]
+  let total = keep_all(xs) + keep_all(ys) + keep(v) + keep(w) + keep(g)
+  return total + keep_all(zs) + keep(u) + keep(nest) + deep.len()
+}
+
+// A `Never` element is left out of the join (DOC-SPEC 4, rule 2).
+fn never_first(n: Int) -> Int {
+  let xs = [todo, n, fifty()]
+  return xs.len()
+}
+
+// A literal list or tuple takes the refined type it is written at
+// (decision RC-3).
+fn literal_list() -> List<Pct> {
+  [5, 10]
+}
+
+fn literal_tuple() -> (Pct, Int) {
+  (5, 1)
+}
+
+fn nested() -> List<List<Pct>> {
+  [[5], []]
+}
+
+fn given() -> Int {
+  let xs: List<Pct> = [fifty(), 5]
+  return keep_all(xs)
+}
+
+// An operand of an operator is read at the base type, a literal included
+// (DOC-SPEC 3, Visibility, rev 472).
+fn operands(s: score.Score) -> Int {
+  let a = s > 50
+  let b = 50 < s
+  let c = s == 3
+  let d = s + 1
+  let e = s - 1
+  let f = 1 + s
+  let g = s % 7
+  if a && b && c {
+    return d + f + g
+  }
+  return e
+}
+
+// A refinement's own items and `of` are reached through its type path.
+fn paths() -> Int {
+  let a = Pct.half()
+  let b = Natural.of(3)
+  let c = Pct.of(3)
+  let _ = (b, c)
+  return keep(a)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var f = score.few()
+  score.grow(mut f)
+  // A method that only reads it, and its own `mut self` method, are fine.
+  let _ = f.len()
+  f.drop_all()
+  let _ = score.make(1)
+  return Ok(())
+}

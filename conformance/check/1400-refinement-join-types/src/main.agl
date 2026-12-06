@@ -1,0 +1,80 @@
+module app
+
+type Pct = Int in 0..=100
+
+fn fifty() -> Pct { 50 }
+
+fn big() -> Int { 150 }
+
+fn same<T>(x: T; other: T) -> T { other }
+
+// A join of a refinement and its base is the base, in either order
+// (decision RC-8): each `return` shows the join's type.
+fn list_first() -> String {
+  let v = [fifty(), big()]
+  return v
+}
+
+fn list_second() -> String {
+  let v = [big(), fifty()]
+  return v
+}
+
+// A literal is typed at the base, so it widens the join.
+fn list_literal() -> String {
+  let v = [fifty(), 5]
+  return v
+}
+
+fn list_literal_first() -> String {
+  let v = [5, fifty()]
+  return v
+}
+
+fn list_kept() -> String {
+  let v = [fifty(), fifty()]
+  return v
+}
+
+fn if_join(n: Int) -> String {
+  let c = n > 0
+  let v = if c { fifty() } else { big() }
+  return v
+}
+
+fn match_join(n: Int) -> String {
+  let c = n > 0
+  let v = match c {
+    true => fifty(),
+    false => big(),
+  }
+  return v
+}
+
+// A nested join is a value of the outer one.
+fn nested_if(n: Int) -> String {
+  let v = if n > 0 { fifty() } else if n < -5 { big() } else { fifty() }
+  return v
+}
+
+fn nested_kept(n: Int) -> String {
+  let v = if n > 0 { fifty() } else if n < -5 { fifty() } else { fifty() }
+  return v
+}
+
+// Not joined yet (#279): a generic call's arguments and a join inside a
+// type argument take the first one's type.
+fn call_join() -> String {
+  let v = same(fifty(), other: big())
+  return v
+}
+
+fn call_literal() -> String {
+  let v = same(fifty(), other: 150)
+  return v
+}
+
+fn inner_list() -> String {
+  let v = [[fifty()], [big()]]
+  return v
+}

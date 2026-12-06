@@ -66,7 +66,10 @@ FAIL  app.test_nan
       src/main.agl:32:34: refinement not proved: `Ratio` is 0.0..=1.0, and the value is math.nan (E0700 is not built yet, #241)
 FAIL  app.test_a_refined_refinement_base
       src/main.agl:93:32: refinement not proved: `Pct` is 0..=100, and the value is 500 (E0700 is not built yet, #241)
-FAIL  app.test_a_join_that_starts_with_the_refinement
-      src/main_test.agl:173:22: refinement not proved: `Pct` is 0..=100, and the value is 150 (E0700 is not built yet, #241)
+ok    app.test_a_join_that_starts_with_the_refinement
+FAIL  app.test_a_join_that_enters_a_refinement
+      src/main_test.agl:180:17: refinement not proved: `Pct` is 0..=100, and the value is 150 (E0700 is not built yet, #241)
+FAIL  app.test_a_literal_list_element
+      src/main_test.agl:186:24: refinement not proved: `Pct` is 0..=100, and the value is 150 (E0700 is not built yet, #241)
 
-35 tests: 0 passed, 35 failed
+37 tests: 1 passed, 36 failed

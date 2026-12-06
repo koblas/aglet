@@ -123,11 +123,10 @@ fn sized(a: Int8, u: UInt64, x: Int) -> Int {
   return Int16.truncate(x).to_int()
 }
 
-// What stays open: a prelude refinement's type path (SL-9) and an open
-// std module (T-17). Members a closed type lacks are `check/1360`.
+// What stays open: an open std module (T-17). Members a closed type lacks
+// are `check/1360`; a refinement's type path is `check/1403` (SB-6).
 fn unlisted(x: Int, s: String) -> String {
   let _ = [1].reverse().first()
-  let _ = Natural.parse("1")
   let _ = service.whatever(1)
   return f"{s}{x}"
 }
