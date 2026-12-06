@@ -30,11 +30,6 @@ fn test_lcm_overflows(t: Test) {
   t.equal(math.lcm(9223372036854775807, b: 2), want: 0)
 }
 
-fn test_negative_natural(t: Test) {
-  let e = 0 - 1
-  t.equal(2.pow(e), want: 0)
-}
-
 fn test_trap_under_map(t: Test) {
   t.equal([1, 2, 3].map(explode), want: [1, 2, 3])
 }

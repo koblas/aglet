@@ -793,7 +793,6 @@ impl<'p> Interp<'p> {
                     self.here,
                 ),
             },
-            Expr::Refined { value, checks, loc } => self.refined(value, checks, *loc),
             Expr::RefineOf { check, value } => {
                 let v = self.eval(value)?;
                 let ok = refine_holds(*check, &v);
@@ -1433,19 +1432,6 @@ impl<'p> Interp<'p> {
         Ok(v)
     }
 
-    /// `value`, which must pass each check (decision RC-1). Kept out of
-    /// `eval` as `call_value_expr` is.
-    #[inline(never)]
-    fn refined(&mut self, value: &Expr, checks: &[(String, Refine)], loc: Loc) -> Eval<Value> {
-        let v = self.eval(value)?;
-        for (name, check) in checks {
-            if !refine_holds(*check, &v) {
-                return fail(unproved(name, *check, &v), loc);
-            }
-        }
-        Ok(v)
-    }
-
     /// Calls function value `f`, whose one parameter is `mut`, with
     /// `arg`: its result and the parameter's final value (`Locked.with`).
     pub(crate) fn call_mut(&mut self, f: &Value, arg: Value, loc: Loc) -> Eval<(Value, Value)> {
@@ -1827,7 +1813,7 @@ pub(crate) fn unproved(name: &str, check: Refine, v: &Value) -> Stop {
         _ => ("has a range".into(), "the value is of another kind".into()),
     };
     Stop::Unsupported(format!(
-        "refinement not proved: `{name}` {range}, and {got} (E0700 is not built yet, #241)"
+        "refinement not proved: `{name}` {range}, and {got} (a std constructor's fields are not checked yet, #149)"
     ))
 }
 

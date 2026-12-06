@@ -34,39 +34,35 @@ FAIL  app.test_a_host_name_with_a_port
       src/main_test.agl:59:3: t.fail: testing.host: `api.test:8080` is not a host name
 FAIL  app.test_an_empty_host_name
       src/main_test.agl:63:3: t.fail: testing.host: `` is not a host name
-FAIL  app.test_a_port_out_of_range
-      src/main_test.agl:68:48: refinement not proved: `net.Port` is 0..=65535, and the value is 70000 (E0700 is not built yet, #241)
-FAIL  app.test_a_text_status_out_of_range
-      src/main_test.agl:87:21: refinement not proved: `http.Status` is 100..=599, and the value is 99 (E0700 is not built yet, #241)
 FAIL  app.test_a_handler_status_out_of_range
-      src/main_test.agl:92:11: refinement not proved: `http.Status` is 100..=599, and the value is 700 (E0700 is not built yet, #241)
+      src/main_test.agl:79:11: refinement not proved: `http.Status` is 100..=599, and the value is 700 (a std constructor's fields are not checked yet, #149)
 FAIL  app.test_a_handler_that_calls_itself
-      src/main_test.agl:79:9: trap StackOverflow: more than 2000 calls deep
+      src/main_test.agl:71:9: trap StackOverflow: more than 2000 calls deep
 FAIL  app.test_a_protocol_error_returns_err
       returned Err(Protocol("a response header is not valid HTTP/1.1"))
         return trace:
-          src/main.agl:7:14         get
-          src/main.agl:7:32         ?
-          src/main_test.agl:110:45  ?
+          src/main.agl:7:14        get
+          src/main.agl:7:32        ?
+          src/main_test.agl:97:45  ?
 FAIL  app.test_connect_to_a_scripted_host_returns_refused
       returned Err(Refused)
         return trace:
-          src/main_test.agl:117:11  connect
-          src/main_test.agl:117:55  ?
+          src/main_test.agl:104:11  connect
+          src/main_test.agl:104:55  ?
 FAIL  app.test_connect_to_a_bad_host_returns_failed
       returned Err(Failed("not a host name: a b"))
         return trace:
-          src/main_test.agl:123:11  connect
-          src/main_test.agl:123:50  ?
+          src/main_test.agl:110:11  connect
+          src/main_test.agl:110:50  ?
 FAIL  app.test_connect_to_an_unscripted_host_returns_unreachable
       returned Err(Unreachable)
         return trace:
-          src/main_test.agl:131:11  connect
-          src/main_test.agl:131:59  ?
+          src/main_test.agl:118:11  connect
+          src/main_test.agl:118:59  ?
 FAIL  app.test_connect_outside_only_returns_denied
       returned Err(Denied("api.test"))
         return trace:
-          src/main_test.agl:137:11  connect
-          src/main_test.agl:137:71  ?
+          src/main_test.agl:124:11  connect
+          src/main_test.agl:124:71  ?
 
-18 tests: 0 passed, 18 failed
+16 tests: 0 passed, 16 failed

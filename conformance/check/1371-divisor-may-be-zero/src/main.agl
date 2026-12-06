@@ -1,0 +1,39 @@
+module app
+
+// An integer divisor whose interval holds zero does not compile (DOC-SPEC 9,
+// 12): E0710 at the divisor (design 058).
+
+type Pct = Int in 0..=100
+
+type Negative = Int in -9..=-1
+
+fn ratio(a: Int; b: Int) -> Int {
+  a / b
+}
+
+fn natural(a: Int, b: Natural) -> Int {
+  a / b
+}
+
+fn remainder(a: Int, b: Pct) -> Int {
+  a % b
+}
+
+// A divisor that is only negative is proved, beside the one that is not.
+fn negative_only(a: Int, b: Negative, c: Pct) -> Int {
+  a % b + a / c
+}
+
+// `!=` removes zero only at an end of the interval.
+fn not_zero(a: Int; d: Int) -> Int {
+  if d != 0 {
+    a / d
+  } else {
+    0
+  }
+}
+
+// A divisor that is always zero gets E0710 and nothing after it.
+fn zero(a: Pct) -> Pct {
+  a / 0
+}

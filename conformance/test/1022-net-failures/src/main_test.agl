@@ -128,14 +128,3 @@ fn test_a_handler_status_out_of_range(t: Test) -> Result<(), http.Error | Cancel
       return Ok(())
     })
 }
-
-fn test_a_listen_port_out_of_range(t: Test) {
-  match t.io.net.listen(host: "svc.test", port: 70000) {
-    Ok(l) => t.equal(drop_listener(take l), want: 0),
-    Err(_) => {},
-  }
-}
-
-fn test_an_http_serve_port_out_of_range(t: Test) -> Result<(), http.Error | Cancelled> {
-  http.serve(t.io, host: "api.test", port: 70000, handler: hello)
-}

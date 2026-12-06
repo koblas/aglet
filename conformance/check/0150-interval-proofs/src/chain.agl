@@ -1,0 +1,612 @@
+module app
+
+// A 300-term operator chain is still proved (IV-12).
+fn chain() -> Pct {
+  0 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1 -
+    1 +
+    1
+}
+
+// A long chain of lets keeps `s`'s interval through every link.
+fn deep_lets(s: Small) -> Small {
+  let b0 = s
+  let b1 = b0
+  let b2 = b1
+  let b3 = b2
+  let b4 = b3
+  let b5 = b4
+  let b6 = b5
+  let b7 = b6
+  let b8 = b7
+  let b9 = b8
+  let b10 = b9
+  let b11 = b10
+  let b12 = b11
+  let b13 = b12
+  let b14 = b13
+  let b15 = b14
+  let b16 = b15
+  let b17 = b16
+  let b18 = b17
+  let b19 = b18
+  let b20 = b19
+  let b21 = b20
+  let b22 = b21
+  let b23 = b22
+  let b24 = b23
+  let b25 = b24
+  let b26 = b25
+  let b27 = b26
+  let b28 = b27
+  let b29 = b28
+  let b30 = b29
+  let b31 = b30
+  let b32 = b31
+  let b33 = b32
+  let b34 = b33
+  let b35 = b34
+  let b36 = b35
+  let b37 = b36
+  let b38 = b37
+  let b39 = b38
+  let b40 = b39
+  let b41 = b40
+  let b42 = b41
+  let b43 = b42
+  let b44 = b43
+  let b45 = b44
+  let b46 = b45
+  let b47 = b46
+  let b48 = b47
+  let b49 = b48
+  let b50 = b49
+  let b51 = b50
+  let b52 = b51
+  let b53 = b52
+  let b54 = b53
+  let b55 = b54
+  let b56 = b55
+  let b57 = b56
+  let b58 = b57
+  let b59 = b58
+  let b60 = b59
+  let b61 = b60
+  let b62 = b61
+  let b63 = b62
+  let b64 = b63
+  let b65 = b64
+  let b66 = b65
+  let b67 = b66
+  let b68 = b67
+  let b69 = b68
+  let b70 = b69
+  let b71 = b70
+  let b72 = b71
+  let b73 = b72
+  let b74 = b73
+  let b75 = b74
+  let b76 = b75
+  let b77 = b76
+  let b78 = b77
+  let b79 = b78
+  let b80 = b79
+  let b81 = b80
+  let b82 = b81
+  let b83 = b82
+  let b84 = b83
+  let b85 = b84
+  let b86 = b85
+  let b87 = b86
+  let b88 = b87
+  let b89 = b88
+  let b90 = b89
+  let b91 = b90
+  let b92 = b91
+  let b93 = b92
+  let b94 = b93
+  let b95 = b94
+  let b96 = b95
+  let b97 = b96
+  let b98 = b97
+  let b99 = b98
+  let b100 = b99
+  let b101 = b100
+  let b102 = b101
+  let b103 = b102
+  let b104 = b103
+  let b105 = b104
+  let b106 = b105
+  let b107 = b106
+  let b108 = b107
+  let b109 = b108
+  let b110 = b109
+  let b111 = b110
+  let b112 = b111
+  let b113 = b112
+  let b114 = b113
+  let b115 = b114
+  let b116 = b115
+  let b117 = b116
+  let b118 = b117
+  let b119 = b118
+  let b120 = b119
+  let b121 = b120
+  let b122 = b121
+  let b123 = b122
+  let b124 = b123
+  let b125 = b124
+  let b126 = b125
+  let b127 = b126
+  let b128 = b127
+  let b129 = b128
+  let b130 = b129
+  let b131 = b130
+  let b132 = b131
+  let b133 = b132
+  let b134 = b133
+  let b135 = b134
+  let b136 = b135
+  let b137 = b136
+  let b138 = b137
+  let b139 = b138
+  let b140 = b139
+  let b141 = b140
+  let b142 = b141
+  let b143 = b142
+  let b144 = b143
+  let b145 = b144
+  let b146 = b145
+  let b147 = b146
+  let b148 = b147
+  let b149 = b148
+  let b150 = b149
+  let b151 = b150
+  let b152 = b151
+  let b153 = b152
+  let b154 = b153
+  let b155 = b154
+  let b156 = b155
+  let b157 = b156
+  let b158 = b157
+  let b159 = b158
+  let b160 = b159
+  let b161 = b160
+  let b162 = b161
+  let b163 = b162
+  let b164 = b163
+  let b165 = b164
+  let b166 = b165
+  let b167 = b166
+  let b168 = b167
+  let b169 = b168
+  let b170 = b169
+  let b171 = b170
+  let b172 = b171
+  let b173 = b172
+  let b174 = b173
+  let b175 = b174
+  let b176 = b175
+  let b177 = b176
+  let b178 = b177
+  let b179 = b178
+  let b180 = b179
+  let b181 = b180
+  let b182 = b181
+  let b183 = b182
+  let b184 = b183
+  let b185 = b184
+  let b186 = b185
+  let b187 = b186
+  let b188 = b187
+  let b189 = b188
+  let b190 = b189
+  let b191 = b190
+  let b192 = b191
+  let b193 = b192
+  let b194 = b193
+  let b195 = b194
+  let b196 = b195
+  let b197 = b196
+  let b198 = b197
+  let b199 = b198
+  let b200 = b199
+  let b201 = b200
+  let b202 = b201
+  let b203 = b202
+  let b204 = b203
+  let b205 = b204
+  let b206 = b205
+  let b207 = b206
+  let b208 = b207
+  let b209 = b208
+  let b210 = b209
+  let b211 = b210
+  let b212 = b211
+  let b213 = b212
+  let b214 = b213
+  let b215 = b214
+  let b216 = b215
+  let b217 = b216
+  let b218 = b217
+  let b219 = b218
+  let b220 = b219
+  let b221 = b220
+  let b222 = b221
+  let b223 = b222
+  let b224 = b223
+  let b225 = b224
+  let b226 = b225
+  let b227 = b226
+  let b228 = b227
+  let b229 = b228
+  let b230 = b229
+  let b231 = b230
+  let b232 = b231
+  let b233 = b232
+  let b234 = b233
+  let b235 = b234
+  let b236 = b235
+  let b237 = b236
+  let b238 = b237
+  let b239 = b238
+  let b240 = b239
+  let b241 = b240
+  let b242 = b241
+  let b243 = b242
+  let b244 = b243
+  let b245 = b244
+  let b246 = b245
+  let b247 = b246
+  let b248 = b247
+  let b249 = b248
+  let b250 = b249
+  let b251 = b250
+  let b252 = b251
+  let b253 = b252
+  let b254 = b253
+  let b255 = b254
+  let b256 = b255
+  let b257 = b256
+  let b258 = b257
+  let b259 = b258
+  let b260 = b259
+  let b261 = b260
+  let b262 = b261
+  let b263 = b262
+  let b264 = b263
+  let b265 = b264
+  let b266 = b265
+  let b267 = b266
+  let b268 = b267
+  let b269 = b268
+  let b270 = b269
+  let b271 = b270
+  let b272 = b271
+  let b273 = b272
+  let b274 = b273
+  let b275 = b274
+  let b276 = b275
+  let b277 = b276
+  let b278 = b277
+  let b279 = b278
+  let b280 = b279
+  let b281 = b280
+  let b282 = b281
+  let b283 = b282
+  let b284 = b283
+  let b285 = b284
+  let b286 = b285
+  let b287 = b286
+  let b288 = b287
+  let b289 = b288
+  let b290 = b289
+  let b291 = b290
+  let b292 = b291
+  let b293 = b292
+  let b294 = b293
+  let b295 = b294
+  let b296 = b295
+  let b297 = b296
+  let b298 = b297
+  let b299 = b298
+  let b300 = b299
+  return b300
+}

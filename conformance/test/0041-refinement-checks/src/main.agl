@@ -14,10 +14,12 @@ type Level =
 
 type Gauge2 = { inner: Gauge }
 
-fn to_pct(x: Int) -> Pct { x }
+fn to_pct(x: Int) -> Pct {
+  x.clamp(low: 0, high: 100)
+}
 
 fn early(x: Int) -> Pct {
-  if x > 50 {
+  if x > 50 && x <= 100 {
     return x
   }
   return 0
@@ -29,9 +31,13 @@ fn per(n: Positive) -> Int {
   100 / n
 }
 
-fn name_of(s: String) -> Name { s }
+fn name_of(s: String) -> Name {
+  Name.of(s).or("?")
+}
 
-fn ratio_of(f: Float) -> Ratio { f }
+fn ratio_of(f: Float) -> Ratio {
+  Ratio.of(f).or(0.0)
+}
 
 fn level_of(p: Pct) -> Level {
   Fixed(p)
@@ -48,17 +54,20 @@ type Short = List<Int> len 0..=2
 pub type Oops = | Oops
 
 fn maybe(x: Int) -> Option<Pct> {
-  Some(x)
+  Pct.of(x)
 }
 
 fn result_of(x: Int) -> Result<Pct, Oops> {
-  Ok(x)
+  match Pct.of(x) {
+    Some(p) => Ok(p),
+    None => Err(Oops),
+  }
 }
 
 fn same<T>(x: T) -> T { x }
 
 fn pick(x: Int; first: Bool) -> Pct {
-  if first {
+  if first && x >= 0 && x <= 100 {
     x
   } else {
     0
@@ -68,16 +77,16 @@ fn pick(x: Int; first: Bool) -> Pct {
 fn by_match(x: Int) -> Pct {
   match x {
     0 => 0,
-    _ => x,
+    _ => x.clamp(low: 0, high: 100),
   }
 }
 
 fn maker() -> fn(Int) -> Pct {
-  fn(x) { x }
+  fn(x) { x.min(100).max(0) }
 }
 
-fn add_hundred(x: mut Int) {
-  x = x + 100
+fn add_hundred(x: mut Pct) {
+  x = (x + 100).min(100)
 }
 
 let top: Pct = 50 + 50
@@ -90,10 +99,16 @@ type Raw = Bytes len 1..=2
 
 type Unit = Float in 0.0..1.0
 
-fn to_small(x: Int) -> Small { x }
+fn to_small(x: Int) -> Small {
+  x.clamp(low: 0, high: 10)
+}
 
-fn raw_of(b: Bytes) -> Raw { b }
+fn raw_of(b: Bytes) -> Option<Raw> {
+  Raw.of(b)
+}
 
-fn unit_of(f: Float) -> Unit { f }
+fn unit_of(f: Float) -> Unit {
+  Unit.of(f).or(0.0)
+}
 
 fn fifty() -> Pct { 50 }

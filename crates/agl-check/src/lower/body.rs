@@ -638,97 +638,7 @@ impl<'c, 'a> Body<'c, 'a> {
         self.depth += 1;
         let e = self.expr_inner(n);
         self.depth -= 1;
-        self.refined(n, e)
-    }
-
-    /// `e`, checked against each refinement its value enters unproved
-    /// (decision RC-1), and for a call, each refined `mut` place checked
-    /// after the call writes it back (RC-5).
-    fn refined(&mut self, n: u32, e: Expr) -> Expr {
-        let e = if self.ast().kind(n) == Some(SyntaxKind::CallExpr) {
-            self.written_back(n, e)
-        } else {
-            e
-        };
-        let Some(levels) = self.facts().and_then(|f| f.refine_in.get(&n)) else {
-            return e;
-        };
-        let checks = self.checks_of(levels);
-        if checks.is_empty() {
-            return e;
-        }
-        Expr::Refined {
-            value: Box::new(e),
-            checks,
-            loc: self.loc(n),
-        }
-    }
-
-    /// The checks of `levels` that are built; a level whose check is not
-    /// built is skipped (RC-2).
-    fn checks_of(&self, levels: &[(RefineOf, String)]) -> Vec<(String, ir::Refine)> {
-        levels
-            .iter()
-            .filter_map(|(r, name)| Some((name.clone(), self.refine_check(*r)?)))
-            .collect()
-    }
-
-    /// Call `e` of node `n`, then a check of each `mut` argument or `mut
-    /// self` receiver whose place has a refined type: a callee typed with
-    /// the base may write any value of the base back (RC-5).
-    fn written_back(&mut self, n: u32, e: Expr) -> Expr {
-        let Some(facts) = self.facts() else {
-            return e;
-        };
-        if facts.place_refine.is_empty() {
-            return e;
-        }
-        let mut nodes: Vec<u32> = Vec::new();
-        if let Some(callee) = self.exprs(n).first().copied()
-            && facts.mut_receivers.contains(&callee)
-            && let Some(recv) = self.exprs(callee).first().copied()
-        {
-            nodes.push(recv);
-        }
-        if let Some(list) = self.ast().node_of(n, SyntaxKind::ArgList) {
-            for a in self.ast().nodes(list) {
-                if self.ast().has_keyword(a, Keyword::Mut)
-                    && let Some(x) = self.exprs(a).first().copied()
-                {
-                    nodes.push(x);
-                }
-            }
-        }
-        let mut stmts = Vec::new();
-        for x in nodes {
-            let Some(levels) = facts.place_refine.get(&x) else {
-                continue;
-            };
-            let checks = self.checks_of(levels);
-            if checks.is_empty() {
-                continue;
-            }
-            let Some(p) = self.place(x) else {
-                continue;
-            };
-            stmts.push(Stmt::Expr(Expr::Refined {
-                value: Box::new(place_expr(p)),
-                checks,
-                loc: self.loc(x),
-            }));
-        }
-        if stmts.is_empty() {
-            return e;
-        }
-        let s = self.fresh();
-        for o in &mut self.open {
-            o.bound.insert(s);
-        }
-        stmts.insert(0, Stmt::Let(Pat::Bind(s), e));
-        Expr::Block {
-            stmts,
-            tail: Some(Box::new(Expr::Local(s))),
-        }
+        e
     }
 
     fn expr_inner(&mut self, n: u32) -> Expr {
@@ -1517,7 +1427,6 @@ impl<'c, 'a> Body<'c, 'a> {
         match r {
             RefineOf::Pkg { unit, decl } => self.cx.ids.refines.get(&(unit, decl)).copied(),
             RefineOf::Prelude(name) => codec::prelude_refine(name),
-            RefineOf::Std(m, name) => self.cx.env.std.refinement_check(m, name),
         }
     }
 

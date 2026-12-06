@@ -1,0 +1,4 @@
+module app
+
+// Another file's constant: only a literal initializer is read (IV-3).
+let computed: Int = 3 + 4

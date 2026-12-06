@@ -370,7 +370,10 @@ impl Walk<'_, '_> {
         if let Some(receiver) = self.ast.nodes(n).next() {
             self.lin.known_receivers.insert(receiver);
         }
-        if matches!(sig.receiver, Some((Mode::Mut, _))) {
+        if let Some((Mode::Mut, st)) = &sig.receiver {
+            if let Some(receiver) = self.ast.nodes(n).next() {
+                self.mut_self_sites.push((receiver, st.clone()));
+            }
             self.facts.mut_receivers.insert(n);
             self.mut_receiver(n, member);
         }
@@ -724,7 +727,10 @@ impl Walk<'_, '_> {
             );
             return Ty::Unknown;
         }
-        if matches!(sig.receiver, Some((Mode::Mut, _))) {
+        if let Some((Mode::Mut, st)) = &sig.receiver {
+            if let Some(receiver) = self.ast.nodes(n).next() {
+                self.mut_self_sites.push((receiver, st.clone()));
+            }
             self.facts.mut_receivers.insert(n);
             self.mut_receiver(n, member);
         }
@@ -882,7 +888,10 @@ impl Walk<'_, '_> {
             if let Some(receiver) = self.ast.nodes(n).next() {
                 self.lin.known_receivers.insert(receiver);
             }
-            if matches!(sig.receiver, Some((Mode::Mut, _))) {
+            if let Some((Mode::Mut, st)) = &sig.receiver {
+                if let Some(receiver) = self.ast.nodes(n).next() {
+                    self.mut_self_sites.push((receiver, st.clone()));
+                }
                 self.facts.mut_receivers.insert(n);
                 self.mut_receiver(n, member);
             }

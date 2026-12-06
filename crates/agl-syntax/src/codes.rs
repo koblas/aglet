@@ -410,6 +410,12 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0624", "select-guard-impure", false,
         "select guard is not pure",
         "A guard decides whether an arm is on before any channel operation is made, so it must be pure: it names no capability, no task and no resource. A guard that did I/O, or read a resource, would act even when its arm is not chosen.\n\nExample: `x = a.recv(io) if io.clock.now() > start => …`, or `x = a.recv(io) if ready(io) => …`.\n\nFix: compute the condition before the `select`, into a `Bool` local, and name that local in the guard.";
+    "E0700", "refinement-not-proved", false,
+        "value not proved to lie in its refinement",
+        "A value accepted at a refined type must be proved to lie in its range, without a solver: the checker computes an interval for every integer expression (literals; parameters, fields and call results take their type's range; a `let` name takes its initializer's; `+ - * / %`, `-`, `min`, `max`, `abs` and `clamp` compute theirs) and narrows a name by the comparisons and patterns that guard it. A `Float`, `len` or `matching` refinement is proved for literals only.\n\nExample: `fn to_pct(x: Int) -> Pct { x }` with `type Pct = Int in 0..=100`, or `let p: Pct = n + 1` with `n: Pct`.\n\nFix: check the value with `Pct.of(x)`, which returns an `Option<Pct>`; clamp it into the range with `x.clamp(low: 0, high: 100)`; or guard it, as in `if x >= 0 && x <= 100 { x } else { 0 }`.";
+    "E0710", "divisor-may-be-zero", false,
+        "integer divisor may be zero",
+        "Integer `/` and `%` have no trap for a zero divisor: the divisor's interval must exclude zero. A parameter, field or call result has its type's range, so a `Positive` divisor is proved and an `Int` one is not; a comparison that guards a name narrows it.\n\nExample: `fn ratio(a: Int, b: Natural) -> Int { a / b }`.\n\nFix: take the divisor as `Positive`, or guard it, as in `if b > 0 { a / b } else { 0 }`.";
     "E0800", "test-outside-test-file", false,
         "`Test` parameter outside a test file",
         "`Test` is a capability that exists only in test files: the `*_test.agl` files beside a module's other files, and the files under `spec/`. A test, or a helper that checks something, takes `t: Test` as a parameter; ordinary code never names the type.\n\nExample: `fn check_total(t: Test)` in `src/quotes/quote.agl`.\n\nFix: move the function into `src/quotes/quote_test.agl`.";

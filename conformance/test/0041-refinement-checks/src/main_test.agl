@@ -1,7 +1,8 @@
 module app
 
-// Every place a value enters a refinement checks its range at run time,
-// standing in for E0700 (decision RC-1). These values are all in range.
+// Every value that enters a refinement here is proved in range by the
+// interval rules (design 058), or checked with `R.of` or `clamp`, and runs
+// unchanged: no run-time check is left.
 
 fn test_a_tail_in_range(t: Test) {
   t.equal(to_pct(100), want: 100)
@@ -14,7 +15,7 @@ fn test_a_return_in_range(t: Test) {
 }
 
 fn test_an_argument_in_range(t: Test) {
-  let n = takes(40)
+  let n = 40
   t.equal(takes(n), want: 40)
 }
 
@@ -36,20 +37,20 @@ fn test_a_lambda_argument_in_range(t: Test) {
 }
 
 fn test_a_let_in_range(t: Test) {
-  let n = takes(60)
+  let n = 60
   let p: Pct = n
   t.equal(takes(p), want: 60)
 }
 
 fn test_an_assignment_in_range(t: Test) {
   var p: Pct = 0
-  let n = takes(30)
+  let n = 30
   p = n
   t.equal(takes(p), want: 30)
 }
 
 fn test_fields_in_range(t: Test) {
-  let n = takes(25)
+  let n = 25
   let g = Gauge(n)
   t.equal(g.level, want: 25)
   t.equal(Gauge2(g).inner.level, want: 25)
@@ -58,9 +59,9 @@ fn test_fields_in_range(t: Test) {
 }
 
 fn test_a_prelude_refinement_in_range(t: Test) {
-  let n = takes(4)
+  let n = 4
   t.equal(per(n), want: 25)
-  t.equal(2.pow(takes(3)), want: 8)
+  t.equal(2.pow(3), want: 8)
 }
 
 fn test_len_and_float_ranges(t: Test) {
@@ -78,11 +79,11 @@ fn test_a_refined_value_as_its_base(t: Test) {
 fn test_more_sites_in_range(t: Test) {
   t.equal(maybe(5), want: Some(5))
   t.equal(result_of(5), want: Ok(5))
-  let p: Pct = same(takes(5))
+  let p: Pct = same(5)
   t.equal(takes(p), want: 5)
   t.equal(pick(9, first: true), want: 9)
   t.equal(by_match(9), want: 9)
-  let f: fn(Int) -> Pct = fn(x) { x }
+  let f: fn(Int) -> Pct = fn(x) { x.clamp(low: 0, high: 100) }
   t.equal(f(9), want: 9)
   t.equal(maker()(9), want: 9)
   let q: Pct = 100
@@ -91,7 +92,7 @@ fn test_more_sites_in_range(t: Test) {
 
 fn test_a_std_argument_in_range(t: Test) {
   var ps: List<Pct> = []
-  ps.push(takes(9))
+  ps.push(9)
   t.equal(ps.len(), want: 1)
 }
 
@@ -100,12 +101,9 @@ fn test_a_write_back_in_range(t: Test) {
   add_hundred(mut p)
   t.equal(takes(p), want: 100)
   var q: Pct = 0
-  let f: fn(mut Int) -> () = add_hundred
+  let f: fn(mut Pct) -> () = add_hundred
   f(mut q)
   t.equal(takes(q), want: 100)
-  var s: Short = [1]
-  s.push(2)
-  t.equal(s.len(), want: 2)
 }
 
 fn test_a_constant_in_range(t: Test) {
@@ -113,14 +111,13 @@ fn test_a_constant_in_range(t: Test) {
 }
 
 fn test_bytes_and_exclusive_ranges(t: Test) {
-  t.equal(raw_of("ab".to_bytes()).len(), want: 2)
+  t.equal(raw_of("ab".to_bytes()).map(fn(r) { r.len() }), want: Some(2))
   t.equal(unit_of(0.5), want: 0.5)
 }
 
-// RC-2: a refinement of a refinement has no check of its own yet (#124),
-// so only the levels below it run: 50 is outside `Small` and passes.
-fn test_a_refined_refinement_checks_only_its_base(t: Test) {
-  t.equal(to_small(50), want: 50)
+// A refinement of a refinement is proved against both ranges (#124).
+fn test_a_refined_refinement_is_proved_against_both(t: Test) {
+  t.equal(to_small(50), want: 10)
 }
 
 // RC-8 (#253): a list or `if` takes its first operand's type, so a base

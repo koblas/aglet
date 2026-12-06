@@ -31,6 +31,7 @@ mod capture;
 pub(super) use capture::second_class;
 mod convert;
 mod exhaust;
+mod interval;
 mod linear;
 mod pattern;
 mod select;
@@ -256,8 +257,14 @@ pub(crate) struct Walk<'e, 'a> {
     /// at a generic `take T` parameter, or an untyped function literal
     /// parameter. Judged once settled (E0502, decision MC-14).
     take_sites: Vec<(u32, Ty)>,
-    /// The expression of each `mut` argument: `facts.place_refine`.
-    mut_arg_places: Vec<u32>,
+    /// The type of every expression node, for the interval proofs
+    /// (design 058). Settled after the file.
+    node_tys: Vec<(u32, Ty)>,
+    /// Each `/` and `%`: its divisor is judged after the file (E0710).
+    div_sites: Vec<u32>,
+    /// Each receiver of a `mut self` method, with the method's `self`
+    /// type: a refined place there is written back (decision IV-7).
+    mut_self_sites: Vec<(u32, Ty)>,
     /// The callee node of every call.
     called: HashSet<u32>,
 }
@@ -387,7 +394,9 @@ pub(crate) fn check_file(
         refine_sites: Vec::new(),
         mut_arg_params: Vec::new(),
         take_sites: Vec::new(),
-        mut_arg_places: Vec::new(),
+        node_tys: Vec::new(),
+        div_sites: Vec::new(),
+        mut_self_sites: Vec::new(),
     };
     w.sc_written = w.written_second_class();
     // The earlier passes' errors, sorted, for a conversion's `quiet`.
@@ -513,15 +522,6 @@ pub(crate) struct Facts {
     pub(crate) show_names: HashMap<u32, String>,
     /// Each `R.of` callee: the refinement it checks.
     pub(crate) refine_of: HashMap<u32, RefineOf>,
-    /// Each expression whose value enters a refinement without a proof,
-    /// as E0700 would reject it: the refinement, then each refinement it
-    /// refines, down to the base, each with its name as a message shows
-    /// it (decision RC-1).
-    pub(crate) refine_in: HashMap<u32, Vec<(RefineOf, String)>>,
-    /// Each name or field read whose type is a refinement, as `refine_in`
-    /// gives levels: a `mut` argument or receiver there is checked after
-    /// the call writes it back (decision RC-5).
-    pub(crate) place_refine: HashMap<u32, Vec<(RefineOf, String)>>,
     /// Each node that names a generic item (a function, method,
     /// associated function, constructor, std member, or a function used
     /// as a value): what each of its type parameters stands for, the
@@ -581,8 +581,6 @@ pub(crate) enum RefineOf {
     Pkg { unit: usize, decl: u32 },
     /// `Natural`, `Positive` or `Byte`.
     Prelude(&'static str),
-    /// A std refinement, by module and name.
-    Std(&'static str, &'static str),
 }
 
 fn is_expr(k: SyntaxKind) -> bool {
@@ -1602,6 +1600,7 @@ impl Walk<'_, '_> {
         if !is_expr(kind) {
             return ty;
         }
+        self.node_tys.push((n, ty.clone()));
         match expect {
             Expect::Discard => self.discard(n, kind, &ty),
             Expect::Ty(e) => {
@@ -2736,12 +2735,10 @@ impl Walk<'_, '_> {
                 let Some(p) = p else { continue };
                 let mode = super::env::param_mode(&self.ast, a);
                 if mode == Mode::Mut
+                    && p.mode == Mode::Mut
                     && let Some(x) = self.ast.nodes(a).next()
                 {
-                    self.mut_arg_places.push(x);
-                    if p.mode == Mode::Mut {
-                        self.mut_arg_params.push((x, p.ty.clone()));
-                    }
+                    self.mut_arg_params.push((x, p.ty.clone()));
                 }
                 let span = self.ast.span(a);
                 // A `mut` marker on a place that cannot be `mut` is E0400
@@ -2979,6 +2976,9 @@ impl Walk<'_, '_> {
                 | Punct::Star
         ) {
             self.facts.ops.insert(n, t.clone());
+        }
+        if matches!(op, Punct::Slash | Punct::Percent) {
+            self.div_sites.push(n);
         }
         // Both operands have one type, so a built-in one on either side
         // rules out a package impl.
@@ -4395,14 +4395,20 @@ impl Walk<'_, '_> {
         out
     }
 
-    /// Settles `refine_sites` into `facts.refine_in`: a site stays when
-    /// its expected type is a refinement and its own type is not that
-    /// refinement or one that refines it. Also settles the refined places
-    /// of `mut` arguments and receivers into `facts.place_refine`.
+    /// Judges every value that enters a refinement (design 058): another
+    /// module's opaque refinement takes no base value (E0197); any other
+    /// value must be proved to lie in the refinement by the interval rules
+    /// (E0700). Then the `mut` write-backs, generic arithmetic at a
+    /// refinement and the integer divisors (E0710).
     fn settle_refine_sites(&mut self) {
-        self.opaque_mut_args();
         let mut reported: Vec<Span> = Vec::new();
+        let mut proofs: Vec<(u32, Vec<Ty>)> = Vec::new();
         for (n, e, a, lit, read) in std::mem::take(&mut self.refine_sites) {
+            // An operand held to the other operand's type (`s == n`) is
+            // read as the base type (DOC-SPEC 12): it enters nothing.
+            if read {
+                continue;
+            }
             let e = self.tab.settle(&e);
             let a = self.tab.settle(&a);
             if matches!(a, Ty::Never | Ty::Unknown) {
@@ -4413,17 +4419,14 @@ impl Walk<'_, '_> {
                 continue;
             }
             // Another module's `pub opaque` refinement takes no value of its
-            // base, proved or not: E0197, and no run-time check (DOC-SPEC 3,
-            // Visibility; decision RC-10). A literal has its E0197 already.
+            // base, proved or not: E0197 (DOC-SPEC 3, Visibility; decision
+            // RC-10). A literal has its E0197 already.
             let opaque = chain
                 .iter()
                 .take_while(|level| !self.refinement_chain_has(&a, level))
                 .find(|level| self.opaque_elsewhere(level))
                 .cloned();
-            // An operand held to the other operand's type (`s == n`) is only
-            // read as the base type (DOC-SPEC 12), and keeps its run-time
-            // check (RC-8).
-            if let Some(o) = opaque.filter(|_| !read) {
+            if let Some(o) = opaque {
                 if !lit && !self.tail_reported(n, &reported) && !self.inside_mismatch(n) {
                     reported.push(self.ast.span(n));
                     let on = self.name_of(&o);
@@ -4438,29 +4441,21 @@ impl Walk<'_, '_> {
                 }
                 continue;
             }
-            // A level `a` already lies in needs no check.
-            let levels: Vec<(RefineOf, String)> = chain
-                .iter()
-                .take_while(|level| !self.refinement_chain_has(&a, level))
-                .filter_map(|t| Some((self.refine_of_ty(t)?, self.name_of(t))))
-                .collect();
-            if !levels.is_empty() {
-                self.facts.refine_in.insert(n, levels);
-            }
+            proofs.push((n, chain));
         }
-        // Only a `mut` argument or receiver is checked after the call.
-        let mut nodes: Vec<u32> = std::mem::take(&mut self.mut_arg_places);
-        nodes.extend(self.mut_receivers.iter().copied());
-        for n in nodes {
-            let Some(t) = self.lin.place_tys.get(&n) else {
-                continue;
-            };
-            let t = self.tab.settle(t);
-            let levels = self.refine_levels(&t);
-            if !levels.is_empty() {
-                self.facts.place_refine.insert(n, levels);
-            }
+        let mut found = Vec::new();
+        // A file with nothing to prove builds no prover.
+        if !proofs.is_empty() || !self.div_sites.is_empty() {
+            let mut prover = interval::Prover::new(self);
+            prover.sites(&proofs, &mut found);
+            prover.divisors(&self.div_sites, &mut found);
         }
+        self.out.append(&mut found);
+        self.opaque_mut_args();
+        self.write_backs();
+        let mut found = Vec::new();
+        self.generic_arithmetic(&mut found);
+        self.out.append(&mut found);
     }
 
     /// Whether node `n` only passes on a value that already has its E0197:
@@ -4546,16 +4541,54 @@ impl Walk<'_, '_> {
                         "`{on}` is `pub opaque`: only its own module makes its values, so it cannot be passed as `mut {pn}`, which could write any `{pn}` into it"
                     ),
                 );
+            } else {
+                let pn = self.name_of(&pt);
+                self.written_back(
+                    x,
+                    &t,
+                    &pt,
+                    format!("passed as `mut {pn}`, so the call may write back any `{pn}`"),
+                );
             }
         }
     }
 
-    /// The refinement `t` names and each it refines, with their names.
-    fn refine_levels(&self, t: &Ty) -> Vec<(RefineOf, String)> {
-        self.refinement_chain(t)
-            .iter()
-            .filter_map(|t| Some((self.refine_of_ty(t)?, self.name_of(t))))
-            .collect()
+    /// E0700 at each `mut self` receiver whose place is refined and whose
+    /// method takes a wider `self` (decision IV-7).
+    fn write_backs(&mut self) {
+        for (x, st) in std::mem::take(&mut self.mut_self_sites) {
+            let Some(t) = self.lin.place_tys.get(&x) else {
+                continue;
+            };
+            let t = self.tab.settle(t);
+            let st = self.tab.settle(&st);
+            self.written_back(
+                x,
+                &t,
+                &st,
+                "the receiver of a method that takes `mut self` as its base, so the call may write back any value of the base".to_string(),
+            );
+        }
+    }
+
+    /// E0700 at place `x` of type `t` when a callee may write back any
+    /// value of the wider type `wide` into it (decision IV-7).
+    fn written_back(&mut self, x: u32, t: &Ty, wide: &Ty, how: String) {
+        if matches!(wide, Ty::Never | Ty::Unknown | Ty::Var(_) | Ty::Param(_)) {
+            return;
+        }
+        let Some(level) = self.refinement_chain(t).into_iter().next() else {
+            return;
+        };
+        if self.refinement_chain_has(wide, &level) || self.inside_mismatch(x) {
+            return;
+        }
+        let ln = self.name_of(&level);
+        self.error(
+            "E0700",
+            self.ast.span(x),
+            format!("this `{ln}` place is {how}, which nothing proves lies in `{ln}`"),
+        );
     }
 
     /// `t` and each refinement it refines, while each is a refinement.
@@ -4574,19 +4607,6 @@ impl Walk<'_, '_> {
     /// Whether `want` is `t` or a refinement `t` refines.
     fn refinement_chain_has(&self, t: &Ty, want: &Ty) -> bool {
         t == want || self.refinement_chain(t).iter().any(|x| x == want)
-    }
-
-    /// The refinement `t` names.
-    fn refine_of_ty(&self, t: &Ty) -> Option<RefineOf> {
-        match t {
-            Ty::Named(Def::Prelude(n), _) => Some(RefineOf::Prelude(n)),
-            Ty::Named(Def::Pkg { module, name }, _) => {
-                let (unit, decl) = self.env.type_decl(*module, name)?;
-                Some(RefineOf::Pkg { unit, decl })
-            }
-            Ty::Named(Def::Std(m, n), _) => Some(RefineOf::Std(m, n)),
-            _ => None,
-        }
     }
 
     /// Gives every literal left undecided at the end of a statement its

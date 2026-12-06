@@ -1,0 +1,281 @@
+module app
+
+import std.net
+
+// Every value below enters a refinement with a proof by the interval rules
+// of DOC-SPEC 12 (design 058): no E0700 and no E0710.
+
+type Pct = Int in 0..=100
+
+type Small = Int in 0..=9
+
+type Neg = Int in -5..=-1
+
+type Ratio = Float in 0.0..=1.0
+
+type Name = String len 1..=3
+
+type Short = List<Int> len 0..=2
+
+type Tiny = Pct in 0..=10
+
+type Gauge = { level: Pct }
+
+type Level =
+  | Fixed(p: Pct)
+  | Off
+
+let limit: Int = 100
+
+let half: Pct = limit / 2
+
+// Literals, `let` names (plain and annotated) and narrower refinements.
+fn literal() -> Pct { 100 }
+
+fn negative() -> Neg {
+  -5
+}
+
+fn from_let() -> Pct {
+  let a = 40
+  let b: Int = a + 10
+  return b
+}
+
+fn from_constant() -> Pct { limit }
+
+fn narrower(s: Small) -> Pct { s }
+
+fn prelude(p: Positive) -> Natural { p }
+
+fn bytes(s: Small) -> Byte {
+  s * 20
+}
+
+// Arithmetic.
+fn sum(a: Small; b: Small) -> Pct {
+  a + b + 2
+}
+
+fn difference(a: Small; b: Small) -> Pct {
+  a - b + 9
+}
+
+fn product(a: Small; b: Small) -> Pct {
+  a * b + 19
+}
+
+fn negated(s: Small) -> Neg {
+  -(s % 5) - 1
+}
+
+fn quotient(p: Pct, d: Positive) -> Pct {
+  p / d
+}
+
+fn remainder(n: Natural) -> Small {
+  n % 10
+}
+
+fn signed_remainder(n: Natural) -> Small {
+  n % -7
+}
+
+// The prelude's bounds methods.
+fn least(a: Int, b: Small) -> Small {
+  b.min(a).max(0)
+}
+
+fn absolute(s: Small) -> Small {
+  (s - 9).abs()
+}
+
+fn clamped(x: Int) -> Pct {
+  x.clamp(low: 0, high: 100)
+}
+
+fn converted(b: UInt8) -> Byte {
+  Int(b)
+}
+
+// Narrowing.
+fn below(n: Int) -> Pct {
+  if n >= 0 && n <= 100 {
+    n
+  } else {
+    0
+  }
+}
+
+fn else_branch(n: Natural) -> Pct {
+  if n > 100 {
+    100
+  } else {
+    n
+  }
+}
+
+fn swapped(n: Natural) -> Pct {
+  if !(n > 100) {
+    n
+  } else {
+    50
+  }
+}
+
+fn either(n: Int) -> Pct {
+  if n < 0 || n > 100 {
+    return 0
+  }
+  return n
+}
+
+fn guarded(n: Int) -> Small {
+  if n < 0 {
+    return 0
+  }
+  if n > 9 {
+    return 9
+  }
+  return n
+}
+
+fn right_operand(n: Int) -> Bool {
+  n > 0 && 100 / n > 1
+}
+
+fn by_match(n: Natural) -> Pct {
+  match n {
+    0 => n,
+    1..=99 => n + 1,
+    _ => 100,
+  }
+}
+
+fn trimmed_wildcard(n: Small) -> Small {
+  match n {
+    0 => 1,
+    _ => n - 1,
+  }
+}
+
+fn bound(n: Natural) -> Small {
+  match n {
+    0..=9 => n,
+    m => m % 10,
+  }
+}
+
+fn arms(; c: Bool) -> Pct {
+  if c {
+    10
+  } else {
+    20
+  }
+}
+
+// Literal-only refinements.
+fn ratio() -> Ratio { 0.5 }
+
+fn zero_ratio() -> Ratio {
+  -0.0
+}
+
+fn name() -> Name { "abc" }
+
+fn escaped() -> Name { "\n\t" }
+
+fn short() -> Short {
+  [1, 2]
+}
+
+fn refined_refinement() -> Tiny { 10 }
+
+// Sites of every kind.
+fn takes(p: Pct) -> Int { p }
+
+fn sites(s: Small) -> Int {
+  let g = Gauge(s * 2)
+  let l = Fixed(s + 1)
+  let o: Option<Pct> = Some(s)
+  let more = match (l, o) {
+    (Fixed(p), Some(q)) => p + q,
+    _ => 0,
+  }
+  var v: Pct = 0
+  v = s
+  let f = fn(p: Pct) { p }
+  return takes(s) + f(s) + g.level + v + more
+}
+
+fn same_place(p: mut Pct) {
+  p = 50
+}
+
+fn mut_same(p: Pct) -> Pct {
+  var q: Pct = p
+  same_place(mut q)
+  return q
+}
+
+// Operands are read at the base type: no site.
+fn operands(p: Pct, n: Int) -> Bool {
+  p == n || p > 150
+}
+
+// Divisors that exclude zero.
+fn divide(a: Int, d: Positive) -> Int {
+  a / d + a % d
+}
+
+fn divide_literal(a: Int) -> Int {
+  a / 7 - a % -3
+}
+
+fn divide_guarded(a: Int; d: Int) -> Int {
+  if d > 0 {
+    a / d
+  } else {
+    0
+  }
+}
+
+fn divide_natural(a: Int, d: Natural) -> Int {
+  if d != 0 {
+    a / d
+  } else {
+    0
+  }
+}
+
+fn divide_floats(a: Float; b: Float) -> Float {
+  a / b
+}
+
+// A std refinement is proved like any other.
+fn port() -> net.Port { 8080 }
+
+// Another file's constant with a literal initializer (IV-3).
+fn from_other_file() -> Small { written }
+
+// A `var` read gets its declared range.
+fn from_var(s: Small) -> Pct {
+  var v: Small = s
+  v = 3
+  return v
+}
+
+fn takes_small(s: Small) -> Bool {
+  s > 3
+}
+
+// `&&` narrows its right operand by its left (IV-15).
+fn both_ends(x: Int) -> Bool {
+  x >= 0 && x <= 9 && takes_small(x)
+}
+
+// `"""` text counts its decoded value (IV-10).
+fn block() -> Name {
+  """
+      ab"""
+}

@@ -198,23 +198,23 @@ FAIL  app.test_a_list_too_short
 FAIL  app.test_bytes_too_short
       src/main_test.agl:232:3: t.equal: the values differ
           got:  Err(Error(message: "bytes.from_hex(\"\") is not a Key", path: ""))
-          want: Ok(bytes.from_hex("61"))
+          want: Ok(1)
 FAIL  app.test_prelude_refinements
-      src/main_test.agl:236:3: t.equal: the values differ
+      src/main_test.agl:240:3: t.equal: the values differ
           got:  Err(Error(message: "-1 is not a Natural", path: ""))
           want: Ok(0)
-      src/main_test.agl:237:3: t.equal: the values differ
+      src/main_test.agl:241:3: t.equal: the values differ
           got:  Err(Error(message: "0 is not a Positive", path: ""))
           want: Ok(1)
-      src/main_test.agl:238:3: t.equal: the values differ
+      src/main_test.agl:242:3: t.equal: the values differ
           got:  Err(Error(message: "256 is not a Byte", path: ""))
           want: Ok(0)
 FAIL  app.test_a_trap
-      src/main_test.agl:243:11: not built yet in the bootstrap interpreter: the JSON codec of `Trap` (#168)
+      src/main_test.agl:247:11: not built yet in the bootstrap interpreter: the JSON codec of `Trap` (#168)
 FAIL  app.test_text_past_the_heap
-      src/main_test.agl:252:11: trap OutOfMemory: the heap passed its limit of 16 MiB
+      src/main_test.agl:256:11: trap OutOfMemory: the heap passed its limit of 16 MiB
 FAIL  app.test_a_duplicate_member_under_the_key_order
-      src/main_test.agl:257:3: t.equal: the values differ
+      src/main_test.agl:261:3: t.equal: the values differ
           got:  Err(Error(message: "duplicate key", path: "/b"))
           want: Ok(Map.from([]))
 

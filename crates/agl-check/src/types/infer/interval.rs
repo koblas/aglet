@@ -1,0 +1,1358 @@
+//! Interval proofs (spec section 12): E0700 at a value accepted at a
+//! refined type without a proof, and E0710 at an integer divisor whose
+//! interval holds zero (spec section 9). Design 058.
+//!
+//! Every integer expression has an interval over the mathematical
+//! integers, intersected with the range of its type: a value outside it
+//! has trapped with `Overflow` (spec section 4). Where no rule applies the
+//! interval is the type's range, never narrower (IMP-13). An immutable
+//! local is narrowed by the comparisons and patterns that guard it.
+
+use super::{Def, Diagnostic, Keyword, Punct, SyntaxKind, TokenKind, Ty, Walk, WalkEvent};
+use crate::items::ItemKind;
+use agl_syntax::diag::{Edit, Fix};
+use agl_syntax::{Applicability, Span};
+use std::collections::{HashMap, HashSet};
+
+/// Deeper nesting than this, other than an operator chain, gets its type's
+/// range (decision IV-12): sound, and the walk cannot overflow the stack.
+const MAX_NEST: usize = 256;
+/// How many ancestors and earlier statements narrowing looks at for one
+/// read (decision IV-12).
+const MAX_LOOK: usize = 1024;
+
+/// An inclusive interval of integers; empty when `lo > hi` (dead code).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Iv {
+    pub(super) lo: i128,
+    pub(super) hi: i128,
+}
+
+impl Iv {
+    fn new(lo: i128, hi: i128) -> Iv {
+        Iv { lo, hi }
+    }
+
+    fn point(v: i128) -> Iv {
+        Iv { lo: v, hi: v }
+    }
+
+    fn is_empty(self) -> bool {
+        self.lo > self.hi
+    }
+
+    fn within(self, o: Iv) -> bool {
+        self.is_empty() || (o.lo <= self.lo && self.hi <= o.hi)
+    }
+
+    fn holds(self, v: i128) -> bool {
+        self.lo <= v && v <= self.hi
+    }
+
+    fn meet(self, o: Iv) -> Iv {
+        Iv::new(self.lo.max(o.lo), self.hi.min(o.hi))
+    }
+
+    fn hull(self, o: Iv) -> Iv {
+        if self.is_empty() {
+            return o;
+        }
+        if o.is_empty() {
+            return self;
+        }
+        Iv::new(self.lo.min(o.lo), self.hi.max(o.hi))
+    }
+
+    fn corners(self, o: Iv, f: impl Fn(i128, i128) -> i128) -> Iv {
+        if self.is_empty() || o.is_empty() {
+            return Iv::new(1, 0);
+        }
+        let cs = [
+            f(self.lo, o.lo),
+            f(self.lo, o.hi),
+            f(self.hi, o.lo),
+            f(self.hi, o.hi),
+        ];
+        let lo = cs.iter().copied().min().unwrap_or(i128::MIN);
+        let hi = cs.iter().copied().max().unwrap_or(i128::MAX);
+        Iv::new(lo, hi)
+    }
+
+    fn add(self, o: Iv) -> Iv {
+        self.corners(o, i128::saturating_add)
+    }
+
+    fn sub(self, o: Iv) -> Iv {
+        self.corners(o, i128::saturating_sub)
+    }
+
+    fn mul(self, o: Iv) -> Iv {
+        self.corners(o, i128::saturating_mul)
+    }
+
+    fn neg(self) -> Iv {
+        if self.is_empty() {
+            return self;
+        }
+        Iv::new(self.hi.saturating_neg(), self.lo.saturating_neg())
+    }
+
+    /// The parts of `self` below and above zero.
+    fn without_zero(self) -> [Option<Iv>; 2] {
+        let neg = Iv::new(self.lo, self.hi.min(-1));
+        let pos = Iv::new(self.lo.max(1), self.hi);
+        [
+            (!neg.is_empty()).then_some(neg),
+            (!pos.is_empty()).then_some(pos),
+        ]
+    }
+
+    /// Truncating division by `o` with zero removed; `None` when `o` is
+    /// zero alone.
+    fn div(self, o: Iv) -> Option<Iv> {
+        let mut out: Option<Iv> = None;
+        for part in o.without_zero().into_iter().flatten() {
+            let q = self.corners(part, |a, b| a.checked_div(b).unwrap_or(i128::MAX));
+            out = Some(out.map_or(q, |x| x.hull(q)));
+        }
+        out
+    }
+
+    /// The remainder by `o` with zero removed (decision IV-6): its sign
+    /// follows the dividend's.
+    fn rem(self, o: Iv) -> Option<Iv> {
+        let m = o
+            .without_zero()
+            .into_iter()
+            .flatten()
+            .map(|p| p.lo.saturating_abs().max(p.hi.saturating_abs()))
+            .max()?;
+        let r = m - 1;
+        Some(if self.lo >= 0 {
+            Iv::new(0, r)
+        } else if self.hi <= 0 {
+            Iv::new(-r, 0)
+        } else {
+            Iv::new(-r, r)
+        })
+    }
+
+    fn min(self, o: Iv) -> Iv {
+        Iv::new(self.lo.min(o.lo), self.hi.min(o.hi))
+    }
+
+    fn max(self, o: Iv) -> Iv {
+        Iv::new(self.lo.max(o.lo), self.hi.max(o.hi))
+    }
+
+    fn abs(self) -> Iv {
+        if self.lo >= 0 {
+            self
+        } else if self.hi <= 0 {
+            self.neg()
+        } else {
+            Iv::new(0, self.lo.saturating_neg().max(self.hi))
+        }
+    }
+}
+
+/// How a refinement level is proved.
+enum Level {
+    /// An integer range; `None` when a bound is not a literal (IV-9).
+    Int(Option<Iv>),
+    Float {
+        low: Option<f64>,
+        high: Option<f64>,
+        high_inclusive: bool,
+    },
+    Len(Option<i128>, Option<i128>),
+    /// A `matching` pattern: nothing is proved yet (IV-8, #278).
+    Matching,
+    /// A form with no check: a `len` or `Float` bound that is not a
+    /// literal, or a range over a type DOC-SPEC 12 does not list (IV-9).
+    Unchecked,
+    /// Nothing to prove: `in ..`, which bounds nothing, or a type that
+    /// is not a refinement.
+    Unknown,
+}
+
+/// A fact a condition gives about one local.
+#[derive(Clone, Copy)]
+enum Fact {
+    In(Iv),
+    Not(i128),
+}
+
+/// Why a leaf is not proved.
+enum Fail {
+    Int {
+        range: Iv,
+        root: Iv,
+        got: Option<Iv>,
+    },
+    NoRange,
+    Literal {
+        literal: bool,
+    },
+    Matching,
+}
+
+/// What the prover reads: the walker, and the facts it settles once.
+pub(super) struct Prover<'w, 'e, 'a> {
+    w: &'w Walk<'e, 'a>,
+    parents: Vec<u32>,
+    binds: HashMap<usize, u32>,
+    tys: HashMap<u32, Ty>,
+    memo: HashMap<u32, Option<Iv>>,
+    bind_memo: HashMap<usize, Option<Iv>>,
+    /// `arm_interval` per arm.
+    arm_memo: HashMap<u32, Option<Iv>>,
+    depth: usize,
+}
+
+const NO_PARENT: u32 = u32::MAX;
+
+impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
+    pub(super) fn new(w: &'w Walk<'e, 'a>) -> Self {
+        let mut parents = vec![NO_PARENT; w.ast.tree().len()];
+        let mut stack: Vec<u32> = Vec::new();
+        for ev in w.ast.tree().preorder() {
+            match ev {
+                WalkEvent::Enter(n) => {
+                    if let (Some(&p), Some(slot)) = (stack.last(), parents.get_mut(n as usize)) {
+                        *slot = p;
+                    }
+                    stack.push(n);
+                }
+                WalkEvent::Leave(_) => {
+                    stack.pop();
+                }
+                WalkEvent::Token(_) => {}
+            }
+        }
+        let binds = w.res.binds.iter().map(|(&n, &id)| (id, n)).collect();
+        let tys = w
+            .node_tys
+            .iter()
+            .map(|(n, t)| (*n, w.tab.settle(t)))
+            .collect();
+        Prover {
+            w,
+            parents,
+            binds,
+            tys,
+            memo: HashMap::new(),
+            bind_memo: HashMap::new(),
+            arm_memo: HashMap::new(),
+            depth: 0,
+        }
+    }
+
+    fn parent(&self, n: u32) -> Option<u32> {
+        self.parents
+            .get(n as usize)
+            .copied()
+            .filter(|&p| p != NO_PARENT)
+    }
+
+    fn kind(&self, n: u32) -> Option<SyntaxKind> {
+        self.w.ast.kind(n)
+    }
+
+    fn ty(&self, n: u32) -> Option<&Ty> {
+        self.tys.get(&n)
+    }
+
+    fn is_never(&self, n: u32) -> bool {
+        matches!(self.ty(n), Some(Ty::Never))
+    }
+
+    fn op(&self, n: u32) -> Option<Punct> {
+        self.w
+            .ast
+            .tokens(n)
+            .find_map(|t| match self.w.ast.token(t)?.kind {
+                TokenKind::Punct(p) => Some(p),
+                _ => None,
+            })
+    }
+
+    // ---- types ----
+
+    /// The range of integer type `t`: a refinement's own range within its
+    /// base's when known, else its root's.
+    fn type_range(&self, t: &Ty) -> Option<Iv> {
+        if let Some((lo, hi)) = self.w.refined_range(t, 0) {
+            return Some(Iv::new(lo, hi));
+        }
+        match self.w.env.root(t) {
+            Ty::Prim(p) => p.int_range().map(|(lo, hi)| Iv::new(lo, hi)),
+            _ => None,
+        }
+    }
+
+    fn node_range(&self, n: u32) -> Option<Iv> {
+        let t = self.ty(n)?.clone();
+        self.type_range(&t)
+    }
+
+    fn level(&self, t: &Ty) -> Level {
+        match t {
+            Ty::Named(Def::Prelude(_), _) => Level::Int(self.int_level(t)),
+            Ty::Named(Def::Std(m, n), _) => match self.w.env.std.refinement_check(m, n) {
+                Some(agl_ir::Refine::Int { .. }) => Level::Int(self.int_level(t)),
+                Some(r) => other_level(r),
+                None => Level::Unknown,
+            },
+            Ty::Named(Def::Pkg { module, name }, _) => {
+                let Some((unit, decl)) = self.w.env.type_decl(*module, name) else {
+                    return Level::Unknown;
+                };
+                let Some(ast) = self.w.env.ast(unit) else {
+                    return Level::Unknown;
+                };
+                let Some(rd) = ast.node_of(decl, SyntaxKind::RefineDef) else {
+                    return Level::Unknown;
+                };
+                if ast.tokens(rd).any(|t| ast.text(t) == "matching") {
+                    return Level::Matching;
+                }
+                let int_root = matches!(self.w.env.root(t), Ty::Prim(p) if p.is_int());
+                if ast.has_keyword(rd, Keyword::In) && int_root {
+                    return Level::Int(self.int_level(t));
+                }
+                match crate::lower::refinement(&ast, decl) {
+                    Some(r) => other_level(r),
+                    None => {
+                        // `in ..` bounds nothing; any other form with no
+                        // check (a bound that is not a literal, or a range
+                        // over a type the table does not list) proves
+                        // nothing (IV-9).
+                        let sp = ast.span(rd);
+                        let text: String = ast
+                            .src
+                            .get(sp.start as usize..sp.end as usize)
+                            .unwrap_or("")
+                            .split_whitespace()
+                            .collect();
+                        if text.ends_with("in..") {
+                            Level::Unknown
+                        } else {
+                            Level::Unchecked
+                        }
+                    }
+                }
+            }
+            _ => Level::Unknown,
+        }
+    }
+
+    fn int_level(&self, t: &Ty) -> Option<Iv> {
+        self.w.refined_range(t, 0).map(|(lo, hi)| Iv::new(lo, hi))
+    }
+
+    // ---- intervals ----
+
+    /// The interval of integer expression `n`; `None` for any other.
+    pub(super) fn iv(&mut self, n: u32) -> Option<Iv> {
+        if let Some(v) = self.memo.get(&n) {
+            return *v;
+        }
+        let range = self.node_range(n)?;
+        if self.depth > MAX_NEST {
+            return Some(range);
+        }
+        // A cycle, which the tree should not hold, gets the type's range.
+        self.memo.insert(n, Some(range));
+        self.depth += 1;
+        let v = self.compute(n, range).map(|v| v.meet(range));
+        self.depth -= 1;
+        let v = v.or(Some(range));
+        self.memo.insert(n, v);
+        v
+    }
+
+    fn compute(&mut self, n: u32, range: Iv) -> Option<Iv> {
+        let w = self.w;
+        match self.kind(n)? {
+            SyntaxKind::Literal => w.const_int(&w.ast, n).map(Iv::point),
+            SyntaxKind::ParenExpr => self.iv(w.ast.nodes(n).next()?),
+            SyntaxKind::PrefixExpr if self.op(n) == Some(Punct::Minus) => {
+                Some(self.iv(w.ast.nodes(n).next()?)?.neg())
+            }
+            SyntaxKind::BinExpr => self.chain(n),
+            SyntaxKind::NameExpr => self.name(n),
+            SyntaxKind::CallExpr => self.call(n),
+            SyntaxKind::Block => {
+                let tail = self.tail(n)?;
+                self.iv(tail)
+            }
+            SyntaxKind::IfExpr | SyntaxKind::MatchExpr => {
+                let mut out: Option<Iv> = None;
+                for b in self.branches(n) {
+                    if self.is_never(b) {
+                        continue;
+                    }
+                    let v = self.iv(b).unwrap_or(range);
+                    out = Some(out.map_or(v, |o| o.hull(v)));
+                }
+                out
+            }
+            _ => None,
+        }
+    }
+
+    /// An arithmetic operator chain, along its left spine without
+    /// recursion, so its length is unbounded.
+    fn chain(&mut self, n: u32) -> Option<Iv> {
+        let w = self.w;
+        let mut spine = Vec::new();
+        let mut cur = n;
+        while self.kind(cur) == Some(SyntaxKind::BinExpr)
+            && matches!(
+                self.op(cur),
+                Some(Punct::Plus | Punct::Minus | Punct::Star | Punct::Slash | Punct::Percent)
+            )
+            && (cur == n || !self.memo.contains_key(&cur))
+        {
+            spine.push(cur);
+            cur = w.ast.nodes(cur).next()?;
+        }
+        if spine.is_empty() {
+            return None;
+        }
+        let mut acc = self.iv(cur);
+        while let Some(b) = spine.pop() {
+            let range = self.node_range(b);
+            let right = w.ast.nodes(b).nth(1).and_then(|r| self.iv(r));
+            let v = match (acc, right, self.op(b)) {
+                (Some(a), Some(r), Some(op)) => match op {
+                    Punct::Plus => Some(a.add(r)),
+                    Punct::Minus => Some(a.sub(r)),
+                    Punct::Star => Some(a.mul(r)),
+                    // A divisor that is zero alone has its E0710; the
+                    // dividend's interval stands in, so nothing cascades.
+                    Punct::Slash => Some(a.div(r).unwrap_or(a)),
+                    Punct::Percent => Some(a.rem(r).unwrap_or(a)),
+                    _ => None,
+                },
+                _ => None,
+            };
+            let v = match (v, range) {
+                (Some(v), Some(r)) => Some(v.meet(r)),
+                (_, r) => r,
+            };
+            if b != n {
+                self.memo.insert(b, v);
+            }
+            acc = v;
+        }
+        acc
+    }
+
+    /// `min`, `max`, `abs` and `clamp` on an integer, and a lossless
+    /// conversion `T(x)`, which keeps its operand's interval (IV-5).
+    fn call(&mut self, n: u32) -> Option<Iv> {
+        let w = self.w;
+        let callee = w.ast.nodes(n).next()?;
+        let args: Vec<u32> = w
+            .ast
+            .node_of(n, SyntaxKind::ArgList)
+            .map(|l| {
+                w.ast
+                    .nodes(l)
+                    .filter_map(|a| w.ast.nodes(a).last())
+                    .collect()
+            })
+            .unwrap_or_default();
+        if self.kind(callee) == Some(SyntaxKind::NameExpr)
+            && w.res.conversions.contains_key(&callee)
+        {
+            return match args.as_slice() {
+                [x] => self.iv(*x),
+                _ => None,
+            };
+        }
+        if self.kind(callee) != Some(SyntaxKind::FieldExpr) || !w.facts.std.contains_key(&callee) {
+            return None;
+        }
+        let member = w.ast.lower(callee).map(|t| w.ast.text(t))?;
+        let recv = self.iv(w.ast.nodes(callee).next()?)?;
+        let arg = |p: &mut Self, i: usize| args.get(i).and_then(|&a| p.iv(a));
+        match (member, args.len()) {
+            ("min", 1) => Some(recv.min(arg(self, 0)?)),
+            ("max", 1) => Some(recv.max(arg(self, 0)?)),
+            ("abs", 0) => Some(recv.abs()),
+            // `max(low, min(x, high))`, as the native computes it, so
+            // `low > high` stays sound.
+            ("clamp", 2) => {
+                let low = arg(self, 0)?;
+                let high = arg(self, 1)?;
+                Some(low.max(recv.min(high)))
+            }
+            _ => None,
+        }
+    }
+
+    /// A name: a local's interval, narrowed where it is read, or a
+    /// constant's (IV-3).
+    fn name(&mut self, n: u32) -> Option<Iv> {
+        let w = self.w;
+        if let Some(&id) = w.res.locals.get(&n) {
+            let (base, immutable) = self.binding(id);
+            let base = base?;
+            if !immutable {
+                return Some(base);
+            }
+            return Some(self.narrow(n, id, base));
+        }
+        let it = w.facts.items.get(&n)?;
+        if it.kind != ItemKind::Const {
+            return None;
+        }
+        let init = |ast: &crate::syntax::Ast<'_>| ast.nodes(it.node).last();
+        if it.unit == w.unit {
+            let i = init(&w.ast)?;
+            return self.iv(i);
+        }
+        let ast = w.env.ast(it.unit)?;
+        let i = init(&ast)?;
+        w.const_int(&ast, i).map(Iv::point)
+    }
+
+    /// The interval a local starts with, and whether it is immutable.
+    fn binding(&mut self, id: usize) -> (Option<Iv>, bool) {
+        let w = self.w;
+        let Some(&bn) = self.binds.get(&id) else {
+            return (None, false);
+        };
+        let ty = w.bindings.get(&id).map(|t| w.tab.settle(t));
+        let range = ty.as_ref().and_then(|t| self.type_range(t));
+        let immutable = match self.kind(bn) {
+            Some(SyntaxKind::VarStmt) => false,
+            Some(SyntaxKind::Param | SyntaxKind::LamParam) => !w.ast.has_keyword(bn, Keyword::Mut),
+            _ => true,
+        };
+        if !immutable {
+            return (range, false);
+        }
+        if let Some(v) = self.bind_memo.get(&id) {
+            return (*v, true);
+        }
+        self.bind_memo.insert(id, range);
+        let parent = self.parent(bn);
+        let v = match parent.and_then(|p| self.kind(p).map(|k| (p, k))) {
+            Some((p, SyntaxKind::LetStmt)) if self.kind(bn) == Some(SyntaxKind::BindPat) => {
+                match w.ast.nodes(p).last().filter(|&i| i != bn) {
+                    Some(init) => self.iv(init),
+                    None => range,
+                }
+            }
+            // A bare binding pattern of a `match` arm gets what the arm
+            // leaves of the scrutinee (IV-4).
+            Some((arm, SyntaxKind::MatchArm)) if w.ast.nodes(arm).next() == Some(bn) => {
+                self.arm_interval(arm)
+            }
+            _ => range,
+        };
+        let v = match (v, range) {
+            (Some(v), Some(r)) => Some(v.meet(r)),
+            (v, r) => v.or(r),
+        };
+        self.bind_memo.insert(id, v);
+        (v, true)
+    }
+
+    /// What arm `arm` leaves of its `match`'s integer scrutinee: a literal
+    /// or range pattern's values, or for any other pattern the scrutinee
+    /// with earlier literal and range arms trimmed off its ends (IV-4).
+    fn arm_interval(&mut self, arm: u32) -> Option<Iv> {
+        if let Some(v) = self.arm_memo.get(&arm) {
+            return *v;
+        }
+        let v = self.arm_interval_uncached(arm);
+        self.arm_memo.insert(arm, v);
+        v
+    }
+
+    fn arm_interval_uncached(&mut self, arm: u32) -> Option<Iv> {
+        let w = self.w;
+        let m = self.parent(arm)?;
+        let scrutinee = w.ast.nodes(m).next()?;
+        let s = self.iv(scrutinee)?;
+        let pat = w.ast.nodes(arm).next()?;
+        if let Some(p) = self.pattern_iv(pat) {
+            return Some(p.meet(s));
+        }
+        let earlier: Vec<Iv> = w
+            .ast
+            .nodes(m)
+            .filter(|&a| self.kind(a) == Some(SyntaxKind::MatchArm))
+            .take_while(|&a| a != arm)
+            .filter_map(|a| self.pattern_iv(w.ast.nodes(a).next()?))
+            .collect();
+        let mut r = s;
+        loop {
+            let before = r;
+            for p in &earlier {
+                if p.lo <= r.lo && r.lo <= p.hi {
+                    r.lo = p.hi.saturating_add(1);
+                }
+                if p.lo <= r.hi && r.hi <= p.hi {
+                    r.hi = p.lo.saturating_sub(1);
+                }
+            }
+            if r == before || r.is_empty() {
+                break;
+            }
+        }
+        Some(r)
+    }
+
+    fn pattern_iv(&self, p: u32) -> Option<Iv> {
+        match self.kind(p)? {
+            SyntaxKind::LiteralPat => match self.w.int_values(p).as_slice() {
+                [v] => Some(Iv::point(*v)),
+                _ => None,
+            },
+            SyntaxKind::RangePat => self.w.range_bounds(p).map(|(lo, hi)| Iv::new(lo, hi)),
+            _ => None,
+        }
+    }
+
+    /// `base` narrowed by what the code around use `n` of local `id` has
+    /// tested. The walk looks at no more than `MAX_LOOK` ancestors and
+    /// earlier statements: a fact it does not reach only leaves the
+    /// interval wider, which stays sound (decision IV-12).
+    fn narrow(&mut self, n: u32, id: usize, base: Iv) -> Iv {
+        let w = self.w;
+        let mut facts: Vec<Fact> = Vec::new();
+        let mut child = n;
+        let mut look = 0usize;
+        while let Some(p) = self.parent(child) {
+            look += 1;
+            if look > MAX_LOOK {
+                break;
+            }
+            match self.kind(p) {
+                Some(SyntaxKind::IfExpr) => {
+                    let mut kids = w.ast.nodes(p);
+                    if let (Some(cond), Some(then)) = (kids.next(), kids.next()) {
+                        if child == then {
+                            self.cond(cond, true, id, &mut facts);
+                        } else if kids.next() == Some(child) {
+                            self.cond(cond, false, id, &mut facts);
+                        }
+                    }
+                }
+                Some(SyntaxKind::BinExpr) => {
+                    let side = match self.op(p) {
+                        Some(Punct::AndAnd) => Some(true),
+                        Some(Punct::OrOr) => Some(false),
+                        _ => None,
+                    };
+                    if let Some(side) = side {
+                        let mut kids = w.ast.nodes(p);
+                        if let (Some(left), Some(right)) = (kids.next(), kids.next())
+                            && child == right
+                        {
+                            self.cond(left, side, id, &mut facts);
+                        }
+                    }
+                }
+                Some(SyntaxKind::MatchArm) => {
+                    if let Some(m) = self.parent(p)
+                        && let Some(s) = w.ast.nodes(m).next()
+                        && self.names(s) == Some(id)
+                        && w.ast.nodes(p).next() != Some(child)
+                        && let Some(v) = self.arm_interval(p)
+                    {
+                        facts.push(Fact::In(v));
+                    }
+                }
+                Some(SyntaxKind::Block) => {
+                    for s in w.ast.nodes(p).take_while(|&s| s != child) {
+                        look += 1;
+                        if look > MAX_LOOK {
+                            break;
+                        }
+                        if let Some(cond) = self.never_guard(s) {
+                            self.cond(cond, false, id, &mut facts);
+                        }
+                    }
+                }
+                _ => {}
+            }
+            child = p;
+        }
+        apply(base, &facts)
+    }
+
+    /// The condition of statement `s` when it is an `if` whose block has
+    /// type `Never`: the rest of the block runs only when it was false.
+    fn never_guard(&self, s: u32) -> Option<u32> {
+        let w = self.w;
+        if self.kind(s) != Some(SyntaxKind::ExprStmt) {
+            return None;
+        }
+        let e = w.ast.nodes(s).next()?;
+        if self.kind(e) != Some(SyntaxKind::IfExpr) {
+            return None;
+        }
+        let mut kids = w.ast.nodes(e);
+        let cond = kids.next()?;
+        let then = kids.next()?;
+        self.is_never(then).then_some(cond)
+    }
+
+    /// The local `e` names, through parentheses.
+    fn names(&self, mut e: u32) -> Option<usize> {
+        while self.kind(e) == Some(SyntaxKind::ParenExpr) {
+            e = self.w.ast.nodes(e).next()?;
+        }
+        if self.kind(e) != Some(SyntaxKind::NameExpr) {
+            return None;
+        }
+        self.w.res.locals.get(&e).copied()
+    }
+
+    /// The facts condition `c` gives about local `id` when it is `truth`.
+    fn cond(&mut self, c: u32, truth: bool, id: usize, out: &mut Vec<Fact>) {
+        let w = self.w;
+        let mut work = vec![(c, truth)];
+        while let Some((c, truth)) = work.pop() {
+            match self.kind(c) {
+                Some(SyntaxKind::ParenExpr) => {
+                    if let Some(i) = w.ast.nodes(c).next() {
+                        work.push((i, truth));
+                    }
+                }
+                Some(SyntaxKind::PrefixExpr) if self.op(c) == Some(Punct::Bang) => {
+                    if let Some(i) = w.ast.nodes(c).next() {
+                        work.push((i, !truth));
+                    }
+                }
+                Some(SyntaxKind::BinExpr) => {
+                    let kids: Vec<u32> = w.ast.nodes(c).collect();
+                    let [l, r] = kids.as_slice() else { continue };
+                    match self.op(c) {
+                        Some(Punct::AndAnd) if truth => work.extend([(*l, true), (*r, true)]),
+                        Some(Punct::OrOr) if !truth => work.extend([(*l, false), (*r, false)]),
+                        Some(op @ (Punct::Lt | Punct::Le | Punct::Gt | Punct::Ge))
+                        | Some(op @ (Punct::EqEq | Punct::NotEq)) => {
+                            let (op, other) =
+                                if self.names(*l) == Some(id) && self.names(*r) != Some(id) {
+                                    (op, *r)
+                                } else if self.names(*r) == Some(id) && self.names(*l) != Some(id) {
+                                    (flip(op), *l)
+                                } else {
+                                    continue;
+                                };
+                            let op = if truth { op } else { negate(op) };
+                            if let Some(o) = self.iv(other)
+                                && !o.is_empty()
+                            {
+                                out.push(compare(op, o));
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    // ---- the value a site judges ----
+
+    /// The tail of block `b`, when its last statement is an expression.
+    fn tail(&self, b: u32) -> Option<u32> {
+        let last = self.w.ast.nodes(b).last()?;
+        if self.kind(last) != Some(SyntaxKind::ExprStmt) {
+            return None;
+        }
+        self.w.ast.nodes(last).next()
+    }
+
+    /// The branches of an `if` or the arm bodies of a `match`.
+    fn branches(&self, n: u32) -> Vec<u32> {
+        let w = self.w;
+        match self.kind(n) {
+            Some(SyntaxKind::IfExpr) => w.ast.nodes(n).skip(1).collect(),
+            Some(SyntaxKind::MatchExpr) => w
+                .ast
+                .nodes(n)
+                .filter(|&a| self.kind(a) == Some(SyntaxKind::MatchArm))
+                .filter_map(|a| w.ast.nodes(a).last())
+                .collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// The values node `n` passes on: itself, or through parentheses, a
+    /// block's tail and each branch that is not `Never`.
+    fn leaves(&self, n: u32) -> Vec<u32> {
+        let mut out = Vec::new();
+        let mut work = vec![n];
+        while let Some(n) = work.pop() {
+            if self.is_never(n) {
+                continue;
+            }
+            match self.kind(n) {
+                Some(SyntaxKind::ParenExpr) => work.extend(self.w.ast.nodes(n).next()),
+                Some(SyntaxKind::Block) => work.extend(self.tail(n)),
+                Some(SyntaxKind::IfExpr | SyntaxKind::MatchExpr) => {
+                    work.extend(self.branches(n));
+                }
+                _ => out.push(n),
+            }
+        }
+        out
+    }
+
+    /// Whether `leaf` lies in each level of `chain`, outermost first; the
+    /// first that fails, with its type.
+    fn judge(&mut self, leaf: u32, chain: &[Ty]) -> Option<(Ty, Fail)> {
+        let a = self.ty(leaf).cloned()?;
+        if matches!(a, Ty::Never | Ty::Unknown) {
+            return None;
+        }
+        for level in chain {
+            if self.w.refinement_chain_has(&a, level) {
+                return None;
+            }
+            let fail = match self.level(level) {
+                Level::Unknown => None,
+                Level::Int(None) | Level::Unchecked => Some(Fail::NoRange),
+                Level::Int(Some(range)) => {
+                    let got = self.iv(leaf);
+                    let root = match self.w.env.root(level) {
+                        Ty::Prim(p) => p.int_range().map(|(lo, hi)| Iv::new(lo, hi)),
+                        _ => None,
+                    }
+                    .unwrap_or(range);
+                    (!got.is_some_and(|g| g.within(range))).then_some(Fail::Int {
+                        range,
+                        root,
+                        got,
+                    })
+                }
+                Level::Float {
+                    low,
+                    high,
+                    high_inclusive,
+                } => match self.float_literal(leaf) {
+                    Some(v) => {
+                        let fits = !v.is_nan()
+                            && low.is_none_or(|l| v >= l)
+                            && high.is_none_or(|h| if high_inclusive { v <= h } else { v < h });
+                        (!fits).then_some(Fail::Literal { literal: true })
+                    }
+                    None => Some(Fail::Literal { literal: false }),
+                },
+                Level::Len(low, high) => match self.len_literal(leaf) {
+                    Some(len) => {
+                        let fits = low.is_none_or(|l| len >= l) && high.is_none_or(|h| len <= h);
+                        (!fits).then_some(Fail::Literal { literal: true })
+                    }
+                    None => Some(Fail::Literal { literal: false }),
+                },
+                Level::Matching => Some(Fail::Matching),
+            };
+            if let Some(f) = fail {
+                return Some((level.clone(), f));
+            }
+        }
+        None
+    }
+
+    /// A float literal, possibly negated and parenthesised.
+    fn float_literal(&self, n: u32) -> Option<f64> {
+        let w = self.w;
+        match self.kind(n)? {
+            SyntaxKind::ParenExpr => self.float_literal(w.ast.nodes(n).next()?),
+            SyntaxKind::PrefixExpr if self.op(n) == Some(Punct::Minus) => {
+                Some(-self.float_literal(w.ast.nodes(n).next()?)?)
+            }
+            SyntaxKind::Literal => {
+                let t = w.ast.tokens(n).next()?;
+                let tok = w.ast.token(t)?;
+                if !matches!(tok.kind, TokenKind::Float | TokenKind::Int) {
+                    return None;
+                }
+                let text = tok
+                    .value
+                    .clone()
+                    .unwrap_or_else(|| w.ast.text(t).to_string());
+                text.replace('_', "").parse().ok()
+            }
+            _ => None,
+        }
+    }
+
+    /// The length of a string literal without placeholders, in scalars of
+    /// its decoded text, or of a list literal (IV-10).
+    fn len_literal(&self, n: u32) -> Option<i128> {
+        let w = self.w;
+        match self.kind(n)? {
+            SyntaxKind::ParenExpr => self.len_literal(w.ast.nodes(n).next()?),
+            SyntaxKind::ListExpr => i128::try_from(w.ast.nodes(n).count()).ok(),
+            SyntaxKind::StringLit => {
+                if w.ast.node_of(n, SyntaxKind::Interp).is_some() {
+                    return None;
+                }
+                let mut len = 0usize;
+                for t in w.ast.tokens(n) {
+                    let tok = w.ast.token(t)?;
+                    match tok.kind {
+                        TokenKind::StrStart(_) | TokenKind::StrEnd => {}
+                        TokenKind::StrPart => {
+                            len += tok
+                                .value
+                                .as_deref()
+                                .unwrap_or_else(|| w.ast.text(t))
+                                .chars()
+                                .count();
+                        }
+                        _ => return None,
+                    }
+                }
+                i128::try_from(len).ok()
+            }
+            _ => None,
+        }
+    }
+
+    // ---- the checks ----
+
+    /// E0700 at each value that sites `sites` pass on and no rule proves:
+    /// one per value, none where E0200, E0201 or E0197 already stands.
+    pub(super) fn sites(&mut self, sites: &[(u32, Vec<Ty>)], out: &mut Vec<Diagnostic>) {
+        let mut seen: HashSet<u32> = HashSet::new();
+        for (n, chain) in sites {
+            for leaf in self.leaves(*n) {
+                if !seen.insert(leaf) || self.covered(leaf, out) {
+                    continue;
+                }
+                if let Some((level, fail)) = self.judge(leaf, chain) {
+                    out.push(self.e0700(leaf, &level, fail));
+                }
+            }
+        }
+    }
+
+    /// Whether `leaf` already has a diagnostic that explains it.
+    fn covered(&self, leaf: u32, out: &[Diagnostic]) -> bool {
+        let span = self.w.ast.span(leaf);
+        self.w.inside_mismatch(leaf)
+            || out.iter().chain(self.w.out.iter()).any(|d| {
+                // A name or type error inside the value is its root cause.
+                (matches!(d.code, "E0197" | "E0700")
+                    || d.code.starts_with("E01")
+                    || d.code.starts_with("E02"))
+                    && d.span.start >= span.start
+                    && d.span.end <= span.end
+            })
+    }
+
+    fn e0700(&mut self, leaf: u32, level: &Ty, fail: Fail) -> Diagnostic {
+        let w = self.w;
+        let name = w.name_of(level);
+        let span = w.ast.span(leaf);
+        let text = w
+            .ast
+            .src
+            .get(span.start as usize..span.end as usize)
+            .unwrap_or("x");
+        let simple = matches!(
+            self.kind(leaf),
+            Some(
+                SyntaxKind::NameExpr
+                    | SyntaxKind::Literal
+                    | SyntaxKind::CallExpr
+                    | SyntaxKind::FieldExpr
+                    | SyntaxKind::ParenExpr
+            )
+        );
+        let operand = if simple {
+            text.to_string()
+        } else {
+            format!("({text})")
+        };
+        let mut fixes = vec![fix(
+            format!("check it with `{name}.of`, which returns an `Option<{name}>`"),
+            span,
+            format!("{name}.of({text})"),
+        )];
+        let message = match fail {
+            Fail::Int { range, root, got } => {
+                let into = match (range.lo > root.lo, range.hi < root.hi) {
+                    (true, true) => Some(format!("clamp(low: {}, high: {})", range.lo, range.hi)),
+                    (true, false) => Some(format!("max({})", range.lo)),
+                    (false, true) => Some(format!("min({})", range.hi)),
+                    (false, false) => None,
+                };
+                if let Some(into) = into {
+                    fixes.push(fix(
+                        format!("clamp it into `{name}`"),
+                        span,
+                        format!("{operand}.{into}"),
+                    ));
+                }
+                let shown = show(range, root);
+                match got {
+                    Some(g) if g.lo == g.hi => {
+                        format!("`{name}` takes {shown}, but this value is {}", g.lo)
+                    }
+                    Some(g) if g != root => format!(
+                        "`{name}` takes {shown}, but this value is only known to lie in {}",
+                        show(g, root)
+                    ),
+                    _ => {
+                        let root_name = w.name_of(&w.env.root(level));
+                        format!("`{name}` takes {shown}, but this value may be any `{root_name}`")
+                    }
+                }
+            }
+            Fail::NoRange => {
+                fixes.truncate(1);
+                format!(
+                    "`{name}` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it"
+                )
+            }
+            Fail::Literal { literal: true } => format!("this literal does not fit `{name}`"),
+            Fail::Literal { literal: false } => {
+                format!("only a literal is proved to fit `{name}`, and this value is not one")
+            }
+            Fail::Matching => {
+                fixes.clear();
+                format!(
+                    "`{name}`'s pattern is not checked yet, so no value is proved to fit it, a literal included (#278)"
+                )
+            }
+        };
+        let mut d = Diagnostic::error("E0700", span, message);
+        d.fixes = fixes;
+        d
+    }
+
+    /// E0710 at each integer divisor whose interval holds zero.
+    pub(super) fn divisors(&mut self, ops: &[u32], out: &mut Vec<Diagnostic>) {
+        let w = self.w;
+        for &n in ops {
+            let kids: Vec<u32> = w.ast.nodes(n).collect();
+            let [l, r] = kids.as_slice() else { continue };
+            let int = self
+                .ty(*l)
+                .is_some_and(|t| matches!(w.env.root(t), Ty::Prim(p) if p.is_int()));
+            if !int {
+                continue;
+            }
+            let Some(d) = self.iv(*r) else { continue };
+            if !d.holds(0) {
+                continue;
+            }
+            let root = self
+                .ty(*r)
+                .and_then(|t| match w.env.root(t) {
+                    Ty::Prim(p) => p.int_range(),
+                    _ => None,
+                })
+                .map(|(lo, hi)| Iv::new(lo, hi))
+                .unwrap_or(d);
+            let known = if d == Iv::point(0) {
+                "it is always zero".to_string()
+            } else if d.within(root) && d != root {
+                format!("it is only known to lie in {}", show(d, root))
+            } else {
+                "it may be any value of its type".to_string()
+            };
+            out.push(Diagnostic::error(
+                "E0710",
+                w.ast.span(*r),
+                format!(
+                    "the divisor may be zero: {known}; take it as `Positive`, or guard it, as in `if d > 0 {{ … }}`"
+                ),
+            ));
+        }
+    }
+}
+
+fn other_level(r: agl_ir::Refine) -> Level {
+    match r {
+        agl_ir::Refine::Int { .. } => Level::Unknown,
+        agl_ir::Refine::Float {
+            low,
+            high,
+            high_inclusive,
+        } => Level::Float {
+            low,
+            high,
+            high_inclusive,
+        },
+        agl_ir::Refine::Len { low, high } => Level::Len(low, high),
+    }
+}
+
+fn fix(title: String, span: Span, replace: String) -> Fix {
+    Fix {
+        title,
+        applicability: Applicability::Review,
+        edits: vec![Edit { span, replace }],
+    }
+}
+
+/// `lo..=hi`, leaving out a bound that is the root type's.
+fn show(v: Iv, root: Iv) -> String {
+    if v.lo == v.hi {
+        return v.lo.to_string();
+    }
+    match (v.lo > root.lo, v.hi < root.hi) {
+        (true, true) => format!("{}..={}", v.lo, v.hi),
+        (true, false) => format!("{}..", v.lo),
+        (false, true) => format!("..={}", v.hi),
+        (false, false) => "any value".to_string(),
+    }
+}
+
+/// `a op b` read as `b op' a`.
+fn flip(op: Punct) -> Punct {
+    match op {
+        Punct::Lt => Punct::Gt,
+        Punct::Le => Punct::Ge,
+        Punct::Gt => Punct::Lt,
+        Punct::Ge => Punct::Le,
+        other => other,
+    }
+}
+
+/// The comparison that holds when `op` is false.
+fn negate(op: Punct) -> Punct {
+    match op {
+        Punct::Lt => Punct::Ge,
+        Punct::Le => Punct::Gt,
+        Punct::Gt => Punct::Le,
+        Punct::Ge => Punct::Lt,
+        Punct::EqEq => Punct::NotEq,
+        Punct::NotEq => Punct::EqEq,
+        other => other,
+    }
+}
+
+/// What `name op o` says about the name.
+fn compare(op: Punct, o: Iv) -> Fact {
+    match op {
+        Punct::Lt => Fact::In(Iv::new(i128::MIN, o.hi.saturating_sub(1))),
+        Punct::Le => Fact::In(Iv::new(i128::MIN, o.hi)),
+        Punct::Gt => Fact::In(Iv::new(o.lo.saturating_add(1), i128::MAX)),
+        Punct::Ge => Fact::In(Iv::new(o.lo, i128::MAX)),
+        Punct::EqEq => Fact::In(o),
+        // `!=` removes a value only when the other side is that one value.
+        _ if o.lo == o.hi => Fact::Not(o.lo),
+        _ => Fact::In(Iv::new(i128::MIN, i128::MAX)),
+    }
+}
+
+/// `base` with every fact applied: the ranges first, then each excluded
+/// value that sits at an end.
+fn apply(base: Iv, facts: &[Fact]) -> Iv {
+    let mut v = base;
+    for f in facts {
+        if let Fact::In(r) = f {
+            v = v.meet(*r);
+        }
+    }
+    for _ in 0..2 {
+        for f in facts {
+            if let Fact::Not(x) = f {
+                if v.lo == *x {
+                    v.lo = x.saturating_add(1);
+                } else if v.hi == *x {
+                    v.hi = x.saturating_sub(1);
+                }
+            }
+        }
+    }
+    v
+}
+
+impl Walk<'_, '_> {
+    /// The values of an integer refinement: its declared range within its
+    /// base's (spec section 12), a std refinement's included. `None` for
+    /// any other type, or a bound that is not an integer literal.
+    pub(super) fn refined_range(&self, t: &Ty, depth: usize) -> Option<(i128, i128)> {
+        if depth > 8 {
+            return None;
+        }
+        let full = (i128::from(i64::MIN), i128::from(i64::MAX));
+        let (module, name) = match t {
+            Ty::Named(Def::Prelude("Natural"), _) => return Some((0, full.1)),
+            Ty::Named(Def::Prelude("Positive"), _) => return Some((1, full.1)),
+            Ty::Named(Def::Prelude("Byte"), _) => return Some((0, 255)),
+            Ty::Named(Def::Pkg { module, name }, _) => (*module, name),
+            Ty::Named(Def::Std(m, n), _) => {
+                let base = match self.env.refinement_base(t)? {
+                    Ty::Prim(p) => p.int_range()?,
+                    b => self.refined_range(&b, depth + 1)?,
+                };
+                return match self.env.std.refinement_check(m, n)? {
+                    agl_ir::Refine::Int { low, high } => Some((
+                        low.unwrap_or(base.0).max(base.0),
+                        high.unwrap_or(base.1).min(base.1),
+                    )),
+                    _ => None,
+                };
+            }
+            Ty::Prim(p) => return p.int_range(),
+            _ => return None,
+        };
+        let (base_lo, base_hi) = match self.env.refinement_base(t)? {
+            Ty::Prim(p) => p.int_range()?,
+            b => self.refined_range(&b, depth + 1)?,
+        };
+        let (unit, decl) = self.env.type_decl(module, name)?;
+        let ast = self.env.ast(unit)?;
+        let rd = ast.node_of(decl, SyntaxKind::RefineDef)?;
+        if !ast.has_keyword(rd, Keyword::In) {
+            return None;
+        }
+        let range = ast.node_of(rd, SyntaxKind::Range)?;
+        let mut lo = base_lo;
+        let mut hi = base_hi;
+        let mut after_op = false;
+        let mut inclusive = false;
+        for &c in ast.tree().children(range) {
+            match c {
+                agl_syntax::Child::Token(tok) => match ast.token(tok).map(|k| k.kind) {
+                    Some(TokenKind::Punct(Punct::DotDot)) => after_op = true,
+                    Some(TokenKind::Punct(Punct::DotDotEq)) => {
+                        after_op = true;
+                        inclusive = true;
+                    }
+                    _ => {}
+                },
+                agl_syntax::Child::Node(n) => {
+                    let v = self.const_int(&ast, n)?;
+                    if after_op {
+                        hi = if inclusive { v } else { v - 1 };
+                    } else {
+                        lo = v;
+                    }
+                }
+            }
+        }
+        Some((lo.max(base_lo), hi.min(base_hi)))
+    }
+
+    /// E0700 at a generic call that instantiates a type parameter bounded
+    /// by `Add`, `Sub` or `Mul` at a refinement: the interface returns
+    /// `Self`, so the result is a value of the refinement that nothing
+    /// proved (decision IV-14, ruling #277).
+    pub(super) fn generic_arithmetic(&self, out: &mut Vec<Diagnostic>) {
+        let mut nodes: Vec<&u32> = self.facts.targs.keys().collect();
+        nodes.sort();
+        for &n in nodes {
+            let Some(targs) = self.facts.targs.get(&n) else {
+                continue;
+            };
+            for (p, t) in targs {
+                let t = self.tab.settle(t);
+                if self.env.refinement_base(&t).is_none() {
+                    continue;
+                }
+                let Some(bound) = self.arithmetic_bound(p) else {
+                    continue;
+                };
+                let tn = self.name_of(&t);
+                let callee = self.ast.span(n);
+                let fname = self
+                    .ast
+                    .src
+                    .get(callee.start as usize..callee.end as usize)
+                    .unwrap_or("it");
+                out.push(Diagnostic::error(
+                    "E0700",
+                    callee,
+                    format!(
+                        "`{fname}` computes with `{}` = `{tn}` through `{bound}`, whose result nothing proves lies in `{tn}` (ruling #277); call it at the base type, with `{}` converted by `{}(x)`",
+                        p.name,
+                        p.name,
+                        self.name_of(&self.env.root(&t))
+                    ),
+                ));
+                break;
+            }
+        }
+    }
+
+    /// The first bound of type parameter `p` through which a call may
+    /// hand back or write back a `Self` computed at the base (IV-14).
+    fn arithmetic_bound(&self, p: &super::super::ty::ParamId) -> Option<String> {
+        self.env
+            .bounds(p)
+            .into_iter()
+            .find(|b| self.env.iface_yields_self(&b.iface))
+            .map(|b| match &b.iface {
+                Def::Prelude(n) => (*n).to_string(),
+                Def::Std(m, n) => format!("{m}.{n}"),
+                Def::Pkg { name, .. } => name.to_string(),
+            })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Iv;
+
+    fn iv(lo: i128, hi: i128) -> Iv {
+        Iv::new(lo, hi)
+    }
+
+    #[test]
+    fn arithmetic_takes_the_corners() {
+        assert_eq!(iv(1, 3).add(iv(-2, 5)), iv(-1, 8));
+        assert_eq!(iv(1, 3).sub(iv(-2, 5)), iv(-4, 5));
+        assert_eq!(iv(-2, 3).mul(iv(-4, 5)), iv(-12, 15));
+        assert_eq!(iv(-2, 3).neg(), iv(-3, 2));
+    }
+
+    #[test]
+    fn arithmetic_saturates() {
+        let all = iv(i128::MIN, i128::MAX);
+        assert_eq!(all.add(all), all);
+        assert_eq!(all.mul(all), all);
+        assert_eq!(iv(i128::MIN, 0).neg(), iv(0, i128::MAX));
+        assert_eq!(iv(i128::MIN, -1).abs(), iv(1, i128::MAX));
+    }
+
+    #[test]
+    fn abs_of_each_sign() {
+        assert_eq!(iv(2, 5).abs(), iv(2, 5));
+        assert_eq!(iv(-5, -2).abs(), iv(2, 5));
+        assert_eq!(iv(-7, 3).abs(), iv(0, 7));
+    }
+
+    #[test]
+    fn division_leaves_zero_out() {
+        assert_eq!(iv(10, 20).div(iv(0, 0)), None);
+        assert_eq!(iv(10, 20).div(iv(0, 5)), Some(iv(2, 20)));
+        assert_eq!(iv(10, 20).div(iv(-2, 2)), Some(iv(-20, 20)));
+        assert_eq!(iv(i128::MIN, 0).div(iv(-1, -1)), Some(iv(0, i128::MAX)));
+    }
+
+    #[test]
+    fn remainder_follows_the_dividend() {
+        assert_eq!(iv(0, 1000).rem(iv(1, 10)), Some(iv(0, 9)));
+        assert_eq!(iv(-1000, 0).rem(iv(1, 10)), Some(iv(-9, 0)));
+        assert_eq!(iv(-5, 5).rem(iv(-10, 3)), Some(iv(-9, 9)));
+        assert_eq!(iv(0, 5).rem(iv(0, 0)), None);
+    }
+
+    #[test]
+    fn min_max_and_empty() {
+        assert_eq!(iv(1, 9).min(iv(3, 5)), iv(1, 5));
+        assert_eq!(iv(1, 9).max(iv(3, 5)), iv(3, 9));
+        assert!(iv(1, 0).within(iv(5, 6)));
+        assert!(iv(1, 0).add(iv(0, 3)).is_empty());
+    }
+}

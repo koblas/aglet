@@ -164,13 +164,6 @@ fn test_deep_tasks_count_with_the_heap(t: Test) {
     })
 }
 
-// A capacity below 1 ends the test as not built: `Positive` is not
-// checked at run time yet (TK-15, #106).
-fn test_a_capacity_of_zero(t: Test) {
-  let (tx, _) = task.channel<Int>(t.io, capacity: 0)
-  t.equal(tx.close(t.io), want: ())
-}
-
 // The body's own trap beats an earlier trap in one of its tasks (TK-7).
 fn test_the_body_trap_wins(t: Test) {
   let n = t.io

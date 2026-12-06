@@ -99,12 +99,6 @@ fn test_a_cancelled_flush_is_not_dropped(t: Test)
   return w.finish()
 }
 
-// A delimiter that is not a `Byte` ends the test as not built (#106).
-fn test_a_delimiter_out_of_range(t: Test) -> Result<(), stream.Error | Cancelled> {
-  let _ = mem("a").read_until(300, max: 4)?
-  return Ok(())
-}
-
 // A package `fill` error reaches the reader's caller as it is.
 fn test_a_source_that_fails(t: Test) -> Result<(), stream.Error | Cancelled> {
   let r = stream.Reader.over(take Fails(1))

@@ -7,13 +7,11 @@ FAIL  app.test_a_trap_in_a_body
       src/main_test.agl:41:26: trap Overflow: the result does not fit `Int`
 FAIL  app.test_a_trap_in_the_reader_reaches_the_opener
       src/main.agl:13:5: trap Assertion: refill 1 past 0
-FAIL  app.test_chunks_of_zero
-      src/main_test.agl:63:53: refinement not proved: `Positive` is 1.., and the value is 0 (E0700 is not built yet, #241)
 FAIL  app.test_a_cancelled_select_is_no_arm
-      src/main_test.agl:93:3: t.equal: the values differ
+      src/main_test.agl:77:3: t.equal: the values differ
           got:  ["\{\"level\":\"info\",\"message\":\"Err(cancelled)\"\}"]
           want: ["\{\"level\":\"info\",\"message\":\"Ok(5)\"\}"]
 FAIL  app.test_more_than_1024_readers
-      src/main_test.agl:102:17: trap OutOfMemory: more than 1024 tasks at once
+      src/main_test.agl:86:17: trap OutOfMemory: more than 1024 tasks at once
 
-7 tests: 0 passed, 7 failed
+6 tests: 0 passed, 6 failed
