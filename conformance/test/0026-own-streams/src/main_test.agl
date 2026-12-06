@@ -78,3 +78,24 @@ fn test_a_generic_wrapper_reads(t: Test) -> Result<(), fs.Error | stream.Error |
   t.equal(first_line(m)?, want: Some("UP"))
   return Ok(())
 }
+
+// A stream maker used as a function value makes its stream over the
+// package source or sink its type names, as a call does (decision ST-15,
+// #201).
+fn test_stream_makers_as_values(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let upper: fn(take Upper) -> stream.Reader<Upper> = stream.Reader.over
+  let r = upper(take Upper.over("abc"))
+  t.equal(r.read_all(max: 8)?, want: "ABC".to_bytes())
+  let sized: fn(take Asks, Positive) -> stream.Reader<Asks> = stream.Reader.sized
+  let s = sized(take Asks(1), 4)
+  t.equal(s.read_all(max: 10)?, want: "[4]".to_bytes())
+  let memory: fn(take stream.Memory) -> stream.Reader<stream.Memory> = stream.Reader.over
+  let m = memory(take stream.memory("hi".to_bytes()))
+  t.equal(m.read_all(max: 8)?, want: "hi".to_bytes())
+  let counted: fn(take Counted) -> stream.Writer<Counted> = stream.Writer.over
+  let w = counted(take Counted(out: t.io.fs.create("made")?, drains: 0))
+  w.write_string("abc")?
+  w.finish()?
+  t.equal(t.io.fs.read_string("made")?, want: "<3>#1")
+  return Ok(())
+}

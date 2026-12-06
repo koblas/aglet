@@ -38,3 +38,15 @@ pub fn abandon(w: take stream.Writer<net.Outgoing>) -> Result<(), stream.Error |
 }
 
 pub fn drop_listener(l: take net.Listener) -> Int { 0 }
+
+// Calls `http.fetch`, which is not built: a stop that is not a trap.
+// Replace it with another such stop when #217 builds `http.fetch`.
+pub fn fetching(io: Io, req: http.Request) -> http.Response {
+  match http.fetch(io.net, req) {
+    Ok((head, body)) => {
+      body.close()
+      http.text(head.status, "fetched")
+    },
+    Err(_) => http.text(502, "no"),
+  }
+}

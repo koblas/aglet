@@ -119,6 +119,8 @@ pub(crate) enum Callable {
         ord: Option<OrdBy>,
         /// The codec of a JSON member's type argument (design 038).
         codec: Option<CodecId>,
+        /// The package stream of a stream maker (#201).
+        stream: Option<agl_ir::StreamImpl>,
     },
     Closure(Arc<Closure>),
     /// The body of the task `Group.lines` or `Group.chunks` starts; never

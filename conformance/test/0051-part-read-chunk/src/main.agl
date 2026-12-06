@@ -1,0 +1,19 @@
+module app
+
+import std.net
+import std.stream
+
+// A string of `n` bytes.
+pub fn bytes_of(n: Int) -> String {
+  var s = "x"
+  while s.len() < n {
+    s = f"{s}{s}"
+  }
+  return s
+}
+
+// Writes 1 MiB as one chunk; the string is released on return.
+pub fn send(w: stream.Writer<net.Outgoing>) -> Result<(), stream.Error | Cancelled> {
+  w.write_string(bytes_of(1048576))?
+  return w.flush()
+}

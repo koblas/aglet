@@ -128,3 +128,16 @@ fn test_a_handler_status_out_of_range(t: Test) -> Result<(), http.Error | Cancel
       return Ok(())
     })
 }
+
+// The handler's own stop that is not a trap passes through `http.serve`
+// and ends the test where it stopped, inside the handler (SM-11, #223).
+fn test_a_handler_stop_passes_through(t: Test) -> Result<(), http.Error | Cancelled> {
+  t.io
+    .group(fn(g) -> Result<(), http.Error | Cancelled> {
+      let server = g.spawn(fn(io) { http.serve(io, host: "api.test", port: 80, handler: fetching) })
+      g.io.clock.sleep(time.ms(1))?
+      let _ = http.get(g.io.net, "http://api.test/")?
+      server.cancel()
+      return Ok(())
+    })
+}

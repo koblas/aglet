@@ -548,49 +548,8 @@ fn cause_body(cx: &Cx<'_>, e: &Ty, want: &Ty, slots: &mut u32) -> Result<Expr, S
                 loc: Loc::default(),
             })
         }
-        Ty::Named(Def::Pkg { module, name }, args) => {
-            let Some(&ty) = cx.ids.types.get(&(*module, name.to_string())) else {
-                return Ok(none(cx));
-            };
-            match cx.prog_types.get(ty as usize).map(|t| &t.shape) {
-                Some(Shape::Sum(vs)) => {
-                    let mut arms = Vec::new();
-                    for v in vs {
-                        let Some(c) = env.pkg_ctor(*module, &v.name) else {
-                            continue;
-                        };
-                        let map: Vec<(ParamId, Ty)> = c
-                            .tparams
-                            .iter()
-                            .cloned()
-                            .zip(args.iter().cloned())
-                            .collect();
-                        let fields: Vec<(String, Ty)> = c
-                            .fields
-                            .iter()
-                            .map(|(l, t)| (l.clone(), apply(&map, t)))
-                            .collect();
-                        let body = cause_fields(cx, &fields, want, slots)?;
-                        arms.push((ctor_pat(&v.name, Vec::new()), body));
-                    }
-                    arms.push((Pat::Wild, none(cx)));
-                    Ok(Expr::Match {
-                        scrutinee: Box::new(Expr::Local(0)),
-                        arms,
-                        loc: Loc::default(),
-                    })
-                }
-                Some(Shape::Record(_) | Shape::Newtype) => {
-                    let fields = env.fields(e).unwrap_or_default();
-                    cause_fields(cx, &fields, want, slots)
-                }
-                None => Ok(none(cx)),
-            }
-        }
-        // A std error keeps its cause in a field: `stream.Error.File`
-        // holds the `fs.Error` (DOC-SPEC 13, "Streams").
-        Ty::Named(Def::Std(m, n), _) => match env.std.shape(m, n).cloned() {
-            Some(StdShape::Sum(vs)) => {
+        Ty::Named(Def::Pkg { .. } | Def::Std(..), _) => match named_shape(cx, e) {
+            Shaped::Sum(vs) => {
                 let mut arms = Vec::new();
                 for (variant, fields) in &vs {
                     let body = cause_fields(cx, fields, want, slots)?;
@@ -603,10 +562,67 @@ fn cause_body(cx: &Cx<'_>, e: &Ty, want: &Ty, slots: &mut u32) -> Result<Expr, S
                     loc: Loc::default(),
                 })
             }
-            Some(StdShape::Record(fields)) => cause_fields(cx, &fields, want, slots),
-            Some(StdShape::Newtype(_)) | None => Ok(none(cx)),
+            Shaped::Fields(fields) => cause_fields(cx, &fields, want, slots),
+            Shaped::Opaque => Ok(none(cx)),
         },
         _ => Ok(none(cx)),
+    }
+}
+
+/// The fields a named error type keeps its cause in: per variant of a
+/// sum, or its own.
+enum Shaped {
+    Sum(Vec<(String, Vec<(String, Ty)>)>),
+    Fields(Vec<(String, Ty)>),
+    Opaque,
+}
+
+/// A package or std type's [`Shaped`]. A std error keeps its cause in a
+/// field too: `stream.Error.File` holds the `fs.Error` (DOC-SPEC 13,
+/// "Streams").
+fn named_shape(cx: &Cx<'_>, e: &Ty) -> Shaped {
+    let env = cx.env;
+    match e {
+        Ty::Named(Def::Pkg { module, name }, args) => {
+            let Some(&ty) = cx.ids.types.get(&(*module, name.to_string())) else {
+                return Shaped::Opaque;
+            };
+            match cx.prog_types.get(ty as usize).map(|t| &t.shape) {
+                Some(Shape::Sum(vs)) => Shaped::Sum(
+                    vs.iter()
+                        .filter_map(|v| {
+                            let c = env.pkg_ctor(*module, &v.name)?;
+                            let map: Vec<(ParamId, Ty)> = c
+                                .tparams
+                                .iter()
+                                .cloned()
+                                .zip(args.iter().cloned())
+                                .collect();
+                            let fields = c
+                                .fields
+                                .iter()
+                                .map(|(l, t)| (l.clone(), apply(&map, t)))
+                                .collect();
+                            Some((v.name.to_string(), fields))
+                        })
+                        .collect(),
+                ),
+                Some(Shape::Record(_) | Shape::Newtype) => {
+                    Shaped::Fields(env.fields(e).unwrap_or_default())
+                }
+                None => Shaped::Opaque,
+            }
+        }
+        Ty::Named(Def::Std(m, n), _) => match env.std.shape(m, n).cloned() {
+            Some(StdShape::Sum(vs)) => Shaped::Sum(
+                vs.into_iter()
+                    .map(|(v, fields)| (v.to_string(), fields))
+                    .collect(),
+            ),
+            Some(StdShape::Record(fields)) => Shaped::Fields(fields),
+            Some(StdShape::Newtype(_)) | None => Shaped::Opaque,
+        },
+        _ => Shaped::Opaque,
     }
 }
 

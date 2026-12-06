@@ -1,0 +1,10 @@
+module app
+
+// A string of `n` bytes.
+pub fn bytes_of(n: Int) -> String {
+  var s = "x"
+  while s.len() < n {
+    s = f"{s}{s}"
+  }
+  return s
+}

@@ -101,7 +101,8 @@ pub(crate) struct Interp<'p> {
     /// The failed checks of the running test.
     pub(crate) reports: Vec<Report>,
     /// The native of each entry of `prog.std`, when one is built.
-    pub(crate) natives: Vec<Option<Native>>,
+    /// Shared by every task of a test (#211).
+    pub(crate) natives: Arc<[Option<Native>]>,
     /// The `prog.std` entry of `Result.map_err`, which continues its
     /// receiver's return trace rather than starting one.
     map_err: Option<u32>,
@@ -120,7 +121,7 @@ pub(crate) struct Interp<'p> {
     pub(crate) scope: u32,
     /// The running task and its scheduler, while a test runs (design
     /// 045).
-    pub(crate) task: Option<crate::sched::TaskCtx>,
+    pub(crate) task: Option<crate::sched::TaskCtx<'p>>,
     /// The deepest host stack this spawned task has touched (TK-13).
     pub(crate) stack_peak: usize,
 }
@@ -175,7 +176,8 @@ impl<'p> Interp<'p> {
                 .std
                 .iter()
                 .map(|r| natives::lookup(&r.owner, &r.name))
-                .collect(),
+                .collect::<Vec<_>>()
+                .into(),
             map_err: map_err_op(prog),
             ord: None,
             codec: None,
@@ -190,7 +192,7 @@ impl<'p> Interp<'p> {
     /// The interpreter of a spawned task, on its own thread: the test's
     /// limits, measured from this thread's stack, and an empty world until
     /// the task first holds the baton.
-    pub(crate) fn for_task(prog: &'p Program, start: &crate::sched::TaskStart) -> Self {
+    pub(crate) fn for_task(prog: &'p Program, start: &crate::sched::TaskStart<'p>) -> Self {
         Interp {
             prog,
             frames: Vec::new(),
@@ -201,7 +203,7 @@ impl<'p> Interp<'p> {
             budget: start.budget.rebased(crate::sched::TASK_STACK),
             here: start.loc,
             reports: Vec::new(),
-            natives: start.natives.clone(),
+            natives: Arc::clone(&start.natives),
             map_err: map_err_op(prog),
             ord: None,
             codec: None,
@@ -210,6 +212,57 @@ impl<'p> Interp<'p> {
             scope: start.scope,
             task: Some(start.ctx.clone()),
             stack_peak: 0,
+        }
+    }
+
+    /// An interpreter that holds nothing, left in the test's place while
+    /// the test runs in a thread scope ([`crate::sched::run_as_test`]); it
+    /// allocates nothing.
+    pub(crate) fn blank(prog: &'p Program, natives: Arc<[Option<Native>]>) -> Self {
+        Interp {
+            prog,
+            frames: Vec::new(),
+            calls: Vec::new(),
+            consts: Vec::new(),
+            checking: false,
+            faults: Vec::new(),
+            budget: Budget::start(Limits::default()),
+            here: Loc::default(),
+            reports: Vec::new(),
+            natives,
+            map_err: None,
+            ord: None,
+            codec: None,
+            world: World::empty(),
+            stream: None,
+            scope: 0,
+            task: None,
+            stack_peak: 0,
+        }
+    }
+
+    /// This interpreter for a borrow of the program of another lifetime,
+    /// with no task: every field moves.
+    pub(crate) fn rebind<'q>(self, prog: &'q Program) -> Interp<'q> {
+        Interp {
+            prog,
+            frames: self.frames,
+            calls: self.calls,
+            consts: self.consts,
+            checking: self.checking,
+            faults: self.faults,
+            budget: self.budget,
+            here: self.here,
+            reports: self.reports,
+            natives: self.natives,
+            map_err: self.map_err,
+            ord: self.ord,
+            codec: self.codec,
+            world: self.world,
+            stream: self.stream,
+            scope: self.scope,
+            task: None,
+            stack_peak: self.stack_peak,
         }
     }
 
@@ -752,10 +805,16 @@ impl<'p> Interp<'p> {
                 targs: *targs,
                 variant: *variant,
             })),
-            Expr::StdFunc { op, ord, codec } => Ok(Value::Func(Callable::Std {
+            Expr::StdFunc {
+                op,
+                ord,
+                codec,
+                stream,
+            } => Ok(Value::Func(Callable::Std {
                 op: *op,
                 ord: *ord,
                 codec: *codec,
+                stream: *stream,
             })),
             Expr::Closure(id) => self.make_closure(*id),
             Expr::CallValue { callee, args, loc } => self.call_value_expr(callee, args, *loc),
@@ -1401,13 +1460,20 @@ impl<'p> Interp<'p> {
                 };
                 Ok(trace::start_if_missing(self.prog, v, site))
             }
-            Value::Func(Callable::Std { op, ord, codec }) => {
+            Value::Func(Callable::Std {
+                op,
+                ord,
+                codec,
+                stream,
+            }) => {
                 let mut args = args;
                 let outer = std::mem::replace(&mut self.ord, *ord);
                 let outer_codec = std::mem::replace(&mut self.codec, *codec);
+                let outer_stream = std::mem::replace(&mut self.stream, *stream);
                 let r = self.native(*op, &mut args, loc);
                 self.ord = outer;
                 self.codec = outer_codec;
+                self.stream = outer_stream;
                 r
             }
             Value::Func(Callable::Closure(c)) => self.call_closure(c, args, loc),

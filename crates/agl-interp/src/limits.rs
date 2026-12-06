@@ -194,6 +194,17 @@ pub(crate) fn show_bytes(bytes: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::{Mutex, MutexGuard};
+
+    /// The heap counter is the process's: a test that holds 2 MiB would
+    /// push every other test's budget past `TINY`'s heap. The tests that
+    /// read it run one at a time.
+    static HEAP: Mutex<()> = Mutex::new(());
+
+    fn heap_lock() -> MutexGuard<'static, ()> {
+        HEAP.lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
 
     const TINY: Limits = Limits {
         calls: 50,
@@ -204,6 +215,7 @@ mod tests {
 
     #[test]
     fn a_step_past_the_budget_is_reported() {
+        let _heap = heap_lock();
         let mut b = Budget::start(TINY);
         for _ in 0..10 {
             assert_eq!(b.step(), None);
@@ -220,6 +232,7 @@ mod tests {
 
     #[test]
     fn sizes_past_the_heap_or_past_usize_do_not_fit() {
+        let _heap = heap_lock();
         let b = Budget::start(TINY);
         assert!(b.fits(1000, 16));
         assert!(!b.fits(1 << 20, 2));
@@ -229,6 +242,7 @@ mod tests {
 
     #[test]
     fn a_live_allocation_passes_the_heap_limit() {
+        let _heap = heap_lock();
         let b = Budget::start(TINY);
         assert_eq!(b.check(), None);
         let held = vec![0u8; 2 << 20];
@@ -246,6 +260,7 @@ mod tests {
                 None => down(b, n - 1).or(std::hint::black_box(pad).first().and(None)),
             }
         }
+        let _heap = heap_lock();
         let b = Budget::start(TINY);
         assert_eq!(down(&b, 4), None);
         assert_eq!(down(&b, 1_000), Some(Exceeded::Stack));

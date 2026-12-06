@@ -1,0 +1,52 @@
+module app
+
+import std.net
+import std.stream
+
+// Many connections made, used and released one after another: each
+// round's handles are released before the next, so the release walk and
+// the pipes see only the live ones (#223). The case counts work, not time.
+fn test_many_connections_one_after_another(t: Test)
+  -> Result<(), net.Error | stream.Error | Cancelled>
+{
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  var total = 0
+  for _ in 0..2000 {
+    let (cr, cw) = t.io.net.connect(host: "svc.test", port: 7000)?.split()
+    let (sr, sw) = l.accept()?.split()
+    cw.write_string("ping")?
+    cw.finish()?
+    total = total + Int(sr.read_all(max: 16)?.len())
+    sr.close()
+    sw.finish()?
+    cr.close()
+  }
+  t.equal(total, want: 8000)
+  return Ok(())
+}
+
+// One large chunk read in small steps, and many small writes read at
+// once: every byte arrives once, in order.
+fn test_a_large_chunk_in_small_reads(t: Test) -> Result<(), net.Error | stream.Error | Cancelled> {
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  let (cr, cw) = t.io.net.connect(host: "svc.test", port: 7000)?.split()
+  let (sr, sw) = l.accept()?.split()
+  let big = bytes_of(65536)
+  cw.write_string(big)?
+  cw.flush()?
+  var got = 0
+  for _ in 0..8 {
+    got = got + Int(sr.read(max: 8192)?.or(Bytes.empty()).len())
+  }
+  for _ in 0..1000 {
+    sw.write_string("y")?
+    sw.flush()?
+  }
+  sw.finish()?
+  let back = cr.read_all(max: 2000)?
+  cw.finish()?
+  sr.close()
+  t.equal(got, want: 65536)
+  t.equal(back.len(), want: 1000)
+  return Ok(())
+}

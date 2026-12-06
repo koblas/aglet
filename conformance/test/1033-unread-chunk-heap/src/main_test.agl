@@ -1,0 +1,25 @@
+module app
+
+import std.net
+import std.stream
+
+// The twin of 0051-part-read-chunk: one read of 8 KiB leaves the 1 MiB
+// chunk mostly unread, so it still counts, and the 4 MiB string passes
+// the 5 MiB heap (NS-3, #223).
+fn test_unread_bytes_of_a_chunk_still_count(t: Test)
+  -> Result<(), net.Error | stream.Error | Cancelled>
+{
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  let (cr, cw) = t.io.net.connect(host: "svc.test", port: 7000)?.split()
+  let (sr, sw) = l.accept()?.split()
+  send(cw)?
+  let got = Int(sr.read(max: 8192)?.or(Bytes.empty()).len())
+  let big = bytes_of(4194304)
+  t.equal(big.len(), want: 4194304)
+  t.equal(got, want: 8192)
+  cw.finish()?
+  sw.finish()?
+  sr.close()
+  cr.close()
+  return Ok(())
+}

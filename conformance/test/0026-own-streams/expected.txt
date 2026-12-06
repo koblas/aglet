@@ -5,5 +5,6 @@ ok    app.test_a_package_sink_writes
 ok    app.test_an_upload_finishes_its_fields
 ok    app.test_an_abandoned_upload_publishes_nothing
 ok    app.test_a_generic_wrapper_reads
+ok    app.test_stream_makers_as_values
 
-7 tests: 7 passed, 0 failed
+8 tests: 8 passed, 0 failed

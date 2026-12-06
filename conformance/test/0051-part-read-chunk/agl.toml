@@ -1,0 +1,9 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2027"
+
+# Under this heap a 1 MiB chunk read nearly through, then a 4 MiB string,
+# fit; the twin 1033 traps with the chunk unread (NS-3, #223).
+[bootstrap.limits]
+heap_mib = 5

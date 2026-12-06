@@ -1,0 +1,29 @@
+module app
+
+import std.net
+import std.stream
+
+// A pipe's chunk read part way holds only its unread bytes: once half of
+// it is read, the rest moves to a buffer of its own size, so the bytes
+// read stop counting against the heap (NS-3, #223). Read nearly through,
+// the 1 MiB chunk leaves room for a 4 MiB string under a 5 MiB heap.
+fn test_bytes_read_from_a_chunk_stop_counting(t: Test)
+  -> Result<(), net.Error | stream.Error | Cancelled>
+{
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  let (cr, cw) = t.io.net.connect(host: "svc.test", port: 7000)?.split()
+  let (sr, sw) = l.accept()?.split()
+  send(cw)?
+  var got = 0
+  for _ in 0..127 {
+    got = got + Int(sr.read(max: 8192)?.or(Bytes.empty()).len())
+  }
+  let big = bytes_of(4194304)
+  t.equal(big.len(), want: 4194304)
+  t.equal(got, want: 1040384)
+  cw.finish()?
+  sw.finish()?
+  sr.close()
+  cr.close()
+  return Ok(())
+}

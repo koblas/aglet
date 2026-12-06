@@ -1,0 +1,14 @@
+module app
+
+import std.stream
+
+// A source whose refill fails.
+pub resource type Fails = { n: Int }
+
+impl stream.Source for Fails {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    Err(stream.Failed(f"fill {self.n} failed"))
+  }
+}

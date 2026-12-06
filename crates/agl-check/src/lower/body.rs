@@ -965,18 +965,17 @@ impl<'c, 'a> Body<'c, 'a> {
                 Ok(c) => c,
                 Err(why) => return self.unsupported(n, why),
             };
-            // The stream a maker is over is resolved at its call (#201).
-            if matches!(
-                (s.owner, s.name.as_str()),
-                ("Reader", "over" | "sized") | ("Writer", "over")
-            ) {
-                let what = format!("`{}.{}` as a value", s.owner, s.name);
-                return self.unsupported(n, not_built(&what, "#201"));
-            }
+            // A stream maker's package stream, from the value's type
+            // argument (#201).
+            let stream = match self.std_stream(n, s.owner, &s.name) {
+                Ok(st) => st,
+                Err(why) => return self.unsupported(n, why),
+            };
             return Expr::StdFunc {
                 op: self.std_op(s.owner, &s.name),
                 ord,
                 codec,
+                stream,
             };
         }
         if let Some(r) = facts.and_then(|f| f.refine_of.get(&n)).copied() {
