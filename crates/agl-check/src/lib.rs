@@ -286,8 +286,8 @@ fn names(
         *slot = std::mem::take(&mut f.rewrites);
     }
     types::consts::check(&env, &reach, &mut extra);
-    types::inst_cycle::check(&env, env.units, &facts, &mut extra);
-    types::inst_cycle::check_types(&env, env.units, &mut extra);
+    let grown = types::inst_cycle::check_types(&env, env.units, &mut extra);
+    types::inst_cycle::check(&env, env.units, &facts, &grown, &mut extra);
     let graph = api.then(|| {
         api::graph::build(
             &env,

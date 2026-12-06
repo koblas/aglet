@@ -1898,7 +1898,14 @@ impl Walk<'_, '_> {
                             || t.types.get(&name).is_some_and(|c| c.public)
                     })
             });
+            // A primitive is a prelude type with no constructor: a pattern
+            // cannot name it (#233).
+            let primitive = crate::types::Prim::from_name(&name).is_some();
             let message = match elsewhere {
+                None if primitive => format!(
+                    "`{name}` is a prelude type with no constructor, so it is not a pattern: bind \
+                     the value to a name, or match a literal or a range"
+                ),
                 Some((_, module)) => {
                     let last = module.path.rsplit('.').next().unwrap_or_default();
                     format!(

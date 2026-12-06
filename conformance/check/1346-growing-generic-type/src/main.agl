@@ -14,8 +14,8 @@ pub type M<T> = { n: Option<N<Option<T>>> }
 
 pub type N<U> = { m: M<U> }
 
-// A generic function that recurses through the growing field has its own
-// E0251 too (T-27; one report for both is #265).
+// A generic function that recurses through the growing field adds no
+// E0251 of its own: the type's is the root cause (T-27, #265).
 pub fn depth<T>(p: P<T>) -> Int {
   match p.a {
     Some(q) => 1 + depth(q),
@@ -44,5 +44,13 @@ pub type Grows<T> = { next: Option<Grows<List<T>>>, cause: Gone }
 pub fn walked(g: Grows<Int>) -> Int {
   match g.find_cause<Gone>() {
     _ => 0,
+  }
+}
+
+// A parameter that also grows outside the type is a cause of its own.
+pub fn spread<T>(p: P<T>, x: T) -> Int {
+  match p.a {
+    Some(_) => spread(P(a: None, d: [x]), [x]),
+    None => 0,
   }
 }

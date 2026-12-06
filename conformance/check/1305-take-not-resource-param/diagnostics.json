@@ -427,5 +427,25 @@
         "line": 77
       }
     }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [],
+    "message": "`T` is not a resource type or a task, so this argument cannot be taken: the generic parameter that asks for `take` should be given a resource, or not take",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 89
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 89
+      }
+    }
   }
 ]

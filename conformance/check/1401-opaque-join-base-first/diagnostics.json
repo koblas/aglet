@@ -1,0 +1,402 @@
+[
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`score.Score` is `pub opaque`: only its own module makes its values, so a literal cannot be one here",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 50,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 49,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`score.Score` is `pub opaque`: only its own module makes its values, so a literal cannot be one here",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 39
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 38,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 50,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 49,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 53
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found `score.Score`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 60
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 60
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 48,
+        "line": 61
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 45,
+        "line": 61
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`score.Grade` is `pub opaque`: only its own module makes its values, so this `score.Score` cannot be one here, even one that fits",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 71
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 71
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`score.Grade` is `pub opaque`: only its own module makes its values, so this `score.Score` cannot be one here, even one that fits",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 72
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 72
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 76
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 76
+      }
+    }
+  }
+]

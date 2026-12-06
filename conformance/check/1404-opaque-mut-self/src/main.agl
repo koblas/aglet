@@ -1,0 +1,17 @@
+module app
+
+import app.score
+
+type Card = { few: score.Few, name: String }
+
+// A `mut self` method of the base, called on another module's opaque
+// refinement, could write any base value into it: E0197 at the receiver
+// (DOC-SPEC 3, Visibility; decision RC-11). A method that only reads it
+// is fine.
+fn grow() -> Int {
+  var f = score.few()
+  f.push(4)
+  var card = Card(few: score.few(), name: "a")
+  card.few.push(5)
+  return score.size(f) + score.size(card.few) + f.len()
+}
