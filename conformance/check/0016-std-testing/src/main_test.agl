@@ -4,7 +4,7 @@ import std.http
 import std.testing
 import std.time
 
-fn total_test(t: Test) {
+fn test_total_test(t: Test) {
   let io = t.io
   testing.env(io, "HOME", value: "/tmp")
   testing.file(io, "a.txt", content: "a")

@@ -1,4 +1,4 @@
-FAIL  app.mismatches_print_in_debug_text
+FAIL  app.test_mismatches_print_in_debug_text
       src/main_test.agl:7:3: t.equal: the values differ
           got:  "a\tb"
           want: "a b"
@@ -17,29 +17,29 @@ FAIL  app.mismatches_print_in_debug_text
       src/main_test.agl:12:3: t.equal: the values differ
           got:  2.3333333333333335
           want: math.inf
-FAIL  app.abs_of_min_overflows
+FAIL  app.test_abs_of_min_overflows
       src/main_test.agl:17:11: trap Overflow: the result does not fit `Int`
-FAIL  app.pow_overflows
+FAIL  app.test_pow_overflows
       src/main_test.agl:21:11: trap Overflow: the result does not fit `Int`
-FAIL  app.gcd_overflows
+FAIL  app.test_gcd_overflows
       src/main_test.agl:26:11: trap Overflow: the result does not fit `Int`
-FAIL  app.lcm_overflows
+FAIL  app.test_lcm_overflows
       src/main_test.agl:30:11: trap Overflow: `lcm` does not fit `Int`
-FAIL  app.negative_natural
+FAIL  app.test_negative_natural
       src/main_test.agl:35:11: not built yet in the bootstrap interpreter: refinement checks at run time; a `Natural` argument is -1 (#106)
-FAIL  app.trap_under_map
+FAIL  app.test_trap_under_map
       src/main.agl:7:5: trap Todo: reached `todo`
-FAIL  app.par_map_reports_the_first_trap
+FAIL  app.test_par_map_reports_the_first_trap
       src/main.agl:9:5: trap Overflow: the result does not fit `Int`
-FAIL  app.assert_message_on_failure
+FAIL  app.test_assert_message_on_failure
       src/main_test.agl:48:3: trap Assertion: n is 3
-FAIL  app.too_large_to_allocate
+FAIL  app.test_too_large_to_allocate
       src/main_test.agl:52:11: trap OutOfMemory: the heap passed its limit of 16 MiB
-FAIL  app.question_mark_returns_err
+FAIL  app.test_question_mark_returns_err
       returned Err("no word")
-FAIL  app.question_mark_on_none
+FAIL  app.test_question_mark_on_none
       returned Err("empty")
-FAIL  app.show_of_an_option
+FAIL  app.test_show_of_an_option
       src/main_test.agl:69:14: not built yet in the bootstrap interpreter: `Show` of `Option<Int>` (#121)
 
 13 tests: 0 passed, 13 failed

@@ -29,7 +29,7 @@ interface Shape {
   fn area(self) -> Int
 }
 
-fn totals(t: Test) {
+fn test_totals(t: Test) {
   t.equal(helper(), want: 2)
   // Another module's test file is "another file" too (decision TS-3).
   t.equal(quotes.fake_price(), want: 2)

@@ -1,5 +1,5 @@
 module slices
 
-fn triangle_test(t: Test) {
+fn test_triangle_test(t: Test) {
   t.equal(triangle(3), want: [[0], [1, 2], [2, 3, 4]])
 }

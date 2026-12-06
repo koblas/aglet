@@ -12,7 +12,7 @@ impl Reaches for Live {
   }
 }
 
-fn reads_the_real_files(t: Test) {
+fn test_reads_the_real_files(t: Test) {
   let _ = real(t)
   let _ = Live(1).reach(t)
 }

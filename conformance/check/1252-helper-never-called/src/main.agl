@@ -1,0 +1,10 @@
+module app
+
+// The prefixed name is taken by a shipped function: no fix.
+fn test_collides() {}
+
+// Or spelt by a local in a shipped file, which would clash (E0160): no fix.
+pub fn shadows() -> Int {
+  let test_shadowed = 1
+  return test_shadowed
+}

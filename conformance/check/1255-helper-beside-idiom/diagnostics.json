@@ -1,0 +1,63 @@
+[
+  {
+    "code": "E0043",
+    "docs": "agl explain E0043",
+    "fixes": [],
+    "message": "a test is a function, `fn test_name(t: Test)`, in a `_test.agl` file beside the module's files; check with `t.equal(got, want: w)`",
+    "related": [],
+    "rule": "foreign-test",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 6
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 3,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0803",
+    "docs": "agl explain E0803",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "test_forgot",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 9
+              },
+              "file": "src/main_test.agl",
+              "start": {
+                "col": 4,
+                "line": 9
+              }
+            }
+          }
+        ],
+        "title": "rename to `test_forgot`"
+      }
+    ],
+    "message": "`forgot` is a helper that nothing calls; a test's name starts with `test_`, as in `test_forgot`",
+    "related": [],
+    "rule": "helper-never-called",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 9
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 4,
+        "line": 9
+      }
+    }
+  }
+]

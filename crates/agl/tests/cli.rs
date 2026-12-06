@@ -281,7 +281,7 @@ fn agl_test(args: &[&str], at: &Path) -> Output {
         .expect("run agl")
 }
 
-const TWO_TESTS: &str = "module app\n\nfn adds(t: Test) {\n  t.equal(1 + 1, want: 2)\n}\n\nfn subtracts(t: Test) {\n  t.equal(2 - 1, want: 0)\n}\n";
+const TWO_TESTS: &str = "module app\n\nfn test_adds(t: Test) {\n  t.equal(1 + 1, want: 2)\n}\n\nfn test_subtracts(t: Test) {\n  t.equal(2 - 1, want: 0)\n}\n";
 
 #[test]
 fn test_filter_keeps_matching_names() {
@@ -294,10 +294,10 @@ fn test_filter_keeps_matching_names() {
     );
     let all = agl_test(&[], &d);
     assert_eq!(code(&all), 1);
-    let only = agl_test(&["adds"], &d);
+    let only = agl_test(&["test_adds"], &d);
     assert_eq!(code(&only), 0, "{only:?}");
     let text = String::from_utf8_lossy(&only.stdout);
-    assert_eq!(text, "ok    app.adds\n\n1 test: 1 passed, 0 failed\n");
+    assert_eq!(text, "ok    app.test_adds\n\n1 test: 1 passed, 0 failed\n");
     let none = agl_test(&["nothing"], &d);
     assert_eq!(code(&none), 0);
     assert_eq!(
@@ -318,7 +318,7 @@ fn test_outside_a_package_is_a_usage_error() {
 /// summary, with the fields the text report prints.
 #[test]
 fn test_json_reports_each_test_and_its_trap() {
-    let tests = "module app\n\nfn traps(t: Test) {\n  t.equal(later(), want: 0)\n}\n\nfn adds(t: Test) {\n  t.equal(1 + 1, want: 3)\n}\n";
+    let tests = "module app\n\nfn test_traps(t: Test) {\n  t.equal(later(), want: 0)\n}\n\nfn test_adds(t: Test) {\n  t.equal(1 + 1, want: 3)\n}\n";
     let d = package(
         "test-json",
         &[
@@ -336,7 +336,7 @@ fn test_json_reports_each_test_and_its_trap() {
         lines,
         vec![
             serde_json::json!({
-                "test": "app.traps",
+                "test": "app.test_traps",
                 "passed": false,
                 "failures": [{
                     "kind": "trap",
@@ -347,7 +347,7 @@ fn test_json_reports_each_test_and_its_trap() {
                 }],
             }),
             serde_json::json!({
-                "test": "app.adds",
+                "test": "app.test_adds",
                 "passed": false,
                 "failures": [{
                     "kind": "check",
@@ -407,7 +407,8 @@ fn test_flags_not_built_yet_exit_2() {
 #[test]
 fn test_runs_a_long_operator_chain() {
     let chain = vec!["1"; 20_000].join(" + ");
-    let test = format!("module app\n\nfn sums(t: Test) {{\n  t.equal({chain}, want: 20000)\n}}\n");
+    let test =
+        format!("module app\n\nfn test_sums(t: Test) {{\n  t.equal({chain}, want: 20000)\n}}\n");
     let d = package(
         "test-long-chain",
         &[
@@ -427,7 +428,7 @@ fn test_runs_a_long_operator_chain() {
 fn test_too_deep_a_chain_fails_cleanly() {
     let chain = vec!["1"; 150_000].join(" + ");
     let test = format!(
-        "module app\n\nfn sums(t: Test) {{\n  t.equal({chain}, want: 150000)\n}}\n\nfn after(t: Test) {{\n  t.equal(1, want: 1)\n}}\n"
+        "module app\n\nfn test_sums(t: Test) {{\n  t.equal({chain}, want: 150000)\n}}\n\nfn test_after(t: Test) {{\n  t.equal(1, want: 1)\n}}\n"
     );
     let d = package(
         "test-too-deep",
@@ -442,14 +443,14 @@ fn test_too_deep_a_chain_fails_cleanly() {
     let shown = text.get(..2000).unwrap_or(&text);
     assert_eq!(code(&o), 1, "{shown}");
     assert!(text.contains("nests too deeply"), "{shown}");
-    assert!(text.contains("ok    app.after"), "{shown}");
+    assert!(text.contains("ok    app.test_after"), "{shown}");
 }
 
 /// Unbounded recursion fails its test cleanly; the next test still runs.
 #[test]
 fn test_runaway_recursion_fails_cleanly() {
     let src = "module app\n\nfn down(n: Int) -> Int {\n  1 + down(n - 1)\n}\n";
-    let tests = "module app\n\nfn deep(t: Test) {\n  t.equal(down(0), want: 0)\n}\n\nfn after(t: Test) {\n  t.equal(1, want: 1)\n}\n";
+    let tests = "module app\n\nfn test_deep(t: Test) {\n  t.equal(down(0), want: 0)\n}\n\nfn test_after(t: Test) {\n  t.equal(1, want: 1)\n}\n";
     let d = package(
         "test-runaway",
         &[("src/main.agl", src), ("src/main_test.agl", tests)],
@@ -458,5 +459,5 @@ fn test_runaway_recursion_fails_cleanly() {
     assert_eq!(code(&o), 1);
     let text = String::from_utf8_lossy(&o.stdout);
     assert!(text.contains("trap StackOverflow"), "{text}");
-    assert!(text.contains("ok    app.after"), "{text}");
+    assert!(text.contains("ok    app.test_after"), "{text}");
 }

@@ -1,0 +1,10 @@
+module app
+
+fn set_up(t: Test, n: Int) {
+  t.equal(n, want: 1)
+}
+
+// The typo is the one root cause: E0199, and no E0803 for `set_up`.
+fn test_sets_up(t: Test) {
+  sut_up(t, 1)
+}

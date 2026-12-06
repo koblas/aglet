@@ -7,38 +7,38 @@ fn same_both_ways(t: Test, p: Pair) {
   t.equal(swap(swap(p)), want: p)
 }
 
-fn swaps_twice(t: Test) {
+fn test_swaps_twice(t: Test) {
   same_both_ways(t, Pair(a: 1, b: 2))
   t.not_equal(swap(Pair(a: 1, b: 2)), unwanted: Pair(a: 1, b: 2))
 }
 
-fn swap_is_an_involution(t: Test) {
+fn test_swap_is_an_involution(t: Test) {
   t.forall<(Int, Int)>(fn(each, (a, b)) { same_both_ways(each, Pair(a: a, b: b)) })
 }
 
-fn parses_a_digit(t: Test) -> Result<(), String> {
+fn test_parses_a_digit(t: Test) -> Result<(), String> {
   let n = parse_digit("1")?
   t.check(that: n > 0, reason: "a digit is positive")
   return Ok(())
 }
 
 // A deprecated function stays tested until it is removed.
-fn total_still_works(t: Test) {
+fn test_total_still_works(t: Test) {
   t.equal(total(2), want: sum(2))
 }
 
 // So does a deprecated method, called or reached through its type.
-fn counter_still_works(t: Test) {
+fn test_counter_still_works(t: Test) {
   t.equal(Counter.empty().add(2).count, want: 2)
 }
 
-fn prices_under_simulation(t: Test) {
+fn test_prices_under_simulation(t: Test) {
   testing.advance(t.io, time_step())
   let other = t.simulated(seed: 7)
   t.equal(quoted(other), want: Ok(1))
   t.check(that: full(Gauge(10)), reason: "a full gauge")
 }
 
-fn gives_up(t: Test) {
+fn test_gives_up(t: Test) {
   t.fail("not written yet")
 }

@@ -1,9 +1,9 @@
 module tuples
 
-fn reverse_test(t: Test) {
+fn test_reverse_test(t: Test) {
   t.equal(reverse((1, true)), want: (true, 1))
 }
 
-fn transpose_test(t: Test) {
+fn test_transpose_test(t: Test) {
   t.equal(transpose((1.1, 1.2, 2.1, 2.2)), want: (1.1, 2.1, 1.2, 2.2))
 }

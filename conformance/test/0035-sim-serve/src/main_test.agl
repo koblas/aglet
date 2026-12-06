@@ -11,7 +11,7 @@ fn info(m: String) -> String { f"\{\"level\":\"info\",\"message\":\"{m}\"\}" }
 // logged and that connection reset, and the next is served (DOC-SPEC 9,
 // NS-5). Cancelled, serve waits for its tasks, returns `Err(Cancelled)`,
 // and releases its listener (NS-7).
-fn net_serve_isolates_each_connection(t: Test) -> Result<(), net.Error | Cancelled> {
+fn test_net_serve_isolates_each_connection(t: Test) -> Result<(), net.Error | Cancelled> {
   let l = t.io.net.listen(host: "svc.test", port: 7000)?
   let replies = t.io
     .group(fn(g) -> Result<List<String>, Cancelled> {
@@ -40,7 +40,7 @@ fn net_serve_isolates_each_connection(t: Test) -> Result<(), net.Error | Cancell
 
 // `http.serve` answers `get` at the default port 80 (NS-6), and its
 // handler gets the request exactly as sent (NH-6).
-fn http_serve_answers(t: Test) -> Result<(), Cancelled> {
+fn test_http_serve_answers(t: Test) -> Result<(), Cancelled> {
   let got = t.io
     .group(fn(g) -> Result<String, Cancelled> {
       let server = g.spawn(fn(io) {
@@ -62,7 +62,7 @@ fn http_serve_answers(t: Test) -> Result<(), Cancelled> {
 // NS-6's order: an `http.serve` at the host and port before a
 // `testing.host`; a raw listener there is refused; a served host at
 // another port is refused; `testing.host` answers any port.
-fn http_lookup_order(t: Test) -> Result<(), net.Error | Cancelled> {
+fn test_http_lookup_order(t: Test) -> Result<(), net.Error | Cancelled> {
   testing.host(t.io, "api.test", handler: from_host)
   testing.host(t.io, "raw.test", handler: from_host)
   let raw = t.io.net.listen(host: "raw.test", port: 80)?
@@ -94,7 +94,7 @@ fn http_lookup_order(t: Test) -> Result<(), net.Error | Cancelled> {
 // A trap in an `http.serve` handler fails that request: the client gets
 // `Connect(Reset)`, and the trap is logged (NS-5). A second `http.serve`
 // on the same host and port is refused while the first runs (NS-1).
-fn http_serve_isolates_a_trap(t: Test) -> Result<(), Cancelled> {
+fn test_http_serve_isolates_a_trap(t: Test) -> Result<(), Cancelled> {
   let got = t.io
     .group(fn(g) -> Result<List<String>, Cancelled> {
       let server = g.spawn(fn(io) {
@@ -122,7 +122,7 @@ fn http_serve_isolates_a_trap(t: Test) -> Result<(), Cancelled> {
 
 // The handler's `Io` is a child of serve's scope, not the client's
 // (NS-11): a client's deadline ends its wait, and the handler sleeps on.
-fn a_client_deadline_does_not_reach_the_handler(t: Test) -> Result<(), Cancelled> {
+fn test_a_client_deadline_does_not_reach_the_handler(t: Test) -> Result<(), Cancelled> {
   let got = t.io
     .group(fn(g) -> Result<String, Cancelled> {
       let server = g.spawn(fn(io) {
@@ -146,7 +146,7 @@ fn a_client_deadline_does_not_reach_the_handler(t: Test) -> Result<(), Cancelled
 
 // NS-7: serve releases its listener as it returns, so the address is
 // free inside the same task, right after.
-fn serve_frees_its_listener_as_it_returns(t: Test) -> Result<(), net.Error | Cancelled> {
+fn test_serve_frees_its_listener_as_it_returns(t: Test) -> Result<(), net.Error | Cancelled> {
   let l = t.io.net.listen(host: "svc.test", port: 7000)?
   let _ = t.io
     .group(fn(g) -> Result<(), Cancelled> {
@@ -171,7 +171,7 @@ fn serve_frees_its_listener_as_it_returns(t: Test) -> Result<(), net.Error | Can
 // its response reaches the client; a request that arrives while serve
 // waits for it is queued, then dropped with the listener: its client
 // gets `Connect(Reset)`. A handler that does not shield sees the cancel.
-fn cancel_finishes_in_flight_and_drops_queued(t: Test) -> Result<(), Cancelled> {
+fn test_cancel_finishes_in_flight_and_drops_queued(t: Test) -> Result<(), Cancelled> {
   let got = t.io
     .group(fn(g) -> Result<List<String>, Cancelled> {
       let server = g.spawn(fn(io) { http.serve(io, host: "api.test", port: 80, handler: stubborn) })
@@ -197,7 +197,7 @@ fn cancel_finishes_in_flight_and_drops_queued(t: Test) -> Result<(), Cancelled> 
 // NS-1 and NS-2: a raw listener and an `http.serve` share one address
 // space, either way round; a raw `connect` to a served address is
 // refused, while HTTP reaches it (https at 443).
-fn raw_and_http_share_addresses(t: Test) -> Result<(), net.Error | Cancelled> {
+fn test_raw_and_http_share_addresses(t: Test) -> Result<(), net.Error | Cancelled> {
   let l = t.io.net.listen(host: "api.test", port: 80)?
   let got = t.io
     .group(fn(g) -> Result<List<String>, Cancelled> {

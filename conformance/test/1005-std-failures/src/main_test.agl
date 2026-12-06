@@ -3,7 +3,7 @@ module app
 import std.list
 import std.math
 
-fn mismatches_print_in_debug_text(t: Test) {
+fn test_mismatches_print_in_debug_text(t: Test) {
   t.equal("a\tb", want: "a b")
   t.equal("hi".to_bytes(), want: "ho".to_bytes())
   t.equal([1, 2], want: [2, 1])
@@ -12,59 +12,59 @@ fn mismatches_print_in_debug_text(t: Test) {
   t.equal(7.0 / 3.0, want: 1.0 / 0.0)
 }
 
-fn abs_of_min_overflows(t: Test) {
+fn test_abs_of_min_overflows(t: Test) {
   let min = -9223372036854775807 - 1
   t.equal(min.abs(), want: 0)
 }
 
-fn pow_overflows(t: Test) {
+fn test_pow_overflows(t: Test) {
   t.equal(2.pow(64), want: 0)
 }
 
-fn gcd_overflows(t: Test) {
+fn test_gcd_overflows(t: Test) {
   let min = -9223372036854775807 - 1
   t.equal(math.gcd(min, b: 0), want: 0)
 }
 
-fn lcm_overflows(t: Test) {
+fn test_lcm_overflows(t: Test) {
   t.equal(math.lcm(9223372036854775807, b: 2), want: 0)
 }
 
-fn negative_natural(t: Test) {
+fn test_negative_natural(t: Test) {
   let e = 0 - 1
   t.equal(2.pow(e), want: 0)
 }
 
-fn trap_under_map(t: Test) {
+fn test_trap_under_map(t: Test) {
   t.equal([1, 2, 3].map(explode), want: [1, 2, 3])
 }
 
-fn par_map_reports_the_first_trap(t: Test) {
+fn test_par_map_reports_the_first_trap(t: Test) {
   t.equal([1, 3, 2].par_map(explode), want: [1, 2, 3])
 }
 
-fn assert_message_on_failure(t: Test) {
+fn test_assert_message_on_failure(t: Test) {
   let n = 3
   assert n == 2, f"n is {n}"
 }
 
-fn too_large_to_allocate(t: Test) {
+fn test_too_large_to_allocate(t: Test) {
   t.equal(list.repeat(0, count: 9223372036854775807).len(), want: 0)
 }
 
-fn question_mark_returns_err(t: Test) -> Result<(), String> {
+fn test_question_mark_returns_err(t: Test) -> Result<(), String> {
   let word = first_word(" x").ok_or("no word")?
   t.equal(word, want: "")
   return Ok(())
 }
 
-fn question_mark_on_none(t: Test) -> Result<(), String> {
+fn test_question_mark_on_none(t: Test) -> Result<(), String> {
   let n = head_len([]).ok_or("empty")?
   t.equal(n, want: 0)
   return Ok(())
 }
 
-fn show_of_an_option(t: Test) {
+fn test_show_of_an_option(t: Test) {
   let o = Some(1)
   t.equal(f"{o}", want: "Some(1)")
 }

@@ -13,7 +13,7 @@ fn info(m: String) -> String { f"\{\"level\":\"info\",\"message\":\"{m}\"\}" }
 
 // A `recv` arm binds `Some(message)`, then `None` once the channel is
 // closed and drained (DOC-SPEC 11 "Select", rule 5).
-fn a_recv_arm_binds_an_option(t: Test) -> Result<(), task.Closed | Cancelled> {
+fn test_a_recv_arm_binds_an_option(t: Test) -> Result<(), task.Closed | Cancelled> {
   let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
   tx.send(t.io, 7)?
   tx.close(t.io)
@@ -29,7 +29,7 @@ fn a_recv_arm_binds_an_option(t: Test) -> Result<(), task.Closed | Cancelled> {
 
 // A `send` arm binds `Ok(())`, or `Err(Closed)` when the channel is
 // closed or its last `Receiver` is gone (rule 5, ruling #190).
-fn a_send_arm_binds_a_result(t: Test) -> Result<(), Cancelled> {
+fn test_a_send_arm_binds_a_result(t: Test) -> Result<(), Cancelled> {
   let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
   let a = select {
     r = tx.send(t.io, 1) => sent(r),
@@ -55,7 +55,7 @@ fn alone(io: Io) -> Sender<Int> {
 // On entry each guard runs first; a false guard skips its arm's channel
 // expression. The others run top to bottom: the channel, then the
 // message of a `send` (rules 3 and 4).
-fn guards_then_entry_top_to_bottom(t: Test) -> Result<(), Cancelled> {
+fn test_guards_then_entry_top_to_bottom(t: Test) -> Result<(), Cancelled> {
   let (atx, arx) = task.channel<Int>(t.io, capacity: 1)
   let (_, brx) = task.channel<Int>(t.io, capacity: 1)
   let (ctx, crx) = task.channel<Int>(t.io, capacity: 1)
@@ -73,7 +73,7 @@ fn guards_then_entry_top_to_bottom(t: Test) -> Result<(), Cancelled> {
 }
 
 // `else` runs when every arm is off (rule 7).
-fn else_when_every_arm_is_off(t: Test) -> Result<(), Cancelled> {
+fn test_else_when_every_arm_is_off(t: Test) -> Result<(), Cancelled> {
   let (_, rx) = task.channel<Int>(t.io, capacity: 1)
   let open = false
   let n = select {
@@ -88,7 +88,7 @@ fn else_when_every_arm_is_off(t: Test) -> Result<(), Cancelled> {
 // A select is a switch point even when it goes to `else` (DOC-SPEC 11
 // "Scheduling"; TK-2): the spawned task runs at one of them, before the
 // body's log. Were it not, the task would run only at `join`.
-fn else_is_still_a_switch_point(t: Test) {
+fn test_else_is_still_a_switch_point(t: Test) {
   t.io
     .group(fn(g) {
       let job = g.spawn(fn(io) { io.log.info("task") })
@@ -110,7 +110,7 @@ fn else_is_still_a_switch_point(t: Test) {
 }
 
 // With no arm ready, the select waits until one can go on.
-fn waits_until_an_arm_is_ready(t: Test) -> Result<(), Cancelled> {
+fn test_waits_until_an_arm_is_ready(t: Test) -> Result<(), Cancelled> {
   let (tx, rx) = task.channel<String>(t.io, capacity: 1)
   let (hush, quiet) = task.channel<String>(t.io, capacity: 1)
   let late = t.io
@@ -133,7 +133,7 @@ fn waits_until_an_arm_is_ready(t: Test) -> Result<(), Cancelled> {
 }
 
 // A timer made in the arm is new each pass: an idle timeout.
-fn a_timer_in_the_arm_is_an_idle_timeout(t: Test) -> Result<(), Cancelled> {
+fn test_a_timer_in_the_arm_is_an_idle_timeout(t: Test) -> Result<(), Cancelled> {
   let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
   let seen = t.io
     .group(fn(g) -> Result<List<Int>, Cancelled> {
@@ -168,7 +168,7 @@ fn a_timer_in_the_arm_is_an_idle_timeout(t: Test) -> Result<(), Cancelled> {
 }
 
 // A timer made once before the loop is an overall deadline.
-fn a_timer_before_the_loop_is_a_deadline(t: Test) -> Result<(), Cancelled> {
+fn test_a_timer_before_the_loop_is_a_deadline(t: Test) -> Result<(), Cancelled> {
   let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
   let deadline = t.io.clock.after(time.seconds(5))
   let seen = t.io
@@ -201,7 +201,7 @@ fn a_timer_before_the_loop_is_a_deadline(t: Test) -> Result<(), Cancelled> {
 
 // Several arms ready: one is chosen by a draw from the test's seed (rule
 // 6; TK-16). Under one seed the run repeats, so the picks are pinned here.
-fn several_ready_follow_the_seed(t: Test) -> Result<(), task.Closed | Cancelled> {
+fn test_several_ready_follow_the_seed(t: Test) -> Result<(), task.Closed | Cancelled> {
   let (atx, arx) = task.channel<String>(t.io, capacity: 8)
   let (btx, brx) = task.channel<String>(t.io, capacity: 8)
   for _ in 0..8 {
@@ -222,7 +222,7 @@ fn several_ready_follow_the_seed(t: Test) -> Result<(), task.Closed | Cancelled>
 
 // Two `after` timers due at the same instant are both ready when the
 // select wakes, and the draw picks between them (TK-4, TK-16).
-fn two_timers_due_together(t: Test) -> Result<(), Cancelled> {
+fn test_two_timers_due_together(t: Test) -> Result<(), Cancelled> {
   let one = t.io.clock.after(time.seconds(1))
   let two = t.io.clock.after(time.seconds(1))
   let which = select {
@@ -236,7 +236,7 @@ fn two_timers_due_together(t: Test) -> Result<(), Cancelled> {
 
 // A deadline passing during the wait makes the select `Err(Cancelled)`,
 // and no arm runs (rule 8).
-fn cancelled_during_the_wait(t: Test) {
+fn test_cancelled_during_the_wait(t: Test) {
   let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
   let r = t.io
     .within(time.seconds(3), fn(inner) {
@@ -257,7 +257,7 @@ fn cancelled_during_the_wait(t: Test) {
 
 // In a scope already cancelled, a select is `Err(Cancelled)` even when an
 // arm could go on (TK-5, TK-17).
-fn cancelled_on_entry(t: Test) -> Result<(), task.Closed | Cancelled> {
+fn test_cancelled_on_entry(t: Test) -> Result<(), task.Closed | Cancelled> {
   let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
   tx.send(t.io, 1)?
   let r = t.io
@@ -275,7 +275,7 @@ fn cancelled_on_entry(t: Test) -> Result<(), task.Closed | Cancelled> {
 
 // A deadline beats an `after` arm due at the same instant (TK-4): the
 // select is `Err(Cancelled)`.
-fn a_deadline_beats_an_after_arm(t: Test) {
+fn test_a_deadline_beats_an_after_arm(t: Test) {
   let r = t.io
     .within(time.seconds(1), fn(inner) {
       let s = select {
@@ -288,7 +288,7 @@ fn a_deadline_beats_an_after_arm(t: Test) {
 }
 
 // `break`, `continue` and `return` in a body leave through the select.
-fn jumps_leave_through_the_select(t: Test) -> Result<(), task.Closed | Cancelled> {
+fn test_jumps_leave_through_the_select(t: Test) -> Result<(), task.Closed | Cancelled> {
   let (tx, rx) = task.channel<Int>(t.io, capacity: 4)
   for n in [1, 2, 3] {
     tx.send(t.io, n)?
@@ -333,7 +333,7 @@ fn first_odd(io: Io, items: List<Int>) -> Result<Int, task.Closed | Cancelled> {
 
 // Every arm off: `else` runs even in a cancelled scope, since no channel
 // operation is made (TK-22). The select is still a switch point.
-fn else_in_a_cancelled_scope(t: Test) {
+fn test_else_in_a_cancelled_scope(t: Test) {
   let (_, rx) = task.channel<Int>(t.io, capacity: 1)
   let open = false
   let r = t.io
@@ -351,7 +351,7 @@ fn else_in_a_cancelled_scope(t: Test) {
 // Exactly one operation is made; the others are not (rule 1): of two
 // `send` arms that could both go on, one channel gets its message, and a
 // `recv` arm not chosen leaves its message where it was.
-fn only_the_chosen_operation_is_made(t: Test) -> Result<(), task.Closed | Cancelled> {
+fn test_only_the_chosen_operation_is_made(t: Test) -> Result<(), task.Closed | Cancelled> {
   let (atx, arx) = task.channel<Int>(t.io, capacity: 1)
   let (btx, brx) = task.channel<Int>(t.io, capacity: 1)
   let which = select {
@@ -382,7 +382,7 @@ fn only_the_chosen_operation_is_made(t: Test) -> Result<(), task.Closed | Cancel
 // A select waiting on two channels is woken by the first that can go on;
 // it withdraws from the other, whose message stays for a later `recv`
 // (DOC-SPEC 11, after rule 8).
-fn the_first_ready_wakes_it_and_the_rest_withdraw(t: Test) -> Result<(), Cancelled> {
+fn test_the_first_ready_wakes_it_and_the_rest_withdraw(t: Test) -> Result<(), Cancelled> {
   let (atx, arx) = task.channel<String>(t.io, capacity: 1)
   let (btx, brx) = task.channel<String>(t.io, capacity: 1)
   let (picked, later) = t.io
@@ -407,7 +407,7 @@ fn the_first_ready_wakes_it_and_the_rest_withdraw(t: Test) -> Result<(), Cancell
 
 // `else` is no default arm (DOC-SPEC 11: a default would make `select` a
 // poll): with an arm on, the select waits for it, and `else` never runs.
-fn else_is_no_default(t: Test) -> Result<(), Cancelled> {
+fn test_else_is_no_default(t: Test) -> Result<(), Cancelled> {
   let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
   let n = t.io
     .group(fn(g) -> Result<Int, Cancelled> {

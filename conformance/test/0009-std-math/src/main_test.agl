@@ -2,14 +2,14 @@ module app
 
 import std.math
 
-fn constants(t: Test) {
+fn test_constants(t: Test) {
   t.equal(math.pi, want: 3.141592653589793)
   t.equal(math.e, want: 2.718281828459045)
   t.equal(math.inf, want: 1.0 / 0.0)
   t.equal(math.nan.is_nan(), want: true)
 }
 
-fn exact_points(t: Test) {
+fn test_exact_points(t: Test) {
   t.equal(math.sin(0.0), want: 0.0)
   t.equal(math.cos(0.0), want: 1.0)
   t.equal(math.tan(0.0), want: 0.0)
@@ -25,7 +25,7 @@ fn exact_points(t: Test) {
   t.check(that: (math.sin(math.pi / 2.0) - 1.0).abs() < 0.000000001, reason: "sin(pi/2) is 1")
 }
 
-fn gcd_and_lcm(t: Test) {
+fn test_gcd_and_lcm(t: Test) {
   t.equal(math.gcd(0, b: 0), want: 0)
   t.equal(math.gcd(12, b: -18), want: 6)
   t.equal(math.gcd(0, b: 5), want: 5)

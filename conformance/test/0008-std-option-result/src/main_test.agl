@@ -35,7 +35,7 @@ fn parse_sum(a: String; b: String) -> Result<Int, String> {
   return Ok(x + y)
 }
 
-fn options(t: Test) {
+fn test_options(t: Test) {
   let some: Option<Int> = Some(4)
   let none: Option<Int> = None
   t.equal(some.is_some(), want: true)
@@ -49,7 +49,7 @@ fn options(t: Test) {
   t.equal(some.ok_or("missing"), want: Ok(4))
 }
 
-fn results(t: Test) {
+fn test_results(t: Test) {
   let ok: Result<Int, String> = Ok(4)
   let err: Result<Int, String> = Err("no")
   t.equal(ok.is_ok(), want: true)
@@ -64,14 +64,14 @@ fn results(t: Test) {
   t.equal(Ok(3).and_then(checked_half), want: Err("odd"))
 }
 
-fn question_mark(t: Test) {
+fn test_question_mark(t: Test) {
   t.equal(first_even_half([4, 1]), want: Some(2))
   t.equal(first_even_half([]), want: None)
   t.equal(parse_sum("1", b: "2"), want: Ok(3))
   t.equal(parse_sum("1", b: "x"), want: Err("bad b"))
 }
 
-fn a_result_test(t: Test) -> Result<(), String> {
+fn test_a_result_test(t: Test) -> Result<(), String> {
   let n = parse_sum("2", b: "2")?
   t.equal(n, want: 4)
   return Ok(())

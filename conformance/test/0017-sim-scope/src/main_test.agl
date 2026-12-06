@@ -3,27 +3,27 @@ module app
 import std.testing
 import std.time
 
-fn quote_times_out(t: Test) {
+fn test_quote_times_out(t: Test) {
   t.equal(quote(t.io, time.seconds(2)), want: Ok(Unavailable))
   t.equal(t.io.elapsed(), want: time.ms(800))
 }
 
-fn quote_in_time(t: Test) {
+fn test_quote_in_time(t: Test) {
   t.equal(quote(t.io, time.ms(300)), want: Ok(Priced(100)))
   t.equal(t.io.elapsed(), want: time.ms(300))
 }
 
-fn a_sleep_to_the_deadline_is_cancelled(t: Test) {
+fn test_a_sleep_to_the_deadline_is_cancelled(t: Test) {
   t.equal(quote(t.io, time.ms(800)), want: Ok(Unavailable))
   t.equal(t.io.elapsed(), want: time.ms(800))
 }
 
-fn within_without_blocking_finishes(t: Test) {
+fn test_within_without_blocking_finishes(t: Test) {
   let r = t.io.within(time.ms(1), fn(inner) { 7 })
   t.equal(r, want: Finished(7))
 }
 
-fn advance_past_the_deadline_times_out(t: Test) {
+fn test_advance_past_the_deadline_times_out(t: Test) {
   let r = t.io
     .within(time.ms(10), fn(inner) {
       testing.advance(inner, time.ms(11))
@@ -32,7 +32,7 @@ fn advance_past_the_deadline_times_out(t: Test) {
   t.equal(r, want: TimedOut)
 }
 
-fn the_cancelled_operation_reports_it(t: Test) {
+fn test_the_cancelled_operation_reports_it(t: Test) {
   let r = t.io
     .within(time.ms(10), fn(inner) {
       testing.advance(inner, time.ms(10))
@@ -44,7 +44,7 @@ fn the_cancelled_operation_reports_it(t: Test) {
   t.equal(t.io.elapsed(), want: time.ms(10))
 }
 
-fn an_inner_deadline_never_outlasts_its_parent(t: Test) {
+fn test_an_inner_deadline_never_outlasts_its_parent(t: Test) {
   let r = t.io
     .within(time.ms(100), fn(outer) {
       outer.within(time.seconds(5), fn(inner) { inner.clock.sleep(time.seconds(1)) })
@@ -53,12 +53,12 @@ fn an_inner_deadline_never_outlasts_its_parent(t: Test) {
   t.equal(t.io.elapsed(), want: time.ms(100))
 }
 
-fn checkpoint_passes_in_a_live_scope(t: Test) {
+fn test_checkpoint_passes_in_a_live_scope(t: Test) {
   t.equal(spin(t.io), want: Ok(10))
   t.equal(t.io.checkpoint(), want: Ok(()))
 }
 
-fn checkpoint_fails_after_the_deadline(t: Test) {
+fn test_checkpoint_fails_after_the_deadline(t: Test) {
   let r = t.io
     .within(time.ms(5), fn(inner) {
       testing.advance(inner, time.ms(6))
@@ -70,11 +70,11 @@ fn checkpoint_fails_after_the_deadline(t: Test) {
   t.equal(r, want: TimedOut)
 }
 
-fn isolate_returns_the_value(t: Test) {
+fn test_isolate_returns_the_value(t: Test) {
   t.equal(t.io.isolate(fn(inner) { 42 }), want: Ok(42))
 }
 
-fn isolate_catches_an_overflow(t: Test) {
+fn test_isolate_catches_an_overflow(t: Test) {
   match t.io.isolate(fn(inner) { grow(4611686018427387904) }) {
     Ok(_) => t.fail("the overflow was not caught"),
     Err(trap) => {
@@ -86,23 +86,23 @@ fn isolate_catches_an_overflow(t: Test) {
   }
 }
 
-fn isolate_catches_an_assertion(t: Test) {
+fn test_isolate_catches_an_assertion(t: Test) {
   let r = t.io.isolate(fn(inner) { checked(-1) })
   t.equal(r.map_err(fn(e) { e.kind }), want: Err(Assertion))
 }
 
-fn isolate_catches_a_stack_overflow(t: Test) {
+fn test_isolate_catches_a_stack_overflow(t: Test) {
   let r = t.io.isolate(fn(inner) { forever(0) })
   t.equal(r.map_err(fn(e) { e.kind }), want: Err(StackOverflow))
   t.equal(checked(3), want: 3)
 }
 
-fn isolate_catches_out_of_memory(t: Test) {
+fn test_isolate_catches_out_of_memory(t: Test) {
   let r = t.io.isolate(fn(inner) { huge() })
   t.equal(r.map_err(fn(e) { e.kind }), want: Err(OutOfMemory))
 }
 
-fn cancelled_shows(t: Test) {
+fn test_cancelled_shows(t: Test) {
   let r = t.io.within(time.ms(1), fn(inner) { inner.clock.sleep(time.ms(2)) })
   t.equal(r, want: TimedOut)
   let c: Result<(), Cancelled> = Err(Cancelled)
@@ -112,7 +112,7 @@ fn cancelled_shows(t: Test) {
   }
 }
 
-fn isolate_catches_contract_and_todo(t: Test) {
+fn test_isolate_catches_contract_and_todo(t: Test) {
   t.equal(
     t.io.isolate(fn(inner) { halve(3) })
       .map_err(fn(e) { e.kind }),
@@ -125,7 +125,7 @@ fn isolate_catches_contract_and_todo(t: Test) {
   )
 }
 
-fn a_trap_inside_within_inside_isolate(t: Test) {
+fn test_a_trap_inside_within_inside_isolate(t: Test) {
   let r = t.io
     .isolate(fn(inner) {
       inner.within(time.seconds(1), fn(timed) { grow(4611686018427387904) })
@@ -139,7 +139,7 @@ fn a_trap_inside_within_inside_isolate(t: Test) {
   t.equal(t.io.clock.sleep(time.ms(1)), want: Ok(()))
 }
 
-fn a_zero_or_negative_limit_times_out_at_once(t: Test) {
+fn test_a_zero_or_negative_limit_times_out_at_once(t: Test) {
   t.equal(t.io.within(time.ns(0), fn(inner) { inner.checkpoint() }), want: TimedOut)
   t.equal(t.io.within(time.ms(-5), fn(inner) { inner.checkpoint() }), want: TimedOut)
   t.equal(t.io.within(time.ns(0), fn(inner) { 3 }), want: TimedOut)

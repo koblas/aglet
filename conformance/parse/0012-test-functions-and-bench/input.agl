@@ -1,10 +1,10 @@
 module checks
 
-fn adds_numbers(t: Test) {
+fn test_adds_numbers(t: Test) {
   t.equal(1 + 1, want: 2)
 }
 
-fn handles_the_empty_list(t: Test) -> Result<(), String> {
+fn test_handles_the_empty_list(t: Test) -> Result<(), String> {
   t.equal(sum([])?, want: 0)
   return Ok(())
 }

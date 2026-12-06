@@ -1,0 +1,283 @@
+[
+  {
+    "code": "E0800",
+    "docs": "agl explain E0800",
+    "fixes": [],
+    "message": "`Test` exists only in test files: a test, or a helper that checks something, belongs in a `_test.agl` file beside this one",
+    "related": [],
+    "rule": "test-outside-test-file",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0802",
+    "docs": "agl explain E0802",
+    "fixes": [],
+    "message": "`test_is_public` is named as a test, but it is `pub`, and a test is private; a test is `fn test_is_public(t: Test)`, and a helper's name does not start with `test_`",
+    "related": [],
+    "rule": "test-signature",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 4
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 8,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0802",
+    "docs": "agl explain E0802",
+    "fixes": [],
+    "message": "`test_is_generic` is named as a test, but it has type parameters; a test is `fn test_is_generic(t: Test)`, and a helper's name does not start with `test_`",
+    "related": [],
+    "rule": "test-signature",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 6
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 4,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0802",
+    "docs": "agl explain E0802",
+    "fixes": [],
+    "message": "`test_takes_two` is named as a test, but a test's only parameter is a plain `t: Test`; a test is `fn test_takes_two(t: Test)`, and a helper's name does not start with `test_`",
+    "related": [],
+    "rule": "test-signature",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 8
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 4,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0802",
+    "docs": "agl explain E0802",
+    "fixes": [],
+    "message": "`test_takes_none` is named as a test, but a test's only parameter is a plain `t: Test`; a test is `fn test_takes_none(t: Test)`, and a helper's name does not start with `test_`",
+    "related": [],
+    "rule": "test-signature",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 10
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 4,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0802",
+    "docs": "agl explain E0802",
+    "fixes": [],
+    "message": "`test_is_labeled` is named as a test, but a test's only parameter is a plain `t: Test`; a test is `fn test_is_labeled(t: Test)`, and a helper's name does not start with `test_`",
+    "related": [],
+    "rule": "test-signature",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 12
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 4,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0802",
+    "docs": "agl explain E0802",
+    "fixes": [],
+    "message": "`test_takes_an_int` is named as a test, but a test's only parameter is a plain `t: Test`; a test is `fn test_takes_an_int(t: Test)`, and a helper's name does not start with `test_`",
+    "related": [],
+    "rule": "test-signature",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 14
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 4,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0802",
+    "docs": "agl explain E0802",
+    "fixes": [],
+    "message": "`test_returns_an_int` is named as a test, but a test returns nothing or a `Result<(), E>`; a test is `fn test_returns_an_int(t: Test)`, and a helper's name does not start with `test_`",
+    "related": [],
+    "rule": "test-signature",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 16
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 4,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0802",
+    "docs": "agl explain E0802",
+    "fixes": [],
+    "message": "`test_returns_an_option` is named as a test, but a test returns nothing or a `Result<(), E>`; a test is `fn test_returns_an_option(t: Test)`, and a helper's name does not start with `test_`",
+    "related": [],
+    "rule": "test-signature",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 18
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 4,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0802",
+    "docs": "agl explain E0802",
+    "fixes": [],
+    "message": "`test_returns_a_value_result` is named as a test, but a test returns nothing or a `Result<(), E>`; a test is `fn test_returns_a_value_result(t: Test)`, and a helper's name does not start with `test_`",
+    "related": [],
+    "rule": "test-signature",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 20
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 4,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 37,
+                "line": 25
+              },
+              "file": "src/main_test.agl",
+              "start": {
+                "col": 31,
+                "line": 25
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 25
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 31,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0802",
+    "docs": "agl explain E0802",
+    "fixes": [],
+    "message": "`test_hits` is named as a test, but it is a method; a test is a top-level `fn test_hits(t: Test)`, and a method's name does not start with `test_`",
+    "related": [],
+    "rule": "test-signature",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 37
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 6,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "E0802",
+    "docs": "agl explain E0802",
+    "fixes": [],
+    "message": "`test_count` is named as a test, but it is a method; a test is a top-level `fn test_count(t: Test)`, and a method's name does not start with `test_`",
+    "related": [],
+    "rule": "test-signature",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 43
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 6,
+        "line": 43
+      }
+    }
+  }
+]

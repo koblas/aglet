@@ -137,7 +137,7 @@ fn inspect(event: WebEvent) -> String {
 }
 
 // In the module's test file, beside this one:
-fn inspects_events(t: Test) {
+fn test_inspects_events(t: Test) {
   t.equal(inspect(Click(x: 20, y: 80)), want: "clicked at x=20, y=80.")
   t.equal(inspect(KeyPress("x")), want: "pressed 'x'.")
 }

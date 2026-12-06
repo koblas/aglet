@@ -7,7 +7,7 @@ fn expect(test: Int; forall: Int) -> Int {
   test + forall
 }
 
-fn reverse_twice(t: Test) {
+fn test_reverse_twice(t: Test) {
   t.forall<(List<Int>, Natural)>(fn(each, (xs, n)) {
     each.equal(xs.reverse().reverse(), want: xs)
     each.check(that: n >= 0, reason: "natural")

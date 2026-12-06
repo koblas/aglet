@@ -6,7 +6,7 @@ import std.stream
 import std.testing
 import std.time
 
-fn connect_to_a_scripted_host_returns_refused(t: Test) -> Result<(), net.Error | Cancelled> {
+fn test_connect_to_a_scripted_host_returns_refused(t: Test) -> Result<(), net.Error | Cancelled> {
   testing.host(t.io, "web.test", handler: hello)
   let w = t.io.net.listen(host: "web.test", port: 80)?
   let c = t.io.net.connect(host: "web.test", port: 80)?
@@ -15,12 +15,12 @@ fn connect_to_a_scripted_host_returns_refused(t: Test) -> Result<(), net.Error |
   return Ok(())
 }
 
-fn connect_to_nothing_returns_unreachable(t: Test) -> Result<(), net.Error | Cancelled> {
+fn test_connect_to_nothing_returns_unreachable(t: Test) -> Result<(), net.Error | Cancelled> {
   t.io.net.connect(host: "none.test", port: 80)?.reader().close()
   return Ok(())
 }
 
-fn a_reset_read_returns_err(t: Test) -> Result<(), net.Error | stream.Error | Cancelled> {
+fn test_a_reset_read_returns_err(t: Test) -> Result<(), net.Error | stream.Error | Cancelled> {
   let l = t.io.net.listen(host: "svc.test", port: 7000)?
   let cr = t.io.net.connect(host: "svc.test", port: 7000)?.reader()
   let (sr, sw) = l.accept()?.split()
@@ -31,7 +31,7 @@ fn a_reset_read_returns_err(t: Test) -> Result<(), net.Error | stream.Error | Ca
   return Ok(())
 }
 
-fn a_second_listen_returns_failed(t: Test) -> Result<(), net.Error | Cancelled> {
+fn test_a_second_listen_returns_failed(t: Test) -> Result<(), net.Error | Cancelled> {
   let a = t.io.net.listen(host: "svc.test", port: 7000)?
   let b = t.io.net.listen(host: "SVC.test", port: 7000)?
   b.accept()?.reader().close()
@@ -39,17 +39,17 @@ fn a_second_listen_returns_failed(t: Test) -> Result<(), net.Error | Cancelled> 
   return Ok(())
 }
 
-fn listen_on_a_bad_host_returns_failed(t: Test) -> Result<(), net.Error | Cancelled> {
+fn test_listen_on_a_bad_host_returns_failed(t: Test) -> Result<(), net.Error | Cancelled> {
   t.io.net.listen(host: "a b", port: 1)?.accept()?.reader().close()
   return Ok(())
 }
 
-fn a_narrowed_listen_returns_denied(t: Test) -> Result<(), net.Error | Cancelled> {
+fn test_a_narrowed_listen_returns_denied(t: Test) -> Result<(), net.Error | Cancelled> {
   t.io.net.only(hosts: ["web.test"]).listen(host: "svc.test", port: 1)?.accept()?.reader().close()
   return Ok(())
 }
 
-fn a_trapped_request_returns_reset(t: Test) -> Result<(), http.Error | Cancelled> {
+fn test_a_trapped_request_returns_reset(t: Test) -> Result<(), http.Error | Cancelled> {
   t.io
     .group(fn(g) -> Result<(), http.Error | Cancelled> {
       let server = g.spawn(fn(io) { http.serve(io, host: "api.test", port: 80, handler: boom) })
@@ -60,7 +60,7 @@ fn a_trapped_request_returns_reset(t: Test) -> Result<(), http.Error | Cancelled
     })
 }
 
-fn a_second_http_serve_returns_failed(t: Test) -> Result<(), http.Error | Cancelled> {
+fn test_a_second_http_serve_returns_failed(t: Test) -> Result<(), http.Error | Cancelled> {
   t.io
     .group(fn(g) -> Result<(), http.Error | Cancelled> {
       let server = g.spawn(fn(io) { http.serve(io, host: "api.test", port: 80, handler: hello) })
@@ -73,7 +73,7 @@ fn a_second_http_serve_returns_failed(t: Test) -> Result<(), http.Error | Cancel
 
 // NS-6: HTTP to a raw listener's address is refused; the simulation does
 // not speak HTTP over a pipe.
-fn http_to_a_raw_listener_returns_refused(t: Test)
+fn test_http_to_a_raw_listener_returns_refused(t: Test)
   -> Result<(), net.Error | http.Error | Cancelled>
 {
   let l = t.io.net.listen(host: "raw.test", port: 80)?
@@ -83,13 +83,13 @@ fn http_to_a_raw_listener_returns_refused(t: Test)
 }
 
 // A deadlock report names each network wait (NS-8).
-fn accept_with_no_client_deadlocks(t: Test) -> Result<(), net.Error | Cancelled> {
+fn test_accept_with_no_client_deadlocks(t: Test) -> Result<(), net.Error | Cancelled> {
   let l = t.io.net.listen(host: "svc.test", port: 7000)?
   l.accept()?.reader().close()
   return Ok(())
 }
 
-fn a_read_with_a_live_writer_deadlocks(t: Test)
+fn test_a_read_with_a_live_writer_deadlocks(t: Test)
   -> Result<(), net.Error | stream.Error | Cancelled>
 {
   let l = t.io.net.listen(host: "svc.test", port: 7000)?
@@ -103,7 +103,7 @@ fn a_read_with_a_live_writer_deadlocks(t: Test)
   return Ok(())
 }
 
-fn a_stuck_handler_deadlocks(t: Test) -> Result<(), http.Error | Cancelled> {
+fn test_a_stuck_handler_deadlocks(t: Test) -> Result<(), http.Error | Cancelled> {
   t.io
     .group(fn(g) -> Result<(), http.Error | Cancelled> {
       let server = g.spawn(fn(io) { http.serve(io, host: "api.test", port: 80, handler: stuck) })
@@ -116,7 +116,7 @@ fn a_stuck_handler_deadlocks(t: Test) -> Result<(), http.Error | Cancelled> {
 
 // A stop that is not a trap ends the test, even in a serve handler
 // (SM-11): a status outside `http.Status` is not built (#106).
-fn a_handler_status_out_of_range(t: Test) -> Result<(), http.Error | Cancelled> {
+fn test_a_handler_status_out_of_range(t: Test) -> Result<(), http.Error | Cancelled> {
   t.io
     .group(fn(g) -> Result<(), http.Error | Cancelled> {
       let server = g.spawn(fn(io) {
@@ -129,13 +129,13 @@ fn a_handler_status_out_of_range(t: Test) -> Result<(), http.Error | Cancelled> 
     })
 }
 
-fn a_listen_port_out_of_range(t: Test) {
+fn test_a_listen_port_out_of_range(t: Test) {
   match t.io.net.listen(host: "svc.test", port: 70000) {
     Ok(l) => t.equal(drop_listener(take l), want: 0),
     Err(_) => {},
   }
 }
 
-fn an_http_serve_port_out_of_range(t: Test) -> Result<(), http.Error | Cancelled> {
+fn test_an_http_serve_port_out_of_range(t: Test) -> Result<(), http.Error | Cancelled> {
   http.serve(t.io, host: "api.test", port: 70000, handler: hello)
 }

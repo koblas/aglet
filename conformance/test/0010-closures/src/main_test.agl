@@ -1,6 +1,6 @@
 module app
 
-fn captures_by_value(t: Test) {
+fn test_captures_by_value(t: Test) {
   var k = 1
   let add = fn(n: Int) { n + k }
   k = 100
@@ -8,7 +8,7 @@ fn captures_by_value(t: Test) {
   t.equal(k, want: 100)
 }
 
-fn closures_are_values(t: Test) {
+fn test_closures_are_values(t: Test) {
   let add3 = make_adder(3)
   t.equal(add3(4), want: 7)
   t.equal(apply_twice(add3, 0), want: 6)
@@ -19,7 +19,7 @@ fn closures_are_values(t: Test) {
   t.equal(double(4), want: 8)
 }
 
-fn nested_capture(t: Test) {
+fn test_nested_capture(t: Test) {
   let base = 5
   let outer = fn(a: Int) {
     let inner = fn(b: Int) { a + b + base }
@@ -28,13 +28,13 @@ fn nested_capture(t: Test) {
   t.equal(outer(2), want: 8)
 }
 
-fn self_captured_in_a_method(t: Test) {
+fn test_self_captured_in_a_method(t: Test) {
   let c = Counter(step: 7, name: "c")
   let f = c.adder()
   t.equal(f(1), want: 8)
 }
 
-fn closures_in_std_methods(t: Test) {
+fn test_closures_in_std_methods(t: Test) {
   let xs = [3, 1, 2]
   let k = 10
   t.equal(xs.map(fn(x) { x + k }), want: [13, 11, 12])
@@ -47,23 +47,23 @@ fn closures_in_std_methods(t: Test) {
   t.equal(pairs.map(fn((n, s)) { f"{s}{n}" }), want: ["a1", "b2"])
 }
 
-fn return_leaves_only_the_closure(t: Test) {
+fn test_return_leaves_only_the_closure(t: Test) {
   t.equal(first_negative([3, -1, -2]), want: Some(-1))
   t.equal(first_negative([3]), want: None)
 }
 
-fn try_leaves_only_the_closure(t: Test) {
+fn test_try_leaves_only_the_closure(t: Test) {
   t.equal(parse_all(["1", "2"]), want: Some([10, 20]))
   t.equal(parse_all(["1", "x"]), want: None)
 }
 
-fn constructors_and_std_functions_are_values(t: Test) {
+fn test_constructors_and_std_functions_are_values(t: Test) {
   t.equal([1, 2].map(Some), want: [Some(1), Some(2)])
   t.equal([1].map(Wrapped), want: [Wrapped(1)])
   t.equal(hexes(["hi".to_bytes()]), want: ["6869"])
 }
 
-fn a_deep_chain_of_closures_drops(t: Test) {
+fn test_a_deep_chain_of_closures_drops(t: Test) {
   var f = fn(n: Int) { n }
   for _ in Seq.range(from: 0, to: 100000) {
     let g = f

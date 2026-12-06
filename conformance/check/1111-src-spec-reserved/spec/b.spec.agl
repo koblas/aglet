@@ -1,5 +1,5 @@
 module app.spec
 
-fn twos(t: Test) {
+fn test_twos(t: Test) {
   t.equal(2, want: 2)
 }

@@ -1,10 +1,10 @@
 module recursion
 
-fn fact_test(t: Test) {
+fn test_fact_test(t: Test) {
   t.equal(fact(0), want: 1)
   t.equal(fact(7), want: 5040)
 }
 
-fn fib_test(t: Test) {
+fn test_fib_test(t: Test) {
   t.equal(fib(7), want: 13)
 }

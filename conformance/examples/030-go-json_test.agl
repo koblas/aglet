@@ -2,7 +2,7 @@ module json_example
 
 import std.json
 
-fn records_round_trip(t: Test) {
+fn test_records_round_trip(t: Test) {
   let original = Response(page: 1, fruits: ["apple", "peach"])
   t.equal(json.decode<Response>(json.encode(original)), want: Ok(original))
 }

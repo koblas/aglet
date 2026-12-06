@@ -1,15 +1,15 @@
-ok    app.join_gives_the_result
-ok    app.the_group_gives_the_body_value
-ok    app.tasks_wait_in_virtual_time
-ok    app.cancel_sets_the_flag_and_returns
-ok    app.unjoined_tasks_are_cancelled_at_the_end
-ok    app.checkpoint_ends_a_spin
-ok    app.a_cancelled_join_keeps_waiting
-ok    app.a_trap_in_a_task_reaches_the_opener
-ok    app.joining_a_trapped_task
-ok    app.the_schedule_follows_the_seed
-ok    app.spawn_is_not_a_switch_point
-ok    app.advance_wakes_a_sleeping_task
-ok    app.each_one_at_a_time
+ok    app.test_join_gives_the_result
+ok    app.test_the_group_gives_the_body_value
+ok    app.test_tasks_wait_in_virtual_time
+ok    app.test_cancel_sets_the_flag_and_returns
+ok    app.test_unjoined_tasks_are_cancelled_at_the_end
+ok    app.test_checkpoint_ends_a_spin
+ok    app.test_a_cancelled_join_keeps_waiting
+ok    app.test_a_trap_in_a_task_reaches_the_opener
+ok    app.test_joining_a_trapped_task
+ok    app.test_the_schedule_follows_the_seed
+ok    app.test_spawn_is_not_a_switch_point
+ok    app.test_advance_wakes_a_sleeping_task
+ok    app.test_each_one_at_a_time
 
 13 tests: 13 passed, 0 failed

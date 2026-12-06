@@ -6,7 +6,7 @@ import std.math
 import std.time
 
 // DOC-SPEC 13: records are objects keyed by field name, in declaration order.
-fn records_encode_in_declaration_order(t: Test) {
+fn test_records_encode_in_declaration_order(t: Test) {
   let o = Order(sku: "A-1", count: 3, note: None, tags: ["x", "y"])
   t.equal(
     json.encode(o),
@@ -16,12 +16,12 @@ fn records_encode_in_declaration_order(t: Test) {
 }
 
 // A missing `Option` field is `None` (DOC-SPEC 13); an unknown member is ignored (JS-6).
-fn a_missing_option_field_decodes_as_none(t: Test) {
+fn test_a_missing_option_field_decodes_as_none(t: Test) {
   let text = "{\"tags\": [], \"count\": 1, \"sku\": \"B\", \"extra\": true}"
   t.equal(json.decode<Order>(text), want: Ok(Order(sku: "B", count: 1, note: None, tags: [])))
 }
 
-fn sums_carry_a_tag(t: Test) {
+fn test_sums_carry_a_tag(t: Test) {
   t.equal(json.encode(Circle(1.5)), want: "{\"tag\":\"Circle\",\"radius\":1.5}")
   t.equal(json.encode(Rect(w: 2, h: 3)), want: "{\"tag\":\"Rect\",\"w\":2,\"h\":3}")
   t.equal(json.encode(Empty), want: "{\"tag\":\"Empty\"}")
@@ -29,7 +29,7 @@ fn sums_carry_a_tag(t: Test) {
   t.equal(json.decode<Shape>("{\"tag\":\"Empty\"}"), want: Ok(Empty))
 }
 
-fn recursive_and_generic_types(t: Test) {
+fn test_recursive_and_generic_types(t: Test) {
   let tree = Node(left: Leaf, value: 1, right: Node(left: Leaf, value: 2, right: Leaf))
   t.equal(json.decode<Tree>(json.encode(tree)), want: Ok(tree))
   let p = Pair(first: 1, second: 2)
@@ -41,7 +41,7 @@ fn recursive_and_generic_types(t: Test) {
   )
 }
 
-fn newtypes_and_refinements_are_their_value(t: Test) {
+fn test_newtypes_and_refinements_are_their_value(t: Test) {
   t.equal(json.encode(Id(7)), want: "7")
   t.equal(json.decode<Id>("7"), want: Ok(Id(7)))
   t.equal(json.decode<Pct>("40"), want: Ok(40))
@@ -49,7 +49,7 @@ fn newtypes_and_refinements_are_their_value(t: Test) {
   t.equal(json.decode<Code>("\"abc\""), want: Ok("abc"))
 }
 
-fn collections_and_options(t: Test) {
+fn test_collections_and_options(t: Test) {
   t.equal(json.encode([1, 2]), want: "[1,2]")
   t.equal(json.encode(Set.from([3, 1])), want: "[1,3]")
   t.equal(json.encode((1, "a", true)), want: "[1,\"a\",true]")
@@ -64,7 +64,7 @@ fn collections_and_options(t: Test) {
 
 // DOC-SPEC 13: `Map<String, V>` is an object; any other `Map`, a refinement of
 // `String` as key included, an array of pairs (JS-10).
-fn maps_are_objects_or_pairs(t: Test) {
+fn test_maps_are_objects_or_pairs(t: Test) {
   t.equal(json.encode(Map.from([("b", 2), ("a", 1)])), want: "{\"a\":1,\"b\":2}")
   let empty: Map<String, Int> = Map.from([])
   t.equal(json.encode(empty), want: "{}")
@@ -87,13 +87,13 @@ fn maps_are_objects_or_pairs(t: Test) {
 }
 
 // A `Set` or `Map` keeps the order of its key's `Ord`, here a package `cmp`.
-fn sets_follow_their_order(t: Test) {
+fn test_sets_follow_their_order(t: Test) {
   t.equal(json.encode(Set.from([Rank(1), Rank(3)])), want: "[3,1]")
   t.equal(json.decode<Set<Rank>>("[1,3]"), want: Ok(Set.from([Rank(3), Rank(1)])))
 }
 
 // DOC-SPEC 4: `()` is an empty array, so `Some(())` and `None` stay distinct.
-fn unit_is_an_empty_array(t: Test) {
+fn test_unit_is_an_empty_array(t: Test) {
   t.equal(json.encode(()), want: "[]")
   t.equal(json.encode(Some(())), want: "[]")
   t.equal(json.decode<()>("[]"), want: Ok(()))
@@ -102,7 +102,7 @@ fn unit_is_an_empty_array(t: Test) {
 }
 
 // JS-2: an `Option` of an `Option` writes `Some(x)` as `[x]`.
-fn nested_options_stay_distinct(t: Test) {
+fn test_nested_options_stay_distinct(t: Test) {
   let a: Option<Option<Int>> = None
   let b: Option<Option<Int>> = Some(None)
   let c: Option<Option<Int>> = Some(Some(1))
@@ -113,7 +113,7 @@ fn nested_options_stay_distinct(t: Test) {
 }
 
 // DOC-SPEC 13: `Int` is written in full, never through `Float`; JS-7 for the text read.
-fn numbers_are_written_in_full(t: Test) {
+fn test_numbers_are_written_in_full(t: Test) {
   t.equal(json.encode(9007199254740993), want: "9007199254740993")
   t.equal(json.decode<Int>("9007199254740993"), want: Ok(9007199254740993))
   t.equal(json.decode<Int>("-9223372036854775808"), want: Ok(-9223372036854775808))
@@ -127,7 +127,7 @@ fn numbers_are_written_in_full(t: Test) {
   t.equal(json.decode<Float>("1.0e-7"), want: Ok(0.0000001))
 }
 
-fn every_numeric_type_is_a_number(t: Test) {
+fn test_every_numeric_type_is_a_number(t: Test) {
   let w = Widths(a: -128, b: -2, c: 3, d: 255, e: 4, f: 5, g: 18446744073709551615, h: 0.5)
   let text = json.encode(w)
   t.equal(
@@ -138,7 +138,7 @@ fn every_numeric_type_is_a_number(t: Test) {
 }
 
 // JS-4: NaN and the infinities are strings, and read back.
-fn special_floats_are_strings(t: Test) {
+fn test_special_floats_are_strings(t: Test) {
   t.equal(
     json.encode([math.nan, math.inf, -math.inf]),
     want: "[\"NaN\",\"Infinity\",\"-Infinity\"]",
@@ -149,7 +149,7 @@ fn special_floats_are_strings(t: Test) {
   )
 }
 
-fn strings_and_escapes(t: Test) {
+fn test_strings_and_escapes(t: Test) {
   t.equal(json.encode("a\"b\\c\n\u{1}é"), want: "\"a\\\"b\\\\c\\n\\u0001é\"")
   t.equal(
     json.decode<String>("\"\\u00e9\\ud83d\\ude00\\/\\b\\f\\t\\r\""),
@@ -159,7 +159,7 @@ fn strings_and_escapes(t: Test) {
 
 // DOC-SPEC 13: `Bytes` is base64 (standard alphabet, padded), `Instant` RFC 3339 text,
 // `Duration` integer nanoseconds (JS-12).
-fn time_and_bytes(t: Test) {
+fn test_time_and_bytes(t: Test) {
   let s = Stamp(at: t.io.now().plus(time.ms(1)), took: time.ms(2), raw: "hi".to_bytes(), pct: 5)
   let text = json.encode(s)
   t.equal(
@@ -170,7 +170,7 @@ fn time_and_bytes(t: Test) {
   t.equal(json.decode<time.Instant>("\"2000-01-01T01:00:00+01:00\""), want: Ok(t.io.now()))
 }
 
-fn parse_reads_any_json(t: Test) {
+fn test_parse_reads_any_json(t: Test) {
   let v = json.parse(" {\"a\": [1, 2.5, \"s\", true, null], \"b\": {}} ")
   let want = json.Object(
     Map.from(
@@ -189,7 +189,7 @@ fn parse_reads_any_json(t: Test) {
 }
 
 // JS-1: `json.Value` is written as the JSON it describes, not as a sum.
-fn a_json_value_is_raw_json(t: Test) {
+fn test_a_json_value_is_raw_json(t: Test) {
   let v: json.Value = json.Object(
     Map.from(
       [
@@ -206,7 +206,7 @@ fn a_json_value_is_raw_json(t: Test) {
 }
 
 // JS-2: a `json.Value` can be `null`, so `Some` wraps it.
-fn an_optional_json_value_wraps(t: Test) {
+fn test_an_optional_json_value_wraps(t: Test) {
   let none: Option<json.Value> = None
   let null: json.Value = json.Null
   let x: Option<json.Value> = Some(null)
@@ -217,14 +217,14 @@ fn an_optional_json_value_wraps(t: Test) {
 
 // JS-16: a special float in a `json.Value` is written as `Float`'s is, and
 // reads back as text.
-fn a_special_float_in_a_json_value(t: Test) {
+fn test_a_special_float_in_a_json_value(t: Test) {
   let v: json.Value = json.Number(math.nan)
   t.equal(json.encode(v), want: "\"NaN\"")
   t.equal(json.decode<json.Value>("\"NaN\""), want: Ok(json.Text("NaN")))
 }
 
 // An opaque type has a codec in its home module (DOC-SPEC 4, `Json`).
-fn an_opaque_type_at_home(t: Test) {
+fn test_an_opaque_type_at_home(t: Test) {
   let c = Cents(amount: 5, unit: "USD")
   t.equal(json.encode(c), want: "{\"amount\":5,\"unit\":\"USD\"}")
   t.equal(json.decode<Cents>("{\"amount\":5,\"unit\":\"USD\"}"), want: Ok(c))
@@ -235,31 +235,31 @@ fn twice<T: Json>(x: T) -> Bool {
   json.decode<T>(json.encode(x)) == Ok(x)
 }
 
-fn a_json_bound(t: Test) {
+fn test_a_json_bound(t: Test) {
   t.equal(twice(Cents(amount: 1, unit: "USD")), want: true)
   t.equal(twice([time.ms(3)]), want: true)
 }
 
-fn prelude_sums_carry_a_tag(t: Test) {
+fn test_prelude_sums_carry_a_tag(t: Test) {
   let r: Result<Int, String> = Err("no")
   t.equal(json.encode(r), want: "{\"tag\":\"Err\",\"error\":\"no\"}")
   t.equal(json.decode<Result<Int, String>>("{\"tag\":\"Ok\",\"value\":1}"), want: Ok(Ok(1)))
   t.equal(json.encode(Less), want: "{\"tag\":\"Less\"}")
 }
 
-fn encode_is_a_function_value(t: Test) {
+fn test_encode_is_a_function_value(t: Test) {
   t.equal([1, 2].map(json.encode), want: ["1", "2"])
 }
 
 // JS-11: `http.json` builds the response; sending it is #159.
-fn http_json_builds_a_response(t: Test) {
+fn test_http_json_builds_a_response(t: Test) {
   let r = http.json(201, Pair(first: 1, second: 2))
   t.equal(r.status, want: 201)
   t.equal(r.headers, want: [("content-type", "application/json")])
   t.equal(r.body, want: "{\"first\":1,\"second\":2}".to_bytes())
 }
 
-fn std_records_have_codecs(t: Test) {
+fn test_std_records_have_codecs(t: Test) {
   let e: json.Error = json.Error(message: "m", path: "/a")
   t.equal(json.encode(e), want: "{\"message\":\"m\",\"path\":\"/a\"}")
   t.equal(
@@ -269,7 +269,7 @@ fn std_records_have_codecs(t: Test) {
 }
 
 // JS-2: a newtype over `Option` is nullable, so the outer `Some` wraps.
-fn a_newtype_over_option_wraps(t: Test) {
+fn test_a_newtype_over_option_wraps(t: Test) {
   let x: Option<Maybe> = Some(Maybe(None))
   t.equal(json.encode(x), want: "[null]")
   t.equal(json.decode<Option<Maybe>>("[null]"), want: Ok(x))
@@ -277,14 +277,14 @@ fn a_newtype_over_option_wraps(t: Test) {
 }
 
 // JS-3: only a variant field named `tag` clashes.
-fn a_record_field_named_tag(t: Test) {
+fn test_a_record_field_named_tag(t: Test) {
   let r = Tagged(a: Some(None), tag: 4)
   t.equal(json.encode(r), want: "{\"a\":[null],\"tag\":4}")
   t.equal(json.decode<Tagged>(json.encode(r)), want: Ok(r))
 }
 
 // JS-9: 980 levels round-trip; `encode` writes past 1,000, which `decode` then refuses.
-fn deep_nesting(t: Test) {
+fn test_deep_nesting(t: Test) {
   var tree = Leaf
   for i in 0..980 {
     tree = Node(left: Leaf, value: i, right: tree)

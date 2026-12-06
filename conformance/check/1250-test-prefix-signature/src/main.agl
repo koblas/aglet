@@ -1,0 +1,4 @@
+module app
+
+// Outside a test file `test_` is an ordinary name: E0800 alone (TN-3).
+fn test_in_a_shipped_file(t: Test) {}

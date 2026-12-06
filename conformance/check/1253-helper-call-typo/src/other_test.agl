@@ -1,0 +1,7 @@
+module app
+
+// Held back too: until the typo is fixed, any test file's helper may be
+// the one the misspelt name meant (TN-11).
+fn tear_down(t: Test) {
+  t.check(that: true, reason: "torn down")
+}

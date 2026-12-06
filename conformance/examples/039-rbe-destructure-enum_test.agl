@@ -1,6 +1,6 @@
 module destructure_enum
 
-fn describe_test(t: Test) {
+fn test_describe_test(t: Test) {
   t.equal(describe(Rgb(r: 122, g: 17, b: 40)), want: "Red: 122, green: 17, and blue: 40!")
   t.equal(describe(Blue), want: "The color is Blue!")
 }

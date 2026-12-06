@@ -1,0 +1,55 @@
+module app
+
+// A helper that takes only `Test` and is called is not a test.
+fn checks_two(t: Test) {
+  t.equal(double(1), want: 2)
+}
+
+// A helper used as a value counts as used.
+fn each_doubles(t: Test, n: Int) {
+  t.equal(double(n), want: n + n)
+}
+
+// Two helpers that call each other are both called (TN-5).
+fn is_even(n: Int) -> Bool {
+  if n == 0 {
+    true
+  } else {
+    is_odd(n - 1)
+  }
+}
+
+fn is_odd(n: Int) -> Bool {
+  if n == 0 {
+    false
+  } else {
+    is_even(n - 1)
+  }
+}
+
+fn test_doubles(t: Test) {
+  checks_two(t)
+  t.forall<Int>(each_doubles)
+}
+
+fn test_returns_ok(t: Test) -> Result<(), String> {
+  t.check(that: is_even(4), reason: "four is even")
+  return Ok(())
+}
+
+// Any parameter name is accepted.
+fn test_names_its_parameter(check: Test) {
+  check.equal(double(2), want: 4)
+}
+
+// A method is not a helper: nothing needs to call it (TN-2).
+type Probe = { hits: Int }
+
+impl Probe {
+  fn never_called(self) -> Int {
+    self.hits + counted()
+  }
+}
+
+// A use from a method counts as a call (TN-2, TN-5).
+fn counted() -> Int { 1 }

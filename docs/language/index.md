@@ -99,10 +99,13 @@ DOC-SPEC 12. The checker proves what interval arithmetic can prove, and the
 test runner checks the rest; no solver runs in the loop. `requires` and
 `ensures` clauses that are not proved statically are checked at run time.
 
-A test is an ordinary private function whose only parameter has type `Test`,
-conventionally named `t`, in a test file: `quote_test.agl` beside `quote.agl`,
-sharing its module's namespace. There is no test keyword. Test files are left
-out of builds.
+A test is an ordinary private function whose name starts with `test_` and
+whose only parameter has type `Test`, conventionally named `t`, in a test file:
+`quote_test.agl` beside `quote.agl`, sharing its module's namespace. There is
+no test keyword. A `test_` function with another signature, or a call to one,
+is E0802. Every other function in a test file is a helper, and a helper that
+nothing calls is E0803, so a test whose prefix was forgotten does not go unrun
+in silence. Test files are left out of builds.
 
 Specification tests live in `spec/*.spec.agl`, and integration tests, which may
 use the real `Io` from `t.system()`, in `spec/*.integration.agl`. A file under
@@ -110,11 +113,11 @@ use the real `Io` from `t.system()`, in `spec/*.integration.agl`. A file under
 modules it tests and sees only their `pub` items.
 
 ```rust
-fn discount_takes_a_quarter_off(t: Test) {
+fn test_discount_takes_a_quarter_off(t: Test) {
   t.equal(discounted(Money.usd(200), 25), want: Money.usd(150))
 }
 
-fn discount_never_raises_the_price(t: Test) {
+fn test_discount_never_raises_the_price(t: Test) {
   t.forall<(Money, Percent)>(fn(each, (price, pct)) {
     each.check(that: discounted(price, pct) <= price, reason: "the discount raised the price")
   })

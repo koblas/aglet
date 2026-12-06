@@ -1,14 +1,14 @@
 module app.spec
 
 // A specification test is not an integration test: E0821.
-fn uses_the_real_world(t: Test) {
+fn test_uses_the_real_world(t: Test) {
   let io = t.system()
   let _ = io
 }
 
 // Nor may it reach the real `Io` through an integration file's helper:
 // E0821 at the use.
-fn borrows_the_real_world(t: Test) {
+fn test_borrows_the_real_world(t: Test) {
   let _ = real_io(t)
 }
 
@@ -18,11 +18,11 @@ fn borrows_through_a_type(t: Test, r: Real) {
 }
 
 // Nor through a variant of an integration file's sum: E0821.
-fn picks_a_mode(t: Test) {
+fn test_picks_a_mode(t: Test) {
   let _ = Fake
   t.check(that: true, reason: "never runs")
 }
 
-fn reaches_through_an_int(t: Test) {
+fn test_reaches_through_an_int(t: Test) {
   let _ = 1.reach(t)
 }

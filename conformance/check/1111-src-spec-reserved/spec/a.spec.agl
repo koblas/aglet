@@ -1,6 +1,6 @@
 // The files under `spec/` keep `app.spec`.
 module app.spec
 
-fn ones(t: Test) {
+fn test_ones(t: Test) {
   t.equal(1, want: 1)
 }

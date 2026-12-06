@@ -1,0 +1,124 @@
+[
+  {
+    "code": "E0803",
+    "docs": "agl explain E0803",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "test_reaches",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 9
+              },
+              "file": "spec/live.integration.agl",
+              "start": {
+                "col": 4,
+                "line": 9
+              }
+            }
+          }
+        ],
+        "title": "rename to `test_reaches`"
+      }
+    ],
+    "message": "`reaches` is a helper that nothing calls; a test's name starts with `test_`, as in `test_reaches`",
+    "related": [],
+    "rule": "helper-never-called",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 9
+      },
+      "file": "spec/live.integration.agl",
+      "start": {
+        "col": 4,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0803",
+    "docs": "agl explain E0803",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "test_doubles_zero",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 10
+              },
+              "file": "spec/price.spec.agl",
+              "start": {
+                "col": 4,
+                "line": 10
+              }
+            }
+          }
+        ],
+        "title": "rename to `test_doubles_zero`"
+      }
+    ],
+    "message": "`doubles_zero` is a helper that nothing calls; a test's name starts with `test_`, as in `test_doubles_zero`",
+    "related": [],
+    "rule": "helper-never-called",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 10
+      },
+      "file": "spec/price.spec.agl",
+      "start": {
+        "col": 4,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0802",
+    "docs": "agl explain E0802",
+    "fixes": [],
+    "message": "`test_takes_two` is named as a test, but a test's only parameter is a plain `t: Test`; a test is `fn test_takes_two(t: Test)`, and a helper's name does not start with `test_`",
+    "related": [],
+    "rule": "test-signature",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 14
+      },
+      "file": "spec/price.spec.agl",
+      "start": {
+        "col": 4,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0821",
+    "docs": "agl explain E0821",
+    "fixes": [],
+    "message": "`test_live` is declared in an integration test file, which may use the real `Io`: only integration test files may use it",
+    "related": [],
+    "rule": "system-io-outside-integration",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 18
+      },
+      "file": "spec/price.spec.agl",
+      "start": {
+        "col": 3,
+        "line": 18
+      }
+    }
+  }
+]

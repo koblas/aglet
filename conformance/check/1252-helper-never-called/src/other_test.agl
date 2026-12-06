@@ -1,0 +1,6 @@
+module app
+
+// A repeated helper is E0196 alone: no use reaches it.
+fn shared(t: Test) {
+  t.check(that: true, reason: "repeated")
+}

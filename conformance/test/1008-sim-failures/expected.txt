@@ -1,66 +1,66 @@
-FAIL  app.a_wrong_file_content
+FAIL  app.test_a_wrong_file_content
       src/main_test.agl:14:3: t.equal: the values differ
           got:  "alpha"
           want: "beta"
-FAIL  app.a_missing_file_returns_err
+FAIL  app.test_a_missing_file_returns_err
       returned Err(NotFound("missing/a"))
-FAIL  app.a_wrong_error
+FAIL  app.test_a_wrong_error
       src/main_test.agl:24:3: t.equal: the values differ
           got:  Err(NotFound("x"))
           want: Err(Denied("x"))
-FAIL  app.a_wrong_duration
+FAIL  app.test_a_wrong_duration
       src/main_test.agl:29:3: t.equal: the values differ
           got:  time.ms(1500)
           want: time.seconds(1)
-FAIL  app.a_wrong_instant
+FAIL  app.test_a_wrong_instant
       src/main_test.agl:33:3: t.equal: the values differ
           got:  time.parse_rfc3339("2000-01-01T00:00:00Z")
           want: time.parse_rfc3339("2000-01-01T00:00:00.000000001Z")
-FAIL  app.a_wrong_platform
+FAIL  app.test_a_wrong_platform
       src/main_test.agl:37:3: t.equal: the values differ
           got:  Platform(os: Linux, arch: X64)
           want: Platform(os: Windows, arch: Arm64)
-FAIL  app.a_wrong_print
+FAIL  app.test_a_wrong_print
       src/main_test.agl:42:3: t.equal: the values differ
           got:  ["hello"]
           want: ["goodbye"]
-FAIL  app.a_wrong_roll
+FAIL  app.test_a_wrong_roll
       src/main_test.agl:46:3: t.equal: the values differ
           got:  2
           want: 6
-FAIL  app.a_wrong_log
+FAIL  app.test_a_wrong_log
       src/main_test.agl:51:3: t.equal: the values differ
           got:  ["\{\"level\":\"info\",\"message\":\"x\"\}"]
           want: []
-FAIL  app.a_trap_outside_isolate_ends_the_test
+FAIL  app.test_a_trap_outside_isolate_ends_the_test
       src/main.agl:4:3: trap Overflow: the result does not fit `Int`
-FAIL  app.not_built_inside_isolate_is_not_caught
+FAIL  app.test_not_built_inside_isolate_is_not_caught
       src/main_test.agl:62:23: not built yet in the bootstrap interpreter: `http.fetch` (step 5)
-FAIL  app.a_duration_out_of_range
+FAIL  app.test_a_duration_out_of_range
       src/main_test.agl:70:11: trap Overflow: the result does not fit `Duration`
-FAIL  app.a_cancelled_sleep_returns_err
+FAIL  app.test_a_cancelled_sleep_returns_err
       returned Err(Cancelled)
-FAIL  app.reversed_bounds
+FAIL  app.test_reversed_bounds
       src/main_test.agl:88:11: trap Contract: `low <= high` is false; low = 5, high = 1
-FAIL  app.a_wrong_generator
+FAIL  app.test_a_wrong_generator
       src/main_test.agl:95:3: t.equal: the values differ
           got:  rand.Seeded.from(-7046029254386353132)
           want: rand.Seeded.from(-1)
-FAIL  app.reversed_secure_bounds
+FAIL  app.test_reversed_secure_bounds
       src/main_test.agl:99:11: trap Contract: `low <= high` is false; low = 5, high = 1
-FAIL  app.the_clock_cannot_pass_the_last_instant
+FAIL  app.test_the_clock_cannot_pass_the_last_instant
       src/main_test.agl:104:3: trap Overflow: the clock would pass the last `Instant`
-FAIL  app.a_scripted_file_under_a_file
+FAIL  app.test_a_scripted_file_under_a_file
       src/main_test.agl:110:3: t.fail: testing.file: `a/b` is under a file
-FAIL  app.a_scripted_file_over_a_directory
+FAIL  app.test_a_scripted_file_over_a_directory
       src/main_test.agl:115:3: t.fail: testing.file: `d` is a directory
-FAIL  app.a_field_of_an_untyped_payload
+FAIL  app.test_a_field_of_an_untyped_payload
       src/main_test.agl:122:36: not built yet in the bootstrap interpreter: `.path` of a value the checker does not type yet (#149)
-FAIL  app.a_platform_does_not_show
+FAIL  app.test_a_platform_does_not_show
       src/main_test.agl:129:14: not built yet in the bootstrap interpreter: `show` of `env.Platform` (#149)
-FAIL  app.a_negative_advance
+FAIL  app.test_a_negative_advance
       src/main_test.agl:134:3: trap Contract: `span >= time.ns(0)` is false; span = -5s
-FAIL  app.a_wrong_program_output
+FAIL  app.test_a_wrong_program_output
       src/main_test.agl:142:3: t.equal: the values differ
           got:  0
           want: 1

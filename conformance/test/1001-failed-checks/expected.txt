@@ -1,15 +1,15 @@
-FAIL  app.records_differ
+FAIL  app.test_records_differ
       src/main_test.agl:4:3: t.equal: the values differ
           got:  Cart(items: [1, 2], owner: "ann")
           want: Cart(items: [1], owner: "ann")
-FAIL  app.sums_differ
+FAIL  app.test_sums_differ
       src/main_test.agl:8:3: t.equal: the values differ
           got:  Priced(total: 3, note: "a \"b\"\n")
           want: OutOfStock("x")
       src/main_test.agl:9:3: t.equal: the values differ
           got:  Unavailable
           want: Priced(total: -1, note: "")
-FAIL  app.keeps_going
+FAIL  app.test_keeps_going
       src/main_test.agl:14:3: t.equal: the values differ
           got:  1.5
           want: 2.0
@@ -22,12 +22,12 @@ FAIL  app.keeps_going
       src/main_test.agl:17:3: t.check: one is more than two
       src/main_test.agl:18:3: t.not_equal: the values are equal
           got:  "same"
-FAIL  app.checks_in_a_helper
+FAIL  app.test_checks_in_a_helper
       src/main_test.agl:26:3: t.check: positive
-FAIL  app.stops_at_fail
+FAIL  app.test_stops_at_fail
       src/main_test.agl:31:3: t.fail: gave up
-FAIL  app.returns_err
+FAIL  app.test_returns_err
       returned Err("not a number")
-ok    app.passes
+ok    app.test_passes
 
 7 tests: 1 passed, 6 failed

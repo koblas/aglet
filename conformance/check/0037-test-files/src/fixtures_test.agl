@@ -2,7 +2,7 @@ module app
 
 import std.time
 
-// Test files share the module's namespace: `swaps_twice` above uses `Pair`,
+// Test files share the module's namespace: `test_swaps_twice` uses `Pair`,
 // and this helper serves `main_test.agl`.
 fn time_step() -> time.Duration {
   time.ms(5)
@@ -15,6 +15,6 @@ impl Show for Probe {
   fn show(self) -> String { f"probe {self.hits}" }
 }
 
-fn shows_a_probe(t: Test) {
+fn test_shows_a_probe(t: Test) {
   t.equal(Probe(3).show(), want: "probe 3")
 }

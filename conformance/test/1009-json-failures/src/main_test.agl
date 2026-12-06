@@ -5,94 +5,94 @@ import std.math
 import std.time
 
 // Each decode fails, and the failing `t.equal` shows the `json.Error` (JS-8).
-fn a_wrong_kind(t: Test) {
+fn test_a_wrong_kind(t: Test) {
   t.equal(
     json.decode<Item>("{\"name\": 1, \"pct\": 2, \"sizes\": []}"),
     want: Ok(Item(name: "", pct: 0, sizes: [])),
   )
 }
 
-fn a_refinement_out_of_range(t: Test) {
+fn test_a_refinement_out_of_range(t: Test) {
   t.equal(
     json.decode<Item>("{\"name\": \"a\", \"pct\": 200, \"sizes\": []}"),
     want: Ok(Item(name: "", pct: 0, sizes: [])),
   )
 }
 
-fn a_bad_list_item(t: Test) {
+fn test_a_bad_list_item(t: Test) {
   t.equal(
     json.decode<Item>("{\"name\": \"a\", \"pct\": 2, \"sizes\": [1, \"x\"]}"),
     want: Ok(Item(name: "", pct: 0, sizes: [])),
   )
 }
 
-fn a_missing_field(t: Test) {
+fn test_a_missing_field(t: Test) {
   t.equal(json.decode<Item>("{\"name\": \"a\"}"), want: Ok(Item(name: "", pct: 0, sizes: [])))
 }
 
-fn a_fraction_for_an_int(t: Test) {
+fn test_a_fraction_for_an_int(t: Test) {
   t.equal(json.decode<Int>("1.5"), want: Ok(1))
 }
 
-fn an_int8_out_of_range(t: Test) {
+fn test_an_int8_out_of_range(t: Test) {
   t.equal(json.decode<Int8>("128"), want: Ok(0))
 }
 
-fn an_int_past_its_range(t: Test) {
+fn test_an_int_past_its_range(t: Test) {
   t.equal(json.decode<Int>("9223372036854775808"), want: Ok(0))
 }
 
-fn a_huge_exponent(t: Test) {
+fn test_a_huge_exponent(t: Test) {
   t.equal(json.decode<Int>("1e999999999999"), want: Ok(0))
 }
 
-fn a_float_past_its_range(t: Test) {
+fn test_a_float_past_its_range(t: Test) {
   t.equal(json.decode<Float>("1e400"), want: Ok(0.0))
 }
 
-fn a_tuple_of_the_wrong_length(t: Test) {
+fn test_a_tuple_of_the_wrong_length(t: Test) {
   t.equal(json.decode<(Int, Int)>("[1, 2, 3]"), want: Ok((0, 0)))
 }
 
-fn a_malformed_map_pair(t: Test) {
+fn test_a_malformed_map_pair(t: Test) {
   t.equal(json.decode<Map<Int, Int>>("[[1]]"), want: Ok(Map.from([])))
 }
 
-fn bad_base64(t: Test) {
+fn test_bad_base64(t: Test) {
   t.equal(json.decode<Bytes>("\"aGk\""), want: Ok("".to_bytes()))
 }
 
-fn bad_rfc3339(t: Test) {
+fn test_bad_rfc3339(t: Test) {
   t.equal(json.decode<time.Instant>("\"yesterday\""), want: Ok(t.io.now()))
 }
 
-fn a_fractional_duration(t: Test) {
+fn test_a_fractional_duration(t: Test) {
   t.equal(json.decode<time.Duration>("1.5"), want: Ok(time.ns(0)))
 }
 
-fn an_unknown_tag(t: Test) {
+fn test_an_unknown_tag(t: Test) {
   t.equal(json.decode<Shape>("{\"tag\": \"Nope\"}"), want: Ok(Empty))
 }
 
-fn a_missing_tag(t: Test) {
+fn test_a_missing_tag(t: Test) {
   t.equal(json.decode<Shape>("{\"radius\": 1.0}"), want: Ok(Empty))
 }
 
 // JS-5: duplicates are rejected.
-fn a_duplicate_key(t: Test) {
+fn test_a_duplicate_key(t: Test) {
   t.equal(json.decode<Map<String, Int>>("{\"a\": 1, \"a\": 2}"), want: Ok(Map.from([])))
 }
 
-fn a_duplicate_set_item(t: Test) {
+fn test_a_duplicate_set_item(t: Test) {
   t.equal(json.decode<Set<Int>>("[1, 2, 1]"), want: Ok(Set.from([])))
 }
 
-fn a_duplicate_key_in_parse(t: Test) {
+fn test_a_duplicate_key_in_parse(t: Test) {
   t.equal(json.parse("{\"a\": 1, \"a\": 2}"), want: Ok(json.Null))
 }
 
 // JS-9: text nested over 1,000 levels.
-fn too_deep(t: Test) {
+fn test_too_deep(t: Test) {
   var text = ""
   for _ in 0..1001 {
     text = f"{text}["
@@ -100,157 +100,157 @@ fn too_deep(t: Test) {
   t.equal(json.parse(text), want: Ok(json.Null))
 }
 
-fn a_plus_in_an_escape(t: Test) {
+fn test_a_plus_in_an_escape(t: Test) {
   t.equal(json.decode<String>("\"\\u+0e9\""), want: Ok(""))
 }
 
-fn bad_text(t: Test) {
+fn test_bad_text(t: Test) {
   t.equal(json.parse("{\"a\":\n }"), want: Ok(json.Null))
 }
 
-fn trailing_text(t: Test) {
+fn test_trailing_text(t: Test) {
   t.equal(json.parse("[1] x"), want: Ok(json.Null))
 }
 
-fn a_float_string_that_is_not_special(t: Test) {
+fn test_a_float_string_that_is_not_special(t: Test) {
   t.equal(json.decode<Float>("\"1.5\""), want: Ok(0.0))
 }
 
-fn an_error_returned(t: Test) -> Result<(), json.Error> {
+fn test_an_error_returned(t: Test) -> Result<(), json.Error> {
   let _ = json.decode<Shape>("{\"tag\": 1}")?
   return Ok(())
 }
 
-fn a_string_too_long(t: Test) {
+fn test_a_string_too_long(t: Test) {
   t.equal(json.decode<Code>("\"abcd\""), want: Ok("a"))
 }
 
-fn a_uint8_below_zero(t: Test) {
+fn test_a_uint8_below_zero(t: Test) {
   t.equal(json.decode<UInt8>("-1"), want: Ok(0))
 }
 
-fn a_float32_past_its_range(t: Test) {
+fn test_a_float32_past_its_range(t: Test) {
   t.equal(json.decode<Float32>("1e39"), want: Ok(0.0))
 }
 
-fn nan_in_the_wrong_case(t: Test) {
+fn test_nan_in_the_wrong_case(t: Test) {
   t.equal(json.decode<Float>("\"nan\""), want: Ok(math.nan))
 }
 
-fn unit_given_an_item(t: Test) {
+fn test_unit_given_an_item(t: Test) {
   t.equal(json.decode<()>("[1]"), want: Ok(()))
 }
 
-fn unit_given_null(t: Test) {
+fn test_unit_given_null(t: Test) {
   t.equal(json.decode<()>("null"), want: Ok(()))
 }
 
-fn a_nested_option_given_an_empty_array(t: Test) {
+fn test_a_nested_option_given_an_empty_array(t: Test) {
   t.equal(json.decode<Option<Option<Int>>>("[]"), want: Ok(None))
 }
 
-fn a_nested_option_given_two_items(t: Test) {
+fn test_a_nested_option_given_two_items(t: Test) {
   t.equal(json.decode<Option<Option<Int>>>("[1,2]"), want: Ok(None))
 }
 
-fn a_string_map_given_an_array(t: Test) {
+fn test_a_string_map_given_an_array(t: Test) {
   t.equal(json.decode<Map<String, Int>>("[[\"a\",1]]"), want: Ok(Map.from([])))
 }
 
-fn an_int_map_given_an_object(t: Test) {
+fn test_an_int_map_given_an_object(t: Test) {
   t.equal(json.decode<Map<Int, Int>>("{\"1\":1}"), want: Ok(Map.from([])))
 }
 
-fn a_duplicate_pair_key(t: Test) {
+fn test_a_duplicate_pair_key(t: Test) {
   t.equal(json.decode<Map<Int, Int>>("[[1,1],[1,2]]"), want: Ok(Map.from([])))
 }
 
 // JS-1: `decode<json.Value>` reads raw JSON, so a tagged form is an object.
-fn a_tagged_form_is_an_object(t: Test) {
+fn test_a_tagged_form_is_an_object(t: Test) {
   t.equal(json.decode<json.Value>("{\"tag\":\"Null\"}"), want: Ok(json.Null))
 }
 
 // JS-10: a string key runs its refinement's check.
-fn a_string_key_out_of_its_refinement(t: Test) {
+fn test_a_string_key_out_of_its_refinement(t: Test) {
   t.equal(json.decode<Map<Code, Int>>("{\"abcd\":1}"), want: Ok(Map.from([])))
 }
 
 // A std constructor's type is not settled until #149.
-fn an_unsettled_std_value(t: Test) {
+fn test_an_unsettled_std_value(t: Test) {
   t.equal(json.encode(json.Null), want: "")
 }
 
 // A refinement whose check does not run yet has no codec (#106).
-fn a_matching_refinement(t: Test) {
+fn test_a_matching_refinement(t: Test) {
   t.equal(json.decode<Sku>("\"A-100\"").is_ok(), want: true)
 }
 
 // JS-15: a codec that does not close stops at the bound.
-fn a_codec_that_does_not_close(t: Test) {
+fn test_a_codec_that_does_not_close(t: Test) {
   let n: Nest<Int> = End
   t.equal(json.encode(n), want: "")
 }
 
 // JS-6: a lone surrogate escape and a leading byte order mark are refused.
-fn a_lone_surrogate(t: Test) {
+fn test_a_lone_surrogate(t: Test) {
   t.equal(json.parse("\"\\ud800\""), want: Ok(json.Null))
 }
 
-fn a_leading_bom(t: Test) {
+fn test_a_leading_bom(t: Test) {
   t.equal(json.parse("\u{FEFF}1"), want: Ok(json.Null))
 }
 
 // JS-7 holds for `parse` too.
-fn a_number_past_float_in_parse(t: Test) {
+fn test_a_number_past_float_in_parse(t: Test) {
   t.equal(json.parse("1e400"), want: Ok(json.Null))
 }
 
 // JS-12: a `Duration` is within `Int` nanoseconds.
-fn a_duration_past_int(t: Test) {
+fn test_a_duration_past_int(t: Test) {
   t.equal(json.decode<time.Duration>("9223372036854775808"), want: Ok(time.ms(0)))
 }
 
-fn a_newtype_given_the_wrong_kind(t: Test) {
+fn test_a_newtype_given_the_wrong_kind(t: Test) {
   t.equal(json.decode<Ref>("\"1\""), want: Ok(Ref(0)))
 }
 
-fn a_list_given_an_object(t: Test) {
+fn test_a_list_given_an_object(t: Test) {
   t.equal(json.decode<List<Int>>("{}"), want: Ok([]))
 }
 
-fn a_set_given_an_object(t: Test) {
+fn test_a_set_given_an_object(t: Test) {
   t.equal(json.decode<Set<Int>>("{}"), want: Ok(Set.from([])))
 }
 
-fn a_float_refinement_given_nan(t: Test) {
+fn test_a_float_refinement_given_nan(t: Test) {
   t.equal(json.decode<Ratio>("\"NaN\""), want: Ok(0.0))
 }
 
-fn a_float_refinement_out_of_range(t: Test) {
+fn test_a_float_refinement_out_of_range(t: Test) {
   t.equal(json.decode<Ratio>("1.5"), want: Ok(0.0))
 }
 
-fn a_list_too_short(t: Test) {
+fn test_a_list_too_short(t: Test) {
   t.equal(json.decode<Few>("[]"), want: Ok([1]))
 }
 
-fn bytes_too_short(t: Test) {
+fn test_bytes_too_short(t: Test) {
   t.equal(json.decode<Key>("\"\""), want: Ok("a".to_bytes()))
 }
 
-fn prelude_refinements(t: Test) {
+fn test_prelude_refinements(t: Test) {
   t.equal(json.decode<Natural>("-1"), want: Ok(0))
   t.equal(json.decode<Positive>("0"), want: Ok(1))
   t.equal(json.decode<Byte>("256"), want: Ok(0))
 }
 
 // `Trap`'s codec is not built yet (#168).
-fn a_trap(t: Test) {
+fn test_a_trap(t: Test) {
   t.equal(json.decode<Result<Int, Trap>>("{\"tag\":\"Ok\",\"value\":1}").is_ok(), want: true)
 }
 
 // Decoding reserves the tree its text may need first.
-fn text_past_the_heap(t: Test) {
+fn test_text_past_the_heap(t: Test) {
   var items = "0"
   for _ in 0..19 {
     items = f"{items},{items}"
@@ -259,6 +259,6 @@ fn text_past_the_heap(t: Test) {
 }
 
 // JS-5, JS-10: two member names equal under the key's order; the path names the later.
-fn a_duplicate_member_under_the_key_order(t: Test) {
+fn test_a_duplicate_member_under_the_key_order(t: Test) {
   t.equal(json.decode<Map<Loose, Int>>("{\"a\":1,\"b\":2}"), want: Ok(Map.from([])))
 }

@@ -1,0 +1,11 @@
+module app
+
+// A foreign idiom cannot be a misspelt call to a helper: E0803 is
+// reported beside it (TN-11).
+fn test_asserts(t: Test) {
+  assert_eq(1, 1)
+}
+
+fn forgot(t: Test) {
+  t.check(that: true, reason: "never runs")
+}

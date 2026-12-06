@@ -1,5 +1,5 @@
 module constants
 
-fn constant_arithmetic(t: Test) {
+fn test_constant_arithmetic(t: Test) {
   t.equal(d.trunc(), want: Some(600_000_000_000))
 }

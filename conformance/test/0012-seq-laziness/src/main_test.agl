@@ -1,6 +1,6 @@
 module app
 
-fn adapters_run_nothing(t: Test) {
+fn test_adapters_run_nothing(t: Test) {
   let xs = [1, 2, 3].seq()
   let mapped: Seq<Int> = xs.map(fn(n) { todo })
   let chained: Seq<Int> = xs.filter(fn(n) { todo })
@@ -15,38 +15,38 @@ fn adapters_run_nothing(t: Test) {
   t.equal(chunked.limit(0).count(), want: 0)
 }
 
-fn limit_pulls_no_more_than_it_gives(t: Test) {
+fn test_limit_pulls_no_more_than_it_gives(t: Test) {
   t.equal(Seq.count_from(0).map(below(2)).limit(2).to_list(), want: [0, 1])
   t.equal(Seq.count_from(0).map(below(1)).limit(1).count(), want: 1)
   t.equal(Seq.count_from(0).map(below(0)).limit(0).count(), want: 0)
 }
 
-fn keep_while_stops_at_the_first_false(t: Test) {
+fn test_keep_while_stops_at_the_first_false(t: Test) {
   let xs = Seq.count_from(0)
     .map(below(4))
     .keep_while(fn(n) { n < 3 })
   t.equal(xs.to_list(), want: [0, 1, 2])
 }
 
-fn skip_while_stops_testing_at_the_first_false(t: Test) {
+fn test_skip_while_stops_testing_at_the_first_false(t: Test) {
   // The predicate traps on 3: it is never tested past the first false.
   let xs = Seq.count_from(0)
     .skip_while(fn(n) { below(3)(n) < 2 })
   t.equal(xs.limit(2).to_list(), want: [2, 3])
 }
 
-fn zip_pulls_self_then_other(t: Test) {
+fn test_zip_pulls_self_then_other(t: Test) {
   // `other` ends after two items: `self` gives a third, which is pulled.
   let xs = Seq.count_from(0).map(below(3)).zip([7, 8].seq())
   t.equal(xs.to_list(), want: [(0, 7), (1, 8)])
 }
 
-fn chain_pulls_more_only_after_self(t: Test) {
+fn test_chain_pulls_more_only_after_self(t: Test) {
   let xs = [1, 2].seq().chain(Seq.count_from(0).map(below(1)))
   t.equal(xs.limit(3).to_list(), want: [1, 2, 0])
 }
 
-fn first_and_find_stop_early(t: Test) {
+fn test_first_and_find_stop_early(t: Test) {
   t.equal(Seq.count_from(0).map(below(1)).first(), want: Some(0))
   t.equal(
     Seq.count_from(0)
@@ -68,17 +68,17 @@ fn first_and_find_stop_early(t: Test) {
   )
 }
 
-fn skip_pulls_only_when_asked(t: Test) {
+fn test_skip_pulls_only_when_asked(t: Test) {
   let xs = Seq.count_from(0).map(below(4)).skip(3)
   t.equal(xs.first(), want: Some(3))
 }
 
-fn chunks_pull_one_chunk_at_a_time(t: Test) {
+fn test_chunks_pull_one_chunk_at_a_time(t: Test) {
   let xs = Seq.count_from(0).map(below(4)).chunks(2)
   t.equal(xs.first(), want: Some([0, 1]))
 }
 
-fn split_first_pulls_one(t: Test) {
+fn test_split_first_pulls_one(t: Test) {
   let xs = Seq.count_from(0).map(below(1))
   t.equal(
     xs.split_first()

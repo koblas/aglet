@@ -17,9 +17,9 @@ use crate::Unit;
 use crate::modules::{FileKind, Package};
 use crate::scope::Resolved;
 use crate::syntax::Ast;
-use crate::types::{Env, Facts, TEST};
+use crate::types::{Env, Facts};
 use agl_ir::{self as ir, FuncId, Program, Shape, TypeId, TypeInfo};
-use agl_syntax::{Child, Keyword, Punct, SyntaxKind, TokenKind};
+use agl_syntax::{Child, Punct, SyntaxKind, TokenKind};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
@@ -538,10 +538,9 @@ fn type_shape(ast: &Ast<'_>, decl: u32) -> Option<Shape> {
     ))
 }
 
-/// The test functions (TS-6): in a unit test or spec file, never an
-/// integration one; top-level, not `pub`, no type parameters, exactly one
-/// parameter, positional, of type `Test`; returning `()` or a
-/// `Result<(), E>`. By path, then source order.
+/// The test functions (TS-6, TN-1): in a unit test or spec file, never an
+/// integration one; top-level, named `test_…` and shaped like a test. By
+/// path, then source order.
 fn tests(input: &Input<'_>, ids: &Ids) -> Vec<ir::TestFn> {
     let mut out = Vec::new();
     for (unit, u) in input.units.iter().enumerate() {
@@ -561,7 +560,7 @@ fn tests(input: &Input<'_>, ids: &Ids) -> Vec<ir::TestFn> {
             .get(module)
             .map_or("", |m| m.path.as_str());
         for f in ast.nodes(root) {
-            if ast.kind(f) != Some(SyntaxKind::FnDecl) || !is_test(&ast, f) {
+            if ast.kind(f) != Some(SyntaxKind::FnDecl) || !crate::test_fns::is_test(&ast, f) {
                 continue;
             }
             if let Some(&func) = ids.funcs.get(&(unit, f)) {
@@ -573,56 +572,4 @@ fn tests(input: &Input<'_>, ids: &Ids) -> Vec<ir::TestFn> {
         }
     }
     out
-}
-
-fn is_test(ast: &Ast<'_>, f: u32) -> bool {
-    if ast.has_keyword(f, Keyword::Pub) || ast.node_of(f, SyntaxKind::TypeParams).is_some() {
-        return false;
-    }
-    let Some(list) = ast.node_of(f, SyntaxKind::ParamList) else {
-        return false;
-    };
-    let labeled = ast.tokens(list).any(|t| {
-        ast.token(t)
-            .is_some_and(|k| k.kind == agl_syntax::TokenKind::Punct(agl_syntax::Punct::Semi))
-    });
-    let params: Vec<u32> = ast
-        .nodes(list)
-        .filter(|&p| ast.kind(p) == Some(SyntaxKind::Param))
-        .collect();
-    let [p] = params.as_slice() else {
-        return false;
-    };
-    if labeled || ast.has_keyword(*p, Keyword::Mut) || ast.has_keyword(*p, Keyword::Take) {
-        return false;
-    }
-    let is_test_type = ast
-        .node_of(*p, SyntaxKind::PathType)
-        .is_some_and(|t| plain_type(ast, t, TEST));
-    if !is_test_type {
-        return false;
-    }
-    // The result: none, or `Result<(), E>`.
-    let result = ast
-        .nodes(f)
-        .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
-        .last();
-    match result {
-        None => true,
-        Some(r) => {
-            plain_type(ast, r, "Result")
-                && ast
-                    .type_args(r)
-                    .first()
-                    .is_some_and(|&a| ast.kind(a) == Some(SyntaxKind::UnitType))
-        }
-    }
-}
-
-/// Whether type node `t` is the unqualified prelude type `name`. The
-/// prelude names cannot be declared again (E0196), so the name decides.
-fn plain_type(ast: &Ast<'_>, t: u32, name: &str) -> bool {
-    ast.kind(t) == Some(SyntaxKind::PathType)
-        && ast.qualifier(t).is_none()
-        && ast.upper(t).is_some_and(|u| ast.text(u) == name)
 }

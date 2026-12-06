@@ -13,36 +13,36 @@ fn none(n: Int) -> Int {
   n - n
 }
 
-fn hex_past_the_heap_limit(t: Test) {
+fn test_hex_past_the_heap_limit(t: Test) {
   t.equal(rand.Secure.from(t.io.rand).hex(bytes: huge(10)).len(), want: 0)
 }
 
-fn token_past_the_heap_limit(t: Test) {
+fn test_token_past_the_heap_limit(t: Test) {
   t.equal(rand.Secure.from(t.io.rand).token(bytes: huge(10)).len(), want: 0)
 }
 
-fn secure_bytes_past_the_heap_limit(t: Test) {
+fn test_secure_bytes_past_the_heap_limit(t: Test) {
   t.equal(rand.Secure.from(t.io.rand).bytes(huge(100)).len(), want: 0)
 }
 
-fn seeded_bytes_past_the_heap_limit(t: Test) {
+fn test_seeded_bytes_past_the_heap_limit(t: Test) {
   var g = rand.Seeded.from(1)
   t.equal(g.bytes(huge(100)).len(), want: 0)
 }
 
 // The list fits; its shuffled copy does not.
-fn a_shuffled_copy_past_the_heap_limit(t: Test) {
+fn test_a_shuffled_copy_past_the_heap_limit(t: Test) {
   let xs = list.repeat(0, count: 300000)
   var g = rand.Seeded.from(1)
   t.equal(g.shuffle(xs).len(), want: 0)
 }
 
-fn a_secure_shuffled_copy_past_the_heap_limit(t: Test) {
+fn test_a_secure_shuffled_copy_past_the_heap_limit(t: Test) {
   let xs = list.repeat(0, count: 300000)
   t.equal(rand.Secure.from(t.io.rand).shuffle(xs).len(), want: 0)
 }
 
 // `Positive` is not checked at run time yet (#106).
-fn a_hex_of_no_bytes(t: Test) {
+fn test_a_hex_of_no_bytes(t: Test) {
   t.equal(rand.Secure.from(t.io.rand).hex(bytes: none(1)), want: "")
 }

@@ -5,7 +5,7 @@ import std.time
 
 // The surrounding cancellation does not reach a shielded scope: cleanup
 // after a deadline can still do I/O (DOC-SPEC 11, 10).
-fn shielded_ignores_the_outer_cancellation(t: Test) {
+fn test_shielded_ignores_the_outer_cancellation(t: Test) {
   let r = t.io
     .within(time.ms(10), fn(inner) {
       testing.advance(inner, time.ms(10))
@@ -20,7 +20,7 @@ fn shielded_ignores_the_outer_cancellation(t: Test) {
 }
 
 // Its own deadline still holds, so it cannot hang.
-fn shielded_has_its_own_deadline(t: Test) {
+fn test_shielded_has_its_own_deadline(t: Test) {
   let r = t.io.shielded(time.ms(20), fn(safe) { outcome(safe.clock.sleep(time.seconds(5))) })
   t.equal(r, want: TimedOut)
   t.equal(t.io.elapsed(), want: time.ms(20))
@@ -28,7 +28,7 @@ fn shielded_has_its_own_deadline(t: Test) {
 
 // A shielded deadline may be later than its parent's: it is its own
 // (the exception to "never later than its parent's").
-fn a_shielded_deadline_outlasts_its_parent(t: Test) {
+fn test_a_shielded_deadline_outlasts_its_parent(t: Test) {
   let r = t.io
     .within(time.ms(10), fn(inner) {
       inner.shielded(time.ms(100), fn(safe) { outcome(safe.clock.sleep(time.ms(50))) })
@@ -37,13 +37,13 @@ fn a_shielded_deadline_outlasts_its_parent(t: Test) {
   t.equal(t.io.elapsed(), want: time.ms(50))
 }
 
-fn shielded_finishes(t: Test) {
+fn test_shielded_finishes(t: Test) {
   t.equal(t.io.shielded(time.seconds(1), fn(safe) { 3 }), want: Finished(3))
 }
 
 // Inside a shielded scope a nested `within` is bounded by the shield's
 // deadline, not the cancelled parent's.
-fn within_inside_shielded(t: Test) {
+fn test_within_inside_shielded(t: Test) {
   let r = t.io
     .within(time.ms(10), fn(inner) {
       testing.advance(inner, time.ms(10))
@@ -63,7 +63,7 @@ fn within_inside_shielded(t: Test) {
 
 // A group's cancellation stops at a shield: the task's shielded cleanup
 // still prints after the body cancelled it.
-fn a_group_cancellation_stops_at_a_shield(t: Test) {
+fn test_a_group_cancellation_stops_at_a_shield(t: Test) {
   t.io
     .group(fn(g) {
       let job = g.spawn(fn(io) {

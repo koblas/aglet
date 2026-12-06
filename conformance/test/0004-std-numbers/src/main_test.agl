@@ -1,6 +1,6 @@
 module app
 
-fn int_members(t: Test) {
+fn test_int_members(t: Test) {
   t.equal((-3).abs(), want: 3)
   t.equal(3.min(5), want: 3)
   t.equal(3.max(5), want: 5)
@@ -16,7 +16,7 @@ fn int_members(t: Test) {
   t.equal(3.to_float(), want: 3.0)
 }
 
-fn int_parse(t: Test) {
+fn test_int_parse(t: Test) {
   t.equal(Int.parse("-42"), want: Some(-42))
   t.equal(Int.parse("0"), want: Some(0))
   t.equal(Int.parse("+1"), want: None)
@@ -26,7 +26,7 @@ fn int_parse(t: Test) {
   t.equal(Int.parse("9223372036854775808"), want: None)
 }
 
-fn sized_members(t: Test) {
+fn test_sized_members(t: Test) {
   let a: Int8 = 100
   t.equal(a.checked_add(100), want: None)
   t.equal(a.checked_add(27), want: Some(127))
@@ -70,7 +70,7 @@ fn sized_members(t: Test) {
   t.equal(UInt32.truncate(-1), want: 4294967295)
 }
 
-fn float_members(t: Test) {
+fn test_float_members(t: Test) {
   let nan = 0.0 / 0.0
   t.equal((-1.5).abs(), want: 1.5)
   t.equal(nan.max(1.0).is_nan(), want: true)
@@ -93,7 +93,7 @@ fn float_members(t: Test) {
   t.equal(f"{negative_zero.max(0.0)}", want: "-0.0")
 }
 
-fn float_parse_reads_show_back(t: Test) {
+fn test_float_parse_reads_show_back(t: Test) {
   t.equal(Float.parse("2.5"), want: Some(2.5))
   t.equal(Float.parse("-1e3"), want: Some(-1000.0))
   t.equal(Float.parse("1."), want: None)
@@ -108,14 +108,14 @@ fn float_parse_reads_show_back(t: Test) {
   t.equal(Float.parse(f"{third}"), want: Some(third))
 }
 
-fn float32(t: Test) {
+fn test_float32(t: Test) {
   let x: Float32 = 0.1
   t.equal(f"{x}", want: "0.1")
   t.equal(f"{Float32.nearest(0.1)}", want: "0.1")
   t.equal(x.to_float() == 0.1, want: false)
 }
 
-fn show_text(t: Test) {
+fn test_show_text(t: Test) {
   let twelve = 12.0
   let third = 7.0 / 3.0
   t.equal(f"{twelve}", want: "12.0")
@@ -129,13 +129,13 @@ fn show_text(t: Test) {
   t.equal(f"\{{n}\}", want: "{4}")
 }
 
-fn show_goes_through_the_impl(t: Test) {
+fn test_show_goes_through_the_impl(t: Test) {
   let c = Cents(3)
   t.equal(f"{c}", want: "3 cents")
   t.equal(c.show(), want: "inherent")
 }
 
-fn refinements_check_with_of(t: Test) {
+fn test_refinements_check_with_of(t: Test) {
   t.equal(Percent.of(150), want: None)
   t.equal(Percent.of(100), want: Some(100))
   t.equal(Percent.of(-1), want: None)

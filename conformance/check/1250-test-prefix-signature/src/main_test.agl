@@ -1,0 +1,50 @@
+module app
+
+// A test is private (TN-4).
+pub fn test_is_public(t: Test) {}
+
+fn test_is_generic<T>(t: Test) {}
+
+fn test_takes_two(t: Test, n: Int) {}
+
+fn test_takes_none() {}
+
+fn test_is_labeled(; t: Test) {}
+
+fn test_takes_an_int(n: Int) {}
+
+fn test_returns_an_int(t: Test) -> Int { 0 }
+
+fn test_returns_an_option(t: Test) -> Option<()> { None }
+
+fn test_returns_a_value_result(t: Test) -> Result<Int, String> {
+  Ok(1)
+}
+
+// `-> ()` is no result: E0010 alone, whose fix drops it.
+fn test_returns_unit(t: Test) -> () {}
+
+// A misnamed helper's uses are not reported again: E0802 at its
+// declaration only.
+fn test_calls_a_misnamed_helper(t: Test) {
+  test_takes_two(t, 1)
+}
+
+// A method is never a test (TN-2).
+type Probe = { hits: Int }
+
+impl Probe {
+  fn test_hits(self) -> Int {
+    self.hits
+  }
+}
+
+interface Counted {
+  fn test_count(self) -> Int
+}
+
+impl Counted for Probe {
+  fn test_count(self) -> Int {
+    self.hits
+  }
+}

@@ -14,7 +14,7 @@ const TESTS: &str = r#"module app
 
 import std.list
 
-fn grows_past_the_limit(t: Test) {
+fn test_grows_past_the_limit(t: Test) {
   var xs = [1]
   for {
     xs = list.concat([xs, xs])
@@ -22,7 +22,7 @@ fn grows_past_the_limit(t: Test) {
   t.equal(xs.len(), want: 0)
 }
 
-fn appends_to_itself(t: Test) {
+fn test_appends_to_itself(t: Test) {
   var xs = [1, 2, 3]
   for {
     let copy = xs
@@ -31,7 +31,7 @@ fn appends_to_itself(t: Test) {
   t.equal(xs.len(), want: 0)
 }
 
-fn recurses_without_end(t: Test) {
+fn test_recurses_without_end(t: Test) {
   t.equal(down(0), want: 0)
 }
 

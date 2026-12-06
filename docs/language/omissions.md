@@ -38,7 +38,7 @@ grow from what models actually write.
 | E0040 | `.iter()`, `.collect()`, `.take(n)` | `.seq()`, `.to_list()`, `.limit(n)` | Built |
 | E0041 | `yield` | Return a `Seq` built with `Seq.unfold` | Built |
 | E0042 | `${x}`, `\(x)`, `format!(...)`, `"%d" % n`, backtick strings | An `f` literal, `f"{x}"` | Built |
-| E0043 | `test name { }`, `expect`, `#[test]`, `assert_eq!`, `func TestX(t *testing.T)` | `fn name(t: Test)` in a `_test.agl` file, with `t.equal(got, want: w)` | Built |
+| E0043 | `test name { }`, `expect`, `#[test]`, `assert_eq!`, `func TestX(t *testing.T)` | `fn test_name(t: Test)` in a `_test.agl` file, with `t.equal(got, want: w)` | Built |
 | E0044 | `loop { }`, `while (true)`, `for (;;)` | `for { }`; `while true` is not canonical (E0010) | Built |
 
 E0042 is foreign string interpolation. Block comments, `/* ... */`, which

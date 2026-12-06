@@ -1,11 +1,11 @@
-ok    app.captures_by_value
-ok    app.closures_are_values
-ok    app.nested_capture
-ok    app.self_captured_in_a_method
-ok    app.closures_in_std_methods
-ok    app.return_leaves_only_the_closure
-ok    app.try_leaves_only_the_closure
-ok    app.constructors_and_std_functions_are_values
-ok    app.a_deep_chain_of_closures_drops
+ok    app.test_captures_by_value
+ok    app.test_closures_are_values
+ok    app.test_nested_capture
+ok    app.test_self_captured_in_a_method
+ok    app.test_closures_in_std_methods
+ok    app.test_return_leaves_only_the_closure
+ok    app.test_try_leaves_only_the_closure
+ok    app.test_constructors_and_std_functions_are_values
+ok    app.test_a_deep_chain_of_closures_drops
 
 9 tests: 9 passed, 0 failed

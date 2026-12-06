@@ -1,18 +1,18 @@
-ok    app.deferred_calls_run_last_first
-ok    app.return_and_tail_run_them
-ok    app.each_iteration_runs_its_own
-ok    app.an_inner_block_runs_its_own
-ok    app.arguments_are_evaluated_late
-ok    app.a_question_mark_skips_them
-ok    app.a_trap_skips_them
-ok    app.cancellation_skips_them
-ok    app.a_deferred_finish_publishes
-ok    app.an_abandoned_writer_publishes_nothing
-ok    app.a_deferred_error_is_the_result
-ok    app.a_deferred_return_runs_the_outer_calls
-ok    app.a_deferred_continue_goes_on
-ok    app.a_trap_abandons_a_writer
-ok    app.cancellation_abandons_a_writer
-ok    app.a_returned_cancellation_runs_them
+ok    app.test_deferred_calls_run_last_first
+ok    app.test_return_and_tail_run_them
+ok    app.test_each_iteration_runs_its_own
+ok    app.test_an_inner_block_runs_its_own
+ok    app.test_arguments_are_evaluated_late
+ok    app.test_a_question_mark_skips_them
+ok    app.test_a_trap_skips_them
+ok    app.test_cancellation_skips_them
+ok    app.test_a_deferred_finish_publishes
+ok    app.test_an_abandoned_writer_publishes_nothing
+ok    app.test_a_deferred_error_is_the_result
+ok    app.test_a_deferred_return_runs_the_outer_calls
+ok    app.test_a_deferred_continue_goes_on
+ok    app.test_a_trap_abandons_a_writer
+ok    app.test_cancellation_abandons_a_writer
+ok    app.test_a_returned_cancellation_runs_them
 
 16 tests: 16 passed, 0 failed

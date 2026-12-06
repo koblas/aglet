@@ -1,0 +1,6 @@
+module app
+
+// A helper in another test file of the module is used from here.
+fn test_uses_a_shared_helper(t: Test) {
+  checks_two(t)
+}

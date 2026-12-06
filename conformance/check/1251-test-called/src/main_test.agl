@@ -1,0 +1,21 @@
+module app
+
+fn test_checks(t: Test) {
+  t.check(that: true, reason: "true holds")
+}
+
+// Only the runner calls a test: a call is E0802.
+fn test_calls_another(t: Test) {
+  test_checks(t)
+}
+
+// So is a use as a value (TN-1).
+fn test_holds_another(t: Test) {
+  let f = test_checks
+  f(t)
+}
+
+// And a test that calls itself.
+fn test_recurses(t: Test) {
+  test_recurses(t)
+}

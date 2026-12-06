@@ -1,10 +1,10 @@
 module structs
 
-fn rect_area_test(t: Test) {
+fn test_rect_area_test(t: Test) {
   let r = Rectangle(top_left: Point(x: 0.0, y: 2.0), bottom_right: Point(x: 3.0, y: 0.0))
   t.equal(rect_area(r), want: 6.0)
 }
 
-fn square_test(t: Test) {
+fn test_square_test(t: Test) {
   t.equal(rect_area(square(Point(x: 1.0, y: 1.0), side: 2.0)), want: 4.0)
 }

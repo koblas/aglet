@@ -1,0 +1,10 @@
+module app
+
+pub fn double(n: Int) -> Int {
+  n * 2
+}
+
+// Outside a test file `test_` is an ordinary name (TN-3).
+fn test_like(n: Int) -> Int {
+  n + 1
+}

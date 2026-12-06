@@ -1,0 +1,6 @@
+module app
+
+// A call from another test file of the module.
+fn test_calls_across_files(t: Test) {
+  test_checks(t)
+}

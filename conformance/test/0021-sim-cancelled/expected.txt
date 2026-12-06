@@ -1,6 +1,6 @@
-ok    app.every_blocking_call_returns_cancelled
-ok    app.the_same_calls_pass_in_a_live_scope
-ok    app.streams_in_a_cancelled_scope
-ok    app.a_lent_reader_follows_the_inner_scope
+ok    app.test_every_blocking_call_returns_cancelled
+ok    app.test_the_same_calls_pass_in_a_live_scope
+ok    app.test_streams_in_a_cancelled_scope
+ok    app.test_a_lent_reader_follows_the_inner_scope
 
 4 tests: 4 passed, 0 failed

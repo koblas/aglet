@@ -1,5 +1,5 @@
 module app.quotes
 
-fn prices(t: Test) {
+fn test_prices(t: Test) {
   t.equal(price(t.io), want: Ok(1))
 }

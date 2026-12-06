@@ -1,6 +1,6 @@
 module app
 
-fn one_head_instances(t: Test) {
+fn test_one_head_instances(t: Test) {
   t.equal(d(Box(v: 1, w: 0)), want: "box of int 1")
   t.equal(d(Box(v: "s", w: 0)), want: "box of string s")
   let ints: Bag<Int> = Bag([])
@@ -12,7 +12,7 @@ fn one_head_instances(t: Test) {
   t.equal(shown(Box(v: "s", w: 0)), want: "<string box>")
 }
 
-fn tuples_unit_and_functions(t: Test) {
+fn test_tuples_unit_and_functions(t: Test) {
   t.equal(d((1, 2)), want: "two ints")
   t.equal(d(("a", "b")), want: "two strings")
   t.equal(d(()), want: "unit")
@@ -20,25 +20,25 @@ fn tuples_unit_and_functions(t: Test) {
   t.equal(f.describe(), want: "function giving 42")
 }
 
-fn blanket_impls(t: Test) {
+fn test_blanket_impls(t: Test) {
   t.equal(tags(1), want: "tagged")
   t.equal(tags(Coin(1)), want: "tagged")
   t.equal(Coin(1).tag(), want: "tagged")
 }
 
-fn associated_functions_through_a_bound(t: Test) {
+fn test_associated_functions_through_a_bound(t: Test) {
   let c: Coin = made()
   t.equal(c, want: Coin(0))
   t.equal(text(Coin(3)), want: "3 cents")
 }
 
-fn functions_as_values(t: Test) {
+fn test_functions_as_values(t: Test) {
   t.equal([1, 2].map(shown), want: ["<1>", "<2>"])
   t.equal([Box(v: 1, w: 0)].map(d), want: ["box of int 1"])
   t.equal([5, 200].map(Pct.of), want: [Some(5), None])
 }
 
-fn refinements_use_their_base(t: Test) {
+fn test_refinements_use_their_base(t: Test) {
   let p: Pct = 7
   t.equal(shown(p), want: "<7>")
   t.equal(f"{p}", want: "7")
@@ -48,7 +48,7 @@ fn refinements_use_their_base(t: Test) {
   t.equal(p.describe(), want: "7 percent")
 }
 
-fn union_members_of_one_head(t: Test) {
+fn test_union_members_of_one_head(t: Test) {
   t.equal(which(Err(Box(v: "x", w: 0))), want: "string x")
   t.equal(which(Err(Box(v: 4, w: 0))), want: "int 4")
   t.equal(told(Err(Box(v: 4, w: 0))), want: "box of int 4 / int box / box of int 4")
@@ -58,7 +58,7 @@ fn union_members_of_one_head(t: Test) {
   t.equal(which(widened(2)), want: "ok 2")
 }
 
-fn union_equality_sees_the_member(t: Test) {
+fn test_union_equality_sees_the_member(t: Test) {
   let ints: Bag<Int> = Bag([])
   let strings: Bag<String> = Bag([])
   let a: Result<Int, Bag<Int> | Bag<String>> = Err(ints)
@@ -67,18 +67,18 @@ fn union_equality_sees_the_member(t: Test) {
   t.equal(a, want: a)
 }
 
-fn find_cause_by_declared_type(t: Test) {
+fn test_find_cause_by_declared_type(t: Test) {
   let h = Holder(cause: Box(v: "s", w: 1), other: Box(v: 2, w: 3))
   t.equal(h.find_cause<Box<Int>>(), want: Some(Box(v: 2, w: 3)))
   t.equal(h.find_cause<Box<String>>(), want: Some(Box(v: "s", w: 1)))
 }
 
-fn recursion_in_one_instance(t: Test) {
+fn test_recursion_in_one_instance(t: Test) {
   t.equal(count(["a", "b", "c"]), want: 3)
   t.equal(count([1]), want: 1)
 }
 
-fn orders_by_a_key_and_a_refinement(t: Test) {
+fn test_orders_by_a_key_and_a_refinement(t: Test) {
   t.equal([1, 3, 2].sort_by(fn(n) { Rank(n) }), want: [3, 2, 1])
   t.equal([Rank(1), Rank(3)].seq().min(), want: Some(Rank(3)))
   let p: Pct = 7
@@ -88,17 +88,17 @@ fn orders_by_a_key_and_a_refinement(t: Test) {
   t.equal(m.get(q), want: Some("three"))
 }
 
-fn union_members_with_a_conditional_impl(t: Test) {
+fn test_union_members_with_a_conditional_impl(t: Test) {
   t.equal(opened(Err(Tin(1))), want: "tin of 1")
   t.equal(opened(Err(Tin("x"))), want: "tin of x")
 }
 
-fn generic_inherent_methods(t: Test) {
+fn test_generic_inherent_methods(t: Test) {
   t.equal(Coin(2).with("a"), want: (2, "a"))
   t.equal(Coin(2).with(true), want: (2, true))
 }
 
-fn refinement_arguments_name_their_own_member(t: Test) {
+fn test_refinement_arguments_name_their_own_member(t: Test) {
   let p: Pct = 7
   let bp: Box<Pct> = Box(v: p, w: 0)
   t.equal(kind(Err(bp)), want: "pct 7")
@@ -106,7 +106,7 @@ fn refinement_arguments_name_their_own_member(t: Test) {
   t.equal(kind(Err(b)), want: "int 500")
 }
 
-fn question_mark_widens_a_generic_error(t: Test) {
+fn test_question_mark_widens_a_generic_error(t: Test) {
   t.equal(which(rethrown(4)), want: "int 4")
   t.equal(which(rethrown(-1)), want: "ok -1")
 }

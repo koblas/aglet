@@ -8,7 +8,7 @@ import std.time
 
 // `read_line` splits as `lines` does (decision ST-7); `peek` consumes
 // nothing (ST-10).
-fn lines_and_peeks(t: Test) -> Result<(), stream.Error | Cancelled> {
+fn test_lines_and_peeks(t: Test) -> Result<(), stream.Error | Cancelled> {
   let r = mem("one\ntwo\r\n\nthree")
   t.equal(r.peek(3)?, want: "one".to_bytes())
   t.equal(r.peek(100)?, want: "one\ntwo\r\n\nthree".to_bytes())
@@ -25,7 +25,7 @@ fn lines_and_peeks(t: Test) -> Result<(), stream.Error | Cancelled> {
 
 // `read_until` keeps the delimiter, stops at `max`, and gives what is
 // left at the end (ST-8).
-fn until_a_delimiter(t: Test) -> Result<(), stream.Error | Cancelled> {
+fn test_until_a_delimiter(t: Test) -> Result<(), stream.Error | Cancelled> {
   let r = mem("a,bb,cccc")
   t.equal(r.read_until(44, max: 10)?, want: Some("a,".to_bytes()))
   t.equal(r.read_until(44, max: 2)?, want: Some("bb".to_bytes()))
@@ -37,7 +37,7 @@ fn until_a_delimiter(t: Test) -> Result<(), stream.Error | Cancelled> {
 
 // `read_exact` short of its count is `Ended` (ST-11); `read_all` is
 // bounded (ST-9).
-fn exact_and_all(t: Test) -> Result<(), stream.Error | Cancelled> {
+fn test_exact_and_all(t: Test) -> Result<(), stream.Error | Cancelled> {
   let r = mem("abcdef")
   t.equal(r.read_exact(2)?, want: "ab".to_bytes())
   t.equal(r.read_all(max: 4)?, want: "cdef".to_bytes())
@@ -50,7 +50,7 @@ fn exact_and_all(t: Test) -> Result<(), stream.Error | Cancelled> {
 // The buffer is refilled only when it is empty, and a read as large as
 // the buffer goes to the source directly (ST-3); `read_into` and `fill`
 // replace the buffer's contents (ST-4).
-fn buffers_and_chunks(t: Test) -> Result<(), stream.Error | Cancelled> {
+fn test_buffers_and_chunks(t: Test) -> Result<(), stream.Error | Cancelled> {
   let r = stream.Reader.sized(take stream.memory("abcdefghij".to_bytes()), buffer: 3)
   var chunk = "old".to_bytes()
   t.equal(r.read_into(mut chunk, max: 5)?, want: Some(5))
@@ -67,7 +67,7 @@ fn buffers_and_chunks(t: Test) -> Result<(), stream.Error | Cancelled> {
 }
 
 // A `Memory` fills straight through its impl line.
-fn a_memory_fills(t: Test) -> Result<(), stream.Error | Cancelled> {
+fn test_a_memory_fills(t: Test) -> Result<(), stream.Error | Cancelled> {
   let m = stream.memory("xyz".to_bytes())
   var b = Bytes.empty()
   t.equal(m.fill(mut b, max: 2)?, want: Some(2))
@@ -78,7 +78,7 @@ fn a_memory_fills(t: Test) -> Result<(), stream.Error | Cancelled> {
 }
 
 // Nothing reaches the file until `finish` (ST-2).
-fn writing_a_file(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+fn test_writing_a_file(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
   let files = t.io.fs
   let w = files.create("out")?
   w.write_string("ab")?
@@ -90,7 +90,7 @@ fn writing_a_file(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
   return Ok(())
 }
 
-fn finishing_replaces_a_file(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+fn test_finishing_replaces_a_file(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
   testing.file(t.io, "f", content: "old content")
   let w = t.io.fs.create("f")?
   w.write_string("new")?
@@ -101,7 +101,7 @@ fn finishing_replaces_a_file(t: Test) -> Result<(), fs.Error | stream.Error | Ca
 }
 
 // Writes larger than the buffer, and many small ones.
-fn large_and_small_writes(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+fn test_large_and_small_writes(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
   var parts: List<String> = []
   for _ in 0..2000 {
     parts.push("xxxxxxxxxx")
@@ -119,7 +119,7 @@ fn large_and_small_writes(t: Test) -> Result<(), fs.Error | stream.Error | Cance
   return Ok(())
 }
 
-fn copying_a_file(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+fn test_copying_a_file(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
   testing.file(t.io, "in", content: "the quick brown fox")
   copy_file(t.io.fs, from: "in", to: "out")?
   t.equal(t.io.fs.read_string("out")?, want: "the quick brown fox")
@@ -129,7 +129,7 @@ fn copying_a_file(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
 }
 
 // A reader sees the file as it was at `open`.
-fn a_reader_reads_its_file(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+fn test_a_reader_reads_its_file(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
   testing.file(t.io, "lines", content: "one\ntwo\nthree\n")
   let r = t.io.fs.open("lines")?
   t.io.fs.write_string("lines", content: "changed")?
@@ -140,7 +140,7 @@ fn a_reader_reads_its_file(t: Test) -> Result<(), fs.Error | stream.Error | Canc
 
 // `copy_to` counts the bytes and leaves the writer to be finished
 // (ST-12).
-fn copy_to_a_writer(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+fn test_copy_to_a_writer(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
   let r = mem("copy me")
   let w = t.io.fs.create("c")?
   t.equal(r.copy_to(w)?, want: 7)
@@ -151,7 +151,7 @@ fn copy_to_a_writer(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> 
 }
 
 // Readers and writers stack, and `boxed` hides the type.
-fn stacked_and_boxed(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+fn test_stacked_and_boxed(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
   let outer = stream.Reader.over(take mem("xyz"))
   t.equal(outer.read_all(max: 8)?, want: "xyz".to_bytes())
   let w = stream.Writer.over(take t.io.fs.create("n")?)
@@ -169,7 +169,7 @@ fn stacked_and_boxed(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled>
 }
 
 // A file error inside a stream error is found with `find_cause`.
-fn errors_keep_their_cause(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+fn test_errors_keep_their_cause(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
   let files = t.io.fs
   match files.create("gone/x") {
     Ok(w) => w.finish()?,
@@ -184,7 +184,7 @@ fn errors_keep_their_cause(t: Test) -> Result<(), fs.Error | stream.Error | Canc
 }
 
 // A character split across two refills is still one character (ST-7).
-fn a_split_character_reads_whole(t: Test) -> Result<(), stream.Error | Cancelled> {
+fn test_a_split_character_reads_whole(t: Test) -> Result<(), stream.Error | Cancelled> {
   let r = stream.Reader.sized(take stream.memory("é\nü".to_bytes()), buffer: 1)
   t.equal(r.read_line()?, want: Some("é"))
   t.equal(r.read_line()?, want: Some("ü"))
@@ -192,7 +192,7 @@ fn a_split_character_reads_whole(t: Test) -> Result<(), stream.Error | Cancelled
 }
 
 // The largest counts allocate only what the data holds.
-fn the_largest_counts(t: Test) -> Result<(), stream.Error | Cancelled> {
+fn test_the_largest_counts(t: Test) -> Result<(), stream.Error | Cancelled> {
   let most = 9223372036854775807
   let r = stream.Reader.sized(take stream.memory("abcdef".to_bytes()), buffer: most)
   t.equal(r.peek(most)?, want: "abcdef".to_bytes())
@@ -207,7 +207,7 @@ fn the_largest_counts(t: Test) -> Result<(), stream.Error | Cancelled> {
 
 // `finish` with nothing written makes an empty file, and stamps it then;
 // `flush` publishes nothing (ST-2).
-fn finish_publishes_and_stamps(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+fn test_finish_publishes_and_stamps(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
   let w = t.io.fs.create("e")?
   testing.advance(t.io, time.seconds(5))
   w.flush()?

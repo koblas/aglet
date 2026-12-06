@@ -1,5 +1,5 @@
 module generics_bounds
 
-fn area_test(t: Test) {
+fn test_area_test(t: Test) {
   t.equal(area(Rectangle(length: 3.0, height: 4.0)), want: 12.0)
 }

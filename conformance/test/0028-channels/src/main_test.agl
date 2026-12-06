@@ -12,7 +12,7 @@ fn messages(io: Io) -> List<String> {
 fn info(m: String) -> String { f"\{\"level\":\"info\",\"message\":\"{m}\"\}" }
 
 // First in, first out, within one task.
-fn a_channel_is_fifo(t: Test) -> Result<(), task.Closed | Cancelled> {
+fn test_a_channel_is_fifo(t: Test) -> Result<(), task.Closed | Cancelled> {
   let (tx, rx) = task.channel<Int>(t.io, capacity: 3)
   tx.send(t.io, 1)?
   tx.send(t.io, 2)?
@@ -23,7 +23,7 @@ fn a_channel_is_fifo(t: Test) -> Result<(), task.Closed | Cancelled> {
 }
 
 // `send` waits while the buffer is full; the receiver makes room.
-fn send_waits_while_full(t: Test) -> Result<(), task.Closed | Cancelled> {
+fn test_send_waits_while_full(t: Test) -> Result<(), task.Closed | Cancelled> {
   let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
   let got = t.io
     .group(fn(g) -> Result<List<Int>, task.Closed | Cancelled> {
@@ -43,7 +43,7 @@ fn send_waits_while_full(t: Test) -> Result<(), task.Closed | Cancelled> {
 
 // After `close`, `recv` drains the buffer, then gives `None`; `send`
 // gives `Err(Closed)`.
-fn close_then_drain(t: Test) -> Result<(), Cancelled> {
+fn test_close_then_drain(t: Test) -> Result<(), Cancelled> {
   let (tx, rx) = task.channel<String>(t.io, capacity: 2)
   t.equal(sent(tx.send(t.io, "a")), want: "ok")
   tx.close(t.io)
@@ -56,7 +56,7 @@ fn close_then_drain(t: Test) -> Result<(), Cancelled> {
 
 // The channel closes when its last `Sender` is released: here when the
 // task that captured the only copy ends (DOC-SPEC 11; TK-10).
-fn the_last_sender_released_closes(t: Test) -> Result<(), Cancelled> {
+fn test_the_last_sender_released_closes(t: Test) -> Result<(), Cancelled> {
   let rx = open_and_hand_off(t.io)
   let got = t.io.group(fn(g) -> Result<List<Int>, Cancelled> { drain(g.io, rx) })?
   t.equal(got, want: [5])
@@ -75,7 +75,7 @@ fn open_and_hand_off(io: Io) -> Receiver<Int> {
 }
 
 // With its last `Receiver` gone, `send` gives `Err(Closed)`.
-fn no_receiver_left(t: Test) {
+fn test_no_receiver_left(t: Test) {
   let tx = sender_alone(t.io)
   t.equal(sent(tx.send(t.io, 1)), want: "Closed")
 }
@@ -87,7 +87,7 @@ fn sender_alone(io: Io) -> Sender<Int> {
 
 // Copies of a handle name one channel: three tasks send on copies of one
 // `Sender`.
-fn many_senders(t: Test) -> Result<(), task.Closed | Cancelled> {
+fn test_many_senders(t: Test) -> Result<(), task.Closed | Cancelled> {
   let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
   let total = t.io
     .group(fn(g) -> Result<Int, task.Closed | Cancelled> {
@@ -107,7 +107,7 @@ fn many_senders(t: Test) -> Result<(), task.Closed | Cancelled> {
 
 // A `recv` in a cancelled scope gives `Err(Cancelled)`, and a waiting
 // `recv` is woken by its scope's deadline (TK-4).
-fn recv_is_cancelled_by_a_deadline(t: Test) {
+fn test_recv_is_cancelled_by_a_deadline(t: Test) {
   let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
   let r = t.io.within(time.seconds(3), fn(inner) { received(rx.recv(inner)) })
   t.equal(r, want: TimedOut)
@@ -118,7 +118,7 @@ fn recv_is_cancelled_by_a_deadline(t: Test) {
 }
 
 // A deadline also wakes a `send` waiting on a full buffer.
-fn send_is_cancelled_by_a_deadline(t: Test) {
+fn test_send_is_cancelled_by_a_deadline(t: Test) {
   let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
   t.equal(sent(tx.send(t.io, 1)), want: "ok")
   let r = t.io
@@ -134,7 +134,7 @@ fn send_is_cancelled_by_a_deadline(t: Test) {
 
 // `Clock.after` is a channel that gets one `Instant` when the span has
 // passed; it then has no sender, so a second `recv` gives `None` (TK-11).
-fn after_is_a_timer(t: Test) -> Result<(), Cancelled> {
+fn test_after_is_a_timer(t: Test) -> Result<(), Cancelled> {
   let timer = t.io.clock.after(time.seconds(30))
   let at = timer.recv(t.io)?
   t.equal(at, want: Some(t.io.now()))
@@ -145,7 +145,7 @@ fn after_is_a_timer(t: Test) -> Result<(), Cancelled> {
 
 // A timer made once before a loop is an overall deadline: the loop's own
 // waits do not move it.
-fn a_timer_made_once_is_a_deadline(t: Test) -> Result<(), Cancelled> {
+fn test_a_timer_made_once_is_a_deadline(t: Test) -> Result<(), Cancelled> {
   let deadline = t.io.clock.after(time.seconds(10))
   var naps = 0
   while t.io.elapsed() < time.seconds(10) {
@@ -159,7 +159,7 @@ fn a_timer_made_once_is_a_deadline(t: Test) -> Result<(), Cancelled> {
 }
 
 // Two timers due at once fire in the order they were made (TK-4).
-fn simultaneous_timers_fire_in_order(t: Test) {
+fn test_simultaneous_timers_fire_in_order(t: Test) {
   let first = t.io.clock.after(time.seconds(1))
   let second = t.io.clock.after(time.seconds(1))
   t.equal(received(second.recv(t.io)), want: "some")
@@ -170,7 +170,7 @@ fn simultaneous_timers_fire_in_order(t: Test) {
 // A channel's handles bound in an inner block are released at its end
 // (DOC-SPEC 10 rule 1; TK-10): the `Receiver` kept outside then drains
 // and gives `None`.
-fn handles_in_an_inner_block_are_released(t: Test) -> Result<(), Cancelled> {
+fn test_handles_in_an_inner_block_are_released(t: Test) -> Result<(), Cancelled> {
   let inbox = inner_block(t.io, open: true)
   t.equal(inbox.recv(t.io)?, want: Some(1))
   t.equal(inbox.recv(t.io)?, want: None)
@@ -190,7 +190,7 @@ fn inner_block(io: Io; open: Bool) -> Receiver<Int> {
 
 // A task's result nobody joined is dropped at its group's end, so a
 // `Sender` it gave back is released (IMP-20).
-fn an_unjoined_result_is_released(t: Test) -> Result<(), Cancelled> {
+fn test_an_unjoined_result_is_released(t: Test) -> Result<(), Cancelled> {
   let rx = give_back(t.io, early: true)
   t.equal(rx.recv(t.io)?, want: None)
   return Ok(())
@@ -209,7 +209,7 @@ fn give_back(io: Io; early: Bool) -> Receiver<Int> {
 }
 
 // Copies of a `Receiver` name one channel: two tasks share the messages.
-fn many_receivers(t: Test) -> Result<(), task.Closed | Cancelled> {
+fn test_many_receivers(t: Test) -> Result<(), task.Closed | Cancelled> {
   let (tx, rx) = task.channel<Int>(t.io, capacity: 4)
   let total = t.io
     .group(fn(g) -> Result<Int, task.Closed | Cancelled> {
@@ -228,7 +228,7 @@ fn many_receivers(t: Test) -> Result<(), task.Closed | Cancelled> {
 // A `for` variable, a `match` binding, a `while let` binding and a
 // `guard` binding are released at the end of their scope, like a `let`
 // (TK-10): each test's `Receiver` drains and then gives `None`.
-fn a_for_variable_is_released(t: Test) -> Result<(), Cancelled> {
+fn test_a_for_variable_is_released(t: Test) -> Result<(), Cancelled> {
   let inbox = by_for(t.io)
   t.equal(inbox.recv(t.io)?, want: Some(1))
   t.equal(inbox.recv(t.io)?, want: None)
@@ -243,7 +243,7 @@ fn by_for(io: Io) -> Receiver<Int> {
   return rx
 }
 
-fn a_match_binding_is_released(t: Test) -> Result<(), Cancelled> {
+fn test_a_match_binding_is_released(t: Test) -> Result<(), Cancelled> {
   let inbox = by_match(t.io)
   t.equal(inbox.recv(t.io)?, want: Some(1))
   t.equal(inbox.recv(t.io)?, want: None)
@@ -259,7 +259,7 @@ fn by_match(io: Io) -> Receiver<Int> {
   return rx
 }
 
-fn a_while_let_binding_is_released(t: Test) -> Result<(), Cancelled> {
+fn test_a_while_let_binding_is_released(t: Test) -> Result<(), Cancelled> {
   let inbox = by_while_let(t.io)
   t.equal(inbox.recv(t.io)?, want: Some(1))
   t.equal(inbox.recv(t.io)?, want: None)
@@ -276,7 +276,7 @@ fn by_while_let(io: Io) -> Receiver<Int> {
   return rx
 }
 
-fn a_guard_binding_is_released(t: Test) -> Result<(), Cancelled> {
+fn test_a_guard_binding_is_released(t: Test) -> Result<(), Cancelled> {
   let inbox = by_guard(t.io)
   t.equal(inbox.recv(t.io)?, want: Some(1))
   t.equal(inbox.recv(t.io)?, want: None)
@@ -297,7 +297,7 @@ fn by_guard(io: Io) -> Receiver<Int> {
 // Cancellation comes first: in a cancelled scope `recv` gives
 // `Err(Cancelled)` even with a message waiting, and the message stays
 // (DOC-SPEC 11, "Cancellation"; TK-5).
-fn recv_in_a_cancelled_scope_is_cancelled_first(t: Test) -> Result<(), Cancelled> {
+fn test_recv_in_a_cancelled_scope_is_cancelled_first(t: Test) -> Result<(), Cancelled> {
   let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
   t.equal(sent(tx.send(t.io, 1)), want: "ok")
   let r = t.io.within(time.ns(0), fn(inner) { inner.log.info(received(rx.recv(inner))) })
@@ -309,7 +309,7 @@ fn recv_in_a_cancelled_scope_is_cancelled_first(t: Test) -> Result<(), Cancelled
 
 // A result nobody joined is dropped at its group's end after a trap too
 // (TK-10): the `Sender` it gave back is released.
-fn an_unjoined_result_is_released_after_a_trap(t: Test) -> Result<(), Cancelled> {
+fn test_an_unjoined_result_is_released_after_a_trap(t: Test) -> Result<(), Cancelled> {
   let rx = give_back_after_a_trap(t.io)
   t.equal(rx.recv(t.io)?, want: None)
   return Ok(())
@@ -331,7 +331,7 @@ fn give_back_after_a_trap(io: Io) -> Receiver<Int> {
 }
 
 // A deadline beats an `after` timer due at the same instant (TK-4).
-fn a_deadline_beats_a_timer_at_the_same_instant(t: Test) {
+fn test_a_deadline_beats_a_timer_at_the_same_instant(t: Test) {
   let timer = t.io.clock.after(time.seconds(1))
   let r = t.io.within(time.seconds(1), fn(inner) { inner.log.info(received(timer.recv(inner))) })
   t.equal(r, want: TimedOut)

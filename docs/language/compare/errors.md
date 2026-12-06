@@ -191,7 +191,7 @@ fn load(text: String)
 }
 
 // In the module's test file, beside this one:
-fn loads(t: Test) {
+fn test_loads(t: Test) {
   t.equal(load("7"), want: Ok(10))
   t.equal(load("x"), want: Err(ParseError("x")))
 }

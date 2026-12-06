@@ -1,5 +1,5 @@
 module app
 
-fn always(t: Test) {
+fn test_always(t: Test) {
   t.forall<Int>(fn(each, n) { each.check(that: true, reason: "a generated value needs no use") })
 }

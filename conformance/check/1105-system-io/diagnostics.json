@@ -1,5 +1,25 @@
 [
   {
+    "code": "E0803",
+    "docs": "agl explain E0803",
+    "fixes": [],
+    "message": "`real` is a helper that nothing calls; call it from a test, or remove it",
+    "related": [],
+    "rule": "helper-never-called",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 4
+      },
+      "file": "spec/helpers.agl",
+      "start": {
+        "col": 4,
+        "line": 4
+      }
+    }
+  },
+  {
     "code": "E0821",
     "docs": "agl explain E0821",
     "fixes": [],
@@ -16,6 +36,26 @@
       "start": {
         "col": 5,
         "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0803",
+    "docs": "agl explain E0803",
+    "fixes": [],
+    "message": "`via_bound` is a helper that nothing calls; call it from a test, or remove it",
+    "related": [],
+    "rule": "helper-never-called",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 14
+      },
+      "file": "spec/helpers.agl",
+      "start": {
+        "col": 4,
+        "line": 14
       }
     }
   },
@@ -56,6 +96,26 @@
       "start": {
         "col": 11,
         "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0803",
+    "docs": "agl explain E0803",
+    "fixes": [],
+    "message": "`borrows_through_a_type` is a helper that nothing calls; call it from a test, or remove it",
+    "related": [],
+    "rule": "helper-never-called",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 16
+      },
+      "file": "spec/main.spec.agl",
+      "start": {
+        "col": 4,
+        "line": 16
       }
     }
   },

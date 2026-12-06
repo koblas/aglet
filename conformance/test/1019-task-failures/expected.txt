@@ -1,63 +1,63 @@
-FAIL  app.two_tasks_wait_on_each_other
+FAIL  app.test_two_tasks_wait_on_each_other
       src/main_test.agl:25:7: deadlock: no task can run
         the test waits at src/main_test.agl:25:7 for task 1 to end
         task 1 (spawned at src/main_test.agl:15:15) waits at src/main_test.agl:16:17 to receive on channel 0
         task 2 (spawned at src/main_test.agl:20:15) waits at src/main_test.agl:21:17 to receive on channel 1
-FAIL  app.waiting_on_its_own_sender
+FAIL  app.test_waiting_on_its_own_sender
       src/main_test.agl:33:11: deadlock: no task can run
         the test waits at src/main_test.agl:33:11 to receive on channel 0
-FAIL  app.a_pending_timer_is_no_deadlock
+FAIL  app.test_a_pending_timer_is_no_deadlock
       src/main_test.agl:43:3: t.equal: the values differ
           got:  time.seconds(5)
           want: time.seconds(4)
-FAIL  app.a_trap_in_a_task_ends_the_test
+FAIL  app.test_a_trap_in_a_task_ends_the_test
       src/main.agl:6:3: trap Overflow: the result does not fit `Int`
-FAIL  app.a_poisoned_cell
+FAIL  app.test_a_poisoned_cell
       returned Err(Poisoned)
-FAIL  app.a_send_on_a_closed_channel
+FAIL  app.test_a_send_on_a_closed_channel
       returned Err(Closed)
-FAIL  app.a_wrong_message
+FAIL  app.test_a_wrong_message
       src/main_test.agl:88:3: t.equal: the values differ
           got:  Some(1)
           want: Some(2)
-FAIL  app.a_trap_in_each_ends_the_test
+FAIL  app.test_a_trap_in_each_ends_the_test
       src/main.agl:6:3: trap Overflow: the result does not fit `Int`
-FAIL  app.a_trap_in_with_ends_the_test
+FAIL  app.test_a_trap_in_with_ends_the_test
       src/main.agl:6:3: trap Overflow: the result does not fit `Int`
-FAIL  app.a_stop_in_a_task_ends_the_test
-      src/main_test.agl:112:25: not built yet in the bootstrap interpreter: `http.fetch` (step 5)
-FAIL  app.a_stop_in_the_body_kills_the_tasks
-      src/main_test.agl:128:23: not built yet in the bootstrap interpreter: `http.fetch` (step 5)
-FAIL  app.a_shielded_deadline_fails_a_check
-      src/main_test.agl:137:3: t.equal: the values differ
+FAIL  app.test_a_stop_in_a_task_ends_the_test
+      src/main_test.agl:114:25: not built yet in the bootstrap interpreter: `http.fetch` (step 5)
+FAIL  app.test_a_stop_in_the_body_kills_the_tasks
+      src/main_test.agl:130:23: not built yet in the bootstrap interpreter: `http.fetch` (step 5)
+FAIL  app.test_a_shielded_deadline_fails_a_check
+      src/main_test.agl:139:3: t.equal: the values differ
           got:  TimedOut
           want: Finished(Ok(()))
-FAIL  app.more_than_1024_tasks
-      src/main_test.agl:146:9: trap OutOfMemory: more than 1024 tasks at once
-FAIL  app.deep_tasks_count_with_the_heap
+FAIL  app.test_more_than_1024_tasks
+      src/main_test.agl:148:9: trap OutOfMemory: more than 1024 tasks at once
+FAIL  app.test_deep_tasks_count_with_the_heap
       src/main.agl:20:14: trap OutOfMemory: the heap passed its limit of 512 MiB
-FAIL  app.a_capacity_of_zero
-      src/main_test.agl:168:17: not built yet in the bootstrap interpreter: refinement checks at run time; a `Positive` argument is 0 (#106)
-FAIL  app.the_body_trap_wins
-      src/main_test.agl:178:7: trap Assertion: the body's own
-FAIL  app.a_group_value_check
-      src/main_test.agl:188:3: t.equal: the values differ
+FAIL  app.test_a_capacity_of_zero
+      src/main_test.agl:170:17: not built yet in the bootstrap interpreter: refinement checks at run time; a `Positive` argument is 0 (#106)
+FAIL  app.test_the_body_trap_wins
+      src/main_test.agl:180:7: trap Assertion: the body's own
+FAIL  app.test_a_group_value_check
+      src/main_test.agl:190:3: t.equal: the values differ
           got:  "done"
           want: "other"
-FAIL  app.join_inside_a_deadline
-      src/main_test.agl:202:3: t.equal: the values differ
+FAIL  app.test_join_inside_a_deadline
+      src/main_test.agl:204:3: t.equal: the values differ
           got:  TimedOut
           want: Finished(1)
-FAIL  app.closed_on_the_last_release
-      src/main_test.agl:207:3: t.equal: the values differ
+FAIL  app.test_closed_on_the_last_release
+      src/main_test.agl:209:3: t.equal: the values differ
           got:  None
           want: Some(1)
-FAIL  app.after_gives_one_value
-      src/main_test.agl:223:3: t.equal: the values differ
+FAIL  app.test_after_gives_one_value
+      src/main_test.agl:225:3: t.equal: the values differ
           got:  "none"
           want: "some"
-FAIL  app.each_order_check
-      src/main_test.agl:228:3: t.equal: the values differ
+FAIL  app.test_each_order_check
+      src/main_test.agl:230:3: t.equal: the values differ
           got:  [2, 4, 6]
           want: [6, 4, 2]
 

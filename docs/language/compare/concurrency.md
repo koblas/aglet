@@ -154,7 +154,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
 }
 
 // In the module's test file, beside this one:
-fn five_jobs_three_at_a_time_take_two_seconds(t: Test) {
+fn test_five_jobs_three_at_a_time_take_two_seconds(t: Test) {
   let results = task.each(
     t.io,
     [1, 2, 3, 4, 5],

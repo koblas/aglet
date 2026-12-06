@@ -1,62 +1,62 @@
-FAIL  app.int_overflow
+FAIL  app.test_int_overflow
       src/main.agl:4:3: trap Overflow: the result does not fit `Int`
-FAIL  app.int8_overflow
+FAIL  app.test_int8_overflow
       src/main.agl:8:3: trap Overflow: the result does not fit `Int8`
-FAIL  app.runaway_recursion
+FAIL  app.test_runaway_recursion
       src/main.agl:12:3: trap StackOverflow: more than 500 calls deep
-FAIL  app.reaches_todo
+FAIL  app.test_reaches_todo
       src/main.agl:15:21: trap Todo: reached `todo`
-FAIL  app.false_assert
+FAIL  app.test_false_assert
       src/main.agl:18:3: trap Assertion: n must be positive
-FAIL  app.unsigned_below_zero
+FAIL  app.test_unsigned_below_zero
       src/main.agl:23:3: trap Overflow: the result does not fit `UInt8`
-FAIL  app.negating_the_minimum
+FAIL  app.test_negating_the_minimum
       src/main.agl:27:3: trap Overflow: the result does not fit `Int`
-FAIL  app.minimum_over_minus_one
+FAIL  app.test_minimum_over_minus_one
       src/main.agl:31:3: trap Overflow: the result does not fit `Int`
-FAIL  app.widest_product
+FAIL  app.test_widest_product
       src/main.agl:35:3: trap Overflow: the result does not fit `UInt64`
-FAIL  app.arguments_left_to_right
+FAIL  app.test_arguments_left_to_right
       src/main.agl:43:3: trap Assertion: the first argument ran first
-ok    app.still_runs
-FAIL  app.receiver_before_arguments
+ok    app.test_still_runs
+FAIL  app.test_receiver_before_arguments
       src/main.agl:57:3: trap Assertion: the receiver ran first
-FAIL  app.nesting_too_deep
+FAIL  app.test_nesting_too_deep
       src/deep.agl:6:3: trap StackOverflow: nested too deeply for the interpreter's stack
-FAIL  app.a_size_past_the_heap_limit
+FAIL  app.test_a_size_past_the_heap_limit
       src/main_test.agl:62:11: trap OutOfMemory: the heap passed its limit of 16 MiB
-FAIL  app.a_heap_that_keeps_growing
+FAIL  app.test_a_heap_that_keeps_growing
       src/main_test.agl:68:9: trap OutOfMemory: the heap passed its limit of 16 MiB
-FAIL  app.a_seq_collected_without_end
+FAIL  app.test_a_seq_collected_without_end
       src/main_test.agl:74:11: trap OutOfMemory: the heap passed its limit of 16 MiB
-FAIL  app.false_requires
+FAIL  app.test_false_requires
       src/main_test.agl:78:11: trap Contract: `requires n % 2 == 0` is false; n = 3
-FAIL  app.false_ensures
+FAIL  app.test_false_ensures
       src/main.agl:75:3: trap Contract: `ensures result == n * 2` is false; n = 2, result = 6
-FAIL  app.false_requires_through_a_function_value
+FAIL  app.test_false_requires_through_a_function_value
       src/main_test.agl:87:11: trap Contract: `requires n % 2 == 0` is false; n = 3
-FAIL  app.false_requires_on_a_method
+FAIL  app.test_false_requires_on_a_method
       src/main_test.agl:91:11: trap Contract: `requires by >= 0` is false; self = Meter(1), by = -1
-ok    app.runs_after_the_limits
-FAIL  app.an_old_value_that_traps
+ok    app.test_runs_after_the_limits
+FAIL  app.test_an_old_value_that_traps
       src/main.agl:97:29: trap Overflow: the result does not fit `Int`
-FAIL  app.a_clause_that_traps
+FAIL  app.test_a_clause_that_traps
       src/main.agl:102:12: trap Overflow: the result does not fit `Int`
-FAIL  app.a_clause_over_lines
+FAIL  app.test_a_clause_over_lines
       src/main_test.agl:108:11: trap Contract: `requires n > 0 && n < 10` is false; n = 20
-FAIL  app.a_concat_of_one_list_many_times
+FAIL  app.test_a_concat_of_one_list_many_times
       src/main_test.agl:118:13: trap OutOfMemory: the heap passed its limit of 16 MiB
-FAIL  app.a_string_concat_past_the_limit
+FAIL  app.test_a_string_concat_past_the_limit
       src/main_test.agl:114:17: trap OutOfMemory: the heap passed its limit of 16 MiB
-FAIL  app.a_join_whose_separator_is_large
+FAIL  app.test_a_join_whose_separator_is_large
       src/main_test.agl:114:17: trap OutOfMemory: the heap passed its limit of 16 MiB
-FAIL  app.a_bytes_concat_past_the_limit
+FAIL  app.test_a_bytes_concat_past_the_limit
       src/main_test.agl:132:15: trap OutOfMemory: the heap passed its limit of 16 MiB
-FAIL  app.a_replace_that_grows
+FAIL  app.test_a_replace_that_grows
       src/main_test.agl:114:17: trap OutOfMemory: the heap passed its limit of 16 MiB
-FAIL  app.debug_text_of_a_shared_value
+FAIL  app.test_debug_text_of_a_shared_value
       src/main_test.agl:142:13: trap OutOfMemory: the heap passed its limit of 16 MiB
-FAIL  app.a_list_appended_to_itself
+FAIL  app.test_a_list_appended_to_itself
       src/main_test.agl:150:5: trap OutOfMemory: the heap passed its limit of 16 MiB
 
 31 tests: 2 passed, 29 failed

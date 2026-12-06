@@ -1,32 +1,32 @@
-FAIL  app.reading_past_the_end
+FAIL  app.test_reading_past_the_end
       returned Err(Ended)
-FAIL  app.reading_too_much
+FAIL  app.test_reading_too_much
       returned Err(Failed("more than 2 bytes"))
-FAIL  app.a_deferred_finish_fails
+FAIL  app.test_a_deferred_finish_fails
       returned Err(File(NotFound("d/x")))
-FAIL  app.finishing_over_a_directory
+FAIL  app.test_finishing_over_a_directory
       returned Err(File(Failed("is a directory")))
-FAIL  app.a_deferred_check_fails
+FAIL  app.test_a_deferred_check_fails
       src/main_test.agl:40:9: t.equal: the values differ
           got:  1
           want: 2
-FAIL  app.a_source_that_traps
+FAIL  app.test_a_source_that_traps
       src/main.agl:16:20: trap Overflow: the result does not fit `Int`
-FAIL  app.a_source_that_lies
+FAIL  app.test_a_source_that_lies
       returned Err(Failed("fill broke its contract"))
-FAIL  app.opening_a_directory
+FAIL  app.test_opening_a_directory
       returned Err(Failed("is a directory"))
-FAIL  app.a_line_that_is_not_text
+FAIL  app.test_a_line_that_is_not_text
       returned Err(Failed("not UTF-8 text"))
-FAIL  app.a_broken_writer_stays_broken
+FAIL  app.test_a_broken_writer_stays_broken
       returned Err(Failed("refused"))
-FAIL  app.a_sink_that_refuses_to_finish
+FAIL  app.test_a_sink_that_refuses_to_finish
       returned Err(Failed("finish refused"))
-FAIL  app.a_cancelled_flush_is_not_dropped
+FAIL  app.test_a_cancelled_flush_is_not_dropped
       returned Err(Cancelled)
-FAIL  app.a_delimiter_out_of_range
-      src/main_test.agl:102:11: not built yet in the bootstrap interpreter: refinement checks at run time; a `Byte` argument is 300 (#106)
-FAIL  app.a_source_that_fails
+FAIL  app.test_a_delimiter_out_of_range
+      src/main_test.agl:104:11: not built yet in the bootstrap interpreter: refinement checks at run time; a `Byte` argument is 300 (#106)
+FAIL  app.test_a_source_that_fails
       returned Err(Failed("fill 1 failed"))
 
 14 tests: 0 passed, 14 failed
