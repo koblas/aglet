@@ -1,0 +1,125 @@
+module app
+
+import std.net
+import app.score
+
+type Pct = Int in 0..=100
+
+type Ratio = Float in 0.0..=1.0
+
+fn fifty() -> Pct { 50 }
+
+fn big() -> Int { 150 }
+
+fn same<T>(x: T; other: T) -> T { other }
+
+fn one<T>(x: T) -> T { x }
+
+fn sub<T: Sub>(a: T; b: T) -> T {
+  a - b
+}
+
+fn twice<T: Add>(x: T) -> T {
+  x + x
+}
+
+fn tot<T: Add>(xs: List<T>; z: T) -> T { z }
+
+fn first_plus<T: Add>(x: Option<T>; y: T) -> T { y }
+
+fn need_int(n: Int) -> Int { n }
+
+fn need_float(f: Float) -> Float { f }
+
+fn need_pct(p: Pct) -> Int { p }
+
+// A refinement does not implement `Add`, `Sub` or `Mul`: generic code
+// bounded by them computes at its base (DOC-SPEC 12, rev 475; decision
+// IV-14).
+fn arithmetic(p: Pct, n: Natural; port: net.Port) -> Int {
+  let a = sub(p, b: p)
+  let b = twice(n)
+  let c = twice(port)
+  let d: Int = sub(fifty(), b: 5)
+  return need_int(a) + need_int(b) + need_int(c) + d
+}
+
+// Values built from refined values settle such a parameter at the base
+// too: a list's elements, a `Some`'s payload.
+fn built() -> Int {
+  let a = tot([fifty(), fifty()], z: fifty())
+  let b = first_plus(Some(fifty()), y: fifty())
+  return need_int(a) + need_int(b)
+}
+
+fn ratio(r: Ratio) -> Float {
+  need_float(sub(r, b: r))
+}
+
+fn plus<T: Add>(a: T; b: T) -> T {
+  a + b
+}
+
+fn keep<T: Add>(a: T) -> T { a }
+
+// Nested in another generic call, an arithmetic call still settles at the
+// base; a first argument that is an `if` is the join of its own branches.
+fn nested(; c: Bool) -> Int {
+  let a = keep(keep(fifty()))
+  let b = plus(plus(fifty(), b: fifty()), b: 1)
+  let d = same(keep(fifty()), other: 1)
+  let e = plus(1, b: plus(fifty(), b: fifty()))
+  let f = same(plus(fifty(), b: fifty()), other: big())
+  let g = same(if c { fifty() } else { big() }, other: 3)
+  return need_int(a) + need_int(b) + need_int(d) + need_int(e) + need_int(f) + need_int(g)
+}
+
+// Another module's opaque refinement is read at its base, as by `s - 5`
+// (DOC-SPEC 3, Visibility).
+fn opaque_base(s: score.Score) -> Int {
+  need_int(sub(s, b: 5)) + need_int(sub(5, b: s))
+}
+
+// A generic call's arguments at one bare type parameter join as a list's
+// elements do: a refinement and its base give the base, in either order,
+// and a literal widens (decision RC-8b).
+fn joined(p: Pct) -> Int {
+  let a = same(fifty(), other: big())
+  let b = same(big(), other: fifty())
+  let c = same(fifty(), other: 150)
+  let d = same(150, other: fifty())
+  return need_int(a) + need_int(b) + need_int(c) + need_int(d)
+}
+
+// Values that all lie in the refinement keep it, whether named or called;
+// an expected type gives each argument its type.
+fn kept(p: Pct) -> Int {
+  let a = one(p)
+  let b = one(fifty())
+  let c = same(p, other: fifty())
+  let d: Pct = same(5, other: 7)
+  return need_pct(a) + need_pct(b) + need_pct(c) + need_pct(d)
+}
+
+// Two sibling opaque refinements of another module join at their base,
+// with no report (DOC-SPEC 3, Visibility, rev 475).
+fn siblings(s: score.Score, o: score.Other) -> Int {
+  let a = same(s, other: o)
+  let b = same(o, other: s)
+  return need_int(a) + need_int(b)
+}
+
+type Acc<T: Add> = { v: T, w: T }
+
+// A generic type's constructor and a refinement's own `add` compute at
+// the base too.
+fn constructed(p: Pct) -> Int {
+  let a = Acc(v: p, w: p)
+  let b = p.add(p)
+  return need_int(a.v) + need_int(b)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let _ = score.make(1)
+  return Ok(())
+}

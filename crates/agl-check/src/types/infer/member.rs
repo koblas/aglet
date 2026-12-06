@@ -325,6 +325,13 @@ impl Walk<'_, '_> {
             return None;
         }
         let b = self.builtin_bound(bt, member)?;
+        // A refinement's `add`, `sub` and `mul` are its base's: `Self` is
+        // the base, so the result is a base value (DOC-SPEC 12).
+        let bt = &if super::super::bounds::is_arithmetic(&b.iface) {
+            self.literal_root(bt)
+        } else {
+            bt.clone()
+        };
         let sig = self.bound_sig(bt, member, &b)?;
         self.dispatch_fact(n, &b.iface, member, bt, true);
         if let Some(receiver) = self.ast.nodes(n).next() {
@@ -1442,6 +1449,12 @@ impl Walk<'_, '_> {
             .collect();
         let map = |p: &ParamId| vars.iter().find(|(q, _)| q == p).map(|(_, v)| v.clone());
         let self_ty = vars.last().map_or(Ty::Unknown, |(_, v)| v.clone());
+        // `Add.add(p, q)` at a refinement computes at its base (DOC-SPEC 12).
+        if let Ty::Var(x) = self_ty
+            && super::super::bounds::is_arithmetic(d)
+        {
+            self.arith_vars.insert(x);
+        }
         self.dispatch_fact(n, d, member, &self_ty, false);
         self.facts.targs.insert(n, vars.clone());
         let mut params: Vec<Param> = Vec::new();
@@ -1929,6 +1942,28 @@ impl Walk<'_, '_> {
                 return Ty::Unknown;
             }
             return open(self);
+        }
+        // A refinement does not implement an interface that hands back or
+        // writes back `Self`; only its base does (DOC-SPEC 12, IV-14). `Add`,
+        // `Sub` and `Mul` settle `Self` at the base instead.
+        if self.env.refinement_base(&r).is_some()
+            && self.env.refinement_lacks(iface)
+            && !super::super::bounds::is_arithmetic(iface)
+            && self.env.implements(&r, &self.env.any_args(iface)) != Tri::Yes
+        {
+            let rn = self.name_of(&r);
+            let at = match (receiver, &first) {
+                (Some(_), Some((a, _))) => self.ast.span(*a),
+                _ => self.ast.span(pc.callee),
+            };
+            self.error(
+                "E0240",
+                at,
+                format!(
+                    "`{rn}` does not implement `{iname}`, so `{iname}.{member}` cannot take it: a refinement does not take `{iname}` from its base, as its members can hand back or write back `Self`"
+                ),
+            );
+            return Ty::Unknown;
         }
         let base = self.env.refinement_base(&r).unwrap_or_else(|| r.clone());
         let pkg = |t: &Ty, w: &Self| matches!(t, Ty::Named(Def::Pkg { .. }, _)) && w.env.closed(t);

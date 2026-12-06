@@ -2524,20 +2524,61 @@
   {
     "code": "E0700",
     "docs": "agl explain E0700",
-    "fixes": [],
-    "message": "`sub` computes with `T` = `Neg` through `Sub`, whose result nothing proves lies in `Neg` (ruling #277); call it at the base type, with `T` converted by `Int(x)`",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Neg.of(sub(-1, b: -1))",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 255
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 255
+              }
+            }
+          }
+        ],
+        "title": "check it with `Neg.of`, which returns an `Option<Neg>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "sub(-1, b: -1).clamp(low: -5, high: -1)",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 255
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 255
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Neg`"
+      }
+    ],
+    "message": "`Neg` takes -5..=-1, but this value may be any `Int`",
     "related": [],
     "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
-        "col": 6,
-        "line": 254
+        "col": 17,
+        "line": 255
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 254
+        "line": 255
       }
     }
   },
@@ -2553,12 +2594,12 @@
             "span": {
               "end": {
                 "col": 22,
-                "line": 259
+                "line": 260
               },
               "file": "src/main.agl",
               "start": {
                 "col": 21,
-                "line": 259
+                "line": 260
               }
             }
           }
@@ -2573,12 +2614,12 @@
             "span": {
               "end": {
                 "col": 22,
-                "line": 259
+                "line": 260
               },
               "file": "src/main.agl",
               "start": {
                 "col": 21,
-                "line": 259
+                "line": 260
               }
             }
           }
@@ -2593,12 +2634,12 @@
     "span": {
       "end": {
         "col": 22,
-        "line": 259
+        "line": 260
       },
       "file": "src/main.agl",
       "start": {
         "col": 21,
-        "line": 259
+        "line": 260
       }
     }
   },
@@ -2614,12 +2655,12 @@
             "span": {
               "end": {
                 "col": 32,
-                "line": 264
+                "line": 265
               },
               "file": "src/main.agl",
               "start": {
                 "col": 31,
-                "line": 264
+                "line": 265
               }
             }
           }
@@ -2634,12 +2675,12 @@
             "span": {
               "end": {
                 "col": 32,
-                "line": 264
+                "line": 265
               },
               "file": "src/main.agl",
               "start": {
                 "col": 31,
-                "line": 264
+                "line": 265
               }
             }
           }
@@ -2654,32 +2695,32 @@
     "span": {
       "end": {
         "col": 32,
-        "line": 264
+        "line": 265
       },
       "file": "src/main.agl",
       "start": {
         "col": 31,
-        "line": 264
+        "line": 265
       }
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
+    "code": "E0240",
+    "docs": "agl explain E0240",
     "fixes": [],
-    "message": "`doubled` computes with `T` = `Pct` through `Twice`, whose result nothing proves lies in `Pct` (ruling #277); call it at the base type, with `T` converted by `Int(x)`",
+    "message": "`Pct` does not implement `Twice`, which `doubled`'s parameter `T` needs: a refinement does not take `Twice` from its base, as its members can hand back or write back `Self`",
     "related": [],
-    "rule": "refinement-not-proved",
+    "rule": "bound-not-met",
     "severity": "error",
     "span": {
       "end": {
         "col": 10,
-        "line": 283
+        "line": 284
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 283
+        "line": 284
       }
     }
   },
@@ -2695,12 +2736,12 @@
             "span": {
               "end": {
                 "col": 33,
-                "line": 292
+                "line": 293
               },
               "file": "src/main.agl",
               "start": {
                 "col": 32,
-                "line": 292
+                "line": 293
               }
             }
           }
@@ -2715,12 +2756,12 @@
     "span": {
       "end": {
         "col": 33,
-        "line": 292
+        "line": 293
       },
       "file": "src/main.agl",
       "start": {
         "col": 32,
-        "line": 292
+        "line": 293
       }
     }
   },
@@ -2736,12 +2777,12 @@
             "span": {
               "end": {
                 "col": 26,
-                "line": 298
+                "line": 299
               },
               "file": "src/main.agl",
               "start": {
                 "col": 23,
-                "line": 298
+                "line": 299
               }
             }
           }
@@ -2756,12 +2797,12 @@
     "span": {
       "end": {
         "col": 26,
-        "line": 298
+        "line": 299
       },
       "file": "src/main.agl",
       "start": {
         "col": 23,
-        "line": 298
+        "line": 299
       }
     }
   },
@@ -2777,12 +2818,12 @@
             "span": {
               "end": {
                 "col": 28,
-                "line": 302
+                "line": 303
               },
               "file": "src/main.agl",
               "start": {
                 "col": 25,
-                "line": 302
+                "line": 303
               }
             }
           }
@@ -2797,12 +2838,12 @@
     "span": {
       "end": {
         "col": 28,
-        "line": 302
+        "line": 303
       },
       "file": "src/main.agl",
       "start": {
         "col": 25,
-        "line": 302
+        "line": 303
       }
     }
   },
@@ -2818,12 +2859,12 @@
             "span": {
               "end": {
                 "col": 10,
-                "line": 306
+                "line": 307
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 306
+                "line": 307
               }
             }
           }
@@ -2838,12 +2879,12 @@
             "span": {
               "end": {
                 "col": 10,
-                "line": 306
+                "line": 307
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 306
+                "line": 307
               }
             }
           }
@@ -2858,12 +2899,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 306
+        "line": 307
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 306
+        "line": 307
       }
     }
   },
@@ -2879,12 +2920,12 @@
             "span": {
               "end": {
                 "col": 8,
-                "line": 311
+                "line": 312
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 311
+                "line": 312
               }
             }
           }
@@ -2899,12 +2940,12 @@
             "span": {
               "end": {
                 "col": 8,
-                "line": 311
+                "line": 312
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 311
+                "line": 312
               }
             }
           }
@@ -2919,12 +2960,12 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 311
+        "line": 312
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 311
+        "line": 312
       }
     }
   },
@@ -2940,12 +2981,12 @@
             "span": {
               "end": {
                 "col": 8,
-                "line": 315
+                "line": 316
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 315
+                "line": 316
               }
             }
           }
@@ -2960,12 +3001,12 @@
             "span": {
               "end": {
                 "col": 8,
-                "line": 315
+                "line": 316
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 315
+                "line": 316
               }
             }
           }
@@ -2980,12 +3021,12 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 315
+        "line": 316
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 315
+        "line": 316
       }
     }
   },
@@ -3001,12 +3042,12 @@
             "span": {
               "end": {
                 "col": 5,
-                "line": 319
+                "line": 320
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 319
+                "line": 320
               }
             }
           }
@@ -3021,12 +3062,12 @@
             "span": {
               "end": {
                 "col": 5,
-                "line": 319
+                "line": 320
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 319
+                "line": 320
               }
             }
           }
@@ -3041,12 +3082,12 @@
     "span": {
       "end": {
         "col": 5,
-        "line": 319
+        "line": 320
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 319
+        "line": 320
       }
     }
   },
@@ -3062,12 +3103,12 @@
             "span": {
               "end": {
                 "col": 8,
-                "line": 323
+                "line": 324
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 323
+                "line": 324
               }
             }
           }
@@ -3082,12 +3123,12 @@
             "span": {
               "end": {
                 "col": 8,
-                "line": 323
+                "line": 324
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 323
+                "line": 324
               }
             }
           }
@@ -3102,12 +3143,12 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 323
+        "line": 324
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 323
+        "line": 324
       }
     }
   },
@@ -3123,12 +3164,12 @@
             "span": {
               "end": {
                 "col": 9,
-                "line": 328
+                "line": 329
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 328
+                "line": 329
               }
             }
           }
@@ -3143,12 +3184,12 @@
             "span": {
               "end": {
                 "col": 9,
-                "line": 328
+                "line": 329
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 328
+                "line": 329
               }
             }
           }
@@ -3163,12 +3204,12 @@
     "span": {
       "end": {
         "col": 9,
-        "line": 328
+        "line": 329
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 328
+        "line": 329
       }
     }
   },
@@ -3184,12 +3225,12 @@
             "span": {
               "end": {
                 "col": 25,
-                "line": 338
+                "line": 339
               },
               "file": "src/main.agl",
               "start": {
                 "col": 24,
-                "line": 338
+                "line": 339
               }
             }
           }
@@ -3204,12 +3245,12 @@
             "span": {
               "end": {
                 "col": 25,
-                "line": 338
+                "line": 339
               },
               "file": "src/main.agl",
               "start": {
                 "col": 24,
-                "line": 338
+                "line": 339
               }
             }
           }
@@ -3224,12 +3265,12 @@
     "span": {
       "end": {
         "col": 25,
-        "line": 338
+        "line": 339
       },
       "file": "src/main.agl",
       "start": {
         "col": 24,
-        "line": 338
+        "line": 339
       }
     }
   },
@@ -3245,12 +3286,12 @@
             "span": {
               "end": {
                 "col": 21,
-                "line": 345
+                "line": 346
               },
               "file": "src/main.agl",
               "start": {
                 "col": 20,
-                "line": 345
+                "line": 346
               }
             }
           }
@@ -3265,12 +3306,12 @@
             "span": {
               "end": {
                 "col": 21,
-                "line": 345
+                "line": 346
               },
               "file": "src/main.agl",
               "start": {
                 "col": 20,
-                "line": 345
+                "line": 346
               }
             }
           }
@@ -3285,12 +3326,12 @@
     "span": {
       "end": {
         "col": 21,
-        "line": 345
+        "line": 346
       },
       "file": "src/main.agl",
       "start": {
         "col": 20,
-        "line": 345
+        "line": 346
       }
     }
   },
@@ -3306,12 +3347,12 @@
             "span": {
               "end": {
                 "col": 14,
-                "line": 355
+                "line": 356
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 354
+                "line": 355
               }
             }
           }
@@ -3326,12 +3367,12 @@
     "span": {
       "end": {
         "col": 14,
-        "line": 355
+        "line": 356
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 354
+        "line": 355
       }
     }
   }

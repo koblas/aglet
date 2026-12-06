@@ -1,0 +1,365 @@
+[
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Pct` does not implement `Sub`, which `sub`'s parameter `T` needs: a refinement does not implement `Sub`, only its base `Int` does, so compute with `Int` values",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Natural` does not implement `Mul`, which `scale`'s parameter `T` needs: a refinement does not implement `Mul`, only its base `Int` does, so compute with `Int` values",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`net.Port` does not implement `Mul`, which `scale`'s parameter `T` needs: a refinement does not implement `Mul`, only its base `Int` does, so compute with `Int` values",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Pct` does not implement `Add`, which `total`'s parameter `T` needs: a refinement does not implement `Add`, only its base `Int` does, so compute with `Int` values",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `List<Int>`, found `List<Pct>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Pct` does not implement `Add`, which `wrap`'s parameter `T` needs: a refinement does not implement `Add`, only its base `Int` does, so compute with `Int` values",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`+` is not defined for `Pair<Pct>`: its `impl Add` holds only where `Pct: Add`, and a refinement does not implement `Add`, only its base `Int` does",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 63
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 63
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Pct` does not implement `Add`, which the `impl` behind `total` needs of its `T`: a refinement does not implement `Add`, only its base `Int` does, so compute with `Int` values",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 64
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 64
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Neg.of(sub(-1, b: -1))",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 70
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 70
+              }
+            }
+          }
+        ],
+        "title": "check it with `Neg.of`, which returns an `Option<Neg>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "sub(-1, b: -1).clamp(low: -5, high: -1)",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 70
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 70
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Neg`"
+      }
+    ],
+    "message": "`Neg` takes -5..=-1, but this value may be any `Int`",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 70
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 70
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Neg.of(n.sub(n))",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 76
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 76
+              }
+            }
+          }
+        ],
+        "title": "check it with `Neg.of`, which returns an `Option<Neg>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "n.sub(n).clamp(low: -5, high: -1)",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 76
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 76
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Neg`"
+      }
+    ],
+    "message": "`Neg` takes -5..=-1, but this value may be any `Int`",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 76
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 76
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Neg.of(Sub.sub(n, n))",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 80
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 80
+              }
+            }
+          }
+        ],
+        "title": "check it with `Neg.of`, which returns an `Option<Neg>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Sub.sub(n, n).clamp(low: -5, high: -1)",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 80
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 80
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Neg`"
+      }
+    ],
+    "message": "`Neg` takes -5..=-1, but this value may be any `Int`",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 80
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 80
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Small` is a refinement of `Int`, which already implements `Add`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Small = new Int`",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 87
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 87
+      }
+    }
+  }
+]

@@ -1,0 +1,62 @@
+[
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this field gives `T` of `P` the type `List<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this call gives `T` the type `List<T>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this call gives `T` the type `List<T>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 26
+      }
+    }
+  }
+]

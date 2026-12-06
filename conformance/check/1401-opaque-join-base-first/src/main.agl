@@ -48,7 +48,7 @@ fn nested_second(s: score.Score, n: Int; m: Int, c: Bool) -> Int {
   return keep(v) + keep_list(xs)
 }
 
-// Not joined yet inside a type argument (#279): only this order reports.
+// Not joined yet inside a type argument (#295): only this order reports.
 fn inner_lists(s: score.Score, n: Int) -> Int {
   let a = [[s], [n]]
   let b = [[n], [s]]

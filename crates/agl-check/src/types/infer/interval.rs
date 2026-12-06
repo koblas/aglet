@@ -1243,61 +1243,6 @@ impl Walk<'_, '_> {
         }
         Some((lo.max(base_lo), hi.min(base_hi)))
     }
-
-    /// E0700 at a generic call that instantiates a type parameter bounded
-    /// by `Add`, `Sub` or `Mul` at a refinement: the interface returns
-    /// `Self`, so the result is a value of the refinement that nothing
-    /// proved (decision IV-14, ruling #277).
-    pub(super) fn generic_arithmetic(&self, out: &mut Vec<Diagnostic>) {
-        let mut nodes: Vec<&u32> = self.facts.targs.keys().collect();
-        nodes.sort();
-        for &n in nodes {
-            let Some(targs) = self.facts.targs.get(&n) else {
-                continue;
-            };
-            for (p, t) in targs {
-                let t = self.tab.settle(t);
-                if self.env.refinement_base(&t).is_none() {
-                    continue;
-                }
-                let Some(bound) = self.arithmetic_bound(p) else {
-                    continue;
-                };
-                let tn = self.name_of(&t);
-                let callee = self.ast.span(n);
-                let fname = self
-                    .ast
-                    .src
-                    .get(callee.start as usize..callee.end as usize)
-                    .unwrap_or("it");
-                out.push(Diagnostic::error(
-                    "E0700",
-                    callee,
-                    format!(
-                        "`{fname}` computes with `{}` = `{tn}` through `{bound}`, whose result nothing proves lies in `{tn}` (ruling #277); call it at the base type, with `{}` converted by `{}(x)`",
-                        p.name,
-                        p.name,
-                        self.name_of(&self.env.root(&t))
-                    ),
-                ));
-                break;
-            }
-        }
-    }
-
-    /// The first bound of type parameter `p` through which a call may
-    /// hand back or write back a `Self` computed at the base (IV-14).
-    fn arithmetic_bound(&self, p: &super::super::ty::ParamId) -> Option<String> {
-        self.env
-            .bounds(p)
-            .into_iter()
-            .find(|b| self.env.iface_yields_self(&b.iface))
-            .map(|b| match &b.iface {
-                Def::Prelude(n) => (*n).to_string(),
-                Def::Std(m, n) => format!("{m}.{n}"),
-                Def::Pkg { name, .. } => name.to_string(),
-            })
-    }
 }
 
 #[cfg(test)]

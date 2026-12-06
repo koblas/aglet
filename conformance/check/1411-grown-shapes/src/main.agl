@@ -1,0 +1,27 @@
+module app
+
+// A generic type whose fields grow its type argument: E0251 at the field.
+pub type P<T> = { a: Option<P<List<T>>>, d: T }
+
+// A call that grows `T` where the callee's signature holds it only inside
+// `P`, through a function type or a tuple, adds no E0251: the type's is
+// the root cause (#265, #282).
+pub fn via_fn<T>(f: fn(P<T>) -> Int) -> Int {
+  via_fn(fn(x: P<List<T>>) -> Int { 0 })
+}
+
+pub fn via_tuple<T>(t: Option<(P<T>, Int)>) -> Int {
+  let next: Option<(P<List<T>>, Int)> = None
+  return via_tuple(next)
+}
+
+// Held outside `P` as well, inside a function type or a tuple: the call
+// is a cause of its own.
+pub fn bare_fn<T>(f: fn(T) -> Int) -> Int {
+  bare_fn(fn(x: List<T>) -> Int { 0 })
+}
+
+pub fn bare_tuple<T>(t: Option<(T, Int)>) -> Int {
+  let next: Option<(List<T>, Int)> = None
+  return bare_tuple(next)
+}

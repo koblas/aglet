@@ -1,0 +1,181 @@
+module app
+
+// A refinement does not implement an interface with a member that returns
+// `Self` or takes `mut self`, though its base does: a call that needs such
+// a bound at a refinement is E0240 (DOC-SPEC 12, IV-14, ruling #296).
+
+type Pct = Int in 0..=100
+
+interface Twice {
+  fn twice(self) -> Self
+}
+
+impl Twice for Int {
+  fn twice(self) -> Int {
+    self * 2
+  }
+}
+
+interface Bump {
+  fn bump(mut self)
+}
+
+impl Bump for Int {
+  fn bump(mut self) {
+    self = self + 1
+  }
+}
+
+// `Self` inside the result counts too.
+interface Again {
+  fn again(self) -> Option<Self>
+}
+
+impl Again for Int {
+  fn again(self) -> Option<Int> {
+    Some(self)
+  }
+}
+
+fn doubled<T: Twice>(x: T) -> T {
+  x.twice()
+}
+
+fn bumped<T: Bump>(x: T) -> Int { 0 }
+
+fn agained<T: Again>(x: T) -> Int { 0 }
+
+fn through_twice(p: Pct) -> Pct {
+  doubled(p)
+}
+
+fn through_bump(p: Pct) -> Int {
+  bumped(p)
+}
+
+fn through_again(p: Pct) -> Int {
+  agained(p)
+}
+
+// The interface path is no way round it.
+fn path_twice(p: Pct) -> Pct {
+  Twice.twice(p)
+}
+
+// The expected type is not applied first on the path: `Self` is the
+// argument's type (IV-14).
+fn path_at_base(p: Pct) -> Int {
+  Twice.twice(p)
+}
+
+// A `mut` parameter holding `Self` writes one back, as `mut self` does.
+interface Swap {
+  fn swap(self, other: mut Self)
+}
+
+impl Swap for Int {
+  fn swap(self, other: mut Int) {
+    other = self
+  }
+}
+
+fn swapped<T: Swap>(x: T; y: mut T) {
+  x.swap(mut y)
+}
+
+fn through_swap(p: Pct; q: mut Pct) {
+  swapped(p, y: mut q)
+}
+
+// A function holding `Self` can hand one a value nothing proved (IV-14b).
+interface Visit {
+  fn visit(self, f: fn(Self) -> Int) -> Int
+}
+
+impl Visit for Int {
+  fn visit(self, f: fn(Int) -> Int) -> Int {
+    f(500)
+  }
+}
+
+fn go<T: Visit>(x: T; f: fn(T) -> Int) -> Int {
+  x.visit(f)
+}
+
+fn need(q: Pct) -> Int { q }
+
+fn through_visit(p: Pct) -> Int {
+  go<Pct>(p, f: fn(q: Pct) -> Int { need(q) })
+}
+
+// An associated function that makes a `Self`.
+interface Make {
+  fn make() -> Self
+}
+
+impl Make for Int {
+  fn make() -> Int { 500 }
+}
+
+fn made<T: Make>() -> T {
+  T.make()
+}
+
+fn through_make() -> Pct {
+  made<Pct>()
+}
+
+// Nested in a type argument, and over `String`.
+type Code = String len 1..=3
+
+impl Twice for String {
+  fn twice(self) -> String { f"{self}{self}" }
+}
+
+fn all_twice<T: Twice>(xs: List<T>) -> Int { 0 }
+
+fn through_list(xs: List<Pct>) -> Int {
+  all_twice(xs)
+}
+
+fn through_code(c: Code) -> Code {
+  doubled(c)
+}
+
+// A refinement's own `impl` does not reach a refinement of it, and a
+// second `impl` down the chain is E0231 against it.
+type Tiny = Int in 0..=3
+
+type Zero = Tiny in 0..=0
+
+interface Halve {
+  fn halve(self) -> Self
+}
+
+impl Halve for Tiny {
+  fn halve(self) -> Tiny { 0 }
+}
+
+fn halved<T: Halve>(x: T) -> T {
+  x.halve()
+}
+
+fn through_zero(z: Zero) -> Zero {
+  halved(z)
+}
+
+interface Third {
+  fn third(self) -> Self
+}
+
+impl Third for Tiny {
+  fn third(self) -> Tiny { 0 }
+}
+
+impl Third for Zero {
+  fn third(self) -> Zero { 0 }
+}
+
+fn main() -> Result<(), String> {
+  Ok(())
+}

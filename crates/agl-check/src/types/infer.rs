@@ -59,6 +59,17 @@ struct Callee {
     decl: Vec<Ty>,
 }
 
+/// The arguments of one call at one bare type parameter, joined as a
+/// list's elements are (decision RC-8b).
+struct ArgJoin {
+    /// The call's variable for the type parameter.
+    var: u32,
+    /// What the first argument is typed against.
+    first: Ty,
+    /// The argument nodes at the bare parameter, in order.
+    args: Vec<u32>,
+}
+
 #[derive(Default)]
 struct Frame {
     node: u32,
@@ -261,6 +272,19 @@ pub(crate) struct Walk<'e, 'a> {
     join_kids: HashSet<u32>,
     /// The values of each nested join that kept its base type, by node.
     join_leaves: HashMap<u32, Vec<(u32, Ty)>>,
+    /// The type variables of calls' type parameters bounded by `Add`,
+    /// `Sub` or `Mul`, which a refinement does not implement: found from
+    /// a value, they settle at its base (DOC-SPEC 12, decision IV-14).
+    arith_vars: HashSet<u32>,
+    /// The `arith_vars` that `bind_var` added, in order, so a unification
+    /// that is undone takes them back.
+    arith_log: Vec<u32>,
+    /// The private variables that the first argument of a join of
+    /// generic arguments is typed against: it binds a refinement exactly
+    /// (decision RC-8b).
+    join_vars: HashSet<u32>,
+    /// The argument joins of each call's argument list, by list node.
+    arg_joins: HashMap<u32, Vec<ArgJoin>>,
     /// Each `take` whose type a call's type parameter decides: an argument
     /// at a generic `take T` parameter, or an untyped function literal
     /// parameter. Judged once settled (E0502, decision MC-14).
@@ -401,6 +425,10 @@ pub(crate) fn check_file(
         mut_self_calls: Vec::new(),
         join_kids: HashSet::new(),
         join_leaves: HashMap::new(),
+        arith_vars: HashSet::new(),
+        arith_log: Vec::new(),
+        join_vars: HashSet::new(),
+        arg_joins: HashMap::new(),
         take_sites: Vec::new(),
         node_tys: Vec::new(),
         div_sites: Vec::new(),
@@ -941,6 +969,9 @@ impl Walk<'_, '_> {
             }
             SyntaxKind::ExprStmt | SyntaxKind::ParenExpr | SyntaxKind::Arg => {
                 if pk == SyntaxKind::Arg {
+                    if let Some(e) = self.arg_join_expect(pnode, n, kind) {
+                        return Some(e);
+                    }
                     match parent_arg_expect(&self.frames, pnode) {
                         Some(t) => Expect::Ty(t),
                         None => Expect::None,
@@ -1636,6 +1667,7 @@ impl Walk<'_, '_> {
                 if literal_false { Ty::Never } else { Ty::Unit }
             }
             SyntaxKind::ArgList => {
+                self.close_arg_joins(n, &f.kids);
                 self.path_args(&f.kids);
                 self.conversion_args(&f.kids);
                 Ty::Unit
@@ -1957,7 +1989,9 @@ impl Walk<'_, '_> {
                             .is_some_and(|k| k == SyntaxKind::ExprStmt || is_expr(k))
                     })
                 }
-                Some(SyntaxKind::ParenExpr | SyntaxKind::ExprStmt) => self.ast.nodes(n).next(),
+                Some(SyntaxKind::ParenExpr | SyntaxKind::ExprStmt | SyntaxKind::Arg) => {
+                    self.ast.nodes(n).next()
+                }
                 _ => None,
             };
             match next {
@@ -2491,6 +2525,22 @@ impl Walk<'_, '_> {
         }));
     }
 
+    /// Records the variables of `vars` whose parameter is bounded by `Add`,
+    /// `Sub` or `Mul` (decision IV-14).
+    fn mark_arith(&mut self, vars: &[(ParamId, Ty)]) {
+        for (p, v) in vars {
+            if let Ty::Var(x) = v
+                && self
+                    .env
+                    .bounds(p)
+                    .iter()
+                    .any(|b| super::bounds::is_arithmetic(&b.iface))
+            {
+                self.arith_vars.insert(*x);
+            }
+        }
+    }
+
     /// Instantiates a signature; registers it when `n` is a callee.
     fn sig_value(&mut self, n: u32, name: String, sig: &Sig, receiver: Option<&Ty>) -> Ty {
         let vars: Vec<(ParamId, Ty)> = sig
@@ -2498,6 +2548,7 @@ impl Walk<'_, '_> {
             .iter()
             .map(|p| (p.clone(), self.tab.fresh(Origin::Param)))
             .collect();
+        self.mark_arith(&vars);
         let env = self.env;
         let map = |p: &ParamId| vars.iter().find(|(q, _)| q == p).map(|(_, v)| v.clone());
         let result = subst(&sig.result, &map, 0);
@@ -2560,6 +2611,7 @@ impl Walk<'_, '_> {
             .collect();
         // A resource type's parameters are its fields (DOC-SPEC 10, rule
         // 6): `Wrap(r)` over a reader stores nothing.
+        self.mark_arith(&vars);
         let resource = matches!(&c.owner, Ty::Named(d, _) if capture::resource_head(self.env, d));
         self.record_bound_uses(n, name, &vars, &|_| resource, (None, None));
         let map = |p: &ParamId| vars.iter().find(|(q, _)| q == p).map(|(_, v)| v.clone());
@@ -3004,7 +3056,23 @@ impl Walk<'_, '_> {
         };
         // The expected type first: `Ok(1)` against `Result<Int32, E>`.
         if let Some(Expect::Ty(e)) = &call_expect {
-            self.try_unify(&callee.result, e);
+            let e = self.arith_root(&callee.result, e);
+            // An undecided literal expected beside this call (a join's
+            // later value, an operand) takes the result's base: a literal
+            // lies in no refinement (decision RC-8). So does a type
+            // variable bounded by `Add`, `Sub` or `Mul` (IV-14).
+            let r = self.tab.resolve(&callee.result);
+            match self.tab.shallow(&e) {
+                Ty::Var(w)
+                    if (self.tab.is_literal(w) || self.arith_vars.contains(&w))
+                        && self.env.refinement_base(&r).is_some() =>
+                {
+                    self.try_unify(&self.env.root(&r), &e);
+                }
+                _ => {
+                    self.try_unify(&callee.result, &e);
+                }
+            }
         }
         let args: Vec<u32> = self.ast.nodes(list).collect();
         let mut expects = HashMap::new();
@@ -3080,10 +3148,160 @@ impl Walk<'_, '_> {
                 format!("this call does not match `{}{shape}`", callee.name),
             );
         }
+        self.open_arg_joins(list, &callee, &args, &mut expects);
         if let Some(f) = self.frames.last_mut() {
             f.callee = Some(callee);
         }
         self.pending_args = Some((list, expects));
+    }
+
+    /// Opens a join for each of the call's own type variables still
+    /// undecided whose every parameter holds it bare: the first argument
+    /// there is typed against a private variable, so it settles nothing,
+    /// and the rest against its base, as a list's elements are. A variable
+    /// that a parameter also holds inside another type (`List<T>`,
+    /// `fn(T) -> T`) is not joined: that parameter fixes it exactly, since
+    /// no type is covariant (DOC-SPEC 4; decision RC-8b).
+    fn open_arg_joins(
+        &mut self,
+        list: u32,
+        callee: &Callee,
+        args: &[u32],
+        expects: &mut HashMap<u32, Ty>,
+    ) {
+        let mut joins = Vec::new();
+        for t in &callee.targs {
+            // A literal's variable is already a value's type: an argument
+            // typed against it gets the literal's range check.
+            let Ty::Var(var) = self.tab.shallow(t) else {
+                continue;
+            };
+            if self.tab.is_literal(var) {
+                continue;
+            }
+            let only_bare = callee.params.iter().all(|p| {
+                let t = self.tab.resolve(&p.ty);
+                matches!(t, Ty::Var(x) if x == var) || !occurs(&self.tab, var, &t, 0)
+            });
+            if !only_bare {
+                continue;
+            }
+            let bare: Vec<u32> = args
+                .iter()
+                .copied()
+                .filter(|a| {
+                    expects
+                        .get(a)
+                        .is_some_and(|e| matches!(self.tab.shallow(e), Ty::Var(x) if x == var))
+                })
+                .collect();
+            let Some(&head) = bare.first() else {
+                continue;
+            };
+            let first = self.tab.fresh(Origin::Param);
+            if let Ty::Var(j) = first {
+                self.join_vars.insert(j);
+            }
+            expects.insert(head, first.clone());
+            joins.push(ArgJoin {
+                var,
+                first,
+                args: bare,
+            });
+        }
+        if !joins.is_empty() {
+            self.arg_joins.insert(list, joins);
+        }
+    }
+
+    /// What argument `arg`, whose expression `expr` is of kind `kind`, is
+    /// typed against in an argument join, recording a later value in
+    /// `join_kids`: a later value, the first value's base; a first value
+    /// that is itself an `if` or `match`, nothing, so it is the join of
+    /// its own values (decision RC-8b).
+    fn arg_join_expect(&mut self, arg: u32, expr: u32, kind: SyntaxKind) -> Option<Expect> {
+        let frame = self
+            .frames
+            .iter()
+            .rev()
+            .find(|f| f.kind == Some(SyntaxKind::ArgList))?;
+        let j = self
+            .arg_joins
+            .get(&frame.node)?
+            .iter()
+            .find(|j| j.args.contains(&arg))?;
+        let head = *j.args.first()?;
+        if head == arg {
+            return matches!(kind, SyntaxKind::IfExpr | SyntaxKind::MatchExpr)
+                .then_some(Expect::None);
+        }
+        let first = j.first.clone();
+        let head_ty = frame
+            .kids
+            .iter()
+            .find(|(n, _)| *n == head)
+            .map(|(_, t)| t.clone());
+        // A first value typed with no expected type gives the variable its
+        // type now, so later values are held to its base.
+        if let Some(t) = head_ty {
+            self.try_unify(&first, &t);
+        }
+        self.join_kids.insert(expr);
+        Some(Expect::Ty(self.join_expect(&first)))
+    }
+
+    /// Settles the argument joins of list `list` from its typed arguments
+    /// `kids`: each variable becomes the join of its values. Bounded by
+    /// `Add`, `Sub` or `Mul`, it is the base of the first value instead,
+    /// every value read at its base as an operator's operand is, so another
+    /// module's opaque refinement takes a literal there (decisions RC-8b,
+    /// IV-14; DOC-SPEC 3, Visibility).
+    fn close_arg_joins(&mut self, list: u32, kids: &[(u32, Ty)]) {
+        let Some(joins) = self.arg_joins.remove(&list) else {
+            return;
+        };
+        for j in joins {
+            let vals: Vec<(u32, Ty)> = kids
+                .iter()
+                .filter(|(n, _)| j.args.contains(n))
+                .cloned()
+                .collect();
+            let head = vals
+                .iter()
+                .map(|(_, t)| self.tab.resolve(t))
+                .find(|t| !matches!(t, Ty::Never | Ty::Unknown));
+            let Some(head) = head else {
+                continue;
+            };
+            let joined = if self.arith_vars.contains(&j.var) {
+                if vals.iter().any(|(n, _)| self.mismatched_at(*n)) {
+                    Ty::Unknown
+                } else {
+                    self.env.root(&head)
+                }
+            } else {
+                self.join_of(&vals, head)
+            };
+            self.try_unify(&Ty::Var(j.var), &joined);
+        }
+    }
+
+    /// `e`, or its base when `e` is a refinement that settles a type
+    /// variable `v` bounded by `Add`, `Sub` or `Mul`: a refinement does
+    /// not implement them, so generic code computes at the base (DOC-SPEC
+    /// 12, decision IV-14).
+    fn arith_root(&self, v: &Ty, e: &Ty) -> Ty {
+        match self.tab.shallow(v) {
+            Ty::Var(x) if self.arith_vars.contains(&x) => {
+                let r = self.tab.resolve(e);
+                if self.env.refinement_base(&r).is_some() {
+                    self.env.root(&r)
+                } else {
+                    e.clone()
+                }
+            }
+            _ => e.clone(),
+        }
     }
 
     fn shape_fits(&self, callee: &Callee, args: &[u32]) -> bool {
@@ -3368,6 +3586,23 @@ impl Walk<'_, '_> {
                 "a law sees only its interface's methods on `Self`".to_string()
             }
             Ty::Param(_) => format!("add the bound `{tn}: {iface}`"),
+            // A conditional `impl` whose bound fails: name the argument,
+            // a refinement whose arithmetic is its base's included
+            // (DOC-SPEC 6, 12).
+            _ if let Some((arg, b)) = self.env.blocked_by(t, &Bound::bare(Def::Prelude(iface))) => {
+                let an = self.name_of(&arg);
+                let bn = self.env.show_ty(self.unit, &b.as_ty());
+                if super::bounds::is_arithmetic(&b.iface)
+                    && self.env.refinement_base(&arg).is_some()
+                {
+                    format!(
+                        "its `impl {iface}` holds only where `{an}: {bn}`, and a refinement does not implement `{bn}`, only its base `{}` does",
+                        self.name_of(&self.env.root(&arg))
+                    )
+                } else {
+                    format!("its `impl {iface}` holds only where `{an}: {bn}`")
+                }
+            }
             _ => format!("it needs `impl {iface} for {tn}`"),
         };
         self.error(
@@ -4460,6 +4695,7 @@ impl Walk<'_, '_> {
     fn attempt(&mut self, f: impl FnOnce(&mut Self) -> bool) -> bool {
         let mark = self.tab.mark();
         let errs = self.lit_errs.len();
+        let flags = self.arith_log.len();
         if f(self) {
             let found: Vec<Diagnostic> = self.lit_errs.drain(errs..).collect();
             self.out.extend(found);
@@ -4467,7 +4703,15 @@ impl Walk<'_, '_> {
         } else {
             self.tab.rollback(mark);
             self.lit_errs.truncate(errs);
+            self.unflag(flags);
             false
+        }
+    }
+
+    /// Takes back the `arith_vars` added since the log had `len` entries.
+    fn unflag(&mut self, len: usize) {
+        for w in self.arith_log.drain(len..) {
+            self.arith_vars.remove(&w);
         }
     }
 
@@ -4476,9 +4720,11 @@ impl Walk<'_, '_> {
     fn trial(&mut self, f: impl FnOnce(&mut Self) -> bool) -> bool {
         let mark = self.tab.mark();
         let errs = self.lit_errs.len();
+        let flags = self.arith_log.len();
         let ok = f(self) && self.lit_errs.len() == errs;
         self.tab.rollback(mark);
         self.lit_errs.truncate(errs);
+        self.unflag(flags);
         ok
     }
 
@@ -4545,6 +4791,13 @@ impl Walk<'_, '_> {
                 })
                 .collect();
             self.lit_errs.extend(errs);
+        }
+        // The first value of an argument join keeps its refinement, as a
+        // list's first element does (decision RC-8b).
+        if let Ty::Var(j) = e
+            && self.join_vars.contains(&j)
+        {
+            return self.unify(&a, &e, 0);
         }
         let (ra, re) = (self.env.refinement_base(&a), self.env.refinement_base(&e));
         if ra.is_some() || re.is_some() {
@@ -4622,14 +4875,16 @@ impl Walk<'_, '_> {
         };
         let target = self.tab.shallow(t);
         if !origin.is_literal() {
-            if let Ty::Var(w) = target
-                && self.tab.is_literal(w)
-            {
-                self.tab.bind(v, Ty::Var(w));
-                return true;
-            }
             if occurs(&self.tab, v, &target, 0) {
                 return false;
+            }
+            // The variable it now stands for keeps its `Add`, `Sub` or
+            // `Mul` bound (decision IV-14).
+            if let Ty::Var(w) = target
+                && self.arith_vars.contains(&v)
+                && self.arith_vars.insert(w)
+            {
+                self.arith_log.push(w);
             }
             self.tab.bind(v, target);
             return true;
@@ -4780,9 +5035,6 @@ impl Walk<'_, '_> {
         }
         self.out.append(&mut found);
         self.opaque_mut_args();
-        let mut found = Vec::new();
-        self.generic_arithmetic(&mut found);
-        self.out.append(&mut found);
     }
 
     /// Whether node `n` only passes on a value that already has its E0197:
