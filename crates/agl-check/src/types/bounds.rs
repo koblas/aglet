@@ -126,6 +126,10 @@ impl<'a> Env<'a> {
         }
         match self.by_impl(t, b, q) {
             Tri::No => match self.refinement_base(t) {
+                // A refinement does not itself implement `Add`, `Sub`, `Mul`
+                // or another interface that hands back `Self`: only its base
+                // does (DOC-SPEC 12).
+                Some(_) if self.refinement_lacks(iface) => Tri::No,
                 Some(base) if base != *t => self.implements_at(&base, b, q),
                 _ => match t {
                     Ty::Named(Def::Std(..), _) => Tri::Unknown,
@@ -366,6 +370,12 @@ fn impl_map<'b>(
                 .map_or(Ty::Unknown, |(_, a)| a.clone())
         })
     }
+}
+
+/// Whether `iface` is prelude `Add`, `Sub` or `Mul`, which a refinement
+/// does not implement (DOC-SPEC 12).
+pub(crate) fn is_arithmetic(iface: &Def) -> bool {
+    matches!(iface, Def::Prelude("Add" | "Sub" | "Mul"))
 }
 
 /// The interfaces built-in types implement (DOC-SPEC 6 and 13).

@@ -48,6 +48,8 @@ pub(crate) struct Env<'a> {
     /// its own arguments costs its whole walk budget each time it is asked
     /// about, so each answer is found once per package (#170).
     pub(crate) holds_memo: std::cell::RefCell<std::collections::HashMap<(Leaf, Ty), Tri>>,
+    /// [`Env::refinement_lacks`]'s answers.
+    pub(crate) lacks_memo: std::cell::RefCell<std::collections::HashMap<Def, bool>>,
     /// The pure std and prelude signatures (design 027).
     pub(crate) std: super::std_sigs::StdSigs,
 }
@@ -289,6 +291,33 @@ impl<'a> Env<'a> {
             return None;
         }
         let base = self.refinement_base(&e.target).filter(|b| *b != e.target)?;
+        // Only the root implements `Add`, `Sub` and `Mul` (DOC-SPEC 12).
+        if super::bounds::is_arithmetic(iface) {
+            let root = self.root(&base);
+            let b = Bound::bare(iface.clone());
+            return (self.implements(&root, &b) == Tri::Yes).then_some(root);
+        }
+        // A refinement does not take another interface that hands back
+        // `Self` from its base, so any refinement up the chain, or the
+        // root, may hold the first `impl` (IV-14).
+        if self.refinement_lacks(iface) {
+            let mut t = base;
+            for _ in 0..MAX_DEPTH {
+                let own = if self.iface_arity(iface) == 0 {
+                    self.implements(&t, &Bound::bare(iface.clone())) == Tri::Yes
+                } else {
+                    self.implemented_as(&t, iface).is_some()
+                };
+                if own {
+                    return Some(t);
+                }
+                match self.refinement_base(&t) {
+                    Some(next) if next != t => t = next,
+                    _ => return None,
+                }
+            }
+            return None;
+        }
         if self.iface_arity(iface) == 0 {
             let b = Bound {
                 iface: iface.clone(),
@@ -618,34 +647,47 @@ impl<'a> Env<'a> {
         }
     }
 
-    /// Whether a call through interface `iface` may hand back a value of
-    /// `Self`, or write one back, that its impl computed at the implementing
-    /// type's base: a member that names `Self` or takes anything `mut`
-    /// (decision IV-14). `Data`, `Json`, `Show` and `Ord` cannot; a std
-    /// interface is taken to.
-    pub(crate) fn iface_yields_self(&self, iface: &Def) -> bool {
-        match iface {
-            Def::Prelude(n) => matches!(*n, "Add" | "Sub" | "Mul"),
-            Def::Std(..) => true,
-            Def::Pkg { module, name } => {
-                let Some(it) = self.table(*module).and_then(|tb| tb.types.get(&**name)) else {
-                    return false;
-                };
-                let Some(ast) = self.ast(it.unit) else {
-                    return false;
-                };
-                ast.nodes(it.node)
-                    .filter(|&f| ast.kind(f) == Some(SyntaxKind::FnSig))
-                    .any(|f| {
-                        let sp = ast.span(f);
-                        ast.src
-                            .get(sp.start as usize..sp.end as usize)
-                            .unwrap_or("")
-                            .split(|c: char| !c.is_alphanumeric() && c != '_')
-                            .any(|w| matches!(w, "Self" | "mut"))
-                    })
-            }
+    /// Whether a refinement does not implement `iface`, though its base
+    /// may: `iface` has a member that returns `Self` (in its result, as in
+    /// `-> Option<Self>` too) or takes `mut self`, a `mut` parameter
+    /// holding `Self`, or a function holding `Self`, so a call through it could hand back or write back a
+    /// value of the refinement that nothing proved (DOC-SPEC 12, rev 478;
+    /// decision IV-14). `Add`, `Sub` and `Mul` are such interfaces; `Data`,
+    /// `Json`, `Show` and `Ord` are not.
+    pub(crate) fn refinement_lacks(&self, iface: &Def) -> bool {
+        if let Some(r) = self.lacks_memo.borrow().get(iface) {
+            return *r;
         }
+        let r = self.yields_self(iface);
+        self.lacks_memo.borrow_mut().insert(iface.clone(), r);
+        r
+    }
+
+    fn yields_self(&self, iface: &Def) -> bool {
+        let names: Vec<String> = match iface {
+            Def::Prelude(n) => PRELUDE_IFACE_METHODS
+                .iter()
+                .find(|(i, _)| i == n)
+                .map(|(_, ms)| ms.iter().map(|m| (*m).to_string()).collect())
+                .unwrap_or_default(),
+            Def::Pkg { module, name } => self.iface_methods(*module, name).unwrap_or_default(),
+            Def::Std(m, n) => self.std_iface_methods(m, n),
+        };
+        names.iter().any(|m| {
+            let IfaceMember::Fn(sig) = self.iface_member(iface, m) else {
+                return false;
+            };
+            let Some(me) = sig.tparams.last() else {
+                return false;
+            };
+            let holds = |t: &Ty| super::ty::find_param(t, 0, &|p| p == me).is_some();
+            holds(&sig.result)
+                || matches!(sig.receiver, Some((Mode::Mut, _)))
+                || sig
+                    .params
+                    .iter()
+                    .any(|p| (p.mode == Mode::Mut && holds(&p.ty)) || fn_holds(&p.ty, me, 0))
+        })
     }
 
     /// The function names std interface `module.name` declares.
@@ -2397,6 +2439,21 @@ pub(crate) fn nominal(t: &Ty) -> bool {
     match t {
         Ty::Named(Def::Pkg { .. } | Def::Std(..), _) => true,
         Ty::Named(Def::Prelude(n), _) => ["Cancelled", "Trap", "Ordering", "TrapKind"].contains(n),
+        _ => false,
+    }
+}
+
+/// Whether `t` holds a function type that mentions `me`: a callback that
+/// an implementation can hand a `Self` it computed (IV-14b).
+fn fn_holds(t: &Ty, me: &super::ty::ParamId, depth: usize) -> bool {
+    if depth > MAX_DEPTH {
+        return false;
+    }
+    match t {
+        Ty::Fn(..) => super::ty::find_param(t, 0, &|p| p == me).is_some(),
+        Ty::Named(_, a) | Ty::Tuple(a) | Ty::Union(a) => {
+            a.iter().any(|x| fn_holds(x, me, depth + 1))
+        }
         _ => false,
     }
 }

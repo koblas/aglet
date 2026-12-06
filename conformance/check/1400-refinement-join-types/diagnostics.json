@@ -63,7 +63,7 @@
     "code": "E0200",
     "docs": "agl explain E0200",
     "fixes": [],
-    "message": "expected `String`, found `List<Pct>`",
+    "message": "expected `String`, found `List<Int>`",
     "related": [],
     "rule": "type-mismatch",
     "severity": "error",
@@ -180,71 +180,10 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
-    "fixes": [
-      {
-        "applicability": "review",
-        "edits": [
-          {
-            "replace": "Pct.of(big())",
-            "span": {
-              "end": {
-                "col": 37,
-                "line": 68
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 32,
-                "line": 68
-              }
-            }
-          }
-        ],
-        "title": "check it with `Pct.of`, which returns an `Option<Pct>`"
-      },
-      {
-        "applicability": "review",
-        "edits": [
-          {
-            "replace": "big().clamp(low: 0, high: 100)",
-            "span": {
-              "end": {
-                "col": 37,
-                "line": 68
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 32,
-                "line": 68
-              }
-            }
-          }
-        ],
-        "title": "clamp it into `Pct`"
-      }
-    ],
-    "message": "`Pct` takes 0..=100, but this value may be any `Int`",
-    "related": [],
-    "rule": "refinement-not-proved",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 37,
-        "line": 68
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 32,
-        "line": 68
-      }
-    }
-  },
-  {
     "code": "E0200",
     "docs": "agl explain E0200",
     "fixes": [],
-    "message": "expected `String`, found `Pct`",
+    "message": "expected `String`, found `Int`",
     "related": [],
     "rule": "type-mismatch",
     "severity": "error",
@@ -261,71 +200,10 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
-    "fixes": [
-      {
-        "applicability": "review",
-        "edits": [
-          {
-            "replace": "Pct.of(150)",
-            "span": {
-              "end": {
-                "col": 35,
-                "line": 73
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 32,
-                "line": 73
-              }
-            }
-          }
-        ],
-        "title": "check it with `Pct.of`, which returns an `Option<Pct>`"
-      },
-      {
-        "applicability": "review",
-        "edits": [
-          {
-            "replace": "150.clamp(low: 0, high: 100)",
-            "span": {
-              "end": {
-                "col": 35,
-                "line": 73
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 32,
-                "line": 73
-              }
-            }
-          }
-        ],
-        "title": "clamp it into `Pct`"
-      }
-    ],
-    "message": "`Pct` takes 0..=100, but this value is 150",
-    "related": [],
-    "rule": "refinement-not-proved",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 35,
-        "line": 73
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 32,
-        "line": 73
-      }
-    }
-  },
-  {
     "code": "E0200",
     "docs": "agl explain E0200",
     "fixes": [],
-    "message": "expected `String`, found `Pct`",
+    "message": "expected `String`, found `Int`",
     "related": [],
     "rule": "type-mismatch",
     "severity": "error",
@@ -353,12 +231,12 @@
             "span": {
               "end": {
                 "col": 29,
-                "line": 78
+                "line": 79
               },
               "file": "src/main.agl",
               "start": {
                 "col": 24,
-                "line": 78
+                "line": 79
               }
             }
           }
@@ -373,12 +251,12 @@
             "span": {
               "end": {
                 "col": 29,
-                "line": 78
+                "line": 79
               },
               "file": "src/main.agl",
               "start": {
                 "col": 24,
-                "line": 78
+                "line": 79
               }
             }
           }
@@ -393,12 +271,12 @@
     "span": {
       "end": {
         "col": 29,
-        "line": 78
+        "line": 79
       },
       "file": "src/main.agl",
       "start": {
         "col": 24,
-        "line": 78
+        "line": 79
       }
     }
   },
@@ -413,12 +291,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 79
+        "line": 80
       },
       "file": "src/main.agl",
       "start": {
         "col": 10,
-        "line": 79
+        "line": 80
       }
     }
   }

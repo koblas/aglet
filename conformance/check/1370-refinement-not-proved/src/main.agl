@@ -245,7 +245,8 @@ fn sku() -> Sku { "A-123" }
 
 fn capped() -> Capped { 1 }
 
-// A generic `Sub` at a refinement (IV-14, #277).
+// A generic `Sub` found from the expected type computes at the base:
+// its result is an `Int` that nothing proves lies in `Neg` (IV-14).
 fn sub<T: Sub>(a: T; b: T) -> T {
   a - b
 }
@@ -263,8 +264,8 @@ fn after(x: Int) -> Int {
 // A std refinement: `n` may be any `Int`.
 fn port(n: Int) -> net.Port { n }
 
-// Any bound whose interface can hand back `Self` computed at the base
-// (IV-14, ruling #277).
+// A refinement does not implement any other interface whose member hands
+// back `Self`: E0240 at the call (IV-14, ruling #296).
 interface Twice {
   fn twice(self) -> Self
 }

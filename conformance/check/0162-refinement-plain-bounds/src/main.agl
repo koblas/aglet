@@ -1,0 +1,94 @@
+module app
+
+// A refinement still implements every interface of its base with no member
+// that returns `Self` or takes `mut self`: `Show`, `Ord`, `Data` and the like
+// (DOC-SPEC 12, IV-14, ruling #296).
+
+type Pct = Int in 0..=100
+
+type Tiny = Int in 0..=3
+
+interface Steps {
+  fn steps(self) -> Int
+}
+
+impl Steps for Int {
+  fn steps(self) -> Int { self }
+}
+
+interface Twice {
+  fn twice(self) -> Self
+}
+
+impl Twice for Int {
+  fn twice(self) -> Int {
+    self * 2
+  }
+}
+
+// A refinement's own impl, of an interface its base does not implement,
+// proves each `Self` it hands back (IV-14).
+interface Halve {
+  fn halve(self) -> Self
+}
+
+impl Halve for Tiny {
+  fn halve(self) -> Tiny { 0 }
+}
+
+fn stepped<T: Steps>(x: T) -> Int {
+  x.steps()
+}
+
+fn shown<T: Show>(x: T) -> String {
+  x.show()
+}
+
+fn least<T: Ord>(x: T; y: T) -> T {
+  if x < y {
+    x
+  } else {
+    y
+  }
+}
+
+fn doubled<T: Twice>(x: T) -> T {
+  x.twice()
+}
+
+fn halved<T: Halve>(x: T) -> T {
+  x.halve()
+}
+
+fn use_steps(p: Pct) -> Int {
+  stepped(p)
+}
+
+fn use_show(p: Pct) -> String {
+  shown(p)
+}
+
+fn use_ord(p: Pct; q: Pct) -> Pct {
+  least(p, y: q)
+}
+
+// `T` is `Int` here, and `p` widens to it.
+fn use_twice(p: Pct) -> Int {
+  doubled(p)
+}
+
+fn use_halve(t: Tiny) -> Tiny {
+  halved(t)
+}
+
+fn path_halve(t: Tiny) -> Tiny {
+  Halve.halve(t)
+}
+
+fn method_halve(t: Tiny) -> Tiny {
+  t.halve()
+}
+
+fn main() -> Result<(), String> {
+  Ok(())
+}

@@ -1,0 +1,242 @@
+[
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Pct` does not implement `Twice`, which `doubled`'s parameter `T` needs: a refinement does not take `Twice` from its base, as its members can hand back or write back `Self`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 49
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 49
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Pct` does not implement `Bump`, which `bumped`'s parameter `T` needs: a refinement does not take `Bump` from its base, as its members can hand back or write back `Self`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 53
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Pct` does not implement `Again`, which `agained`'s parameter `T` needs: a refinement does not take `Again` from its base, as its members can hand back or write back `Self`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 57
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 57
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Pct` does not implement `Twice`, so `Twice.twice` cannot take it: a refinement does not take `Twice` from its base, as its members can hand back or write back `Self`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 62
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 62
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Pct` does not implement `Twice`, so `Twice.twice` cannot take it: a refinement does not take `Twice` from its base, as its members can hand back or write back `Self`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 68
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 68
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Pct` does not implement `Swap`, which `swapped`'s parameter `T` needs: a refinement does not take `Swap` from its base, as its members can hand back or write back `Self`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 87
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 87
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Pct` does not implement `Visit`, which `go`'s parameter `T` needs: a refinement does not take `Visit` from its base, as its members can hand back or write back `Self`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 5,
+        "line": 108
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 108
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Pct` does not implement `Make`, which `made`'s parameter `T` needs: a refinement does not take `Make` from its base, as its members can hand back or write back `Self`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 125
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 125
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Pct` does not implement `Twice`, which `all_twice`'s parameter `T` needs: a refinement does not take `Twice` from its base, as its members can hand back or write back `Self`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 138
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 138
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Code` does not implement `Twice`, which `doubled`'s parameter `T` needs: a refinement does not take `Twice` from its base, as its members can hand back or write back `Self`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 142
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 142
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Zero` does not implement `Halve`, which `halved`'s parameter `T` needs: a refinement does not take `Halve` from its base, as its members can hand back or write back `Self`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 164
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 164
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Zero` is a refinement of `Tiny`, which already implements `Third`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Zero = new Tiny`",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 175
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 175
+      }
+    }
+  }
+]

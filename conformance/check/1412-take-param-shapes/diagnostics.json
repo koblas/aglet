@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [],
+    "message": "`T` is not a resource type or a task, so this argument cannot be taken: the generic parameter that asks for `take` should be given a resource, or not take",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [],
+    "message": "`T` is not a resource type or a task, so this argument cannot be taken: the generic parameter that asks for `take` should be given a resource, or not take",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 16
+      }
+    }
+  }
+]

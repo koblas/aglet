@@ -1,0 +1,89 @@
+module app
+
+import std.net
+
+type Pct = Int in 0..=100
+
+type Neg = Int in -5..=-1
+
+fn sub<T: Sub>(a: T; b: T) -> T {
+  a - b
+}
+
+fn total<T: Add>(xs: List<T>) -> Int { 0 }
+
+fn scale<T: Mul>(x: T) -> T {
+  x * x
+}
+
+// A refinement does not implement `Add`, `Sub` or `Mul` (DOC-SPEC 12, rev
+// 475): a written type argument, or one found inside another type, fails
+// the bound, with one report per call (decision IV-14).
+fn written(p: Pct, n: Natural; port: net.Port) -> Int {
+  let a = sub<Pct>(p, b: p)
+  let b = scale<Natural>(n)
+  let c = scale<net.Port>(port)
+  return a + b + c
+}
+
+fn nested(xs: List<Pct>) -> Int {
+  total(xs)
+}
+
+// The expected type is applied first: here it settles `T` at `Int`, so
+// the `List<Pct>` argument is the mismatch (no type is covariant).
+fn total_of<T: Add>(xs: List<T>) -> T { todo }
+
+fn expected_first(xs: List<Pct>) -> Int {
+  total_of(xs)
+}
+
+fn wrap<T: Add>(x: T) -> List<T> {
+  [x]
+}
+
+fn expected_nested(p: Pct) -> List<Pct> {
+  wrap(p)
+}
+
+// A conditional implementation whose bound a refinement fails.
+type Pair<T> = { a: T, b: T }
+
+impl<T: Add> Add for Pair<T> {
+  fn add(self, other: Pair<T>) -> Pair<T> { self }
+}
+
+impl<T: Add> Pair<T> {
+  fn total(self) -> T {
+    self.a + self.b
+  }
+}
+
+fn pairs(x: Pair<Pct>; y: Pair<Pct>) -> Int {
+  let _ = x + y
+  return x.total()
+}
+
+// Found from the expected type, the parameter settles at the base, so the
+// result is an `Int` that nothing proves lies in `Neg`.
+fn zero() -> Neg {
+  sub(-1, b: -1)
+}
+
+// A refinement's own `sub`, by method or interface path, is its base's:
+// an `Int` that nothing proves lies in `Neg`.
+fn by_method(n: Neg) -> Neg {
+  n.sub(n)
+}
+
+fn by_path(n: Neg) -> Neg {
+  Sub.sub(n, n)
+}
+
+// Its `impl` on a refinement of a refinement is still a second
+// implementation: the root implements it (DOC-SPEC 6).
+type Small = Pct in 0..=10
+
+impl Add for Small {
+  fn add(self, other: Small) -> Small { self }
+}

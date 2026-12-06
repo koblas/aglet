@@ -1,0 +1,148 @@
+module app
+
+type Pct = Int in 0..=100
+
+fn fifty() -> Pct { 50 }
+
+fn big() -> Int { 150 }
+
+fn same<T>(x: T; other: T) -> T { other }
+
+fn one<T>(x: T) -> T { x }
+
+fn pair<A, B>(a: A, b: B; c: A, d: B) -> (A, B) {
+  (c, d)
+}
+
+fn apply<T>(x: T; f: fn(T) -> T, other: T) -> T {
+  f(other)
+}
+
+fn sub<T: Sub>(a: T; b: T) -> T {
+  a - b
+}
+
+type Box = { n: Int }
+
+impl Box {
+  fn pick<T>(self, x: T; other: T) -> T { x }
+}
+
+// Each `return` shows the join's type through its E0200 (decision RC-8b).
+fn named(p: Pct) -> String {
+  let v = one(p)
+  return v
+}
+
+fn called() -> String {
+  let v = one(fifty())
+  return v
+}
+
+fn base_second() -> String {
+  let v = same(fifty(), other: big())
+  return v
+}
+
+fn base_first() -> String {
+  let v = same(big(), other: fifty())
+  return v
+}
+
+fn literal_second() -> String {
+  let v = same(fifty(), other: 150)
+  return v
+}
+
+fn literal_first() -> String {
+  let v = same(5, other: fifty())
+  return v
+}
+
+fn kept(p: Pct) -> String {
+  let v = same(p, other: fifty())
+  return v
+}
+
+// Each type parameter joins its own arguments.
+fn two_params(p: Pct) -> String {
+  let v = pair(p, big(), c: big(), d: p)
+  return v
+}
+
+// A method's own type parameter.
+fn method(b: Box) -> String {
+  let v = b.pick(fifty(), other: big())
+  return v
+}
+
+// A parameter that holds `T` inside another type fixes it exactly: no
+// type is covariant (DOC-SPEC 4), so these arguments are not joined and
+// the first one decides `T`.
+fn not_joined() -> String {
+  let v = apply(fifty(), f: fn(x) { x }, other: big())
+  return v
+}
+
+// Bounded by `Sub`, the join settles at the base (decision IV-14).
+fn arithmetic(p: Pct) -> String {
+  let v = sub(p, b: fifty())
+  return v
+}
+
+// A later argument that misses the first one's base: one E0200, at it.
+fn mismatch() -> String {
+  let v = same(fifty(), other: "s")
+  return v
+}
+
+// A literal payload is not decided by a later refined value: it widens,
+// so its range is never taken on trust (decision RC-8).
+fn need(xs: List<Option<Pct>>) -> Int { 0 }
+
+fn payload_list() -> Int {
+  let o = [Some(500), Some(fifty())]
+  return need(o)
+}
+
+fn payload_call() -> String {
+  let o = same(Some(500), other: Some(fifty()))
+  return o
+}
+
+// An arithmetic join's mismatch: one E0200, at the later argument.
+fn arithmetic_mismatch(p: Pct) -> String {
+  let v = sub(p, b: "s")
+  return v
+}
+
+// A first argument that is an `if` or `match` is the join of its own
+// values; a later argument is still held to its base.
+fn first_if(; c: Bool) -> String {
+  let v = same(if c { 1 } else { 2 }, other: "s")
+  return v
+}
+
+fn first_match(; c: Bool) -> String {
+  let v = same(
+    match c {
+      true => 1,
+      false => 2,
+    },
+    other: "s",
+  )
+  return v
+}
+
+// A failed match undoes what it learned of the `Add` bound with its
+// binding: one E0200, and no second report at `return r`.
+fn pairup<T: Add>(a: T) -> (T, Int) {
+  (a, 0)
+}
+
+fn take2<V>(p: (V, String); q: V) -> V { q }
+
+fn undone() -> Pct {
+  let r = take2(pairup(fifty()), q: fifty())
+  return r
+}

@@ -62,8 +62,8 @@ fn nested_kept(n: Int) -> String {
   return v
 }
 
-// Not joined yet (#279): a generic call's arguments and a join inside a
-// type argument take the first one's type.
+// A generic call's arguments at a bare type parameter join too (decision
+// RC-8b); a literal widens.
 fn call_join() -> String {
   let v = same(fifty(), other: big())
   return v
@@ -74,6 +74,7 @@ fn call_literal() -> String {
   return v
 }
 
+// Not joined yet inside a type argument (#295).
 fn inner_list() -> String {
   let v = [[fifty()], [big()]]
   return v

@@ -500,6 +500,20 @@ pub(crate) fn unmet(
                 ),
             }
         }
+        // A refinement does not implement an interface that hands back
+        // `Self`; its base does (DOC-SPEC 12).
+        _ if env.refinement_lacks(&b.iface) && env.refinement_base(arg).is_some() => {
+            let root = env.show_ty(unit, &env.root(arg));
+            if super::bounds::is_arithmetic(&b.iface) {
+                format!(
+                    "a refinement does not implement `{bn}`, only its base `{root}` does, so compute with `{root}` values"
+                )
+            } else {
+                format!(
+                    "a refinement does not take `{bn}` from its base, as its members can hand back or write back `Self`"
+                )
+            }
+        }
         _ => match (arg, env.implemented_as(arg, &b.iface)) {
             (_, Some(have)) => format!(
                 "it implements `{}`, and a type implements an interface once",

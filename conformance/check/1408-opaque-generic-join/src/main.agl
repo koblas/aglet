@@ -1,0 +1,42 @@
+module app
+
+import app.score
+
+fn same<T>(x: T; other: T) -> T { other }
+
+fn keep(s: score.Score) -> Int {
+  let _ = s
+  return 0
+}
+
+// A generic call's arguments that mix another module's opaque refinement
+// with its base report E0197 at the base value, in either order, a literal
+// included (DOC-SPEC 3, Visibility; decision RC-8b). The join has the
+// opaque type, so the use after it adds nothing.
+fn mixed(s: score.Score, n: Int) -> Int {
+  let a = same(s, other: n)
+  let b = same(n, other: s)
+  let c = same(s, other: 5)
+  let d = same(5, other: s)
+  return keep(a) + keep(b) + keep(c) + keep(d)
+}
+
+// Of two on one chain, the more refined one is the join's, in either
+// order.
+fn chain(s: score.Score, g: score.Grade) -> Int {
+  let a = same(g, other: s)
+  let b = same(s, other: g)
+  let _ = (a, b)
+  return 0
+}
+
+// Siblings join at the base; E0197 falls where that base value is used.
+fn siblings(s: score.Score, o: score.Other) -> Int {
+  let a = same(s, other: o)
+  return keep(a)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let _ = score.make(1)
+  return Ok(())
+}

@@ -1,0 +1,22 @@
+module app
+
+fn give<T>(x: take T) -> Int { 0 }
+
+// A type parameter that the signature holds outside every resource
+// type's arguments is never a resource (DOC-SPEC 10, rule 6), so taking
+// a value of it is E0502, whether it sits in a function type or a tuple
+// (#271, #282).
+fn from_fn<T>(f: fn() -> T) -> Int {
+  let x = f()
+  return give(take x)
+}
+
+fn from_tuple<T>(p: (T, Int)) -> Int {
+  match p {
+    (x, _) => give(take x),
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  Ok(())
+}
