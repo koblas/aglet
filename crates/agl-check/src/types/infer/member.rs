@@ -223,6 +223,35 @@ impl Walk<'_, '_> {
                 if let Some(t) = self.builtin_method(n, bt, member) {
                     return t;
                 }
+                // `x.max_value`: an integer type's constant, reached
+                // through a value (decision SB-2).
+                if matches!(member, "min_value" | "max_value")
+                    && let Ty::Prim(p) = self.literal_root(bt)
+                    && p.int_range().is_some()
+                {
+                    let tn = p.name();
+                    self.member_error(
+                        bt,
+                        member,
+                        "E0199",
+                        span,
+                        format!("`{member}` is a constant of type `{tn}`: write `{tn}.{member}`"),
+                    );
+                    return Ty::Unknown;
+                }
+                if !self.is_callee(n) && self.builtin_bound(bt, member).is_some() {
+                    let tn = self.head_name(bt);
+                    self.member_error(
+                        bt,
+                        member,
+                        "E0199",
+                        span,
+                        format!(
+                            "`{member}` is a method of `{tn}`, and a method is not a value: call it, `….{member}(…)`, or wrap the call in `fn(…) {{ … }}`"
+                        ),
+                    );
+                    return Ty::Unknown;
+                }
                 let at = self.ast.span(n);
                 self.implicit_reach(at, bt);
                 self.no_member(n, bt, member, span, std_origin);
@@ -255,11 +284,20 @@ impl Walk<'_, '_> {
         );
     }
 
-    /// `x.cmp(y)`, `x.show()`, `x.add(y)`… on a type whose implementation
-    /// of the prelude interface is built in (DOC-SPEC 6): typed from the
-    /// interface's signature with `Self` read as `bt`. `None` when no
-    /// built-in implementation declares `member`.
-    fn builtin_method(&mut self, n: u32, bt: &Ty, member: &str) -> Option<Ty> {
+    /// The root of `bt`, with a literal whose type is not settled yet read
+    /// as the number type it always settles to.
+    fn literal_root(&self, bt: &Ty) -> Ty {
+        match self.tab.shallow(bt) {
+            Ty::Var(v) if self.tab.origin(v) == Some(Origin::IntLit) => Ty::Prim(Prim::Int),
+            Ty::Var(v) if self.tab.origin(v) == Some(Origin::FloatLit) => Ty::Prim(Prim::Float),
+            _ => self.env.root(&self.tab.resolve(bt)),
+        }
+    }
+
+    /// The prelude interface whose built-in implementation for `bt` (a
+    /// primitive, `()` or a std type) declares `member`: `Show` for `show`,
+    /// `Ord` for `cmp`, … (DOC-SPEC 6). `None` when there is none.
+    fn builtin_bound(&self, bt: &Ty, member: &str) -> Option<Bound> {
         let iface = match member {
             "cmp" => "Ord",
             "show" => "Show",
@@ -268,24 +306,25 @@ impl Walk<'_, '_> {
             "mul" => "Mul",
             _ => return None,
         };
-        if !self.is_callee(n) {
-            return None;
-        }
         let iface = Def::Prelude(iface);
-        // A literal's type is settled later, always to a number.
-        let root = match self.tab.shallow(bt) {
-            Ty::Var(v) if self.tab.origin(v) == Some(Origin::IntLit) => Ty::Prim(Prim::Int),
-            Ty::Var(v) if self.tab.origin(v) == Some(Origin::FloatLit) => Ty::Prim(Prim::Float),
-            _ => self.env.root(&self.tab.resolve(bt)),
-        };
+        let root = self.literal_root(bt);
         // A std type's impls are its listing's (decision SL-21).
         if !matches!(root, Ty::Prim(_) | Ty::Unit | Ty::Named(Def::Std(..), _)) {
             return None;
         }
-        if self.env.implements(&root, &Bound::bare(iface.clone())) != Tri::Yes {
+        let b = Bound::bare(iface);
+        (self.env.implements(&root, &b) == Tri::Yes).then_some(b)
+    }
+
+    /// `x.cmp(y)`, `x.show()`, `x.add(y)`… on a type whose implementation
+    /// of the prelude interface is built in (DOC-SPEC 6): typed from the
+    /// interface's signature with `Self` read as `bt`. `None` when no
+    /// built-in implementation declares `member`.
+    fn builtin_method(&mut self, n: u32, bt: &Ty, member: &str) -> Option<Ty> {
+        if !self.is_callee(n) {
             return None;
         }
-        let b = Bound::bare(iface);
+        let b = self.builtin_bound(bt, member)?;
         let sig = self.bound_sig(bt, member, &b)?;
         self.dispatch_fact(n, &b.iface, member, bt, true);
         if let Some(receiver) = self.ast.nodes(n).next() {
@@ -754,7 +793,26 @@ impl Walk<'_, '_> {
         if member == "find_cause" {
             return;
         }
-        let base = self.env.refinement_base(bt).unwrap_or_else(|| bt.clone());
+        // A literal receiver (`3.nope()`) is judged as its number type;
+        // one whose type has the member through a package impl
+        // (`3.twice()`) stays untyped, as before the type was closed.
+        let lit = match self.literal_root(bt) {
+            t @ Ty::Prim(_) if matches!(self.tab.shallow(bt), Ty::Var(_)) => Some(t),
+            _ => None,
+        };
+        if lit.as_ref().is_some_and(|t| {
+            !matches!(
+                self.env.member(t, member, self.is_callee(n)),
+                Found::Nothing
+            )
+        }) {
+            self.std_unknown.insert(n);
+            return;
+        }
+        let base = lit
+            .clone()
+            .or_else(|| self.env.refinement_base(bt))
+            .unwrap_or_else(|| bt.clone());
         let prelude = matches!(
             base,
             Ty::Named(Def::Prelude(_) | Def::Std(..), _) | Ty::Prim(_)
@@ -794,9 +852,10 @@ impl Walk<'_, '_> {
                 p.name
             );
             self.member_error(bt, member, "E0199", span, msg);
-        } else if self.env.closed(bt) {
+        } else if self.env.closed(bt) || (base != *bt && self.env.closed(&base)) {
+            // A refinement has its base's members and no others.
             // With its arguments: whether an impl applies depends on them.
-            let tn = self.name_of(bt);
+            let tn = self.name_of(lit.as_ref().unwrap_or(bt));
             let msg = if matches!(bt, Ty::Unit) {
                 format!("`()` has no field or method `{member}`")
             } else if matches!(bt, Ty::Tuple(_)) {
@@ -1479,9 +1538,31 @@ impl Walk<'_, '_> {
     /// arguments are typed); a name the listing lacks stays `Unknown`.
     pub(super) fn std_type_member(&mut self, n: u32, owner: Owner, member: &str, span: Span) -> Ty {
         let t = owner.ty();
-        let Some(sig) = self.env.std.member(&t, member).map(|s| Sig::clone(s)) else {
-            // A std type whose listing is all it has (SL-24): E0199.
-            if matches!(owner, Owner::Std(..)) && self.env.closed(&t) {
+        // `T.min_value` and `T.max_value` of an integer type (DOC-SPEC 4).
+        if let Owner::Prim(p) = owner
+            && let Some((low, high)) = p.int_range()
+            && let Some(v) = match member {
+                "min_value" => Some(low),
+                "max_value" => Some(high),
+                _ => None,
+            }
+        {
+            self.facts.int_consts.insert(n, (v, p));
+            return Ty::Prim(p);
+        }
+        // A built-in interface method through its type (`Int.show(x)`) is
+        // a method, so it gets MB-8's fix like a listed one.
+        let builtin = || {
+            let b = self.builtin_bound(&t, member)?;
+            self.bound_sig(&t, member, &b)
+        };
+        let listed = self.env.std.member(&t, member).map(|s| Sig::clone(s));
+        let Some(sig) = listed.or_else(builtin) else {
+            // A closed type's listing is all it has (SL-24, SB-1): E0199.
+            // A package impl's function through the type (`Int.make()`)
+            // stays untyped, as before the type was closed.
+            let in_impl = !matches!(self.env.member(&t, member, true), Found::Nothing);
+            if self.env.closed(&t) && !in_impl {
                 let tn = self.head_name(&t);
                 self.member_error(
                     &t,

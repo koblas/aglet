@@ -8,8 +8,7 @@ let half: Int = halve(base * 2)
 
 let base: Int = through_base()
 
-// A constant the bootstrap interpreter cannot evaluate yet gets no
-// diagnostic: the test that reads it reports that (#98).
+// An integer type's associated constant evaluates (decision SB-2).
 let top: Int = Int.max_value
 
 // Each constant has a step budget of its own: `second` is first

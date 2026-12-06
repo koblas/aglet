@@ -1,0 +1,27 @@
+module app
+
+import std.stream
+import std.time
+
+// A written std type's arguments meet its declaration's bounds, and a
+// `Map` key or a `Set` element is `Ord` (DOC-SPEC 4, decision SB-3).
+
+// A refinement key is `Ord` through its base, as in DOC-SPEC 7's
+// `low_stock`; `Float` and `time.Duration` are `Ord` too.
+pub type Sku = String matching "[A-Z]-[0-9]{3}"
+
+pub fn others(m: Map<Sku, Natural>, f: Set<Float>, d: Set<time.Duration>) -> Int {
+  m.len() + f.len() + d.len()
+}
+
+pub type Keyed<K: Ord, V> = { m: Map<K, V>, s: Set<K> }
+
+pub fn sizes(m: Map<String, List<Int>>, s: Set<Int>, n: Set<Natural>) -> Int {
+  m.len() + s.len() + n.len()
+}
+
+pub fn generic<K: Ord, V>(m: Map<K, V>) -> Int {
+  m.len()
+}
+
+pub fn count<S: stream.Source>(r: take stream.Reader<S>) -> stream.Reader<S> { r }

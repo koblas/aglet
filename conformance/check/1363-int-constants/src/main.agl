@@ -1,0 +1,22 @@
+module app
+
+// A constant an integer type lacks is E0199, and so is one on `Float`,
+// which is not an integer type (decision SB-2). Each constant has its
+// own type: an `Int8` is no `Int` (E0200).
+
+pub fn missing() -> Int {
+  Int.nope_value
+}
+
+pub fn not_integer() -> Float {
+  Float.max_value
+}
+
+pub fn wrong_type() -> Int {
+  Int8.max_value
+}
+
+// Through a value, a constant is E0199 with the spelling to use.
+pub fn through_value(x: Int) -> Int {
+  x.max_value
+}

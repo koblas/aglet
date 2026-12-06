@@ -148,3 +148,28 @@ fn test_refinements_check_with_of(t: Test) {
   t.equal(Byte.of(255), want: Some(255))
   t.equal(Positive.of(0), want: None)
 }
+
+let top: Int = Int.max_value
+
+fn test_integer_constants(t: Test) {
+  t.equal(top, want: 9223372036854775807)
+  t.equal(Int.min_value + 1, want: -9223372036854775807)
+  t.equal(Int8.min_value, want: -128)
+  t.equal(Int8.max_value, want: 127)
+  t.equal(UInt8.max_value, want: 255)
+  t.equal(UInt64.max_value, want: 18446744073709551615)
+  t.equal(UInt64.min_value, want: 0)
+  t.equal(Int32.max_value.checked_add(1), want: None)
+}
+
+fn test_every_integer_type_has_abs_min_max_clamp(t: Test) {
+  let a: Int8 = -5
+  let u: UInt16 = 7
+  t.equal(a.abs(), want: 5)
+  t.equal(a.min(3), want: -5)
+  t.equal(a.max(3), want: 3)
+  t.equal(a.clamp(low: -2, high: 2), want: -2)
+  t.equal(u.clamp(low: 1, high: 4), want: 4)
+  t.equal(1.cmp(2).reverse(), want: Greater)
+  t.equal(Equal.reverse(), want: Equal)
+}

@@ -561,7 +561,7 @@ mod tests {
         // (#170). In a debug build that is about 0.05 s with the memo and
         // 6 s without it.
         let mut src = String::from(
-            "module app\n\nimport std.json\n\ntype P<T> = { a: Option<P<List<T>>>, b: Option<P<Set<T>>>, c: Option<P<Map<String, T>>>, d: T, f: fn() -> Int }\n\nfn size<T: Data>(x: T) -> Int {\n  1\n}\n",
+            "module app\n\nimport std.json\n\ntype P<T> = { a: Option<P<List<T>>>, b: Option<P<Option<T>>>, c: Option<P<Map<String, T>>>, d: T, f: fn() -> Int }\n\nfn size<T: Data>(x: T) -> Int {\n  1\n}\n",
         );
         for i in 0..500 {
             src += &format!(

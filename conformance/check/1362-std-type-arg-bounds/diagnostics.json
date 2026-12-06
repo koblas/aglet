@@ -1,0 +1,362 @@
+[
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Int` does not implement `stream.Source`, which `stream.Reader`'s parameter `S` needs: pass a type that implements `stream.Source`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Thing` does not implement `Ord`, which `Map`'s parameter `K` needs: pass a type that implements `Ord`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Thing` does not implement `Ord`, which `Set`'s parameter `T` needs: pass a type that implements `Ord`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 46,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 41,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`(Int, Int)` does not implement `Ord`, which `Map`'s parameter `K` needs: pass a type that implements `Ord`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Bool` does not implement `Ord`, which `Set`'s parameter `T` needs: pass a type that implements `Ord`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 54,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 50,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Option<Int>` does not implement `Ord`, which `Set`'s parameter `T` needs: pass a type that implements `Ord`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 75,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 64,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Thing` does not implement `Ord`, which `Set`'s parameter `T` needs: pass a type that implements `Ord`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 95,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 90,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Thing` does not implement `Ord`, which `Set`'s parameter `T` needs: pass a type that implements `Ord`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 46,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 41,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Thing` does not implement `Ord`, which `Set`'s parameter `T` needs: pass a type that implements `Ord`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Thing` does not implement `Ord`, which `Set`'s parameter `T` needs: pass a type that implements `Ord`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Map<Handle, Int>` is a collection of resources: a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of another resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 46,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`K` does not implement `Ord`, which `Map`'s parameter `K` needs: add the bound `K: Ord`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`T` does not implement `Ord`, which `Set`'s parameter `T` needs: add the bound `T: Ord`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`List` takes 1 type argument, and this gives 2",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`Reader` takes 1 type argument, and this gives 2",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 60,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 37,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Thing` does not implement `Ord`, which `Map`'s parameter `K` needs: pass a type that implements `Ord`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Thing` does not implement `Ord`, which the `impl` behind `Map.from` needs of its `K`: pass a type that implements `Ord`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 47
+      }
+    }
+  }
+]

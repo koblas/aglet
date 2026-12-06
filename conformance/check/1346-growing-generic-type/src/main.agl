@@ -6,7 +6,7 @@ module app
 pub type P<T> = { a: Option<P<List<T>>>, d: T }
 
 pub type S<T> =
-  | A(x: S<Set<T>>)
+  | A(x: S<Option<T>>)
   | B(y: T)
 
 // Through another type.
@@ -30,7 +30,7 @@ pub type Rf<T> = List<Rf<List<T>>> len 0..=3
 
 pub type Fun<T> = { f: fn(Fun<Option<T>>) -> T }
 
-pub type Tup<T> = { t: Option<(Tup<Set<T>>, T)> }
+pub type Tup<T> = { t: Option<(Tup<Option<T>>, T)> }
 
 // Two parameters that grow in one field: one report for the field.
 pub type Two<T, U> = { a: Option<Two<List<T>, List<U>>>, d: T, e: U }

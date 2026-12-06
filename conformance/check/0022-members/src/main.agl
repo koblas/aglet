@@ -115,7 +115,6 @@ fn members(m: money.Money, xs: List<Int>, p: Pair, n: Positive) -> Int {
   let price = money.Money.usd(2).percent(25)
   let read = m.cents + m.cents() + zero.cents + price.cents
   let shown = f"{m.fmt()} {n.describe()} {p.show()}"
-  let open = xs.limit(3)
   let t = money.token()
-  return read + xs.iter() + p.sum() + t.reveal() + shown.len() + open.len() + n.anything()
+  return read + xs.iter() + p.sum() + t.reveal() + shown.len() + n.describe().len()
 }

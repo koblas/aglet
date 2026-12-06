@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0261",
+    "docs": "agl explain E0261",
+    "fixes": [],
+    "message": "the initializer of `below` traps with Overflow: the result does not fit `Int`",
+    "related": [],
+    "rule": "trapping-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 6
+      }
+    }
+  }
+]

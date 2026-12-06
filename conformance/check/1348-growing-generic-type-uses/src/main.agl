@@ -6,11 +6,16 @@ import std.json
 // every walk over their fields meets a new instance at each level, so a
 // walk keyed on whole types never repeats one (#170). Each is E0251 at
 // its declaration (#256), and checking their uses still ends.
-pub type P<T> = { a: Option<P<List<T>>>, b: Option<P<Set<T>>>, c: Option<P<Map<String, T>>>, d: T }
+pub type P<T> = {
+  a: Option<P<List<T>>>,
+  b: Option<P<Option<T>>>,
+  c: Option<P<Map<String, T>>>,
+  d: T,
+}
 
 pub type S<T> =
   | A(x: S<List<T>>)
-  | B(y: S<Set<T>>)
+  | B(y: S<Option<T>>)
   | C(z: T)
 
 fn size<T: Data>(x: T) -> Int { 1 }

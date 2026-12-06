@@ -3,7 +3,7 @@ module app
 import std.service
 import std.string
 
-pub type Sku = new String
+pub type Sku = String matching "[A-Z]-[0-9]{3}"
 
 fn text(name: String) -> Natural {
   let n: Natural = name.trim().len()
@@ -123,15 +123,13 @@ fn sized(a: Int8, u: UInt64, x: Int) -> Int {
   return Int16.truncate(x).to_int()
 }
 
-// A member section 13 does not list stays untyped, not an error (SL-6).
+// What stays open: a prelude refinement's type path (SL-9) and an open
+// std module (T-17). Members a closed type lacks are `check/1360`.
 fn unlisted(x: Int, s: String) -> String {
-  let _ = Int.unknown(3)
   let _ = [1].reverse().first()
   let _ = Natural.parse("1")
   let _ = service.whatever(1)
-  let a: Int8 = 1
-  let _ = a.abs()
-  return s.nothing(x).more()
+  return f"{s}{x}"
 }
 
 fn main() {

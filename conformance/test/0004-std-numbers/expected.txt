@@ -7,5 +7,7 @@ ok    app.test_float32
 ok    app.test_show_text
 ok    app.test_show_goes_through_the_impl
 ok    app.test_refinements_check_with_of
+ok    app.test_integer_constants
+ok    app.test_every_integer_type_has_abs_min_max_clamp
 
-9 tests: 9 passed, 0 failed
+11 tests: 11 passed, 0 failed

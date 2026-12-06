@@ -1,0 +1,19 @@
+module app
+
+// A package type that shadows a prelude name is dropped by E0196; a path
+// through its name is not read as the prelude type, so the E0196 is the
+// only diagnostic (#100).
+
+type Seq = { n: Int }
+
+type Map<K, V> = { k: K }
+
+pub type Thing = { a: Int }
+
+// A written type through the dropped name is not judged as the prelude's.
+pub fn keyed(m: Map<Thing, Int>) -> Int { 0 }
+
+pub fn first() -> Int {
+  let _ = Seq.range(3)
+  return 0
+}

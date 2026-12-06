@@ -5,9 +5,9 @@ import std.json
 // A type that grows its own type argument two ways is walked only so far
 // (#170, decision T-26), but what it holds before that limit still
 // counts, and so do the other types beside it.
-pub type P<T> = { a: Option<P<List<T>>>, b: Option<P<Set<T>>>, d: T }
+pub type P<T> = { a: Option<P<List<T>>>, b: Option<P<Option<T>>>, d: T }
 
-pub type Q<T> = { a: Option<Q<List<T>>>, b: Option<Q<Set<T>>>, f: fn(T) -> T }
+pub type Q<T> = { a: Option<Q<List<T>>>, b: Option<Q<Option<T>>>, f: fn(T) -> T }
 
 pub type Hidden = { f: fn(Int) -> Int }
 
@@ -44,7 +44,7 @@ pub fn discard() {
 // inside the growing type use none of the budget the field needs.
 pub type W<T> = { v: T }
 
-pub type G<T> = { a: Option<G<W<T>>>, b: Option<G<Set<T>>>, d: W<T> }
+pub type G<T> = { a: Option<G<W<T>>>, b: Option<G<Option<T>>>, d: W<T> }
 
 pub type Shared = { g: G<Int>, h: W<fn(Int) -> Int> }
 

@@ -1917,7 +1917,8 @@ impl<'a> Env<'a> {
     }
 
     /// Whether every member of `t` is known: a package record, sum or
-    /// newtype, a tuple or `()` (decision MB-2).
+    /// newtype, a tuple or `()` (decision MB-2), a primitive, a listed
+    /// prelude type, or a std type with no fields.
     pub(crate) fn closed(&self, t: &Ty) -> bool {
         if matches!(
             t,
@@ -1926,9 +1927,14 @@ impl<'a> Env<'a> {
             return true;
         }
         // A capability's members are its listing and its accessors, and a
-        // std type with no body has only its listing (decision SL-24).
+        // std type with no body has only its listing (decision SL-24). A
+        // primitive or a prelude type with a listing has that listing, its
+        // built-in interface methods and the package's impls (SB-1).
         match t {
-            Ty::Named(Def::Prelude(n), _) => return CAPABILITY_OWNERS.contains(n),
+            Ty::Prim(_) => return true,
+            Ty::Named(Def::Prelude(n), _) => {
+                return CAPABILITY_OWNERS.contains(n) || super::std_sigs::Owner::of(t).is_some();
+            }
             Ty::Named(Def::Std(m, n), _) => return self.std.sealed(m, n),
             _ => {}
         }

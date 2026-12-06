@@ -1501,7 +1501,7 @@ impl<'p> Interp<'p> {
     }
 
     /// The order an `Ordering` value names.
-    fn ordering_of(&self, v: &Value) -> Eval<Ordering> {
+    pub(crate) fn ordering_of(&self, v: &Value) -> Eval<Ordering> {
         match v {
             Value::Data(d) if d.ty == self.prog.prelude.ordering => match d.variant {
                 Some(0) => Ok(Ordering::Less),

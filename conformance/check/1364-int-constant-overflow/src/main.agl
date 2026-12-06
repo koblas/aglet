@@ -1,0 +1,8 @@
+module app
+
+// A constant's initializer runs at compile time with the integer
+// constant's exact value (decision SB-2), so leaving the type's range is
+// E0261 there.
+pub let below: Int = Int.min_value - 1
+
+pub let fits: Int8 = Int8.max_value - 1
