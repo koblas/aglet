@@ -11,6 +11,7 @@
 mod coll;
 mod fs;
 mod json;
+mod net;
 mod num;
 mod opt;
 mod order;
@@ -56,6 +57,7 @@ const TABLES: &[&[Entry]] = &[
     fs::ENTRIES,
     sys::ENTRIES,
     json::ENTRIES,
+    net::ENTRIES,
     rand::ENTRIES,
     stream::ENTRIES,
     task::ENTRIES,
@@ -83,6 +85,17 @@ pub fn members() -> Vec<(&'static str, &'static str)> {
 
 pub(super) fn wrong<T>() -> Eval<T> {
     internal("a std call with an argument of the wrong type")
+}
+
+/// An argument of refinement `ty` that is out of its range: refinements
+/// are not checked at run time yet (#106), so the test ends as not built.
+pub(super) fn unchecked<T>(ty: &str, n: i128, loc: Loc) -> Eval<T> {
+    fail(
+        Stop::Unsupported(format!(
+            "not built yet in the bootstrap interpreter: refinement checks at run time; a `{ty}` argument is {n} (#106)"
+        )),
+        loc,
+    )
 }
 
 pub(crate) fn arg(args: &[Value], i: usize) -> Eval<&Value> {

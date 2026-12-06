@@ -1,0 +1,412 @@
+module app
+
+import std.http
+import std.testing
+import std.time
+
+// A handler takes `Io` first (DOC-SPEC 13, convention 1).
+fn echo(io: Io, req: http.Request) -> http.Response {
+  io.log.info_with("request", fields: [("url", req.url)])
+  return http.text(201, req.url)
+}
+
+fn greet(io: Io, req: http.Request) -> http.Response {
+  http.json(200, Greeting(text: "hi", count: 2))
+}
+
+fn mirror(io: Io, req: http.Request) -> http.Response {
+  http.Response(status: 200, headers: req.headers, body: req.body)
+}
+
+fn slow(io: Io, req: http.Request) -> http.Response {
+  match io.clock.sleep(time.seconds(1)) {
+    Ok(()) => http.text(200, "slept"),
+    Err(Cancelled) => http.text(503, "cancelled"),
+  }
+}
+
+fn proxy(io: Io, req: http.Request) -> http.Response {
+  match http.get(io.net, "http://api.test/inner") {
+    Ok(inner) => http.Response(status: 200, headers: [], body: inner.body),
+    Err(_) => http.text(502, "failed"),
+  }
+}
+
+fn boom(io: Io, req: http.Request) -> http.Response {
+  let n: Int = 9223372036854775807
+  return http.text(200, f"{n + 1}")
+}
+
+fn a_scripted_host_answers(t: Test) -> Result<(), http.Error | Cancelled> {
+  testing.host(t.io, "api.test", handler: echo)
+  let resp = http.get(t.io.net, "http://api.test/items?id=3")?
+  t.equal(resp.status, want: 201)
+  t.equal(resp.body, want: "http://api.test/items?id=3".to_bytes())
+  t.equal(resp.headers, want: [("content-type", "text/plain; charset=utf-8")])
+  t.equal(
+    testing.log_lines(t.io),
+    want: ["{\"level\":\"info\",\"message\":\"request\",\"url\":\"http://api.test/items?id=3\"}"],
+  )
+  return Ok(())
+}
+
+// NH-6: `get` sends `Get`, the URL as written, no headers, no body.
+fn get_builds_a_bare_request(t: Test) -> Result<(), http.Error | Cancelled> {
+  testing.host(t.io, "api.test", handler: mirror)
+  let resp = http.get(t.io.net, "http://api.test/")?
+  t.equal(resp.headers, want: [])
+  t.equal(resp.body, want: "".to_bytes())
+  return Ok(())
+}
+
+// NH-6: the handler gets the request as sent; NH-3: the port is not
+// part of the lookup.
+fn send_passes_the_whole_request(t: Test) -> Result<(), http.Error | Cancelled> {
+  testing.host(t.io, "api.test", handler: mirror)
+  let req = http.Request(
+    method: http.Post,
+    url: "https://api.test:8443/x",
+    headers: [("a", "b")],
+    body: "q".to_bytes(),
+  )
+  let resp = http.send(t.io.net, req)?
+  t.equal(resp.headers, want: [("a", "b")])
+  t.equal(resp.body, want: "q".to_bytes())
+  return Ok(())
+}
+
+fn json_responses_encode_the_value(t: Test) -> Result<(), http.Error | Cancelled> {
+  testing.host(t.io, "greet.test", handler: greet)
+  let resp = http.get(t.io.net, "http://greet.test/")?
+  t.equal(resp.body, want: "{\"text\":\"hi\",\"count\":2}".to_bytes())
+  t.equal(resp.headers, want: [("content-type", "application/json")])
+  return Ok(())
+}
+
+// NH-5.
+fn text_responses_say_their_type(t: Test) {
+  let r = http.text(404, "gone")
+  t.equal(r.status, want: 404)
+  t.equal(r.headers, want: [("content-type", "text/plain; charset=utf-8")])
+  t.equal(r.body, want: "gone".to_bytes())
+}
+
+// A later `host` of the same name replaces the handler.
+fn a_later_host_replaces_the_handler(t: Test) {
+  testing.host(t.io, "api.test", handler: echo)
+  testing.host(t.io, "api.test", handler: greet)
+  t.equal(why(http.get(t.io.net, "http://api.test/")), want: "status 200")
+}
+
+// NH-3: hosts compare ASCII case-insensitively.
+fn host_names_ignore_case(t: Test) {
+  testing.host(t.io, "API.test", handler: echo)
+  t.equal(why(http.get(t.io.net, "http://api.TEST/")), want: "status 201")
+}
+
+// DOC-SPEC 13: an unscripted host is unreachable.
+fn an_unscripted_host_is_unreachable(t: Test) {
+  t.equal(why(http.get(t.io.net, "http://nowhere.test/")), want: "unreachable")
+}
+
+// NH-1: the URLs that are bad.
+fn malformed_urls_are_bad(t: Test) {
+  t.equal(why(http.get(t.io.net, "ftp://api.test/")), want: "bad url ftp://api.test/")
+  t.equal(why(http.get(t.io.net, "api.test/")), want: "bad url api.test/")
+  t.equal(why(http.get(t.io.net, "http://")), want: "bad url http://")
+  t.equal(why(http.get(t.io.net, "http:///x")), want: "bad url http:///x")
+  t.equal(why(http.get(t.io.net, "http://a.test:/")), want: "bad url http://a.test:/")
+  t.equal(why(http.get(t.io.net, "http://a.test:8x/")), want: "bad url http://a.test:8x/")
+  t.equal(why(http.get(t.io.net, "http://a.test:65536/")), want: "bad url http://a.test:65536/")
+  t.equal(why(http.get(t.io.net, "http://a.test:123456/")), want: "bad url http://a.test:123456/")
+  t.equal(why(http.get(t.io.net, "http://u@a.test/")), want: "bad url http://u@a.test/")
+  t.equal(why(http.get(t.io.net, "http://a_b.test/")), want: "bad url http://a_b.test/")
+  t.equal(why(http.get(t.io.net, "http://a.test/x y")), want: "bad url http://a.test/x y")
+  t.equal(why(http.get(t.io.net, "http://[::1/")), want: "bad url http://[::1/")
+}
+
+// NH-1: the URLs that are good reach the lookup.
+fn well_formed_urls_reach_the_host(t: Test) {
+  testing.host(t.io, "a.test", handler: echo)
+  t.equal(why(http.get(t.io.net, "HTTPS://a.test")), want: "status 201")
+  t.equal(why(http.get(t.io.net, "http://a.test:0?q=1#f")), want: "status 201")
+  t.equal(why(http.get(t.io.net, "http://a.test:65535/p")), want: "status 201")
+  t.equal(why(http.get(t.io.net, "http://[::1]:80/")), want: "unreachable")
+}
+
+// NH-4, DOC-SPEC 8: a narrowed `Net` denies other hosts, and a nested
+// `only` keeps the hosts both lists allow.
+fn a_narrowed_net_denies_other_hosts(t: Test) {
+  testing.host(t.io, "api.test", handler: echo)
+  testing.host(t.io, "other.test", handler: echo)
+  let only = t.io.net.only(hosts: ["API.test"])
+  t.equal(why(http.get(only, "http://api.test/")), want: "status 201")
+  t.equal(why(http.get(only, "http://Other.test/")), want: "denied Other.test")
+  let none = only.only(hosts: ["other.test"])
+  t.equal(why(http.get(none, "http://other.test/")), want: "denied other.test")
+  t.equal(why(http.get(none, "http://api.test/")), want: "denied api.test")
+  t.equal(why(http.get(t.io.net.only(hosts: []), "http://api.test/")), want: "denied api.test")
+}
+
+// NH-2: a cancelled scope wins over a bad URL; `Denied` wins over the
+// lookup, scripted or not.
+fn checks_run_in_order(t: Test) {
+  testing.host(t.io, "api.test", handler: echo)
+  // `within` drops a timed-out body's value, so the body logs it.
+  let r = t.io
+    .within(time.ns(0), fn(inner) { inner.log.info(why(http.get(inner.net, "ftp://x/"))) })
+  t.equal(r, want: TimedOut)
+  t.equal(testing.log_lines(t.io), want: ["{\"level\":\"info\",\"message\":\"cancelled\"}"])
+  let only = t.io.net.only(hosts: ["x.test"])
+  t.equal(why(http.get(only, "http://api.test/")), want: "denied api.test")
+  t.equal(why(http.get(only, "http://nowhere.test/")), want: "denied nowhere.test")
+  t.equal(why(http.get(only, "ftp://api.test/")), want: "bad url ftp://api.test/")
+}
+
+// NH-7, NH-2 step 6: the handler's `Io` is under the client's scope, so
+// the client's deadline cancels the handler's sleep, and the client gets
+// `Cancelled`, not the response.
+fn a_deadline_reaches_the_handler(t: Test) {
+  testing.host(t.io, "slow.test", handler: slow)
+  let r = t.io
+    .within(time.ms(100), fn(inner) {
+      inner.log.info(why(http.get(inner.net, "http://slow.test/")))
+    })
+  t.equal(r, want: TimedOut)
+  t.equal(testing.log_lines(t.io), want: ["{\"level\":\"info\",\"message\":\"cancelled\"}"])
+  t.equal(t.io.elapsed(), want: time.ms(100))
+  t.equal(why(http.get(t.io.net, "http://slow.test/")), want: "status 200")
+}
+
+fn a_handler_can_call_another_host(t: Test) -> Result<(), http.Error | Cancelled> {
+  testing.host(t.io, "api.test", handler: echo)
+  testing.host(t.io, "proxy.test", handler: proxy)
+  let resp = http.get(t.io.net, "http://proxy.test/")?
+  t.equal(resp.body, want: "http://api.test/inner".to_bytes())
+  return Ok(())
+}
+
+// NH-7: a trap in a handler reaches an enclosing `isolate`.
+fn a_handler_trap_reaches_isolate(t: Test) {
+  testing.host(t.io, "boom.test", handler: boom)
+  let r = t.io.isolate(fn(inner) { why(http.get(inner.net, "http://boom.test/")) })
+  match r {
+    Err(trap) => t.equal(trap.kind, want: Overflow),
+    Ok(s) => t.fail(f"no trap: {s}"),
+  }
+}
+
+// NH-8, DOC-SPEC 8 and 13: `connect` to an unscripted host is
+// unreachable, to a scripted HTTP host refused, outside `only` denied.
+fn connect_gives_its_errors(t: Test) {
+  testing.host(t.io, "api.test", handler: echo)
+  t.equal(dial(t.io.net, "nowhere.test"), want: "unreachable")
+  t.equal(dial(t.io.net, "API.test"), want: "refused")
+  t.equal(dial(t.io.net.only(hosts: ["x.test"]), "api.test"), want: "denied api.test")
+}
+
+fn connect_in_a_cancelled_scope_is_cancelled(t: Test) {
+  let r = t.io
+    .within(time.ns(0), fn(inner) {
+      match inner.net.connect(host: "a.test", port: 1) {
+        Err(Cancelled) => inner.log.info("cancelled"),
+        Ok(c) => c.reader().close(),
+        Err(_) => inner.log.info("other"),
+      }
+    })
+  t.equal(r, want: TimedOut)
+  t.equal(testing.log_lines(t.io), want: ["{\"level\":\"info\",\"message\":\"cancelled\"}"])
+}
+
+fn split_header(io: Io, req: http.Request) -> http.Response {
+  http.Response(status: 200, headers: [("x", "a\r\nb: c")], body: Bytes.empty())
+}
+
+// NH-6: a response to `Head` carries no body.
+fn a_head_response_has_no_body(t: Test) -> Result<(), http.Error | Cancelled> {
+  testing.host(t.io, "api.test", handler: mirror)
+  let req = http.Request(
+    method: http.Head,
+    url: "http://api.test/",
+    headers: [("a", "b")],
+    body: "q".to_bytes(),
+  )
+  let resp = http.send(t.io.net, req)?
+  t.equal(resp.headers, want: [("a", "b")])
+  t.equal(resp.body, want: Bytes.empty())
+  return Ok(())
+}
+
+// NH-9: a header that holds CR or LF, or has no name, is a protocol error,
+// on the request before the lookup and on the response after the handler.
+fn a_split_header_is_a_protocol_error(t: Test) {
+  testing.host(t.io, "api.test", handler: mirror)
+  testing.host(t.io, "split.test", handler: split_header)
+  let bad = http.Request(
+    method: http.Get,
+    url: "http://nowhere.test/",
+    headers: [("x", "a\nb")],
+    body: Bytes.empty(),
+  )
+  t.equal(why(http.send(t.io.net, bad)), want: "protocol a request header is not valid HTTP/1.1")
+  let unnamed = http.Request(
+    method: http.Get,
+    url: "http://api.test/",
+    headers: [("", "b")],
+    body: Bytes.empty(),
+  )
+  t.equal(
+    why(http.send(t.io.net, unnamed)),
+    want: "protocol a request header is not valid HTTP/1.1",
+  )
+  t.equal(
+    why(http.get(t.io.net, "http://split.test/")),
+    want: "protocol a response header is not valid HTTP/1.1",
+  )
+}
+
+// NH-4: a narrowed `Net` narrowed again more widely stays narrow, and an
+// entry that is not a host name never matches.
+fn only_never_widens(t: Test) {
+  testing.host(t.io, "api.test", handler: echo)
+  testing.host(t.io, "other.test", handler: echo)
+  let narrow = t.io.net.only(hosts: ["api.test"])
+  t.equal(widen(narrow, "http://other.test/"), want: "denied other.test")
+  t.equal(widen(t.io.net, "http://other.test/"), want: "status 201")
+  let ported = t.io.net.only(hosts: ["api.test:80"])
+  t.equal(why(http.get(ported, "http://api.test:80/")), want: "denied api.test")
+}
+
+// NH-1 and NH-3: an IPv6 literal is written in brackets everywhere; a
+// trailing dot makes another name; the path is not checked.
+fn host_name_edges(t: Test) {
+  testing.host(t.io, "[::1]", handler: echo)
+  t.equal(why(http.get(t.io.net, "http://[::1]:80/")), want: "status 201")
+  t.equal(why(http.get(t.io.net, "http://a.test:")), want: "bad url http://a.test:")
+  t.equal(why(http.get(t.io.net, "http://bücher.test/")), want: "bad url http://bücher.test/")
+  t.equal(why(http.get(t.io.net, "http://api.test./")), want: "unreachable")
+  t.equal(why(http.get(t.io.net, "http://[::1]/ü")), want: "status 201")
+  t.equal(dial(t.io.net, "[::1]"), want: "refused")
+  t.equal(dial(t.io.net, "::1"), want: "failed not a host name: ::1")
+  t.equal(dial(t.io.net, ""), want: "failed not a host name: ")
+  t.equal(dial(t.io.net, "http://x"), want: "failed not a host name: http://x")
+}
+
+// TK-3: `only`, `testing.host` and `http.text` are not switch points, so
+// the body logs twice before the task it spawned runs at `join`.
+fn net_calls_that_are_not_switch_points(t: Test) {
+  t.io
+    .group(fn(g) {
+      let job = g.spawn(fn(io) { io.log.info("task") })
+      g.io.log.info("body")
+      let _ = g.io.net.only(hosts: ["api.test"])
+      testing.host(g.io, "api.test", handler: echo)
+      let _ = http.text(200, "x")
+      g.io.log.info("after")
+      job.join()
+    })
+  t.equal(testing.log_lines(t.io), want: [info("body"), info("after"), info("task")])
+}
+
+// TK-3: `http.get`, `http.send` and `Net.connect` are switch points: the
+// default seed's first draw runs the task there.
+fn get_is_a_switch_point(t: Test) {
+  t.io
+    .group(fn(g) {
+      let job = g.spawn(fn(io) { io.log.info("task") })
+      g.io.log.info("body")
+      let _ = why(http.get(g.io.net, "http://nowhere.test/"))
+      g.io.log.info("after")
+      job.join()
+    })
+  t.equal(testing.log_lines(t.io), want: [info("body"), info("task"), info("after")])
+}
+
+fn send_is_a_switch_point(t: Test) {
+  t.io
+    .group(fn(g) {
+      let job = g.spawn(fn(io) { io.log.info("task") })
+      g.io.log.info("body")
+      let req = http.Request(
+        method: http.Get,
+        url: "http://nowhere.test/",
+        headers: [],
+        body: Bytes.empty(),
+      )
+      let _ = why(http.send(g.io.net, req))
+      g.io.log.info("after")
+      job.join()
+    })
+  t.equal(testing.log_lines(t.io), want: [info("body"), info("task"), info("after")])
+}
+
+fn connect_is_a_switch_point(t: Test) {
+  t.io
+    .group(fn(g) {
+      let job = g.spawn(fn(io) { io.log.info("task") })
+      g.io.log.info("body")
+      let _ = dial(g.io.net, "nowhere.test")
+      g.io.log.info("after")
+      job.join()
+    })
+  t.equal(testing.log_lines(t.io), want: [info("body"), info("task"), info("after")])
+}
+
+fn info(message: String) -> String { f"\{\"level\":\"info\",\"message\":\"{message}\"\}" }
+
+// NH-2: a bad URL beats a bad header, a bad header beats `Denied`, the
+// host rule beats `Denied`, and `Cancelled` beats a bad host.
+fn more_checks_run_in_order(t: Test) {
+  let only = t.io.net.only(hosts: ["x.test"])
+  let split = http.Request(
+    method: http.Get,
+    url: "http://api.test/",
+    headers: [("x", "a\nb")],
+    body: Bytes.empty(),
+  )
+  t.equal(why(http.send(only, split)), want: "protocol a request header is not valid HTTP/1.1")
+  let both = http.Request(
+    method: http.Get,
+    url: "ftp://api.test/",
+    headers: [("x", "a\nb")],
+    body: Bytes.empty(),
+  )
+  t.equal(why(http.send(t.io.net, both)), want: "bad url ftp://api.test/")
+  t.equal(dial(only, "a b"), want: "failed not a host name: a b")
+  let r = t.io.within(time.ns(0), fn(inner) { inner.log.info(dial(inner.net, "a b")) })
+  t.equal(r, want: TimedOut)
+  t.equal(testing.log_lines(t.io), want: [info("other")])
+}
+
+// NH-9: a header name that is not a token cannot be written.
+fn a_header_name_must_be_a_token(t: Test) {
+  testing.host(t.io, "api.test", handler: mirror)
+  let colon = http.Request(
+    method: http.Get,
+    url: "http://api.test/",
+    headers: [("a: b", "c")],
+    body: Bytes.empty(),
+  )
+  t.equal(why(http.send(t.io.net, colon)), want: "protocol a request header is not valid HTTP/1.1")
+  let space = http.Request(
+    method: http.Get,
+    url: "http://api.test/",
+    headers: [("d e", "f")],
+    body: Bytes.empty(),
+  )
+  t.equal(why(http.send(t.io.net, space)), want: "protocol a request header is not valid HTTP/1.1")
+  let ok = http.Request(
+    method: http.Get,
+    url: "http://api.test/",
+    headers: [("X-Tok_en!", "v: w")],
+    body: Bytes.empty(),
+  )
+  t.equal(why(http.send(t.io.net, ok)), want: "status 200")
+}
+
+// NH-3: NH-1's host rule admits `.`, `-` and `[.]` as names.
+fn odd_names_pass_the_host_rule(t: Test) {
+  t.equal(why(http.get(t.io.net, "http://./")), want: "unreachable")
+  t.equal(why(http.get(t.io.net, "http://-/")), want: "unreachable")
+  t.equal(why(http.get(t.io.net, "http://[.]/")), want: "unreachable")
+}

@@ -1,0 +1,44 @@
+FAIL  app.a_wrong_status
+      src/main_test.agl:19:3: t.equal: the values differ
+          got:  200
+          want: 404
+FAIL  app.a_wrong_response
+      src/main_test.agl:25:3: t.equal: the values differ
+          got:  Ok(Response(status: 200, headers: [("content-type", "text/plain; charset=utf-8")], body: bytes.from_hex("68656c6c6f")))
+          want: Ok(Response(status: 200, headers: [("content-type", "text/plain; charset=utf-8")], body: bytes.from_hex("627965")))
+FAIL  app.a_wrong_body
+      src/main_test.agl:30:3: t.equal: the values differ
+          got:  Ok(bytes.from_hex("68656c6c6f"))
+          want: Ok(bytes.from_hex("627965"))
+FAIL  app.an_unscripted_host_returns_err
+      returned Err(Connect(Unreachable))
+FAIL  app.a_bad_url_returns_err
+      returned Err(BadUrl("http://a.test:99999/"))
+FAIL  app.a_denied_host_returns_err
+      returned Err(Connect(Denied("api.test")))
+FAIL  app.a_trap_in_a_handler_ends_the_test
+      src/main_test.agl:13:28: trap Overflow: the result does not fit `Int`
+FAIL  app.a_host_name_with_a_port
+      src/main_test.agl:59:3: t.fail: testing.host: `api.test:8080` is not a host name
+FAIL  app.an_empty_host_name
+      src/main_test.agl:63:3: t.fail: testing.host: `` is not a host name
+FAIL  app.a_port_out_of_range
+      src/main_test.agl:68:9: not built yet in the bootstrap interpreter: refinement checks at run time; a `net.Port` argument is 70000 (#106)
+FAIL  app.a_text_status_out_of_range
+      src/main_test.agl:87:11: not built yet in the bootstrap interpreter: refinement checks at run time; a `http.Status` argument is 99 (#106)
+FAIL  app.a_handler_status_out_of_range
+      src/main_test.agl:92:11: not built yet in the bootstrap interpreter: refinement checks at run time; a `http.Status` argument is 700 (#106)
+FAIL  app.a_handler_that_calls_itself
+      src/main_test.agl:79:9: trap StackOverflow: more than 2000 calls deep
+FAIL  app.a_protocol_error_returns_err
+      returned Err(Protocol("a response header is not valid HTTP/1.1"))
+FAIL  app.connect_to_a_scripted_host_returns_refused
+      returned Err(Refused)
+FAIL  app.connect_to_a_bad_host_returns_failed
+      returned Err(Failed("not a host name: a b"))
+FAIL  app.connect_to_an_unscripted_host_returns_unreachable
+      returned Err(Unreachable)
+FAIL  app.connect_outside_only_returns_denied
+      returned Err(Denied("api.test"))
+
+18 tests: 0 passed, 18 failed

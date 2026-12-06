@@ -1,6 +1,6 @@
 module app
 
-import std.net
+import std.http
 import std.task
 import std.time
 
@@ -104,12 +104,13 @@ fn a_trap_in_with_ends_the_test(t: Test) -> Result<(), task.Poisoned | Cancelled
 
 // A not-built node in a task ends the test at once, with that one
 // failure, while the body waits on a channel it still sends on (TK-8).
-fn a_stop_in_a_task_ends_the_test(t: Test) -> Result<(), net.Error | task.Closed | Cancelled> {
+fn a_stop_in_a_task_ends_the_test(t: Test) -> Result<(), http.Error | task.Closed | Cancelled> {
   let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
   return t.io
-    .group(fn(g) -> Result<(), net.Error | task.Closed | Cancelled> {
-      let job = g.spawn(fn(io) -> Result<(), net.Error | task.Closed | Cancelled> {
-        io.net.connect(host: "a.example.com", port: 1)?.reader().close()
+    .group(fn(g) -> Result<(), http.Error | task.Closed | Cancelled> {
+      let job = g.spawn(fn(io) -> Result<(), http.Error | task.Closed | Cancelled> {
+        let (_, body) = http.fetch(io.net, bare_get("http://a.example.com/"))?
+        body.close()
         return tx.send(io, 1)
       })
       let _ = rx.recv(g.io)?
@@ -120,11 +121,12 @@ fn a_stop_in_a_task_ends_the_test(t: Test) -> Result<(), net.Error | task.Closed
 
 // A not-built node in the body while tasks wait: the tasks are killed,
 // and the one failure is reported.
-fn a_stop_in_the_body_kills_the_tasks(t: Test) -> Result<(), net.Error | Cancelled> {
+fn a_stop_in_the_body_kills_the_tasks(t: Test) -> Result<(), http.Error | Cancelled> {
   t.io
-    .group(fn(g) -> Result<(), net.Error | Cancelled> {
+    .group(fn(g) -> Result<(), http.Error | Cancelled> {
       let job = g.spawn(fn(io) { io.clock.sleep(time.seconds(10)) })
-      g.io.net.connect(host: "a.example.com", port: 1)?.reader().close()
+      let (_, body) = http.fetch(g.io.net, bare_get("http://a.example.com/"))?
+      body.close()
       return job.join()
     })
 }
@@ -224,4 +226,9 @@ fn after_gives_one_value(t: Test) -> Result<(), Cancelled> {
 
 fn each_order_check(t: Test) {
   t.equal(task.each(t.io, [1, 2, 3], fn(io, n) { n * 2 }, limit: 2), want: [6, 4, 2])
+}
+
+// A request whose only use is to reach the not-built `http.fetch`.
+fn bare_get(url: String) -> http.Request {
+  http.Request(method: http.Get, url: url, headers: [], body: Bytes.empty())
 }

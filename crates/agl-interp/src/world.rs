@@ -135,6 +135,9 @@ pub(crate) struct World {
     /// The programs `testing.program` scripted, by name, with their
     /// handlers (decision SM-8).
     pub(crate) programs: BTreeMap<String, Value>,
+    /// The hosts `testing.host` scripted, by lower-case name, with their
+    /// handlers (design 047).
+    pub(crate) hosts: BTreeMap<String, Value>,
     pub(crate) rand: SplitMix64,
     /// The stream readers, writers and memory sources made so far, by
     /// the index a `Value::Res` holds; `None` once finished or closed
@@ -171,6 +174,7 @@ impl World {
             printed: Vec::new(),
             log: Vec::new(),
             programs: BTreeMap::new(),
+            hosts: BTreeMap::new(),
             rand: SplitMix64::new(seed),
             res: Vec::new(),
             sched: crate::sched::Sched::new(seed),
@@ -191,6 +195,7 @@ impl World {
             printed: Vec::new(),
             log: Vec::new(),
             programs: BTreeMap::new(),
+            hosts: BTreeMap::new(),
             rand: SplitMix64::new(0),
             res: Vec::new(),
             sched: crate::sched::Sched::new(0),

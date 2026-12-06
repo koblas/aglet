@@ -9,8 +9,8 @@
 //! (decision ST-1). A file writer touches the file system only at
 //! `finish` (ST-2).
 
-use super::{Entry, arg, bytes, int, text, wrong};
-use crate::eval::{Eval, Interp, Stop, fail, internal};
+use super::{Entry, arg, bytes, int, text, unchecked, wrong};
+use crate::eval::{Eval, Interp, internal};
 use crate::value::{Text, Value};
 use agl_ir::{FuncId, IntTy, Loc, StreamImpl};
 use std::sync::Arc;
@@ -191,17 +191,6 @@ fn cancelled(i: &Interp<'_>) -> Value {
 
 fn failed(i: &Interp<'_>, reason: &str) -> Eval<Value> {
     error(i, "Failed", vec![Value::string(reason)])
-}
-
-/// An argument of refinement `ty` that is out of its range: refinements
-/// are not checked at run time yet (#106), so the test ends as not built.
-fn unchecked<T>(ty: &str, n: i128, loc: Loc) -> Eval<T> {
-    fail(
-        Stop::Unsupported(format!(
-            "not built yet in the bootstrap interpreter: refinement checks at run time; a `{ty}` argument is {n} (#106)"
-        )),
-        loc,
-    )
 }
 
 /// A count argument typed `Positive`.

@@ -1,0 +1,138 @@
+module app
+
+import std.http
+import std.net
+import std.testing
+
+fn hello(io: Io, req: http.Request) -> http.Response {
+  http.text(200, "hello")
+}
+
+fn boom(io: Io, req: http.Request) -> http.Response {
+  let n: Int = 9223372036854775807
+  return http.text(200, f"{n + 1}")
+}
+
+fn a_wrong_status(t: Test) -> Result<(), http.Error | Cancelled> {
+  testing.host(t.io, "api.test", handler: hello)
+  let resp = http.get(t.io.net, "http://api.test/")?
+  t.equal(resp.status, want: 404)
+  return Ok(())
+}
+
+fn a_wrong_response(t: Test) {
+  testing.host(t.io, "api.test", handler: hello)
+  t.equal(http.get(t.io.net, "http://api.test/"), want: Ok(http.text(200, "bye")))
+}
+
+fn a_wrong_body(t: Test) {
+  testing.host(t.io, "api.test", handler: hello)
+  t.equal(page(t.io.net, "http://api.test/"), want: Ok("bye".to_bytes()))
+}
+
+// DOC-SPEC 13: an unscripted host is unreachable, and `?` returns it.
+fn an_unscripted_host_returns_err(t: Test) -> Result<(), http.Error | Cancelled> {
+  let _ = page(t.io.net, "http://nowhere.test/")?
+  return Ok(())
+}
+
+fn a_bad_url_returns_err(t: Test) -> Result<(), http.Error | Cancelled> {
+  let _ = page(t.io.net, "http://a.test:99999/")?
+  return Ok(())
+}
+
+fn a_denied_host_returns_err(t: Test) -> Result<(), http.Error | Cancelled> {
+  testing.host(t.io, "api.test", handler: hello)
+  let _ = page(t.io.net.only(hosts: ["web.test"]), "http://api.test/")?
+  return Ok(())
+}
+
+// NH-7: a trap in a handler ends the test.
+fn a_trap_in_a_handler_ends_the_test(t: Test) -> Result<(), http.Error | Cancelled> {
+  testing.host(t.io, "boom.test", handler: boom)
+  let _ = page(t.io.net, "http://boom.test/")?
+  return Ok(())
+}
+
+// NH-3: a name with a port is not a host.
+fn a_host_name_with_a_port(t: Test) {
+  testing.host(t.io, "api.test:8080", handler: hello)
+}
+
+fn an_empty_host_name(t: Test) {
+  testing.host(t.io, "", handler: hello)
+}
+
+// #106: a port outside `net.Port` ends the test as not built.
+fn a_port_out_of_range(t: Test) {
+  match t.io.net.connect(host: "a.test", port: 70000) {
+    Ok(c) => c.reader().close(),
+    Err(_) => {},
+  }
+}
+
+fn out_of_range(io: Io, req: http.Request) -> http.Response {
+  http.Response(status: 700, headers: [], body: Bytes.empty())
+}
+
+fn again(io: Io, req: http.Request) -> http.Response {
+  match http.get(io.net, "http://loop.test/") {
+    Ok(r) => r,
+    Err(_) => http.text(500, "failed"),
+  }
+}
+
+// #106: a status outside `http.Status` ends the test as not built.
+fn a_text_status_out_of_range(t: Test) {
+  let _ = http.text(99, "x")
+}
+
+fn a_handler_status_out_of_range(t: Test) -> Result<(), http.Error | Cancelled> {
+  testing.host(t.io, "api.test", handler: out_of_range)
+  let _ = http.get(t.io.net, "http://api.test/")?
+  return Ok(())
+}
+
+// A handler that calls its own host recurses until the call limit traps.
+fn a_handler_that_calls_itself(t: Test) -> Result<(), http.Error | Cancelled> {
+  testing.host(t.io, "loop.test", handler: again)
+  let _ = http.get(t.io.net, "http://loop.test/")?
+  return Ok(())
+}
+
+fn split_response(io: Io, req: http.Request) -> http.Response {
+  http.Response(status: 200, headers: [("x", "a\r\nb")], body: Bytes.empty())
+}
+
+// NH-9: a protocol error returned from a test.
+fn a_protocol_error_returns_err(t: Test) -> Result<(), http.Error | Cancelled> {
+  testing.host(t.io, "api.test", handler: split_response)
+  let _ = page(t.io.net, "http://api.test/")?
+  return Ok(())
+}
+
+// NH-8, NH-3 and DOC-SPEC 13: `connect`'s own errors returned from a test.
+fn connect_to_a_scripted_host_returns_refused(t: Test) -> Result<(), net.Error | Cancelled> {
+  testing.host(t.io, "api.test", handler: hello)
+  let c = t.io.net.connect(host: "api.test", port: 80)?
+  c.reader().close()
+  return Ok(())
+}
+
+fn connect_to_a_bad_host_returns_failed(t: Test) -> Result<(), net.Error | Cancelled> {
+  let c = t.io.net.connect(host: "a b", port: 80)?
+  c.reader().close()
+  return Ok(())
+}
+
+fn connect_to_an_unscripted_host_returns_unreachable(t: Test) -> Result<(), net.Error | Cancelled> {
+  let c = t.io.net.connect(host: "nowhere.test", port: 80)?
+  c.reader().close()
+  return Ok(())
+}
+
+fn connect_outside_only_returns_denied(t: Test) -> Result<(), net.Error | Cancelled> {
+  let c = t.io.net.only(hosts: []).connect(host: "api.test", port: 80)?
+  c.reader().close()
+  return Ok(())
+}
