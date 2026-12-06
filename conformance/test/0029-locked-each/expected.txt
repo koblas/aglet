@@ -1,0 +1,11 @@
+ok    app.with_and_read
+ok    app.tasks_share_a_cell
+ok    app.a_trap_poisons_the_cell
+ok    app.with_in_a_cancelled_scope
+ok    app.each_keeps_input_order
+ok    app.each_respects_its_limit
+ok    app.a_trap_in_each
+ok    app.each_of_nothing
+ok    app.read_and_with_are_cancelled_first
+
+9 tests: 9 passed, 0 failed

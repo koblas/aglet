@@ -13,7 +13,7 @@
 use crate::eval::{Eval, Interp, internal, trap};
 use crate::value::Value;
 use agl_ir::{IntTy, Loc};
-use std::rc::Rc;
+use std::sync::Arc;
 
 /// A node of a sequence's tree. Each `src`, `more` and `other` is a
 /// [`Value::Seq`]; each `f` is a function value.
@@ -132,11 +132,11 @@ pub(crate) enum Cursor {
         step: Value,
     },
     Items {
-        items: Rc<Vec<Value>>,
+        items: Arc<Vec<Value>>,
         at: usize,
     },
     Entries {
-        entries: Rc<Vec<(Value, Value)>>,
+        entries: Arc<Vec<(Value, Value)>>,
         at: usize,
     },
     Map {
@@ -264,11 +264,11 @@ impl Interp<'_> {
             },
             SeqNode::Items(v) => match v {
                 Value::List(xs) | Value::Set(xs) => Cursor::Items {
-                    items: Rc::clone(xs),
+                    items: Arc::clone(xs),
                     at: 0,
                 },
                 Value::Map(es) => Cursor::Entries {
-                    entries: Rc::clone(es),
+                    entries: Arc::clone(es),
                     at: 0,
                 },
                 _ => return internal("`seq()` of a value that is no collection"),
@@ -381,7 +381,7 @@ impl Interp<'_> {
             Cursor::Entries { entries, at } => {
                 let v = entries
                     .get(*at)
-                    .map(|(k, v)| Value::Tuple(Rc::new(vec![k.clone(), v.clone()])));
+                    .map(|(k, v)| Value::Tuple(Arc::new(vec![k.clone(), v.clone()])));
                 *at += 1;
                 Ok(v)
             }
@@ -482,13 +482,13 @@ impl Interp<'_> {
                     *c = Cursor::Done;
                     return Ok(None);
                 };
-                Ok(Some(Value::Tuple(Rc::new(vec![x, y]))))
+                Ok(Some(Value::Tuple(Arc::new(vec![x, y]))))
             }
             Cursor::Enumerate { src, index } => match self.next(src, loc)? {
                 Some(x) => {
                     let i = Value::int(*index);
                     *index += 1;
-                    Ok(Some(Value::Tuple(Rc::new(vec![i, x]))))
+                    Ok(Some(Value::Tuple(Arc::new(vec![i, x]))))
                 }
                 None => Ok(None),
             },
@@ -548,7 +548,7 @@ fn unpair(p: &Value) -> Eval<(Value, Value)> {
 
 /// A new sequence of node `n`.
 pub(crate) fn seq(n: SeqNode) -> Value {
-    Value::Seq(Rc::new(n))
+    Value::Seq(Arc::new(n))
 }
 
 #[cfg(test)]

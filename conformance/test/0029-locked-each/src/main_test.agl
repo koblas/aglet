@@ -1,0 +1,127 @@
+module app
+
+import std.task
+import std.testing
+import std.time
+
+fn messages(io: Io) -> List<String> {
+  testing.log_lines(io)
+}
+
+// The log line `io.log.info(m)` writes (decision SM-7).
+fn info(m: String) -> String { f"\{\"level\":\"info\",\"message\":\"{m}\"\}" }
+
+// `with` runs its body with exclusive access; `read` gives a copy.
+fn with_and_read(t: Test) -> Result<(), task.Poisoned | Cancelled> {
+  let cell = task.locked(t.io, 10)
+  let before = cell.with(t.io, fn(mut n) {
+    let old = n
+    n = n + 5
+    return old
+  })?
+  t.equal(before, want: 10)
+  t.equal(cell.read(t.io)?, want: 15)
+  return Ok(())
+}
+
+// Tasks share one cell through copies of its handle.
+fn tasks_share_a_cell(t: Test) -> Result<(), task.Poisoned | Cancelled> {
+  let cell = task.locked(t.io, 0)
+  t.io
+    .group(fn(g) -> Result<(), task.Poisoned | Cancelled> {
+      let a = g.spawn(fn(io) {
+        cell.with(io, fn(mut n) { n = n + 1 })
+      })
+      let b = g.spawn(fn(io) {
+        cell.with(io, fn(mut n) { n = n + 10 })
+      })
+      a.join()?
+      b.join()?
+      return Ok(())
+    })?
+  t.equal(cell.read(t.io)?, want: 11)
+  return Ok(())
+}
+
+// A trap inside `with` poisons the cell; later calls give `Err(Poisoned)`
+// (DOC-SPEC 9, 11).
+fn a_trap_poisons_the_cell(t: Test) {
+  let cell = task.locked(t.io, 4611686018427387904)
+  let r = t.io
+    .isolate(fn(inner) {
+      cell.with(inner, fn(mut n) { n = grow(n) })
+    })
+  t.equal(
+    r.map_err(fn(e) { e.kind })
+      .map(fn(x) { 0 }),
+    want: Err(Overflow),
+  )
+  t.equal(cell.read(t.io), want: Err(task.Poisoned))
+  t.equal(cell.with(t.io, fn(mut n) { 1 }), want: Err(task.Poisoned))
+}
+
+// `with` in a cancelled scope gives `Err(Cancelled)`.
+fn with_in_a_cancelled_scope(t: Test) {
+  let cell = task.locked(t.io, 1)
+  let r = t.io.within(time.ns(0), fn(inner) { cell.read(inner) })
+  t.equal(r, want: TimedOut)
+}
+
+// `each` gives the results in input order, whatever order they finish in.
+fn each_keeps_input_order(t: Test) {
+  let r = task.each(t.io, [1, 2, 3, 4], fn(io, n) { slow_double(io, n) }, limit: 4)
+  t.equal(r, want: [2, 4, 6, 8])
+}
+
+// At most `limit` bodies are in flight at once.
+fn each_respects_its_limit(t: Test) -> Result<(), task.Poisoned | Cancelled> {
+  let live = task.locked(t.io, (0, 0))
+  let r = task.each(t.io, [1, 2, 3, 4, 5], fn(io, n) { tracked(io, live, n) }, limit: 2)
+  t.equal(r.len(), want: 5)
+  let (now, peak) = live.read(t.io)?
+  t.equal(now, want: 0)
+  t.equal(peak, want: 2)
+  t.equal(t.io.elapsed(), want: time.seconds(3))
+  return Ok(())
+}
+
+// A trap in one body cancels the rest and continues in the caller.
+fn a_trap_in_each(t: Test) {
+  let r = t.io
+    .isolate(fn(inner) {
+      task.each(inner, [1, 4611686018427387904], fn(io, n) { grow(n) }, limit: 2)
+    })
+  t.equal(
+    r.map_err(fn(e) { e.kind })
+      .map(fn(x) { 0 }),
+    want: Err(Overflow),
+  )
+}
+
+fn each_of_nothing(t: Test) {
+  let none: List<Int> = []
+  t.equal(task.each(t.io, none, fn(io, n) { n }, limit: 1), want: [])
+}
+
+// Cancellation comes first: in a cancelled scope `read` and `with` give
+// `Err(Cancelled)`, and `with` does not run its body (DOC-SPEC 11,
+// "Cancellation"; TK-5).
+fn read_and_with_are_cancelled_first(t: Test) -> Result<(), task.Poisoned | Cancelled> {
+  let cell = task.locked(t.io, 1)
+  let r = t.io
+    .within(time.ns(0), fn(inner) {
+      inner.log.info(shown(cell.read(inner)))
+      inner.log.info(shown(cell.with(inner, fn(mut n) { n = 2 })))
+    })
+  t.equal(r, want: TimedOut)
+  t.equal(messages(t.io), want: [info("cancelled"), info("cancelled")])
+  t.equal(cell.read(t.io)?, want: 1)
+  return Ok(())
+}
+
+fn shown<T: Show>(r: Result<T, task.Poisoned | Cancelled>) -> String {
+  match r {
+    Ok(v) => f"{v}",
+    Err(e) => f"{e}",
+  }
+}

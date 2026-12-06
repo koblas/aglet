@@ -1,0 +1,436 @@
+//! Groups, tasks, channels, locked cells and timers (DOC-SPEC 11, 13
+//! `std.task` and `Clock.after`; design note 045). The scheduler they
+//! block through is in `sched.rs`.
+
+use super::{Entry, arg, int, list, scope};
+use crate::eval::{Eval, Flow, Interp, Stop, fail, internal};
+use crate::sched::{CellRec, Chan, End, Ended, GroupRec, TState, Wait};
+use crate::value::{Cap, CapKind, Value};
+use agl_ir::Loc;
+use std::collections::VecDeque;
+use std::sync::{Arc, Weak};
+
+pub(super) const ENTRIES: &[Entry] = &[
+    Entry(&["Io"], "group", |i, _, a, loc| {
+        let parent = scope(a, 0)?;
+        let body = arg(a, 1)?.clone();
+        i.group(parent, body, loc)
+    }),
+    Entry(&["Io"], "shielded", |i, _, a, loc| {
+        let parent = scope(a, 0)?;
+        let limit = super::time::span(a, 1)?;
+        let body = arg(a, 2)?.clone();
+        let child = i.world.shielded(parent, limit);
+        i.timed(child, &body, loc)
+    }),
+    Entry(&["Group"], "spawn", |i, _, a, loc| {
+        let g = i.group_of(scope(a, 0)?)?;
+        let body = arg(a, 1)?.clone();
+        let id = i.start_task(g, body, Vec::new(), loc)?;
+        Ok(Value::Task(id))
+    }),
+    Entry(&["Task"], "join", |i, _, a, loc| {
+        let id = task(a, 0)?;
+        i.join(id, loc)
+    }),
+    Entry(&["Task"], "cancel", |i, _, a, _| {
+        let id = task(a, 0)?;
+        i.world.cancel_task(id);
+        i.world.sched.task(id)?.settled = true;
+        Ok(Value::Unit)
+    }),
+    Entry(&["task"], "channel", |i, _, a, loc| {
+        let cap = positive(a, 1, loc)?;
+        let id = next_id(i.world.sched.chans.len())?;
+        let tx = Arc::new(End { chan: id });
+        let rx = Arc::new(End { chan: id });
+        i.world.sched.chans.push(Chan {
+            cap,
+            buf: VecDeque::new(),
+            closed: false,
+            senders: Arc::downgrade(&tx),
+            receivers: Arc::downgrade(&rx),
+            timer: None,
+        });
+        Ok(Value::Tuple(Arc::new(vec![
+            Value::Sender(tx),
+            Value::Receiver(rx),
+        ])))
+    }),
+    Entry(&["Clock"], "after", |i, _, a, loc| {
+        let span = super::time::span(a, 1)?;
+        let Some(at) = i
+            .world
+            .now
+            .checked_add(span.max(0))
+            .filter(|t| i64::try_from(*t).is_ok())
+        else {
+            return super::time::clock_overflow(loc);
+        };
+        let id = next_id(i.world.sched.chans.len())?;
+        let rx = Arc::new(End { chan: id });
+        i.world.sched.chans.push(Chan {
+            cap: 1,
+            buf: VecDeque::new(),
+            closed: false,
+            senders: Weak::new(),
+            receivers: Arc::downgrade(&rx),
+            timer: Some(at),
+        });
+        i.world.sched.timers.push(id);
+        Ok(Value::Receiver(rx))
+    }),
+    Entry(&["Sender"], "send", |i, _, a, loc| {
+        let c = end(a, 0)?;
+        let s = scope(a, 1)?;
+        let message = arg(a, 2)?.clone();
+        i.send(c, s, message, loc)
+    }),
+    Entry(&["Sender"], "close", |i, _, a, _| {
+        let c = end(a, 0)?;
+        i.world.sched.chan(c)?.closed = true;
+        Ok(Value::Unit)
+    }),
+    Entry(&["Receiver"], "recv", |i, _, a, loc| {
+        let c = end(a, 0)?;
+        let s = scope(a, 1)?;
+        i.recv(c, s, loc)
+    }),
+    Entry(&["task"], "locked", |i, _, a, _| {
+        let id = next_id(i.world.sched.cells.len())?;
+        i.world.sched.cells.push(CellRec {
+            value: arg(a, 1)?.clone(),
+            poisoned: false,
+        });
+        Ok(Value::Locked(id))
+    }),
+    Entry(&["Locked"], "read", |i, _, a, _| {
+        let c = cell(a, 0)?;
+        if i.world.blocked(scope(a, 1)?) {
+            return Ok(i.cancelled());
+        }
+        let Some(rec) = i.world.sched.cells.get(c as usize) else {
+            return internal("an unknown cell");
+        };
+        if rec.poisoned {
+            return poisoned(i);
+        }
+        let v = rec.value.clone();
+        Ok(i.result(Ok(v)))
+    }),
+    Entry(&["Locked"], "with", |i, _, a, loc| {
+        let c = cell(a, 0)?;
+        if i.world.blocked(scope(a, 1)?) {
+            return Ok(i.cancelled());
+        }
+        let body = arg(a, 2)?.clone();
+        i.with_cell(c, &body, loc)
+    }),
+    Entry(&["task"], "each", |i, _, a, loc| {
+        let parent = scope(a, 0)?;
+        let items = list(a, 1)?.clone();
+        let body = arg(a, 2)?.clone();
+        let limit = positive(a, 3, loc)?;
+        i.each(parent, &items, &body, limit, loc)
+    }),
+];
+
+fn next_id(len: usize) -> Eval<u32> {
+    match u32::try_from(len) {
+        Ok(n) => Ok(n),
+        Err(_) => internal("too many channels or cells"),
+    }
+}
+
+fn task(a: &[Value], i: usize) -> Eval<u32> {
+    match arg(a, i)? {
+        Value::Task(id) => Ok(*id),
+        _ => super::wrong(),
+    }
+}
+
+fn cell(a: &[Value], i: usize) -> Eval<u32> {
+    match arg(a, i)? {
+        Value::Locked(id) => Ok(*id),
+        _ => super::wrong(),
+    }
+}
+
+fn end(a: &[Value], i: usize) -> Eval<u32> {
+    match arg(a, i)? {
+        Value::Sender(e) | Value::Receiver(e) => Ok(e.chan),
+        _ => super::wrong(),
+    }
+}
+
+/// A `Positive` argument. Refinements are not checked at run time yet
+/// (IN-13), so one below 1 ends the test rather than running on.
+fn positive(a: &[Value], i: usize, loc: Loc) -> Eval<usize> {
+    let (n, _) = int(a, i)?;
+    if n < 1 {
+        return fail(
+            Stop::Unsupported(format!(
+                "not built yet in the bootstrap interpreter: refinement checks at run time; a `Positive` argument is {n} (#106)"
+            )),
+            loc,
+        );
+    }
+    Ok(usize::try_from(n).unwrap_or(usize::MAX))
+}
+
+fn poisoned(i: &Interp<'_>) -> Eval<Value> {
+    let e = i.std_value("task.Poisoned", "Poisoned", Vec::new())?;
+    Ok(i.result(Err(e)))
+}
+
+impl Interp<'_> {
+    /// The group whose scope `s` is: a `Group` capability's.
+    fn group_of(&self, s: u32) -> Eval<u32> {
+        match self.world.sched.groups.iter().position(|g| g.scope == s) {
+            Some(g) => u32::try_from(g).or_else(|_| internal("too many groups")),
+            None => internal("a group capability with no group"),
+        }
+    }
+
+    fn open_group(&mut self, parent: u32, loc: Loc) -> Eval<u32> {
+        let scope = self.world.child(parent, None);
+        let id = next_id(self.world.sched.groups.len())?;
+        self.world.sched.groups.push(GroupRec {
+            scope,
+            tasks: Vec::new(),
+            failure: None,
+            opened: loc,
+        });
+        Ok(id)
+    }
+
+    /// `io.group(body)` (DOC-SPEC 11, rules 1–5; IMP-19).
+    fn group(&mut self, parent: u32, body: Value, loc: Loc) -> Eval<Value> {
+        let g = self.open_group(parent, loc)?;
+        let gs = self.world.sched.group(g)?.scope;
+        let cap = Value::Cap(Arc::new(Cap {
+            kind: CapKind::Group,
+            scope: gs,
+            root: Some(String::new()),
+            read_only: false,
+        }));
+        let outer = std::mem::replace(&mut self.scope, gs);
+        let r = self.call_value(&body, vec![cap], loc);
+        self.scope = outer;
+        drop(body);
+        match r {
+            Ok(v) => {
+                // Rule 4: every task not joined is cancelled.
+                let tasks = self.world.sched.group(g)?.tasks.clone();
+                for t in tasks {
+                    if !self.world.sched.task(t)?.settled {
+                        self.world.cancel_task(t);
+                    }
+                }
+                self.await_group(g, loc)?;
+                self.drop_results(g)?;
+                match self.world.sched.group(g)?.failure.take() {
+                    Some(f) => Err(Flow::Fail(f)),
+                    None => Ok(v),
+                }
+            }
+            // A trap in the body: the group is cancelled and waits, then
+            // the trap goes on (DOC-SPEC 9).
+            Err(Flow::Fail(f)) if matches!(f.stop, Stop::Trap(..)) => {
+                self.world.cancel(gs);
+                self.await_group(g, loc)?;
+                self.drop_results(g)?;
+                Err(Flow::Fail(f))
+            }
+            // Any other stop ends the test: the tasks are killed.
+            Err(e) => {
+                self.kill_group(g)?;
+                Err(e)
+            }
+        }
+    }
+
+    /// Drops what the tasks of group `g` that nobody joined gave, so the
+    /// handles in it are released at the group's end (IMP-20).
+    fn drop_results(&mut self, g: u32) -> Eval<()> {
+        let tasks = self.world.sched.group(g)?.tasks.clone();
+        for t in tasks {
+            if let TState::Done(e) = &mut self.world.sched.task(t)?.state {
+                *e = Ended::Taken;
+            }
+        }
+        Ok(())
+    }
+
+    /// Waits until every task of group `g` has ended. Cancellation does
+    /// not end the wait; a kill or a deadlock does, and kills the tasks.
+    fn await_group(&mut self, g: u32, loc: Loc) -> Eval<()> {
+        loop {
+            let tasks = self.world.sched.group(g)?.tasks.clone();
+            if tasks.iter().all(|t| self.world.sched.done(*t)) {
+                return Ok(());
+            }
+            if let Err(e) = self.switch(Wait::GroupEnd(g), self.scope, loc) {
+                self.kill_group(g)?;
+                return Err(e);
+            }
+        }
+    }
+
+    /// `task.join()` (rule 3). It never fails on its own: a cancelled
+    /// waiting scope cancels the task and keeps waiting. A task that
+    /// trapped passes its trap to the joiner (decision TK-6).
+    fn join(&mut self, id: u32, loc: Loc) -> Eval<Value> {
+        self.switch(Wait::Io, self.scope, loc)?;
+        loop {
+            let t = self.world.sched.task(id)?;
+            if let TState::Done(ended) = &mut t.state {
+                t.settled = true;
+                return match std::mem::replace(ended, Ended::Taken) {
+                    Ended::Value(v) => Ok(v),
+                    Ended::Failed(f) => Err(Flow::Fail(f)),
+                    Ended::Taken => internal("a task joined twice"),
+                };
+            }
+            // Cancelling the waiting scope reaches the task through the
+            // tree: a task cannot be captured (E0441), so its scope is
+            // below the joiner's.
+            self.switch(Wait::Join(id), self.scope, loc)?;
+        }
+    }
+
+    /// `Sender.send` (DOC-SPEC 11, "Channels").
+    fn send(&mut self, c: u32, s: u32, message: Value, loc: Loc) -> Eval<Value> {
+        self.switch(Wait::Io, s, loc)?;
+        loop {
+            if self.world.blocked(s) {
+                return Ok(self.cancelled());
+            }
+            let ch = self.world.sched.chan(c)?;
+            if ch.send_closed() {
+                let e = self.std_value("task.Closed", "Closed", Vec::new())?;
+                return Ok(self.result(Err(e)));
+            }
+            if ch.buf.len() < ch.cap {
+                ch.buf.push_back(message);
+                return Ok(self.result(Ok(Value::Unit)));
+            }
+            self.switch(Wait::Send(c), s, loc)?;
+        }
+    }
+
+    /// `Receiver.recv`: `None` once the channel is closed, or has no
+    /// sender left, and is drained.
+    fn recv(&mut self, c: u32, s: u32, loc: Loc) -> Eval<Value> {
+        self.switch(Wait::Io, s, loc)?;
+        loop {
+            if self.world.blocked(s) {
+                return Ok(self.cancelled());
+            }
+            let ch = self.world.sched.chan(c)?;
+            if let Some(m) = ch.buf.pop_front() {
+                let v = self.option(Some(m));
+                return Ok(self.result(Ok(v)));
+            }
+            if ch.recv_ready() {
+                let v = self.option(None);
+                return Ok(self.result(Ok(v)));
+            }
+            self.switch(Wait::Recv(c), s, loc)?;
+        }
+    }
+
+    /// `Locked.with`: the body gets the value as its `mut` parameter, and
+    /// its final value is kept. A trap in the body poisons the cell.
+    fn with_cell(&mut self, c: u32, body: &Value, loc: Loc) -> Eval<Value> {
+        let Some(rec) = self.world.sched.cells.get_mut(c as usize) else {
+            return internal("an unknown cell");
+        };
+        if rec.poisoned {
+            return poisoned(self);
+        }
+        let value = std::mem::take(&mut rec.value);
+        match self.call_mut(body, value, loc) {
+            Ok((out, value)) => {
+                if let Some(rec) = self.world.sched.cells.get_mut(c as usize) {
+                    rec.value = value;
+                }
+                Ok(self.result(Ok(out)))
+            }
+            Err(e) => {
+                if let Some(rec) = self.world.sched.cells.get_mut(c as usize) {
+                    rec.poisoned = true;
+                }
+                Err(e)
+            }
+        }
+    }
+
+    /// `task.each`: a group of its own, with at most `limit` bodies in
+    /// flight, its results in input order (DOC-SPEC 11).
+    fn each(
+        &mut self,
+        parent: u32,
+        items: &[Value],
+        body: &Value,
+        limit: usize,
+        loc: Loc,
+    ) -> Eval<Value> {
+        let g = self.open_group(parent, loc)?;
+        let mut results: Vec<Option<Value>> = vec![None; items.len()];
+        let mut started: Vec<(u32, usize)> = Vec::new();
+        let mut next = 0;
+        let mut running = 0;
+        loop {
+            let failed = self.world.sched.group(g)?.failure.is_some();
+            while !failed && running < limit && next < items.len() {
+                let item = items.get(next).cloned().unwrap_or_default();
+                match self.start_task(g, body.clone(), vec![item], loc) {
+                    Ok(id) => started.push((id, next)),
+                    Err(e) => {
+                        self.kill_group(g)?;
+                        return Err(e);
+                    }
+                }
+                next += 1;
+                running += 1;
+            }
+            for (id, at) in &started {
+                let t = self.world.sched.task(*id)?;
+                let TState::Done(ended) = &mut t.state else {
+                    continue;
+                };
+                match std::mem::replace(ended, Ended::Taken) {
+                    Ended::Value(v) => {
+                        if let Some(r) = results.get_mut(*at) {
+                            *r = Some(v);
+                        }
+                        running -= 1;
+                    }
+                    Ended::Failed(_) => running -= 1,
+                    Ended::Taken => {}
+                }
+            }
+            let failed = self.world.sched.group(g)?.failure.is_some();
+            let more = !failed && next < items.len();
+            if running == 0 && !more {
+                break;
+            }
+            if more && running < limit {
+                continue;
+            }
+            let seen = started
+                .iter()
+                .filter(|(id, _)| self.world.sched.done(*id))
+                .count();
+            if let Err(e) = self.switch(Wait::AnyDone(g, seen), self.scope, loc) {
+                self.kill_group(g)?;
+                return Err(e);
+            }
+        }
+        if let Some(f) = self.world.sched.group(g)?.failure.take() {
+            return Err(Flow::Fail(f));
+        }
+        Ok(Value::list(results.into_iter().flatten().collect()))
+    }
+}

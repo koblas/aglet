@@ -18,13 +18,14 @@ mod rand;
 mod seq;
 pub(crate) mod stream;
 mod sys;
+mod task;
 mod text;
 pub(crate) mod time;
 
 use crate::eval::{Eval, Interp, Stop, fail, internal};
 use crate::value::{Cap, Text, Value};
 use agl_ir::{FloatTy, IntTy, Loc};
-use std::rc::Rc;
+use std::sync::Arc;
 
 /// A native: the interpreter, the owner it was called through (`Int8` for
 /// `Int8.of`), the arguments, and the call's place.
@@ -55,6 +56,7 @@ const TABLES: &[&[Entry]] = &[
     json::ENTRIES,
     rand::ENTRIES,
     stream::ENTRIES,
+    task::ENTRIES,
 ];
 
 /// The native for member `name` of `owner`, when one is built.
@@ -116,7 +118,7 @@ pub(crate) fn bytes(args: &[Value], i: usize) -> Eval<&Text> {
     }
 }
 
-pub(crate) fn list(args: &[Value], i: usize) -> Eval<&Rc<Vec<Value>>> {
+pub(crate) fn list(args: &[Value], i: usize) -> Eval<&Arc<Vec<Value>>> {
     match arg(args, i)? {
         Value::List(xs) => Ok(xs),
         _ => wrong(),

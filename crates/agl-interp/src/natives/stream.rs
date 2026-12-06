@@ -13,7 +13,7 @@ use super::{Entry, arg, bytes, int, text, wrong};
 use crate::eval::{Eval, Interp, Stop, fail, internal};
 use crate::value::{Text, Value};
 use agl_ir::{FuncId, IntTy, Loc, StreamImpl};
-use std::rc::Rc;
+use std::sync::Arc;
 
 /// The buffer a reader or a writer has unless `sized` says (ST-3).
 const BUFFER: usize = 8192;
@@ -48,7 +48,7 @@ pub(crate) struct Writer {
 /// Bytes already held, read from `pos`.
 #[derive(Debug)]
 pub(crate) struct Memory {
-    data: Rc<[u8]>,
+    data: Arc<[u8]>,
     pos: usize,
 }
 
@@ -101,7 +101,7 @@ impl Memory {
 }
 
 /// A reader over the file content `data`.
-pub(crate) fn file_reader(i: &mut Interp<'_>, data: Rc<[u8]>) -> Value {
+pub(crate) fn file_reader(i: &mut Interp<'_>, data: Arc<[u8]>) -> Value {
     let src = Src::File(Memory { data, pos: 0 });
     alloc(i, Res::Reader(Reader::over(src, BUFFER)))
 }
@@ -233,7 +233,7 @@ impl Src {
     fn fill(&mut self, i: &mut Interp<'_>, max: usize, loc: Loc) -> Got<Option<Vec<u8>>> {
         match self {
             Src::File(mem) => {
-                if i.world.blocked(i.scope) {
+                if i.io_point(i.scope, loc)? {
                     return Ok(Err(cancelled(i)));
                 }
                 Ok(Ok(mem.take(max)))
@@ -409,7 +409,7 @@ impl Snk {
     fn drain(&mut self, i: &mut Interp<'_>, data: Vec<u8>, loc: Loc) -> Got<()> {
         match self {
             Snk::File { staged, .. } => {
-                if i.world.blocked(i.scope) {
+                if i.io_point(i.scope, loc)? {
                     return Ok(Err(cancelled(i)));
                 }
                 i.reserve(staged.len().saturating_add(data.len()), 1, loc)?;
@@ -432,10 +432,10 @@ impl Snk {
     fn finish(self, i: &mut Interp<'_>, loc: Loc) -> Got<()> {
         match self {
             Snk::File { at, shown, staged } => {
-                if i.world.blocked(i.scope) {
+                if i.io_point(i.scope, loc)? {
                     return Ok(Err(cancelled(i)));
                 }
-                match super::fs::publish_bytes(i, at, &shown, Rc::from(staged))? {
+                match super::fs::publish_bytes(i, at, &shown, Arc::from(staged))? {
                     Ok(()) => Ok(Ok(())),
                     Err(cause) => Ok(Err(error(i, "File", vec![cause])?)),
                 }
@@ -622,7 +622,7 @@ fn delimiter(args: &[Value], at: usize, loc: Loc) -> Eval<u8> {
 
 pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["stream"], "memory", |i, _, a, _| {
-        let data: Rc<[u8]> = Rc::from(bytes(a, 0)?.bytes());
+        let data: Arc<[u8]> = Arc::from(bytes(a, 0)?.bytes());
         Ok(alloc(i, Res::Memory(Memory { data, pos: 0 })))
     }),
     Entry(&["Memory"], "fill", |i, _, a, loc| {

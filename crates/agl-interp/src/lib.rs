@@ -13,6 +13,7 @@ mod eval;
 mod jsontext;
 mod limits;
 mod natives;
+mod sched;
 mod seq;
 mod value;
 mod world;
@@ -40,6 +41,8 @@ pub enum FailureKind {
     NotBuilt,
     /// A broken invariant of the toolchain itself.
     Internal,
+    /// No task could run and no timer was pending (DOC-SPEC 11).
+    Deadlock,
 }
 
 impl FailureKind {
@@ -51,6 +54,7 @@ impl FailureKind {
             FailureKind::ReturnedErr => "returned-err",
             FailureKind::NotBuilt => "not-built",
             FailureKind::Internal => "internal",
+            FailureKind::Deadlock => "deadlock",
         }
     }
 }
@@ -256,6 +260,7 @@ fn err_value(prog: &Program, v: &value::Value) -> Option<String> {
 }
 
 fn stopped(prog: &Program, stop: Stop, loc: Option<Loc>) -> Failure {
+    let mut lines = Vec::new();
     let (kind, trap, message) = match stop {
         Stop::Fail(reason) => (FailureKind::Fail, None, format!("t.fail: {reason}")),
         Stop::Trap(kind, what) => (
@@ -267,6 +272,19 @@ fn stopped(prog: &Program, stop: Stop, loc: Option<Loc>) -> Failure {
             (FailureKind::Internal, None, what)
         }
         Stop::Unsupported(what) => (FailureKind::NotBuilt, None, what),
+        Stop::Deadlock(report) => {
+            lines = report;
+            (
+                FailureKind::Deadlock,
+                None,
+                "deadlock: no task can run".into(),
+            )
+        }
+        Stop::Killed => (
+            FailureKind::Internal,
+            None,
+            "internal error: a killed task's stop reached the test".into(),
+        ),
         Stop::Faulted | Stop::Cycle(_) | Stop::Unfinished => (
             FailureKind::Internal,
             None,
@@ -277,9 +295,15 @@ fn stopped(prog: &Program, stop: Stop, loc: Option<Loc>) -> Failure {
         kind,
         trap,
         message,
-        lines: Vec::new(),
+        lines,
         at: loc.map(|l| position(prog, l)),
     }
+}
+
+/// `file:line:col` of `loc`, as a failure prints it.
+pub(crate) fn position_text(prog: &Program, loc: Loc) -> String {
+    let p = position(prog, loc);
+    format!("{}:{}:{}", p.file, p.line, p.col)
 }
 
 fn position(prog: &Program, loc: Loc) -> Position {

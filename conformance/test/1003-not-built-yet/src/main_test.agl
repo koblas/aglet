@@ -28,12 +28,8 @@ fn associated_constant(t: Test) {
   t.equal(Int.max_value, want: 0)
 }
 
-// Tasks run in the next part of build step 5 (#157); foreign calls and
-// their stand-ins later (design 037).
-fn a_group(t: Test) {
-  t.equal(t.io.group(fn(g) { 1 }), want: 1)
-}
-
+// The network runs in #159; foreign calls and their stand-ins later
+// (design 037). Tasks run since design 045.
 fn a_listener(t: Test) -> Result<(), net.Error | Cancelled> {
   let l = t.io.net.listen(host: "localhost", port: 8080)?
   return net.serve(t.io, take l, fn(io, take c) { c.reader().close() })

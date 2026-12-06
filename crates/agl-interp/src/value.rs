@@ -1,5 +1,5 @@
 //! Run-time values (design notes 028 and 031): acyclic trees (INV-6) whose
-//! shared parts are reference counted. A write goes through `Rc::make_mut`,
+//! shared parts are reference counted. A write goes through `Arc::make_mut`,
 //! so a copy never sees a change made through another, and a value with
 //! one owner is updated in place (DOC-SPEC 15).
 
@@ -7,7 +7,7 @@ use crate::seq::SeqNode;
 use agl_ir::{CodecId, FloatTy, FuncId, IntTy, OrdBy, Program, Shape, Slot, TypeArgs, TypeId};
 use std::cmp::Ordering;
 use std::fmt::Write;
-use std::rc::Rc;
+use std::sync::Arc;
 
 #[derive(Clone, Debug, Default)]
 pub(crate) enum Value {
@@ -19,17 +19,17 @@ pub(crate) enum Value {
     /// Text: a view of a buffer that holds valid UTF-8.
     Str(Text),
     Bytes(Text),
-    Tuple(Rc<Vec<Value>>),
-    List(Rc<Vec<Value>>),
+    Tuple(Arc<Vec<Value>>),
+    List(Arc<Vec<Value>>),
     /// Entries sorted by key, no key twice.
-    Map(Rc<Vec<(Value, Value)>>),
+    Map(Arc<Vec<(Value, Value)>>),
     /// Items sorted, none twice.
-    Set(Rc<Vec<Value>>),
-    Data(Rc<Data>),
+    Set(Arc<Vec<Value>>),
+    Data(Arc<Data>),
     Func(Callable),
     /// A lazy sequence: a node of the tree its adapters build (DOC-SPEC
     /// 15, "Sequences"), never changed once built.
-    Seq(Rc<SeqNode>),
+    Seq(Arc<SeqNode>),
     /// The test handle `t`.
     Test,
     /// A `time.Duration`: nanoseconds, within `Int`'s range (decision
@@ -38,7 +38,7 @@ pub(crate) enum Value {
     /// A `time.Instant`: nanoseconds since 1970-01-01T00:00:00Z.
     Instant(i128),
     /// A capability of the simulated world (design 037).
-    Cap(Rc<Cap>),
+    Cap(Arc<Cap>),
     /// A `rand.Seeded`: its SplitMix64 state, so a copy continues the
     /// same stream (design 040). A `rand.Secure` is its `Rand` capability.
     Seeded(u64),
@@ -46,6 +46,14 @@ pub(crate) enum Value {
     /// memory source, as an index into `World::res` (design 044). The
     /// checker keeps it linear, so no two live owners use one index.
     Res(u32),
+    /// A channel's `Sender` or `Receiver`: a counted handle of its side,
+    /// so the last copy's release is exact (design 045, IMP-20).
+    Sender(Arc<crate::sched::End>),
+    Receiver(Arc<crate::sched::End>),
+    /// A `Task<T>`, by its id in the scheduler.
+    Task(u32),
+    /// A `task.Locked<T>`, by its cell's index.
+    Locked(u32),
 }
 
 /// Which capability a [`Value::Cap`] is (DOC-SPEC 8).
@@ -60,6 +68,8 @@ pub(crate) enum CapKind {
     Console,
     Log,
     Net,
+    /// A `Group`: its scope is the group's (design 045).
+    Group,
 }
 
 /// A capability: the scope of the world it belongs to, and, for an `Fs`,
@@ -76,7 +86,7 @@ pub(crate) struct Cap {
 
 impl Cap {
     pub(crate) fn of(kind: CapKind, scope: u32) -> Value {
-        Value::Cap(Rc::new(Cap {
+        Value::Cap(Arc::new(Cap {
             kind,
             scope,
             root: Some(String::new()),
@@ -104,7 +114,7 @@ pub(crate) enum Callable {
         /// The codec of a JSON member's type argument (design 038).
         codec: Option<CodecId>,
     },
-    Closure(Rc<Closure>),
+    Closure(Arc<Closure>),
 }
 
 /// A closure: its lambda and the values it captured when it was made.
@@ -119,7 +129,7 @@ pub(crate) struct Closure {
 /// the same buffer; [`Text::compact`] copies.
 #[derive(Clone, Debug)]
 pub(crate) struct Text {
-    buf: Rc<[u8]>,
+    buf: Arc<[u8]>,
     start: usize,
     end: usize,
     /// Whether the whole buffer is ASCII, so a scalar index is a byte
@@ -129,14 +139,14 @@ pub(crate) struct Text {
 
 impl Text {
     pub(crate) fn new(bytes: Vec<u8>) -> Text {
-        Text::of(Rc::from(bytes))
+        Text::of(Arc::from(bytes))
     }
 
     pub(crate) fn from_str(s: &str) -> Text {
-        Text::of(Rc::from(s.as_bytes()))
+        Text::of(Arc::from(s.as_bytes()))
     }
 
-    fn of(buf: Rc<[u8]>) -> Text {
+    fn of(buf: Arc<[u8]>) -> Text {
         Text {
             ascii: buf.is_ascii(),
             start: 0,
@@ -168,7 +178,7 @@ impl Text {
         let from = from.min(len);
         let to = to.clamp(from, len);
         Text {
-            buf: Rc::clone(&self.buf),
+            buf: Arc::clone(&self.buf),
             start: self.start + from,
             end: self.start + to,
             ascii: self.ascii,
@@ -188,7 +198,7 @@ impl Text {
 
     #[cfg(test)]
     pub(crate) fn shares(&self, other: &Text) -> bool {
-        Rc::ptr_eq(&self.buf, &other.buf)
+        Arc::ptr_eq(&self.buf, &other.buf)
     }
 }
 
@@ -220,12 +230,12 @@ impl Drop for Value {
 fn take_children(v: &mut Value, work: &mut Vec<Value>) {
     match v {
         Value::Tuple(items) | Value::List(items) | Value::Set(items) => {
-            if let Some(items) = Rc::get_mut(items) {
+            if let Some(items) = Arc::get_mut(items) {
                 work.append(items);
             }
         }
         Value::Map(entries) => {
-            if let Some(entries) = Rc::get_mut(entries) {
+            if let Some(entries) = Arc::get_mut(entries) {
                 for (k, v) in entries.drain(..) {
                     work.push(k);
                     work.push(v);
@@ -233,17 +243,17 @@ fn take_children(v: &mut Value, work: &mut Vec<Value>) {
             }
         }
         Value::Data(d) => {
-            if let Some(d) = Rc::get_mut(d) {
+            if let Some(d) = Arc::get_mut(d) {
                 work.append(&mut d.fields);
             }
         }
         Value::Func(Callable::Closure(c)) => {
-            if let Some(c) = Rc::get_mut(c) {
+            if let Some(c) = Arc::get_mut(c) {
                 work.extend(c.captured.drain(..).map(|(_, v)| v));
             }
         }
         Value::Seq(node) => {
-            if let Some(node) = Rc::get_mut(node) {
+            if let Some(node) = Arc::get_mut(node) {
                 node.take_values(work);
             }
         }
@@ -263,7 +273,7 @@ impl Value {
         variant: Option<u32>,
         fields: Vec<Value>,
     ) -> Value {
-        Value::Data(Rc::new(Data {
+        Value::Data(Arc::new(Data {
             ty,
             targs,
             variant,
@@ -276,7 +286,7 @@ impl Value {
     }
 
     pub(crate) fn list(items: Vec<Value>) -> Value {
-        Value::List(Rc::new(items))
+        Value::List(Arc::new(items))
     }
 
     /// A `Natural` or other `Int` result.
@@ -343,7 +353,7 @@ pub(crate) fn equal(a: &Value, b: &Value) -> bool {
             (Value::Tuple(x), Value::Tuple(y))
             | (Value::List(x), Value::List(y))
             | (Value::Set(x), Value::Set(y)) => {
-                if Rc::ptr_eq(x, y) {
+                if Arc::ptr_eq(x, y) {
                     true
                 } else if x.len() == y.len() {
                     work.extend(x.iter().zip(y.iter()));
@@ -353,7 +363,7 @@ pub(crate) fn equal(a: &Value, b: &Value) -> bool {
                 }
             }
             (Value::Map(x), Value::Map(y)) => {
-                if Rc::ptr_eq(x, y) {
+                if Arc::ptr_eq(x, y) {
                     true
                 } else if x.len() == y.len() {
                     for ((k1, v1), (k2, v2)) in x.iter().zip(y.iter()) {
@@ -366,7 +376,7 @@ pub(crate) fn equal(a: &Value, b: &Value) -> bool {
                 }
             }
             (Value::Data(x), Value::Data(y)) => {
-                if Rc::ptr_eq(x, y) {
+                if Arc::ptr_eq(x, y) {
                     true
                 } else if x.ty == y.ty
                     && same_args(x.targs, y.targs)
@@ -558,6 +568,18 @@ fn write_debug(prog: &Program, v: &Value, cap: Option<usize>, out: &mut String) 
             Value::Func(_) => out.push_str("<fn>"),
             Value::Seq(_) => out.push_str("<seq>"),
             Value::Res(_) => out.push_str("<resource>"),
+            Value::Sender(e) => {
+                let _ = write!(out, "<Sender {}>", e.chan);
+            }
+            Value::Receiver(e) => {
+                let _ = write!(out, "<Receiver {}>", e.chan);
+            }
+            Value::Task(id) => {
+                let _ = write!(out, "<Task {id}>");
+            }
+            Value::Locked(id) => {
+                let _ = write!(out, "<Locked {id}>");
+            }
             Value::Test => out.push_str("Test"),
             Value::Duration(ns) => out.push_str(&crate::world::debug_duration(*ns)),
             Value::Instant(ns) => {
@@ -691,7 +713,7 @@ mod tests {
     fn deep() -> Value {
         let mut v = Value::Unit;
         for _ in 0..1_000_000 {
-            v = Value::Tuple(Rc::new(vec![v]));
+            v = Value::Tuple(Arc::new(vec![v]));
         }
         v
     }
@@ -735,8 +757,8 @@ mod tests {
     fn deep_maps_and_sets_drop() {
         let mut v = Value::Unit;
         for _ in 0..1_000_000 {
-            v = Value::Map(Rc::new(vec![(Value::Int(1, IntTy::Int), v)]));
-            v = Value::Set(Rc::new(vec![v]));
+            v = Value::Map(Arc::new(vec![(Value::Int(1, IntTy::Int), v)]));
+            v = Value::Set(Arc::new(vec![v]));
         }
         drop(v);
     }

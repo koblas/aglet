@@ -9,7 +9,7 @@ use crate::seq::{Cursor, SeqNode, seq};
 use crate::value::Value;
 use agl_ir::Loc;
 use std::cmp::Ordering;
-use std::rc::Rc;
+use std::sync::Arc;
 
 pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["List", "Map", "Set"], "seq", |_, _, a, _| {
@@ -105,7 +105,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         let xs = all(i, a, loc)?;
         // Stable, so of equal items the first stays (decision SE-3).
         let xs = super::order::sort(i, xs, |x| x, loc)?;
-        Ok(Value::Set(Rc::new(super::order::dedup(i, xs, loc)?)))
+        Ok(Value::Set(Arc::new(super::order::dedup(i, xs, loc)?)))
     }),
     Entry(&["Seq"], "fold", |i, _, a, loc| {
         let (mut acc, f) = (arg(a, 1)?.clone(), arg(a, 2)?.clone());
@@ -178,7 +178,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             return Ok(i.option(None));
         };
         let rest = seq(SeqNode::Resume(Box::new(c)));
-        Ok(i.option(Some(Value::Tuple(Rc::new(vec![x, rest])))))
+        Ok(i.option(Some(Value::Tuple(Arc::new(vec![x, rest])))))
     }),
 ];
 

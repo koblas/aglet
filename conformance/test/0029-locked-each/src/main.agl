@@ -1,0 +1,32 @@
+module app
+
+import std.task
+import std.time
+
+pub fn grow(n: Int) -> Int {
+  n * n
+}
+
+// Doubles `n` after a nap of `n` seconds, so later items finish first.
+pub fn slow_double(io: Io, n: Int) -> Int {
+  let _ = io.clock.sleep(time.seconds(10 - n)).is_ok()
+  return n * 2
+}
+
+// Counts how many bodies are in flight at once, keeping the most seen in
+// `peak`.
+pub fn tracked(io: Io, live: task.Locked<(Int, Int)>, n: Int)
+  -> Result<Int, task.Poisoned | Cancelled>
+{
+  live.with(io, fn(mut state) {
+    let (now, peak) = state
+    let more = now + 1
+    state = (more, if more > peak { more } else { peak })
+  })?
+  let _ = io.clock.sleep(time.seconds(1)).is_ok()
+  live.with(io, fn(mut state) {
+    let (now, peak) = state
+    state = (now - 1, peak)
+  })?
+  return Ok(n)
+}

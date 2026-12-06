@@ -1,0 +1,23 @@
+ok    app.a_channel_is_fifo
+ok    app.send_waits_while_full
+ok    app.close_then_drain
+ok    app.the_last_sender_released_closes
+ok    app.no_receiver_left
+ok    app.many_senders
+ok    app.recv_is_cancelled_by_a_deadline
+ok    app.send_is_cancelled_by_a_deadline
+ok    app.after_is_a_timer
+ok    app.a_timer_made_once_is_a_deadline
+ok    app.simultaneous_timers_fire_in_order
+ok    app.handles_in_an_inner_block_are_released
+ok    app.an_unjoined_result_is_released
+ok    app.many_receivers
+ok    app.a_for_variable_is_released
+ok    app.a_match_binding_is_released
+ok    app.a_while_let_binding_is_released
+ok    app.a_guard_binding_is_released
+ok    app.recv_in_a_cancelled_scope_is_cancelled_first
+ok    app.an_unjoined_result_is_released_after_a_trap
+ok    app.a_deadline_beats_a_timer_at_the_same_instant
+
+21 tests: 21 passed, 0 failed
