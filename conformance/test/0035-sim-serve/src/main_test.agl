@@ -2,6 +2,7 @@ module app
 
 import std.http
 import std.net
+import std.task
 import std.testing
 import std.time
 
@@ -30,11 +31,41 @@ fn test_net_serve_isolates_each_connection(t: Test) -> Result<(), net.Error | Ca
   t.equal(
     log.get(1),
     want: Some(
-      "\{\"level\":\"error\",\"message\":\"the handler trapped\",\"trap\":\"Overflow: the result does not fit `Int`\",\"at\":\"src/main.agl:25:20\"\}",
+      "\{\"level\":\"error\",\"message\":\"the handler trapped\",\"trap\":\"Overflow: the result does not fit `Int`\",\"at\":\"src/main.agl:26:20\"\}",
     ),
   )
   t.equal(log.get(2), want: Some(info("echoed again: true true")))
   t.equal(ask(t.io.net, "late"), want: "unreachable")
+  return Ok(())
+}
+
+// A handler that traps inside `Locked.with` poisons the cell for every
+// later handler that shares it; the trap is still isolated, logged and
+// its connection reset, and the next connection is served (NS-5, #222).
+fn test_a_trap_inside_with_poisons_the_shared_cell(t: Test) -> Result<(), net.Error | Cancelled> {
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  let count = task.locked(t.io, 1)
+  let replies = t.io
+    .group(fn(g) -> Result<List<String>, Cancelled> {
+      let server = g.spawn(fn(io) {
+        let r = net.serve(io, take l, fn(hio, take c) { counted(hio, take c, count) })
+        io.log.info(f"serve {served(r)}")
+      })
+      let first = ask(g.io.net, "boom")
+      let second = ask(g.io.net, "ping")
+      server.cancel()
+      return Ok([first, second])
+    })?
+  t.equal(replies, want: ["reset", "count poisoned"])
+  t.equal(
+    testing.log_lines(t.io),
+    want: [
+      "\{\"level\":\"error\",\"message\":\"the handler trapped\",\"trap\":\"Overflow: the result does not fit `Int`\",\"at\":\"src/main.agl:173:11\"\}",
+      info("counted ping: poisoned true true"),
+      info("serve cancelled"),
+    ],
+  )
+  t.equal(count.read(t.io), want: Err(task.Poisoned))
   return Ok(())
 }
 
@@ -113,7 +144,7 @@ fn test_http_serve_isolates_a_trap(t: Test) -> Result<(), Cancelled> {
   t.equal(
     testing.log_lines(t.io),
     want: [
-      "\{\"level\":\"error\",\"message\":\"the handler trapped\",\"trap\":\"Overflow: the result does not fit `Int`\",\"at\":\"src/main.agl:89:28\"\}",
+      "\{\"level\":\"error\",\"message\":\"the handler trapped\",\"trap\":\"Overflow: the result does not fit `Int`\",\"at\":\"src/main.agl:90:28\"\}",
       info("serve cancelled"),
     ],
   )

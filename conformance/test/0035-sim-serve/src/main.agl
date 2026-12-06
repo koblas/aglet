@@ -3,6 +3,7 @@ module app
 import std.http
 import std.net
 import std.stream
+import std.task
 import std.time
 
 // Everything `r` gives, as text, then "end", or "reset".
@@ -159,4 +160,27 @@ pub fn stubborn(io: Io, req: http.Request) -> http.Response {
     Finished(d) => http.text(200, d),
     TimedOut => http.text(504, "timed out"),
   }
+}
+
+// Counts each connection in a shared cell and replies with the count; on
+// "boom" traps inside `with`, while it holds the cell and the writer.
+pub fn counted(io: Io, c: take net.Conn, count: task.Locked<Int>) {
+  let (r, w) = c.split()
+  let text = all_of(take r)
+  let seen = count.with(io, fn(mut n) {
+    if text == "boom" {
+      let big: Int = 9223372036854775807
+      n = n + big
+    }
+    n = n + 1
+    return n
+  })
+  let shown = match seen {
+    Ok(n) => f"{n}",
+    Err(task.Poisoned) => "poisoned",
+    Err(Cancelled) => "cancelled",
+  }
+  let sent = w.write_string(f"count {shown}")
+  let done = w.finish()
+  io.log.info(f"counted {text}: {shown} {sent.is_ok()} {done.is_ok()}")
 }

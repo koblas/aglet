@@ -16,6 +16,22 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+// `print!` and friends panic when the stream fails, as it does when the
+// reader closes the pipe (`agl check | head`, #249). These drop the error:
+// the run keeps the status it decided.
+macro_rules! out {
+    ($($a:tt)*) => {{ let _ = write!(std::io::stdout().lock(), $($a)*); }};
+}
+macro_rules! outln {
+    ($($a:tt)*) => {{ let _ = writeln!(std::io::stdout().lock(), $($a)*); }};
+}
+macro_rules! err {
+    ($($a:tt)*) => {{ let _ = write!(std::io::stderr().lock(), $($a)*); }};
+}
+macro_rules! errln {
+    ($($a:tt)*) => {{ let _ = writeln!(std::io::stderr().lock(), $($a)*); }};
+}
+
 #[derive(Parser)]
 #[command(name = "agl", version, about = "The AGL toolchain")]
 struct Cli {
@@ -104,7 +120,7 @@ fn main() -> ExitCode {
     match worker.map(std::thread::JoinHandle::join) {
         Ok(Ok(status)) => ExitCode::from(status),
         _ => {
-            eprintln!("agl: internal error: the command stopped");
+            errln!("agl: internal error: the command stopped");
             ExitCode::from(USAGE)
         }
     }
@@ -132,9 +148,7 @@ fn run(cli: Cli) -> u8 {
             copies,
         } => {
             if all || copies {
-                eprintln!(
-                    "agl: `agl test` takes no --all or --copies yet in the bootstrap compiler"
-                );
+                errln!("agl: `agl test` takes no --all or --copies yet in the bootstrap compiler");
                 USAGE
             } else {
                 let opts = TestFlags {
@@ -147,7 +161,7 @@ fn run(cli: Cli) -> u8 {
             }
         }
         Command::Fix { .. } | Command::Run { .. } | Command::Build { .. } | Command::Guide => {
-            eprintln!("agl: this command is not implemented yet in the bootstrap compiler");
+            errln!("agl: this command is not implemented yet in the bootstrap compiler");
             USAGE
         }
     }
@@ -157,7 +171,7 @@ fn run(cli: Cli) -> u8 {
 /// diagnostic is set when the bytes could not be decoded.
 fn read_source(path: &Path) -> Result<(SourceFile, Option<Diagnostic>), u8> {
     let bytes = std::fs::read(path).map_err(|e| {
-        eprintln!("agl: {}: {e}", path.display());
+        errln!("agl: {}: {e}", path.display());
         USAGE
     })?;
     Ok(load_source(&path.display().to_string(), bytes))
@@ -198,9 +212,9 @@ fn print_diags(file: &SourceFile, diags: &[Diagnostic], json: bool, to_stderr: b
             d.render(file)
         };
         if to_stderr {
-            eprint!("{line}");
+            err!("{line}");
         } else {
-            print!("{line}");
+            out!("{line}");
         }
     }
 }
@@ -256,7 +270,7 @@ fn check(root: &Path, json: bool) -> u8 {
     }
     let files = agl_files(root);
     if files.is_empty() {
-        eprintln!("agl: no .agl files under {}", root.display());
+        errln!("agl: no .agl files under {}", root.display());
         return USAGE;
     }
     let mut status = OK;
@@ -301,7 +315,7 @@ fn check_package(root: &Path, manifest: &Path, json: bool) -> u8 {
 /// `spec/`. `Err` is a reported failure's exit status.
 fn read_package(root: &Path, manifest: &Path) -> Result<agl_check::PackageSource, u8> {
     let manifest = std::fs::read(manifest).map_err(|e| {
-        eprintln!("agl: {}: {e}", manifest.display());
+        errln!("agl: {}: {e}", manifest.display());
         USAGE
     })?;
     let mut files = Vec::new();
@@ -316,13 +330,13 @@ fn read_package(root: &Path, manifest: &Path) -> Result<agl_check::PackageSource
             continue;
         }
         let bytes = std::fs::read(&path).map_err(|e| {
-            eprintln!("agl: {}: {e}", path.display());
+            errln!("agl: {}: {e}", path.display());
             USAGE
         })?;
         files.push((rel, bytes));
     }
     if files.is_empty() {
-        eprintln!("agl: no .agl files under {}/src or spec", root.display());
+        errln!("agl: no .agl files under {}/src or spec", root.display());
         return Err(USAGE);
     }
     Ok(agl_check::PackageSource { manifest, files })
@@ -349,7 +363,7 @@ fn print_report(report: &agl_check::Report, json: bool) -> u8 {
         print_diags(&r.file, &r.diagnostics, json, false);
     }
     for m in &report.internal {
-        eprintln!("agl: internal formatter error: {m}");
+        errln!("agl: internal formatter error: {m}");
         status = USAGE;
     }
     status
@@ -370,7 +384,7 @@ struct TestFlags {
 fn test_cmd(root: &Path, flags: &TestFlags, json: bool) -> u8 {
     let manifest = root.join("agl.toml");
     if !manifest.is_file() {
-        eprintln!("agl: {}: not a package (no agl.toml)", root.display());
+        errln!("agl: {}: not a package (no agl.toml)", root.display());
         return USAGE;
     }
     let src = match read_package(root, &manifest) {
@@ -429,7 +443,7 @@ fn test_cmd(root: &Path, flags: &TestFlags, json: bool) -> u8 {
 fn api_cmd(root: &Path, check: bool, diff: Option<&str>, json: bool) -> u8 {
     let manifest = root.join("agl.toml");
     if !manifest.is_file() {
-        eprintln!("agl: {}: not a package (no agl.toml)", root.display());
+        errln!("agl: {}: not a package (no agl.toml)", root.display());
         return USAGE;
     }
     let src = match read_package(root, &manifest) {
@@ -471,10 +485,10 @@ fn api_cmd(root: &Path, check: bool, diff: Option<&str>, json: bool) -> u8 {
             },
         };
         match done {
-            Ok(what) if json => println!("{}", serde_json::json!({ "file": path, "action": what })),
-            Ok(what) => println!("{what} {path}"),
+            Ok(what) if json => outln!("{}", serde_json::json!({ "file": path, "action": what })),
+            Ok(what) => outln!("{what} {path}"),
             Err(e) => {
-                eprintln!("agl: {}: {e}", full.display());
+                errln!("agl: {}: {e}", full.display());
                 return USAGE;
             }
         }
@@ -490,7 +504,7 @@ fn committed_api(root: &Path) -> Result<Vec<agl_check::api::ApiFile>, u8> {
             continue;
         };
         let text = std::fs::read_to_string(&path).map_err(|e| {
-            eprintln!("agl: {}: {e}", path.display());
+            errln!("agl: {}: {e}", path.display());
             USAGE
         })?;
         out.push(agl_check::api::ApiFile { path: rel, text });
@@ -508,15 +522,15 @@ fn api_diff(root: &Path, rev: &str, files: &[agl_check::api::ApiFile], json: boo
             .args(args)
             .output()
             .map_err(|e| {
-                eprintln!("agl: git: {e}");
+                errln!("agl: git: {e}");
                 USAGE
             })?;
         if !out.status.success() {
             let why = String::from_utf8_lossy(&out.stderr);
             if args.first() == Some(&"rev-parse") && why.trim().is_empty() {
-                eprintln!("agl: unknown revision `{rev}`");
+                errln!("agl: unknown revision `{rev}`");
             } else {
-                eprintln!("agl: git {}: {}", args.join(" "), why.trim());
+                errln!("agl: git {}: {}", args.join(" "), why.trim());
             }
             return Err(USAGE);
         }
@@ -558,7 +572,7 @@ fn api_diff(root: &Path, rev: &str, files: &[agl_check::api::ApiFile], json: boo
     // With nothing to compare, every item would read as added, and a
     // removal as minor.
     if old.is_empty() {
-        eprintln!("agl: {rev} has no api.agli files under src/ to compare with");
+        errln!("agl: {rev} has no api.agli files under src/ to compare with");
         return USAGE;
     }
     let (label, changes) = agl_check::api::diff::classify(&old, files);
@@ -567,14 +581,14 @@ fn api_diff(root: &Path, rev: &str, files: &[agl_check::api::ApiFile], json: boo
             .iter()
             .map(|c| serde_json::json!({ "module": c.module, "item": c.key, "change": c.kind.as_str() }))
             .collect();
-        println!(
+        outln!(
             "{}",
             serde_json::json!({ "label": label.as_str(), "changes": list })
         );
     } else {
-        println!("{}", label.as_str());
+        outln!("{}", label.as_str());
         for c in &changes {
-            println!("  {} {}.{}", c.kind.as_str(), c.module, c.key);
+            outln!("  {} {}.{}", c.kind.as_str(), c.module, c.key);
         }
     }
     OK
@@ -582,7 +596,7 @@ fn api_diff(root: &Path, rev: &str, files: &[agl_check::api::ApiFile], json: boo
 
 /// Reports a formatter failure that is not the input's fault.
 fn internal(path: &Path, message: &str) -> u8 {
-    eprintln!(
+    errln!(
         "agl: {}: internal formatter error: {message}",
         path.display()
     );
@@ -607,7 +621,7 @@ fn fmt_cmd(paths: &[PathBuf], json: bool) -> u8 {
     for root in roots {
         let files = agl_files(root);
         if files.is_empty() {
-            eprintln!("agl: no .agl files under {}", root.display());
+            errln!("agl: no .agl files under {}", root.display());
             status = status.max(USAGE);
         }
         for path in files {
@@ -677,13 +691,13 @@ fn fmt_file(path: &Path, rewrites: &[Vec<diag::Edit>], json: bool) -> u8 {
         Ok(out) => match replace_file(path, &out) {
             Ok(()) => OK,
             Err(e) => {
-                eprintln!("agl: {}: {e}", path.display());
+                errln!("agl: {}: {e}", path.display());
                 USAGE
             }
         },
         Err(FmtError::Syntax(diags)) => {
             print_diags(&file, &diags, json, true);
-            eprintln!(
+            errln!(
                 "agl: {}: not formatted because it has syntax errors",
                 path.display()
             );
@@ -723,9 +737,9 @@ fn parse_cmd(path: &Path, json: bool) -> u8 {
     };
     if let Some(p) = &parsed {
         if json {
-            print!("{}", p.tree.to_json(&file, &p.tokens));
+            out!("{}", p.tree.to_json(&file, &p.tokens));
         } else {
-            print!("{}", p.tree.to_text(&file, &p.tokens));
+            out!("{}", p.tree.to_text(&file, &p.tokens));
         }
     }
     print_diags(&file, &diags, json, true);
@@ -739,7 +753,7 @@ fn lex_file(path: &Path, json: bool) -> u8 {
     };
     let dump = tokens_json(&file, &tokens);
     if json {
-        println!("{dump}");
+        outln!("{dump}");
     } else {
         for t in dump.as_array().into_iter().flatten() {
             let field = |k: &str| t.get(k).and_then(|v| v.as_str()).unwrap_or_default();
@@ -747,7 +761,7 @@ fn lex_file(path: &Path, json: bool) -> u8 {
                 .get("value")
                 .map(|v| format!("  = {v}"))
                 .unwrap_or_default();
-            println!(
+            outln!(
                 "{:>7} {:<12} {:?}{}",
                 field("at"),
                 field("kind"),
@@ -762,16 +776,16 @@ fn lex_file(path: &Path, json: bool) -> u8 {
 
 fn explain(code: &str, json: bool) -> u8 {
     let Some(c) = codes::lookup(&code.to_ascii_uppercase()) else {
-        eprintln!("agl: no diagnostic {code} is defined yet");
+        errln!("agl: no diagnostic {code} is defined yet");
         return USAGE;
     };
     if json {
-        println!("{}", c.to_json());
+        outln!("{}", c.to_json());
         return OK;
     }
-    println!("{} {}: {}\n\n{}", c.code, c.rule, c.summary, c.explain);
+    outln!("{} {}: {}\n\n{}", c.code, c.rule, c.summary, c.explain);
     if c.provisional {
-        println!("\n(Provisional code assigned by the bootstrap compiler; see docs/decisions.md.)");
+        outln!("\n(Provisional code assigned by the bootstrap compiler; see docs/decisions.md.)");
     }
     OK
 }

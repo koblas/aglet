@@ -242,9 +242,21 @@ fn test_prelude_refinements(t: Test) {
   t.equal(json.decode<Byte>("256"), want: Ok(0))
 }
 
-// `Trap`'s codec is not built yet (#168).
+// `Trap` decodes as a record (#168): a kind that is no `TrapKind`
+// variant, and a missing field, fail with the path at fault.
 fn test_a_trap(t: Test) {
-  t.equal(json.decode<Result<Int, Trap>>("{\"tag\":\"Ok\",\"value\":1}").is_ok(), want: true)
+  let bad_kind = "{\"kind\":{\"tag\":\"Panic\"},\"message\":\"m\",\"location\":\"l\",\"trace\":[]}"
+  t.equal(
+    json.decode<Trap>(bad_kind)
+      .map(fn(x) { x.message }),
+    want: Ok("m"),
+  )
+  let no_location = "{\"kind\":{\"tag\":\"Todo\"},\"message\":\"m\",\"trace\":[]}"
+  t.equal(
+    json.decode<Trap>(no_location)
+      .map(fn(x) { x.message }),
+    want: Ok("m"),
+  )
 }
 
 // Decoding reserves the tree its text may need first.

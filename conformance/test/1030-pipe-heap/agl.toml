@@ -1,0 +1,8 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2027"
+
+# A small heap, so the unread bytes reach it quickly (NS-3, #221).
+[bootstrap.limits]
+heap_mib = 4

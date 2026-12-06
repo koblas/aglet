@@ -1,0 +1,9 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2027"
+
+# A small heap: the errors below fit it, their traces would not
+# (decision TR-8).
+[bootstrap.limits]
+heap_mib = 4

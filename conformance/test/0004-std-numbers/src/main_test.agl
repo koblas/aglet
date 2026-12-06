@@ -1,5 +1,7 @@
 module app
 
+import std.json
+
 fn test_int_members(t: Test) {
   t.equal((-3).abs(), want: 3)
   t.equal(3.min(5), want: 3)
@@ -147,6 +149,39 @@ fn test_refinements_check_with_of(t: Test) {
   t.equal(Natural.of(-1), want: None)
   t.equal(Byte.of(255), want: Some(255))
   t.equal(Positive.of(0), want: None)
+}
+
+// RC-6 (#245): a float is placed by DOC-SPEC 4's total order. NaN sorts
+// last, so it lies in a range with no upper bound and in no other, and
+// `-0.0` equals `0.0`.
+fn test_nan_lies_only_in_a_range_with_no_upper_bound(t: Test) {
+  let nan = 0.0 / 0.0
+  let inf = 1.0 / 0.0
+  t.check(that: Weight.of(nan).is_some(), reason: "NaN is above 0.0")
+  t.equal(Ratio.of(nan), want: None)
+  t.equal(Weight.of(-0.0), want: Some(0.0))
+  t.equal(Weight.of(-inf), want: None)
+  t.check(that: Weight.of(inf).is_some(), reason: "no upper bound")
+}
+
+// The same placing on every path into a refinement: `decode` (DOC-SPEC
+// 13, "decode checks the refinement") and `Float32`.
+fn test_nan_in_a_range_when_decoded_and_at_float32(t: Test) {
+  let load = json.decode<Load>("{\"w\":\"NaN\"}")
+  t.check(
+    that: load.map(fn(x) { x.w.is_nan() })
+      .or(false),
+    reason: "NaN is a Weight",
+  )
+  t.equal(
+    json.decode<Share>("{\"r\":\"NaN\"}")
+      .map(fn(x) { 0 })
+      .map_err(fn(e) { e.path }),
+    want: Err("/r"),
+  )
+  let nan32 = Float32.nearest(0.0 / 0.0)
+  t.check(that: Weight32.of(nan32).is_some(), reason: "NaN is above 0.0")
+  t.equal(Ratio32.of(nan32), want: None)
 }
 
 let top: Int = Int.max_value

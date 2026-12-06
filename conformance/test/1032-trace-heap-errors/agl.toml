@@ -1,0 +1,9 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2027"
+
+# Half the heap of 0048-trace-heap: the errors themselves pass it
+# (decision TR-8).
+[bootstrap.limits]
+heap_mib = 2

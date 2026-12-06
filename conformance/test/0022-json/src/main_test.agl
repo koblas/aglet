@@ -295,3 +295,18 @@ fn test_deep_nesting(t: Test) {
   }
   t.equal(json.decode<Tree>(json.encode(tree)).is_ok(), want: false)
 }
+
+// `Trap` is a prelude record (DOC-SPEC 9), coded as any record; its
+// `kind` is a sum (#168).
+fn test_a_trap_round_trips(t: Test) {
+  let text = "\{\"kind\":\{\"tag\":\"Overflow\"\},\"message\":\"too big\",\"location\":\"src/a.agl:1:2\",\"trace\":[\"src/a.agl:1:2\",\"src/b.agl:3:4\"]\}"
+  let trap = json.decode<Trap>(text)
+  t.equal(trap.map(fn(x) { x.message }), want: Ok("too big"))
+  t.equal(trap.map(fn(x) { x.kind }), want: Ok(Overflow))
+  t.equal(trap.map(fn(x) { x.trace }), want: Ok(["src/a.agl:1:2", "src/b.agl:3:4"]))
+  t.equal(trap.map(fn(x) { json.encode(x) }), want: Ok(text))
+  let caught = t.io.isolate(fn(inner) { 9223372036854775807 + Int.parse("1").or(0) })
+  t.equal(caught.map_err(fn(e) { e.kind }), want: Err(Overflow))
+  t.equal(json.decode<Result<Int, Trap>>(json.encode(caught)), want: Ok(caught))
+  t.equal(json.decode<Result<Int, Trap>>("\{\"tag\":\"Ok\",\"value\":1\}"), want: Ok(Ok(1)))
+}

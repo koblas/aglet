@@ -1,0 +1,12 @@
+module app
+
+// The twin of 0048-trace-heap: only trace storage is left out of the heap
+// limit (TR-8, #260). The same 12000 errors under a 2 MiB heap pass it on
+// their own bytes and trap `OutOfMemory`.
+fn test_held_errors_still_count_against_the_heap(t: Test) {
+  var held: List<Result<Int, String>> = []
+  for _ in 0..12000 {
+    held.push(deep(20))
+  }
+  t.equal(held.len(), want: 12000)
+}

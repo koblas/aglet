@@ -68,9 +68,11 @@ impl Default for Limits {
 #[global_allocator]
 static HEAP: cap::Cap<std::alloc::System> = cap::Cap::new(std::alloc::System, usize::MAX);
 
-/// The live heap bytes of the process.
+/// The live heap bytes of the process, less what return traces hold:
+/// DOC-SPEC 9 says recording a trace never allocates, so trace storage
+/// never brings a run nearer `OutOfMemory` (decision TR-8).
 pub fn heap_now() -> usize {
-    HEAP.allocated()
+    HEAP.allocated().saturating_sub(crate::trace::live_bytes())
 }
 
 /// An address on the current thread's stack: the stack grows down from

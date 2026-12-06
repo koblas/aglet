@@ -377,14 +377,14 @@ fn returned_err(prog: &Program, v: &value::Value) -> Option<Failure> {
         .unwrap_or_default();
     let (return_trace, trace_dropped) = match &d.trace {
         Some(t) => (
-            t.sites
+            t.sites()
                 .iter()
                 .map(|s| TraceSite {
                     at: position(prog, s.loc),
                     label: s.what.label(prog),
                 })
                 .collect(),
-            t.dropped,
+            t.dropped(),
         ),
         None => (Vec::new(), 0),
     };

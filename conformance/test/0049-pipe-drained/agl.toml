@@ -1,0 +1,8 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2027"
+
+# The heap of 1030-pipe-heap: drained bytes stay under it (NS-3, #221).
+[bootstrap.limits]
+heap_mib = 4
