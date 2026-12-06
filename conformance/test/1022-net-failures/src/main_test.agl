@@ -115,7 +115,7 @@ fn test_a_stuck_handler_deadlocks(t: Test) -> Result<(), http.Error | Cancelled>
 }
 
 // A stop that is not a trap ends the test, even in a serve handler
-// (SM-11): a status outside `http.Status` is not built (#106).
+// (SM-11): a status outside `http.Status` is one (RC-1).
 fn test_a_handler_status_out_of_range(t: Test) -> Result<(), http.Error | Cancelled> {
   t.io
     .group(fn(g) -> Result<(), http.Error | Cancelled> {

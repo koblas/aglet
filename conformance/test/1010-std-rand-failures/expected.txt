@@ -11,6 +11,6 @@ FAIL  app.test_a_shuffled_copy_past_the_heap_limit
 FAIL  app.test_a_secure_shuffled_copy_past_the_heap_limit
       src/main_test.agl:42:11: trap OutOfMemory: the heap passed its limit of 16 MiB
 FAIL  app.test_a_hex_of_no_bytes
-      src/main_test.agl:47:11: not built yet in the bootstrap interpreter: refinement checks at run time; a `Positive` argument is 0 (#106)
+      src/main_test.agl:47:50: refinement not proved: `Positive` is 1.., and the value is 0 (E0700 is not built yet, #241)
 
 7 tests: 0 passed, 7 failed

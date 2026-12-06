@@ -4,7 +4,7 @@
 //! an unbounded source.
 
 use super::{Entry, arg, int, natural};
-use crate::eval::{Eval, Interp, Stop, fail};
+use crate::eval::{Eval, Interp};
 use crate::seq::{Cursor, SeqNode, seq};
 use crate::value::Value;
 use agl_ir::Loc;
@@ -85,12 +85,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["Seq"], "chunks", |_, _, a, loc| {
         let size = natural(a, 1, loc)?;
         if size == 0 {
-            return fail(
-                Stop::Unsupported(
-                    "not built yet in the bootstrap interpreter: refinement checks at run time; a `Positive` argument is 0 (#106)".into(),
-                ),
-                loc,
-            );
+            return super::unchecked("Positive", 0, loc);
         }
         Ok(seq(SeqNode::Chunks {
             src: arg(a, 0)?.clone(),

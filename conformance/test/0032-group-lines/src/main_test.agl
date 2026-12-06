@@ -170,7 +170,7 @@ fn test_chunks_follow_the_reader_buffer(t: Test) -> Result<(), Cancelled> {
       var sizes: List<Int> = []
       while let Some(item) = inbox.recv(g.io)? {
         sizes.push(
-          item.map(fn(b) { b.len() })
+          item.map(fn(b) { Int(b.len()) })
             .or(-1),
         )
       }

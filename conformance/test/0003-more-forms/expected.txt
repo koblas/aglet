@@ -4,6 +4,5 @@ ok    app.test_positional_sub_patterns
 ok    app.test_options_and_guards
 ok    app.test_floats_and_inequality
 ok    app.test_mut_beside_nested_mut
-ok    app.test_refinement_ranges_are_not_checked_yet
 
-7 tests: 7 passed, 0 failed
+6 tests: 6 passed, 0 failed

@@ -15,9 +15,6 @@ use agl_syntax::{Child, Keyword, Punct, SourceFile, Span, SyntaxKind, TokenKind}
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
 
-/// The issue that owns what design note 032 left out.
-const MUT_THROUGH_VALUE: &str = "#130";
-
 /// What every body of one file reads.
 pub(super) struct Cx<'a> {
     pub(super) ast: Ast<'a>,
@@ -636,7 +633,97 @@ impl<'c, 'a> Body<'c, 'a> {
         self.depth += 1;
         let e = self.expr_inner(n);
         self.depth -= 1;
-        e
+        self.refined(n, e)
+    }
+
+    /// `e`, checked against each refinement its value enters unproved
+    /// (decision RC-1), and for a call, each refined `mut` place checked
+    /// after the call writes it back (RC-5).
+    fn refined(&mut self, n: u32, e: Expr) -> Expr {
+        let e = if self.ast().kind(n) == Some(SyntaxKind::CallExpr) {
+            self.written_back(n, e)
+        } else {
+            e
+        };
+        let Some(levels) = self.facts().and_then(|f| f.refine_in.get(&n)) else {
+            return e;
+        };
+        let checks = self.checks_of(levels);
+        if checks.is_empty() {
+            return e;
+        }
+        Expr::Refined {
+            value: Box::new(e),
+            checks,
+            loc: self.loc(n),
+        }
+    }
+
+    /// The checks of `levels` that are built; a level whose check is not
+    /// built is skipped (RC-2).
+    fn checks_of(&self, levels: &[(RefineOf, String)]) -> Vec<(String, ir::Refine)> {
+        levels
+            .iter()
+            .filter_map(|(r, name)| Some((name.clone(), self.refine_check(*r)?)))
+            .collect()
+    }
+
+    /// Call `e` of node `n`, then a check of each `mut` argument or `mut
+    /// self` receiver whose place has a refined type: a callee typed with
+    /// the base may write any value of the base back (RC-5).
+    fn written_back(&mut self, n: u32, e: Expr) -> Expr {
+        let Some(facts) = self.facts() else {
+            return e;
+        };
+        if facts.place_refine.is_empty() {
+            return e;
+        }
+        let mut nodes: Vec<u32> = Vec::new();
+        if let Some(callee) = self.exprs(n).first().copied()
+            && facts.mut_receivers.contains(&callee)
+            && let Some(recv) = self.exprs(callee).first().copied()
+        {
+            nodes.push(recv);
+        }
+        if let Some(list) = self.ast().node_of(n, SyntaxKind::ArgList) {
+            for a in self.ast().nodes(list) {
+                if self.ast().has_keyword(a, Keyword::Mut)
+                    && let Some(x) = self.exprs(a).first().copied()
+                {
+                    nodes.push(x);
+                }
+            }
+        }
+        let mut stmts = Vec::new();
+        for x in nodes {
+            let Some(levels) = facts.place_refine.get(&x) else {
+                continue;
+            };
+            let checks = self.checks_of(levels);
+            if checks.is_empty() {
+                continue;
+            }
+            let Some(p) = self.place(x) else {
+                continue;
+            };
+            stmts.push(Stmt::Expr(Expr::Refined {
+                value: Box::new(place_expr(p)),
+                checks,
+                loc: self.loc(x),
+            }));
+        }
+        if stmts.is_empty() {
+            return e;
+        }
+        let s = self.fresh();
+        for o in &mut self.open {
+            o.bound.insert(s);
+        }
+        stmts.insert(0, Stmt::Let(Pat::Bind(s), e));
+        Expr::Block {
+            stmts,
+            tail: Some(Box::new(Expr::Local(s))),
+        }
     }
 
     fn expr_inner(&mut self, n: u32) -> Expr {
@@ -1137,20 +1224,17 @@ impl<'c, 'a> Body<'c, 'a> {
         }
     }
 
-    /// Not built: a `mut` argument in call `n` through a function value
-    /// (decision CL-3).
-    fn mut_through_value(&mut self, n: u32, args: &[u32]) -> Option<Expr> {
-        args.iter()
-            .any(|&a| self.ast().has_keyword(a, Keyword::Mut))
-            .then(|| {
-                self.unsupported(
-                    n,
-                    not_built(
-                        "a `mut` argument through a function value",
-                        MUT_THROUGH_VALUE,
-                    ),
-                )
-            })
+    /// A call of function value `f` with `args`: a `mut` argument is
+    /// copied in and gets the callee's final value back (DOC-SPEC 5, CL-3).
+    fn value_call(&mut self, f: Expr, args: &[u32], loc: Loc) -> Expr {
+        match self.call_args(args) {
+            Ok(args) => Expr::CallValue {
+                callee: Box::new(f),
+                args,
+                loc,
+            },
+            Err(e) => e,
+        }
     }
 
     fn call(&mut self, n: u32) -> Expr {
@@ -1202,27 +1286,12 @@ impl<'c, 'a> Body<'c, 'a> {
         let self_call = self.ast().kind(callee) == Some(SyntaxKind::NameExpr)
             && self.ast().has_keyword(callee, Keyword::SelfValue);
         if self_call {
-            if let Some(e) = self.mut_through_value(n, &args) {
-                return e;
-            }
             let f = self.expr(callee);
-            let values = args.iter().map(|&a| self.arg_value(a)).collect();
-            return Expr::CallValue {
-                callee: Box::new(f),
-                args: values,
-                loc,
-            };
+            return self.value_call(f, &args, loc);
         }
         if let Some(id) = self.cx.res.and_then(|r| r.locals.get(&callee)).copied() {
-            if let Some(e) = self.mut_through_value(n, &args) {
-                return e;
-            }
-            let values = args.iter().map(|&a| self.arg_value(a)).collect();
-            return Expr::CallValue {
-                callee: Box::new(Expr::Local(self.local(id))),
-                args: values,
-                loc,
-            };
+            let f = Expr::Local(self.local(id));
+            return self.value_call(f, &args, loc);
         }
         // Any other callee that is no name or member (a call's result, a
         // lambda, an index) is a function value.
@@ -1230,16 +1299,8 @@ impl<'c, 'a> Body<'c, 'a> {
             self.ast().kind(callee),
             Some(SyntaxKind::NameExpr | SyntaxKind::FieldExpr)
         ) {
-            if let Some(e) = self.mut_through_value(n, &args) {
-                return e;
-            }
             let f = self.expr(callee);
-            let values = args.iter().map(|&a| self.arg_value(a)).collect();
-            return Expr::CallValue {
-                callee: Box::new(f),
-                args: values,
-                loc,
-            };
+            return self.value_call(f, &args, loc);
         }
         if let Some(d) = facts.and_then(|f| f.dispatch.get(&callee)) {
             return self.dispatch_call(n, callee, d, &args);
@@ -1259,16 +1320,8 @@ impl<'c, 'a> Body<'c, 'a> {
         };
         if it.kind == ItemKind::Const {
             // A constant of function type is called as a function value.
-            if let Some(e) = self.mut_through_value(n, &args) {
-                return e;
-            }
             let f = self.expr(callee);
-            let values = args.iter().map(|&a| self.arg_value(a)).collect();
-            return Expr::CallValue {
-                callee: Box::new(f),
-                args: values,
-                loc,
-            };
+            return self.value_call(f, &args, loc);
         }
         let func = match self.func_of(&it, callee) {
             Ok(f) => f,
@@ -1439,6 +1492,7 @@ impl<'c, 'a> Body<'c, 'a> {
         match r {
             RefineOf::Pkg { unit, decl } => self.cx.ids.refines.get(&(unit, decl)).copied(),
             RefineOf::Prelude(name) => codec::prelude_refine(name),
+            RefineOf::Std(m, name) => self.cx.env.std.refinement_check(m, name),
         }
     }
 
@@ -1488,9 +1542,8 @@ impl<'c, 'a> Body<'c, 'a> {
         let loc = self.loc(n);
         self.open.push(Open::default());
         let mut params = Vec::new();
-        // A `mut` parameter is a slot like any other: `Locked.with` reads
-        // its final value back (design 045). A `mut` argument through a
-        // function value is still not built (#130).
+        // A `mut` parameter is a slot like any other: the caller reads its
+        // final value back (design 045, CL-3).
         if let Some(list) = self.ast().node_of(n, SyntaxKind::LamParamList) {
             for p in self.ast().nodes(list).collect::<Vec<_>>() {
                 let pat = match self.ast().node_of(p, SyntaxKind::TuplePat) {

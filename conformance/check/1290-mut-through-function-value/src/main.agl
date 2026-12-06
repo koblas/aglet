@@ -1,0 +1,35 @@
+module app
+
+// A `mut` argument through a function value follows the rules of a call
+// by name (DOC-SPEC 5, decision CL-3).
+
+fn bump(x: mut Int) {
+  x = x + 1
+}
+
+fn grow(x: mut Int; by: Int) -> Int {
+  x = x + by
+  return x
+}
+
+// Only a `var` or a `mut` parameter can be passed `mut` (E0400).
+fn not_a_var() {
+  let n = 1
+  let f: fn(mut Int) -> () = bump
+  f(mut n)
+}
+
+// A `mut` parameter takes a `mut` argument (E0200).
+fn missing_mut() {
+  var n = 1
+  let f: fn(mut Int) -> () = bump
+  f(n)
+  n = n + 1
+}
+
+// A place passed `mut` is not read by another argument (E0410).
+fn read_while_changed() -> Int {
+  var n = 1
+  let f: fn(mut Int, Int) -> Int = grow
+  return f(mut n, n)
+}

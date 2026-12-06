@@ -1,0 +1,17 @@
+module app.spec.live
+
+import app
+
+// Under `agl test --integration`, integration tests run, chosen by the
+// same `test_` predicate as other tests (TN-D1).
+fn test_an_integration_test_runs(t: Test) {
+  t.equal(app.double(21), want: 42)
+}
+
+fn test_a_helper_is_not_a_test(t: Test) {
+  check_double(t, 3)
+}
+
+fn check_double(t: Test, n: Int) {
+  t.equal(app.double(n), want: n + n)
+}

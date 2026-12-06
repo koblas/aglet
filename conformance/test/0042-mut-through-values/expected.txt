@@ -1,0 +1,10 @@
+ok    app.test_through_a_local
+ok    app.test_through_a_returned_function
+ok    app.test_through_a_lambda
+ok    app.test_a_lambda_sees_its_captures
+ok    app.test_two_mut_arguments
+ok    app.test_mut_and_value_arguments_with_a_result
+ok    app.test_into_a_field
+ok    app.test_through_a_parameter
+
+8 tests: 8 passed, 0 failed

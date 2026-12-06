@@ -224,8 +224,8 @@ pub(super) const ENTRIES: &[Entry] = &[
     }),
 ];
 
-/// A `net.Port` argument: one outside `0..=65535` is an unchecked
-/// refinement, not built (#106).
+/// A `net.Port` argument; one outside `0..=65535` ends the test
+/// (decision RC-1).
 fn port(a: &[Value], at: usize, loc: Loc) -> Eval<u16> {
     let (n, _) = int(a, at)?;
     match u16::try_from(n) {
@@ -429,7 +429,8 @@ pub(crate) fn served(i: &mut Interp<'_>, s: &Served, args: Vec<Value>, loc: Loc)
     }
 }
 
-/// A response's status: one outside `100..=599` is not built (#106).
+/// A response's status; one outside `100..=599` ends the test (decision
+/// RC-1).
 fn status_of(i: &Interp<'_>, resp: &Value, loc: Loc) -> Eval<()> {
     match i.std_field(resp, "status")? {
         Value::Int(n, _) if (100..=599).contains(&n) => Ok(()),
@@ -679,8 +680,8 @@ impl Interp<'_> {
     }
 }
 
-/// A `Status` argument: one outside `100..=599` is an unchecked
-/// refinement, not built (#106).
+/// A `Status` argument; one outside `100..=599` ends the test (decision
+/// RC-1).
 fn status(a: &[Value], at: usize, loc: Loc) -> Eval<()> {
     let (n, _) = int(a, at)?;
     if (100..=599).contains(&n) {

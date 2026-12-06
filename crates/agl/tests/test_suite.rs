@@ -2,7 +2,8 @@
 //! case is a package; `agl test` runs in its directory, and its stdout and
 //! exit status must equal `expected.txt` and `status`. A case named `0NNN`
 //! accepts (status 0) and one named `1NNN` rejects (status 1), as decision
-//! C-4 has it.
+//! C-4 has it. An `args` file in a case gives `agl test` more arguments,
+//! one a line.
 //!
 //! Set `UPDATE_EXPECT=1` to rewrite the expected files from current output,
 //! then read every changed file before committing it.
@@ -54,8 +55,11 @@ fn test_suite() {
             failures.push(format!("{name}: not named 0NNN-name or 1NNN-name"));
             continue;
         };
+        // An optional `args` file: more arguments for `agl test`, one a line.
+        let args = std::fs::read_to_string(case.join("args")).unwrap_or_default();
         let out = Command::new(env!("CARGO_BIN_EXE_agl"))
             .arg("test")
+            .args(args.lines().map(str::trim).filter(|l| !l.is_empty()))
             .current_dir(&case)
             .output()
             .expect("run agl");

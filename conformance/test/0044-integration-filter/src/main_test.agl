@@ -1,0 +1,5 @@
+module app
+
+fn test_a_unit_test_still_runs(t: Test) {
+  t.equal(double(2), want: 4)
+}

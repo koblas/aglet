@@ -26,7 +26,7 @@ pub(crate) mod time;
 pub(crate) use net::{Served, served};
 pub(crate) use task::{Pump, pump};
 
-use crate::eval::{Eval, Interp, Stop, fail, internal};
+use crate::eval::{Eval, Interp, fail, internal};
 use crate::value::{Cap, Text, Value};
 use agl_ir::{FloatTy, IntTy, Loc};
 use std::sync::Arc;
@@ -88,13 +88,23 @@ pub(super) fn wrong<T>() -> Eval<T> {
     internal("a std call with an argument of the wrong type")
 }
 
-/// An argument of refinement `ty` that is out of its range: refinements
-/// are not checked at run time yet (#106), so the test ends as not built.
-pub(super) fn unchecked<T>(ty: &str, n: i128, loc: Loc) -> Eval<T> {
+/// An argument of prelude refinement `ty` that is out of its range. The
+/// argument's own check runs first (decision RC-1); this one stands for a
+/// value that reached the native another way.
+pub(super) fn unchecked<T>(ty: &'static str, n: i128, loc: Loc) -> Eval<T> {
+    let (low, high) = match ty {
+        "Positive" => (1, None),
+        "Byte" => (0, Some(255)),
+        "net.Port" => (0, Some(65_535)),
+        "http.Status" => (100, Some(599)),
+        _ => (0, None),
+    };
+    let check = agl_ir::Refine::Int {
+        low: Some(low),
+        high,
+    };
     fail(
-        Stop::Unsupported(format!(
-            "not built yet in the bootstrap interpreter: refinement checks at run time; a `{ty}` argument is {n} (#106)"
-        )),
+        crate::eval::unproved(ty, check, &Value::Int(n, IntTy::Int)),
         loc,
     )
 }
@@ -141,17 +151,11 @@ pub(crate) fn list(args: &[Value], i: usize) -> Eval<&Arc<Vec<Value>>> {
     }
 }
 
-/// A `Natural` argument. Refinements are not checked at run time yet
-/// (IN-13), so one below zero ends the test rather than running on.
+/// A `Natural` argument; one below zero ends the test (decision RC-1).
 pub(crate) fn natural(args: &[Value], i: usize, loc: Loc) -> Eval<usize> {
     let (n, _) = int(args, i)?;
     if n < 0 {
-        return fail(
-            Stop::Unsupported(format!(
-                "not built yet in the bootstrap interpreter: refinement checks at run time; a `Natural` argument is {n} (#106)"
-            )),
-            loc,
-        );
+        return unchecked("Natural", n, loc);
     }
     Ok(usize::try_from(n).unwrap_or(usize::MAX))
 }

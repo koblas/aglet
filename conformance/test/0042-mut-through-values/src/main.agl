@@ -1,0 +1,24 @@
+module app
+
+type Counter = { count: Int }
+
+fn increment(x: mut Int) {
+  x = x + 1
+}
+
+fn incrementer() -> fn(mut Int) -> () { increment }
+
+fn grow(n: mut Int, s: mut String) {
+  n = n + s.len()
+  s = f"{s}!"
+}
+
+fn add_into(total: mut Int, s: String) -> Int {
+  total = total + s.len()
+  return total
+}
+
+fn twice(f: fn(mut Int) -> (), x: mut Int) {
+  f(mut x)
+  f(mut x)
+}

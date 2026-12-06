@@ -26,7 +26,7 @@ FAIL  app.test_gcd_overflows
 FAIL  app.test_lcm_overflows
       src/main_test.agl:30:11: trap Overflow: `lcm` does not fit `Int`
 FAIL  app.test_negative_natural
-      src/main_test.agl:35:11: not built yet in the bootstrap interpreter: refinement checks at run time; a `Natural` argument is -1 (#106)
+      src/main_test.agl:35:17: refinement not proved: `Natural` is 0.., and the value is -1 (E0700 is not built yet, #241)
 FAIL  app.test_trap_under_map
       src/main.agl:7:5: trap Todo: reached `todo`
 FAIL  app.test_par_map_reports_the_first_trap

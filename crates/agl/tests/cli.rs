@@ -613,7 +613,6 @@ fn test_flags_not_built_yet_exit_2() {
         &["--all"][..],
         &["--seed", "1"],
         &["--explore", "2"],
-        &["--integration"],
         &["--copies"],
     ] {
         let o = agl_test(flags, &d);

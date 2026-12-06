@@ -3,7 +3,7 @@
 //! block through is in `sched.rs`.
 
 use super::{Entry, arg, int, list, scope};
-use crate::eval::{Eval, Flow, Interp, Stop, fail, internal};
+use crate::eval::{Eval, Flow, Interp, Stop, internal};
 use crate::sched::{CellRec, Chan, End, Ended, GroupRec, TState, Wait};
 use crate::value::{Callable, Cap, CapKind, ResId, Value};
 use agl_ir::Loc;
@@ -213,17 +213,11 @@ fn end(a: &[Value], i: usize) -> Eval<u32> {
     }
 }
 
-/// A `Positive` argument. Refinements are not checked at run time yet
-/// (IN-13), so one below 1 ends the test rather than running on.
+/// A `Positive` argument; one below 1 ends the test (decision RC-1).
 fn positive(a: &[Value], i: usize, loc: Loc) -> Eval<usize> {
     let (n, _) = int(a, i)?;
     if n < 1 {
-        return fail(
-            Stop::Unsupported(format!(
-                "not built yet in the bootstrap interpreter: refinement checks at run time; a `Positive` argument is {n} (#106)"
-            )),
-            loc,
-        );
+        return super::unchecked("Positive", n, loc);
     }
     Ok(usize::try_from(n).unwrap_or(usize::MAX))
 }

@@ -1,0 +1,21 @@
+ok    app.test_a_tail_in_range
+ok    app.test_a_return_in_range
+ok    app.test_an_argument_in_range
+ok    app.test_a_method_argument_in_range
+ok    app.test_a_function_value_argument_in_range
+ok    app.test_a_lambda_argument_in_range
+ok    app.test_a_let_in_range
+ok    app.test_an_assignment_in_range
+ok    app.test_fields_in_range
+ok    app.test_a_prelude_refinement_in_range
+ok    app.test_len_and_float_ranges
+ok    app.test_a_refined_value_as_its_base
+ok    app.test_more_sites_in_range
+ok    app.test_a_std_argument_in_range
+ok    app.test_a_write_back_in_range
+ok    app.test_a_constant_in_range
+ok    app.test_bytes_and_exclusive_ranges
+ok    app.test_a_refined_refinement_checks_only_its_base
+ok    app.test_a_join_that_starts_with_the_base
+
+19 tests: 19 passed, 0 failed

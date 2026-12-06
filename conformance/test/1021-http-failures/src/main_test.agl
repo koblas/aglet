@@ -63,7 +63,7 @@ fn test_an_empty_host_name(t: Test) {
   testing.host(t.io, "", handler: hello)
 }
 
-// #106: a port outside `net.Port` ends the test as not built.
+// A port outside `net.Port` fails the test where it enters (RC-1).
 fn test_a_port_out_of_range(t: Test) {
   match t.io.net.connect(host: "a.test", port: 70000) {
     Ok(c) => c.reader().close(),
@@ -82,7 +82,7 @@ fn again(io: Io, req: http.Request) -> http.Response {
   }
 }
 
-// #106: a status outside `http.Status` ends the test as not built.
+// A status outside `http.Status` fails the test (RC-1).
 fn test_a_text_status_out_of_range(t: Test) {
   let _ = http.text(99, "x")
 }

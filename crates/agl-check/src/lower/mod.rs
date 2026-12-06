@@ -538,14 +538,18 @@ fn type_shape(ast: &Ast<'_>, decl: u32) -> Option<Shape> {
     ))
 }
 
-/// The test functions (TS-6, TN-1): in a unit test or spec file, never an
-/// integration one; top-level, named `test_…` and shaped like a test. By
-/// path, then source order.
+/// The test functions (TS-6, TN-1): in a unit test, spec or integration
+/// file; top-level, named `test_…` and shaped like a test. By path, then
+/// source order. The runner leaves integration tests out unless asked
+/// (TN-D1).
 fn tests(input: &Input<'_>, ids: &Ids) -> Vec<ir::TestFn> {
     let mut out = Vec::new();
     for (unit, u) in input.units.iter().enumerate() {
         let kind = input.pkg.kind.get(unit).copied();
-        if !matches!(kind, Some(FileKind::UnitTest | FileKind::Spec)) {
+        if !matches!(
+            kind,
+            Some(FileKind::UnitTest | FileKind::Spec | FileKind::Integration)
+        ) {
             continue;
         }
         let (Some(ast), Some(&module)) = (u.ast(), input.pkg.module_of.get(unit)) else {
@@ -567,6 +571,7 @@ fn tests(input: &Input<'_>, ids: &Ids) -> Vec<ir::TestFn> {
                 out.push(ir::TestFn {
                     name: format!("{mpath}.{}", fn_name(&ast, f)),
                     func,
+                    integration: kind == Some(FileKind::Integration),
                 });
             }
         }

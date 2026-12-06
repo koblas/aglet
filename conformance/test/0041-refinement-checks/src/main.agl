@@ -1,0 +1,99 @@
+module app
+
+type Pct = Int in 0..=100
+
+type Name = String len 1..=3
+
+type Ratio = Float in 0.0..=1.0
+
+type Gauge = { level: Pct }
+
+type Level =
+  | Fixed(p: Pct)
+  | Off
+
+type Gauge2 = { inner: Gauge }
+
+fn to_pct(x: Int) -> Pct { x }
+
+fn early(x: Int) -> Pct {
+  if x > 50 {
+    return x
+  }
+  return 0
+}
+
+fn takes(p: Pct) -> Int { p }
+
+fn per(n: Positive) -> Int {
+  100 / n
+}
+
+fn name_of(s: String) -> Name { s }
+
+fn ratio_of(f: Float) -> Ratio { f }
+
+fn level_of(p: Pct) -> Level {
+  Fixed(p)
+}
+
+impl Gauge {
+  fn plus(self, p: Pct) -> Int {
+    self.level + p
+  }
+}
+
+type Short = List<Int> len 0..=2
+
+pub type Oops = | Oops
+
+fn maybe(x: Int) -> Option<Pct> {
+  Some(x)
+}
+
+fn result_of(x: Int) -> Result<Pct, Oops> {
+  Ok(x)
+}
+
+fn same<T>(x: T) -> T { x }
+
+fn pick(x: Int; first: Bool) -> Pct {
+  if first {
+    x
+  } else {
+    0
+  }
+}
+
+fn by_match(x: Int) -> Pct {
+  match x {
+    0 => 0,
+    _ => x,
+  }
+}
+
+fn maker() -> fn(Int) -> Pct {
+  fn(x) { x }
+}
+
+fn add_hundred(x: mut Int) {
+  x = x + 100
+}
+
+let top: Pct = 50 + 50
+
+fn read_top() -> Int { top }
+
+type Small = Pct in 0..=10
+
+type Raw = Bytes len 1..=2
+
+type Unit = Float in 0.0..1.0
+
+fn to_small(x: Int) -> Small { x }
+
+fn raw_of(b: Bytes) -> Raw { b }
+
+fn unit_of(f: Float) -> Unit { f }
+
+fn fifty() -> Pct { 50 }

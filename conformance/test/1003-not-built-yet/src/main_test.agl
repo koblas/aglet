@@ -3,19 +3,6 @@ module app
 import std.http
 import std.testing
 
-fn test_mut_argument_through_a_function_value(t: Test) {
-  var n = 1
-  let bump: fn(mut Int) -> () = increment
-  bump(mut n)
-  t.equal(n, want: 2)
-}
-
-fn test_mut_argument_through_a_returned_function(t: Test) {
-  var n = 1
-  incrementer()(mut n)
-  t.equal(n, want: 2)
-}
-
 fn test_generated_values(t: Test) {
   t.forall<Int>(fn(each, n) { each.equal(n, want: n) })
 }

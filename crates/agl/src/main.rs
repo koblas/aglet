@@ -56,7 +56,7 @@ enum Command {
         /// Not built yet: the seeded scheduler (step 5).
         #[arg(long, value_name = "N")]
         explore: Option<u64>,
-        /// Not built yet: integration tests (step 5).
+        /// Also run the tests of `spec/*.integration.agl` files.
         #[arg(long)]
         integration: bool,
         /// Not built yet: copy counts (step 8).
@@ -131,14 +131,14 @@ fn run(cli: Cli) -> u8 {
             integration,
             copies,
         } => {
-            let later = all || seed.is_some() || explore.is_some() || integration || copies;
+            let later = all || seed.is_some() || explore.is_some() || copies;
             if later {
                 eprintln!(
-                    "agl: `agl test` takes no --all, --seed, --explore, --integration or --copies yet in the bootstrap compiler"
+                    "agl: `agl test` takes no --all, --seed, --explore or --copies yet in the bootstrap compiler"
                 );
                 USAGE
             } else {
-                test_cmd(Path::new("."), filter, cli.json)
+                test_cmd(Path::new("."), filter, integration, cli.json)
             }
         }
         Command::Fix { .. } | Command::Run { .. } | Command::Build { .. } | Command::Guide => {
@@ -354,7 +354,7 @@ fn print_report(report: &agl_check::Report, json: bool) -> u8 {
 /// package, lowers it and runs its tests in the interpreter. A package that
 /// does not check prints its diagnostics and runs nothing. With `json`,
 /// each test is one object per line, then a summary object.
-fn test_cmd(root: &Path, filter: Option<String>, json: bool) -> u8 {
+fn test_cmd(root: &Path, filter: Option<String>, integration: bool, json: bool) -> u8 {
     let manifest = root.join("agl.toml");
     if !manifest.is_file() {
         eprintln!("agl: {}: not a package (no agl.toml)", root.display());
@@ -373,7 +373,7 @@ fn test_cmd(root: &Path, filter: Option<String>, json: bool) -> u8 {
     // an error: the run still decides the status.
     let mut out = std::io::stdout().lock();
     let limits = report.limits;
-    let run = agl_interp::run_tests_with(&program, filter.as_deref(), limits, |r| {
+    let run = agl_interp::run_tests_in(&program, filter.as_deref(), limits, integration, |r| {
         let line = if json {
             format!("{}\n", r.to_json())
         } else {
