@@ -58,6 +58,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         i.world.sched.chans.push(Chan {
             cap,
             buf: VecDeque::new(),
+            bytes: 0,
             closed: false,
             senders: Arc::downgrade(&tx),
             receivers: Arc::downgrade(&rx),
@@ -83,6 +84,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         i.world.sched.chans.push(Chan {
             cap: 1,
             buf: VecDeque::new(),
+            bytes: 0,
             closed: false,
             senders: Weak::new(),
             receivers: Arc::downgrade(&rx),
@@ -265,6 +267,7 @@ impl Interp<'_> {
         self.world.sched.chans.push(Chan {
             cap: 1,
             buf: VecDeque::new(),
+            bytes: 0,
             closed: false,
             senders: Arc::downgrade(&tx),
             receivers: Arc::downgrade(&rx),
@@ -387,7 +390,7 @@ impl Interp<'_> {
     /// waiting scope cancels the task and keeps waiting. A task that
     /// trapped passes its trap to the joiner (decision TK-6).
     fn join(&mut self, id: u32, loc: Loc) -> Eval<Value> {
-        self.switch(Wait::Io, self.scope, loc)?;
+        self.yield_point(self.scope, loc)?;
         loop {
             let t = self.world.sched.task(id)?;
             if let TState::Done(ended) = &mut t.state {
@@ -407,7 +410,7 @@ impl Interp<'_> {
 
     /// `Sender.send` (DOC-SPEC 11, "Channels").
     fn send(&mut self, c: u32, s: u32, message: Value, loc: Loc) -> Eval<Value> {
-        self.switch(Wait::Io, s, loc)?;
+        self.yield_point(s, loc)?;
         loop {
             if self.world.blocked(s) {
                 return Ok(self.cancelled());
@@ -428,7 +431,7 @@ impl Interp<'_> {
     /// `Receiver.recv`: `None` once the channel is closed, or has no
     /// sender left, and is drained.
     fn recv(&mut self, c: u32, s: u32, loc: Loc) -> Eval<Value> {
-        self.switch(Wait::Io, s, loc)?;
+        self.yield_point(s, loc)?;
         loop {
             if self.world.blocked(s) {
                 return Ok(self.cancelled());

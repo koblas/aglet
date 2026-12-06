@@ -11,7 +11,7 @@
 mod coll;
 mod fs;
 mod json;
-mod net;
+pub(crate) mod net;
 mod num;
 mod opt;
 mod order;

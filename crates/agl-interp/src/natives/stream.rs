@@ -14,7 +14,6 @@
 use super::{Entry, arg, bytes, int, text, unchecked, wrong};
 use crate::eval::{Eval, Interp, internal};
 use crate::value::{ResId, Text, Value};
-use crate::world::{ResSlot, World};
 use agl_ir::{FuncId, IntTy, Loc, StreamImpl};
 use std::sync::Arc;
 
@@ -143,52 +142,6 @@ pub(crate) fn alloc(i: &mut Interp<'_>, r: Res) -> Value {
     Value::Res(i.world.alloc(r))
 }
 
-impl World {
-    pub(crate) fn alloc(&mut self, r: Res) -> Arc<ResId> {
-        let h = Arc::new(ResId(u32::try_from(self.res.len()).unwrap_or(u32::MAX)));
-        self.res.push(ResSlot {
-            res: Some(r),
-            handle: Arc::downgrade(&h),
-        });
-        h
-    }
-
-    /// The release walk (design 048, #204): frees each slot whose handle
-    /// no copy holds and runs its abandon action, until none is left. A
-    /// resource held by another (a reader over a reader) is freed in the
-    /// round after its owner. Runs at every scheduling decision and before
-    /// a lookup that a released resource could change, so no switch point
-    /// sees a released resource whose abandon action has not run. No
-    /// abandon action here runs program code, so their order cannot be
-    /// seen.
-    pub(crate) fn sweep(&mut self) {
-        loop {
-            let mut freed = Vec::new();
-            for slot in &mut self.res {
-                if slot.handle.strong_count() == 0
-                    && let Some(r) = slot.res.take()
-                {
-                    freed.push(r);
-                }
-            }
-            if freed.is_empty() {
-                return;
-            }
-            for r in freed {
-                self.abandon(r);
-            }
-        }
-    }
-
-    /// `r`'s abandon action: dropping it discards what it holds and ends
-    /// its side of a connection (NS-4); a listener also drops its backlog.
-    fn abandon(&mut self, r: Res) {
-        if let Res::Listener(l) = r {
-            super::net::close_listener(self, &l);
-        }
-    }
-}
-
 pub(crate) fn index(args: &[Value], at: usize) -> Eval<u32> {
     Ok(handle(args, at)?.0)
 }
@@ -210,9 +163,7 @@ pub(crate) fn take(i: &mut Interp<'_>, id: u32) -> Eval<Res> {
 }
 
 pub(crate) fn put(i: &mut Interp<'_>, id: u32, r: Res) {
-    if let Some(slot) = i.world.res.get_mut(id as usize) {
-        slot.res = Some(r);
-    }
+    i.world.put_back(id, r);
 }
 
 /// Runs `f` on reader `id`, taken out of its slot so that a package
@@ -345,13 +296,8 @@ impl Src {
             Src::Reader(h) => with_reader(i, h.0, |i, r| r.read(i, max, loc)),
             Src::Net(n) => n.fill(i, max, loc),
             Src::Package { value, fill } => {
-                let me = std::mem::take(value);
-                let args = vec![me, Value::Bytes(Text::new(Vec::new())), count(max)];
-                let (got, mut finals) = i.call_out(*fill, args, loc)?;
-                let mut finals = finals.drain(..);
-                if let Some(Some(me)) = finals.next() {
-                    *value = me;
-                }
+                let rest = vec![Value::Bytes(Text::new(Vec::new())), count(max)];
+                let (got, mut finals) = call_package(i, value, *fill, rest, loc)?;
                 let buffer = match finals.next() {
                     Some(Some(Value::Bytes(ref b))) => b.bytes().to_vec(),
                     _ => Vec::new(),
@@ -360,6 +306,28 @@ impl Src {
             }
         }
     }
+}
+
+/// Calls package stream method `func` with `value` as its `self`, taken
+/// out for the call, then `rest`, and puts the final `self` back when the
+/// method takes it `mut`: the result, and the final values of the `mut`
+/// parameters after `self`, by position.
+fn call_package(
+    i: &mut Interp<'_>,
+    value: &mut Value,
+    func: FuncId,
+    rest: Vec<Value>,
+    loc: Loc,
+) -> Eval<(Value, std::vec::IntoIter<Option<Value>>)> {
+    let mut args = Vec::with_capacity(rest.len() + 1);
+    args.push(std::mem::take(value));
+    args.extend(rest);
+    let (got, finals) = i.call_out(func, args, loc)?;
+    let mut finals = finals.into_iter();
+    if let Some(Some(me)) = finals.next() {
+        *value = me;
+    }
+    Ok((got, finals))
 }
 
 /// What a package `fill` gave: its buffer when it says `Some`, which must
@@ -523,12 +491,8 @@ impl Snk {
             Snk::Writer(h) => with_writer(i, h.0, |i, w| w.write(i, data, loc)),
             Snk::Net(n) => n.drain(i, data, loc),
             Snk::Package { value, drain, .. } => {
-                let me = std::mem::take(value);
-                let args = vec![me, Value::Bytes(Text::new(data))];
-                let (got, finals) = i.call_out(*drain, args, loc)?;
-                if let Some(Some(me)) = finals.into_iter().next() {
-                    *value = me;
-                }
+                let rest = vec![Value::Bytes(Text::new(data))];
+                let (got, _) = call_package(i, value, *drain, rest, loc)?;
                 unit_result(got)
             }
         }
@@ -550,8 +514,10 @@ impl Snk {
                 Res::Writer(w) => w.finish(i, loc),
                 _ => wrong(),
             },
-            Snk::Package { value, finish, .. } => {
-                let got = i.call_out(finish, vec![value], loc)?.0;
+            Snk::Package {
+                mut value, finish, ..
+            } => {
+                let (got, _) = call_package(i, &mut value, finish, Vec::new(), loc)?;
                 unit_result(got)
             }
         }
@@ -848,6 +814,7 @@ pub(super) const ENTRIES: &[Entry] = &[
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::world::World;
 
     fn reader(src: Src) -> Res {
         Res::Reader(Reader {
@@ -869,5 +836,35 @@ mod tests {
         drop(outer);
         w.sweep();
         assert!(w.res.iter().all(|s| s.res.is_none()));
+        // Both slots are empty and unheld: the walk visits neither again.
+        assert!(w.live_res.is_empty());
+    }
+
+    // A finished resource whose handle is still held stays on the walk
+    // until the handle goes; a slot taken out for a call and put back
+    // after its handle went is still released.
+    #[test]
+    fn the_walk_keeps_only_what_is_live() {
+        let mut w = World::new(0);
+        let data: Arc<[u8]> = Arc::from(&b"x"[..]);
+        let held = w.alloc(reader(Src::Memory(Memory {
+            data: data.clone(),
+            pos: 0,
+        })));
+        let gone = w.alloc(reader(Src::Memory(Memory { data, pos: 0 })));
+        let taken = w.res.get_mut(1).and_then(|s| s.res.take());
+        drop(gone);
+        w.sweep();
+        assert_eq!(w.live_res, vec![0]);
+        if let Some(r) = taken {
+            w.put_back(1, r);
+        }
+        assert_eq!(w.live_res, vec![0, 1]);
+        w.sweep();
+        assert_eq!(w.live_res, vec![0]);
+        assert!(w.res.get(1).is_some_and(|s| s.res.is_none()));
+        drop(held);
+        w.sweep();
+        assert!(w.live_res.is_empty());
     }
 }

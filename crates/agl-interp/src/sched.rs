@@ -20,7 +20,7 @@ use crate::value::{Cap, CapKind, Value};
 use crate::world::{SplitMix64, World};
 use agl_ir::{Loc, Program};
 use std::collections::VecDeque;
-use std::sync::{Arc, Condvar, Mutex, Weak, mpsc};
+use std::sync::{Arc, Condvar, Mutex, Weak};
 
 /// The host stack of a spawned task. The test's own task runs on the
 /// caller's thread.
@@ -40,8 +40,6 @@ pub(crate) struct End {
 /// What a blocked task waits for.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Wait {
-    /// Nothing: a switch point where the task could go on.
-    Io,
     /// The clock to reach this instant.
     Sleep(i128),
     /// The task to end.
@@ -126,6 +124,10 @@ pub(crate) struct GroupRec {
 pub(crate) struct Chan {
     pub(crate) cap: usize,
     pub(crate) buf: VecDeque<Value>,
+    /// A pipe's running count of the bytes its chunks in `buf` hold, kept
+    /// by [`Chan::push_bytes`] and [`Chan::pop_bytes`] so a write need not
+    /// sum them (NS-3, #223). Other channels leave it 0.
+    pub(crate) bytes: usize,
     pub(crate) closed: bool,
     pub(crate) senders: Weak<End>,
     pub(crate) receivers: Weak<End>,
@@ -135,6 +137,22 @@ pub(crate) struct Chan {
 }
 
 impl Chan {
+    /// Queues a chunk of a pipe.
+    pub(crate) fn push_bytes(&mut self, chunk: Vec<u8>) {
+        self.bytes = self.bytes.saturating_add(chunk.len());
+        self.buf
+            .push_back(Value::Bytes(crate::value::Text::new(chunk)));
+    }
+
+    /// Takes the next chunk of a pipe.
+    pub(crate) fn pop_bytes(&mut self) -> Option<Value> {
+        let m = self.buf.pop_front()?;
+        if let Value::Bytes(b) = &m {
+            self.bytes = self.bytes.saturating_sub(b.bytes().len());
+        }
+        Some(m)
+    }
+
     pub(crate) fn no_sender(&self) -> bool {
         self.senders.strong_count() == 0 && self.timer.is_none()
     }
@@ -308,32 +326,42 @@ impl Baton {
     }
 }
 
-/// A request to the thread that starts tasks, with the answer: whether
-/// the host thread started.
-pub(crate) struct Spawn {
-    pub(crate) start: TaskStart,
-    pub(crate) reply: mpsc::SyncSender<bool>,
+/// What starts a task's host thread: the thread scope of the running test
+/// (#211). A trait object, so that [`Interp`] keeps one lifetime: the
+/// scope's second lifetime is hidden behind it.
+pub(crate) trait SpawnIn<'s>: Sync {
+    /// Starts `start` on a thread of its own; whether the host started it.
+    fn spawn_task(&'s self, prog: &'s Program, start: TaskStart<'s>) -> bool;
 }
 
-/// What a running task carries: its id, the baton, and the way to start
-/// more tasks.
+impl<'s, 'e> SpawnIn<'s> for std::thread::Scope<'s, 'e> {
+    fn spawn_task(&'s self, prog: &'s Program, start: TaskStart<'s>) -> bool {
+        std::thread::Builder::new()
+            .stack_size(TASK_STACK)
+            .spawn_scoped(self, move || task_main(prog, start))
+            .is_ok()
+    }
+}
+
+/// What a running task carries: its id, the baton, and the thread scope
+/// that starts more tasks.
 #[derive(Clone)]
-pub(crate) struct TaskCtx {
+pub(crate) struct TaskCtx<'s> {
     pub(crate) id: u32,
     pub(crate) baton: Arc<Baton>,
-    pub(crate) spawner: mpsc::Sender<Spawn>,
+    pub(crate) threads: &'s dyn SpawnIn<'s>,
 }
 
 /// Everything a new task's thread needs to begin.
-pub(crate) struct TaskStart {
-    pub(crate) ctx: TaskCtx,
+pub(crate) struct TaskStart<'s> {
+    pub(crate) ctx: TaskCtx<'s>,
     pub(crate) scope: u32,
     pub(crate) body: Value,
     /// The arguments after its `Io`: the item, for `each`.
     pub(crate) args: Vec<Value>,
     pub(crate) loc: Loc,
     pub(crate) budget: Budget,
-    pub(crate) natives: Vec<Option<Native>>,
+    pub(crate) natives: Arc<[Option<Native>]>,
 }
 
 /// The next step of a scheduling decision.
@@ -423,7 +451,6 @@ impl World {
                 };
                 let scope = t.waits_in;
                 let ready = match wait {
-                    Wait::Io => true,
                     Wait::Sleep(until) => self.now >= until || self.blocked(scope),
                     Wait::Recv(c) => {
                         self.blocked(scope)
@@ -550,8 +577,8 @@ impl World {
     }
 }
 
-impl Interp<'_> {
-    fn ctx(&self) -> Eval<&TaskCtx> {
+impl<'p> Interp<'p> {
+    fn ctx(&self) -> Eval<&TaskCtx<'p>> {
         match &self.task {
             Some(c) => Ok(c),
             None => internal("a switch point outside a task"),
@@ -614,22 +641,34 @@ impl Interp<'_> {
         Ok(woke)
     }
 
-    /// A switch point (DOC-SPEC 11, "Scheduling"). The running task waits
-    /// for `wait` (`Wait::Io`: for nothing) while the next task picked
-    /// runs. It returns when this task is picked again; the caller then
-    /// checks its operation from the top (decision TK-5).
+    /// A switch point (DOC-SPEC 11, "Scheduling") where the running task
+    /// could go on: it stays ready while the next task picked runs, and
+    /// returns when it is picked again.
+    pub(crate) fn yield_point(&mut self, scope: u32, loc: Loc) -> Eval<()> {
+        self.pause(None, scope, loc)
+    }
+
+    /// A switch point where the running task blocks on `wait` while the
+    /// next task picked runs. It returns when this task is picked again;
+    /// the caller then checks its operation from the top (decision TK-5).
     pub(crate) fn switch(&mut self, wait: Wait, scope: u32, loc: Loc) -> Eval<()> {
+        self.pause(Some(wait), scope, loc)
+    }
+
+    /// [`Interp::yield_point`] with no wait, [`Interp::switch`] with one.
+    /// Only a real wait is ever stored as [`TState::Blocked`].
+    fn pause(&mut self, wait: Option<Wait>, scope: u32, loc: Loc) -> Eval<()> {
         if self.task.is_none() {
             return match wait {
-                Wait::Io => Ok(()),
-                _ => internal("a blocking call outside a task"),
+                None => Ok(()),
+                Some(_) => internal("a blocking call outside a task"),
             };
         }
         let me = self.me();
         let t = self.world.sched.task(me)?;
         t.state = match wait {
-            Wait::Io => TState::Ready,
-            w => TState::Blocked(w),
+            None => TState::Ready,
+            Some(w) => TState::Blocked(w),
         };
         t.at = loc;
         t.waits_in = scope;
@@ -668,7 +707,7 @@ impl Interp<'_> {
     /// A blocking call's switch point: after it, whether `scope` is
     /// cancelled, which gives the call `Err(Cancelled)`.
     pub(crate) fn io_point(&mut self, scope: u32, loc: Loc) -> Eval<bool> {
-        self.switch(Wait::Io, scope, loc)?;
+        self.yield_point(scope, loc)?;
         Ok(self.world.blocked(scope))
     }
 
@@ -747,7 +786,6 @@ impl Interp<'_> {
         });
         self.world.sched.group(g)?.tasks.push(id);
         self.world.sched.live.push(id);
-        let (reply, answer) = mpsc::sync_channel(1);
         let start = TaskStart {
             ctx: TaskCtx { id, ..ctx.clone() },
             scope,
@@ -755,11 +793,9 @@ impl Interp<'_> {
             args,
             loc,
             budget: self.budget,
-            natives: self.natives.clone(),
+            natives: Arc::clone(&self.natives),
         };
-        let started =
-            ctx.spawner.send(Spawn { start, reply }).is_ok() && answer.recv().unwrap_or(false);
-        if started {
+        if ctx.threads.spawn_task(self.program(), start) {
             return Ok(id);
         }
         // The host refused a thread: the one allocation the heap limit
@@ -838,7 +874,6 @@ impl Interp<'_> {
                 None => "the test".to_string(),
             };
             let what = match wait {
-                Wait::Io => "to run".to_string(),
                 Wait::Sleep(_) => "for the clock".to_string(),
                 Wait::Join(other) => format!("for task {other} to end"),
                 Wait::GroupEnd(g) | Wait::AnyDone(g, _) => {
@@ -875,7 +910,7 @@ impl Interp<'_> {
 
 /// The body of a spawned task's thread: waits for its first turn, runs its
 /// function, records how it ended and passes the baton on.
-pub(crate) fn task_main(prog: &Program, start: TaskStart) {
+pub(crate) fn task_main<'s>(prog: &'s Program, start: TaskStart<'s>) {
     let mut i = Interp::for_task(prog, &start);
     let TaskStart {
         scope,
@@ -904,24 +939,20 @@ pub(crate) fn task_main(prog: &Program, start: TaskStart) {
     let _ = i.finish(outcome);
 }
 
-/// Runs `body` on the calling thread as the test's task (task 0), with a
-/// thread that starts the tasks it spawns. Every task's thread has ended
-/// when it returns.
-pub(crate) fn run_as_test<'p, R>(i: &mut Interp<'p>, body: impl FnOnce(&mut Interp<'p>) -> R) -> R {
+/// Runs `body` on the calling thread as the test's task (task 0), inside
+/// a thread scope through which every task it spawns starts its thread.
+/// Every task's thread has ended when it returns. The test's interpreter
+/// moves into the scope and back out, since its task context borrows the
+/// scope.
+pub(crate) fn run_as_test<'p, R>(
+    i: &mut Interp<'p>,
+    body: impl for<'s> FnOnce(&mut Interp<'s>) -> R,
+) -> R {
     let prog = i.program();
-    std::thread::scope(|s| {
-        let (spawner, requests) = mpsc::channel::<Spawn>();
-        s.spawn(move || {
-            for req in requests {
-                let start = req.start;
-                let ok = std::thread::Builder::new()
-                    .stack_size(TASK_STACK)
-                    .spawn_scoped(s, move || task_main(prog, start))
-                    .is_ok();
-                let _ = req.reply.send(ok);
-            }
-        });
-        i.world.sched.tasks.push(TaskRec {
+    let outer = std::mem::replace(i, Interp::blank(prog, Arc::clone(&i.natives)));
+    let (r, back) = std::thread::scope(|s| {
+        let mut t = outer.rebind(prog);
+        t.world.sched.tasks.push(TaskRec {
             scope: 0,
             waits_in: 0,
             group: None,
@@ -932,17 +963,18 @@ pub(crate) fn run_as_test<'p, R>(i: &mut Interp<'p>, body: impl FnOnce(&mut Inte
             settled: false,
             select: Vec::new(),
         });
-        i.world.sched.live.push(0);
-        i.task = Some(TaskCtx {
+        t.world.sched.live.push(0);
+        t.task = Some(TaskCtx {
             id: 0,
             baton: Arc::new(Baton::new()),
-            spawner,
+            threads: s,
         });
-        let r = body(i);
-        i.kill_all();
-        i.task = None;
-        r
-    })
+        let r = body(&mut t);
+        t.kill_all();
+        (r, t.rebind(prog))
+    });
+    *i = back;
+    r
 }
 
 #[cfg(test)]
@@ -988,6 +1020,7 @@ mod tests {
         w.sched.chans.push(Chan {
             cap: 1,
             buf: VecDeque::new(),
+            bytes: 0,
             closed: false,
             senders: Weak::new(),
             receivers: Weak::new(),
@@ -1019,6 +1052,7 @@ mod tests {
         w.sched.chans.push(Chan {
             cap: 1,
             buf: VecDeque::new(),
+            bytes: 0,
             closed: false,
             senders: Weak::new(),
             receivers: Weak::new(),
@@ -1126,6 +1160,7 @@ mod tests {
         w.sched.chans.push(Chan {
             cap: 1,
             buf: VecDeque::new(),
+            bytes: 0,
             closed: false,
             senders: Weak::new(),
             receivers: Weak::new(),

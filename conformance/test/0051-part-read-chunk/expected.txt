@@ -1,0 +1,3 @@
+ok    app.test_bytes_read_from_a_chunk_stop_counting
+
+1 test: 1 passed, 0 failed

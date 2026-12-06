@@ -1,0 +1,7 @@
+FAIL  app.test_a_made_reader_passes_its_source_error
+      returned Err(Failed("fill 7 failed"))
+        return trace:
+          src/main_test.agl:11:11  read
+          src/main_test.agl:11:25  ?
+
+1 test: 0 passed, 1 failed

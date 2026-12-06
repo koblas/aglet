@@ -20,11 +20,12 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Weak};
 
 /// The read side of a connection: the receiver of its pipe, and the
-/// bytes of a chunk not read yet.
+/// chunk being read, from `at` on.
 #[derive(Debug)]
 pub(crate) struct Incoming {
     rx: Arc<End>,
     rest: Vec<u8>,
+    at: usize,
 }
 
 /// The write side of a connection: the sender of its pipe.
@@ -254,6 +255,7 @@ fn chan(world: &mut World, tx: Weak<End>, rx: Weak<End>) -> Eval<u32> {
     world.sched.chans.push(Chan {
         cap: usize::MAX,
         buf: VecDeque::new(),
+        bytes: 0,
         closed: false,
         senders: tx,
         receivers: rx,
@@ -273,6 +275,7 @@ fn pipe(world: &mut World) -> Eval<(Outgoing, Incoming)> {
         Incoming {
             rx,
             rest: Vec::new(),
+            at: 0,
         },
     ))
 }
@@ -294,14 +297,6 @@ pub(crate) fn close_listener(world: &mut World, l: &Listener) {
     }
 }
 
-impl World {
-    /// Whether anything answers at lower-case host `key`: a listener or an
-    /// `http.serve` at any port, or a `testing.host`.
-    fn answers(&self, key: &str) -> bool {
-        self.hosts.contains_key(key) || self.listeners.keys().any(|(h, _)| h == key)
-    }
-}
-
 impl Incoming {
     /// Up to `max` bytes, `None` at the end. The blocking check first;
     /// then it waits while the pipe is empty and its writer is live.
@@ -316,15 +311,30 @@ impl Incoming {
         }
         let c = self.rx.chan;
         loop {
-            if !self.rest.is_empty() {
-                let n = self.rest.len().min(max);
-                let tail = self.rest.split_off(n);
-                return Ok(Ok(Some(std::mem::replace(&mut self.rest, tail))));
+            // A read of the whole chunk takes it, with no copy.
+            if self.at == 0 && !self.rest.is_empty() && self.rest.len() <= max {
+                return Ok(Ok(Some(std::mem::take(&mut self.rest))));
+            }
+            let left = self.rest.get(self.at..).unwrap_or_default();
+            if !left.is_empty() {
+                let n = left.len().min(max);
+                let out = left.get(..n).unwrap_or_default().to_vec();
+                self.at += n;
+                // Once half the chunk is read, the unread part moves to a
+                // buffer of its own size, so bytes read stop counting
+                // against the heap (NS-3) and each byte moves at most
+                // about twice.
+                if self.at.saturating_mul(2) >= self.rest.len() {
+                    self.rest = self.rest.get(self.at..).unwrap_or_default().to_vec();
+                    self.at = 0;
+                }
+                return Ok(Ok(Some(out)));
             }
             let ch = i.world.sched.chan(c)?;
-            if let Some(m) = ch.buf.pop_front() {
+            if let Some(m) = ch.pop_bytes() {
                 if let Value::Bytes(b) = &m {
                     self.rest = b.bytes().to_vec();
+                    self.at = 0;
                 }
                 continue;
             }
@@ -356,20 +366,9 @@ impl Outgoing {
         if data.is_empty() {
             return Ok(Ok(()));
         }
-        let held: usize = ch
-            .buf
-            .iter()
-            .map(|m| match m {
-                Value::Bytes(b) => b.bytes().len(),
-                _ => 0,
-            })
-            .sum();
+        let held = ch.bytes;
         i.reserve(held.saturating_add(data.len()), 1, loc)?;
-        i.world
-            .sched
-            .chan(self.tx.chan)?
-            .buf
-            .push_back(Value::Bytes(Text::new(data)));
+        i.world.sched.chan(self.tx.chan)?.push_bytes(data);
         Ok(Ok(()))
     }
 
@@ -862,6 +861,34 @@ mod tests {
         w.sweep();
         assert!(w.listeners.is_empty());
         assert!(w.sched.chan(id).map_err(|_| "chan")?.buf.is_empty());
+        Ok(())
+    }
+
+    fn held(c: &Chan) -> usize {
+        c.buf
+            .iter()
+            .map(|m| match m {
+                Value::Bytes(b) => b.bytes().len(),
+                _ => 0,
+            })
+            .sum()
+    }
+
+    // A pipe's running count always equals the bytes its chunks hold.
+    #[test]
+    fn a_pipe_counts_its_bytes() -> Result<(), &'static str> {
+        let mut w = World::new(0);
+        let (tx, rx) = pipe(&mut w).map_err(|_| "pipe")?;
+        let c = w.sched.chan(tx.tx.chan).map_err(|_| "chan")?;
+        for n in [3, 0, 8192, 1] {
+            c.push_bytes(vec![7; n]);
+            assert_eq!(c.bytes, held(c));
+        }
+        while c.pop_bytes().is_some() {
+            assert_eq!(c.bytes, held(c));
+        }
+        assert_eq!(c.bytes, 0);
+        drop(rx);
         Ok(())
     }
 

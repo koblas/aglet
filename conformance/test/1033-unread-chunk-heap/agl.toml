@@ -1,0 +1,9 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2027"
+
+# The heap of 0051-part-read-chunk: with the 1 MiB chunk unread, the
+# 4 MiB string passes it (NS-3, #223).
+[bootstrap.limits]
+heap_mib = 5

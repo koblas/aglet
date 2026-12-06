@@ -1,0 +1,13 @@
+module app
+
+import std.stream
+
+// A reader made by a stream maker used as a value calls its package
+// source's `fill`, and that source's error reaches the test, as one from
+// a reader made by a call does (decision ST-15, #201).
+fn test_a_made_reader_passes_its_source_error(t: Test) -> Result<(), stream.Error | Cancelled> {
+  let make: fn(take Fails) -> stream.Reader<Fails> = stream.Reader.over
+  let r = make(take Fails(7))
+  let _ = r.read(max: 1)?
+  return Ok(())
+}

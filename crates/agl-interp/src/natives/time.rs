@@ -115,7 +115,7 @@ impl crate::eval::Interp<'_> {
         {
             return clock_overflow(loc);
         }
-        self.switch(crate::sched::Wait::Io, scope, loc)?;
+        self.yield_point(scope, loc)?;
         loop {
             if self.world.blocked(scope) {
                 return Ok(self.cancelled());

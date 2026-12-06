@@ -444,6 +444,10 @@ pub enum Expr {
         op: u32,
         ord: Option<OrdBy>,
         codec: Option<CodecId>,
+        /// The package stream of `Reader.over`, `Reader.sized` or
+        /// `Writer.over` used as a value, chosen for its type argument
+        /// (#201).
+        stream: Option<StreamImpl>,
     },
     /// A lambda: evaluating it makes a closure holding its captures.
     Closure(LambdaId),

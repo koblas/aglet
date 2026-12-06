@@ -4,7 +4,7 @@
 //! environment and console, log lines and a SplitMix64 generator. Each
 //! test gets a fresh one, so no test sees another's.
 
-use crate::value::Value;
+use crate::value::{ResId, Value};
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 
@@ -160,6 +160,12 @@ pub(crate) struct World {
     /// listeners made so far, by the index a `Value::Res` holds (designs
     /// 044 and 048).
     pub(crate) res: Vec<ResSlot>,
+    /// The indexes of the slots of `res` that may still need the release
+    /// walk, in allocation order: each slot that holds a resource or whose
+    /// handle is held. A slot leaves it once both are gone, so the walk
+    /// costs what is live, not what was ever made (#223). Ids are never
+    /// reused.
+    pub(crate) live_res: Vec<u32>,
     /// The open listeners and `http.serve` endpoints, by lower-case host
     /// and port: the channel of each one's backlog (design 048).
     pub(crate) listeners: BTreeMap<(String, u16), Listening>,
@@ -197,6 +203,7 @@ impl World {
             hosts: BTreeMap::new(),
             rand: SplitMix64::new(seed),
             res: Vec::new(),
+            live_res: Vec::new(),
             listeners: BTreeMap::new(),
             sched: crate::sched::Sched::new(seed),
         }
@@ -219,6 +226,7 @@ impl World {
             hosts: BTreeMap::new(),
             rand: SplitMix64::new(0),
             res: Vec::new(),
+            live_res: Vec::new(),
             listeners: BTreeMap::new(),
             sched: crate::sched::Sched::new(0),
         }
@@ -490,6 +498,80 @@ pub(crate) fn debug_duration(ns: i128) -> String {
         }
     }
     "time.ns(0)".into()
+}
+
+/// The slot lifecycle of `World::res` (designs 044 and 048).
+impl World {
+    /// A new slot holding `r`, and the program's handle of it.
+    pub(crate) fn alloc(&mut self, r: crate::natives::stream::Res) -> Arc<ResId> {
+        let id = u32::try_from(self.res.len()).unwrap_or(u32::MAX);
+        let h = Arc::new(ResId(id));
+        self.res.push(ResSlot {
+            res: Some(r),
+            handle: Arc::downgrade(&h),
+        });
+        self.live_res.push(id);
+        h
+    }
+
+    /// Puts resource `r` back in slot `id` after a call held it. Should
+    /// its handle have gone meanwhile, the slot rejoins the walk, so the
+    /// resource is still released.
+    pub(crate) fn put_back(&mut self, id: u32, r: crate::natives::stream::Res) {
+        if let Some(slot) = self.res.get_mut(id as usize) {
+            slot.res = Some(r);
+            if slot.handle.strong_count() == 0 {
+                self.live_res.push(id);
+            }
+        }
+    }
+
+    /// The release walk (design 048, #204): frees each slot whose handle
+    /// no copy holds and runs its abandon action, until none is left. A
+    /// resource held by another (a reader over a reader) is freed in the
+    /// round after its owner. Runs at every scheduling decision and before
+    /// a lookup that a released resource could change, so no switch point
+    /// sees a released resource whose abandon action has not run. No
+    /// abandon action here runs program code, so their order cannot be
+    /// seen. It visits only the slots of `live_res` (#223).
+    pub(crate) fn sweep(&mut self) {
+        loop {
+            let mut freed = Vec::new();
+            let res = &mut self.res;
+            self.live_res.retain(|id| {
+                let Some(slot) = res.get_mut(*id as usize) else {
+                    return false;
+                };
+                if slot.handle.strong_count() > 0 {
+                    return true;
+                }
+                if let Some(r) = slot.res.take() {
+                    freed.push(r);
+                }
+                false
+            });
+            if freed.is_empty() {
+                return;
+            }
+            for r in freed {
+                self.abandon(r);
+            }
+        }
+    }
+
+    /// `r`'s abandon action: dropping it discards what it holds and ends
+    /// its side of a connection (NS-4); a listener also drops its backlog.
+    fn abandon(&mut self, r: crate::natives::stream::Res) {
+        if let crate::natives::stream::Res::Listener(l) = r {
+            crate::natives::net::close_listener(self, &l);
+        }
+    }
+
+    /// Whether anything answers at lower-case host `key`: a listener or an
+    /// `http.serve` at any port, or a `testing.host`.
+    pub(crate) fn answers(&self, key: &str) -> bool {
+        self.hosts.contains_key(key) || self.listeners.keys().any(|(h, _)| h == key)
+    }
 }
 
 #[cfg(test)]

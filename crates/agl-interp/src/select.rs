@@ -27,7 +27,7 @@ impl Interp<'_> {
     ) -> Eval<Value> {
         let mut live = self.enter_arms(arms)?;
         // A select is one switch point, whatever follows (TK-2).
-        self.switch(Wait::Io, self.scope, loc)?;
+        self.yield_point(self.scope, loc)?;
         if live.is_empty() {
             // Every arm is off: `else` runs (rule 7).
             let Some(e) = els else {

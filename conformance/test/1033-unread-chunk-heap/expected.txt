@@ -1,0 +1,4 @@
+FAIL  app.test_unread_bytes_of_a_chunk_still_count
+      src/main.agl:9:9: trap OutOfMemory: the heap passed its limit of 5 MiB
+
+1 test: 0 passed, 1 failed
