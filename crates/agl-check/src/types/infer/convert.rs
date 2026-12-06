@@ -69,6 +69,7 @@ impl Walk<'_, '_> {
                 }],
                 result: result.clone(),
                 targs: Vec::new(),
+                decl: Vec::new(),
             },
         );
         Ty::Fn(vec![(Mode::Read, Ty::Unknown)], Box::new(result))

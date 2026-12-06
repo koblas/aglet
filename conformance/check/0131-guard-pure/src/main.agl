@@ -1,0 +1,35 @@
+module app
+
+type Limits = { most: Int, on: Bool }
+
+fn small(n: Int) -> Bool {
+  n < 10
+}
+
+// A guard that names no capability, task or resource is pure: locals,
+// arithmetic, a pure call, a field of a plain record, a closure over
+// plain values (spec section 11, Select rule 4).
+fn pure_guards(io: Io, a: Receiver<Int>; b: Receiver<Int>, limits: Limits)
+  -> Result<Int, Cancelled>
+{
+  var open = true
+  let maybe: Option<Receiver<Int>> = Some(b)
+  let check = fn(n: Int) -> Bool { n > 1 }
+  var count = 0
+  while open {
+    let got = select {
+      x = a.recv(io) if open && count < 3 => x.or(0),
+      y = b.recv(io) if small(count) && limits.on => y.or(1),
+      z = a.recv(io) if [1, 2].any(fn(k) { k > limits.most }) => z.or(2),
+      w = b.recv(io) if maybe.is_some() && check(count) => w.or(4),
+      else => 3,
+    }?
+    count = count + got
+    open = count < limits.most
+  }
+  return Ok(count)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  Ok(())
+}

@@ -1398,6 +1398,7 @@ impl Walk<'_, '_> {
                 params,
                 result: result.clone(),
                 targs: Vec::new(),
+                decl: Vec::new(),
             },
         );
         self.path_calls.insert(
@@ -1567,6 +1568,7 @@ impl Walk<'_, '_> {
             params,
             result: Ty::Unknown,
             targs: Vec::new(),
+            decl: Vec::new(),
         };
         let nodes: Vec<u32> = args.iter().map(|(a, _)| *a).collect();
         let mut ok = self.shape_fits(&callee, &nodes) && self.unify(r, &self_ty, 0);

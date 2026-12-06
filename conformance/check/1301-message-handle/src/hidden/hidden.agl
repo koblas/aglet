@@ -1,0 +1,7 @@
+module app.hidden
+
+pub opaque type Action = { run: fn() -> Int, name: String }
+
+pub fn noop() -> Action {
+  Action(run: fn() -> Int { 0 }, name: "noop")
+}

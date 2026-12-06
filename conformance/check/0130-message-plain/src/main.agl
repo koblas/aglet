@@ -1,0 +1,51 @@
+module app
+
+import std.task
+
+type Order = { id: Int, lines: List<String> }
+
+type Reply =
+  | Done(n: Int)
+  | Failed(why: String)
+
+// A message may be plain data, a `Sender` or a `Locked`; a `Locked`
+// cell holds plain data (spec section 10, "No cycles").
+fn plain(io: Io) -> Int {
+  let (_, _) = task.channel<Int>(io, capacity: 1)
+  let (_, _) = task.channel<Order>(io, capacity: 1)
+  let (_, _) = task.channel<Reply>(io, capacity: 1)
+  let (_, _) = task.channel<Sender<Int>>(io, capacity: 1)
+  let (_, _) = task.channel<task.Locked<Int>>(io, capacity: 1)
+  let (_, _) = task.channel<Result<Int, task.Closed | Cancelled>>(io, capacity: 1)
+  let c1 = task.locked(io, Order(id: 1, lines: []))
+  let other = task.locked(io, (1, "a"))
+  let _ = c1
+  let _ = other
+  return 0
+}
+
+// A type parameter bounded by `Data` holds no handle and no function
+// (decision TK-24).
+fn cell<T: Data>(io: Io, x: T) -> task.Locked<T> {
+  task.locked(io, x)
+}
+
+fn pipe<T: Data>(io: Io) -> (Sender<T>, Receiver<T>) {
+  task.channel<T>(io, capacity: 1)
+}
+
+fn json_pipe<T: Json>(io: Io) -> (Sender<T>, Receiver<T>) {
+  task.channel<T>(io, capacity: 1)
+}
+
+// A package function named like the std one is not judged.
+fn channel<T>(x: T) -> T { x }
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let _ = plain(io)
+  let _ = cell(io, 1)
+  let _ = pipe<Int>(io)
+  let _ = json_pipe<Int>(io)
+  let _ = channel(fn(n: Int) -> Int { n })
+  return Ok(())
+}

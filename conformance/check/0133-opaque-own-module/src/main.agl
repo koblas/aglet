@@ -1,0 +1,27 @@
+module app
+
+import app.score
+
+// A value of the opaque type, and a plain refinement of another
+// module, both pass.
+fn use(s: score.Score, n: Int) -> score.Level {
+  let t = score.half(n)
+  let n2: Int = s
+  let _ = (s, t, n2)
+  return n % 50
+}
+
+// Comparing one with its base only reads it as its base type (DOC-SPEC
+// 12), and so does a join written where an `Int` is expected (decision
+// RC-10).
+fn reads(s: score.Score, n: Int; c: Bool) -> Int {
+  let same = s == n
+  let more = s > n
+  let e: Int = if c { s } else { n }
+  let _ = (same, more, e)
+  return 0
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  Ok(())
+}

@@ -1,0 +1,431 @@
+[
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 8
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 8
+              }
+            }
+          }
+        ],
+        "title": "write it without `take`"
+      }
+    ],
+    "message": "`Int` is not a resource type or a task, so `n` cannot be taken: write it without `take`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 10
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 10
+              }
+            }
+          }
+        ],
+        "title": "write it without `take`"
+      }
+    ],
+    "message": "`Counter` is not a resource type or a task, so `c` cannot be taken: write it without `take`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 14
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 14
+              }
+            }
+          }
+        ],
+        "title": "write it without `take`"
+      }
+    ],
+    "message": "`String` is not a resource type or a task, so this parameter cannot be taken: write it without `take`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 30,
+                "line": 24
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 25,
+                "line": 24
+              }
+            }
+          }
+        ],
+        "title": "write it without `take`"
+      }
+    ],
+    "message": "`T` is bounded by `Data`, so it is never a resource or a task, and `x` cannot be taken: write it without `take`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 28,
+                "line": 26
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 23,
+                "line": 26
+              }
+            }
+          }
+        ],
+        "title": "write it without `take`"
+      }
+    ],
+    "message": "`Int` is not a resource type or a task, so this parameter cannot be taken: write it without `take`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 31
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 31
+              }
+            }
+          }
+        ],
+        "title": "write it without `take`"
+      }
+    ],
+    "message": "`Int` is not a resource type or a task, so `n` cannot be taken: write it without `take`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 29,
+                "line": 46
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 24,
+                "line": 46
+              }
+            }
+          }
+        ],
+        "title": "write it without `take`"
+      }
+    ],
+    "message": "`Counter` is not a resource type or a task, so `other` cannot be taken: write it without `take`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [],
+    "message": "`Int` is not a resource type or a task, so this argument cannot be taken: the generic parameter that asks for `take` should be given a resource, or not take",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 61
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 61
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [],
+    "message": "`Int` is not a resource type or a task, so this argument cannot be taken: the generic parameter that asks for `take` should be given a resource, or not take",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 70
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 70
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 72
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 72
+              }
+            }
+          }
+        ],
+        "title": "write it without `take`"
+      }
+    ],
+    "message": "`Int` is not a resource type or a task, so `x` cannot be taken: write it without `take`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 72
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 72
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [],
+    "message": "`Int` is not a resource type or a task, so `x` cannot be taken: the generic parameter that asks for `take` should be given a resource, or not take",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 75
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 75
+      }
+    }
+  },
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 77
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 77
+              }
+            }
+          }
+        ],
+        "title": "write it without `take`"
+      }
+    ],
+    "message": "`Int` is not a resource type or a task, so this parameter cannot be taken: write it without `take`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 77
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 77
+      }
+    }
+  }
+]

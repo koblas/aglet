@@ -5,13 +5,19 @@
 //! `Self` that is a type parameter, a std type outside the resources, or
 //! unknown is not judged; a primitive, `()`, or a tuple or prelude type
 //! (other than `Task`) built only from non-resources is (MC-12).
+//!
+//! The same rule holds for every other `take` (spec section 5, Take row):
+//! a parameter `x: take T`, a function literal's `take x: T` and a function
+//! type's `fn(take T)` whose `T` holds no resource are E0502 at the `take`
+//! (design 055, decision MC-13). A type parameter is not judged here.
 
 use super::env::{Env, IfaceMember};
-use super::ty::{Mode, Tri};
+use super::ty::{Mode, Tri, Ty};
 use agl_syntax::diag::Edit;
-use agl_syntax::{Applicability, Diagnostic, Keyword, Span, SyntaxKind, TokenKind};
+use agl_syntax::{Applicability, Diagnostic, Keyword, Span, SyntaxKind, TokenKind, WalkEvent};
 
 pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
+    take_params(env, unit, out);
     let Some(ast) = env.ast(unit) else { return };
     let Some(root) = ast.tree().root() else {
         return;
@@ -90,4 +96,163 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
             out.push(d);
         }
     }
+}
+
+/// The declarations whose type parameters a written type inside them may
+/// name: the nearest one is the scope a `take` parameter's type is read in.
+const OWNERS: &[SyntaxKind] = &[
+    SyntaxKind::FnDecl,
+    SyntaxKind::FnSig,
+    SyntaxKind::AssocSig,
+    SyntaxKind::TypeDecl,
+    SyntaxKind::LawDecl,
+    SyntaxKind::ImplDecl,
+    SyntaxKind::InterfaceDecl,
+];
+
+/// E0502 at each `take` on a parameter, a function literal's typed
+/// parameter or a function type's parameter whose type holds no resource
+/// or task (decision MC-13). A method of `impl I for T` whose interface
+/// takes the same parameter is not judged: the interface's `take` is the
+/// root cause, as for receivers (MC-10).
+fn take_params(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
+    let Some(ast) = env.ast(unit) else { return };
+    let mut owners: Vec<u32> = Vec::new();
+    for ev in ast.tree().preorder() {
+        let n = match ev {
+            WalkEvent::Enter(n) => n,
+            WalkEvent::Leave(n) => {
+                if owners.last() == Some(&n) {
+                    owners.pop();
+                }
+                continue;
+            }
+            WalkEvent::Token(_) => continue,
+        };
+        let Some(kind) = ast.kind(n) else { continue };
+        if OWNERS.contains(&kind) {
+            owners.push(n);
+            continue;
+        }
+        // `take` and the type node it marks.
+        let marked: Vec<(u32, u32)> = match kind {
+            SyntaxKind::Param | SyntaxKind::LamParam => {
+                let take = ast.tokens(n).find(|&t| {
+                    ast.token(t)
+                        .is_some_and(|k| k.kind == TokenKind::Keyword(Keyword::Take))
+                });
+                let ty = ast
+                    .nodes(n)
+                    .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type));
+                match (take, ty) {
+                    (Some(t), Some(ty)) if !interface_takes(env, unit, &owners, n) => {
+                        vec![(t, ty)]
+                    }
+                    _ => Vec::new(),
+                }
+            }
+            SyntaxKind::FnType => fn_type_takes(&ast, n),
+            _ => Vec::new(),
+        };
+        if marked.is_empty() {
+            continue;
+        }
+        let Some(&owner) = owners.last() else {
+            continue;
+        };
+        let sc = env.param_scope(unit, owner);
+        for (take, ty) in marked {
+            let t = env.lower(&sc, ty);
+            let what = match (kind, ast.lower(n)) {
+                (SyntaxKind::FnType, _) | (_, None) => "this parameter".to_string(),
+                (_, Some(name)) => format!("`{}`", ast.text(name)),
+            };
+            let tn = super::ty::plain(&t);
+            let message = match &t {
+                // A type parameter is judged at each use (decision MC-14),
+                // except one bounded by `Data`, which is never a resource.
+                Ty::Param(p) if !env.data_bounded(p) => continue,
+                Ty::Param(_) => format!(
+                    "`{tn}` is bounded by `Data`, so it is never a resource or a task, and {what} cannot be taken: write it without `take`"
+                ),
+                _ if env.holds_resource(&t) != Tri::No => continue,
+                _ => format!(
+                    "`{tn}` is not a resource type or a task, so {what} cannot be taken: write it without `take`"
+                ),
+            };
+            out.push(take_not_resource(&ast, take, message));
+        }
+    }
+}
+
+/// Each `take` of function type `n`, with the type node it marks.
+fn fn_type_takes(ast: &crate::syntax::Ast<'_>, n: u32) -> Vec<(u32, u32)> {
+    let mut out = Vec::new();
+    let mut take = None;
+    for c in ast.tree().children(n) {
+        match c {
+            agl_syntax::Child::Token(t) => match ast.token(*t).map(|k| k.kind) {
+                Some(TokenKind::Keyword(Keyword::Take)) => take = Some(*t),
+                Some(TokenKind::Punct(agl_syntax::Punct::Arrow)) => break,
+                _ => {}
+            },
+            agl_syntax::Child::Node(m) => {
+                if let Some(t) = take.take() {
+                    out.push((t, *m));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Whether parameter `p` of a method in `impl I for T` matches a `take`
+/// parameter of `I`'s method at a written type: `owners` is the stack of
+/// enclosing declarations. An interface's `take Self` or `take T` is not
+/// reported there (MC-14), so it is judged at each `impl`, where the type
+/// is known (decision MC-13).
+fn interface_takes(env: &Env<'_>, unit: usize, owners: &[u32], p: u32) -> bool {
+    let Some(ast) = env.ast(unit) else {
+        return false;
+    };
+    let [.., imp, f] = owners else { return false };
+    if ast.kind(*imp) != Some(SyntaxKind::ImplDecl) || ast.kind(*f) != Some(SyntaxKind::FnDecl) {
+        return false;
+    }
+    let Some(iface) = env
+        .impls
+        .iter()
+        .find(|e| e.unit == unit && e.node == *imp)
+        .and_then(|e| e.iface.clone())
+    else {
+        return false;
+    };
+    let sc = env.impl_scope(unit, *imp);
+    let sig = env.sig(unit, *f, Some(&sc));
+    let Some(i) = sig.params.iter().position(|q| q.node == p) else {
+        return false;
+    };
+    let member = ast.lower(*f).map_or("", |t| ast.text(t));
+    matches!(env.iface_member(&iface, member),
+        IfaceMember::Fn(s) if s.params.get(i).is_some_and(|q| q.mode == Mode::Take
+            && !matches!(&q.ty, Ty::Param(sp) if !env.data_bounded(sp))))
+}
+
+/// E0502 at `take` token `take`, with a fix that removes it: `review`,
+/// since each call's `take x` must lose its marker too.
+fn take_not_resource(ast: &crate::syntax::Ast<'_>, take: u32, message: String) -> Diagnostic {
+    let span = ast.token_span(take);
+    let d = Diagnostic::error("E0502", span, message);
+    let gap = ast
+        .src
+        .get(span.end as usize..)
+        .map_or(0, |rest| rest.len() - rest.trim_start_matches(' ').len());
+    d.with_fix(
+        "write it without `take`",
+        Applicability::Review,
+        vec![Edit {
+            span: Span::new(span.start as usize, span.end as usize + gap),
+            replace: String::new(),
+        }],
+    )
 }

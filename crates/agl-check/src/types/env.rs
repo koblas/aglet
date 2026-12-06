@@ -159,6 +159,13 @@ pub(crate) enum Leaf {
     /// opaque type of a module other than `home`, when there is one
     /// (DOC-SPEC 4, Generics).
     NotJson { home: Option<usize> },
+    /// What the contents of a `Locked` must not hold: a function, a handle
+    /// (`Sender`, `Receiver`, `Locked`, `Reply`), a `Seq`, or a type
+    /// parameter without `Data` (spec section 10, "No cycles"; E0610).
+    Unlockable,
+    /// What a channel's message must not hold: a function, a `Receiver`,
+    /// a `Seq`, or a type parameter without `Data` (E0611).
+    Unsendable,
 }
 
 /// The opaque std types with no JSON codec: every other opaque std type
@@ -1267,6 +1274,11 @@ impl<'a> Env<'a> {
             }
             acc
         };
+        if let Leaf::Unlockable | Leaf::Unsendable = leaf
+            && let Some(r) = self.holds_handle(t, leaf, w, depth)
+        {
+            return r;
+        }
         if let Leaf::NotData | Leaf::NotJson { .. } = leaf {
             match t {
                 Ty::Fn(..) => return Tri::Yes,
@@ -1348,7 +1360,9 @@ impl<'a> Env<'a> {
                 | Leaf::Linear
                 | Leaf::Required
                 | Leaf::NotData
-                | Leaf::NotJson { .. } => any(args, w),
+                | Leaf::NotJson { .. }
+                | Leaf::Unlockable
+                | Leaf::Unsendable => any(args, w),
             },
             Ty::Named(Def::Pkg { module, name }, _) => {
                 let Some(it) = self.table(*module).and_then(|tb| tb.types.get(&**name)) else {
@@ -1372,7 +1386,12 @@ impl<'a> Env<'a> {
                 } else if ast.has_keyword(it.node, Keyword::Resource)
                     || it.kind == crate::items::ItemKind::ForeignType
                 {
-                    return Tri::Yes;
+                    // A resource in a message or a cell is E0422's.
+                    return if matches!(leaf, Leaf::Unlockable | Leaf::Unsendable) {
+                        Tri::No
+                    } else {
+                        Tri::Yes
+                    };
                 }
                 // Only an opaque type's home module may encode it.
                 if let Leaf::NotJson { home } = leaf
@@ -1417,7 +1436,12 @@ impl<'a> Env<'a> {
                     // A resource sum holds what its variants carry.
                     None if matches!(
                         leaf,
-                        Leaf::NotData | Leaf::NotJson { .. } | Leaf::Discard | Leaf::Required
+                        Leaf::NotData
+                            | Leaf::NotJson { .. }
+                            | Leaf::Discard
+                            | Leaf::Required
+                            | Leaf::Unlockable
+                            | Leaf::Unsendable
                     ) =>
                     {
                         match self.payloads(t) {
@@ -1444,9 +1468,111 @@ impl<'a> Env<'a> {
                 | Leaf::Linear
                 | Leaf::Required
                 | Leaf::NotData
-                | Leaf::NotJson { .. } => Tri::Unknown,
+                | Leaf::NotJson { .. }
+                | Leaf::Unlockable
+                | Leaf::Unsendable => Tri::Unknown,
             },
         }
+    }
+
+    /// [`Self::holds`] for the leaves of E0610 and E0611, on what is not a
+    /// package type or a tuple: `None` leaves `t` to the general walk.
+    /// Resources, tasks and capabilities answer `No`: E0422 and E0440 own
+    /// them. A type parameter answers `Yes` unless it is bounded by `Data`
+    /// or `Json`, since a generic body is checked at its definition
+    /// (decision TK-24).
+    fn holds_handle(&self, t: &Ty, leaf: Leaf, w: &mut Walked, depth: usize) -> Option<Tri> {
+        let any = |ts: &[Ty], w: &mut Walked| {
+            let mut acc = Tri::No;
+            for x in ts {
+                match self.holds(x, leaf, w, depth + 1) {
+                    Tri::Yes => return Tri::Yes,
+                    Tri::Unknown => acc = Tri::Unknown,
+                    Tri::No => {}
+                }
+            }
+            acc
+        };
+        let r = match t {
+            Ty::Fn(..) => Tri::Yes,
+            Ty::Never => Tri::No,
+            Ty::Union(ms) => any(ms, w),
+            Ty::Param(p) => {
+                if self.data_bounded(p) {
+                    Tri::No
+                } else {
+                    Tri::Yes
+                }
+            }
+            Ty::Named(Def::Prelude(n), args) => {
+                let handle = match leaf {
+                    Leaf::Unlockable => matches!(*n, "Seq" | "Sender" | "Receiver"),
+                    _ => matches!(*n, "Seq" | "Receiver"),
+                };
+                if handle {
+                    Tri::Yes
+                } else if NOT_DATA_PRELUDE.contains(n) {
+                    Tri::No
+                } else {
+                    any(args, w)
+                }
+            }
+            Ty::Named(Def::Std(m, n), args) => {
+                if leaf == Leaf::Unlockable && STD_HANDLES.contains(n) {
+                    Tri::Yes
+                } else if STD_RESOURCES.contains(&(m, n))
+                    || crate::std_lib::holds_capability(m, n).is_some()
+                {
+                    Tri::No
+                } else {
+                    any(args, w)
+                }
+            }
+            _ => return None,
+        };
+        Some(r)
+    }
+
+    /// Whether type parameter `p` is bounded by `Data` or `Json`, which no
+    /// function, handle, resource or task implements.
+    pub(crate) fn data_bounded(&self, p: &ParamId) -> bool {
+        self.bounds(p)
+            .iter()
+            .any(|b| matches!(b.iface, Def::Prelude("Data" | "Json")))
+    }
+
+    /// Whether `p` is a parameter of an `impl` whose type is a resource:
+    /// such a parameter may take a resource bare (`Reader.over(source:
+    /// take S)`, DOC-SPEC 10 rule 6).
+    pub(crate) fn resource_impl_param(&self, p: &ParamId) -> bool {
+        self.ast(p.unit)
+            .is_some_and(|a| a.kind(p.owner) == Some(SyntaxKind::ImplDecl))
+            && self
+                .impl_scope(p.unit, p.owner)
+                .self_ty
+                .is_some_and(|s| self.holds_resource(&s) == Tri::Yes)
+    }
+
+    /// Whether a `take` at declared type `t` is judged at each use rather
+    /// than at its declaration: `t` is a type parameter that is not bounded
+    /// by `Data` and not a resource type's `impl` parameter, package or std,
+    /// whose bounds judge it (decision MC-14).
+    pub(crate) fn take_judged_at_use(&self, t: &Ty) -> bool {
+        matches!(t, Ty::Param(p) if !self.data_bounded(p)
+            && !self.resource_impl_param(p)
+            && !self.std.is_header_param(p))
+    }
+
+    /// Whether a value of `t` holds what the contents of a `Locked` must
+    /// not: a function or a handle (spec section 10, "No cycles"; E0610).
+    pub(crate) fn unlockable(&self, t: &Ty) -> Tri {
+        self.holds_once(t, Leaf::Unlockable)
+    }
+
+    /// Whether a value of `t` holds what a channel's message must not: a
+    /// function or a `Receiver` (spec section 10, "No cycles"; E0611).
+    pub(crate) fn unsendable(&self, t: &Ty) -> Tri {
+        self.holds_once(t, Leaf::Unsendable)
     }
 
     /// The first part of `t` that has no JSON codec in module `home`: an

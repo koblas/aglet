@@ -1,14 +1,15 @@
 //! `select` (spec section 11, "Select"): what each arm is, what its name
-//! binds, and the type of the whole. E0620, E0622 and E0623.
-//! Design note 042.
+//! binds, its guard, and the type of the whole. E0620, E0622, E0623 and
+//! E0624. Design notes 042 and 055.
 //!
 //! An arm is `name = channel-expression [if guard] => body`. The channel
 //! expression and the guard are typed first, then the arm is classified
 //! as its body opens, so the name has its type before the body reads it.
 
+use super::capture::second_class;
 use super::{Expect, Frame, Walk};
-use crate::types::ty::{Def, Ty};
-use agl_syntax::{Keyword, Span, SyntaxKind, TokenKind};
+use crate::types::ty::{Def, Tri, Ty};
+use agl_syntax::{Keyword, Span, SyntaxKind, TokenKind, WalkEvent};
 
 pub(super) use crate::syntax::{ArmParts, arm_parts};
 
@@ -48,6 +49,9 @@ impl Walk<'_, '_> {
     /// other expression is E0620, and the name is left unknown so that the
     /// body reports nothing about it.
     pub(super) fn select_arm_body(&mut self, parts: ArmParts) {
+        if let Some(g) = parts.guard {
+            self.guard_purity(g);
+        }
         let Some(arm) = self.frames.last() else {
             return;
         };
@@ -114,6 +118,75 @@ impl Walk<'_, '_> {
         if let Some(p) = parts.pattern {
             self.bind_pattern(p, bound);
         }
+    }
+
+    /// E0624 at the first name in guard `g` that is not pure (rule 4): one
+    /// report per guard. A function literal in the guard is skipped: a
+    /// capability or resource it uses is a capture, E0441's or E0421's
+    /// (decision SEL-10).
+    fn guard_purity(&mut self, g: u32) {
+        let mut names: Vec<u32> = Vec::new();
+        let mut in_lambda = 0usize;
+        for ev in self.ast.tree().preorder_from(g) {
+            match ev {
+                WalkEvent::Enter(n) if self.ast.kind(n) == Some(SyntaxKind::Lambda) => {
+                    in_lambda += 1;
+                }
+                WalkEvent::Leave(n) if self.ast.kind(n) == Some(SyntaxKind::Lambda) => {
+                    in_lambda = in_lambda.saturating_sub(1);
+                }
+                WalkEvent::Enter(n)
+                    if in_lambda == 0 && self.ast.kind(n) == Some(SyntaxKind::NameExpr) =>
+                {
+                    names.push(n);
+                }
+                _ => {}
+            }
+        }
+        for n in names {
+            let Some(t) = self.name_type(n) else { continue };
+            let Some(what) = self.impure_name(&t) else {
+                continue;
+            };
+            let shown = self
+                .ast
+                .lower(n)
+                .map_or_else(|| "self".to_string(), |k| self.ast.text(k).to_string());
+            let tn = self.name_of(&t);
+            self.error(
+                "E0624",
+                self.ast.span(n),
+                format!(
+                    "this guard names `{shown}`, {what} (`{tn}`): a guard must be pure, so compute the condition into a `Bool` before the `select`"
+                ),
+            );
+            return;
+        }
+    }
+
+    /// The type of name expression `n` when it is a local or `self`,
+    /// resolved as far as the walk has decided it.
+    fn name_type(&self, n: u32) -> Option<Ty> {
+        let t = if self.ast.has_keyword(n, Keyword::SelfValue) {
+            self.scope.self_ty.clone()?
+        } else {
+            let id = self.res.locals.get(&n)?;
+            self.bindings.get(id)?.clone()
+        };
+        Some(self.tab.resolve(&t))
+    }
+
+    /// What makes a value of type `t` impure to name, for DOC-SPEC 11's
+    /// purity of a guard (and E0720's, when it is built): a second-class
+    /// value (a capability or a task) or a resource.
+    pub(super) fn impure_name(&self, t: &Ty) -> Option<&'static str> {
+        if second_class(t) {
+            return Some(match t {
+                Ty::Named(Def::Prelude("Task"), _) => "a task",
+                _ => "a capability",
+            });
+        }
+        (self.env.holds_linear(t) == Tri::Yes).then_some("a resource")
     }
 
     /// The channel operation expression `e` is, looking through

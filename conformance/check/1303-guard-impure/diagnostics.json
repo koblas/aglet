@@ -1,0 +1,137 @@
+[
+  {
+    "code": "E0624",
+    "docs": "agl explain E0624",
+    "fixes": [],
+    "message": "this guard names `io`, a capability (`Io`): a guard must be pure, so compute the condition into a `Bool` before the `select`",
+    "related": [],
+    "rule": "select-guard-impure",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0624",
+    "docs": "agl explain E0624",
+    "fixes": [],
+    "message": "this guard names `io`, a capability (`Io`): a guard must be pure, so compute the condition into a `Bool` before the `select`",
+    "related": [],
+    "rule": "select-guard-impure",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "E0624",
+    "docs": "agl explain E0624",
+    "fixes": [],
+    "message": "this guard names `source`, a resource (`stream.Reader<fs.File>`): a guard must be pure, so compute the condition into a `Bool` before the `select`",
+    "related": [],
+    "rule": "select-guard-impure",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "E0624",
+    "docs": "agl explain E0624",
+    "fixes": [],
+    "message": "this guard names `t`, a task (`Task<Int>`): a guard must be pure, so compute the condition into a `Bool` before the `select`",
+    "related": [],
+    "rule": "select-guard-impure",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "E0441",
+    "docs": "agl explain E0441",
+    "fixes": [],
+    "message": "this closure captures `io`, a capability (`Io`): a closure that needs it takes it as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 33,
+            "line": 33
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 31,
+            "line": 33
+          }
+        }
+      }
+    ],
+    "rule": "second-class-captured",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 50,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 48,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "E0624",
+    "docs": "agl explain E0624",
+    "fixes": [],
+    "message": "this guard names `self`, a resource (`Feed`): a guard must be pure, so compute the condition into a `Bool` before the `select`",
+    "related": [],
+    "rule": "select-guard-impure",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 45
+      }
+    }
+  }
+]
