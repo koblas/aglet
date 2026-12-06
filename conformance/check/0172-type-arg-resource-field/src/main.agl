@@ -1,0 +1,124 @@
+module app
+
+import std.fs
+import std.stream
+
+// A resource type's type argument is treated as its field (DOC-SPEC 10,
+// rule 6): it may be a resource when the type holds its parameter bare, in
+// a tuple, an `Option` or a `Result`, or inside a std resource type's
+// arguments (decision SL-29, #194).
+resource type Cell<T> = { x: T }
+
+impl<T> Cell<T> {
+  fn open(take self) -> T {
+    self.x
+  }
+
+  // Its `impl` treats a value of the parameter as a resource: one given
+  // away once, or kept, is fine.
+  fn swap(take self, y: take T) -> (Cell<T>, T) {
+    (Cell(y), self.x)
+  }
+}
+
+resource type Maybe<T> = { x: Option<T>, n: Int }
+
+resource type Pair<T: stream.Source> = { inner: stream.Reader<T> }
+
+fn in_cell(files: Fs) -> Result<Int, fs.Error | Cancelled> {
+  let f = files.open("c")?
+  let c = Cell(f)
+  let r = c.open()
+  r.close()
+  return Ok(1)
+}
+
+fn in_pair(p: take Pair<fs.File>) {
+  p.inner.close()
+}
+
+fn in_maybe(m: Maybe<stream.Reader<fs.File>>) -> Int {
+  m.n
+}
+
+// A source whose own type requires `close`.
+resource type Src requires close = { left: Int }
+
+impl Src {
+  fn close(take self) -> Int {
+    self.left
+  }
+}
+
+// One that declares `requires` may take it, and its `impl` treats a value
+// of the parameter as one to finish: here by giving it back (#292).
+resource type Carry<T> requires done = { x: T }
+
+impl<T> Carry<T> {
+  fn done(take self) -> T {
+    self.x
+  }
+}
+
+fn unload(c: take Carry<Src>) -> Int {
+  let s = c.done()
+  return s.close()
+}
+
+// `Writer.finish` finishes its sink, so a sink that requires `finish` may
+// be its argument (decision RS-11, #303).
+resource type Tally requires finish = { n: Int }
+
+impl stream.Sink for Tally {
+  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+    Ok(())
+  }
+
+  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
+    Ok(())
+  }
+}
+
+fn tallied() -> Result<(), stream.Error | Cancelled> {
+  let w = stream.Writer.over(take Tally(0))
+  return w.finish()
+}
+
+// A parameter bounded by `Data` is never a resource, so it may be copied.
+resource type Tagged<T: Data> = { x: T, n: Int }
+
+impl<T: Data> Tagged<T> {
+  fn two(self) -> (T, T) {
+    (self.x, self.x)
+  }
+}
+
+// A sink finished by `finish` or `abort` is finished through `Writer`'s
+// `finish`, one of its named methods (rule 4; #303).
+resource type Either requires finish | abort = { n: Int }
+
+impl Either {
+  fn abort(take self) -> Int {
+    self.n
+  }
+}
+
+impl stream.Sink for Either {
+  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+    Ok(())
+  }
+
+  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
+    Ok(())
+  }
+}
+
+fn either() -> Result<(), stream.Error | Cancelled> {
+  let w = stream.Writer.over(take Either(0))
+  return w.finish()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert args.len() >= 0, "used"
+  return Ok(())
+}

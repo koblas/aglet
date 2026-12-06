@@ -1,0 +1,226 @@
+[
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ": stream.Reader<fs.File>",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 9
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 20,
+                "line": 9
+              }
+            }
+          }
+        ],
+        "title": "write its type `stream.Reader<fs.File>`"
+      }
+    ],
+    "message": "cannot infer the type of `x`: a function literal's parameter takes its type from the expected function type or has it written out, and this one has neither; write it after the name, as in `x: Int`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer the type of `x`: a function literal's parameter takes its type from the expected function type or has it written out, and this one has neither; write it after the name, as in `x: Int`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ": Int",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 27
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 27
+              }
+            }
+          }
+        ],
+        "title": "write its type `Int`"
+      }
+    ],
+    "message": "cannot infer the type of `x`: a function literal's parameter takes its type from the expected function type or has it written out, and this one has neither; write it after the name, as in `x: Int`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ": Int",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 27
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 27
+              }
+            }
+          }
+        ],
+        "title": "write its type `Int`"
+      }
+    ],
+    "message": "cannot infer the type of `y`: a function literal's parameter takes its type from the expected function type or has it written out, and this one has neither; write it after the name, as in `y: Int`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this call does not match `apply(fn(_) -> Int, _)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "E0161",
+    "docs": "agl explain E0161",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "_",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 43
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 7,
+                "line": 43
+              }
+            }
+          }
+        ],
+        "title": "replace with `_`"
+      }
+    ],
+    "message": "`k` is never used",
+    "related": [],
+    "rule": "unused-binding",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer the type of `x`: a function literal's parameter takes its type from the expected function type or has it written out, and this one has neither; write it after the name, as in `x: Int`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 43
+      }
+    }
+  }
+]

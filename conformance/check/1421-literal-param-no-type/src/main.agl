@@ -1,0 +1,50 @@
+module app
+
+import std.fs
+
+// A function literal's parameter with no expected function type and no
+// written type is E0210 (DOC-SPEC 5, "Closures"; ruling #293). When every
+// call through its `let` passes one type, the fix writes it.
+fn twice(files: Fs) -> Result<Int, fs.Error | Cancelled> {
+  let k = fn(take x) { (x, x) }
+  let f = files.open("a")?
+  let (a, b) = k(take f)
+  a.close()
+  b.close()
+  return Ok(0)
+}
+
+// Two calls that disagree: no fix.
+fn generic() -> Int {
+  let j = fn(x) { x }
+  let n = j(1)
+  let s = j("s")
+  return n + s.len()
+}
+
+// Literal arguments take their default type, so the fix writes `Int`.
+fn literal() -> Int {
+  let f = fn(x, y) { x }
+  return f(1, 2)
+}
+
+// A call that does not match its callee is E0200 alone: the literal's
+// expected type went with it.
+fn apply<A, B>(f: fn(A) -> B, a: A) -> B {
+  f(a)
+}
+
+fn arity() -> Int {
+  apply(fn(x) { x + 1 }, 3, 4)
+}
+
+// Not called at all: no fix.
+fn unused() -> Int {
+  let k = fn(take x) { x }
+  return 0
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert args.len() >= 0, "used"
+  return Ok(())
+}

@@ -110,7 +110,7 @@ pub(super) fn stores_resource(env: &Env, t: &Ty, depth: usize) -> bool {
 
 /// Whether `d` names a resource type, std or package: its arguments are
 /// its fields (DOC-SPEC 10, rule 6; decision SL-29).
-pub(super) fn resource_head(env: &Env, d: &Def) -> bool {
+pub(crate) fn resource_head(env: &Env, d: &Def) -> bool {
     match d {
         Def::Std(..) => std_resource_head(env, d),
         Def::Pkg { module, name } => wraps_resources(env, *module, name),
@@ -122,13 +122,16 @@ fn std_resource_head(env: &Env, d: &Def) -> bool {
     matches!(d, Def::Std(..)) && env.holds_resource(&Ty::Named(d.clone(), Vec::new())) == Tri::Yes
 }
 
-/// Whether package resource type `name` keeps its arguments as a std
-/// resource head keeps them: a record or newtype whose fields, and whose
-/// methods' signatures, use each of its parameters only inside a std
-/// resource type's arguments (`Wrap<S> = { inner: stream.Reader<S> }`).
-/// One that holds a bare `T` (`Cell<T> = { x: T }`) or a `List<T>` could
-/// copy or store a resource, so its arguments stay E0422's (decision SL-29;
-/// generic bodies wait for #194).
+/// Whether package resource type `name` may take a resource as a type
+/// argument, which is then treated as its field (DOC-SPEC 10, rule 6): a
+/// record or newtype whose fields, and whose methods' signatures, use each
+/// of its parameters only where a resource may sit: bare (`Cell<T> = { x:
+/// T }`), in a tuple, an `Option` or a `Result`, or inside a std resource
+/// type's arguments (`Wrap<S> = { inner: stream.Reader<S> }`). Its `impl`
+/// bodies then treat a value of the parameter as a resource. One that puts
+/// it in a collection (`Bag<T> = { items: List<T> }`), a function type or
+/// another type could copy or store a resource, so its arguments stay
+/// E0422's (decision SL-29, #194).
 fn wraps_resources(env: &Env, module: usize, name: &std::rc::Rc<str>) -> bool {
     let key = (module, name.clone());
     if let Some(&b) = env.wraps_memo.borrow().get(&key) {
@@ -148,10 +151,14 @@ fn wraps_uncached(env: &Env, module: usize, name: &str) -> bool {
     let Some(c) = env.pkg_ctor(module, name) else {
         return false;
     };
+    let own = Def::Pkg {
+        module,
+        name: name.into(),
+    };
     if !c
         .fields
         .iter()
-        .all(|(_, t)| in_std_heads(env, t, &|q| c.tparams.contains(q), false, 0))
+        .all(|(_, t)| resource_places(env, t, &|q| c.tparams.contains(q), &own, 0))
     {
         return false;
     }
@@ -163,8 +170,8 @@ fn wraps_uncached(env: &Env, module: usize, name: &str) -> bool {
         let sig = env.item_sig(it);
         sig.params
             .iter()
-            .all(|p| in_std_heads(env, &p.ty, &impl_param, false, 0))
-            && in_std_heads(env, &sig.result, &impl_param, false, 0)
+            .all(|p| resource_places(env, &p.ty, &impl_param, &own, 0))
+            && resource_places(env, &sig.result, &impl_param, &own, 0)
     };
     let inherent = env
         .table(module)
@@ -179,35 +186,78 @@ fn wraps_uncached(env: &Env, module: usize, name: &str) -> bool {
     inherent.chain(by_impl).all(sig_ok)
 }
 
-/// Whether every parameter `is` picks in `t` sits inside a std resource
-/// head's arguments.
-fn in_std_heads(
+/// Whether every parameter `is` picks in `t` sits where a resource may:
+/// bare, in a tuple, an `Option` or a `Result`, or inside a std resource
+/// head's arguments (DOC-SPEC 10, rule 6), or in type `own` itself, as a
+/// method that gives back a `Cell<T>` does.
+fn resource_places(
     env: &Env,
     t: &Ty,
     is: &dyn Fn(&ParamId) -> bool,
-    inside: bool,
+    own: &Def,
     depth: usize,
 ) -> bool {
     if depth > MAX_DEPTH {
         return false;
     }
     match t {
-        Ty::Param(q) => inside || !is(q),
-        Ty::Named(d, a) => {
-            let inside = inside || std_resource_head(env, d);
-            a.iter()
-                .all(|x| in_std_heads(env, x, is, inside, depth + 1))
-        }
-        Ty::Tuple(a) | Ty::Union(a) => a
+        Ty::Tuple(a) | Ty::Named(Def::Prelude("Option" | "Result"), a) => a
             .iter()
-            .all(|x| in_std_heads(env, x, is, inside, depth + 1)),
+            .all(|x| resource_places(env, x, is, own, depth + 1)),
+        Ty::Named(d, a) if d == own => a
+            .iter()
+            .all(|x| resource_places(env, x, is, own, depth + 1)),
+        Ty::Named(d, _) if std_resource_head(env, d) => true,
+        Ty::Named(_, a) | Ty::Union(a) => a.iter().all(|x| !mentions(x, is, depth + 1)),
         Ty::Fn(ps, r) => {
-            ps.iter()
-                .all(|(_, x)| in_std_heads(env, x, is, inside, depth + 1))
-                && in_std_heads(env, r, is, inside, depth + 1)
+            ps.iter().all(|(_, x)| !mentions(x, is, depth + 1)) && !mentions(r, is, depth + 1)
         }
         _ => true,
     }
+}
+
+/// Whether `t` mentions a parameter `is` picks.
+fn mentions(t: &Ty, is: &dyn Fn(&ParamId) -> bool, depth: usize) -> bool {
+    if depth > MAX_DEPTH {
+        return true;
+    }
+    match t {
+        Ty::Param(q) => is(q),
+        Ty::Named(_, a) | Ty::Tuple(a) | Ty::Union(a) => {
+            a.iter().any(|x| mentions(x, is, depth + 1))
+        }
+        Ty::Fn(ps, r) => {
+            ps.iter().any(|(_, x)| mentions(x, is, depth + 1)) || mentions(r, is, depth + 1)
+        }
+        _ => false,
+    }
+}
+
+/// E0422 or E0506, with its message, when resource type `head` takes
+/// type argument `arg`, which must be finished, where it cannot finish it
+/// (DOC-SPEC 10, rule 6; `Env::head_arg_code`).
+pub(super) fn head_arg_error(
+    env: &Env,
+    head: &Ty,
+    arg: &Ty,
+    shown: &dyn Fn(&Ty) -> String,
+) -> Option<(&'static str, String)> {
+    let code = env.head_arg_code(head, arg)?;
+    let (hn, an) = (shown(head), shown(arg));
+    let message = if code == "E0422" {
+        format!(
+            "`{an}` must be finished by its own named method, which `{hn}`, a std resource type, cannot run: it cannot be a std resource type's argument; keep it in a `let` binding or a field of a resource type that declares `requires`"
+        )
+    } else {
+        let name = match head {
+            Ty::Named(Def::Pkg { name, .. }, _) => name.to_string(),
+            _ => hn.clone(),
+        };
+        format!(
+            "`{hn}` takes `{an}`, which must be finished, as a type argument, but `{name}` declares no `requires`: a type argument is treated as a field; name the `take self` methods that finish `{name}`, as in `resource type {name}<…> requires finish = …`"
+        )
+    };
+    Some((code, message))
 }
 
 /// Whether every use of type parameter `p` in `sig` (its parameters, its
@@ -494,6 +544,26 @@ impl Walk<'_, '_> {
         let Ty::Named(def, args) = &t else {
             return false;
         };
+        if resource_head(self.env, def) {
+            let arg_nodes: Vec<u32> = self
+                .ast
+                .node_of(n, SyntaxKind::TypeArgs)
+                .map(|l| self.ast.nodes(l).collect())
+                .unwrap_or_default();
+            for (i, a) in args.iter().enumerate() {
+                let unit = self.unit;
+                let env = self.env;
+                if let Some((code, message)) = head_arg_error(env, &t, a, &|x| env.show_ty(unit, x))
+                {
+                    let at = arg_nodes
+                        .get(i)
+                        .map_or(self.ast.span(n), |&k| self.ast.span(k));
+                    self.error(code, at, message);
+                    return true;
+                }
+            }
+            return false;
+        }
         if matches!(def, Def::Prelude(c) if HOLDS_RESOURCE.contains(c))
             || resource_head(self.env, def)
             || !args
@@ -601,13 +671,14 @@ impl Walk<'_, '_> {
         callee: &str,
         param: &str,
         span: Span,
+        built: Option<&Ty>,
     ) -> bool {
         if owner_kind == Some(SyntaxKind::ImplDecl) {
-            return false;
+            return self.head_arg(t, span, built);
         }
         if !second_class(t) {
             if wrapped {
-                return false;
+                return self.head_arg(t, span, built);
             }
             return self.type_arg_resource(var, t, callee, param, span);
         }
@@ -661,6 +732,25 @@ impl Walk<'_, '_> {
     /// E0422 when a call's type argument holds a resource and the callee
     /// is not `Option`'s or `Result`'s (`dup(h)` with `fn dup<T>(x: T)`).
     /// One decided by a type already reported is not reported again.
+    /// E0422 or E0506 when a call that builds resource type `built`
+    /// (`Cell(f)`, `stream.Reader.over(take s)`) gives it type argument
+    /// `t`, which must be finished, where that type cannot finish it: the
+    /// argument is treated as its field (DOC-SPEC 10, rule 6).
+    fn head_arg(&mut self, t: &Ty, span: Span, built: Option<&Ty>) -> bool {
+        let Some(head @ Ty::Named(def, args)) = built else {
+            return false;
+        };
+        if !resource_head(self.env, def) || !args.contains(t) {
+            return false;
+        }
+        let (unit, env) = (self.unit, self.env);
+        let Some((code, message)) = head_arg_error(env, head, t, &|x| env.show_ty(unit, x)) else {
+            return false;
+        };
+        self.error(code, span, message);
+        true
+    }
+
     fn type_arg_resource(
         &mut self,
         var: &Ty,

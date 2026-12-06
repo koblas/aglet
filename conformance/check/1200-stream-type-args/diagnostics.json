@@ -100,6 +100,41 @@
     }
   },
   {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`extra` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`extra` is given away here",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 56
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 56
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 56
+      }
+    }
+  },
+  {
     "code": "E0422",
     "docs": "agl explain E0422",
     "fixes": [],
@@ -110,72 +145,12 @@
     "span": {
       "end": {
         "col": 39,
-        "line": 59
+        "line": 60
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 59
-      }
-    }
-  },
-  {
-    "code": "E0422",
-    "docs": "agl explain E0422",
-    "fixes": [],
-    "message": "`Cell<stream.Reader<fs.File>>` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type",
-    "related": [],
-    "rule": "resource-stored",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 61,
-        "line": 61
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 33,
-        "line": 61
-      }
-    }
-  },
-  {
-    "code": "E0422",
-    "docs": "agl explain E0422",
-    "fixes": [],
-    "message": "`Cell`'s type argument `T` would be `stream.Reader<fs.File>`, which holds a resource: only `Option` and `Result` may hold one; declare a resource type that holds it",
-    "related": [],
-    "rule": "resource-stored",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 17,
-        "line": 63
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 13,
-        "line": 63
-      }
-    }
-  },
-  {
-    "code": "E0422",
-    "docs": "agl explain E0422",
-    "fixes": [],
-    "message": "`Pair<fs.File>` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type",
-    "related": [],
-    "rule": "resource-stored",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 28,
-        "line": 66
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 15,
-        "line": 66
+        "line": 60
       }
     }
   },
@@ -190,12 +165,12 @@
     "span": {
       "end": {
         "col": 28,
-        "line": 74
+        "line": 75
       },
       "file": "src/main.agl",
       "start": {
         "col": 14,
-        "line": 74
+        "line": 75
       }
     }
   }

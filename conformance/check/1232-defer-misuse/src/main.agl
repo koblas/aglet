@@ -93,6 +93,33 @@ fn leaves(files: Fs; c: Bool) -> Result<Int, fs.Error | stream.Error | Cancelled
   return Ok(0)
 }
 
+// A deferred call that leaves skips the calls deferred before it in its
+// own block; the outer block defers nothing, so `w` is not finished on
+// that path (#203).
+fn leaves_inner(files: Fs; c: Bool) -> Result<Int, fs.Error | stream.Error | Cancelled> {
+  let w = files.create("x")?
+  if c {
+    defer w.finish()?
+    defer id(if c { return Ok(1) } else { 2 })
+  } else {
+    w.finish()?
+  }
+  return Ok(0)
+}
+
+// A deferred `continue` skips the calls deferred before it in its block,
+// so `w` is not finished on that path (#203).
+fn cont_skips(files: Fs, names: List<String>; c: Bool)
+  -> Result<(), fs.Error | stream.Error | Cancelled>
+{
+  for name in names {
+    let w = files.create(name)?
+    defer w.finish()?
+    defer id(if c { continue } else { 2 })
+  }
+  return Ok(())
+}
+
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   assert args.len() >= 0, "used"
   return Ok(())

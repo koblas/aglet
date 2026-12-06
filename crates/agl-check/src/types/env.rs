@@ -217,6 +217,12 @@ const CAPABILITY_OWNERS: &[&str] = &[
 /// list (spec section 13); a unit test holds this list to the std text.
 pub(crate) const STD_REQUIRED: &[(&str, &str, &[&str])] = &[("stream", "Writer", &["finish"])];
 
+/// The std resource types whose own finishing method runs a named method
+/// of their argument, with those names: `Writer.finish` flushes, then
+/// finishes the sink (DOC-SPEC 10, std.stream), so a sink that requires
+/// `finish` is finished through it (decision RS-11, #303).
+const STD_RUNS_ARG: &[(&str, &str, &[&str])] = &[("stream", "Writer", &["finish"])];
+
 pub(crate) const STD_RESOURCES: &[(&str, &str)] = &[
     ("stream", "Reader"),
     ("stream", "Writer"),
@@ -1393,7 +1399,8 @@ impl<'a> Env<'a> {
         match t {
             Ty::Prim(_) | Ty::Unit => Tri::No,
             Ty::Tuple(ts) => any(ts, w),
-            Ty::Unknown | Ty::Var(_) | Ty::Param(_) => Tri::Unknown,
+            Ty::Param(p) => self.wrapped_param(p, leaf),
+            Ty::Unknown | Ty::Var(_) => Tri::Unknown,
             // A channel handle names a channel; whether discarding one
             // matters is not decided by its message (as for the std
             // handles below, decision SL-31).
@@ -1760,6 +1767,86 @@ impl<'a> Env<'a> {
     /// Whether a value of `t` must be finished on every normal exit: it is,
     /// or holds, a resource whose type declares `requires` (spec section
     /// 10, rule 4; decision RS-11).
+    /// What an `impl` parameter of a package resource type that may take
+    /// a resource as a type argument holds: a resource, since the type's
+    /// argument is treated as its field, and one to finish when the type
+    /// declares `requires` (DOC-SPEC 10, rule 6; decision SL-29). Any
+    /// other type parameter is unknown until it is settled.
+    fn wrapped_param(&self, p: &ParamId, leaf: Leaf) -> Tri {
+        // One bounded by `Data` is never a resource.
+        if self.data_bounded(p) {
+            return Tri::Unknown;
+        }
+        let head = || {
+            if self.ast(p.unit)?.kind(p.owner) != Some(SyntaxKind::ImplDecl) {
+                return None;
+            }
+            match self.impl_scope(p.unit, p.owner).self_ty? {
+                Ty::Named(d @ Def::Pkg { .. }, _)
+                    if super::infer::capture::resource_head(self, &d) =>
+                {
+                    Some(Ty::Named(d, Vec::new()))
+                }
+                _ => None,
+            }
+        };
+        match leaf {
+            Leaf::Discard | Leaf::Resource | Leaf::Linear if head().is_some() => Tri::Yes,
+            Leaf::Required => match head() {
+                Some(h) if self.requires_names(&h).is_some() => Tri::Yes,
+                _ => Tri::Unknown,
+            },
+            _ => Tri::Unknown,
+        }
+    }
+
+    /// Whether `t` holds, by a type argument, a value that must be
+    /// finished where it cannot be: in a std resource type, or in a
+    /// package one that declares no `requires`. That type argument has
+    /// its own E0422 or E0506, so the type holding it reports nothing more
+    /// (DOC-SPEC 10, rule 6).
+    pub(crate) fn misplaced_required(&self, t: &Ty, depth: usize) -> bool {
+        if depth > 16 {
+            return false;
+        }
+        match t {
+            Ty::Named(_, args) => args.iter().any(|a| {
+                self.head_arg_code(t, a).is_some() || self.misplaced_required(a, depth + 1)
+            }),
+            Ty::Tuple(a) => a.iter().any(|x| self.misplaced_required(x, depth + 1)),
+            _ => false,
+        }
+    }
+
+    /// The code for resource type `head` taking type argument `arg`, which
+    /// must be finished, where `head` cannot finish it (DOC-SPEC 10, rule
+    /// 6): E0422 when `head` is a std resource type and runs none of the
+    /// `requires` names `arg` declares, E0506 when `head` is a package one
+    /// that declares no `requires`.
+    pub(crate) fn head_arg_code(&self, head: &Ty, arg: &Ty) -> Option<&'static str> {
+        let Ty::Named(def, _) = head else {
+            return None;
+        };
+        if !super::infer::capture::resource_head(self, def) {
+            return None;
+        }
+        match def {
+            Def::Std(m, n) => {
+                let names = self.requires_names(arg)?;
+                let runs = STD_RUNS_ARG
+                    .iter()
+                    .find(|&&(a, b, _)| (a, b) == (*m, *n))
+                    .map_or(&[][..], |&(_, _, r)| r);
+                // Finished by any one of its named methods (rule 4).
+                (!names.iter().any(|x| runs.contains(&x.as_str()))).then_some("E0422")
+            }
+            Def::Pkg { .. } => (self.holds_required(arg) == Tri::Yes
+                && self.requires_names(head).is_none())
+            .then_some("E0506"),
+            _ => None,
+        }
+    }
+
     pub(crate) fn holds_required(&self, t: &Ty) -> Tri {
         self.holds_once(t, Leaf::Required)
     }
@@ -1777,12 +1864,14 @@ impl<'a> Env<'a> {
         if let Some(fs) = self.fields(&t) {
             return fs
                 .into_iter()
-                .find(|(_, ft)| self.holds_required(ft) == Tri::Yes)
+                .find(|(_, ft)| {
+                    self.holds_required(ft) == Tri::Yes && !self.misplaced_required(ft, 0)
+                })
                 .map(|(n, ft)| (Some(n), ft));
         }
         self.payloads(&t)?
             .into_iter()
-            .find(|ft| self.holds_required(ft) == Tri::Yes)
+            .find(|ft| self.holds_required(ft) == Tri::Yes && !self.misplaced_required(ft, 0))
             .map(|ft| (None, ft))
     }
 

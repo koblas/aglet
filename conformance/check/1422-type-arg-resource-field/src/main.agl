@@ -1,0 +1,75 @@
+module app
+
+import std.stream
+
+// A source whose own type requires `close`.
+resource type Src requires close = { left: Int }
+
+impl Src {
+  fn close(take self) -> Int {
+    self.left
+  }
+}
+
+impl stream.Source for Src {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    Ok(None)
+  }
+}
+
+// A type argument is treated as a field (DOC-SPEC 10, rule 6): one that
+// must be finished needs a resource type that declares `requires` (E0506,
+// at the argument; #292), and a std resource type cannot run its named
+// method (E0422; #298).
+resource type Cell<T> = { x: T }
+
+fn boxed(c: Cell<Src>) {}
+
+fn piped(r: take stream.Reader<Src>) {}
+
+fn built(s: take Src) -> Int {
+  let r = stream.Reader.over(take s)
+  r.close()
+  return 0
+}
+
+fn celled(s: take Src) -> Int {
+  let c = Cell(s)
+  return c.x.close()
+}
+
+// A resource type's `impl` treats a value of its parameter as a resource
+// (#194): used after it was given away (E0501), given away while lent
+// (E0503), or put in a collection (E0422).
+resource type Hold<T> = { x: T }
+
+impl<T> Hold<T> {
+  fn twice(self, y: take T) -> (T, T) {
+    (y, y)
+  }
+
+  fn lent(self, y: T) -> T { y }
+
+  fn listed(self, y: take T) -> Int {
+    let l = [y]
+    return l.len()
+  }
+}
+
+// One that declares `requires` treats it as one to finish (E0500).
+resource type Carry<T> requires done = { x: T }
+
+impl<T> Carry<T> {
+  fn done(take self) -> T {
+    self.x
+  }
+
+  fn dropped(self, y: take T) -> Int { 0 }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert args.len() >= 0, "used"
+  return Ok(())
+}

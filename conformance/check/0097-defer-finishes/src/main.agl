@@ -117,6 +117,120 @@ fn later(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
   return Ok(())
 }
 
+// A deferred call that leaves through `return` ends its own block, but the
+// blocks outside still run their deferred calls, so `w` is finished (#203,
+// decision ST-14).
+fn outer_return(files: Fs; c: Bool) -> Result<Int, fs.Error | stream.Error | Cancelled> {
+  let w = files.create("x")?
+  defer w.finish()?
+  if c {
+    defer id(if c { return Ok(1) } else { 2 })
+  }
+  return Ok(0)
+}
+
+// Likewise a deferred `break`: the loop body's deferred call runs.
+fn outer_break(files: Fs, names: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  for name in names {
+    let w = files.create(name)?
+    defer w.finish()?
+    if name.len() > 0 {
+      defer id(if name.len() > 3 { break } else { 2 })
+    }
+  }
+  return Ok(())
+}
+
+fn close(w: take stream.Writer<fs.File>) -> Int {
+  match w.finish() {
+    Ok(_) => 1,
+    Err(_) => 0,
+  }
+}
+
+// A block inside a deferred call's argument runs its own deferred calls.
+fn nested_block(files: Fs; c: Bool) -> Result<(), fs.Error | Cancelled> {
+  let w = files.create("x")?
+  defer id(
+    if c {
+      defer close(take w)
+      1
+    } else {
+      close(take w)
+    },
+  )
+  return Ok(())
+}
+
+// A `break` aimed at a loop inside the deferred call's argument is an
+// ordinary one: the call goes on.
+fn inner_loop(files: Fs, names: List<String>; c: Bool)
+  -> Result<(), fs.Error | stream.Error | Cancelled>
+{
+  let w = files.create("x")?
+  defer w.finish()?
+  defer id(
+    if c {
+      for _ in names {
+        break
+      }
+      1
+    } else {
+      2
+    },
+  )
+  return Ok(())
+}
+
+// A deferred `break` runs the loop body's deferred calls, not the
+// function's: `w` is finished once, by the later `return` (#203).
+fn break_then_return(files: Fs, names: List<String>; c: Bool)
+  -> Result<(), fs.Error | stream.Error | Cancelled>
+{
+  let w = files.create("x")?
+  defer w.finish()?
+  for name in names {
+    defer id(if c { break } else { 2 })
+    if name.len() > 3 {
+      return Ok(())
+    }
+  }
+  return Ok(())
+}
+
+// A deferred `continue` runs the loop body's deferred calls.
+fn outer_continue(files: Fs, names: List<String>; c: Bool)
+  -> Result<(), fs.Error | stream.Error | Cancelled>
+{
+  for name in names {
+    let w = files.create(name)?
+    defer w.finish()?
+    if c {
+      defer id(if c { continue } else { 2 })
+    }
+  }
+  return Ok(())
+}
+
+// A deferred call that leaves from inside another deferred call's
+// argument: both blocks being left skip their calls, and the function's
+// still runs.
+fn nested_leave(files: Fs; c: Bool) -> Result<Int, fs.Error | stream.Error | Cancelled> {
+  let w = files.create("x")?
+  defer w.finish()?
+  if c {
+    defer id(
+      if c {
+        defer id(if c { return Ok(1) } else { 2 })
+        1
+      } else {
+        2
+      },
+    )
+  }
+  return Ok(0)
+}
+
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   assert args.len() >= 0, "used"
   return Ok(())

@@ -60,12 +60,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
 
 resource type Holder<S: stream.Source> = { r: stream.Reader<S> }
 
-fn pass<T>(x: take T) -> Int { 0 }
-
 // A resource type's `impl` parameter may stand for a resource (DOC-SPEC 10,
-// rule 6), so taking one and passing it on is no E0502 (#271).
+// rule 6), so taking one and giving it back is no E0502 (#271).
 impl<S: stream.Source> Holder<S> {
-  fn swap(self, s: take S) -> Int {
-    pass(take s)
-  }
+  fn swap(self, s: take S) -> S { s }
 }

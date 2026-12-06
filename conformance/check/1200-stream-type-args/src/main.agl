@@ -40,9 +40,10 @@ fn misuse_keep(files: Fs) -> Result<Int, fs.Error | Cancelled> {
   return Ok(keep(take b).len())
 }
 
-// A package resource type that holds its argument bare, in a list, or
-// gives it out through a method could copy a resource: its argument stays
-// E0422's until generic bodies are checked (decision SL-29, #194).
+// A package resource type that puts its argument in a list could copy a
+// resource, so its argument stays E0422's. One that holds it bare takes a
+// resource as a field, and its `impl` treats a value of the parameter as
+// one: using it after giving it away is E0501 (DOC-SPEC 10, rule 6; #194).
 resource type Cell<T> = { x: T }
 
 resource type Bag<T> = { items: List<T> }

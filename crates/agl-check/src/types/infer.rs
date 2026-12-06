@@ -27,7 +27,7 @@ use std::rc::Rc;
 
 mod member;
 pub(in crate::types) use member::{listed, self_only_receiver};
-mod capture;
+pub(in crate::types) mod capture;
 pub(super) use capture::second_class;
 mod convert;
 mod exhaust;
@@ -289,6 +289,16 @@ pub(crate) struct Walk<'e, 'a> {
     /// at a generic `take T` parameter, or an untyped function literal
     /// parameter. Judged once settled (E0502, decision MC-14).
     take_sites: Vec<(u32, Ty)>,
+    /// Function literal parameters with no type source: no expected
+    /// function type and none written (E0210, DOC-SPEC 5 "Closures"). Each
+    /// is the parameter node, its literal and its position.
+    untyped_lits: Vec<(u32, u32, usize)>,
+    /// Function literals bound by a `let` of one name, by binding: a call
+    /// through the binding suggests its parameters' types.
+    let_lambdas: HashMap<usize, u32>,
+    /// The arguments of calls through such a binding, by literal and
+    /// position.
+    lit_args: HashMap<(u32, usize), Vec<u32>>,
     /// The type of every expression node, for the interval proofs
     /// (design 058). Settled after the file.
     node_tys: Vec<(u32, Ty)>,
@@ -430,6 +440,9 @@ pub(crate) fn check_file(
         join_vars: HashSet::new(),
         arg_joins: HashMap::new(),
         take_sites: Vec::new(),
+        untyped_lits: Vec::new(),
+        let_lambdas: HashMap::new(),
+        lit_args: HashMap::new(),
         node_tys: Vec::new(),
         div_sites: Vec::new(),
     };
@@ -446,6 +459,7 @@ pub(crate) fn check_file(
     }
     w.check_bound_uses();
     w.report_take_sites();
+    w.report_untyped_lits();
     w.closure_results();
     w.late_conversions();
     w.linearity();
@@ -477,10 +491,15 @@ pub(crate) fn check_file(
 }
 
 /// How to handle a value E0330 or E0331 reports: a task is finished by
-/// its own methods (DOC-SPEC 11), a `Result` by `?` or `match`.
-fn handle_advice(t: &Ty) -> &'static str {
+/// its own methods (DOC-SPEC 11), a `Result` by `?` or `match`. A
+/// deferred call's `Result` can only take `?`, which makes an `Err` the
+/// function's result (DOC-SPEC 10, "Defer").
+fn handle_advice(t: &Ty, deferred: bool) -> &'static str {
     match t {
         Ty::Named(Def::Prelude("Task"), _) => "finish it with `join` or `cancel`, or return it",
+        Ty::Named(Def::Prelude("Result"), _) if deferred => {
+            "handle it with `?`, in a function that returns `Result`, so that an `Err` from the deferred call becomes its result"
+        }
         _ => "handle it with `?` or `match`, or return it",
     }
 }
@@ -1276,6 +1295,25 @@ impl Walk<'_, '_> {
         }
     }
 
+    /// Whether literal frame `f` has no expected type only because of an
+    /// error reported elsewhere: an expected type that is `Unknown`, or a
+    /// call argument whose callee did not resolve.
+    fn lambda_expect_lost(&self, f: &Frame) -> bool {
+        if let Some(Expect::Ty(t)) = &f.expect
+            && matches!(self.tab.shallow(t), Ty::Unknown)
+        {
+            return true;
+        }
+        for p in self.frames.iter().rev() {
+            match p.kind {
+                Some(SyntaxKind::Arg | SyntaxKind::ArgList | SyntaxKind::ParenExpr) => {}
+                Some(SyntaxKind::CallExpr) => return p.callee.is_none(),
+                _ => return false,
+            }
+        }
+        false
+    }
+
     fn setup_lambda(&mut self, f: &mut Frame) {
         let n = f.node;
         let expected = match &f.expect {
@@ -1285,6 +1323,15 @@ impl Walk<'_, '_> {
             },
             _ => None,
         };
+        if let Some(parent) = self.frames.last()
+            && parent.kind == Some(SyntaxKind::LetStmt)
+            && let Some(pat) = parent.pattern
+            && self.ast.kind(pat) == Some(SyntaxKind::BindPat)
+            && let Some(&id) = self.res.binds.get(&pat)
+        {
+            self.let_lambdas.insert(id, n);
+        }
+        let sourceless = expected.is_none() && !self.lambda_expect_lost(f);
         let mut tys = Vec::new();
         if let Some(list) = self.ast.node_of(n, SyntaxKind::LamParamList) {
             for (i, p) in self.ast.nodes(list).enumerate() {
@@ -1309,6 +1356,11 @@ impl Walk<'_, '_> {
                     if untyped {
                         self.untyped_params.insert(id);
                     }
+                }
+                // A tuple pattern's parts are reported by the pattern's
+                // own type: one diagnostic for the parameter.
+                if untyped && sourceless {
+                    self.untyped_lits.push((p, n, i));
                 }
                 if let Some(tp) = self.ast.node_of(p, SyntaxKind::TuplePat) {
                     let before = self.out.len();
@@ -2203,7 +2255,11 @@ impl Walk<'_, '_> {
                 let span = self.ast.span(n);
                 let risky = self.env.risky(&other);
                 let message = if risky == Tri::Yes {
-                    let how = handle_advice(&other);
+                    let deferred = self
+                        .frames
+                        .last()
+                        .is_some_and(|p| p.kind == Some(SyntaxKind::DeferStmt));
+                    let how = handle_advice(&other, deferred);
                     format!("this `{tn}` is never used; {how}")
                 } else {
                     format!("the value of this `{tn}` expression is never used")
@@ -2613,9 +2669,10 @@ impl Walk<'_, '_> {
         // 6): `Wrap(r)` over a reader stores nothing.
         self.mark_arith(&vars);
         let resource = matches!(&c.owner, Ty::Named(d, _) if capture::resource_head(self.env, d));
-        self.record_bound_uses(n, name, &vars, &|_| resource, (None, None));
         let map = |p: &ParamId| vars.iter().find(|(q, _)| q == p).map(|(_, v)| v.clone());
         let owner = subst(&c.owner, &map, 0);
+        let built = resource.then_some(&owner);
+        self.record_bound_uses(n, name, &vars, &|_| resource, (None, built));
         self.facts.ctors.insert(n, c.owner.clone());
         if c.fields.is_empty() {
             return owner;
@@ -3126,6 +3183,15 @@ impl Walk<'_, '_> {
                     .iter()
                     .position(|q| std::ptr::eq(q, p))
                     .and_then(|i| callee.decl.get(i));
+                if let Some(lambda) = self
+                    .res
+                    .locals
+                    .get(&callee_node)
+                    .and_then(|id| self.let_lambdas.get(id))
+                    && let Some(i) = callee.params.iter().position(|q| std::ptr::eq(q, p))
+                {
+                    self.lit_args.entry((*lambda, i)).or_default().push(a);
+                }
                 if let Some(d) = decl {
                     if mode == Mode::Take && p.mode == Mode::Take && self.env.take_judged_at_use(d)
                     {
@@ -3740,6 +3806,97 @@ impl Walk<'_, '_> {
         }
     }
 
+    /// E0210 at each function literal parameter with no type source
+    /// (DOC-SPEC 5, "Closures"). When every call through the literal's
+    /// `let` binding passes one settled type there, the fix writes it.
+    fn report_untyped_lits(&mut self) {
+        let lits = std::mem::take(&mut self.untyped_lits);
+        if lits.is_empty() {
+            return;
+        }
+        let tys: HashMap<u32, Ty> = self.node_tys.iter().cloned().collect();
+        // A call that does not match (E0200) took the literal's expected
+        // type with it: that is the root cause, reported already.
+        let mismatched: Vec<Span> = self
+            .out
+            .iter()
+            .filter(|d| d.code == "E0200")
+            .map(|d| d.span)
+            .collect();
+        for (p, lambda, i) in lits {
+            let ls = self.ast.span(lambda);
+            if mismatched
+                .iter()
+                .any(|m| m.start <= ls.start && ls.end <= m.end)
+            {
+                continue;
+            }
+            let Some(name) = self.ast.lower(p) else {
+                continue;
+            };
+            let at = self.ast.token_span(name);
+            let text = self.ast.text(name).to_string();
+            let mut seen: Option<Ty> = None;
+            let mut one = true;
+            for a in self.lit_args.get(&(lambda, i)).into_iter().flatten() {
+                let v = self
+                    .ast
+                    .nodes(*a)
+                    .find(|&k| !self.ast.kind(k).is_some_and(SyntaxKind::is_type));
+                let mut t = v
+                    .and_then(|v| tys.get(&v))
+                    .map(|t| self.tab.settle(t))
+                    .unwrap_or(Ty::Unknown);
+                // A number literal argument takes its default type, as
+                // `Int` or `Float` (decision T-4).
+                if matches!(t, Ty::Unknown | Ty::Var(_))
+                    && let Some(v) = v
+                    && self.ast.kind(v) == Some(SyntaxKind::Literal)
+                {
+                    match self
+                        .ast
+                        .tokens(v)
+                        .next()
+                        .and_then(|k| self.ast.token(k))
+                        .map(|k| k.kind)
+                    {
+                        Some(TokenKind::Int) => t = Ty::Prim(Prim::Int),
+                        Some(TokenKind::Float) => t = Ty::Prim(Prim::Float),
+                        _ => {}
+                    }
+                }
+                let mut free = Vec::new();
+                self.tab.free_vars(&t, &mut free);
+                if !free.is_empty() || matches!(t, Ty::Unknown | Ty::Never) {
+                    one = false;
+                }
+                match &seen {
+                    Some(s) if *s != t => one = false,
+                    _ => seen = Some(t),
+                }
+            }
+            let fix = seen.filter(|_| one).map(|t| self.name_of(&t));
+            let mut d = Diagnostic::error(
+                "E0210",
+                at,
+                format!(
+                    "cannot infer the type of `{text}`: a function literal's parameter takes its type from the expected function type or has it written out, and this one has neither; write it after the name, as in `{text}: Int`"
+                ),
+            );
+            if let Some(tn) = fix {
+                d = d.with_fix(
+                    format!("write its type `{tn}`"),
+                    Applicability::Review,
+                    vec![Edit {
+                        span: Span::new(at.end as usize, at.end as usize),
+                        replace: format!(": {tn}"),
+                    }],
+                );
+            }
+            self.out.push(d);
+        }
+    }
+
     /// E0502 at each `take` in `take_sites` whose settled type holds no
     /// resource or task (spec section 5, Take row; decision MC-14). It has
     /// no fix: the parameter asks for the marker.
@@ -3910,7 +4067,17 @@ impl Walk<'_, '_> {
                 seen.insert((span, p.clone()));
                 continue;
             }
-            if self.type_arg_second_class(&var, &t, owner_kind, wrapped, &callee, &p.name, span) {
+            let built_ty = built.as_ref().map(|b| self.tab.resolve(b));
+            if self.type_arg_second_class(
+                &var,
+                &t,
+                owner_kind,
+                wrapped,
+                &callee,
+                &p.name,
+                span,
+                built_ty.as_ref(),
+            ) {
                 seen.insert((span, p.clone()));
                 continue;
             }
@@ -4418,7 +4585,7 @@ impl Walk<'_, '_> {
             && self.env.risky(&settled) == Tri::Yes
         {
             let tn = self.name_of(&settled);
-            let how = handle_advice(&self.tab.resolve(&settled));
+            let how = handle_advice(&self.tab.resolve(&settled), false);
             self.error(
                 "E0331",
                 self.ast.span(f.node),

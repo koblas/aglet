@@ -252,11 +252,9 @@ impl Walk<'_, '_> {
         let span = self.ast.span(call);
         let from = match self.tab.shallow(&self.env.root(at)) {
             Ty::Prim(p) if p.is_int() || p.is_float() => p,
-            Ty::Unknown => {
-                self.untyped_conversion(arg, target);
-                return;
-            }
-            Ty::Never | Ty::Var(_) => return,
+            // A literal parameter with no type has its E0210 (DOC-SPEC 5,
+            // "Closures"); any other `Unknown` was reported where it arose.
+            Ty::Unknown | Ty::Never | Ty::Var(_) => return,
             other => {
                 let shown = self.name_of(&other);
                 self.error(
@@ -302,32 +300,6 @@ impl Walk<'_, '_> {
             return false;
         };
         min <= lo && hi <= max
-    }
-
-    /// E0210 when `arg` names a closure parameter whose type nothing
-    /// decides: its `Unknown` was never reported, so passing it on would
-    /// let a conversion run unjudged. Any other `Unknown` was reported
-    /// where it arose.
-    fn untyped_conversion(&mut self, arg: u32, target: Prim) {
-        let Some(value) = self.ast.nodes(arg).last() else {
-            return;
-        };
-        let untyped = self
-            .res
-            .locals
-            .get(&value)
-            .is_some_and(|id| self.untyped_params.contains(id));
-        if untyped {
-            self.error(
-                "E0210",
-                self.ast.span(value),
-                format!(
-                    "cannot infer the type of this closure parameter, which `{}(…)` converts: \
-                     annotate it, as in `fn(x: Int8) {{ … }}`",
-                    target.name()
-                ),
-            );
-        }
     }
 
     /// E0010 on `T(x)` where `x` is a `T`. The safe fix deletes `T(` and

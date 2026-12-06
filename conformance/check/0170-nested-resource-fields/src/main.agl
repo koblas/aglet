@@ -1,0 +1,152 @@
+module app
+
+import std.fs
+import std.stream
+
+// A resource field that is itself a record owned by its fields is split
+// too: finishing each of its fields finishes it (#75, decision FL-13).
+resource type Two requires done = { a: stream.Writer<fs.File>, b: stream.Writer<fs.File> }
+
+impl Two {
+  fn done(take self) -> Result<(), stream.Error | Cancelled> {
+    self.a.finish()?
+    self.b.finish()?
+    return Ok(())
+  }
+}
+
+resource type Pair = { a: stream.Reader<fs.File>, b: stream.Reader<fs.File> }
+
+resource type Outer requires close = { inner: Pair, out: stream.Writer<fs.File>, x: Int }
+
+impl Outer {
+  // Each nested field closed on its own.
+  fn close(take self) -> Result<Int, stream.Error | Cancelled> {
+    self.inner.a.close()
+    self.inner.b.close()
+    self.out.finish()?
+    return Ok(self.x)
+  }
+}
+
+// A nested field whose type declares `requires` is finished whole, by its
+// own method.
+resource type Holder requires close = { two: Two, n: Int }
+
+impl Holder {
+  fn close(take self) -> Result<Int, stream.Error | Cancelled> {
+    self.two.done()?
+    return Ok(self.n)
+  }
+}
+
+// A nested record that declares no `requires` releases itself, so a
+// field of it left unfinished is not an error (rule 3).
+resource type Loose = { inner: Pair, n: Int }
+
+impl Loose {
+  // The nested record given away whole.
+  fn give(take self) -> Pair {
+    self.inner
+  }
+
+  fn part(take self) -> Int {
+    self.inner.a.close()
+    return self.n
+  }
+}
+
+// A plain field of a nested record is copied out, and the rest is still
+// finished.
+fn count(o: take Outer) -> Result<Int, stream.Error | Cancelled> {
+  let n = o.x
+  let m = o.close()?
+  return Ok(n + m)
+}
+
+// Records are split 8 levels deep (decision FL-13). Deeper, a record is
+// one slot, and finishing a field through it loses track of that slot, as
+// for a field of any value owned whole: this is accepted.
+resource type D1 = { n: D2 }
+
+resource type D2 = { n: D3 }
+
+resource type D3 = { n: D4 }
+
+resource type D4 = { n: D5 }
+
+resource type D5 = { n: D6 }
+
+resource type D6 = { n: D7 }
+
+resource type D7 = { n: D8 }
+
+resource type D8 = { n: D9 }
+
+resource type D9 = { n: D10 }
+
+resource type D10 = { a: stream.Reader<fs.File> }
+
+fn deep(o: take D1) {
+  o.n.n.n.n.n.n.n.n.n.a.close()
+  o.n.n.n.n.n.n.n.n.n.a.close()
+}
+
+// A wide nesting is split into at most 64 slots, and the rest is owned
+// whole, so checking it stays quick (decision FL-13).
+resource type L0 = {
+  a: stream.Reader<fs.File>,
+  b: stream.Reader<fs.File>,
+  c: stream.Reader<fs.File>,
+  d: stream.Reader<fs.File>,
+  e: stream.Reader<fs.File>,
+  f: stream.Reader<fs.File>,
+  g: stream.Reader<fs.File>,
+  h: stream.Reader<fs.File>,
+}
+
+resource type L1 = { a: L0, b: L0, c: L0, d: L0, e: L0, f: L0, g: L0, h: L0 }
+
+resource type L2 = { a: L1, b: L1, c: L1, d: L1, e: L1, f: L1, g: L1, h: L1 }
+
+resource type L3 = { a: L2, b: L2, c: L2, d: L2, e: L2, f: L2, g: L2, h: L2 }
+
+resource type L4 = { a: L3, b: L3, c: L3, d: L3, e: L3, f: L3, g: L3, h: L3 }
+
+resource type L5 = { a: L4, b: L4, c: L4, d: L4, e: L4, f: L4, g: L4, h: L4 }
+
+impl L5 {
+  fn done(take self) -> Int { 0 }
+}
+
+// So is a record that nests itself.
+resource type R = { a: Option<R>, b: Self2, r: stream.Reader<fs.File> }
+
+resource type Self2 = { r: stream.Reader<fs.File>, s: stream.Reader<fs.File> }
+
+impl R {
+  fn done(take self) -> Int { 0 }
+}
+
+// A `mut self` method on a nested field of an owned record (rule 8).
+resource type Count = { n: Int }
+
+impl Count {
+  fn bump(mut self) {
+    self.n = self.n + 1
+  }
+}
+
+resource type Box = { c: Count }
+
+resource type Crate = { box: Box }
+
+fn bumped(k: take Crate) -> Int {
+  k.box.c.bump()
+  return 0
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert args.len() >= 0, "used"
+  return Ok(())
+}

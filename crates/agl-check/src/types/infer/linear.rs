@@ -20,7 +20,7 @@
 
 use super::Walk;
 use crate::syntax::Ast;
-use crate::types::ty::{Mode, Tri, Ty};
+use crate::types::ty::{Def, Mode, Tri, Ty};
 use agl_syntax::diag::{Applicability, Edit, Fix, Related};
 use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind, WalkEvent};
 use std::collections::{HashMap, HashSet};
@@ -67,6 +67,10 @@ pub(super) struct Facts {
     pub(super) held_mut: HashMap<u32, Diagnostic>,
     /// Receivers of those calls whose root is owned.
     owned_mut: HashSet<u32>,
+    /// Receivers of those calls whose root is lent here, with the message
+    /// that says why and the fix that owns it, when there is one: a
+    /// capture a scoped literal only uses, or a part of a lent value.
+    held_why: HashMap<u32, (String, Option<Fix>)>,
     /// Callees (`io.group`, `g.spawn`, …) whose literal argument may use a
     /// surrounding resource, and whether the callee is `spawn`.
     pub(super) scoped_callees: HashMap<u32, bool>,
@@ -145,6 +149,12 @@ fn mark_whole(ids: &[usize], st: &mut State) {
     }
 }
 
+/// How deep a nested record's fields are split; deeper ones are owned whole.
+const MAX_NEST: usize = 8;
+
+/// How many slots one binding's nested records are split into at most.
+const MAX_SLOTS: usize = 64;
+
 /// The binding key of `self`.
 const SELF: usize = usize::MAX;
 
@@ -207,6 +217,8 @@ enum Use {
 /// `take`, a read or `mut` `self`, or a part a pattern binds of one.
 struct Lent {
     name: String,
+    /// The lent value a pattern part came from (`o` for `Some(c)`).
+    of: Option<String>,
     /// The parameter its fix takes with `take` instead, and the edit: its
     /// own, or the one of the lent value a pattern part came from.
     fix: Option<(String, Edit)>,
@@ -244,20 +256,28 @@ struct Flow<'r, 'e, 'a> {
     /// Each owned binding's slots: one for the whole value, or one per
     /// resource field of a record (`t.a`, `t.b`). `self` is [`SELF`].
     by_bind: HashMap<usize, Vec<usize>>,
-    /// The field slots, by binding and field name.
+    /// The field slots, by binding and field path (`a`, `inner.a`).
     parts: HashMap<(usize, String), usize>,
+    /// The slots under each field of a binding that is itself owned by its
+    /// fields (`inner` of `self.inner.a`), by binding and field path.
+    groups: HashMap<(usize, String), Vec<usize>>,
     /// The bindings owned by their fields.
     split: HashSet<usize>,
     scopes: Vec<Scope>,
-    /// Set while deferred calls run at an exit: a use of a given-away
-    /// binding there is reported as the deferred call's.
-    exiting: bool,
+    /// The deferred calls running at an exit, innermost last: each is the
+    /// scope whose call runs and the scope depth at the exit. The scopes
+    /// in between are being left, so a deferred call that itself leaves
+    /// runs none of their calls again. A use of a given-away binding while
+    /// one runs is reported as the deferred call's.
+    exiting: Vec<(usize, usize)>,
     /// The surrounding bindings this scoped literal's walk owns.
     captured: HashSet<usize>,
     /// In the silent walk that finds what a scoped literal takes: every
     /// capture is owned, and the bindings given away on some path.
     moved: Option<HashSet<usize>>,
     loops: Vec<Loop>,
+    /// The function or literal this walk is of.
+    func: u32,
     report: bool,
     reported: HashSet<usize>,
     lent: HashMap<usize, Lent>,
@@ -291,10 +311,15 @@ impl Walk<'_, '_> {
         let mut held: Vec<(u32, Diagnostic)> =
             std::mem::take(&mut self.lin.held_mut).into_iter().collect();
         held.sort_unstable_by_key(|(r, _)| *r);
-        for (r, d) in held {
-            if !self.lin.owned_mut.contains(&r) {
-                self.out.push(d);
+        for (r, mut d) in held {
+            if self.lin.owned_mut.contains(&r) {
+                continue;
             }
+            if let Some((message, fix)) = self.lin.held_why.remove(&r) {
+                d.message = message;
+                d.fixes.extend(fix);
+            }
+            self.out.push(d);
         }
         // An unused resource binding keeps E0161 alone (FL-6), but its fix
         // to `_` would drop the resource: the writer reviews it.
@@ -317,13 +342,15 @@ impl<'r, 'e, 'a> Flow<'r, 'e, 'a> {
             slots: Vec::new(),
             by_bind: HashMap::new(),
             parts: HashMap::new(),
+            groups: HashMap::new(),
             split: HashSet::new(),
             scopes: Vec::new(),
-            exiting: false,
+            exiting: Vec::new(),
             captured: HashSet::new(),
             report: moved.is_none(),
             moved,
             loops: Vec::new(),
+            func: 0,
             reported: HashSet::new(),
             lent: HashMap::new(),
             lent_seen: HashSet::new(),
@@ -404,7 +431,7 @@ impl Flow<'_, '_, '_> {
                 }
             }
             if let Some(ids) = self.by_bind.get(&id).cloned() {
-                self.touch(&ids, how, self.w.ast.span(u), st);
+                self.touch(&ids, how, u, st);
                 if how != Use::Read {
                     mark_whole(&ids, st);
                 }
@@ -416,6 +443,7 @@ impl Flow<'_, '_, '_> {
 
     fn function(&mut self, f: u32) {
         let ast = self.w.ast;
+        self.func = f;
         let Some(body) = ast.node_of(f, SyntaxKind::Block) else {
             return;
         };
@@ -446,6 +474,7 @@ impl Flow<'_, '_, '_> {
                             SELF,
                             Lent {
                                 name: "self".to_string(),
+                                of: None,
                                 fix: Some(("self".to_string(), fix)),
                             },
                         );
@@ -608,7 +637,14 @@ impl Flow<'_, '_, '_> {
             None
         };
         let fix = fix.map(|f| (name.clone(), f));
-        self.lent.insert(id, Lent { name, fix });
+        self.lent.insert(
+            id,
+            Lent {
+                name,
+                of: None,
+                fix,
+            },
+        );
     }
 
     /// Records the bindings pattern `p` introduces as lent: the parts of a
@@ -616,6 +652,10 @@ impl Flow<'_, '_, '_> {
     fn lend_pattern(&mut self, p: u32, from: usize) {
         let ast = self.w.ast;
         let fix = self.lent.get(&from).and_then(|l| l.fix.clone());
+        let of = self
+            .lent
+            .get(&from)
+            .map(|l| l.of.clone().unwrap_or_else(|| l.name.clone()));
         let mut work = vec![p];
         while let Some(q) = work.pop() {
             match ast.kind(q) {
@@ -625,7 +665,8 @@ impl Flow<'_, '_, '_> {
                     {
                         let name = ast.text(tok).to_string();
                         let fix = fix.clone();
-                        self.lent.insert(id, Lent { name, fix });
+                        let of = of.clone();
+                        self.lent.insert(id, Lent { name, of, fix });
                     }
                 }
                 Some(k) if k.is_type() => {}
@@ -739,18 +780,15 @@ impl Flow<'_, '_, '_> {
     ) {
         let quiet = self.w.lin.unused.contains(&span);
         let linear = self.w.env.holds_linear(&t) == Tri::Yes;
-        let must = self.w.env.holds_required(&t) == Tri::Yes;
+        // A value held where it cannot be finished has its own E0422 or
+        // E0506 at the type argument, so it is not held to E0500 too.
+        let must =
+            self.w.env.holds_required(&t) == Tri::Yes && !self.w.env.misplaced_required(&t, 0);
         // A type that declares `requires` is finished whole: finishing its
         // fields one by one is not finishing it.
         let whole_only = !inside && self.w.env.requires_names(&t).is_some();
         let fields: Vec<(String, Ty)> = if linear && !self.w.env.foreign(&t) && !whole_only {
-            self.w
-                .env
-                .fields(&t)
-                .unwrap_or_default()
-                .into_iter()
-                .filter(|(_, ft)| self.w.env.holds_linear(ft) == Tri::Yes)
-                .collect()
+            self.resource_fields(&t)
         } else {
             Vec::new()
         };
@@ -773,16 +811,59 @@ impl Flow<'_, '_, '_> {
             });
         } else {
             self.split.insert(key);
-            for (f, ft) in fields {
+            // Fields still to place, with their path; a nested record owned
+            // by its fields is placed field by field, and its path is a
+            // group of the slots under it.
+            // Each field's path, type, depth, and whether it may have to be
+            // finished: a nested record declares no `requires`, so one of
+            // its fields that must be finished is its own E0506 (RS-11).
+            let mut work: Vec<(String, Ty, usize, bool)> = fields
+                .into_iter()
+                .rev()
+                .map(|(f, ft)| (f, ft, 0, true))
+                .collect();
+            // The groups whose fields are still being placed: each one's
+            // path, its first slot, and the stack's length below its fields.
+            // Slots are placed depth first, so a group holds the slots
+            // placed from its first until the stack drops back to there.
+            let mut open: Vec<(String, usize, usize)> = Vec::new();
+            loop {
+                while let Some((_, _, below)) = open.last()
+                    && work.len() <= *below
+                {
+                    if let Some((path, first, _)) = open.pop() {
+                        self.groups
+                            .insert((key, path), (first..self.slots.len()).collect());
+                    }
+                }
+                let Some((path, ft, depth, may_must)) = work.pop() else {
+                    break;
+                };
+                let nested = if depth < MAX_NEST && self.splits_nested(&ft) {
+                    self.resource_fields(&ft)
+                } else {
+                    Vec::new()
+                };
+                // The slots placed and still to place stay within
+                // `MAX_SLOTS`: a wide or self-nesting record is split only
+                // that far, and the rest is owned whole.
+                let planned = self.slots.len() - group + work.len() + nested.len();
+                if !nested.is_empty() && planned <= MAX_SLOTS {
+                    open.push((path.clone(), self.slots.len(), work.len()));
+                    for (f, t) in nested.into_iter().rev() {
+                        work.push((format!("{path}.{f}"), t, depth + 1, false));
+                    }
+                    continue;
+                }
                 let i = self.slots.len();
-                self.parts.insert((key, f.clone()), i);
+                self.parts.insert((key, path.clone()), i);
                 ids.push(i);
                 // A type that declares no `requires` has E0506 when a
                 // field must be finished: its fields are not reported again.
-                let must = must && self.w.env.holds_required(&ft) == Tri::Yes;
+                let must = must && may_must && self.w.env.holds_required(&ft) == Tri::Yes;
                 self.slots.push(Owned {
                     key,
-                    name: format!("{name}.{f}"),
+                    name: format!("{name}.{path}"),
                     span,
                     ty: ft,
                     must,
@@ -796,6 +877,26 @@ impl Flow<'_, '_, '_> {
             self.start(i, st);
         }
         self.by_bind.insert(key, ids);
+    }
+
+    /// The fields of record type `t` that hold a resource.
+    fn resource_fields(&self, t: &Ty) -> Vec<(String, Ty)> {
+        self.w
+            .env
+            .fields(t)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|(_, ft)| self.w.env.holds_linear(ft) == Tri::Yes)
+            .collect()
+    }
+
+    /// Whether a field of type `t` is owned by its own fields too: a
+    /// package record resource type that declares no `requires`, since one
+    /// that does is finished whole by its own method (decision RS-12).
+    fn splits_nested(&self, t: &Ty) -> bool {
+        matches!(t, Ty::Named(Def::Pkg { .. }, _))
+            && !self.w.env.foreign(t)
+            && self.w.env.requires_names(t).is_none()
     }
 
     /// Slot `i` is held from here, in the innermost scope.
@@ -844,7 +945,7 @@ impl Flow<'_, '_, '_> {
             return;
         };
         // Any other resource releases itself where it is dropped.
-        if self.w.env.holds_required(&t) != Tri::Yes {
+        if self.w.env.holds_required(&t) != Tri::Yes || self.w.env.misplaced_required(&t, 0) {
             return;
         }
         self.w.lin.wild_seen.insert(p);
@@ -947,6 +1048,14 @@ impl Flow<'_, '_, '_> {
                 let tn = self.w.name_of(&o.ty);
                 // A type that lists its finishing methods is told which.
                 let how = match self.w.env.requires_names(&o.ty) {
+                    // A holder has no method of its own: what it holds is
+                    // finished (spec section 10, rule 4).
+                    _ if matches!(o.ty, Ty::Named(Def::Prelude("Option" | "Result"), _)) => {
+                        "finish what it holds in a `match`, return it, or pass it on with `take`".to_string()
+                    }
+                    _ if matches!(o.ty, Ty::Tuple(_)) => {
+                        "take it apart with `let` and finish each element, return it, or pass it on with `take`".to_string()
+                    }
                     Some(ms) if !ms.is_empty() => {
                         let ms: Vec<String> = ms.iter().map(|m| format!("`{m}`")).collect();
                         format!(
@@ -985,32 +1094,32 @@ impl Flow<'_, '_, '_> {
     /// normally: innermost scope first, and in each the last `defer` first
     /// (spec section 10, "Defer"). Each is walked as the call it is, with
     /// its arguments read at the exit (decision RS-17).
+    ///
+    /// A deferred call that itself leaves (`defer f(if c { return 1 } else
+    /// { 2 })`) ends its own block: the calls deferred before it there, and
+    /// those of the blocks already being left, do not run. The blocks
+    /// outside them run theirs, out to where the flow goes (decision
+    /// ST-14). That path then goes no further, so the calls after it here
+    /// see no state.
     fn run_defers(&mut self, st: &mut State, from: usize) {
-        // A deferred call that itself leaves (`defer f(if c { return 1 }
-        // else { 2 })`) runs no deferred call again.
-        if self.exiting {
-            return;
-        }
-        let calls: Vec<u32> = self
-            .scopes
-            .iter()
-            .skip(from)
+        let top = self.scopes.len();
+        let calls: Vec<(usize, u32)> = (from..top)
             .rev()
-            .flat_map(|sc| sc.defers.iter().rev().copied())
+            .filter(|&i| !self.exiting.iter().any(|&(k, t)| k <= i && i < t))
+            .filter_map(|i| self.scopes.get(i).map(|sc| (i, sc)))
+            .flat_map(|(i, sc)| sc.defers.iter().rev().map(move |&c| (i, c)))
             .collect();
-        if calls.is_empty() {
-            return;
-        }
-        let saved = std::mem::replace(&mut self.exiting, true);
-        for c in calls {
+        for (i, c) in calls {
+            self.exiting.push((i, top));
             self.expr(c, st, Use::Read);
+            self.exiting.pop();
         }
-        self.exiting = saved;
     }
 
-    /// Slots `ids` (one binding's, or one field's) are used at `span` as
-    /// `how`. A use of a given-away binding is E0501 once per binding.
-    fn touch(&mut self, ids: &[usize], how: Use, span: Span, st: &mut State) {
+    /// Slots `ids` (one binding's, or one field's) are used at node `at_node`
+    /// as `how`. A use of a given-away binding is E0501 once per binding.
+    fn touch(&mut self, ids: &[usize], how: Use, at_node: u32, st: &mut State) {
+        let span = self.w.ast.span(at_node);
         let Some(v) = st else { return };
         let gone = ids
             .iter()
@@ -1021,8 +1130,8 @@ impl Flow<'_, '_, '_> {
             && !self.reported.contains(&o.group)
         {
             self.reported.insert(o.group);
-            let name = if ids.len() > 1 { &o.whole } else { &o.name };
-            let message = if self.exiting {
+            let name = &self.place_name(at_node).unwrap_or_else(|| self.label(ids));
+            let message = if !self.exiting.is_empty() {
                 format!(
                     "`{name}` was given away before this deferred call runs, when the block exits: a resource or task has one owner"
                 )
@@ -1052,6 +1161,43 @@ impl Flow<'_, '_, '_> {
         }
     }
 
+    /// The place expression `e` names, written out from its binding
+    /// (`self.inner`).
+    fn place_name(&self, e: u32) -> Option<String> {
+        let (key, names) = self.path_of(e)?;
+        let first = self.by_bind.get(&key)?.first()?;
+        let mut out = self.slots.get(*first)?.whole.clone();
+        for n in names {
+            out.push('.');
+            out.push_str(&n);
+        }
+        Some(out)
+    }
+
+    /// The name of the place slots `ids` make up: a slot's own, or the
+    /// longest field path the slots share (`self.inner`, `t`).
+    fn label(&self, ids: &[usize]) -> String {
+        let mut names = ids.iter().filter_map(|&i| self.slots.get(i));
+        let Some(first) = names.next() else {
+            return String::new();
+        };
+        if self.by_bind.get(&first.key).is_some_and(|all| all == ids) {
+            return first.whole.clone();
+        }
+        let mut common: Vec<&str> = first.name.split('.').collect();
+        for o in names {
+            let n = common
+                .iter()
+                .zip(o.name.split('.'))
+                .take_while(|(a, b)| *a == b)
+                .count();
+            common.truncate(n);
+        }
+        // Every slot's name starts with its binding's, so `common` is never
+        // empty.
+        common.join(".")
+    }
+
     /// In a silent walk, records that slots `ids` were given away.
     fn note_moved(&mut self, ids: &[usize]) {
         if let Some(m) = &mut self.moved {
@@ -1069,6 +1215,75 @@ impl Flow<'_, '_, '_> {
             }
         }
         self.note_moved(ids);
+    }
+
+    /// Whether place `r` is rooted at a capture that has E0421.
+    fn captured_with_error(&self, r: u32) -> bool {
+        let ast = self.w.ast;
+        let mut root = r;
+        while matches!(
+            ast.kind(root),
+            Some(SyntaxKind::FieldExpr | SyntaxKind::ParenExpr)
+        ) {
+            match ast.nodes(root).next() {
+                Some(k) => root = k,
+                None => return false,
+            }
+        }
+        self.w
+            .res
+            .captures
+            .get(&root)
+            .is_some_and(|(id, _)| self.w.lin.capture_errs.contains(id))
+    }
+
+    /// Why the root of receiver `r` of a `mut self` call through `callee`
+    /// is lent here, when this walk knows better than "bound with `let`":
+    /// a capture this scoped literal only uses, or a part of a lent value
+    /// (spec section 10, rule 8; decision RS-14). Neither is fixed by a
+    /// `var`, which may not hold a resource.
+    fn held_why(&self, r: u32, callee: u32) -> Option<(String, Option<Fix>)> {
+        let ast = self.w.ast;
+        let mut root = r;
+        while matches!(
+            ast.kind(root),
+            Some(SyntaxKind::FieldExpr | SyntaxKind::ParenExpr)
+        ) {
+            root = ast.nodes(root).next()?;
+        }
+        if ast.kind(root) != Some(SyntaxKind::NameExpr) {
+            return None;
+        }
+        let member = ast.lower(callee).map(|k| ast.text(k))?;
+        let name = ast.text(ast.lower(root)?);
+        if self.w.res.captures.contains_key(&root) {
+            if !self.w.lin.scoped.contains_key(&self.func) {
+                return None;
+            }
+            return Some((
+                format!(
+                    "`{name}` cannot be changed by `{member}`, which takes `mut self`: this function literal only uses `{name}`, so it is lent here, and only a binding that owns it can"
+                ),
+                None,
+            ));
+        }
+        let l = self.lent.get(&self.key(root)?)?;
+        let of = l.of.as_ref()?;
+        let fix = l.fix.as_ref().map(|(owner, edit)| Fix {
+            title: format!("take `{owner}` with `take`"),
+            applicability: Applicability::Review,
+            edits: vec![edit.clone()],
+        });
+        let how = match &l.fix {
+            Some((owner, _)) => format!("take `{owner}` with `take` to own it"),
+            None => format!("only the owner of `{of}` can"),
+        };
+        Some((
+            format!(
+                "`{name}` cannot be changed by `{member}`, which takes `mut self`: `{name}` is part of `{of}`, which is lent to this function; {how}"
+            ),
+            fix,
+        ))
     }
 
     /// Whether place `e` (`c`, `t.a`) is rooted at a binding this walk
@@ -1115,40 +1330,69 @@ impl Flow<'_, '_, '_> {
     /// resource field of one (`t.a`, `self.file`). `None` when it names
     /// none.
     fn place(&self, e: u32) -> Option<Vec<usize>> {
-        let ast = self.w.ast;
-        let mut e = e;
-        while ast.kind(e) == Some(SyntaxKind::ParenExpr) {
-            e = ast.nodes(e).next()?;
+        let (key, names) = self.path_of(e)?;
+        if names.is_empty() {
+            return self.by_bind.get(&key).cloned();
         }
-        match ast.kind(e)? {
-            SyntaxKind::NameExpr => self.by_bind.get(&self.key(e)?).cloned(),
-            SyntaxKind::FieldExpr => {
-                let key = self.key(ast.nodes(e).next()?)?;
-                let name = ast.text(ast.lower(e)?).to_string();
-                Some(vec![*self.parts.get(&(key, name))?])
-            }
-            _ => None,
+        let path = names.join(".");
+        match self.parts.get(&(key, path.clone())) {
+            Some(&i) => Some(vec![i]),
+            None => self.groups.get(&(key, path)).cloned(),
         }
     }
 
-    /// The root slots of a field path `e` off an owned binding held whole
-    /// (`o.x` with `o: Option<…>`), which is not a place of its own. A path
-    /// off a binding owned by its fields that is no slot holds no resource.
-    fn root_of_path(&self, e: u32) -> Option<Vec<usize>> {
+    /// The binding a place expression `e` is rooted at, and its field path
+    /// from there (`self.inner.a` is `self` and `[inner, a]`), through
+    /// parentheses.
+    fn path_of(&self, e: u32) -> Option<(usize, Vec<String>)> {
         let ast = self.w.ast;
+        let mut names = Vec::new();
         let mut e = e;
-        while matches!(
-            ast.kind(e),
-            Some(SyntaxKind::FieldExpr | SyntaxKind::ParenExpr)
-        ) {
-            e = ast.nodes(e).next()?;
-            if let Some(k) = self.key(e)
-                && self.split(k)
-            {
-                return None;
+        loop {
+            match ast.kind(e)? {
+                SyntaxKind::ParenExpr => e = ast.nodes(e).next()?,
+                SyntaxKind::FieldExpr => {
+                    names.push(ast.text(ast.lower(e)?).to_string());
+                    e = ast.nodes(e).next()?;
+                }
+                SyntaxKind::NameExpr => break,
+                _ => return None,
             }
-            if let Some(p) = self.place(e) {
-                return Some(p);
+        }
+        names.reverse();
+        Some((self.key(e)?, names))
+    }
+
+    /// The slots of place `e` when it is owned by its fields: a binding or
+    /// a nested record split into slots, whose other fields hold no
+    /// resource.
+    fn group(&self, e: u32) -> Option<Vec<usize>> {
+        let (key, names) = self.path_of(e)?;
+        if names.is_empty() {
+            return self.split(key).then(|| self.by_bind.get(&key).cloned())?;
+        }
+        self.groups.get(&(key, names.join("."))).cloned()
+    }
+
+    /// The root slots of a field path `e` off an owned binding held whole
+    /// (`o.x` with `o: Option<…>`, `t.inner.x` with `t.inner` one slot),
+    /// which is not a place of its own. A path through records owned by
+    /// their fields that reaches no slot holds no resource.
+    fn root_of_path(&self, e: u32) -> Option<Vec<usize>> {
+        let (key, names) = self.path_of(e)?;
+        if names.is_empty() {
+            return None;
+        }
+        if !self.split(key) {
+            return self.by_bind.get(&key).cloned();
+        }
+        for n in 1..names.len() {
+            let path = names.get(..n)?.join(".");
+            if let Some(&i) = self.parts.get(&(key, path.clone())) {
+                return Some(vec![i]);
+            }
+            if !self.groups.contains_key(&(key, path)) {
+                return None;
             }
         }
         None
@@ -1594,12 +1838,13 @@ impl Flow<'_, '_, '_> {
                 if self.w.quiet_use(e) {
                     self.report = false;
                 }
-                self.touch(&ids, how, span, st);
+                self.touch(&ids, how, e, st);
                 self.report = saved;
                 if how != Use::Read {
                     self.w.facts.moves.insert(e);
                 }
-                if how != Use::Read && kind == SyntaxKind::NameExpr {
+                // Given away whole, not finished field by field.
+                if how != Use::Read && (kind == SyntaxKind::NameExpr || self.group(e).is_some()) {
                     mark_whole(&ids, st);
                 }
             }
@@ -1624,15 +1869,14 @@ impl Flow<'_, '_, '_> {
                 // fields, holds no resource: reading it is a use of the
                 // binding only once all of it is given away.
                 let Some(b) = ast.nodes(e).next() else { return };
-                match self.key(b).filter(|&k| self.split(k)) {
-                    Some(k) => {
-                        let ids = self.by_bind.get(&k).cloned().unwrap_or_default();
+                match self.group(b) {
+                    Some(ids) => {
                         // Given away whole, not finished field by field.
                         let all_gone = st.as_ref().is_some_and(|v| {
                             ids.iter().all(|&i| v.get(i).is_some_and(|s| s.whole))
                         });
                         if all_gone {
-                            self.touch(&ids, Use::Read, ast.span(b), st);
+                            self.touch(&ids, Use::Read, b, st);
                         }
                     }
                     None => work.push(Item::Expr(b, Use::Read)),
@@ -1781,16 +2025,20 @@ impl Flow<'_, '_, '_> {
             // Given away by its queued `Give`.
             return;
         }
-        let span = ast.span(r);
-        if self.report && self.w.lin.held_mut.contains_key(&r) && self.owned_root(r) {
-            self.w.lin.owned_mut.insert(r);
+        if self.report && self.w.lin.held_mut.contains_key(&r) {
+            // A capture with E0421 has that one error.
+            if self.owned_root(r) || self.captured_with_error(r) {
+                self.w.lin.owned_mut.insert(r);
+            } else if let Some(why) = self.held_why(r, callee) {
+                self.w.lin.held_why.insert(r, why);
+            }
         }
         if let Some(ids) = self.place(r) {
             if self.w.lin.known_receivers.contains(&r) {
-                self.touch(&ids, Use::Read, span, st);
+                self.touch(&ids, Use::Read, r, st);
             } else {
                 // A method whose receiver mode is unknown (a std type's).
-                self.touch(&ids, Use::Read, span, st);
+                self.touch(&ids, Use::Read, r, st);
                 self.lose(&ids, st);
             }
         } else if self.w.take_receivers.contains(&r)
