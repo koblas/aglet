@@ -5,12 +5,8 @@ import std.rand
 
 // Each test fails: `std.rand` under a 16 MiB heap (design 040).
 
-fn huge(n: Int) -> Int {
+fn huge(n: Positive) -> Positive {
   n * 1000000
-}
-
-fn none(n: Int) -> Int {
-  n - n
 }
 
 fn test_hex_past_the_heap_limit(t: Test) {
@@ -40,9 +36,4 @@ fn test_a_shuffled_copy_past_the_heap_limit(t: Test) {
 fn test_a_secure_shuffled_copy_past_the_heap_limit(t: Test) {
   let xs = list.repeat(0, count: 300000)
   t.equal(rand.Secure.from(t.io.rand).shuffle(xs).len(), want: 0)
-}
-
-// `Positive` is not checked at run time yet (#106).
-fn test_a_hex_of_no_bytes(t: Test) {
-  t.equal(rand.Secure.from(t.io.rand).hex(bytes: none(1)), want: "")
 }

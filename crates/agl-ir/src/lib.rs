@@ -465,14 +465,6 @@ pub enum Expr {
         value: Box<Expr>,
         to: Num,
     },
-    /// A value entering a refinement that the checker did not prove in
-    /// range (E0700 is not built): each check, outermost first, must hold,
-    /// or the test stops at `loc` (decision RC-1).
-    Refined {
-        value: Box<Expr>,
-        checks: Vec<(String, Refine)>,
-        loc: Loc,
-    },
     /// `R.of(value)`: `Some(value)` when `check` holds, else `None`.
     RefineOf {
         check: Refine,

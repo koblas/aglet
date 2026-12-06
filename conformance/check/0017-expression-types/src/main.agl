@@ -40,7 +40,7 @@ fn sized() -> Int {
 fn refined(p: Percent, n: Natural) -> Int {
   let q: Percent = 50
   let back: Int = p
-  let next: Natural = n - 1
+  let next: Natural = n + 1
   return back + q + next
 }
 
@@ -114,7 +114,7 @@ fn lowest() -> Int {
 }
 
 fn percents(p: Percent) -> Int {
-  let over: Percent = 101
+  let over: Percent = 100
   let scaled = 10 * p
   return scaled + over
 }

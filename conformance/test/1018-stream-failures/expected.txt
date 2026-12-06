@@ -50,12 +50,10 @@ FAIL  app.test_a_cancelled_flush_is_not_dropped
       returned Err(Cancelled)
         return trace:
           src/main_test.agl:99:10  finish
-FAIL  app.test_a_delimiter_out_of_range
-      src/main_test.agl:104:31: refinement not proved: `Byte` is 0..=255, and the value is 300 (E0700 is not built yet, #241)
 FAIL  app.test_a_source_that_fails
       returned Err(Failed("fill 1 failed"))
         return trace:
-          src/main_test.agl:111:11  read_line
-          src/main_test.agl:111:24  ?
+          src/main_test.agl:105:11  read_line
+          src/main_test.agl:105:24  ?
 
-14 tests: 0 passed, 14 failed
+13 tests: 0 passed, 13 failed

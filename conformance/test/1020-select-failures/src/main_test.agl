@@ -55,22 +55,6 @@ fn test_a_trap_in_the_reader_reaches_the_opener(t: Test) -> Result<(), Cancelled
   return Ok(())
 }
 
-// `max` below 1 is not checked at run time yet (#106; TK-15).
-fn test_chunks_of_zero(t: Test) -> Result<(), Cancelled> {
-  let zero = 0
-  let seen = t.io
-    .group(fn(g) -> Result<Int, Cancelled> {
-      let inbox = g.chunks(take memory("abc"), max: zero)
-      var n = 0
-      while let Some(_) = inbox.recv(g.io)? {
-        n = n + 1
-      }
-      return Ok(n)
-    })?
-  t.equal(seen, want: 1)
-  return Ok(())
-}
-
 // A select whose scope is cancelled gives `Err(Cancelled)`, never an
 // arm's value (rule 8): a check that expects the arm fails.
 fn test_a_cancelled_select_is_no_arm(t: Test) -> Result<(), task.Closed | Cancelled> {

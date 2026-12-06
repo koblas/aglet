@@ -305,7 +305,7 @@ impl Walk<'_, '_> {
 
     /// The integer values written in a literal or range pattern, each with
     /// its sign.
-    fn int_values(&self, p: u32) -> Vec<i128> {
+    pub(super) fn int_values(&self, p: u32) -> Vec<i128> {
         let mut out = Vec::new();
         let mut negative = false;
         for t in self.ast.tokens(p) {
@@ -330,7 +330,7 @@ impl Walk<'_, '_> {
     }
 
     /// The inclusive bounds of a range pattern.
-    fn range_bounds(&self, p: u32) -> Option<(i128, i128)> {
+    pub(super) fn range_bounds(&self, p: u32) -> Option<(i128, i128)> {
         let exclusive = self
             .ast
             .tokens(p)
@@ -423,62 +423,8 @@ impl Walk<'_, '_> {
         }
     }
 
-    /// The values of an integer refinement: its declared range within its
-    /// base's (spec section 12). `None` for any other refinement, or a
-    /// bound that is not an integer literal.
-    pub(super) fn refined_range(&self, t: &Ty, depth: usize) -> Option<(i128, i128)> {
-        if depth > 8 {
-            return None;
-        }
-        let full = (i128::from(i64::MIN), i128::from(i64::MAX));
-        let (module, name) = match t {
-            Ty::Named(Def::Prelude("Natural"), _) => return Some((0, full.1)),
-            Ty::Named(Def::Prelude("Positive"), _) => return Some((1, full.1)),
-            Ty::Named(Def::Prelude("Byte"), _) => return Some((0, 255)),
-            Ty::Named(Def::Pkg { module, name }, _) => (*module, name),
-            Ty::Prim(p) => return p.int_range(),
-            _ => return None,
-        };
-        let (base_lo, base_hi) = match self.env.refinement_base(t)? {
-            Ty::Prim(p) => p.int_range()?,
-            b => self.refined_range(&b, depth + 1)?,
-        };
-        let (unit, decl) = self.env.type_decl(module, name)?;
-        let ast = self.env.ast(unit)?;
-        let rd = ast.node_of(decl, SyntaxKind::RefineDef)?;
-        if !ast.has_keyword(rd, Keyword::In) {
-            return None;
-        }
-        let range = ast.node_of(rd, SyntaxKind::Range)?;
-        let mut lo = base_lo;
-        let mut hi = base_hi;
-        let mut after_op = false;
-        let mut inclusive = false;
-        for &c in ast.tree().children(range) {
-            match c {
-                agl_syntax::Child::Token(tok) => match ast.token(tok).map(|k| k.kind) {
-                    Some(TokenKind::Punct(Punct::DotDot)) => after_op = true,
-                    Some(TokenKind::Punct(Punct::DotDotEq)) => {
-                        after_op = true;
-                        inclusive = true;
-                    }
-                    _ => {}
-                },
-                agl_syntax::Child::Node(n) => {
-                    let v = self.const_int(&ast, n)?;
-                    if after_op {
-                        hi = if inclusive { v } else { v - 1 };
-                    } else {
-                        lo = v;
-                    }
-                }
-            }
-        }
-        Some((lo.max(base_lo), hi.min(base_hi)))
-    }
-
     /// An integer literal, possibly negated, as written in `n`.
-    fn const_int(&self, ast: &crate::syntax::Ast<'_>, n: u32) -> Option<i128> {
+    pub(super) fn const_int(&self, ast: &crate::syntax::Ast<'_>, n: u32) -> Option<i128> {
         match ast.kind(n)? {
             SyntaxKind::Literal => {
                 let tok = ast.tokens(n).next()?;

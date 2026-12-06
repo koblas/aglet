@@ -36,7 +36,7 @@ pub fn count_to(n: Int) -> Int {
 
 // A labelled jump from a `while let` inside a `while`.
 pub fn drain(xs: List<Int>) -> Int {
-  var i = 0
+  var i: Natural = 0
   var total = 0
   var rounds = 0
   outer: while rounds < 3 {

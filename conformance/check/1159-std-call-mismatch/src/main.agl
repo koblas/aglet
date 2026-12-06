@@ -24,7 +24,7 @@ fn wrap<U>(x: Int, f: fn(Int) -> U) -> List<U> {
   [f(x)]
 }
 
-fn decided() -> Natural {
+fn decided() -> Int {
   let acc: List<Int> = []
   let y: Option<Int> = acc.get("x")
   let z = acc.map(3)

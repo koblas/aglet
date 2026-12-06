@@ -1,0 +1,122 @@
+[
+  {
+    "code": "E0710",
+    "docs": "agl explain E0710",
+    "fixes": [],
+    "message": "the divisor may be zero: it may be any value of its type; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
+    "related": [],
+    "rule": "divisor-may-be-zero",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "E0710",
+    "docs": "agl explain E0710",
+    "fixes": [],
+    "message": "the divisor may be zero: it is only known to lie in 0..; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
+    "related": [],
+    "rule": "divisor-may-be-zero",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0710",
+    "docs": "agl explain E0710",
+    "fixes": [],
+    "message": "the divisor may be zero: it is only known to lie in 0..=100; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
+    "related": [],
+    "rule": "divisor-may-be-zero",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0710",
+    "docs": "agl explain E0710",
+    "fixes": [],
+    "message": "the divisor may be zero: it is only known to lie in 0..=100; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
+    "related": [],
+    "rule": "divisor-may-be-zero",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0710",
+    "docs": "agl explain E0710",
+    "fixes": [],
+    "message": "the divisor may be zero: it may be any value of its type; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
+    "related": [],
+    "rule": "divisor-may-be-zero",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "E0710",
+    "docs": "agl explain E0710",
+    "fixes": [],
+    "message": "the divisor may be zero: it is always zero; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
+    "related": [],
+    "rule": "divisor-may-be-zero",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 38
+      }
+    }
+  }
+]

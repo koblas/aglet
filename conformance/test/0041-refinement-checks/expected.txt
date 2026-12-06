@@ -15,7 +15,7 @@ ok    app.test_a_std_argument_in_range
 ok    app.test_a_write_back_in_range
 ok    app.test_a_constant_in_range
 ok    app.test_bytes_and_exclusive_ranges
-ok    app.test_a_refined_refinement_checks_only_its_base
+ok    app.test_a_refined_refinement_is_proved_against_both
 ok    app.test_a_join_that_starts_with_the_base
 
 19 tests: 19 passed, 0 failed

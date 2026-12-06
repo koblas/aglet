@@ -1,0 +1,4 @@
+module app
+
+// Read from main.agl: a literal initializer is proved across files (IV-3).
+let written: Int = 7

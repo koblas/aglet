@@ -88,9 +88,9 @@ pub(super) fn wrong<T>() -> Eval<T> {
     internal("a std call with an argument of the wrong type")
 }
 
-/// An argument of prelude refinement `ty` that is out of its range. The
-/// argument's own check runs first (decision RC-1); this one stands for a
-/// value that reached the native another way.
+/// An argument of refinement `ty` that is out of its range. E0700 proves
+/// every typed value in range; this stands for one that reached the native
+/// untyped, through a std constructor's field (decision IV-13, #149).
 pub(super) fn unchecked<T>(ty: &'static str, n: i128, loc: Loc) -> Eval<T> {
     let (low, high) = match ty {
         "Positive" => (1, None),

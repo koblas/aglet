@@ -18,6 +18,6 @@ pub fn make(n: Int) -> Score {
 
 // Its own module makes values from the base type.
 pub fn half(n: Int) -> Score {
-  let s: Score = n % 50
+  let s: Score = n.abs() % 50
   return s
 }

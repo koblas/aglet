@@ -4,7 +4,7 @@ import std.stream
 
 // A source that gives one of `parts` per refill, then the end; a refill
 // past `most` trips an assertion, so a test sees how far a reader ran.
-pub resource type Parts = { parts: List<String>, at: Int, most: Int }
+pub resource type Parts = { parts: List<String>, at: Natural, most: Int }
 
 impl stream.Source for Parts {
   fn fill(mut self, buffer: mut Bytes; max: Positive)

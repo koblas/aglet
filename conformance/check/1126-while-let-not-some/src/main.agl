@@ -27,7 +27,7 @@ fn refutable_inner() -> Int {
 }
 
 fn literal_inner(xs: List<Int>) -> Int {
-  var i = 0
+  var i: Natural = 0
   while let Some(0) = xs.get(i) {
     i = i + 1
   }
@@ -35,7 +35,7 @@ fn literal_inner(xs: List<Int>) -> Int {
 }
 
 fn bare_name(xs: List<Int>) -> Int {
-  var i = 0
+  var i: Natural = 0
   while let x = xs.get(i) {
     i = i + 1
     let _ = x

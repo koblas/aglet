@@ -8,7 +8,7 @@ fn use(s: score.Score, n: Int) -> score.Level {
   let t = score.half(n)
   let n2: Int = s
   let _ = (s, t, n2)
-  return n % 50
+  return n.abs() % 50
 }
 
 // Comparing one with its base only reads it as its base type (DOC-SPEC

@@ -1,0 +1,356 @@
+module app
+
+import std.net
+
+// Each value below enters a refinement with no proof by the interval rules
+// of DOC-SPEC 12: E0700 at the value, once (design 058).
+
+type Pct = Int in 0..=100
+
+type Small = Int in 0..=9
+
+type Neg = Int in -5..=-1
+
+type Ratio = Float in 0.0..=1.0
+
+type Name = String len 1..=3
+
+type Short = List<Int> len 0..=2
+
+type Sku = String matching "[A-Z]-[0-9]{3}"
+
+let cap: Int = 10
+
+type Capped = Int in 0..=cap
+
+type Gauge = { level: Pct }
+
+type Level =
+  | Fixed(p: Pct)
+  | Off
+
+// Sites.
+fn tail(x: Int) -> Pct { x }
+
+fn early(x: Int) -> Pct {
+  if x > 50 {
+    return x
+  }
+  return 0
+}
+
+fn takes(p: Pct) -> Int { p }
+
+impl Gauge {
+  fn plus(self, p: Pct) -> Int {
+    self.level + p
+  }
+}
+
+fn sites(x: Int; g: Gauge) -> Int {
+  let a = takes(x)
+  let b = g.plus(x)
+  let f: fn(Pct) -> Int = takes
+  let c = f(x)
+  let lam = fn(p: Pct) { p }
+  let d = lam(x)
+  let e: Pct = x
+  var v: Pct = 0
+  v = x
+  let r = Gauge(x)
+  let l = Fixed(x)
+  let o: Option<Pct> = Some(x)
+  let k: Result<Pct, String> = Ok(x)
+  return a + b + c + d + e + v + r.level + count(l) + o.or(0) + k.or(0)
+}
+
+fn count(l: Level) -> Int {
+  match l {
+    Fixed(p) => p,
+    Off => 0,
+  }
+}
+
+fn power(n: Int) -> Int {
+  2.pow(n)
+}
+
+fn same<T>(x: T) -> T { x }
+
+fn generic(x: Int) -> Pct {
+  same(x)
+}
+
+fn arm(x: Int; first: Bool) -> Pct {
+  if first {
+    x
+  } else {
+    0
+  }
+}
+
+fn match_arm(x: Int) -> Pct {
+  match x {
+    0 => 0,
+    _ => x,
+  }
+}
+
+fn closure() -> fn(Int) -> Pct {
+  fn(x) { x }
+}
+
+let top: Pct = 50 + 100
+
+// Two `if`s and a tail are all sites: one E0700, at the value.
+fn nested(x: Int; c: Bool, d: Bool) -> Pct {
+  if c {
+    if d {
+      x
+    } else {
+      2
+    }
+  } else {
+    1
+  }
+}
+
+// Write-back through `mut` (IV-7).
+fn widen(x: mut Int) {
+  x = x + 100
+}
+
+fn write_back(p: Pct) -> Pct {
+  var q: Pct = p
+  widen(mut q)
+  let w: fn(mut Int) -> () = widen
+  w(mut q)
+  return q
+}
+
+fn push(xs: Short) -> Short {
+  var ys = xs
+  ys.push(4)
+  return ys
+}
+
+// Each rule's failing form.
+fn plus_one(p: Pct) -> Pct {
+  p + 1
+}
+
+fn signed_remainder(n: Int) -> Small {
+  n % 10
+}
+
+fn too_wide(n: Int) -> Small {
+  n.min(9)
+}
+
+fn too_wide_max(n: Int) -> Small {
+  n.max(0)
+}
+
+fn abs_wide(n: Neg) -> Small {
+  n.abs() + 5
+}
+
+fn clamp_wide(n: Int) -> Small {
+  n.clamp(low: 0, high: 10)
+}
+
+fn conversion(b: Int8) -> Byte {
+  Int(b)
+}
+
+fn swapped(n: Natural) -> Pct {
+  if !(n > 100) {
+    50
+  } else {
+    n
+  }
+}
+
+fn else_branch(n: Natural) -> Pct {
+  if n <= 100 {
+    1
+  } else {
+    n
+  }
+}
+
+fn not_never(n: Int) -> Pct {
+  if n < 0 {
+    let _ = takes(0)
+  }
+  if n > 100 {
+    let _ = takes(0)
+  }
+  return n
+}
+
+fn middle_arm(n: Natural) -> Small {
+  match n {
+    3..=5 => 0,
+    _ => n,
+  }
+}
+
+fn either_true(n: Int) -> Pct {
+  if n < 0 || n > 100 {
+    n
+  } else {
+    0
+  }
+}
+
+fn from_var(n: Int) -> Pct {
+  var m = n
+  if m < 50 {
+    return m
+  }
+  return 0
+}
+
+fn relation(a: Int; b: Int) -> Pct {
+  if a < b && b < 10 && a > 0 {
+    b - a
+  } else {
+    0
+  }
+}
+
+fn from_call() -> Pct {
+  seven()
+}
+
+fn seven() -> Int { 7 }
+
+fn from_other_file() -> Small { computed }
+
+// Literals, and the literal-only forms.
+fn too_big() -> Pct { 101 }
+
+fn ratio(f: Float) -> Ratio { f }
+
+fn ratio_literal() -> Ratio { 1.5 }
+
+fn name(s: String) -> Name { s }
+
+fn long_name() -> Name { "abcd" }
+
+fn short(xs: List<Int>) -> Short { xs }
+
+fn sku() -> Sku { "A-123" }
+
+fn capped() -> Capped { 1 }
+
+// A generic `Sub` at a refinement (IV-14, #277).
+fn sub<T: Sub>(a: T; b: T) -> T {
+  a - b
+}
+
+fn zero() -> Neg {
+  sub(-1, b: -1)
+}
+
+// After an E0700 the value has its refined type: no second report.
+fn after(x: Int) -> Int {
+  let p: Positive = x
+  return 10 / p
+}
+
+// A std refinement: `n` may be any `Int`.
+fn port(n: Int) -> net.Port { n }
+
+// Any bound whose interface can hand back `Self` computed at the base
+// (IV-14, ruling #277).
+interface Twice {
+  fn twice(self) -> Self
+}
+
+impl Twice for Int {
+  fn twice(self) -> Int {
+    self * 2
+  }
+}
+
+fn doubled<T: Twice>(x: T) -> T {
+  x.twice()
+}
+
+fn through_twice(p: Pct) -> Pct {
+  doubled(p)
+}
+
+// A `len` or `Float` bound that is not a literal, and a range over
+// `String`, prove nothing (IV-9).
+let most: Int = 3
+
+type Label = String len 1..=most
+
+fn label(s: String) -> Label { s }
+
+let top_ratio: Float = 1.0
+
+type Share = Float in 0.0..=top_ratio
+
+fn share() -> Share { 0.5 }
+
+type Letter = String in "a"..="m"
+
+fn letter() -> Letter { "b" }
+
+// A field reads its declared type: `Pct` is not within `Small`.
+fn from_field(g: Gauge) -> Small {
+  g.level
+}
+
+// Each operator's interval can leave the range.
+fn minus(a: Small; b: Small) -> Small {
+  a - b
+}
+
+fn times(a: Small; b: Small) -> Small {
+  a * b
+}
+
+fn negative(s: Small) -> Small {
+  -s
+}
+
+fn halved(p: Pct) -> Small {
+  p / 2
+}
+
+// `%` keeps the dividend's sign (IV-6).
+fn signed_rem(n: Int) -> Small {
+  n % 10
+}
+
+fn takes_small(s: Small) -> Bool {
+  s > 3
+}
+
+// `&&` narrows its right operand by its left, here only from below
+// (IV-15).
+fn half_guarded(x: Int) -> Bool {
+  x > 0 && takes_small(x)
+}
+
+// A `for` binder has its type's range (IV-11).
+fn looped() -> Int {
+  var total = 0
+  for i in 0..5 {
+    if takes_small(i) {
+      total = total + 1
+    }
+  }
+  return total
+}
+
+// `"""` text past the length.
+fn long_block() -> Name {
+  """
+      abcd"""
+}

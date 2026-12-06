@@ -42,29 +42,27 @@ FAIL  app.test_more_than_1024_tasks
       src/main_test.agl:148:9: trap OutOfMemory: more than 1024 tasks at once
 FAIL  app.test_deep_tasks_count_with_the_heap
       src/main.agl:16:6: trap OutOfMemory: the heap passed its limit of 512 MiB
-FAIL  app.test_a_capacity_of_zero
-      src/main_test.agl:170:51: refinement not proved: `Positive` is 1.., and the value is 0 (E0700 is not built yet, #241)
 FAIL  app.test_the_body_trap_wins
-      src/main_test.agl:180:7: trap Assertion: the body's own
+      src/main_test.agl:173:7: trap Assertion: the body's own
 FAIL  app.test_a_group_value_check
-      src/main_test.agl:190:3: t.equal: the values differ
+      src/main_test.agl:183:3: t.equal: the values differ
           got:  "done"
           want: "other"
 FAIL  app.test_join_inside_a_deadline
-      src/main_test.agl:204:3: t.equal: the values differ
+      src/main_test.agl:197:3: t.equal: the values differ
           got:  TimedOut
           want: Finished(1)
 FAIL  app.test_closed_on_the_last_release
-      src/main_test.agl:209:3: t.equal: the values differ
+      src/main_test.agl:202:3: t.equal: the values differ
           got:  None
           want: Some(1)
 FAIL  app.test_after_gives_one_value
-      src/main_test.agl:225:3: t.equal: the values differ
+      src/main_test.agl:218:3: t.equal: the values differ
           got:  "none"
           want: "some"
 FAIL  app.test_each_order_check
-      src/main_test.agl:230:3: t.equal: the values differ
+      src/main_test.agl:223:3: t.equal: the values differ
           got:  [2, 4, 6]
           want: [6, 4, 2]
 
-21 tests: 0 passed, 21 failed
+20 tests: 0 passed, 20 failed

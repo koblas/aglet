@@ -39,7 +39,7 @@ fn test_adapters(t: Test) {
     want: [16, 25],
   )
   t.equal(
-    xs.flat_map(fn(x) { Seq.repeat(x).limit(x % 3) })
+    xs.flat_map(fn(x) { Seq.repeat(x).limit(x.abs() % 3) })
       .to_list(),
     want: [1, 2, 2, 4, 5, 5],
   )

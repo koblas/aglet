@@ -229,7 +229,11 @@ fn test_a_list_too_short(t: Test) {
 }
 
 fn test_bytes_too_short(t: Test) {
-  t.equal(json.decode<Key>("\"\""), want: Ok("a".to_bytes()))
+  t.equal(
+    json.decode<Key>("\"\"")
+      .map(fn(k) { k.len() }),
+    want: Ok(1),
+  )
 }
 
 fn test_prelude_refinements(t: Test) {

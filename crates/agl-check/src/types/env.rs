@@ -618,6 +618,36 @@ impl<'a> Env<'a> {
         }
     }
 
+    /// Whether a call through interface `iface` may hand back a value of
+    /// `Self`, or write one back, that its impl computed at the implementing
+    /// type's base: a member that names `Self` or takes anything `mut`
+    /// (decision IV-14). `Data`, `Json`, `Show` and `Ord` cannot; a std
+    /// interface is taken to.
+    pub(crate) fn iface_yields_self(&self, iface: &Def) -> bool {
+        match iface {
+            Def::Prelude(n) => matches!(*n, "Add" | "Sub" | "Mul"),
+            Def::Std(..) => true,
+            Def::Pkg { module, name } => {
+                let Some(it) = self.table(*module).and_then(|tb| tb.types.get(&**name)) else {
+                    return false;
+                };
+                let Some(ast) = self.ast(it.unit) else {
+                    return false;
+                };
+                ast.nodes(it.node)
+                    .filter(|&f| ast.kind(f) == Some(SyntaxKind::FnSig))
+                    .any(|f| {
+                        let sp = ast.span(f);
+                        ast.src
+                            .get(sp.start as usize..sp.end as usize)
+                            .unwrap_or("")
+                            .split(|c: char| !c.is_alphanumeric() && c != '_')
+                            .any(|w| matches!(w, "Self" | "mut"))
+                    })
+            }
+        }
+    }
+
     /// The function names std interface `module.name` declares.
     pub(crate) fn std_iface_methods(&self, module: &str, name: &str) -> Vec<String> {
         self.std

@@ -63,14 +63,6 @@ fn test_an_empty_host_name(t: Test) {
   testing.host(t.io, "", handler: hello)
 }
 
-// A port outside `net.Port` fails the test where it enters (RC-1).
-fn test_a_port_out_of_range(t: Test) {
-  match t.io.net.connect(host: "a.test", port: 70000) {
-    Ok(c) => c.reader().close(),
-    Err(_) => {},
-  }
-}
-
 fn out_of_range(io: Io, req: http.Request) -> http.Response {
   http.Response(status: 700, headers: [], body: Bytes.empty())
 }
@@ -80,11 +72,6 @@ fn again(io: Io, req: http.Request) -> http.Response {
     Ok(r) => r,
     Err(_) => http.text(500, "failed"),
   }
-}
-
-// A status outside `http.Status` fails the test (RC-1).
-fn test_a_text_status_out_of_range(t: Test) {
-  let _ = http.text(99, "x")
 }
 
 fn test_a_handler_status_out_of_range(t: Test) -> Result<(), http.Error | Cancelled> {

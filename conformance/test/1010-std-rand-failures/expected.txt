@@ -1,16 +1,14 @@
 FAIL  app.test_hex_past_the_heap_limit
-      src/main_test.agl:17:11: trap OutOfMemory: the heap passed its limit of 16 MiB
+      src/main_test.agl:13:11: trap OutOfMemory: the heap passed its limit of 16 MiB
 FAIL  app.test_token_past_the_heap_limit
-      src/main_test.agl:21:11: trap OutOfMemory: the heap passed its limit of 16 MiB
+      src/main_test.agl:17:11: trap OutOfMemory: the heap passed its limit of 16 MiB
 FAIL  app.test_secure_bytes_past_the_heap_limit
-      src/main_test.agl:25:11: trap OutOfMemory: the heap passed its limit of 16 MiB
+      src/main_test.agl:21:11: trap OutOfMemory: the heap passed its limit of 16 MiB
 FAIL  app.test_seeded_bytes_past_the_heap_limit
-      src/main_test.agl:30:11: trap OutOfMemory: the heap passed its limit of 16 MiB
+      src/main_test.agl:26:11: trap OutOfMemory: the heap passed its limit of 16 MiB
 FAIL  app.test_a_shuffled_copy_past_the_heap_limit
-      src/main_test.agl:37:11: trap OutOfMemory: the heap passed its limit of 16 MiB
+      src/main_test.agl:33:11: trap OutOfMemory: the heap passed its limit of 16 MiB
 FAIL  app.test_a_secure_shuffled_copy_past_the_heap_limit
-      src/main_test.agl:42:11: trap OutOfMemory: the heap passed its limit of 16 MiB
-FAIL  app.test_a_hex_of_no_bytes
-      src/main_test.agl:47:50: refinement not proved: `Positive` is 1.., and the value is 0 (E0700 is not built yet, #241)
+      src/main_test.agl:38:11: trap OutOfMemory: the heap passed its limit of 16 MiB
 
-7 tests: 0 passed, 7 failed
+6 tests: 0 passed, 6 failed
