@@ -31,15 +31,3 @@ pub fn sum<T: Add>(a: T; b: T) -> T {
 pub fn values(xs: List<Chaos>) -> List<Int> {
   xs.map(fn(c) { c.value })
 }
-
-pub type Lost = new Int
-
-/// Each `More` holds a deeper type: `Nest<T>`, `Nest<Option<T>>`, …, so
-/// a search for a `Lost` never runs out of types to visit.
-pub type Nest<T> =
-  | Leaf(v: T)
-  | More(next: Nest<Option<T>>)
-
-pub fn deepest(n: Nest<Lost>) -> Option<Lost> {
-  n.find_cause<Lost>()
-}

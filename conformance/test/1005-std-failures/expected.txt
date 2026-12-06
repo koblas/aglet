@@ -39,7 +39,5 @@ FAIL  app.test_question_mark_returns_err
       returned Err("no word")
 FAIL  app.test_question_mark_on_none
       returned Err("empty")
-FAIL  app.test_show_of_an_option
-      src/main_test.agl:69:14: not built yet in the bootstrap interpreter: `Show` of `Option<Int>` (#121)
 
-13 tests: 0 passed, 13 failed
+12 tests: 0 passed, 12 failed

@@ -18,7 +18,3 @@ fn test_an_inconsistent_cmp_gives_a_permutation(t: Test) {
   t.equal(values(xs.sort()).sort(), want: [1, 1, 2, 3])
   t.equal(values(xs.seq().to_set().to_list()).sort(), want: [1, 1, 2, 3])
 }
-
-fn test_find_cause_in_a_type_that_does_not_close(t: Test) {
-  t.equal(deepest(Leaf(Lost(1))), want: Some(Lost(1)))
-}

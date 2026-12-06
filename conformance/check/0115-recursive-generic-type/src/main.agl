@@ -1,0 +1,18 @@
+module app
+
+// A generic type that holds itself with the same arguments, or that
+// grows the arguments of another type that does not lead back, has
+// finitely many copies (#256, ruling #251).
+pub type Tree<T> = { kids: List<Tree<T>>, v: T }
+
+pub type Pair<A, B> = { left: Option<Pair<A, B>>, a: A, b: B }
+
+pub type Swap<A, B> = { next: Option<Swap<B, A>>, a: A }
+
+pub type Wrap<T> = { v: T }
+
+pub type Outer<T> = { w: Wrap<List<T>>, rest: Option<Outer<T>> }
+
+pub fn size(t: Tree<Int>, o: Outer<Int>) -> Int {
+  t.v + o.w.v.size()
+}

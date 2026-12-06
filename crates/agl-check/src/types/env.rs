@@ -1080,7 +1080,7 @@ impl<'a> Env<'a> {
         (ast.kind(it.node) == Some(SyntaxKind::TypeDecl)).then_some((it.unit, it.node))
     }
 
-    fn decl_scope(&self, unit: usize, decl: u32) -> Scope {
+    pub(crate) fn decl_scope(&self, unit: usize, decl: u32) -> Scope {
         let names = self
             .ast(unit)
             .map(|a| Self::tparam_names(&a, decl))

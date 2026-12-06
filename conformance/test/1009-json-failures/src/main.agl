@@ -12,10 +12,6 @@ pub type Code = String len 1..=3
 
 pub type Sku = String matching "[A-Z]-[0-9]{3}"
 
-pub type Nest<T> =
-  | End
-  | More(next: Nest<List<T>>)
-
 pub type Ref = new Int
 
 pub type Ratio = Float in 0.0..=1.0

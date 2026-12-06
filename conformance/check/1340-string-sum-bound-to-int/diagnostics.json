@@ -1,0 +1,242 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0038",
+    "docs": "agl explain E0038",
+    "fixes": [],
+    "message": "`String` has no `+`: embed values with an `f` literal, as in `f\"{a}{b}\"`",
+    "related": [],
+    "rule": "foreign-string-concat",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0042",
+    "docs": "agl explain E0042",
+    "fixes": [],
+    "message": "there is no `%` formatting: embed values with an `f` literal, as in `f\"total: {n}\"`",
+    "related": [],
+    "rule": "foreign-interpolation",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0038",
+    "docs": "agl explain E0038",
+    "fixes": [],
+    "message": "`String` has no `+`: embed values with an `f` literal, as in `f\"{a}{b}\"`",
+    "related": [],
+    "rule": "foreign-string-concat",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0038",
+    "docs": "agl explain E0038",
+    "fixes": [],
+    "message": "`String` has no `+`: embed values with an `f` literal, as in `f\"{a}{b}\"`",
+    "related": [],
+    "rule": "foreign-string-concat",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0038",
+    "docs": "agl explain E0038",
+    "fixes": [],
+    "message": "`String` has no `+`: embed values with an `f` literal, as in `f\"{a}{b}\"`",
+    "related": [],
+    "rule": "foreign-string-concat",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Float`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "E0042",
+    "docs": "agl explain E0042",
+    "fixes": [],
+    "message": "there is no `%` formatting: embed values with an `f` literal, as in `f\"total: {n}\"`",
+    "related": [],
+    "rule": "foreign-interpolation",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `Float`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 40
+      }
+    }
+  }
+]

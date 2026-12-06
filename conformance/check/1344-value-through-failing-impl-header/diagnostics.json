@@ -1,0 +1,102 @@
+[
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Int` does not implement `stream.Source`, which the `impl` behind `stream.Reader.over` needs of its `S`: pass a type that implements `stream.Source`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Plain` does not implement `Show`, which the `impl` behind `Box.make` needs of its `T`: pass a type that implements `Show`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Plain` does not implement `Ord`, which the `impl` behind `least` needs of its `T`: pass a type that implements `Ord`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Bool` does not implement `Ord`, which the `impl` behind `min` needs of its `T`: pass a type that implements `Ord`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Bool` does not implement `Ord`, which the `impl` behind `max` needs of its `T`: pass a type that implements `Ord`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 41
+      }
+    }
+  }
+]

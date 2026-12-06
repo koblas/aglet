@@ -287,6 +287,7 @@ fn names(
     }
     types::consts::check(&env, &reach, &mut extra);
     types::inst_cycle::check(&env, env.units, &facts, &mut extra);
+    types::inst_cycle::check_types(&env, env.units, &mut extra);
     let graph = api.then(|| {
         api::graph::build(
             &env,
@@ -571,10 +572,15 @@ mod tests {
         let got = one(MANIFEST, &[("src/main.agl", src.as_bytes())]);
         let took = at.elapsed();
         // Its function field is found before the budget runs out: every
-        // use is E0250 and E0253. E0010: the source is not formatted.
+        // use is E0250 and E0253, and the type is E0251 once (T-27).
+        // E0010: the source is not formatted.
         let count = |code: &str| got.iter().filter(|(_, c)| *c == code).count();
         assert_eq!((count("E0250"), count("E0253")), (500, 500), "{got:?}");
-        assert_eq!(count("E0250") + count("E0253") + count("E0010"), got.len());
+        assert_eq!(count("E0251"), 1, "{got:?}");
+        assert_eq!(
+            count("E0250") + count("E0251") + count("E0253") + count("E0010"),
+            got.len()
+        );
         assert!(took < std::time::Duration::from_secs(3), "took {took:?}");
     }
 

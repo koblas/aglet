@@ -25,15 +25,16 @@ const SHOWN_PRELUDE: &[&str] = &["Cancelled", "Trap"];
 const NO_SHOW_PRELUDE: &[&str] = &["Ordering", "TrapKind"];
 
 /// The prelude collections, which have no `Show`: `f"{xs}"` on one is
-/// E0240, fixed with `string.debug` (DOC-SPEC 6).
-pub(crate) const NO_SHOW_CONTAINERS: &[&str] = &["List", "Map", "Set"];
+/// E0240, fixed with `string.debug` (DOC-SPEC 6). `Option` and `Result`
+/// are sums, which get no derived `Show` (DOC-SPEC 4), and the same fix.
+pub(crate) const NO_SHOW_CONTAINERS: &[&str] = &["List", "Map", "Set", "Option", "Result"];
 
-/// Whether `t` is a collection or tuple, whose text is `string.debug`'s
-/// and which can take no `impl Show` of its own.
+/// Whether `t` is a collection, tuple, `Option`, `Result` or `Seq`, whose
+/// text is `string.debug`'s and which can take no `impl Show` of its own.
 pub(crate) fn debug_only(t: &Ty) -> bool {
     match t {
         Ty::Tuple(_) => true,
-        Ty::Named(Def::Prelude(n), _) => NO_SHOW_CONTAINERS.contains(n),
+        Ty::Named(Def::Prelude(n), _) => NO_SHOW_CONTAINERS.contains(n) || *n == "Seq",
         _ => false,
     }
 }
@@ -393,10 +394,11 @@ fn builtin(t: &Ty, iface: &Def) -> Option<Tri> {
         Ty::Named(Def::Prelude(n), _) => match *i {
             "Show" if SHOWN_PRELUDE.contains(n) => yes(true),
             "Show" if NO_SHOW_PRELUDE.contains(n) => yes(false),
-            // `List`, `Map` and `Set` have no `Show` (DOC-SPEC 6): their
-            // text is `string.debug`'s. `Option`, `Result` and `Seq` wait
-            // for #121.
-            "Show" if NO_SHOW_CONTAINERS.contains(n) => yes(false),
+            // `List`, `Map` and `Set` have no `Show` (DOC-SPEC 6), nor do
+            // the sums `Option` and `Result` (DOC-SPEC 4): their text is
+            // `string.debug`'s. Nor does `Seq`, to which the spec gives no
+            // `Show` (decision SR-14).
+            "Show" if NO_SHOW_CONTAINERS.contains(n) || *n == "Seq" => yes(false),
             "Show" => Some(Tri::Unknown),
             "Ord" | "Add" | "Sub" | "Mul" => yes(false),
             _ => None,

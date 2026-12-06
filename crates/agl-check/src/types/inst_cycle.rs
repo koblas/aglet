@@ -21,7 +21,7 @@
 use super::consts::components;
 use super::{Def, Env, Facts, Ty, fit};
 use crate::Unit;
-use agl_syntax::{Diagnostic, Span};
+use agl_syntax::{Diagnostic, Span, SyntaxKind};
 use std::collections::HashMap;
 
 /// A type parameter: its unit, owner and index.
@@ -113,6 +113,43 @@ impl Graph {
     }
 }
 
+impl Graph {
+    /// The first growing edge of each cyclic set, in unit and source order,
+    /// once per span: two sets closed by one use or field are one cause.
+    fn cycles(&self) -> Vec<&Edge> {
+        let shape: Vec<Vec<(usize, ())>> = self
+            .edges
+            .iter()
+            .map(|es| es.iter().map(|e| (e.to, ())).collect())
+            .collect();
+        let comp = components(&shape);
+        let mut first: HashMap<usize, &Edge> = HashMap::new();
+        for (from, es) in self.edges.iter().enumerate() {
+            for e in es.iter().filter(|e| e.grows) {
+                let c = comp.get(from).copied();
+                if c.is_none() || c != comp.get(e.to).copied() {
+                    continue;
+                }
+                let Some(c) = c else { continue };
+                let slot = first.entry(c).or_insert(e);
+                if order(e) < order(slot) {
+                    *slot = e;
+                }
+            }
+        }
+        let mut found: Vec<&Edge> = first.into_values().collect();
+        found.sort_by(|a, b| order(a).cmp(&order(b)));
+        found.dedup_by_key(|e| (e.unit, e.at.start, e.at.end));
+        found
+    }
+}
+
+/// An edge's place in the report order: unit, span, then parameter, so
+/// the output is the same on every run.
+fn order(e: &Edge) -> (usize, u32, u32, &str, &str) {
+    (e.unit, e.at.start, e.at.end, &e.param, &e.given)
+}
+
 /// Pushes the type parameters `t` holds into `out`, once each.
 fn params(t: &Ty, out: &mut Vec<Key>, depth: usize) {
     if depth > 64 {
@@ -159,6 +196,113 @@ fn impl_params(t: &Ty, imp: u32, out: &mut Vec<(usize, String)>, depth: usize) {
     }
 }
 
+/// Pushes every package type `t` names, with its arguments, into `out`.
+fn named_pkg<'t>(t: &'t Ty, out: &mut Vec<(usize, &'t str, &'t [Ty])>, depth: usize) {
+    if depth > 64 {
+        return;
+    }
+    match t {
+        Ty::Named(d, xs) => {
+            if let Def::Pkg { module, name } = d {
+                out.push((*module, name, xs));
+            }
+            xs.iter().for_each(|x| named_pkg(x, out, depth + 1));
+        }
+        Ty::Tuple(xs) | Ty::Union(xs) => xs.iter().for_each(|x| named_pkg(x, out, depth + 1)),
+        Ty::Fn(xs, r) => {
+            xs.iter().for_each(|(_, x)| named_pkg(x, out, depth + 1));
+            named_pkg(r, out, depth + 1);
+        }
+        Ty::Unknown | Ty::Never | Ty::Unit | Ty::Prim(_) | Ty::Var(_) | Ty::Param(_) => {}
+    }
+}
+
+/// The outermost type nodes under `n` (a declaration's field types,
+/// variant payloads, newtype or refinement base), each with the node a
+/// report goes to: its field, or the type itself.
+fn type_nodes(ast: &crate::syntax::Ast<'_>, n: u32, out: &mut Vec<(u32, u32)>, depth: usize) {
+    if depth > 64 {
+        return;
+    }
+    let field = ast.kind(n) == Some(SyntaxKind::Field);
+    for c in ast.nodes(n) {
+        if ast.kind(c).is_some_and(SyntaxKind::is_type) {
+            out.push((c, if field { n } else { c }));
+        } else {
+            type_nodes(ast, c, out, depth + 1);
+        }
+    }
+}
+
+/// E0251 for a generic type whose fields, directly or through other
+/// types, use the type itself with type arguments that grow (DOC-SPEC 4,
+/// "Checked at the definition"; ruling #251): its copies never end,
+/// whether or not it is used. One graph node per type parameter of a
+/// package type; a field type that gives parameter `Q` of a package type
+/// the type `A` adds an edge from every parameter `A` holds to `Q`,
+/// growing when `A` is more than that parameter. One E0251 per cyclic set,
+/// at the field that holds its first growing edge.
+pub(crate) fn check_types(env: &Env<'_>, units: &[Unit], out: &mut [Vec<Diagnostic>]) {
+    let mut decls: Vec<(usize, u32)> = env
+        .tables
+        .iter()
+        .flat_map(|tb| tb.types.values().map(|it| (it.unit, it.node)))
+        .collect();
+    decls.sort_unstable();
+    decls.dedup();
+    let mut g = Graph::default();
+    for (unit, decl) in decls {
+        let Some(ast) = units.get(unit).and_then(Unit::ast) else {
+            continue;
+        };
+        if ast.kind(decl) != Some(SyntaxKind::TypeDecl)
+            || ast.node_of(decl, SyntaxKind::TypeParams).is_none()
+        {
+            continue;
+        }
+        let sc = env.decl_scope(unit, decl);
+        let mut roots = Vec::new();
+        for def in [
+            SyntaxKind::RecordDef,
+            SyntaxKind::SumDef,
+            SyntaxKind::NewtypeDef,
+            SyntaxKind::RefineDef,
+        ] {
+            if let Some(d) = ast.node_of(decl, def) {
+                type_nodes(&ast, d, &mut roots, 0);
+            }
+        }
+        for (tn, at) in roots {
+            let t = env.lower(&sc, tn);
+            let mut uses = Vec::new();
+            named_pkg(&t, &mut uses, 0);
+            for (module, name, args) in uses {
+                let Some((u2, d2)) = env.type_decl(module, name) else {
+                    continue;
+                };
+                let names = env
+                    .ast(u2)
+                    .map(|a| Env::tparam_names(&a, d2))
+                    .unwrap_or_default();
+                for (i, a) in args.iter().enumerate() {
+                    let q = names.get(i).map(String::as_str).unwrap_or("T");
+                    let q = format!("{q}` of `{name}");
+                    g.give(env, unit, ast.span(at), (u2, d2, i), &q, a);
+                }
+            }
+        }
+    }
+    for e in g.cycles() {
+        let message = format!(
+            "instantiation cycle: this field gives `{}` the type `{}`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
+            e.param, e.given
+        );
+        if let Some(v) = out.get_mut(e.unit) {
+            v.push(Diagnostic::error("E0251", e.at, message));
+        }
+    }
+}
+
 /// The interfaces an operator may go through.
 const OPERATORS: &[&str] = &["Ord", "Add", "Sub", "Mul"];
 
@@ -196,30 +340,7 @@ pub(crate) fn check(env: &Env<'_>, units: &[Unit], facts: &[Facts], out: &mut [V
             }
         }
     }
-    let shape: Vec<Vec<(usize, ())>> = g
-        .edges
-        .iter()
-        .map(|es| es.iter().map(|e| (e.to, ())).collect())
-        .collect();
-    let comp = components(&shape);
-    // The first growing edge of each cyclic set, in unit and source order.
-    let mut first: HashMap<usize, &Edge> = HashMap::new();
-    for (from, es) in g.edges.iter().enumerate() {
-        for e in es.iter().filter(|e| e.grows) {
-            let c = comp.get(from).copied();
-            if c.is_none() || c != comp.get(e.to).copied() {
-                continue;
-            }
-            let Some(c) = c else { continue };
-            let slot = first.entry(c).or_insert(e);
-            if (e.unit, e.at.start) < (slot.unit, slot.at.start) {
-                *slot = e;
-            }
-        }
-    }
-    let mut found: Vec<&Edge> = first.into_values().collect();
-    found.sort_by_key(|e| (e.unit, e.at.start));
-    for e in found {
+    for e in g.cycles() {
         let message = format!(
             "instantiation cycle: this call gives `{}` the type `{}`, and the generic calls lead back to it, so each round needs a copy for a larger type",
             e.param, e.given

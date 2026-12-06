@@ -1,0 +1,12 @@
+module app
+
+import std.string
+
+// `Option` and `Result` are sums, with no derived `Show`, and `Seq` has
+// none: a placeholder of one is E0240, fixed with `string.debug` (#121,
+// decision SR-14).
+fn shows(o: Option<Int>, r: Result<Int, String>, s: Seq<Int>) -> String { f"{o} {r} {s}" }
+
+fn fixed(o: Option<Int>, r: Result<Int, String>, s: Seq<Int>) -> String {
+  f"{string.debug(o)} {string.debug(r)} {string.debug(s.to_list())}"
+}

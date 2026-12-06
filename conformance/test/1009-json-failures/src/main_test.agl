@@ -185,12 +185,6 @@ fn test_a_matching_refinement(t: Test) {
   t.equal(json.decode<Sku>("\"A-100\"").is_ok(), want: true)
 }
 
-// JS-15: a codec that does not close stops at the bound.
-fn test_a_codec_that_does_not_close(t: Test) {
-  let n: Nest<Int> = End
-  t.equal(json.encode(n), want: "")
-}
-
 // JS-6: a lone surrogate escape and a leading byte order mark are refused.
 fn test_a_lone_surrogate(t: Test) {
   t.equal(json.parse("\"\\ud800\""), want: Ok(json.Null))

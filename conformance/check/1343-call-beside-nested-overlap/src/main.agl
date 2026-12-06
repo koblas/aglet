@@ -1,0 +1,39 @@
+module app
+
+type Tally = { n: Int }
+
+fn bump(t: mut Tally) -> Int {
+  t.n = t.n + 1
+  return t.n
+}
+
+fn g(a: Int; b: Int) -> Int {
+  a + b
+}
+
+// An argument that has its E0410 for `c` does not quiet the call around
+// it: the call's own change site is a second cause, since fixing the
+// inner overlap leaves it standing (#118, FL-17).
+fn operand_inside() -> Int {
+  var c = Tally(0)
+  return g(c.n + bump(mut c), b: bump(mut c))
+}
+
+fn call_inside() -> Int {
+  var c = Tally(0)
+  return g(g(c.n, b: bump(mut c)), b: bump(mut c))
+}
+
+// Another root is still judged by the outer call.
+fn other_root() -> Int {
+  var c = Tally(0)
+  var d = Tally(0)
+  return g(c.n + bump(mut c) + d.n, b: bump(mut d))
+}
+
+// No overlap, no report.
+fn apart() -> Int {
+  var c = Tally(0)
+  let x = bump(mut c)
+  return g(c.n, b: x)
+}

@@ -1,5 +1,45 @@
 [
   {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this field gives `T` of `P` the type `List<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this field gives `T` of `Q` the type `List<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 10
+      }
+    }
+  },
+  {
     "code": "E0250",
     "docs": "agl explain E0250",
     "fixes": [],
@@ -76,6 +116,26 @@
       "start": {
         "col": 3,
         "line": 40
+      }
+    }
+  },
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this field gives `T` of `G` the type `W<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 47
       }
     }
   },
