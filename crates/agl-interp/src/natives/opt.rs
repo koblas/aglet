@@ -1,4 +1,5 @@
-//! `Option` and `Result` members (DOC-SPEC 13, "Collections").
+//! `Option` and `Result` members (DOC-SPEC 13, "Collections"), and
+//! `Ordering`'s.
 
 use super::{Entry, arg};
 use crate::eval::{Eval, Interp, internal};
@@ -6,6 +7,10 @@ use crate::value::Value;
 use agl_ir::Loc;
 
 pub(super) const ENTRIES: &[Entry] = &[
+    Entry(&["Ordering"], "reverse", |i, _, a, _| {
+        let o = i.ordering_of(arg(a, 0)?)?;
+        Ok(i.ordering(o.reverse()))
+    }),
     Entry(&["Option"], "is_some", |_, _, a, _| {
         Ok(Value::Bool(variant(a)?.0 == 0))
     }),

@@ -1,5 +1,7 @@
 module app
 
+import std.fs
+
 type Point = { x: Int, y: Int }
 
 impl Point {
@@ -73,7 +75,14 @@ fn half(n: Int) -> Int
   h
 }
 
-// A tail from a std member the checker does not model (RT-8, SL-6).
+// A tail from a member the checker does not model (RT-8): a std record's
+// field is untyped until #149, so the tail's type is unknown.
+fn sized_entry(e: fs.Entry) -> Natural {
+  let f = e
+  f.size
+}
+
+// A tail from a member a closed type lacks is its E0199 alone (SB-1).
 fn trimmed(s: String) -> String {
   let t = s
   t.shouted()

@@ -1,0 +1,85 @@
+module app
+
+// A primitive or a listed prelude type is closed to members it lacks
+// (decision SB-1), but everything it has is still found: its listing,
+// the built-in interface methods, a package impl, a blanket impl and,
+// for a refinement, its base's members.
+
+interface Twice {
+  fn twice(self) -> Int
+}
+
+impl Twice for Int {
+  fn twice(self) -> Int {
+    self * 2
+  }
+}
+
+interface Make {
+  fn make() -> Self
+}
+
+impl Make for Int {
+  fn make() -> Int { 0 }
+}
+
+interface Blank {
+  fn blank(self) -> Int
+}
+
+impl<T: Show> Blank for T {
+  fn blank(self) -> Int { 0 }
+}
+
+interface Sized {
+  fn sized(self) -> Int
+}
+
+impl Sized for List<Int> {
+  fn sized(self) -> Int {
+    self.len()
+  }
+}
+
+pub type Small = Int in 0..=9
+
+pub fn listed(xs: List<Int>, x: Int, s: String, n: Natural, k: Small) -> Int {
+  let shown = x.show()
+  let order = x.cmp(3)
+  let more = x.add(1)
+  return xs.len() +
+    x.abs() +
+    s.len() +
+    shown.len() +
+    n.abs() +
+    k.abs() +
+    more +
+    match order {
+      Less => 0,
+      Equal => 1,
+      Greater => 2,
+    }
+}
+
+pub fn impls(xs: List<Int>, x: Int) -> Int {
+  x.twice() + 3.twice() + x.blank() + true.blank() + xs.sized()
+}
+
+pub fn options(o: Option<Int>, r: Result<Int, String>) -> Int {
+  o.or(0) + r.or(0)
+}
+
+// Every integer type's `abs`, `min`, `max`, `clamp`, each typed over the
+// type (ruling #261), and `Ordering.reverse` (ruling #262).
+pub fn sized(i: Int8, u: UInt64, a: Int; b: Int) -> Ordering {
+  let small: Int8 = i.abs().min(i).max(i).clamp(low: i, high: i)
+  let big: UInt64 = u.abs().clamp(low: u, high: u)
+  let _ = small
+  let _ = big
+  return a.cmp(b).reverse()
+}
+
+pub fn through_types() -> Option<Int> {
+  let _ = Int.make()
+  return Int.parse("3")
+}

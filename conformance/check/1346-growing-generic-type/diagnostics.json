@@ -23,13 +23,13 @@
     "code": "E0251",
     "docs": "agl explain E0251",
     "fixes": [],
-    "message": "instantiation cycle: this field gives `T` of `S` the type `Set<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
+    "message": "instantiation cycle: this field gives `T` of `S` the type `Option<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
     "related": [],
     "rule": "instantiation-cycle",
     "severity": "error",
     "span": {
       "end": {
-        "col": 19,
+        "col": 22,
         "line": 9
       },
       "file": "src/main.agl",
@@ -143,13 +143,13 @@
     "code": "E0251",
     "docs": "agl explain E0251",
     "fixes": [],
-    "message": "instantiation cycle: this field gives `T` of `Tup` the type `Set<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
+    "message": "instantiation cycle: this field gives `T` of `Tup` the type `Option<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
     "related": [],
     "rule": "instantiation-cycle",
     "severity": "error",
     "span": {
       "end": {
-        "col": 48,
+        "col": 51,
         "line": 33
       },
       "file": "src/main.agl",

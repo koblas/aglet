@@ -28,6 +28,7 @@ use std::rc::Rc;
 mod member;
 pub(in crate::types) use member::{listed, self_only_receiver};
 mod capture;
+pub(super) use capture::second_class;
 mod convert;
 mod exhaust;
 mod linear;
@@ -491,6 +492,9 @@ pub(crate) struct Facts {
     /// Each `FieldExpr` reading a field of a std record whose body the
     /// checker does not type yet (#149, design 037): read by name.
     pub(crate) loose_fields: HashSet<u32>,
+    /// Each `T.min_value` or `T.max_value` of an integer type: its value
+    /// and type (decision SB-2).
+    pub(crate) int_consts: HashMap<u32, (i128, Prim)>,
     /// Each node naming a std module's constructor, `env.Platform` or
     /// `fs.NotFound`: its module and name (design 037).
     pub(crate) std_ctors: HashMap<u32, (&'static str, String)>,
@@ -2397,7 +2401,8 @@ impl Walk<'_, '_> {
 
     /// The prelude type a type path `Int` names, when section 13 lists its
     /// members and no package type of that name shadows it (design 027):
-    /// a package `type List` is E0196 already, and its own members serve.
+    /// a package `type List` is E0196 already, and its own members serve;
+    /// one dropped by that E0196 is not read as the prelude type either.
     fn prelude_type_path(&self, base: u32) -> Option<crate::types::std_sigs::Owner> {
         if self.ast.kind(base)? != SyntaxKind::NameExpr {
             return None;
@@ -2406,7 +2411,7 @@ impl Walk<'_, '_> {
         if self
             .env
             .table(self.module)
-            .is_some_and(|tb| tb.types.contains_key(name))
+            .is_some_and(|tb| tb.types.contains_key(name) || tb.dropped.contains(name))
         {
             return None;
         }

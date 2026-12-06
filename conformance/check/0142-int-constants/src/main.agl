@@ -1,0 +1,16 @@
+module app
+
+// `T.min_value` and `T.max_value` are constants of each integer type
+// (DOC-SPEC 4, decision SB-2), usable in a constant's initializer.
+
+let top: Int = Int.max_value
+
+let bottom: Int8 = Int8.min_value
+
+pub fn widest() -> UInt64 {
+  UInt64.max_value
+}
+
+pub fn span() -> Int {
+  top - Int32.max_value.to_int()
+}

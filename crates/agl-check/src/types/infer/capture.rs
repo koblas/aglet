@@ -20,7 +20,7 @@ pub(super) const SECOND_CLASS: &[&str] = &[
 
 /// Whether a value of `t` is itself second-class: a capability, `Task`,
 /// or a std type that holds a capability (`rand.Secure`).
-pub(super) fn second_class(t: &Ty) -> bool {
+pub(crate) fn second_class(t: &Ty) -> bool {
     match t {
         Ty::Named(Def::Prelude(n), _) => SECOND_CLASS.contains(n),
         Ty::Named(Def::Std(m, n), _) => holds_capability(m, n).is_some(),

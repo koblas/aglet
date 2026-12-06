@@ -7,10 +7,10 @@ use agl_ir::{FloatTy, IntTy, Loc};
 use std::cmp::Ordering;
 
 pub(super) const ENTRIES: &[Entry] = &[
-    Entry(&["Int"], "abs", abs),
-    Entry(&["Int"], "min", int_min),
-    Entry(&["Int"], "max", int_max),
-    Entry(&["Int"], "clamp", clamp),
+    Entry(INTS, "abs", abs),
+    Entry(INTS, "min", int_min),
+    Entry(INTS, "max", int_max),
+    Entry(INTS, "clamp", clamp),
     Entry(&["Int"], "pow", int_pow),
     Entry(&["Int"], "checked_div", checked_div),
     Entry(&["Int"], "checked_rem", checked_rem),

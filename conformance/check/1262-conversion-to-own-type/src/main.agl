@@ -15,7 +15,7 @@ fn takes(n: Int) -> Int { n }
 
 // Not a primary: the fix keeps the parentheses.
 fn grouped(a: Int32; b: Int32) -> Int32 {
-  Int32(a + b).abs()
+  Int32(a + b).wrapping_add(b)
 }
 
 fn nested(x: Int16) -> Int16 {

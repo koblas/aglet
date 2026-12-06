@@ -1,0 +1,57 @@
+module app
+
+// A member a primitive or a listed prelude type lacks is E0199
+// (decision SB-1, #100), through a value or a type path, and on a std
+// handle (#193). The unknown result adds no second diagnostic.
+
+pub type Small = Int in 0..=9
+
+pub fn values(xs: List<Int>, x: Int, s: String, o: Option<Int>, n: Natural, k: Small; b: Bool)
+  -> Int
+{
+  let _ = x.nope()
+  let _ = b.nope()
+  let _ = s.lenght()
+  let _ = o.nope()
+  let _ = n.nope()
+  let _ = k.nope()
+  return if xs.lenght() == 0 { 1 } else { 2 }
+}
+
+// A built-in interface method is a method: not a value, and through its
+// type it gets the receiver spelling's fix (MB-8).
+pub fn builtins(x: Int) -> String {
+  let _ = x.show
+  return Int.show(x)
+}
+
+// A literal receiver is judged as its number type, and `Bool` is closed
+// through its type path too.
+pub fn literals() -> Int {
+  let _ = 3.nope()
+  let _ = 2.5.nope()
+  let _ = Bool.nope
+  return 0
+}
+
+// Every integer type has `abs`, `min`, `max` and `clamp`, but `pow` is
+// `Int`'s alone, and `Float32` has none of `Float`'s members (ruling
+// #261, decision SB-4). `Ordering` is closed to all but `reverse`
+// (ruling #262, SB-5).
+pub fn sized(i: Int8, g: Float32, o: Ordering) -> Int8 {
+  let _ = g.is_nan()
+  let _ = o.flip()
+  return i.pow(2)
+}
+
+pub fn paths() -> Int {
+  let _ = List.nope()
+  return Int.nope_value
+}
+
+pub fn handle(rx: Receiver<Int>, io: Io) -> Result<Int, Cancelled> {
+  let _ = rx.nope(io)
+  return select {
+    _ = rx.recieve(io) => 0,
+  }
+}

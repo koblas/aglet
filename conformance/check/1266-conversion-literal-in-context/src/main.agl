@@ -37,7 +37,7 @@ fn nested() -> Int32 {
 
 // Elsewhere the type has no one place to go: E0010 with no fix.
 fn wanted(n: Option<Int32>) -> Int32 {
-  n.unwrap_or(0)
+  n.or(0)
 }
 
 fn elsewhere(x: Int32) -> Bool {
@@ -45,5 +45,5 @@ fn elsewhere(x: Int32) -> Bool {
   let z = x + Int32(4)
   let (p, q) = (Int16(1), 2)
   let _ = q
-  return wanted(v) < Int32(5).abs() - z + Int32(p)
+  return wanted(v) < Int32(5).wrapping_add(1) - z + Int32(p)
 }

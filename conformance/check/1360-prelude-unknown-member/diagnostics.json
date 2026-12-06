@@ -1,0 +1,397 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Int` has no field or method `nope`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Bool` has no field or method `nope`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `String` has no field or method `lenght`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Option<Int>` has no field or method `nope`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Natural` has no field or method `nope`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Small` has no field or method `nope`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `List<Int>` has no field or method `lenght`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`show` is a method of `Int`, and a method is not a value: call it, `….show(…)`, or wrap the call in `fn(…) { … }`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "x.show",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 25
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 25
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 25
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 25
+              }
+            }
+          }
+        ],
+        "title": "call `show` on its receiver"
+      }
+    ],
+    "message": "`show` is a method of `Int`: call it on its receiver, `x.show(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Float` has no field or method `nope`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Bool` has no associated function or constant `nope`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Float32` has no field or method `is_nan`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Ordering` has no field or method `flip`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Int8` has no field or method `pow`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `List` has no associated function or constant `nope`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 48
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 48
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Int` has no associated function or constant `nope_value`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 49
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 49
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Receiver<Int>` has no field or method `nope`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 53
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Receiver<Int>` has no field or method `recieve`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 55
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 55
+      }
+    }
+  }
+]

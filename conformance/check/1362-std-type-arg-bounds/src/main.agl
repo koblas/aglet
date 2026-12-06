@@ -1,0 +1,49 @@
+module app
+
+import std.json
+import std.stream
+
+// A written std type argument that fails its declaration's bound is
+// E0240 (#186), a `Map` key or a `Set` element that is not `Ord` too
+// (#45, decision SB-3); a wrong number of arguments is E0200.
+
+pub type Thing = { a: Int }
+
+pub fn reader(r: stream.Reader<Int>) -> Int { 0 }
+
+pub fn keyed(m: Map<Thing, Int>, s: Set<Thing>) -> Int { 0 }
+
+// `Bool`, tuples and `Option` have no `Ord` (decision T-23), and the
+// bound holds wherever the type is written.
+pub fn unordered(t: Map<(Int, Int), Int>, u: Set<Bool>, v: Set<Option<Int>>, w: List<Set<Thing>>)
+  -> Int
+{ 0 }
+
+pub fn decoded(s: String) -> Result<Set<Thing>, json.Error> {
+  json.decode<Set<Thing>>(s)
+}
+
+interface Tag {
+  fn tag(self) -> Int
+}
+
+impl Tag for Set<Thing> {
+  fn tag(self) -> Int { 0 }
+}
+
+// A capability or a resource as an element has its own E0440 or E0422,
+// and no E0240 besides.
+pub resource type Handle = { n: Int }
+
+pub fn stored(s: Set<Io>, m: Map<Handle, Int>) -> Int { 0 }
+
+pub fn unbounded<K, V>(m: Map<K, V>) -> Int { 0 }
+
+pub type Holder<T> = { s: Set<T> }
+
+pub fn counts(a: List<Int, Int>, b: stream.Reader<Int, Int>) -> Int { 0 }
+
+pub fn built(t: Thing) -> Int {
+  let m: Map<Thing, Int> = Map.from([(t, 1)])
+  return m.len()
+}

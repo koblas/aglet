@@ -94,8 +94,8 @@ impl Walk<'_, '_> {
                 let span = self.ast.span(op);
                 // An unknown name or a bad call in the expression is its
                 // own root cause. An unknown type is taken to be one: the
-                // scope pass reports unknown names (an unknown member of a
-                // std handle is not reported yet, #193).
+                // scope pass reports unknown names, and member lookup an
+                // unknown member of a handle (E0199).
                 let reported = self
                     .out
                     .get(errs_at..)

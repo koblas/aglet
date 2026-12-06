@@ -27,7 +27,7 @@ fn encode(parts: List<Bytes>, sep: Bytes) -> Option<Bytes> {
   let hex: String = bytes.to_hex(all)
   let b64: String = bytes.to_base64(joined)
   let back: Option<Bytes> = bytes.from_base64(b64)
-  if back.is_none() {
+  if !back.is_some() {
     return None
   }
   return bytes.from_hex(hex)

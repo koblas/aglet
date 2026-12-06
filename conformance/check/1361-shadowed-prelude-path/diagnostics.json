@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0196",
+    "docs": "agl explain E0196",
+    "fixes": [],
+    "message": "`Seq` is a prelude name, which cannot be redefined; choose another name",
+    "related": [],
+    "rule": "duplicate-item",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0196",
+    "docs": "agl explain E0196",
+    "fixes": [],
+    "message": "`Map` is a prelude name, which cannot be redefined; choose another name",
+    "related": [],
+    "rule": "duplicate-item",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 9
+      }
+    }
+  }
+]

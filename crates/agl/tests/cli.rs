@@ -113,8 +113,8 @@ fn test_fmt_removes_a_conversion_to_the_same_type() {
     std::fs::write(d.join("agl.toml"), "[package]\nname = \"app\"\n").unwrap();
     std::fs::create_dir_all(d.join("src")).unwrap();
     let f = d.join("src/main.agl");
-    let before = "module app\n\nfn f(x: Int16; y: Int16) -> Int {\n  let a = Int16(Int16(x))\n  let b = Int16(a - y).abs()\n  return Int(b)\n}\n";
-    let after = "module app\n\nfn f(x: Int16; y: Int16) -> Int {\n  let a = x\n  let b = (a - y).abs()\n  return Int(b)\n}\n";
+    let before = "module app\n\nfn f(x: Int16; y: Int16) -> Int {\n  let a = Int16(Int16(x))\n  let b = Int16(a - y).wrapping_add(y)\n  return Int(b)\n}\n";
+    let after = "module app\n\nfn f(x: Int16; y: Int16) -> Int {\n  let a = x\n  let b = (a - y).wrapping_add(y)\n  return Int(b)\n}\n";
     std::fs::write(&f, before).unwrap();
     let o = agl(&["fmt"], &f);
     assert_eq!(code(&o), 0, "{o:?}");

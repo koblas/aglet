@@ -164,9 +164,11 @@ fn min(self) -> Option<T>
 fn max(self) -> Option<T>
 
 // DOC-SPEC 4, "Every integer type T" and "Every other conversion goes through
-// Int", spelled out per type (decision SL-5). A lossless conversion, `T(value)`,
+// Int", spelled out per type (decision SL-5), with section 13's `abs`, `min`,
+// `max` and `clamp` for every integer type (ruling #261, rev 471). A lossless conversion, `T(value)`,
 // is not a member and has no line here (design 050). The constants `T.min_value` and `T.max_value`
-// have no line here: the notation has no associated constant yet (#98).
+// have no line here either: the notation has no associated constant, so the
+// checker types them from each type's range (decision SB-2).
 
 impl Int
 fn checked_add(self, other: Int) -> Option<Int>
@@ -186,6 +188,10 @@ Int.of(value: Int) -> Option<Int>
 Int.truncate(value: Int) -> Int
 
 impl Int8
+fn abs(self) -> Int8
+fn min(self, other: Int8) -> Int8
+fn max(self, other: Int8) -> Int8
+fn clamp(self; low: Int8, high: Int8) -> Int8
 fn checked_add(self, other: Int8) -> Option<Int8>
 fn checked_sub(self, other: Int8) -> Option<Int8>
 fn checked_mul(self, other: Int8) -> Option<Int8>
@@ -204,6 +210,10 @@ Int8.truncate(value: Int) -> Int8
 fn to_float(self) -> Float
 
 impl Int16
+fn abs(self) -> Int16
+fn min(self, other: Int16) -> Int16
+fn max(self, other: Int16) -> Int16
+fn clamp(self; low: Int16, high: Int16) -> Int16
 fn checked_add(self, other: Int16) -> Option<Int16>
 fn checked_sub(self, other: Int16) -> Option<Int16>
 fn checked_mul(self, other: Int16) -> Option<Int16>
@@ -222,6 +232,10 @@ Int16.truncate(value: Int) -> Int16
 fn to_float(self) -> Float
 
 impl Int32
+fn abs(self) -> Int32
+fn min(self, other: Int32) -> Int32
+fn max(self, other: Int32) -> Int32
+fn clamp(self; low: Int32, high: Int32) -> Int32
 fn checked_add(self, other: Int32) -> Option<Int32>
 fn checked_sub(self, other: Int32) -> Option<Int32>
 fn checked_mul(self, other: Int32) -> Option<Int32>
@@ -240,6 +254,10 @@ Int32.truncate(value: Int) -> Int32
 fn to_float(self) -> Float
 
 impl UInt8
+fn abs(self) -> UInt8
+fn min(self, other: UInt8) -> UInt8
+fn max(self, other: UInt8) -> UInt8
+fn clamp(self; low: UInt8, high: UInt8) -> UInt8
 fn checked_add(self, other: UInt8) -> Option<UInt8>
 fn checked_sub(self, other: UInt8) -> Option<UInt8>
 fn checked_mul(self, other: UInt8) -> Option<UInt8>
@@ -258,6 +276,10 @@ UInt8.truncate(value: Int) -> UInt8
 fn to_float(self) -> Float
 
 impl UInt16
+fn abs(self) -> UInt16
+fn min(self, other: UInt16) -> UInt16
+fn max(self, other: UInt16) -> UInt16
+fn clamp(self; low: UInt16, high: UInt16) -> UInt16
 fn checked_add(self, other: UInt16) -> Option<UInt16>
 fn checked_sub(self, other: UInt16) -> Option<UInt16>
 fn checked_mul(self, other: UInt16) -> Option<UInt16>
@@ -276,6 +298,10 @@ UInt16.truncate(value: Int) -> UInt16
 fn to_float(self) -> Float
 
 impl UInt32
+fn abs(self) -> UInt32
+fn min(self, other: UInt32) -> UInt32
+fn max(self, other: UInt32) -> UInt32
+fn clamp(self; low: UInt32, high: UInt32) -> UInt32
 fn checked_add(self, other: UInt32) -> Option<UInt32>
 fn checked_sub(self, other: UInt32) -> Option<UInt32>
 fn checked_mul(self, other: UInt32) -> Option<UInt32>
@@ -294,6 +320,10 @@ UInt32.truncate(value: Int) -> UInt32
 fn to_float(self) -> Float
 
 impl UInt64
+fn abs(self) -> UInt64
+fn min(self, other: UInt64) -> UInt64
+fn max(self, other: UInt64) -> UInt64
+fn clamp(self; low: UInt64, high: UInt64) -> UInt64
 fn checked_add(self, other: UInt64) -> Option<UInt64>
 fn checked_sub(self, other: UInt64) -> Option<UInt64>
 fn checked_mul(self, other: UInt64) -> Option<UInt64>
@@ -314,3 +344,8 @@ fn to_float(self) -> Float
 impl Float32
 fn to_float(self) -> Float
 Float32.nearest(value: Float) -> Float32
+
+// DOC-SPEC 13, "// Ordering" (ruling #262, rev 471).
+
+impl Ordering
+fn reverse(self) -> Ordering

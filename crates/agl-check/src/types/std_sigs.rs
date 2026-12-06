@@ -150,10 +150,10 @@ pub(crate) enum Owner {
 
 /// The prelude types whose members sections 11 and 13 list, besides the
 /// primitives `Int`, `Float`, `String` and `Bytes`: the containers, and
-/// the capabilities and `Task`.
+/// `Ordering`, the capabilities and `Task`.
 const PRELUDE_OWNERS: &[&str] = &[
-    "List", "Map", "Set", "Option", "Result", "Seq", "Io", "Group", "Task", "Sender", "Receiver",
-    "Clock", "Fs", "Net", "Rand", "Env", "Proc", "Console", "Log",
+    "List", "Map", "Set", "Option", "Result", "Seq", "Ordering", "Io", "Group", "Task", "Sender",
+    "Receiver", "Clock", "Fs", "Net", "Rand", "Env", "Proc", "Console", "Log",
 ];
 
 impl Owner {
@@ -169,10 +169,11 @@ impl Owner {
         }
     }
 
-    /// The owner a type name in a path names: `Int` in `Int.parse`.
+    /// The owner a type name in a path names: `Int` in `Int.parse`, and
+    /// `Bool`, which has no members but is closed to them (decision SB-1).
     pub(crate) fn named(name: &str) -> Option<Owner> {
         match Prim::from_name(name) {
-            Some(p) => Owner::of(&Ty::Prim(p)),
+            Some(p) => Some(Owner::Prim(p)),
             None => PRELUDE_OWNERS
                 .iter()
                 .find(|n| **n == name)
@@ -389,6 +390,14 @@ impl StdSigs {
     /// each with `Self` last among its type parameters.
     pub(crate) fn iface(&self, module: &str, name: &str) -> Option<&[IfaceFn]> {
         self.ifaces.get(&std_type(module, name)?).map(Vec::as_slice)
+    }
+
+    /// The type parameters std type `module.name` declares, with their
+    /// bounds in [`Self::bounds`].
+    pub(crate) fn type_params(&self, module: &str, name: &str) -> Option<&[ParamId]> {
+        self.type_params
+            .get(&std_type(module, name)?)
+            .map(Vec::as_slice)
     }
 
     /// How many type parameters std type `module.name` declares.

@@ -3,6 +3,26 @@
     "code": "E0240",
     "docs": "agl explain E0240",
     "fixes": [],
+    "message": "`Int` does not implement `stream.Source`, which `stream.Reader`'s parameter `S` needs: pass a type that implements `stream.Source`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
     "message": "`Int` does not implement `stream.Source`, which the `impl` behind `stream.Reader.over` needs of its `S`: pass a type that implements `stream.Source`",
     "related": [],
     "rule": "bound-not-met",

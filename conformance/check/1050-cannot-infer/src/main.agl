@@ -8,7 +8,8 @@ fn empty() -> Int {
   let ok = Ok(1)
   y = Some(2)
   let (_, n) = p
-  return xs.len() + fine.len() + n + ok.len()
+  let _ = ok.is_ok()
+  return xs.len() + fine.len() + n
 }
 
 fn nothing<T>() -> List<T> {

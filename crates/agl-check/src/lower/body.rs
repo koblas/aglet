@@ -1012,6 +1012,9 @@ impl<'c, 'a> Body<'c, 'a> {
                 loc: self.loc(n),
             };
         }
+        if let Some(&(v, p)) = facts.and_then(|f| f.int_consts.get(&n)) {
+            return Expr::Int(v, int_ty(Some(&Ty::Prim(p))));
+        }
         if let Some(s) = facts.and_then(|f| f.std.get(&n)) {
             if !s.built {
                 return self.unsupported(n, io_not_built(s.owner, &s.name));
@@ -1059,14 +1062,9 @@ impl<'c, 'a> Body<'c, 'a> {
             let issue = if m == "io" { "step 5" } else { "step 6" };
             return self.unsupported(n, not_built(&format!("`t.{m}`"), issue));
         }
-        // What the std listing does not model: associated constants
-        // (#98) and members the checker leaves open (#100).
-        let issue = if m == "min_value" || m == "max_value" {
-            "#98"
-        } else {
-            "#100"
-        };
-        self.unsupported(n, not_built(&format!("`.{m}`"), issue))
+        // A member of a type the checker leaves open: a std record until
+        // #149, a refinement's type path (#263).
+        self.unsupported(n, not_built(&format!("`.{m}`"), "#149, #263"))
     }
 
     fn member_name(&self, n: u32) -> String {
@@ -1302,10 +1300,10 @@ impl<'c, 'a> Body<'c, 'a> {
             return self.find_cause(n, callee, e, want);
         }
         let Some(it) = facts.and_then(|f| f.items.get(&callee)).copied() else {
-            // A member the std listing leaves open (#100).
+            // A member of a type the checker leaves open (#149, #263).
             let what = match self.ast().kind(callee) {
                 Some(SyntaxKind::FieldExpr) => {
-                    not_built(&format!("`.{}`", self.member_name(callee)), "#100")
+                    not_built(&format!("`.{}`", self.member_name(callee)), "#149, #263")
                 }
                 _ => "internal error: a call of a name with no fact".into(),
             };

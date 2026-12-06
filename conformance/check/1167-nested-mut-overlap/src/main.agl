@@ -324,7 +324,7 @@ fn kinds_beside_read(k: Bool, xs: mut List<Int>) -> Int {
   )
   let b = c.next().max(c.n)
   let d = c.plus(twice(c.next()))
-  let e = g(xs.len(), b: xs.pop().unwrap_or(0))
+  let e = g(xs.len(), b: xs.pop().or(0))
   return a + b + d + e
 }
 

@@ -316,21 +316,97 @@ fn bound_args(env: &Env<'_>, sc: &Scope, n: u32, d: &Def, out: &mut Vec<Diagnost
 
 /// E0200 when `PathType` `n` gives the wrong number of type arguments;
 /// else E0240 or E0250 for each argument that fails a bound of the
-/// package type's parameter.
+/// type's parameter: a package type's, a std type's, or the `Ord` a
+/// `Map` key and a `Set` element need (DOC-SPEC 4, decision SB-3).
 fn written(env: &Env<'_>, sc: &Scope, n: u32, out: &mut Vec<Diagnostic>) {
     let Some(ast) = env.ast(sc.unit) else { return };
     if let Some((name, taken, given)) = env.arity(sc, n) {
         out.push(arity_error(ast.span(n), &name, taken, given));
         return;
     }
-    let Ty::Named(d @ Def::Pkg { .. }, args) = env.lower_iface(sc, n) else {
+    let Ty::Named(d, args) = env.lower_iface(sc, n) else {
         return;
     };
+    // A package type dropped by E0196 for a prelude name (`type Map`) is
+    // that diagnostic's alone.
+    if let Def::Prelude(p) = &d
+        && env
+            .module_of(sc.unit)
+            .and_then(|m| env.table(m))
+            .is_some_and(|tb| tb.dropped.contains(*p))
+    {
+        return;
+    }
     args_meet_bounds(env, sc, &d, &args, &ast.type_args(n), out);
 }
 
+/// The prelude types whose parameters have a bound, though the prelude
+/// declares no type for them: a `Map` key and a `Set` element are `Ord`
+/// (DOC-SPEC 4).
+/// Each entry: the type, the parameter's index and name, and its bound.
+const PRELUDE_BOUNDS: &[(&str, usize, &str, &str)] =
+    &[("Map", 0, "K", "Ord"), ("Set", 0, "T", "Ord")];
+
+/// Each parameter of type or interface `d`: its name and its bounds,
+/// with a bound's own arguments read against `args` (they may name the
+/// declaration's other parameters).
+fn param_bounds(env: &Env<'_>, d: &Def, args: &[Ty]) -> Vec<(String, Vec<Bound>)> {
+    let read = |params: &[ParamId]| -> Vec<(String, Vec<Bound>)> {
+        let map = |q: &ParamId| {
+            params
+                .iter()
+                .position(|p| p == q)
+                .map(|i| args.get(i).cloned().unwrap_or(Ty::Unknown))
+        };
+        params
+            .iter()
+            .map(|p| {
+                let bs = env.bounds(p).iter().map(|b| b.subst(&map)).collect();
+                (p.name.to_string(), bs)
+            })
+            .collect()
+    };
+    match d {
+        Def::Pkg { module, name } => {
+            let Some(it) = env.table(*module).and_then(|tb| tb.types.get(&**name)) else {
+                return Vec::new();
+            };
+            let names = env
+                .ast(it.unit)
+                .map(|a| Env::tparam_names(&a, it.node))
+                .unwrap_or_default();
+            let params: Vec<ParamId> = names
+                .iter()
+                .enumerate()
+                .map(|(index, pname)| ParamId {
+                    unit: it.unit,
+                    owner: it.node,
+                    index,
+                    name: pname.as_str().into(),
+                })
+                .collect();
+            read(&params)
+        }
+        Def::Std(m, n) => read(env.std.type_params(m, n).unwrap_or_default()),
+        // Only the bounded parameters: the others need nothing.
+        Def::Prelude(n) => (0..args.len())
+            .map(|i| {
+                match PRELUDE_BOUNDS
+                    .iter()
+                    .find(|(t, at, _, _)| t == n && *at == i)
+                {
+                    Some((_, _, pname, iface)) => {
+                        ((*pname).to_string(), vec![Bound::bare(Def::Prelude(iface))])
+                    }
+                    None => (String::new(), Vec::new()),
+                }
+            })
+            .collect(),
+    }
+}
+
 /// E0240 or E0250 for each of `args`, written at `arg_nodes`, that fails a
-/// bound of package type or interface `d`'s parameter.
+/// bound of type or interface `d`'s parameter.
 fn args_meet_bounds(
     env: &Env<'_>,
     sc: &Scope,
@@ -340,34 +416,20 @@ fn args_meet_bounds(
     out: &mut Vec<Diagnostic>,
 ) {
     let Some(ast) = env.ast(sc.unit) else { return };
-    let Def::Pkg { module, name } = d else {
-        return;
-    };
-    let Some(it) = env.table(*module).and_then(|tb| tb.types.get(&**name)) else {
-        return;
-    };
-    let decl_names = env
-        .ast(it.unit)
-        .map(|a| Env::tparam_names(&a, it.node))
-        .unwrap_or_default();
-    for (index, ((arg, node), pname)) in args.iter().zip(arg_nodes).zip(&decl_names).enumerate() {
-        if env.lost_param(arg) {
+    let name = env.def_name(sc.unit, d);
+    let params = param_bounds(env, d, args);
+    // A second-class argument has its E0440, and a resource in a prelude
+    // collection its E0422: each is the root cause, so no bound is judged.
+    let container = matches!(d, Def::Prelude(_));
+    for ((arg, node), (pname, bounds)) in args.iter().zip(arg_nodes).zip(&params) {
+        if env.lost_param(arg)
+            || super::infer::second_class(arg)
+            || (container && env.holds_resource(arg) == Tri::Yes)
+        {
             continue;
         }
-        let p = ParamId {
-            unit: it.unit,
-            owner: it.node,
-            index,
-            name: pname.as_str().into(),
-        };
-        // A bound's arguments may name the declaration's other parameters.
-        let map = |q: &ParamId| {
-            (q.unit == it.unit && q.owner == it.node)
-                .then(|| args.get(q.index).cloned().unwrap_or(Ty::Unknown))
-        };
-        for b in env.bounds(&p) {
-            let b = b.subst(&map);
-            if env.implements_in(arg, &b, sc.unit) != Tri::No {
+        for b in bounds {
+            if env.implements_in(arg, b, sc.unit) != Tri::No {
                 continue;
             }
             out.push(unmet(
@@ -375,7 +437,7 @@ fn args_meet_bounds(
                 sc.unit,
                 ast.span(*node),
                 arg,
-                &b,
+                b,
                 &format!("`{name}`'s parameter `{pname}` needs"),
             ));
             break;

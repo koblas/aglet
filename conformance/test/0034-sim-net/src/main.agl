@@ -2,6 +2,7 @@ module app
 
 import std.net
 import std.stream
+import std.string
 import std.time
 
 // The reads of `r` until the end, a chunk each, then "end", or the error
@@ -180,7 +181,7 @@ pub fn framed_then_give_up(f: take Framed) -> Result<(), stream.Error | Cancelle
 pub fn accept_and_log(io: Io) {
   match io.net.listen(host: "svc.test", port: 7000) {
     Ok(l) => match l.accept() {
-      Ok(c) => io.log.info(chunks(take c.reader()).join(",")),
+      Ok(c) => io.log.info(string.join(chunks(take c.reader()), separator: ",")),
       Err(_) => io.log.info("accept cancelled"),
     },
     Err(_) => io.log.info("listen failed"),

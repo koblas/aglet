@@ -11,10 +11,6 @@ fn test_a_second_world(t: Test) {
   let _ = t.simulated(seed: 1)
 }
 
-fn test_associated_constant(t: Test) {
-  t.equal(Int.max_value, want: 0)
-}
-
 // The streaming HTTP calls are provisional (#217); foreign calls and their
 // stand-ins come later (design 037). The network runs since designs 047
 // and 048, tasks since design 045.
