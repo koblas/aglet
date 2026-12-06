@@ -313,6 +313,14 @@ impl<'p> Interp<'p> {
 
     // ---- frames ----
 
+    /// Moves the value out of slot `s`, leaving `()`.
+    fn take_slot(&mut self, s: u32) -> Eval<Value> {
+        match self.frames.last_mut().and_then(|f| f.get_mut(s as usize)) {
+            Some(v) => Ok(std::mem::take(v)),
+            None => internal("a local outside its frame"),
+        }
+    }
+
     fn slot(&self, s: u32) -> Eval<Value> {
         match self.frames.last().and_then(|f| f.get(s as usize)) {
             Some(v) => Ok(v.clone()),
@@ -522,16 +530,29 @@ impl<'p> Interp<'p> {
     /// `requires` is the caller's fault and is reported at the call; a
     /// false `ensures` at its clause.
     fn contracted(&mut self, body: &Expr, c: &agl_ir::Contract, call: Loc) -> Eval<Value> {
-        let entry: Vec<Value> = c
+        let values: Vec<Value> = c
             .params
             .iter()
             .map(|(_, s)| self.slot(*s))
             .collect::<Eval<_>>()?;
+        let shown = |prog: &Program, entry: &[Value]| -> Vec<String> {
+            entry.iter().map(|v| value::debug(prog, v)).collect()
+        };
         for clause in &c.requires {
             if !self.truth(&clause.cond)? {
-                return trap("Contract", broken(self.prog, c, clause, &entry, None), call);
+                let text = broken(c, clause, &shown(self.prog, &values), None);
+                return trap("Contract", text, call);
             }
         }
+        // The arguments as text for an `ensures` report: the values are
+        // dropped so the body's `take` of a resource parameter releases
+        // it (NS-9).
+        let entry = if c.ensures.is_empty() {
+            Vec::new()
+        } else {
+            shown(self.prog, &values)
+        };
+        drop(values);
         for (s, e) in &c.olds {
             let v = self.eval(e)?;
             self.set_slot(*s, v)?;
@@ -540,7 +561,7 @@ impl<'p> Interp<'p> {
         self.set_slot(c.result, v.clone())?;
         for clause in &c.ensures {
             if !self.truth(&clause.cond)? {
-                let text = broken(self.prog, c, clause, &entry, Some(&v));
+                let text = broken(c, clause, &entry, Some(&value::debug(self.prog, &v)));
                 return trap("Contract", text, clause.loc);
             }
         }
@@ -644,6 +665,7 @@ impl<'p> Interp<'p> {
             Expr::Float(f, ty) => Ok(Value::Float(*f, *ty)),
             Expr::Str(s) => Ok(Value::string(s)),
             Expr::Local(s) => self.slot(*s),
+            Expr::Move(p) => self.take_place(p),
             Expr::Const(id) => self.constant(*id),
             Expr::Call { func, args, loc } => {
                 self.here = *loc;
@@ -699,19 +721,7 @@ impl<'p> Interp<'p> {
                 ord: *ord,
                 codec: *codec,
             })),
-            Expr::Closure(id) => {
-                let Some(l) = self.prog.lambdas.get(*id as usize) else {
-                    return internal("an unknown lambda");
-                };
-                let mut captured = Vec::with_capacity(l.captures.len());
-                for &s in &l.captures {
-                    captured.push((s, self.slot(s)?));
-                }
-                Ok(Value::Func(Callable::Closure(Arc::new(Closure {
-                    lambda: *id,
-                    captured,
-                }))))
-            }
+            Expr::Closure(id) => self.make_closure(*id),
             Expr::CallValue { callee, args, loc } => {
                 let f = self.eval(callee)?;
                 let args = self.eval_all(args)?;
@@ -823,6 +833,10 @@ impl<'p> Interp<'p> {
                 for (p, body) in arms {
                     let hit = self.bind(p, &v);
                     if matches!(hit, Ok(true)) {
+                        // The pattern holds what the arm needs: the
+                        // scrutinee must not keep a resource alive past
+                        // the arm's `take` (NS-9).
+                        drop(v);
                         let out = self.eval(body);
                         self.release(p);
                         return out;
@@ -961,7 +975,10 @@ impl<'p> Interp<'p> {
                     return internal("`guard` on a value that is no Option or Result");
                 };
                 let inner = d.fields.first().cloned().unwrap_or(Value::Unit);
-                if d.variant == Some(0) {
+                let ok = d.variant == Some(0);
+                // Only the binding holds the payload while `else` runs (NS-9).
+                drop(v);
+                if ok {
                     self.bind(pat, &inner)?;
                     return Ok(());
                 }
@@ -1017,8 +1034,8 @@ impl<'p> Interp<'p> {
     fn for_each(&mut self, pat: &Pat, items: &Expr, body: &Expr) -> Eval<()> {
         // The collection as it was when the loop began; a `Map`
         // gives `(key, value)` in key order (DOC-SPEC 4).
-        let items = self.eval(items)?;
-        let items: Vec<Value> = match &items {
+        let collection = self.eval(items)?;
+        let items: Vec<Value> = match &collection {
             Value::List(xs) | Value::Set(xs) => xs.to_vec(),
             Value::Map(es) => es
                 .iter()
@@ -1028,9 +1045,10 @@ impl<'p> Interp<'p> {
             // unbounded sequence.
             Value::Seq(_) => {
                 let loc = loc_of(body).unwrap_or(self.here);
-                let mut c = self.cursor(&items, loc)?;
+                let mut c = self.cursor(&collection, loc)?;
                 while let Some(item) = self.next(&mut c, loc)? {
                     self.bind(pat, &item)?;
+                    drop(item);
                     if !self.loop_body(body)? {
                         break;
                     }
@@ -1039,8 +1057,11 @@ impl<'p> Interp<'p> {
             }
             _ => return internal("`for` over a value that is no collection"),
         };
-        for item in &items {
-            self.bind(pat, item)?;
+        // Only the pattern holds an item while the body runs (NS-9).
+        drop(collection);
+        for item in items {
+            self.bind(pat, &item)?;
+            drop(item);
             if !self.loop_body(body)? {
                 break;
             }
@@ -1056,6 +1077,9 @@ impl<'p> Interp<'p> {
                 return Ok(());
             };
             self.bind(pat, &inner)?;
+            // The pattern holds what the body needs; the value must not
+            // keep a resource alive past the body's `take` (NS-9).
+            drop((v, inner));
             if !self.loop_body(body)? {
                 return Ok(());
             }
@@ -1283,6 +1307,7 @@ impl<'p> Interp<'p> {
             }
             Value::Func(Callable::Closure(c)) => self.call_closure(c, args, loc),
             Value::Func(Callable::Pump(p)) => crate::natives::pump(self, p, loc),
+            Value::Func(Callable::Served(s)) => crate::natives::served(self, s, args, loc),
             _ => internal("a call of a value that is no function"),
         }
     }
@@ -1308,15 +1333,9 @@ impl<'p> Interp<'p> {
                 };
                 let slot = *slot;
                 self.check_calls(loc)?;
-                let mut frame = vec![Value::Unit; l.slots as usize];
-                for (s, v) in &c.captured {
-                    match frame.get_mut(*s as usize) {
-                        Some(x) => *x = v.clone(),
-                        None => return internal("a capture outside its frame"),
-                    }
-                }
+                let frame = closure_frame(c, l)?;
                 self.frames.push(frame);
-                let result = self.closure_body(l, &[arg]);
+                let result = self.closure_body(l, vec![arg]);
                 let mut frame = self.frames.pop().unwrap_or_default();
                 let v = result?;
                 let last = frame
@@ -1329,6 +1348,30 @@ impl<'p> Interp<'p> {
         }
     }
 
+    /// Closure `id` over the running frame: its captures copied, and those
+    /// it takes moved out (NS-9). Kept out of `eval`, whose frame every
+    /// level of a deep recursion pays for.
+    #[inline(never)]
+    fn make_closure(&mut self, id: u32) -> Eval<Value> {
+        let Some(l) = self.prog.lambdas.get(id as usize) else {
+            return internal("an unknown lambda");
+        };
+        let mut captured = Vec::with_capacity(l.captures.len());
+        let mut taken = Vec::new();
+        for &s in &l.captures {
+            if l.takes.contains(&s) {
+                taken.push((s, self.take_slot(s)?));
+            } else {
+                captured.push((s, self.slot(s)?));
+            }
+        }
+        Ok(Value::Func(Callable::Closure(Arc::new(Closure {
+            lambda: id,
+            captured,
+            taken: std::sync::Mutex::new(taken),
+        }))))
+    }
+
     /// Calls closure `c`: a fresh frame holding its captures, each
     /// parameter matched against its argument, then the body. `return`
     /// and `?` leave the closure only (DOC-SPEC 7).
@@ -1337,25 +1380,21 @@ impl<'p> Interp<'p> {
             return internal("an unknown lambda");
         };
         self.check_calls(loc)?;
-        let mut frame = vec![Value::Unit; l.slots as usize];
-        for (s, v) in &c.captured {
-            match frame.get_mut(*s as usize) {
-                Some(slot) => *slot = v.clone(),
-                None => return internal("a capture outside its frame"),
-            }
-        }
+        let frame = closure_frame(c, l)?;
         self.frames.push(frame);
-        let result = self.closure_body(l, &args);
+        let result = self.closure_body(l, args);
         self.frames.pop();
         result
     }
 
-    fn closure_body(&mut self, l: &agl_ir::Lambda, args: &[Value]) -> Eval<Value> {
+    fn closure_body(&mut self, l: &agl_ir::Lambda, args: Vec<Value>) -> Eval<Value> {
         if l.params.len() != args.len() {
             return internal("a closure called with the wrong number of arguments");
         }
+        // Each argument is dropped once bound: only the parameter holds
+        // it while the body runs (NS-9).
         for (p, a) in l.params.iter().zip(args) {
-            if !self.bind(p, a)? {
+            if !self.bind(p, &a)? {
                 return internal("a closure parameter pattern that did not match");
             }
         }
@@ -1581,20 +1620,19 @@ pub(crate) fn refine_holds(r: Refine, v: &Value) -> bool {
 /// The report of a false clause: the clause as written, then each
 /// argument's value on entry, then `result` for an `ensures`.
 fn broken(
-    prog: &Program,
     c: &agl_ir::Contract,
     clause: &agl_ir::Clause,
-    entry: &[Value],
-    result: Option<&Value>,
+    entry: &[String],
+    result: Option<&str>,
 ) -> String {
     let mut parts: Vec<String> = c
         .params
         .iter()
         .zip(entry)
-        .map(|((name, _), v)| format!("{name} = {}", value::debug(prog, v)))
+        .map(|((name, _), v)| format!("{name} = {v}"))
         .collect();
     if let Some(r) = result {
-        parts.push(format!("result = {}", value::debug(prog, r)));
+        parts.push(format!("result = {r}"));
     }
     if parts.is_empty() {
         format!("`{}` is false", clause.text)
@@ -1752,4 +1790,26 @@ fn clear_bound(p: &Pat, frame: &mut [Value]) {
         | Pat::Unit
         | Pat::Unsupported { .. } => {}
     }
+}
+
+/// A fresh frame for a call of `c`: its captures copied, and the captures
+/// it takes moved in (they are there for the first call only, NS-9).
+fn closure_frame(c: &Closure, l: &agl_ir::Lambda) -> Eval<Vec<Value>> {
+    let mut frame = vec![Value::Unit; l.slots as usize];
+    let taken = if l.takes.is_empty() {
+        Vec::new()
+    } else {
+        match c.taken.lock() {
+            Ok(mut t) => std::mem::take(&mut *t),
+            Err(_) => return internal("a closure's taken captures were poisoned"),
+        }
+    };
+    let copied = c.captured.iter().map(|(s, v)| (*s, v.clone()));
+    for (s, v) in copied.chain(taken) {
+        match frame.get_mut(s as usize) {
+            Some(slot) => *slot = v,
+            None => return internal("a capture outside its frame"),
+        }
+    }
+    Ok(frame)
 }

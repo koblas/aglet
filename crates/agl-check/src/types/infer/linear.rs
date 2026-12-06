@@ -395,6 +395,12 @@ impl Flow<'_, '_, '_> {
             } else {
                 Use::Read
             };
+            if how == Use::Move {
+                let taken = self.w.facts.lambda_takes.entry(l).or_default();
+                if !taken.contains(&id) {
+                    taken.push(id);
+                }
+            }
             if let Some(ids) = self.by_bind.get(&id).cloned() {
                 self.touch(&ids, how, self.w.ast.span(u), st);
                 if how != Use::Read {
@@ -1575,6 +1581,9 @@ impl Flow<'_, '_, '_> {
                 }
                 self.touch(&ids, how, span, st);
                 self.report = saved;
+                if how != Use::Read {
+                    self.w.facts.moves.insert(e);
+                }
                 if how != Use::Read && kind == SyntaxKind::NameExpr {
                     mark_whole(&ids, st);
                 }

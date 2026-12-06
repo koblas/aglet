@@ -1,0 +1,141 @@
+module app
+
+import std.http
+import std.net
+import std.stream
+import std.testing
+import std.time
+
+fn connect_to_a_scripted_host_returns_refused(t: Test) -> Result<(), net.Error | Cancelled> {
+  testing.host(t.io, "web.test", handler: hello)
+  let w = t.io.net.listen(host: "web.test", port: 80)?
+  let c = t.io.net.connect(host: "web.test", port: 80)?
+  c.reader().close()
+  w.accept()?.reader().close()
+  return Ok(())
+}
+
+fn connect_to_nothing_returns_unreachable(t: Test) -> Result<(), net.Error | Cancelled> {
+  t.io.net.connect(host: "none.test", port: 80)?.reader().close()
+  return Ok(())
+}
+
+fn a_reset_read_returns_err(t: Test) -> Result<(), net.Error | stream.Error | Cancelled> {
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  let cr = t.io.net.connect(host: "svc.test", port: 7000)?.reader()
+  let (sr, sw) = l.accept()?.split()
+  sr.close()
+  let _ = abandon(take sw).is_ok()
+  let got = cr.read_all(max: 100)?
+  t.equal(got, want: "x".to_bytes())
+  return Ok(())
+}
+
+fn a_second_listen_returns_failed(t: Test) -> Result<(), net.Error | Cancelled> {
+  let a = t.io.net.listen(host: "svc.test", port: 7000)?
+  let b = t.io.net.listen(host: "SVC.test", port: 7000)?
+  b.accept()?.reader().close()
+  a.accept()?.reader().close()
+  return Ok(())
+}
+
+fn listen_on_a_bad_host_returns_failed(t: Test) -> Result<(), net.Error | Cancelled> {
+  t.io.net.listen(host: "a b", port: 1)?.accept()?.reader().close()
+  return Ok(())
+}
+
+fn a_narrowed_listen_returns_denied(t: Test) -> Result<(), net.Error | Cancelled> {
+  t.io.net.only(hosts: ["web.test"]).listen(host: "svc.test", port: 1)?.accept()?.reader().close()
+  return Ok(())
+}
+
+fn a_trapped_request_returns_reset(t: Test) -> Result<(), http.Error | Cancelled> {
+  t.io
+    .group(fn(g) -> Result<(), http.Error | Cancelled> {
+      let server = g.spawn(fn(io) { http.serve(io, host: "api.test", port: 80, handler: boom) })
+      g.io.clock.sleep(time.ms(1))?
+      let _ = http.get(g.io.net, "http://api.test/")?
+      server.cancel()
+      return Ok(())
+    })
+}
+
+fn a_second_http_serve_returns_failed(t: Test) -> Result<(), http.Error | Cancelled> {
+  t.io
+    .group(fn(g) -> Result<(), http.Error | Cancelled> {
+      let server = g.spawn(fn(io) { http.serve(io, host: "api.test", port: 80, handler: hello) })
+      g.io.clock.sleep(time.ms(1))?
+      let again = http.serve(g.io, host: "api.test", port: 80, handler: hello)
+      server.cancel()
+      return again
+    })
+}
+
+// NS-6: HTTP to a raw listener's address is refused; the simulation does
+// not speak HTTP over a pipe.
+fn http_to_a_raw_listener_returns_refused(t: Test)
+  -> Result<(), net.Error | http.Error | Cancelled>
+{
+  let l = t.io.net.listen(host: "raw.test", port: 80)?
+  let _ = http.get(t.io.net, "http://raw.test/")?
+  t.equal(drop_listener(take l), want: 0)
+  return Ok(())
+}
+
+// A deadlock report names each network wait (NS-8).
+fn accept_with_no_client_deadlocks(t: Test) -> Result<(), net.Error | Cancelled> {
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  l.accept()?.reader().close()
+  return Ok(())
+}
+
+fn a_read_with_a_live_writer_deadlocks(t: Test)
+  -> Result<(), net.Error | stream.Error | Cancelled>
+{
+  let l = t.io.net.listen(host: "svc.test", port: 7000)?
+  let (cr, cw) = t.io.net.connect(host: "svc.test", port: 7000)?.split()
+  let (sr, sw) = l.accept()?.split()
+  let got = cr.read_all(max: 10)?
+  sr.close()
+  sw.finish()?
+  cw.finish()?
+  t.equal(got, want: "".to_bytes())
+  return Ok(())
+}
+
+fn a_stuck_handler_deadlocks(t: Test) -> Result<(), http.Error | Cancelled> {
+  t.io
+    .group(fn(g) -> Result<(), http.Error | Cancelled> {
+      let server = g.spawn(fn(io) { http.serve(io, host: "api.test", port: 80, handler: stuck) })
+      g.io.clock.sleep(time.ms(1))?
+      let _ = http.get(g.io.net, "http://api.test/")?
+      server.cancel()
+      return Ok(())
+    })
+}
+
+// A stop that is not a trap ends the test, even in a serve handler
+// (SM-11): a status outside `http.Status` is not built (#106).
+fn a_handler_status_out_of_range(t: Test) -> Result<(), http.Error | Cancelled> {
+  t.io
+    .group(fn(g) -> Result<(), http.Error | Cancelled> {
+      let server = g.spawn(fn(io) {
+        http.serve(io, host: "api.test", port: 80, handler: bad_status)
+      })
+      g.io.clock.sleep(time.ms(1))?
+      let _ = http.get(g.io.net, "http://api.test/")?
+      server.cancel()
+      return Ok(())
+    })
+}
+
+fn a_listen_port_out_of_range(t: Test) {
+  match t.io.net.listen(host: "svc.test", port: 70000) {
+    Ok(l) => t.equal(drop_listener(take l), want: 0),
+    Err(_) => {},
+  }
+}
+
+fn an_http_serve_port_out_of_range(t: Test) -> Result<(), http.Error | Cancelled> {
+  http.serve(t.io, host: "api.test", port: 70000, handler: hello)
+}

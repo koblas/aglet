@@ -4,14 +4,17 @@
 //! source and a buffer, and calls the source only when the buffer is
 //! empty; a writer owns its sink and a buffer.
 //!
-//! Abandoning one is leaving its slot alone: every abandon action in the
-//! simulation discards what was not committed and runs no package code
-//! (decision ST-1). A file writer touches the file system only at
-//! `finish` (ST-2).
+//! A program holds a counted handle of the slot. When the last copy is
+//! released, [`World::sweep`] frees the slot and runs its abandon action
+//! (design 048, #204). Every abandon action in the simulation discards
+//! what was not committed and runs no package code (decision ST-1); one
+//! that ends a connection is seen by its peer (NS-4). A file writer
+//! touches the file system only at `finish` (ST-2).
 
 use super::{Entry, arg, bytes, int, text, unchecked, wrong};
 use crate::eval::{Eval, Interp, internal};
-use crate::value::{Text, Value};
+use crate::value::{ResId, Text, Value};
+use crate::world::{ResSlot, World};
 use agl_ir::{FuncId, IntTy, Loc, StreamImpl};
 use std::sync::Arc;
 
@@ -24,6 +27,10 @@ pub(crate) enum Res {
     Reader(Reader),
     Writer(Writer),
     Memory(Memory),
+    /// A connection not yet split (design 048).
+    Conn(super::net::Conn),
+    /// A listener: the receiver of its backlog.
+    Listener(super::net::Listener),
 }
 
 #[derive(Debug)]
@@ -58,8 +65,10 @@ enum Src {
     /// (ST-6).
     File(Memory),
     Memory(Memory),
-    /// Another reader, by its index.
-    Reader(u32),
+    /// Another reader, which this one owns.
+    Reader(Arc<ResId>),
+    /// The read side of a connection (design 048).
+    Net(super::net::Incoming),
     /// A package type's value and its `fill`.
     Package {
         value: Value,
@@ -76,7 +85,10 @@ enum Snk {
         shown: String,
         staged: Vec<u8>,
     },
-    Writer(u32),
+    /// Another writer, which this one owns.
+    Writer(Arc<ResId>),
+    /// The write side of a connection (design 048).
+    Net(super::net::Outgoing),
     Package {
         value: Value,
         drain: FuncId,
@@ -86,7 +98,7 @@ enum Snk {
 
 /// The outcome of a stream operation: `Err` holds the program's error
 /// value, a `stream.Error` or `Cancelled`.
-type Got<T> = Eval<Result<T, Value>>;
+pub(crate) type Got<T> = Eval<Result<T, Value>>;
 
 impl Memory {
     fn take(&mut self, max: usize) -> Option<Vec<u8>> {
@@ -116,30 +128,90 @@ pub(crate) fn file_writer(i: &mut Interp<'_>, at: String, shown: String) -> Valu
     alloc(i, Res::Writer(Writer::over(sink, BUFFER)))
 }
 
-fn alloc(i: &mut Interp<'_>, r: Res) -> Value {
-    let id = u32::try_from(i.world.res.len()).unwrap_or(u32::MAX);
-    i.world.res.push(Some(r));
-    Value::Res(id)
+/// A reader over the read side of a connection, and a writer over its
+/// write side (design 048).
+pub(crate) fn net_reader(i: &mut Interp<'_>, n: super::net::Incoming) -> Value {
+    alloc(i, Res::Reader(Reader::over(Src::Net(n), BUFFER)))
+}
+
+pub(crate) fn net_writer(i: &mut Interp<'_>, n: super::net::Outgoing) -> Value {
+    alloc(i, Res::Writer(Writer::over(Snk::Net(n), BUFFER)))
+}
+
+/// A new slot holding `r`, and the program's handle of it.
+pub(crate) fn alloc(i: &mut Interp<'_>, r: Res) -> Value {
+    Value::Res(i.world.alloc(r))
+}
+
+impl World {
+    pub(crate) fn alloc(&mut self, r: Res) -> Arc<ResId> {
+        let h = Arc::new(ResId(u32::try_from(self.res.len()).unwrap_or(u32::MAX)));
+        self.res.push(ResSlot {
+            res: Some(r),
+            handle: Arc::downgrade(&h),
+        });
+        h
+    }
+
+    /// The release walk (design 048, #204): frees each slot whose handle
+    /// no copy holds and runs its abandon action, until none is left. A
+    /// resource held by another (a reader over a reader) is freed in the
+    /// round after its owner. Runs at every scheduling decision and before
+    /// a lookup that a released resource could change, so no switch point
+    /// sees a released resource whose abandon action has not run. No
+    /// abandon action here runs program code, so their order cannot be
+    /// seen.
+    pub(crate) fn sweep(&mut self) {
+        loop {
+            let mut freed = Vec::new();
+            for slot in &mut self.res {
+                if slot.handle.strong_count() == 0
+                    && let Some(r) = slot.res.take()
+                {
+                    freed.push(r);
+                }
+            }
+            if freed.is_empty() {
+                return;
+            }
+            for r in freed {
+                self.abandon(r);
+            }
+        }
+    }
+
+    /// `r`'s abandon action: dropping it discards what it holds and ends
+    /// its side of a connection (NS-4); a listener also drops its backlog.
+    fn abandon(&mut self, r: Res) {
+        if let Res::Listener(l) = r {
+            super::net::close_listener(self, &l);
+        }
+    }
 }
 
 pub(crate) fn index(args: &[Value], at: usize) -> Eval<u32> {
+    Ok(handle(args, at)?.0)
+}
+
+/// The handle argument `at` holds.
+pub(crate) fn handle(args: &[Value], at: usize) -> Eval<Arc<ResId>> {
     match arg(args, at)? {
-        Value::Res(id) => Ok(*id),
+        Value::Res(h) => Ok(h.clone()),
         _ => wrong(),
     }
 }
 
 /// Takes resource `id` out of its slot, for good or while it is used.
-fn take(i: &mut Interp<'_>, id: u32) -> Eval<Res> {
-    match i.world.res.get_mut(id as usize).and_then(Option::take) {
+pub(crate) fn take(i: &mut Interp<'_>, id: u32) -> Eval<Res> {
+    match i.world.res.get_mut(id as usize).and_then(|s| s.res.take()) {
         Some(r) => Ok(r),
-        None => internal("a stream that is finished or in use"),
+        None => internal("a resource that is finished or in use"),
     }
 }
 
-fn put(i: &mut Interp<'_>, id: u32, r: Res) {
+pub(crate) fn put(i: &mut Interp<'_>, id: u32, r: Res) {
     if let Some(slot) = i.world.res.get_mut(id as usize) {
-        *slot = Some(r);
+        slot.res = Some(r);
     }
 }
 
@@ -180,12 +252,12 @@ fn with_writer<T>(
 }
 
 /// A `stream.Error` value.
-fn error(i: &Interp<'_>, variant: &str, fields: Vec<Value>) -> Eval<Value> {
+pub(crate) fn error(i: &Interp<'_>, variant: &str, fields: Vec<Value>) -> Eval<Value> {
     i.std_value("stream.Error", variant, fields)
 }
 
 /// The bare `Cancelled` a stream call gives in a cancelled scope.
-fn cancelled(i: &Interp<'_>) -> Value {
+pub(crate) fn cancelled(i: &Interp<'_>) -> Value {
     Value::data(i.prog().prelude.cancelled, Some(0), Vec::new())
 }
 
@@ -252,7 +324,7 @@ pub(crate) fn close_reader(i: &mut Interp<'_>, id: u32) -> Eval<()> {
         ..
     }) = take(i, id)?
     {
-        id = inner;
+        id = inner.0;
     }
     Ok(())
 }
@@ -270,7 +342,8 @@ impl Src {
                 Ok(Ok(mem.take(max)))
             }
             Src::Memory(m) => Ok(Ok(m.take(max))),
-            Src::Reader(id) => with_reader(i, *id, |i, r| r.read(i, max, loc)),
+            Src::Reader(h) => with_reader(i, h.0, |i, r| r.read(i, max, loc)),
+            Src::Net(n) => n.fill(i, max, loc),
             Src::Package { value, fill } => {
                 let me = std::mem::take(value);
                 let args = vec![me, Value::Bytes(Text::new(Vec::new())), count(max)];
@@ -447,7 +520,8 @@ impl Snk {
                 staged.extend(data);
                 Ok(Ok(()))
             }
-            Snk::Writer(id) => with_writer(i, *id, |i, w| w.write(i, data, loc)),
+            Snk::Writer(h) => with_writer(i, h.0, |i, w| w.write(i, data, loc)),
+            Snk::Net(n) => n.drain(i, data, loc),
             Snk::Package { value, drain, .. } => {
                 let me = std::mem::take(value);
                 let args = vec![me, Value::Bytes(Text::new(data))];
@@ -471,7 +545,8 @@ impl Snk {
                     Err(cause) => Ok(Err(error(i, "File", vec![cause])?)),
                 }
             }
-            Snk::Writer(id) => match take(i, id)? {
+            Snk::Net(n) => n.finish(i, loc),
+            Snk::Writer(h) => match take(i, h.0)? {
                 Res::Writer(w) => w.finish(i, loc),
                 _ => wrong(),
             },
@@ -605,14 +680,14 @@ fn write(i: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value> 
 /// one with the `fill` lowering chose.
 fn source(i: &mut Interp<'_>, v: &Value) -> Eval<Src> {
     match v {
-        Value::Res(id) => match take(i, *id)? {
+        Value::Res(h) => match take(i, h.0)? {
             Res::Memory(m) => Ok(Src::Memory(m)),
             r @ Res::Reader(_) => {
-                put(i, *id, r);
-                Ok(Src::Reader(*id))
+                put(i, h.0, r);
+                Ok(Src::Reader(h.clone()))
             }
-            r @ Res::Writer(_) => {
-                put(i, *id, r);
+            r => {
+                put(i, h.0, r);
                 wrong()
             }
         },
@@ -629,8 +704,8 @@ fn source(i: &mut Interp<'_>, v: &Value) -> Eval<Src> {
 
 fn sink(i: &mut Interp<'_>, v: &Value) -> Eval<Snk> {
     match v {
-        Value::Res(id) => match i.world.res.get(*id as usize) {
-            Some(Some(Res::Writer(_))) => Ok(Snk::Writer(*id)),
+        Value::Res(h) => match i.world.res.get(h.0 as usize).map(|s| &s.res) {
+            Some(Some(Res::Writer(_))) => Ok(Snk::Writer(h.clone())),
             _ => wrong(),
         },
         Value::Data(_) => match i.stream {
@@ -659,7 +734,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["Memory"], "fill", |i, _, a, loc| {
         let id = index(a, 0)?;
         let max = positive(a, 2, loc)?;
-        let got = match i.world.res.get_mut(id as usize) {
+        let got = match i.world.res.get_mut(id as usize).map(|s| &mut s.res) {
             Some(Some(Res::Memory(m))) => m.take(max),
             _ => return wrong(),
         };
@@ -769,3 +844,30 @@ pub(super) const ENTRIES: &[Entry] = &[
         unit(i, r)
     }),
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn reader(src: Src) -> Res {
+        Res::Reader(Reader {
+            src,
+            buf: Vec::new(),
+            at: 0,
+            size: 8,
+        })
+    }
+
+    #[test]
+    fn the_release_walk_frees_what_a_freed_resource_owned() {
+        let mut w = World::new(0);
+        let data: Arc<[u8]> = Arc::from(&b"x"[..]);
+        let inner = w.alloc(reader(Src::Memory(Memory { data, pos: 0 })));
+        let outer = w.alloc(reader(Src::Reader(inner)));
+        w.sweep();
+        assert!(w.res.iter().all(|s| s.res.is_some()));
+        drop(outer);
+        w.sweep();
+        assert!(w.res.iter().all(|s| s.res.is_none()));
+    }
+}

@@ -8,9 +8,9 @@ FAIL  app.a_second_world
       src/main_test.agl:24:11: not built yet in the bootstrap interpreter: `t.simulated` (step 5)
 FAIL  app.associated_constant
       src/main_test.agl:28:11: not built yet in the bootstrap interpreter: `.max_value` (#98)
-FAIL  app.a_listener
-      src/main_test.agl:34:11: not built yet in the bootstrap interpreter: `Net.listen` (step 5)
+FAIL  app.a_streaming_fetch
+      src/main_test.agl:41:22: not built yet in the bootstrap interpreter: `http.fetch` (step 5)
 FAIL  app.a_stand_in
-      src/main_test.agl:39:3: not built yet in the bootstrap interpreter: `testing.stand_in` (step 5)
+      src/main_test.agl:48:3: not built yet in the bootstrap interpreter: `testing.stand_in` (step 5)
 
 7 tests: 0 passed, 7 failed

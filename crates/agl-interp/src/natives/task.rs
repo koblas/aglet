@@ -5,7 +5,7 @@
 use super::{Entry, arg, int, list, scope};
 use crate::eval::{Eval, Flow, Interp, Stop, fail, internal};
 use crate::sched::{CellRec, Chan, End, Ended, GroupRec, TState, Wait};
-use crate::value::{Callable, Cap, CapKind, Value};
+use crate::value::{Callable, Cap, CapKind, ResId, Value};
 use agl_ir::Loc;
 use std::collections::VecDeque;
 use std::sync::{Arc, Weak};
@@ -25,13 +25,13 @@ pub(super) const ENTRIES: &[Entry] = &[
     }),
     Entry(&["Group"], "lines", |i, _, a, loc| {
         let g = i.group_of(scope(a, 0)?)?;
-        let reader = super::stream::index(a, 1)?;
+        let reader = super::stream::handle(a, 1)?;
         i.start_pump(g, reader, None, loc)
     }),
     Entry(&["Group"], "chunks", |i, _, a, loc| {
         let max = positive(a, 2, loc)?;
         let g = i.group_of(scope(a, 0)?)?;
-        let reader = super::stream::index(a, 1)?;
+        let reader = super::stream::handle(a, 1)?;
         i.start_pump(g, reader, Some(max), loc)
     }),
     Entry(&["Group"], "spawn", |i, _, a, loc| {
@@ -152,7 +152,7 @@ pub(super) const ENTRIES: &[Entry] = &[
 /// channel"; design note 046).
 #[derive(Debug)]
 pub(crate) struct Pump {
-    reader: u32,
+    reader: Arc<ResId>,
     tx: Arc<End>,
     max: Option<usize>,
 }
@@ -166,8 +166,8 @@ pub(crate) fn pump(i: &mut Interp<'_>, p: &Pump, loc: Loc) -> Eval<Value> {
     let chan = p.tx.chan;
     loop {
         let item = match p.max {
-            None => super::stream::read_line(i, p.reader, loc)?,
-            Some(max) => super::stream::read_chunk(i, p.reader, max, loc)?,
+            None => super::stream::read_line(i, p.reader.0, loc)?,
+            Some(max) => super::stream::read_chunk(i, p.reader.0, max, loc)?,
         };
         let (message, last) = match item {
             Ok(None) => break,
@@ -180,7 +180,7 @@ pub(crate) fn pump(i: &mut Interp<'_>, p: &Pump, loc: Loc) -> Eval<Value> {
             break;
         }
     }
-    super::stream::close_reader(i, p.reader)?;
+    super::stream::close_reader(i, p.reader.0)?;
     i.world.sched.chan(chan)?.closed = true;
     Ok(Value::Unit)
 }
@@ -245,7 +245,13 @@ impl Interp<'_> {
     /// `g.lines` and `g.chunks`: a channel of capacity 1 (decision TK-19,
     /// ruling #213) and a task of group `g` that pumps `reader` into it.
     /// Like `spawn`, not a switch point.
-    fn start_pump(&mut self, g: u32, reader: u32, max: Option<usize>, loc: Loc) -> Eval<Value> {
+    fn start_pump(
+        &mut self,
+        g: u32,
+        reader: Arc<ResId>,
+        max: Option<usize>,
+        loc: Loc,
+    ) -> Eval<Value> {
         let id = next_id(self.world.sched.chans.len())?;
         let tx = Arc::new(End { chan: id });
         let rx = Arc::new(End { chan: id });
@@ -257,10 +263,11 @@ impl Interp<'_> {
             receivers: Arc::downgrade(&rx),
             timer: None,
         });
+        let id = reader.0;
         let body = Value::Func(Callable::Pump(Arc::new(Pump { reader, tx, max })));
         if let Err(e) = self.start_task(g, body, Vec::new(), loc) {
             // No task took the reader: it is closed here.
-            super::stream::close_reader(self, reader)?;
+            super::stream::close_reader(self, id)?;
             return Err(e);
         }
         Ok(Value::Receiver(rx))
@@ -276,7 +283,7 @@ impl Interp<'_> {
         matches!(v, Value::Data(d) if d.ty == self.prog().prelude.result && d.variant == Some(0))
     }
 
-    fn open_group(&mut self, parent: u32, loc: Loc) -> Eval<u32> {
+    pub(super) fn open_group(&mut self, parent: u32, loc: Loc) -> Eval<u32> {
         let scope = self.world.child(parent, None);
         let id = next_id(self.world.sched.groups.len())?;
         self.world.sched.groups.push(GroupRec {
@@ -303,6 +310,13 @@ impl Interp<'_> {
         let r = self.call_value(&body, vec![cap], loc);
         self.scope = outer;
         drop(body);
+        self.end_group(g, r, loc)
+    }
+
+    /// The end of group `g`, whose body or loop gave `r` (DOC-SPEC 11,
+    /// rules 4 and 5; 9).
+    pub(super) fn end_group(&mut self, g: u32, r: Eval<Value>, loc: Loc) -> Eval<Value> {
+        let gs = self.world.sched.group(g)?.scope;
         match r {
             Ok(v) => {
                 // Rule 4: every task not joined is cancelled.

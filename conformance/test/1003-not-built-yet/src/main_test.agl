@@ -1,6 +1,6 @@
 module app
 
-import std.net
+import std.http
 import std.testing
 
 fn mut_argument_through_a_function_value(t: Test) {
@@ -28,11 +28,20 @@ fn associated_constant(t: Test) {
   t.equal(Int.max_value, want: 0)
 }
 
-// The network runs in #159; foreign calls and their stand-ins later
-// (design 037). Tasks run since design 045.
-fn a_listener(t: Test) -> Result<(), net.Error | Cancelled> {
-  let l = t.io.net.listen(host: "localhost", port: 8080)?
-  return net.serve(t.io, take l, fn(io, take c) { c.reader().close() })
+// The streaming HTTP calls are provisional (#217); foreign calls and their
+// stand-ins come later (design 037). The network runs since designs 047
+// and 048, tasks since design 045.
+fn a_streaming_fetch(t: Test) -> Result<(), http.Error | Cancelled> {
+  let req = http.Request(
+    method: http.Get,
+    url: "http://api.test/",
+    headers: [],
+    body: "".to_bytes(),
+  )
+  let (head, body) = http.fetch(t.io.net, req)?
+  body.close()
+  t.equal(head.status, want: 200)
+  return Ok(())
 }
 
 fn a_stand_in(t: Test) {

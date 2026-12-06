@@ -1,0 +1,162 @@
+module app
+
+import std.http
+import std.net
+import std.stream
+import std.time
+
+// Everything `r` gives, as text, then "end", or "reset".
+pub fn all_of(r: take stream.Reader<net.Incoming>) -> String {
+  let got = match r.read_all(max: 1000) {
+    Ok(b) => b.to_string().or("?"),
+    Err(stream.Net(net.Reset)) => "reset",
+    Err(_) => "other",
+  }
+  r.close()
+  return got
+}
+
+// Echoes what it reads back; traps on "boom" while it holds the writer.
+pub fn echo(io: Io, c: take net.Conn) {
+  let (r, w) = c.split()
+  let text = all_of(take r)
+  if text == "boom" {
+    let n: Int = 9223372036854775807
+    io.log.info(f"{n + 1}")
+  }
+  let sent = w.write_string(f"echo {text}")
+  let done = w.finish()
+  io.log.info(f"echoed {text}: {sent.is_ok()} {done.is_ok()}")
+}
+
+// Sends `text`, finishes, and reads the reply.
+pub fn ask(n: Net, text: String) -> String {
+  match n.connect(host: "svc.test", port: 7000) {
+    Ok(c) => {
+      let (r, w) = c.split()
+      let sent = w.write_string(text).is_ok()
+      let done = w.finish().is_ok()
+      if sent && done {
+        all_of(take r)
+      } else {
+        r.close()
+        "failed"
+      }
+    },
+    Err(net.Refused) => "refused",
+    Err(net.Unreachable) => "unreachable",
+    Err(_) => "other",
+  }
+}
+
+pub fn served(r: Result<(), net.Error | Cancelled>) -> String {
+  match r {
+    Ok(()) => "ok",
+    Err(Cancelled) => "cancelled",
+    Err(_) => "error",
+  }
+}
+
+pub fn answer(r: Result<http.Response, http.Error | Cancelled>) -> String {
+  match r {
+    Ok(resp) => f"{resp.status} {text_of(resp.body)}",
+    Err(http.Connect(net.Reset)) => "reset",
+    Err(http.Connect(net.Refused)) => "refused",
+    Err(http.Connect(net.Unreachable)) => "unreachable",
+    Err(http.Connect(net.Failed(why))) => f"failed {why}",
+    Err(http.Connect(_)) => "connect",
+    Err(Cancelled) => "cancelled",
+    Err(_) => "other",
+  }
+}
+
+// The request as the handler got it (NH-6).
+pub fn show(io: Io, req: http.Request) -> http.Response {
+  io.log.info(f"{req.method} {req.url}")
+  return http.text(200, req.url)
+}
+
+pub fn from_serve(io: Io, req: http.Request) -> http.Response {
+  http.text(200, "served")
+}
+
+pub fn from_host(io: Io, req: http.Request) -> http.Response {
+  http.text(200, "scripted")
+}
+
+pub fn boom(io: Io, req: http.Request) -> http.Response {
+  let n: Int = 9223372036854775807
+  return http.text(200, f"{n + 1}")
+}
+
+// Sleeps a second, then answers; logs how its sleep ended.
+pub fn slow(io: Io, req: http.Request) -> http.Response {
+  match io.clock.sleep(time.seconds(1)) {
+    Ok(()) => {
+      io.log.info("slept")
+      http.text(200, "slow")
+    },
+    Err(_) => {
+      io.log.info("cancelled")
+      http.text(503, "cancelled")
+    },
+  }
+}
+
+// How an `http.serve` ended, logged by the task that ran it.
+pub fn log_serve(io: Io, r: Result<(), http.Error | Cancelled>) {
+  let how = match r {
+    Ok(()) => "ok",
+    Err(Cancelled) => "cancelled",
+    Err(http.Connect(net.Failed(why))) => f"failed {why}",
+    Err(_) => "error",
+  }
+  io.log.info(f"serve {how}")
+}
+
+pub fn text_of(b: Bytes) -> String {
+  b.to_string().or("?")
+}
+
+pub fn drop_listener(l: take net.Listener) -> Int { 0 }
+
+// A handler that never finishes its connection.
+pub fn ignore(io: Io, c: take net.Conn) {
+  io.log.info("ignored")
+}
+
+// What `listen` gave; the listener is released at once.
+pub fn open(n: Net, host: String, port: net.Port) -> String {
+  match n.listen(host: host, port: port) {
+    Ok(_) => "listening",
+    Err(net.Failed(r)) => f"failed {r}",
+    Err(_) => "other",
+  }
+}
+
+// What a raw connection attempt gave (NS-2).
+pub fn dial(n: Net, host: String, port: net.Port) -> String {
+  match n.connect(host: host, port: port) {
+    Ok(c) => {
+      c.reader().close()
+      "connected"
+    },
+    Err(net.Refused) => "refused",
+    Err(net.Unreachable) => "unreachable",
+    Err(_) => "other",
+  }
+}
+
+// Finishes its work even when serve is cancelled: 100ms, shielded.
+pub fn stubborn(io: Io, req: http.Request) -> http.Response {
+  let done = io.shielded(time.seconds(1), fn(s) {
+    match s.clock.sleep(time.ms(100)) {
+      Ok(()) => "done",
+      Err(_) => "cut",
+    }
+  })
+  return match done {
+    Finished(d) => http.text(200, d),
+    TimedOut => http.text(504, "timed out"),
+  }
+}

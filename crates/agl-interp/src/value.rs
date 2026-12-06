@@ -43,9 +43,10 @@ pub(crate) enum Value {
     /// same stream (design 040). A `rand.Secure` is its `Rand` capability.
     Seeded(u64),
     /// A std resource of the simulated world: a stream reader, writer or
-    /// memory source, as an index into `World::res` (design 044). The
-    /// checker keeps it linear, so no two live owners use one index.
-    Res(u32),
+    /// memory source, a connection or a listener (designs 044 and 048). A
+    /// counted handle of its slot in `World::res`, so the release of the
+    /// last copy is exact and the sweep runs its abandon action (#204).
+    Res(Arc<ResId>),
     /// A channel's `Sender` or `Receiver`: a counted handle of its side,
     /// so the last copy's release is exact (design 045, IMP-20).
     Sender(Arc<crate::sched::End>),
@@ -123,13 +124,24 @@ pub(crate) enum Callable {
     /// The body of the task `Group.lines` or `Group.chunks` starts; never
     /// seen by a program (design note 046).
     Pump(Arc<crate::natives::Pump>),
+    /// The body of a task a serve loop starts (design 048).
+    Served(Arc<crate::natives::Served>),
 }
+
+/// The handle of a std resource: its index in `World::res`, which keeps
+/// a `Weak` of it (design 048).
+#[derive(Debug)]
+pub(crate) struct ResId(pub(crate) u32);
 
 /// A closure: its lambda and the values it captured when it was made.
 #[derive(Debug)]
 pub(crate) struct Closure {
     pub(crate) lambda: u32,
     pub(crate) captured: Vec<(Slot, Value)>,
+    /// The captures a scoped literal takes (NS-9): moved into the frame
+    /// of its first call, so the closure keeps no handle once its body
+    /// has given them away.
+    pub(crate) taken: std::sync::Mutex<Vec<(Slot, Value)>>,
 }
 
 /// The storage of a `String` or `Bytes` value: a counted buffer and the
@@ -258,6 +270,9 @@ fn take_children(v: &mut Value, work: &mut Vec<Value>) {
         Value::Func(Callable::Closure(c)) => {
             if let Some(c) = Arc::get_mut(c) {
                 work.extend(c.captured.drain(..).map(|(_, v)| v));
+                if let Ok(taken) = c.taken.get_mut() {
+                    work.extend(taken.drain(..).map(|(_, v)| v));
+                }
             }
         }
         Value::Seq(node) => {

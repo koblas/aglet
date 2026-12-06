@@ -458,6 +458,13 @@ pub(crate) struct Facts {
     pub(crate) is_pats: HashMap<u32, Ty>,
     /// Each `find_cause` callee: the type searched, and the one sought.
     pub(crate) causes: HashMap<u32, (Ty, Ty)>,
+    /// Each place a resource or task binding is given away through (a
+    /// `take` argument, a constructor's argument, a `let`, a `return`):
+    /// lowering moves it out (design 048).
+    pub(crate) moves: HashSet<u32>,
+    /// Each scoped literal that takes resources from its surroundings: the
+    /// bindings it takes (design 048).
+    pub(crate) lambda_takes: HashMap<u32, Vec<usize>>,
 }
 
 /// A call resolved through an interface (design 034): which impl runs is

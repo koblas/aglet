@@ -23,6 +23,7 @@ mod task;
 mod text;
 pub(crate) mod time;
 
+pub(crate) use net::{Served, served};
 pub(crate) use task::{Pump, pump};
 
 use crate::eval::{Eval, Interp, Stop, fail, internal};

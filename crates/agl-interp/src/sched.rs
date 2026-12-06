@@ -54,6 +54,19 @@ pub(crate) enum Wait {
     Send(u32),
     /// Any of the operations in [`TaskRec::select`] to be able to go on.
     Select,
+    /// A network operation on an internal channel (design 048).
+    Net(u32, NetWait),
+}
+
+/// What a [`Wait::Net`] waits for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum NetWait {
+    /// A connection or a request in a listener's backlog.
+    Accept,
+    /// Bytes, the end, or the writer gone, on a pipe.
+    Read,
+    /// An `http.serve` handler's response, or its loss.
+    Reply,
 }
 
 /// One live arm of a `select` a task waits in: its channel, whether it
@@ -122,7 +135,7 @@ pub(crate) struct Chan {
 }
 
 impl Chan {
-    fn no_sender(&self) -> bool {
+    pub(crate) fn no_sender(&self) -> bool {
         self.senders.strong_count() == 0 && self.timer.is_none()
     }
 
@@ -336,6 +349,7 @@ impl World {
     /// are two or more (decision TK-2).
     fn decide(&mut self) -> Decision {
         loop {
+            self.sweep();
             self.fire_timers();
             self.refresh();
             let mut ready = std::mem::take(&mut self.sched.ready);
@@ -426,6 +440,17 @@ impl World {
                                 .chans
                                 .get(c as usize)
                                 .is_none_or(Chan::send_ready)
+                    }
+                    Wait::Net(c, kind) => {
+                        self.blocked(scope)
+                            || self
+                                .sched
+                                .chans
+                                .get(c as usize)
+                                .is_none_or(|ch| match kind {
+                                    NetWait::Accept => !ch.buf.is_empty(),
+                                    NetWait::Read | NetWait::Reply => ch.recv_ready(),
+                                })
                     }
                     Wait::Join(other) => self.sched.done(other),
                     Wait::GroupEnd(g) => self.sched.all_ended(g),
@@ -825,6 +850,9 @@ impl Interp<'_> {
                     format!("for the tasks of the group opened at {opened}")
                 }
                 Wait::Recv(c) => format!("to receive on channel {c}"),
+                Wait::Net(_, NetWait::Accept) => "to accept a connection".to_string(),
+                Wait::Net(_, NetWait::Read) => "to read from a connection".to_string(),
+                Wait::Net(_, NetWait::Reply) => "for an HTTP response".to_string(),
                 Wait::Send(c) => format!("to send on channel {c}"),
                 Wait::Select => {
                     let ops: Vec<String> = t
