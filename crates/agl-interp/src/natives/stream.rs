@@ -122,7 +122,7 @@ fn alloc(i: &mut Interp<'_>, r: Res) -> Value {
     Value::Res(id)
 }
 
-fn index(args: &[Value], at: usize) -> Eval<u32> {
+pub(crate) fn index(args: &[Value], at: usize) -> Eval<u32> {
     match arg(args, at)? {
         Value::Res(id) => Ok(*id),
         _ => wrong(),
@@ -224,6 +224,48 @@ fn count(n: usize) -> Value {
 /// `Ok(v)` or `Err(e)` as the program's `Result`.
 fn done(i: &Interp<'_>, r: Result<Value, Value>) -> Eval<Value> {
     Ok(i.result(r))
+}
+
+/// One line of reader `id`, split as `lines` splits (ST-7): `None` at
+/// the end; `Err` holds a `stream.Error` or `Cancelled`.
+pub(crate) fn read_line(i: &mut Interp<'_>, id: u32, loc: Loc) -> Got<Option<Value>> {
+    let r = with_reader(i, id, |i, r| r.until(i, Some(b'\n'), usize::MAX, loc))?;
+    Ok(match r {
+        Ok(Some(mut b)) => {
+            if b.last() == Some(&b'\n') {
+                b.pop();
+                if b.last() == Some(&b'\r') {
+                    b.pop();
+                }
+            }
+            match String::from_utf8(b) {
+                Ok(s) => Ok(Some(Value::string(&s))),
+                Err(_) => Err(failed(i, "not UTF-8 text")?),
+            }
+        }
+        Ok(None) => Ok(None),
+        Err(e) => Err(e),
+    })
+}
+
+/// What one `read(max)` of reader `id` gives, as `Bytes`.
+pub(crate) fn read_chunk(i: &mut Interp<'_>, id: u32, max: usize, loc: Loc) -> Got<Option<Value>> {
+    let r = with_reader(i, id, |i, r| r.read(i, max, loc))?;
+    Ok(r.map(|b| b.map(|b| Value::Bytes(Text::new(b)))))
+}
+
+/// Closes reader `id`. Closing a reader over a reader closes the inner
+/// one too: the outer owns it.
+pub(crate) fn close_reader(i: &mut Interp<'_>, id: u32) -> Eval<()> {
+    let mut id = id;
+    while let Res::Reader(Reader {
+        src: Src::Reader(inner),
+        ..
+    }) = take(i, id)?
+    {
+        id = inner;
+    }
+    Ok(())
 }
 
 // ---- sources ----
@@ -666,25 +708,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         bytes_out(i, r)
     }),
     Entry(&["Reader"], "read_line", |i, _, a, loc| {
-        let r = with_reader(i, index(a, 0)?, |i, r| {
-            r.until(i, Some(b'\n'), usize::MAX, loc)
-        })?;
-        let line = match r {
-            Ok(Some(mut b)) => {
-                if b.last() == Some(&b'\n') {
-                    b.pop();
-                    if b.last() == Some(&b'\r') {
-                        b.pop();
-                    }
-                }
-                match String::from_utf8(b) {
-                    Ok(s) => Ok(Some(Value::string(&s))),
-                    Err(_) => Err(failed(i, "not UTF-8 text")?),
-                }
-            }
-            Ok(None) => Ok(None),
-            Err(e) => Err(e),
-        };
+        let line = read_line(i, index(a, 0)?, loc)?;
         let line = line.map(|l| i.option(l));
         done(i, line)
     }),
@@ -729,17 +753,8 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["Reader", "Writer"], "boxed", |_, _, a, _| {
         arg(a, 0).cloned()
     }),
-    // Closing a reader over a reader closes the inner one too: the outer
-    // owns it.
     Entry(&["Reader"], "close", |i, _, a, _| {
-        let mut id = index(a, 0)?;
-        while let Res::Reader(Reader {
-            src: Src::Reader(inner),
-            ..
-        }) = take(i, id)?
-        {
-            id = inner;
-        }
+        close_reader(i, index(a, 0)?)?;
         Ok(Value::Unit)
     }),
     Entry(&["Writer"], "over", |i, _, a, _| {

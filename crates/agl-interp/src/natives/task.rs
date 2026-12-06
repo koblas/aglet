@@ -5,7 +5,7 @@
 use super::{Entry, arg, int, list, scope};
 use crate::eval::{Eval, Flow, Interp, Stop, fail, internal};
 use crate::sched::{CellRec, Chan, End, Ended, GroupRec, TState, Wait};
-use crate::value::{Cap, CapKind, Value};
+use crate::value::{Callable, Cap, CapKind, Value};
 use agl_ir::Loc;
 use std::collections::VecDeque;
 use std::sync::{Arc, Weak};
@@ -22,6 +22,17 @@ pub(super) const ENTRIES: &[Entry] = &[
         let body = arg(a, 2)?.clone();
         let child = i.world.shielded(parent, limit);
         i.timed(child, &body, loc)
+    }),
+    Entry(&["Group"], "lines", |i, _, a, loc| {
+        let g = i.group_of(scope(a, 0)?)?;
+        let reader = super::stream::index(a, 1)?;
+        i.start_pump(g, reader, None, loc)
+    }),
+    Entry(&["Group"], "chunks", |i, _, a, loc| {
+        let max = positive(a, 2, loc)?;
+        let g = i.group_of(scope(a, 0)?)?;
+        let reader = super::stream::index(a, 1)?;
+        i.start_pump(g, reader, Some(max), loc)
     }),
     Entry(&["Group"], "spawn", |i, _, a, loc| {
         let g = i.group_of(scope(a, 0)?)?;
@@ -135,6 +146,45 @@ pub(super) const ENTRIES: &[Entry] = &[
     }),
 ];
 
+/// What the task `Group.lines` or `Group.chunks` starts runs: reader
+/// `reader` into the channel of `tx`, a line at a time, or a `read(max)`
+/// at a time for `chunks` (DOC-SPEC 11, "Blocking I/O goes behind a
+/// channel"; design note 046).
+#[derive(Debug)]
+pub(crate) struct Pump {
+    reader: u32,
+    tx: Arc<End>,
+    max: Option<usize>,
+}
+
+/// Runs a pump in its task, whose scope is the running one (decision
+/// TK-20): reads an item, sends it, and stops at the end of input, after
+/// sending an `Err`, or when a read or a send gives `Cancelled` or a send
+/// `Closed` (the item held is lost). On stopping it closes the reader and
+/// the channel; a trap or a kill leaves through `?`, abandoning the reader.
+pub(crate) fn pump(i: &mut Interp<'_>, p: &Pump, loc: Loc) -> Eval<Value> {
+    let chan = p.tx.chan;
+    loop {
+        let item = match p.max {
+            None => super::stream::read_line(i, p.reader, loc)?,
+            Some(max) => super::stream::read_chunk(i, p.reader, max, loc)?,
+        };
+        let (message, last) = match item {
+            Ok(None) => break,
+            Err(e) if i.is_cancelled(&e) => break,
+            Ok(Some(v)) => (i.result(Ok(v)), false),
+            Err(e) => (i.result(Err(e)), true),
+        };
+        let sent = i.send(chan, i.scope, message, loc)?;
+        if last || !i.is_ok(&sent) {
+            break;
+        }
+    }
+    super::stream::close_reader(i, p.reader)?;
+    i.world.sched.chan(chan)?.closed = true;
+    Ok(Value::Unit)
+}
+
 fn next_id(len: usize) -> Eval<u32> {
     match u32::try_from(len) {
         Ok(n) => Ok(n),
@@ -190,6 +240,40 @@ impl Interp<'_> {
             Some(g) => u32::try_from(g).or_else(|_| internal("too many groups")),
             None => internal("a group capability with no group"),
         }
+    }
+
+    /// `g.lines` and `g.chunks`: a channel of capacity 1 (decision TK-19,
+    /// ruling #213) and a task of group `g` that pumps `reader` into it.
+    /// Like `spawn`, not a switch point.
+    fn start_pump(&mut self, g: u32, reader: u32, max: Option<usize>, loc: Loc) -> Eval<Value> {
+        let id = next_id(self.world.sched.chans.len())?;
+        let tx = Arc::new(End { chan: id });
+        let rx = Arc::new(End { chan: id });
+        self.world.sched.chans.push(Chan {
+            cap: 1,
+            buf: VecDeque::new(),
+            closed: false,
+            senders: Arc::downgrade(&tx),
+            receivers: Arc::downgrade(&rx),
+            timer: None,
+        });
+        let body = Value::Func(Callable::Pump(Arc::new(Pump { reader, tx, max })));
+        if let Err(e) = self.start_task(g, body, Vec::new(), loc) {
+            // No task took the reader: it is closed here.
+            super::stream::close_reader(self, reader)?;
+            return Err(e);
+        }
+        Ok(Value::Receiver(rx))
+    }
+
+    /// Whether `v` is the prelude's `Cancelled`.
+    fn is_cancelled(&self, v: &Value) -> bool {
+        matches!(v, Value::Data(d) if d.ty == self.prog().prelude.cancelled)
+    }
+
+    /// Whether `v` is an `Ok`.
+    fn is_ok(&self, v: &Value) -> bool {
+        matches!(v, Value::Data(d) if d.ty == self.prog().prelude.result && d.variant == Some(0))
     }
 
     fn open_group(&mut self, parent: u32, loc: Loc) -> Eval<u32> {

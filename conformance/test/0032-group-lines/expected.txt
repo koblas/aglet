@@ -1,0 +1,14 @@
+ok    app.lines_sends_each_line
+ok    app.no_lines
+ok    app.chunks_are_reads_of_at_most_max
+ok    app.an_error_is_sent_then_the_channel_closes
+ok    app.a_slow_consumer_slows_the_reader
+ok    app.lines_of_a_file
+ok    app.the_section_program
+ok    app.the_reader_stops_when_no_receiver_is_left
+ok    app.chunks_follow_the_reader_buffer
+ok    app.lines_is_not_a_switch_point
+ok    app.a_cancelled_read_sends_nothing
+ok    app.text_that_is_not_utf8
+
+12 tests: 12 passed, 0 failed

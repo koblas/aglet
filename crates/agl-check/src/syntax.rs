@@ -16,6 +16,35 @@ pub(crate) struct BoundRef {
     pub(crate) name: u32,
 }
 
+/// The parts of a `SelectArm` or `SelectElse`, decoded in one place: the
+/// binder, the channel expression, the guard and the body. An `else` has
+/// only a body.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct ArmParts {
+    pub(crate) pattern: Option<u32>,
+    pub(crate) op: Option<u32>,
+    pub(crate) guard: Option<u32>,
+    pub(crate) body: Option<u32>,
+}
+
+pub(crate) fn arm_parts(ast: &Ast<'_>, arm: u32) -> ArmParts {
+    let mut p = ArmParts::default();
+    let is_else = ast.kind(arm) == Some(SyntaxKind::SelectElse);
+    for k in ast.nodes(arm) {
+        match ast.kind(k) {
+            Some(SyntaxKind::BindPat | SyntaxKind::WildcardPat)
+                if !is_else && p.pattern.is_none() && p.op.is_none() =>
+            {
+                p.pattern = Some(k);
+            }
+            Some(SyntaxKind::SelectGuard) => p.guard = Some(k),
+            _ if !is_else && p.op.is_none() => p.op = Some(k),
+            _ => p.body = Some(k),
+        }
+    }
+    p
+}
+
 /// One parsed file and its text.
 #[derive(Clone, Copy)]
 pub(crate) struct Ast<'a> {

@@ -115,6 +115,9 @@ pub(crate) enum Callable {
         codec: Option<CodecId>,
     },
     Closure(Arc<Closure>),
+    /// The body of the task `Group.lines` or `Group.chunks` starts; never
+    /// seen by a program (design note 046).
+    Pump(Arc<crate::natives::Pump>),
 }
 
 /// A closure: its lambda and the values it captured when it was made.

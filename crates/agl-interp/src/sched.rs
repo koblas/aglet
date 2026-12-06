@@ -52,6 +52,17 @@ pub(crate) enum Wait {
     AnyDone(u32, usize),
     Recv(u32),
     Send(u32),
+    /// Any of the operations in [`TaskRec::select`] to be able to go on.
+    Select,
+}
+
+/// One live arm of a `select` a task waits in: its channel, whether it
+/// sends, and the scope of its capability.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct SelWait {
+    pub(crate) chan: u32,
+    pub(crate) send: bool,
+    pub(crate) scope: u32,
 }
 
 #[derive(Debug)]
@@ -85,6 +96,8 @@ pub(crate) struct TaskRec {
     pub(crate) return_to: Option<u32>,
     /// Joined or cancelled: the group's end need not cancel it (rule 4).
     pub(crate) settled: bool,
+    /// The arms of the `select` it waits in, in written order.
+    pub(crate) select: Vec<SelWait>,
 }
 
 #[derive(Debug)]
@@ -121,6 +134,15 @@ impl Chan {
     /// Whether a `send` can complete now.
     pub(crate) fn send_ready(&self) -> bool {
         self.buf.len() < self.cap || self.closed || self.receivers.strong_count() == 0
+    }
+
+    /// Whether a `send` (`send`) or a `recv` can complete now.
+    pub(crate) fn ready(&self, send: bool) -> bool {
+        if send {
+            self.send_ready()
+        } else {
+            self.recv_ready()
+        }
     }
 
     /// Whether a `send` gives `Err(Closed)`.
@@ -198,6 +220,18 @@ impl Sched {
             self.live.remove(at);
         }
         Ok(())
+    }
+
+    /// One draw of the scheduler's stream among `n` choices (decisions
+    /// TK-2 and TK-16): none when `n` is below 2.
+    pub(crate) fn draw(&mut self, n: usize) -> Eval<usize> {
+        if n < 2 {
+            return Ok(0);
+        }
+        match self.rng.index(n) {
+            Some(i) => Ok(i),
+            None => internal("the scheduler's generator gave no draw"),
+        }
     }
 
     pub(crate) fn done(&self, id: u32) -> bool {
@@ -332,7 +366,8 @@ impl World {
     }
 
     /// Delivers each `after` timer that is due, in the order they were
-    /// made (decision TK-4).
+    /// made (decision TK-4). A timer whose `Receiver` is gone can never be
+    /// seen, so it is dropped (TK-18).
     fn fire_timers(&mut self) {
         let now = self.now;
         let chans = &mut self.sched.chans;
@@ -340,6 +375,10 @@ impl World {
             let Some(c) = chans.get_mut(*id as usize) else {
                 return false;
             };
+            if c.receivers.strong_count() == 0 {
+                c.timer = None;
+                return false;
+            }
             match c.timer {
                 Some(t) if t <= now => {
                     c.buf.push_back(Value::Instant(t));
@@ -391,6 +430,23 @@ impl World {
                     Wait::Join(other) => self.sched.done(other),
                     Wait::GroupEnd(g) => self.sched.all_ended(g),
                     Wait::AnyDone(g, seen) => self.sched.ended_in(g) > seen,
+                    Wait::Select => {
+                        // Taken out while scanned: `blocked` needs the
+                        // world.
+                        let arms = self
+                            .sched
+                            .tasks
+                            .get_mut(i)
+                            .map(|t| std::mem::take(&mut t.select))
+                            .unwrap_or_default();
+                        let ready = arms
+                            .iter()
+                            .any(|a| self.blocked(a.scope) || self.chan_ready(a.chan, a.send));
+                        if let Some(t) = self.sched.tasks.get_mut(i) {
+                            t.select = arms;
+                        }
+                        ready
+                    }
                 };
                 if ready && let Some(t) = self.sched.tasks.get_mut(i) {
                     t.state = TState::Ready;
@@ -401,6 +457,15 @@ impl World {
                 return;
             }
         }
+    }
+
+    /// Whether the operation on channel `c` can complete now; a channel
+    /// that is gone never holds a task.
+    pub(crate) fn chan_ready(&self, c: u32, send: bool) -> bool {
+        self.sched
+            .chans
+            .get(c as usize)
+            .is_none_or(|ch| ch.ready(send))
     }
 
     /// Cancels task `id`'s scope: `Task.cancel`, a cancelled `join`, the
@@ -424,7 +489,12 @@ impl World {
             }
         };
         for c in &self.sched.timers {
-            if let Some(t) = self.sched.chans.get(*c as usize).and_then(|c| c.timer) {
+            let live = self
+                .sched
+                .chans
+                .get(*c as usize)
+                .filter(|c| c.receivers.strong_count() > 0);
+            if let Some(t) = live.and_then(|c| c.timer) {
                 offer(t);
             }
         }
@@ -442,6 +512,13 @@ impl World {
             }
             if let Some(d) = self.deadline(t.waits_in) {
                 offer(d);
+            }
+            if let Wait::Select = wait {
+                for a in &t.select {
+                    if let Some(d) = self.deadline(a.scope) {
+                        offer(d);
+                    }
+                }
             }
         }
         best
@@ -641,6 +718,7 @@ impl Interp<'_> {
             spawned: Some(loc),
             return_to: None,
             settled: false,
+            select: Vec::new(),
         });
         self.world.sched.group(g)?.tasks.push(id);
         self.world.sched.live.push(id);
@@ -748,6 +826,17 @@ impl Interp<'_> {
                 }
                 Wait::Recv(c) => format!("to receive on channel {c}"),
                 Wait::Send(c) => format!("to send on channel {c}"),
+                Wait::Select => {
+                    let ops: Vec<String> = t
+                        .select
+                        .iter()
+                        .map(|a| {
+                            let op = if a.send { "send on" } else { "receive on" };
+                            format!("{op} channel {}", a.chan)
+                        })
+                        .collect();
+                    format!("to select: {}", ops.join(", "))
+                }
             };
             lines.push(format!("{who} waits at {} {what}", place(t.at)));
         }
@@ -812,6 +901,7 @@ pub(crate) fn run_as_test<'p, R>(i: &mut Interp<'p>, body: impl FnOnce(&mut Inte
             spawned: None,
             return_to: None,
             settled: false,
+            select: Vec::new(),
         });
         i.world.sched.live.push(0);
         i.task = Some(TaskCtx {
@@ -841,6 +931,7 @@ mod tests {
             spawned: None,
             return_to: None,
             settled: false,
+            select: Vec::new(),
         });
         world.sched.live.push(id);
         id
@@ -873,6 +964,11 @@ mod tests {
             receivers: Weak::new(),
             timer: Some(t0 + 4),
         });
+        // A live receiver: a timer nobody can receive is dropped (TK-18).
+        let rx = Arc::new(End { chan: 0 });
+        if let Some(c) = w.sched.chans.first_mut() {
+            c.receivers = Arc::downgrade(&rx);
+        }
         w.sched.timers.push(0);
         let waiter = blocked(&mut w, Wait::Recv(0));
         let sleeper = blocked(&mut w, Wait::Sleep(t0 + 4));
@@ -886,6 +982,111 @@ mod tests {
             w.sched.tasks.get(waiter as usize).map(|t| &t.state),
             Some(TState::Ready | TState::Running)
         ));
+        drop(rx);
+    }
+
+    fn chan(w: &mut World, timer: Option<i128>) -> u32 {
+        let id = u32::try_from(w.sched.chans.len()).unwrap_or(u32::MAX);
+        w.sched.chans.push(Chan {
+            cap: 1,
+            buf: VecDeque::new(),
+            closed: false,
+            senders: Weak::new(),
+            receivers: Weak::new(),
+            timer,
+        });
+        id
+    }
+
+    // A select waiter wakes when any one of its channels can go on
+    // (design 046).
+    #[test]
+    fn a_select_wakes_on_any_channel() {
+        let mut w = World::new(1);
+        let tx = Arc::new(End { chan: 0 });
+        let a = chan(&mut w, None);
+        let b = chan(&mut w, None);
+        for c in &mut w.sched.chans {
+            c.senders = Arc::downgrade(&tx);
+        }
+        let t = blocked(&mut w, Wait::Select);
+        if let Some(rec) = w.sched.tasks.get_mut(t as usize) {
+            rec.select = vec![
+                SelWait {
+                    chan: a,
+                    send: false,
+                    scope: 0,
+                },
+                SelWait {
+                    chan: b,
+                    send: false,
+                    scope: 0,
+                },
+            ];
+        }
+        assert!(matches!(w.decide(), Decision::Deadlock));
+        if let Some(c) = w.sched.chans.get_mut(b as usize) {
+            c.buf.push_back(Value::Unit);
+        }
+        assert!(matches!(w.decide(), Decision::Run(x) if x == t));
+        drop(tx);
+    }
+
+    // A select's `send` arm wakes when its full channel drains, and any
+    // arm wakes when its scope is cancelled.
+    #[test]
+    fn a_select_wakes_on_room_and_on_cancellation() {
+        let mut w = World::new(1);
+        let rx = Arc::new(End { chan: 0 });
+        let c = chan(&mut w, None);
+        if let Some(ch) = w.sched.chans.get_mut(c as usize) {
+            ch.receivers = Arc::downgrade(&rx);
+            ch.buf.push_back(Value::Unit);
+        }
+        let scope = w.child(0, None);
+        let t = blocked(&mut w, Wait::Select);
+        if let Some(rec) = w.sched.tasks.get_mut(t as usize) {
+            rec.select = vec![SelWait {
+                chan: c,
+                send: true,
+                scope,
+            }];
+        }
+        assert!(matches!(w.decide(), Decision::Deadlock));
+        if let Some(ch) = w.sched.chans.get_mut(c as usize) {
+            ch.buf.clear();
+        }
+        assert!(matches!(w.decide(), Decision::Run(x) if x == t));
+        if let Some(ch) = w.sched.chans.get_mut(c as usize) {
+            ch.buf.push_back(Value::Unit);
+        }
+        if let Some(rec) = w.sched.tasks.get_mut(t as usize) {
+            rec.state = TState::Blocked(Wait::Select);
+        }
+        assert!(matches!(w.decide(), Decision::Deadlock));
+        w.cancel(scope);
+        assert!(matches!(w.decide(), Decision::Run(x) if x == t));
+        drop(rx);
+    }
+
+    // A timer whose receiver is gone neither fires nor moves the clock
+    // (TK-18): with nothing else pending it is a deadlock.
+    #[test]
+    fn a_dead_timer_does_not_move_the_clock() {
+        let mut w = World::new(1);
+        let t0 = w.now;
+        let c = chan(&mut w, Some(t0 + 9));
+        w.sched.timers.push(c);
+        let tx = Arc::new(End { chan: 0 });
+        let other = chan(&mut w, None);
+        if let Some(ch) = w.sched.chans.get_mut(other as usize) {
+            ch.senders = Arc::downgrade(&tx);
+        }
+        blocked(&mut w, Wait::Recv(other));
+        assert!(matches!(w.decide(), Decision::Deadlock));
+        assert_eq!(w.now, t0);
+        assert!(w.sched.timers.is_empty());
+        drop(tx);
     }
 
     // Nothing ready and nothing pending: a deadlock.

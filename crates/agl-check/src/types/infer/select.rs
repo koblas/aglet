@@ -7,38 +7,10 @@
 //! as its body opens, so the name has its type before the body reads it.
 
 use super::{Expect, Frame, Walk};
-use crate::syntax::Ast;
 use crate::types::ty::{Def, Ty};
 use agl_syntax::{Keyword, Span, SyntaxKind, TokenKind};
 
-/// The parts of a `SelectArm` or `SelectElse`, decoded in one place: the
-/// binder, the channel expression, the guard and the body. An `else` has
-/// only a body.
-#[derive(Clone, Copy, Debug, Default)]
-pub(super) struct ArmParts {
-    pub(super) pattern: Option<u32>,
-    pub(super) op: Option<u32>,
-    pub(super) guard: Option<u32>,
-    pub(super) body: Option<u32>,
-}
-
-pub(super) fn arm_parts(ast: &Ast<'_>, arm: u32) -> ArmParts {
-    let mut p = ArmParts::default();
-    let is_else = ast.kind(arm) == Some(SyntaxKind::SelectElse);
-    for k in ast.nodes(arm) {
-        match ast.kind(k) {
-            Some(SyntaxKind::BindPat | SyntaxKind::WildcardPat)
-                if !is_else && p.pattern.is_none() && p.op.is_none() =>
-            {
-                p.pattern = Some(k);
-            }
-            Some(SyntaxKind::SelectGuard) => p.guard = Some(k),
-            _ if !is_else && p.op.is_none() => p.op = Some(k),
-            _ => p.body = Some(k),
-        }
-    }
-    p
-}
+pub(super) use crate::syntax::{ArmParts, arm_parts};
 
 /// The channel operation an arm's expression ends in.
 enum Op {

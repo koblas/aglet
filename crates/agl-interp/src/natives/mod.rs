@@ -22,6 +22,8 @@ mod task;
 mod text;
 pub(crate) mod time;
 
+pub(crate) use task::{Pump, pump};
+
 use crate::eval::{Eval, Interp, Stop, fail, internal};
 use crate::value::{Cap, Text, Value};
 use agl_ir::{FloatTy, IntTy, Loc};

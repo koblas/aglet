@@ -1,0 +1,20 @@
+ok    app.a_recv_arm_binds_an_option
+ok    app.a_send_arm_binds_a_result
+ok    app.guards_then_entry_top_to_bottom
+ok    app.else_when_every_arm_is_off
+ok    app.else_is_still_a_switch_point
+ok    app.waits_until_an_arm_is_ready
+ok    app.a_timer_in_the_arm_is_an_idle_timeout
+ok    app.a_timer_before_the_loop_is_a_deadline
+ok    app.several_ready_follow_the_seed
+ok    app.two_timers_due_together
+ok    app.cancelled_during_the_wait
+ok    app.cancelled_on_entry
+ok    app.a_deadline_beats_an_after_arm
+ok    app.jumps_leave_through_the_select
+ok    app.else_in_a_cancelled_scope
+ok    app.only_the_chosen_operation_is_made
+ok    app.the_first_ready_wakes_it_and_the_rest_withdraw
+ok    app.else_is_no_default
+
+18 tests: 18 passed, 0 failed
