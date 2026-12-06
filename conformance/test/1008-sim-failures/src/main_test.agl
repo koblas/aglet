@@ -2,7 +2,7 @@ module app
 
 import std.env
 import std.fs
-import std.net
+import std.http
 import std.proc
 import std.rand
 import std.testing
@@ -58,8 +58,9 @@ fn a_trap_outside_isolate_ends_the_test(t: Test) {
 // `isolate` catches traps only (decision SM-11).
 fn not_built_inside_isolate_is_not_caught(t: Test) {
   let r = t.io
-    .isolate(fn(inner) -> Result<(), net.Error | Cancelled> {
-      inner.net.connect(host: "a.example.com", port: 1)?.reader().close()
+    .isolate(fn(inner) -> Result<(), http.Error | Cancelled> {
+      let (_, body) = http.fetch(inner.net, bare_get("http://a.example.com/"))?
+      body.close()
       return Ok(())
     })
   t.equal(r.is_ok(), want: true)
@@ -140,4 +141,9 @@ fn a_wrong_program_output(t: Test) -> Result<(), proc.Error | Cancelled> {
   let out = t.io.proc.run("true", args: [], stdin: Bytes.empty())?
   t.equal(out.status, want: 1)
   return Ok(())
+}
+
+// A request whose only use is to reach the not-built `http.fetch`.
+fn bare_get(url: String) -> http.Request {
+  http.Request(method: http.Get, url: url, headers: [], body: Bytes.empty())
 }

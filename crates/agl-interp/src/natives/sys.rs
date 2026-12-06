@@ -202,7 +202,11 @@ impl Interp<'_> {
 
     /// Runs `f` with `scope` as the running scope, and restores the outer
     /// one on every path.
-    fn in_scope(&mut self, scope: u32, f: impl FnOnce(&mut Self) -> Eval<Value>) -> Eval<Value> {
+    pub(crate) fn in_scope(
+        &mut self,
+        scope: u32,
+        f: impl FnOnce(&mut Self) -> Eval<Value>,
+    ) -> Eval<Value> {
         let outer = std::mem::replace(&mut self.scope, scope);
         let r = f(self);
         self.scope = outer;

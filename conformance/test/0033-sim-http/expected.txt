@@ -1,0 +1,30 @@
+ok    app.a_scripted_host_answers
+ok    app.get_builds_a_bare_request
+ok    app.send_passes_the_whole_request
+ok    app.json_responses_encode_the_value
+ok    app.text_responses_say_their_type
+ok    app.a_later_host_replaces_the_handler
+ok    app.host_names_ignore_case
+ok    app.an_unscripted_host_is_unreachable
+ok    app.malformed_urls_are_bad
+ok    app.well_formed_urls_reach_the_host
+ok    app.a_narrowed_net_denies_other_hosts
+ok    app.checks_run_in_order
+ok    app.a_deadline_reaches_the_handler
+ok    app.a_handler_can_call_another_host
+ok    app.a_handler_trap_reaches_isolate
+ok    app.connect_gives_its_errors
+ok    app.connect_in_a_cancelled_scope_is_cancelled
+ok    app.a_head_response_has_no_body
+ok    app.a_split_header_is_a_protocol_error
+ok    app.only_never_widens
+ok    app.host_name_edges
+ok    app.net_calls_that_are_not_switch_points
+ok    app.get_is_a_switch_point
+ok    app.send_is_a_switch_point
+ok    app.connect_is_a_switch_point
+ok    app.more_checks_run_in_order
+ok    app.a_header_name_must_be_a_token
+ok    app.odd_names_pass_the_host_rule
+
+28 tests: 28 passed, 0 failed

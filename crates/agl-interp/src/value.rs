@@ -73,7 +73,8 @@ pub(crate) enum CapKind {
 }
 
 /// A capability: the scope of the world it belongs to, and, for an `Fs`,
-/// the narrowing `dir` and `read_only` made.
+/// the narrowing `dir` and `read_only` made, for a `Net` the hosts `only`
+/// allows.
 #[derive(Clone, Debug)]
 pub(crate) struct Cap {
     pub(crate) kind: CapKind,
@@ -82,6 +83,9 @@ pub(crate) struct Cap {
     /// for a view made above the root, every use of which is `Denied`.
     pub(crate) root: Option<String>,
     pub(crate) read_only: bool,
+    /// The hosts a `Net` may reach, lower case; `None` for every host
+    /// (decision NH-4).
+    pub(crate) hosts: Option<Arc<[String]>>,
 }
 
 impl Cap {
@@ -91,6 +95,7 @@ impl Cap {
             scope,
             root: Some(String::new()),
             read_only: false,
+            hosts: None,
         }))
     }
 }

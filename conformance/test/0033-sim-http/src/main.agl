@@ -1,0 +1,40 @@
+module app
+
+import std.http
+import std.net
+
+pub type Greeting = { text: String, count: Int }
+
+// What a request gave, by its outcome.
+pub fn why(r: Result<http.Response, http.Error | Cancelled>) -> String {
+  match r {
+    Ok(resp) => f"status {resp.status}",
+    Err(http.BadUrl(u)) => f"bad url {u}",
+    Err(http.Connect(net.Unreachable)) => "unreachable",
+    Err(http.Connect(net.Denied(h))) => f"denied {h}",
+    Err(http.Connect(_)) => "connect",
+    Err(http.Protocol(reason)) => f"protocol {reason}",
+    Err(Cancelled) => "cancelled",
+  }
+}
+
+// What a raw connection attempt gave. A `Conn` is never made in this
+// part (design 047), so its arm releases it.
+pub fn dial(n: Net, host: String) -> String {
+  match n.connect(host: host, port: 80) {
+    Ok(c) => {
+      c.reader().close()
+      "connected"
+    },
+    Err(net.Refused) => "refused",
+    Err(net.Unreachable) => "unreachable",
+    Err(net.Denied(h)) => f"denied {h}",
+    Err(net.Failed(r)) => f"failed {r}",
+    Err(_) => "other",
+  }
+}
+
+// Narrows `n` again, more widely: `only` never widens (NH-4).
+pub fn widen(n: Net, url: String) -> String {
+  why(http.get(n.only(hosts: ["api.test", "other.test"]), url))
+}
