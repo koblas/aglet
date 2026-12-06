@@ -26,5 +26,6 @@ ok    app.test_std_records_have_codecs
 ok    app.test_a_newtype_over_option_wraps
 ok    app.test_a_record_field_named_tag
 ok    app.test_deep_nesting
+ok    app.test_a_trap_round_trips
 
-28 tests: 28 passed, 0 failed
+29 tests: 29 passed, 0 failed

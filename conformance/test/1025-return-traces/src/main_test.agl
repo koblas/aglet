@@ -5,6 +5,7 @@ import std.fs
 import std.json
 import std.stream
 import std.task
+import std.time
 
 fn test_a_chain_of_three(t: Test) -> Result<(), Error> {
   let n = outer("b")?
@@ -131,6 +132,51 @@ fn test_an_untraced_err_starts_at_the_member_that_returns_it(t: Test) -> Result<
     .or([])
   let r = decoded.get(0).or(Ok(0))
   let n = r?
+  t.equal(n, want: 0)
+  return Ok(())
+}
+
+// A `select` in a cancelled scope returns `Err(Cancelled)`: the trace
+// starts at the `select` (DOC-SPEC 11 rule 8, decision TR-4, #266). A
+// shielded send carries it out of the scope, and the channel keeps it.
+fn test_a_cancelled_select(t: Test) -> Result<(), task.Closed | Cancelled> {
+  let (_, idle) = task.channel<Int>(t.io, capacity: 1)
+  let (tx, rx) = task.channel<Result<Int, Cancelled>>(t.io, capacity: 1)
+  let timed = t.io
+    .within(time.ns(0), fn(inner) {
+      let s = select {
+        _ = idle.recv(inner) => 0,
+      }
+      return inner.shielded(time.seconds(1), fn(safe) { tx.send(safe, s) })
+    })
+  t.equal(timed, want: TimedOut)
+  let got = rx.recv(t.io)?.or(Ok(1))
+  t.equal(got?, want: 0)
+  return Ok(())
+}
+
+// A source that says it gave bytes and gave none: the reader's own
+// `Err(Failed)`, which has no trace yet.
+resource type Liar = { n: Int }
+
+impl stream.Source for Liar {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    buffer = Bytes.empty()
+    return Ok(Positive.of(self.n))
+  }
+}
+
+// The reading task of `g.chunks` starts the trace at the `chunks` call
+// (decision TR-4, #266).
+fn test_a_chunks_error(t: Test) -> Result<(), stream.Error | Cancelled> {
+  let n = t.io
+    .group(fn(g) -> Result<Int, stream.Error | Cancelled> {
+      let inbox = g.chunks(take stream.Reader.over(take Liar(3)), max: 4)
+      let item = inbox.recv(g.io)?.or(Ok(Bytes.empty()))
+      return Ok(Int(item?.len()))
+    })?
   t.equal(n, want: 0)
   return Ok(())
 }

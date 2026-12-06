@@ -210,11 +210,16 @@ FAIL  app.test_prelude_refinements
           got:  Err(Error(message: "256 is not a Byte", path: ""))
           want: Ok(0)
 FAIL  app.test_a_trap
-      src/main_test.agl:247:11: not built yet in the bootstrap interpreter: the JSON codec of `Trap` (#168)
+      src/main_test.agl:249:3: t.equal: the values differ
+          got:  Err(Error(message: "unknown tag \"Panic\"", path: "/kind/tag"))
+          want: Ok("m")
+      src/main_test.agl:255:3: t.equal: the values differ
+          got:  Err(Error(message: "missing field \"location\"", path: ""))
+          want: Ok("m")
 FAIL  app.test_text_past_the_heap
-      src/main_test.agl:256:11: trap OutOfMemory: the heap passed its limit of 16 MiB
+      src/main_test.agl:268:11: trap OutOfMemory: the heap passed its limit of 16 MiB
 FAIL  app.test_a_duplicate_member_under_the_key_order
-      src/main_test.agl:261:3: t.equal: the values differ
+      src/main_test.agl:273:3: t.equal: the values differ
           got:  Err(Error(message: "duplicate key", path: "/b"))
           want: Ok(Map.from([]))
 

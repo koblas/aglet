@@ -8,19 +8,72 @@
 use crate::value::{Data, Value};
 use agl_ir::{Loc, Program};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// How many positions a trace keeps; later ones are only counted.
 pub(crate) const KEPT: usize = 16;
 
-/// The positions an `Err` went through, origin first.
-#[derive(Clone, Debug, Default)]
+/// The heap bytes of every live trace. DOC-SPEC 9: recording a trace
+/// never allocates, so the heap limit leaves these bytes out
+/// ([`crate::limits::heap_now`], decision TR-8).
+static LIVE: AtomicUsize = AtomicUsize::new(0);
+
+/// The heap bytes one trace holds: its `Arc` (two counts and the
+/// `Trace`) and its sites, reserved in full when it is made so they never
+/// grow.
+const COST: usize = 2 * size_of::<usize>() + size_of::<Trace>() + KEPT * size_of::<Site>();
+
+/// The heap bytes the live traces hold.
+pub(crate) fn live_bytes() -> usize {
+    LIVE.load(Ordering::Relaxed)
+}
+
+/// The positions an `Err` went through, origin first. It always lives in
+/// an `Arc`, which [`COST`] counts. Its fields are private so every trace
+/// is made through `Default`, which counts it, as `Drop` uncounts it.
+#[derive(Debug)]
 pub(crate) struct Trace {
-    pub(crate) sites: Vec<Site>,
+    sites: Vec<Site>,
     /// The positions after the first [`KEPT`], counted only.
-    pub(crate) dropped: u32,
+    dropped: u32,
+}
+
+impl Default for Trace {
+    fn default() -> Self {
+        LIVE.fetch_add(COST, Ordering::Relaxed);
+        Trace {
+            sites: Vec::with_capacity(KEPT),
+            dropped: 0,
+        }
+    }
+}
+
+impl Clone for Trace {
+    fn clone(&self) -> Self {
+        let mut t = Trace::default();
+        t.sites.extend_from_slice(&self.sites);
+        t.dropped = self.dropped;
+        t
+    }
+}
+
+impl Drop for Trace {
+    fn drop(&mut self) {
+        LIVE.fetch_sub(COST, Ordering::Relaxed);
+    }
 }
 
 impl Trace {
+    /// The kept positions, origin first.
+    pub(crate) fn sites(&self) -> &[Site] {
+        &self.sites
+    }
+
+    /// How many positions after the first [`KEPT`] were only counted.
+    pub(crate) fn dropped(&self) -> u32 {
+        self.dropped
+    }
+
     fn push(&mut self, site: Site) {
         if self.sites.len() < KEPT {
             self.sites.push(site);

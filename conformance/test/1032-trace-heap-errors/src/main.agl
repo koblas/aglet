@@ -1,0 +1,10 @@
+module app
+
+// Each level passes the error up with `?`, so its trace is full.
+pub fn deep(n: Int) -> Result<Int, String> {
+  if n == 0 {
+    return Err("no")
+  }
+  let v = deep(n - 1)?
+  return Ok(v + 1)
+}

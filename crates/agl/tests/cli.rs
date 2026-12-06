@@ -103,6 +103,31 @@ fn check_reports_e0010_and_passes_a_canonical_file() {
     assert!(o.stdout.is_empty(), "{o:?}");
 }
 
+/// A reader that stops early (`agl check | head`) closes the pipe while
+/// `agl` is still printing: the run ends with the status it decided,
+/// not a panic (#249). The output is well past a pipe's buffer, so
+/// writes are still pending when the pipe closes.
+#[test]
+fn check_keeps_its_status_when_the_output_pipe_closes() {
+    let d = dir("check_closed_pipe");
+    for i in 0..400 {
+        std::fs::write(d.join(format!("f{i:04}.agl")), MESSY).unwrap();
+    }
+    let mut child = Command::new(env!("CARGO_BIN_EXE_agl"))
+        .arg("check")
+        .arg(&d)
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("run agl");
+    drop(child.stdout.take());
+    let o = child.wait_with_output().expect("wait for agl");
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(!err.contains("panicked"), "{err}");
+    assert!(!err.contains("internal error"), "{err}");
+    assert_eq!(code(&o), 1, "{o:?}");
+}
+
 /// `agl fmt` checks the package a file belongs to and removes each
 /// conversion to the type its value already has (E0010, design 050):
 /// nested ones, and one whose argument keeps its parentheses. A

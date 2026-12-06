@@ -7,7 +7,9 @@ ok    app.test_float32
 ok    app.test_show_text
 ok    app.test_show_goes_through_the_impl
 ok    app.test_refinements_check_with_of
+ok    app.test_nan_lies_only_in_a_range_with_no_upper_bound
+ok    app.test_nan_in_a_range_when_decoded_and_at_float32
 ok    app.test_integer_constants
 ok    app.test_every_integer_type_has_abs_min_max_clamp
 
-11 tests: 11 passed, 0 failed
+13 tests: 13 passed, 0 failed
