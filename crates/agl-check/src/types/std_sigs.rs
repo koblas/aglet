@@ -42,9 +42,9 @@ const FILES: &[(Option<&str>, &str, bool)] = &[
 /// The members of the run files the interpreter does not run yet, by
 /// owner (design 037): tasks, groups and channels, and the serving loops
 /// and listeners, which run each connection as a task (#157); the network
-/// (#159), `http.json` aside; foreign stand-ins (#160); streams, and the
-/// files and timers that make them (#175, decision SL-34). The methods a
-/// std type has through an interface's impl line are never run yet.
+/// (#159), `http.json` aside; foreign stand-ins (#160); timers (#157).
+/// The methods a std type has through an interface's impl line run only
+/// where [`IFACE_BUILT`] lists them.
 const NOT_BUILT: &[(&str, &[&str])] = &[
     ("Io", &["group", "shielded"]),
     ("Group", &["spawn", "lines", "chunks"]),
@@ -54,7 +54,6 @@ const NOT_BUILT: &[(&str, &[&str])] = &[
     ("Receiver", &["recv"]),
     ("Locked", &["with", "read"]),
     ("Clock", &["after"]),
-    ("Fs", &["open", "create"]),
     ("Net", &["connect", "listen", "only"]),
     ("Listener", &["accept"]),
     ("Conn", &["split", "reader"]),
@@ -72,30 +71,13 @@ const NOT_BUILT: &[(&str, &[&str])] = &[
         ],
     ),
     ("Responder", &["start"]),
-    ("stream", &["memory"]),
-    (
-        "Reader",
-        &[
-            "over",
-            "sized",
-            "read",
-            "read_into",
-            "read_exact",
-            "read_line",
-            "read_until",
-            "read_all",
-            "peek",
-            "copy_to",
-            "boxed",
-            "close",
-        ],
-    ),
-    (
-        "Writer",
-        &["over", "write", "write_string", "flush", "boxed", "finish"],
-    ),
     ("testing", &["host", "stand_in"]),
 ];
+
+/// The impl-line methods that run (design 044): those a program can reach.
+/// `fs.File` and `stream.Boxed` are only ever held inside a reader or a
+/// writer, so theirs never run.
+const IFACE_BUILT: &[(&str, &str)] = &[("Reader", "fill"), ("Memory", "fill"), ("Writer", "drain")];
 
 /// The fields of a std record or sum, typed, for its JSON codec (design
 /// 038). Only codecs read them; checking std bodies is #149.
@@ -315,7 +297,7 @@ impl StdSigs {
     /// Gives each std type the functions of every std interface its impl
     /// lines name, as members with `Self` read as the type (decision
     /// SL-28). A member of the type's own listing of the same name wins
-    /// (`Writer.finish`). None of them runs yet (#175).
+    /// (`Writer.finish`). Only [`IFACE_BUILT`]'s run.
     fn iface_methods(&mut self) {
         let mut adds: Vec<(Owner, String, Sig)> = Vec::new();
         for (&(m, n), have) in &self.impls {
@@ -367,10 +349,12 @@ impl StdSigs {
             self.header_params.extend(params);
         }
         for (owner, name, sig) in adds {
-            self.unbuilt
-                .entry(owner.name())
-                .or_default()
-                .insert(name.clone());
+            if !IFACE_BUILT.contains(&(owner.name(), name.as_str())) {
+                self.unbuilt
+                    .entry(owner.name())
+                    .or_default()
+                    .insert(name.clone());
+            }
             self.members
                 .entry(owner)
                 .or_default()

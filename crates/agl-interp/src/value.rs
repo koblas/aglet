@@ -42,6 +42,10 @@ pub(crate) enum Value {
     /// A `rand.Seeded`: its SplitMix64 state, so a copy continues the
     /// same stream (design 040). A `rand.Secure` is its `Rand` capability.
     Seeded(u64),
+    /// A std resource of the simulated world: a stream reader, writer or
+    /// memory source, as an index into `World::res` (design 044). The
+    /// checker keeps it linear, so no two live owners use one index.
+    Res(u32),
 }
 
 /// Which capability a [`Value::Cap`] is (DOC-SPEC 8).
@@ -553,6 +557,7 @@ fn write_debug(prog: &Program, v: &Value, cap: Option<usize>, out: &mut String) 
             }
             Value::Func(_) => out.push_str("<fn>"),
             Value::Seq(_) => out.push_str("<seq>"),
+            Value::Res(_) => out.push_str("<resource>"),
             Value::Test => out.push_str("Test"),
             Value::Duration(ns) => out.push_str(&crate::world::debug_duration(*ns)),
             Value::Instant(ns) => {

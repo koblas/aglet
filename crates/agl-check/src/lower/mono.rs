@@ -11,7 +11,7 @@
 
 use super::body::Cx;
 use crate::items::Item;
-use crate::types::{Def, ImplKey, ParamId, Prim, Ty, fit, subst};
+use crate::types::{Def, ImplKey, ParamId, Prim, StdShape, Ty, fit, subst};
 use agl_ir::{self as ir, BinOp, Expr, FieldKey, FuncId, Loc, Pat, Shape, Stmt, TypeArgs, TypeId};
 use std::collections::HashMap;
 
@@ -587,6 +587,25 @@ fn cause_body(cx: &Cx<'_>, e: &Ty, want: &Ty, slots: &mut u32) -> Result<Expr, S
                 None => Ok(none(cx)),
             }
         }
+        // A std error keeps its cause in a field: `stream.Error.File`
+        // holds the `fs.Error` (DOC-SPEC 13, "Streams").
+        Ty::Named(Def::Std(m, n), _) => match env.std.shape(m, n).cloned() {
+            Some(StdShape::Sum(vs)) => {
+                let mut arms = Vec::new();
+                for (variant, fields) in &vs {
+                    let body = cause_fields(cx, fields, want, slots)?;
+                    arms.push((ctor_pat(variant, Vec::new()), body));
+                }
+                arms.push((Pat::Wild, none(cx)));
+                Ok(Expr::Match {
+                    scrutinee: Box::new(Expr::Local(0)),
+                    arms,
+                    loc: Loc::default(),
+                })
+            }
+            Some(StdShape::Record(fields)) => cause_fields(cx, &fields, want, slots),
+            Some(StdShape::Newtype(_)) | None => Ok(none(cx)),
+        },
         _ => Ok(none(cx)),
     }
 }

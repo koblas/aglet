@@ -1,0 +1,63 @@
+module app
+
+import std.fs
+import std.stream
+
+// A reader over text already held.
+pub fn mem(text: String) -> stream.Reader<stream.Memory> {
+  stream.Reader.over(take stream.memory(text.to_bytes()))
+}
+
+// DOC-SPEC 10's `copy_file`: the reader releases itself, the writer
+// finishes through `defer`.
+pub fn copy_file(files: Fs; from: String, to: String)
+  -> Result<(), fs.Error | stream.Error | Cancelled>
+{
+  let source = files.open(from)?
+  let target = files.create(to)?
+  defer target.finish()?
+  var chunk = Bytes.empty()
+  while let Some(_) = source.read_into(mut chunk, max: 4)? {
+    target.write(chunk)?
+  }
+  return Ok(())
+}
+
+// DOC-SPEC 10's `save`.
+pub fn save(files: Fs, path: String; content: String)
+  -> Result<(), fs.Error | stream.Error | Cancelled>
+{
+  let out = files.create(path)?
+  defer out.finish()?
+  out.write_string(content)?
+  return Ok(())
+}
+
+// DOC-SPEC 13: code that accepts any stream is generic over the source.
+pub fn count_lines<S: stream.Source>(source: stream.Reader<S>)
+  -> Result<Int, stream.Error | Cancelled>
+{
+  var n = 0
+  while let Some(_) = source.read_line()? {
+    n = n + 1
+  }
+  return Ok(n)
+}
+
+// What a stream call that failed says.
+pub fn why<T>(r: Result<T, stream.Error | Cancelled>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(e is Cancelled) => f"{e}",
+    Err(e is stream.Error) => match e.find_cause<fs.Error>() {
+      Some(fs.NotFound(p)) => f"not found: {p}",
+      Some(fs.Failed(reason)) => f"file failed: {reason}",
+      Some(_) => "file trouble",
+      None => match e {
+        stream.Ended => "ended",
+        stream.Failed(reason) => f"failed: {reason}",
+        _ => "network",
+      },
+    },
+  }
+}

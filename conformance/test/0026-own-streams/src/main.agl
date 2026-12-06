@@ -1,0 +1,103 @@
+module app
+
+import std.fs
+import std.stream
+
+// DOC-SPEC 13: a package makes its own stream by declaring a resource type
+// that holds another source and implementing `fill` for it. This one
+// upper-cases text and counts its refills in a field.
+pub resource type Upper = { inner: stream.Reader<stream.Memory>, fills: Int }
+
+impl stream.Source for Upper {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    self.fills = self.fills + 1
+    guard let Some(chunk) = self.inner.read(max: max)? else {
+      return Ok(None)
+    }
+    buffer = chunk.to_string().or("").upper().to_bytes()
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+impl Upper {
+  pub fn over(text: String) -> Upper {
+    Upper(inner: stream.Reader.over(take stream.memory(text.to_bytes())), fills: 0)
+  }
+}
+
+// A source that says how much each refill asked for (decision ST-3).
+pub resource type Asks = { left: Int }
+
+impl stream.Source for Asks {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    if self.left == 0 {
+      return Ok(None)
+    }
+    self.left = self.left - 1
+    buffer = f"[{max}]".to_bytes()
+    return Ok(Positive.of(buffer.len()))
+  }
+}
+
+// A sink of the package's own, over a writer it holds, counting what it
+// drains.
+pub resource type Counted requires finish = { out: stream.Writer<fs.File>, drains: Int }
+
+impl stream.Sink for Counted {
+  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+    self.drains = self.drains + 1
+    return self.out.write_string(f"<{data.len()}>")
+  }
+
+  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
+    self.out.write_string(f"#{self.drains}")?
+    return self.out.finish()
+  }
+}
+
+// DOC-SPEC 10's `Upload`: its writer requires `finish`, so it does too.
+// A `take self` method finishes it by finishing each resource field.
+pub resource type Upload requires finish = {
+  out: stream.Writer<fs.File>,
+  log: stream.Writer<fs.File>,
+  name: String,
+}
+
+impl Upload {
+  pub fn start(files: Fs, name: String) -> Result<Upload, fs.Error | Cancelled> {
+    let out = files.create(name)?
+    let log = files.create(f"{name}.log")?
+    return Ok(Upload(out: out, log: log, name: name))
+  }
+
+  pub fn send(self, text: String) -> Result<(), stream.Error | Cancelled> {
+    self.out.write_string(text)?
+    return self.log.write_string(f"sent {text.len()}\n")
+  }
+
+  pub fn finish(take self) -> Result<(), stream.Error | Cancelled> {
+    self.log.finish()?
+    return self.out.finish()
+  }
+}
+
+// An upload abandoned after a failure publishes neither file.
+pub fn upload_then_fail(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let u = Upload.start(files, "up")?
+  u.send("data")?
+  let _ = files.read_string("missing")?
+  return u.finish()
+}
+
+// A package's generic resource type over any source (decision SL-29).
+pub resource type Wrap<S: stream.Source> = { inner: stream.Reader<S> }
+
+pub fn first_line<S: stream.Source>(w: Wrap<S>)
+  -> Result<Option<String>, stream.Error | Cancelled>
+{
+  w.inner.read_line()
+}

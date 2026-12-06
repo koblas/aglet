@@ -2,6 +2,7 @@ module app
 
 import std.bytes
 import std.fs
+import std.stream
 import std.testing
 
 fn a_scripted_file_reads_back(t: Test) -> Result<(), fs.Error | Cancelled> {
@@ -167,5 +168,73 @@ fn a_view_cannot_remove_its_root(t: Test) -> Result<(), fs.Error | Cancelled> {
   let r = t.io.fs.dir("d").remove("")
   t.equal(why(r.map(fn(u) { "removed" })), want: "denied: ")
   t.equal(t.io.fs.stat("d")?.is_dir, want: true)
+  return Ok(())
+}
+
+// Decision SM-10's view rules, on readers and writers (design 044): a
+// stream's methods take no capability, so the view is checked when the
+// stream is made.
+fn a_read_only_view_cannot_create(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  match t.io.fs.read_only().create("w") {
+    Ok(w) => w.finish()?,
+    Err(e) => t.equal(f"{e}", want: "Denied(\"w\")"),
+  }
+  t.equal(t.io.fs.stat("w").is_ok(), want: false)
+  return Ok(())
+}
+
+fn a_stream_opens_only_inside_its_view(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  testing.file(t.io, "secret/s", content: "k")
+  testing.file(t.io, "pub/p", content: "p")
+  let view = t.io.fs.dir("pub")
+  match view.open("../secret/s") {
+    Ok(r) => r.close(),
+    Err(e) => t.equal(f"{e}", want: "Denied(\"../secret/s\")"),
+  }
+  let r = view.open("p")?
+  t.equal(r.read_line()?, want: Some("p"))
+  return Ok(())
+}
+
+// Writes `text` to `path`, then fails before finishing.
+fn write_then_fail(files: Fs, path: String; text: String)
+  -> Result<(), fs.Error | stream.Error | Cancelled>
+{
+  let w = files.create(path)?
+  w.write_string(text)?
+  w.flush()?
+  let _ = files.read_string("nope")?
+  return w.finish()
+}
+
+// An abandoned writer publishes nothing: an old file keeps its content,
+// and a new one is never made (decision ST-2).
+fn an_abandoned_writer_publishes_nothing(t: Test) -> Result<(), fs.Error | Cancelled> {
+  testing.file(t.io, "old", content: "kept")
+  t.equal(write_then_fail(t.io.fs, "old", text: "lost").is_ok(), want: false)
+  t.equal(write_then_fail(t.io.fs, "new", text: "lost").is_ok(), want: false)
+  t.equal(t.io.fs.read_string("old")?, want: "kept")
+  t.equal(why(t.io.fs.read_string("new")), want: "not found: new")
+  return Ok(())
+}
+
+fn create_over_a_directory_fails(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  t.io.fs.make_dir("x")?
+  match t.io.fs.create("x") {
+    Ok(w) => w.finish()?,
+    Err(e) => t.equal(f"{e}", want: "Failed(\"is a directory\")"),
+  }
+  match t.io.fs.open("x") {
+    Ok(r) => r.close(),
+    Err(e) => t.equal(f"{e}", want: "Failed(\"is a directory\")"),
+  }
+  match t.io.fs.open("missing/y") {
+    Ok(r) => r.close(),
+    Err(e) => t.equal(f"{e}", want: "NotFound(\"missing/y\")"),
+  }
+  match t.io.fs.create("missing/y") {
+    Ok(w) => w.finish()?,
+    Err(e) => t.equal(f"{e}", want: "NotFound(\"missing/y\")"),
+  }
   return Ok(())
 }

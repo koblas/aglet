@@ -13,7 +13,7 @@ use crate::value::{
 use crate::world::World;
 use agl_ir::{
     Arg, BinOp, CodecId, Expr, FieldKey, FloatTy, FuncId, IntTy, Loc, Mode, OrdBy, Pat, Place,
-    Program, Refine, Shape, Stmt, TestOp, UnOp,
+    Program, Refine, Shape, Stmt, StreamImpl, TestOp, UnOp,
 };
 use std::cmp::Ordering;
 use std::rc::Rc;
@@ -45,6 +45,9 @@ pub(crate) struct Failure {
 
 pub(crate) enum Flow {
     Return(Value),
+    /// A `?` that leaves with its `Err` or `None`: a failure exit, so the
+    /// blocks it leaves run no deferred call (DOC-SPEC 10, "Defer").
+    Leave(Value),
     Break,
     Continue,
     Fail(Failure),
@@ -90,6 +93,13 @@ pub(crate) struct Interp<'p> {
     pub(crate) codec: Option<CodecId>,
     /// The running test's simulated world (design 037).
     pub(crate) world: World,
+    /// The package stream the running `Reader.over`, `Reader.sized` or
+    /// `Writer.over` makes its stream over (design 044).
+    pub(crate) stream: Option<StreamImpl>,
+    /// The innermost scope the running code is in: the test's, or the
+    /// child of the `within` or `isolate` whose body runs. A resource's
+    /// calls follow it (DOC-SPEC 8, "Scope"; design 044).
+    pub(crate) scope: u32,
 }
 
 pub(crate) fn fail<T>(stop: Stop, loc: Loc) -> Eval<T> {
@@ -139,6 +149,8 @@ impl<'p> Interp<'p> {
             ord: None,
             codec: None,
             world: World::default(),
+            stream: None,
+            scope: 0,
         }
     }
 
@@ -227,6 +239,7 @@ impl<'p> Interp<'p> {
     pub(crate) fn run_test(&mut self, func: FuncId) -> Result<Value, Failure> {
         self.frames.clear();
         self.world = World::default();
+        self.scope = 0;
         self.budget = Budget::start(self.budget.limits);
         self.reports.clear();
         let loc = self
@@ -238,7 +251,7 @@ impl<'p> Interp<'p> {
         match self.call(func, vec![Value::Test], &[], loc) {
             Ok(v) => Ok(v),
             Err(Flow::Fail(f)) => Err(f),
-            Err(Flow::Return(v)) => Ok(v),
+            Err(Flow::Return(v) | Flow::Leave(v)) => Ok(v),
             Err(Flow::Break | Flow::Continue) => Err(Failure {
                 stop: Stop::Unsupported("internal error: `break` outside a loop".into()),
                 loc: None,
@@ -383,6 +396,26 @@ impl<'p> Interp<'p> {
         back: &[(usize, &Place)],
         loc: Loc,
     ) -> Eval<Value> {
+        let (v, mut finals) = self.call_out(func, args, loc)?;
+        // Copy-out: each `mut` argument gets the callee's final value.
+        for &(i, place) in back {
+            if let Some(out) = finals.get_mut(i).and_then(Option::take) {
+                self.write_place(place, out)?;
+            }
+        }
+        Ok(v)
+    }
+
+    /// Calls `func`: its result, and the final value of each `mut`
+    /// parameter, by position (`None` for the others). A native that
+    /// calls a package `mut self` method keeps the changed receiver
+    /// (design 044).
+    pub(crate) fn call_out(
+        &mut self,
+        func: FuncId,
+        args: Vec<Value>,
+        loc: Loc,
+    ) -> Eval<(Value, Vec<Option<Value>>)> {
         let Some(f) = self.prog.funcs.get(func as usize) else {
             return internal("an unknown function");
         };
@@ -401,26 +434,28 @@ impl<'p> Interp<'p> {
             Some(c) => self.contracted(&f.body, c, loc),
             None => self.body(&f.body),
         };
-        let frame = self.frames.pop().unwrap_or_default();
+        let mut frame = self.frames.pop().unwrap_or_default();
         let v = result?;
-        // Copy-out: each `mut` argument gets the callee's final value.
-        for &(i, place) in back {
-            let Some(p) = f.params.get(i) else { continue };
-            if p.mode != Mode::Mut {
-                continue;
-            }
-            let Some(out) = frame.get(p.slot as usize) else {
-                continue;
-            };
-            self.write_place(place, out.clone())?;
-        }
-        Ok(v)
+        // Most callees have no `mut` parameter: nothing to collect.
+        let finals = if f.params.iter().any(|p| p.mode == Mode::Mut) {
+            f.params
+                .iter()
+                .map(|p| {
+                    (p.mode == Mode::Mut)
+                        .then(|| frame.get_mut(p.slot as usize).map(std::mem::take))
+                        .flatten()
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        Ok((v, finals))
     }
 
     /// Runs a function body in the frame on top.
     fn body(&mut self, body: &Expr) -> Eval<Value> {
         match self.eval(body) {
-            Ok(v) | Err(Flow::Return(v)) => Ok(v),
+            Ok(v) | Err(Flow::Return(v) | Flow::Leave(v)) => Ok(v),
             Err(Flow::Break | Flow::Continue) => {
                 fail(Stop::Unsupported(outside_a_loop()), self.here)
             }
@@ -493,7 +528,7 @@ impl<'p> Interp<'p> {
             self.budget.set_steps(0);
         }
         let r = match self.eval(&c.body) {
-            Ok(v) | Err(Flow::Return(v)) => Ok(v),
+            Ok(v) | Err(Flow::Return(v) | Flow::Leave(v)) => Ok(v),
             Err(e) => Err(e),
         };
         if self.checking {
@@ -587,14 +622,17 @@ impl<'p> Interp<'p> {
                 loc,
                 ord,
                 codec,
+                stream,
             } => {
                 // A package `cmp` the native calls may itself call a native
                 // that orders another type.
                 let outer = std::mem::replace(&mut self.ord, *ord);
                 let outer_codec = std::mem::replace(&mut self.codec, *codec);
+                let outer_stream = std::mem::replace(&mut self.stream, *stream);
                 let r = self.std_call(*op, args, *loc);
                 self.ord = outer;
                 self.codec = outer_codec;
+                self.stream = outer_stream;
                 r
             }
             Expr::Func(f) => Ok(Value::Func(Callable::Named(*f))),
@@ -739,15 +777,7 @@ impl<'p> Interp<'p> {
                     *loc,
                 )
             }
-            Expr::Block { stmts, tail } => {
-                for s in stmts {
-                    self.stmt(s)?;
-                }
-                match tail {
-                    Some(t) => self.eval(t),
-                    None => Ok(Value::Unit),
-                }
-            }
+            Expr::Block { stmts, tail } => self.block(stmts, tail.as_deref()),
             Expr::Return(v) => {
                 let v = match v {
                     Some(x) => self.eval(x)?,
@@ -772,7 +802,7 @@ impl<'p> Interp<'p> {
                         None => internal("a `Some` with no value"),
                     }
                 } else {
-                    Err(Flow::Return(v.clone()))
+                    Err(Flow::Leave(v.clone()))
                 }
             }
             Expr::Todo(loc) => trap("Todo", "reached `todo`", *loc),
@@ -924,6 +954,48 @@ impl<'p> Interp<'p> {
                 }
             }
             Stmt::Expr(e) => self.eval(e).map(|_| ()),
+            Stmt::Defer(_) => internal("a `defer` outside a block"),
+        }
+    }
+
+    /// Runs a block (DOC-SPEC 10, "Defer"). The calls its statements
+    /// defer run, last first, when it exits normally: by its end (after
+    /// the tail), `return`, `break` or `continue`. A `?` exit or a failure
+    /// runs none. A deferred call that itself leaves ends the walk, and
+    /// its flow replaces the block's: so a deferred `finish()?` that gives
+    /// `Err` is the function's result.
+    fn block<'e>(&mut self, stmts: &'e [Stmt], tail: Option<&Expr>) -> Eval<Value> {
+        let mut deferred: Vec<&'e Expr> = Vec::new();
+        let out = self.block_body(stmts, tail, &mut deferred);
+        if deferred.is_empty() {
+            return out;
+        }
+        match &out {
+            Ok(_) | Err(Flow::Return(_) | Flow::Break | Flow::Continue) => {}
+            Err(Flow::Leave(_) | Flow::Fail(_)) => return out,
+        }
+        for call in deferred.iter().rev() {
+            self.eval(call)?;
+        }
+        out
+    }
+
+    /// A block's statements and tail, gathering what they defer.
+    fn block_body<'e>(
+        &mut self,
+        stmts: &'e [Stmt],
+        tail: Option<&Expr>,
+        deferred: &mut Vec<&'e Expr>,
+    ) -> Eval<Value> {
+        for s in stmts {
+            match s {
+                Stmt::Defer(call) => deferred.push(call),
+                other => self.stmt(other)?,
+            }
+        }
+        match tail {
+            Some(t) => self.eval(t),
+            None => Ok(Value::Unit),
         }
     }
 
@@ -1141,7 +1213,7 @@ impl<'p> Interp<'p> {
             }
         }
         match self.eval(&l.body) {
-            Ok(v) | Err(Flow::Return(v)) => Ok(v),
+            Ok(v) | Err(Flow::Return(v) | Flow::Leave(v)) => Ok(v),
             Err(Flow::Break | Flow::Continue) => {
                 fail(Stop::Unsupported(outside_a_loop()), self.here)
             }

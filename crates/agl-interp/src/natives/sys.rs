@@ -20,7 +20,9 @@ pub(super) const ENTRIES: &[Entry] = &[
         let limit = super::time::span(a, 1)?;
         let body = arg(a, 2)?.clone();
         let child = i.world.child(parent, Some(limit));
-        let v = i.call_value(&body, vec![Cap::of(CapKind::Io, child)], loc)?;
+        let v = i.in_scope(child, |i| {
+            i.call_value(&body, vec![Cap::of(CapKind::Io, child)], loc)
+        })?;
         let timed = i.prog().prelude.timed;
         let out = i.world.deadline(child).is_some_and(|d| d <= i.world.now)
             || i.world
@@ -187,11 +189,23 @@ fn log(i: &mut Interp<'_>, level: &str, a: &[Value], fields: bool) -> Eval<Value
 }
 
 impl Interp<'_> {
+    /// Runs `f` with `scope` as the running scope, and restores the outer
+    /// one on every path.
+    fn in_scope(&mut self, scope: u32, f: impl FnOnce(&mut Self) -> Eval<Value>) -> Eval<Value> {
+        let outer = std::mem::replace(&mut self.scope, scope);
+        let r = f(self);
+        self.scope = outer;
+        r
+    }
+
     /// `io.isolate(body)` (DOC-SPEC 9): runs `body` in scope `child` and
     /// turns a trap into `Err(Trap)`. Any other stop still ends the test
     /// (decision SM-11).
     fn isolate(&mut self, body: &Value, child: u32, loc: Loc) -> Eval<Value> {
-        match self.call_value(body, vec![Cap::of(CapKind::Io, child)], loc) {
+        let ran = self.in_scope(child, |i| {
+            i.call_value(body, vec![Cap::of(CapKind::Io, child)], loc)
+        });
+        match ran {
             Ok(v) => Ok(self.result(Ok(v))),
             Err(Flow::Fail(f)) => {
                 let Stop::Trap(kind, message) = f.stop else {

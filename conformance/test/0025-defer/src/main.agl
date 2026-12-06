@@ -1,0 +1,169 @@
+module app
+
+import std.fs
+import std.stream
+import std.time
+
+// Each deferred call writes a line through `log`, so the order shows.
+pub fn order(log: Log) {
+  defer log.info("first deferred")
+  defer log.info("second deferred")
+  log.info("body")
+}
+
+// `return` runs the deferred calls after its value is evaluated.
+pub fn returns(log: Log) -> Int {
+  defer log.info("deferred")
+  return said(log, "returned", 1)
+}
+
+// A block's tail is evaluated before its deferred calls run.
+pub fn tail(log: Log) -> Int {
+  let v = if true {
+    defer log.info("deferred")
+    said(log, "tail", 2)
+  } else {
+    0
+  }
+  return v
+}
+
+pub fn said(log: Log, what: String, n: Int) -> Int {
+  log.info(what)
+  return n
+}
+
+// One call per iteration, at `continue` and `break` too.
+pub fn loops(log: Log, names: List<String>) {
+  for name in names {
+    defer log.info(f"done {name}")
+    if name == "skip" {
+      continue
+    }
+    if name == "stop" {
+      break
+    }
+    log.info(name)
+  }
+}
+
+// A `defer` in an inner block runs when that block ends.
+pub fn in_block(log: Log) {
+  if true {
+    defer log.info("inner deferred")
+    log.info("inner body")
+  }
+  log.info("after")
+}
+
+// The arguments are evaluated when the call runs (decision RS-17).
+pub fn late(log: Log) {
+  var n = 1
+  defer log.info(f"n is {n}")
+  n = 2
+}
+
+// A `?` exit runs none of them.
+pub fn leaves(log: Log, files: Fs) -> Result<(), fs.Error | Cancelled> {
+  defer log.info("deferred")
+  let _ = files.read_string("missing")?
+  log.info("not reached")
+  return Ok(())
+}
+
+// A `?` on an `Option` is a failure exit too.
+pub fn none(log: Log, x: Option<Int>) -> Option<Int> {
+  defer log.info("deferred")
+  let v = x?
+  return Some(v + 1)
+}
+
+// DOC-SPEC 10's `save`: on normal exit `finish` publishes.
+pub fn save(files: Fs, path: String; content: String)
+  -> Result<(), fs.Error | stream.Error | Cancelled>
+{
+  let out = files.create(path)?
+  defer out.finish()?
+  out.write_string(content)?
+  return Ok(())
+}
+
+// `save`, failing after the write: the writer is abandoned unpublished.
+pub fn save_then_fail(files: Fs, path: String) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let out = files.create(path)?
+  defer out.finish()?
+  out.write_string("half")?
+  let _ = files.read_string("missing")?
+  return Ok(())
+}
+
+// A deferred `finish()?` that fails becomes the result, over the `return`
+// in flight, and the calls deferred before it do not run.
+pub fn finish_fails(log: Log, files: Fs) -> Result<Int, fs.Error | stream.Error | Cancelled> {
+  defer log.info("deferred first, skipped")
+  let out = files.create("d/x")?
+  defer out.finish()?
+  defer log.info("deferred last, runs")
+  out.write_string("x")?
+  files.remove("d")?
+  return Ok(1)
+}
+
+// A deferred call in a cancelled scope: the `?` that sees `Cancelled`
+// leaves without running it.
+pub fn cancelled(io: Io) -> Result<(), Cancelled> {
+  defer io.log.info("deferred")
+  io.clock.sleep(time.ms(5))?
+  io.log.info("not reached")
+  return Ok(())
+}
+
+pub fn pass(n: Int) -> Int { n }
+
+pub fn deferred_return(log: Log) -> Int {
+  defer log.info("outer")
+  if true {
+    defer log.info("inner first, skipped")
+    defer pass(if true { return 1 } else { 2 })
+    defer log.info("inner last")
+  }
+  return 0
+}
+
+pub fn deferred_continue(log: Log, xs: List<Int>) {
+  for x in xs {
+    defer log.info(f"first {x}, skipped")
+    defer pass(if true { continue } else { 2 })
+    defer log.info(f"last {x}")
+    log.info(f"body {x}")
+  }
+  log.info("after")
+}
+
+// A writer a trap or a cancellation abandons publishes nothing (DOC-SPEC
+// 10 rule 5).
+pub fn write_then_trap(io: Io) -> Result<Int, fs.Error | stream.Error | Cancelled> {
+  let w = io.fs.create("trapped")?
+  defer w.finish()?
+  w.write_string("x")?
+  w.flush()?
+  return Ok(9223372036854775807 + 1 + io.clock.now().since(io.clock.now()).to_ms())
+}
+
+pub fn write_then_cancelled(io: Io) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let w = io.fs.create("cancelled")?
+  defer w.finish()?
+  w.write_string("x")?
+  io.clock.sleep(time.ms(5))?
+  return Ok(())
+}
+
+// Cancellation seen by a `match` and passed on with `return` is a normal
+// exit: the deferred call runs (decision ST-18).
+pub fn returns_cancelled(io: Io) -> Result<(), Cancelled> {
+  defer io.log.info("deferred")
+  match io.clock.sleep(time.ms(5)) {
+    Err(e) => return Err(e),
+    Ok(_) => return Ok(()),
+  }
+}

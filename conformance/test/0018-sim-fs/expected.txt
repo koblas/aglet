@@ -12,5 +12,9 @@ ok    app.rename_replaces_a_file
 ok    app.a_view_above_the_root_is_denied
 ok    app.an_error_shows_its_debug_text
 ok    app.a_view_cannot_remove_its_root
+ok    app.a_read_only_view_cannot_create
+ok    app.a_stream_opens_only_inside_its_view
+ok    app.an_abandoned_writer_publishes_nothing
+ok    app.create_over_a_directory_fails
 
-14 tests: 14 passed, 0 failed
+18 tests: 18 passed, 0 failed

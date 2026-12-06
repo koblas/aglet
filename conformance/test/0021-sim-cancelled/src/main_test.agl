@@ -1,5 +1,7 @@
 module app
 
+import std.fs
+import std.stream
 import std.testing
 import std.time
 
@@ -32,4 +34,59 @@ fn the_same_calls_pass_in_a_live_scope(t: Test) {
       "{\"level\":\"info\",\"message\":\"proc error\"}",
     ],
   )
+}
+
+fn stream_outcome<T>(r: Result<T, stream.Error | Cancelled>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(e is Cancelled) => f"{e}",
+    Err(_) => "stream error",
+  }
+}
+
+// A reader and a writer made in a scope that is then cancelled: a refill
+// and `finish` see it, a buffered write does not (decision ST-6).
+fn streams_in_a_cancelled_scope(t: Test) {
+  testing.file(t.io, "f", content: "x")
+  let r = t.io
+    .within(time.ms(1), fn(inner) {
+      match inner.fs.open("f") {
+        Ok(reader) => {
+          match inner.fs.create("g") {
+            Ok(writer) => {
+              testing.advance(inner, time.ms(1))
+              inner.log.info(stream_outcome(reader.read(max: 1)))
+              inner.log.info(stream_outcome(writer.write_string("y")))
+              inner.log.info(stream_outcome(writer.finish()))
+            },
+            Err(_) => inner.log.info("no writer"),
+          }
+        },
+        Err(_) => inner.log.info("no reader"),
+      }
+    })
+  t.equal(r, want: TimedOut)
+  let c = "{\"level\":\"info\",\"message\":\"cancelled\"}"
+  let ok = "{\"level\":\"info\",\"message\":\"ok\"}"
+  t.equal(testing.log_lines(t.io), want: [c, ok, c])
+  t.equal(t.io.fs.read_string("g").is_ok(), want: false)
+}
+
+// A reader lent to an inner scope follows it (DOC-SPEC 8, "Scope"): a
+// read there after the deadline is `Cancelled` and consumes nothing, and
+// the outer scope then reads the first byte.
+fn a_lent_reader_follows_the_inner_scope(t: Test)
+  -> Result<(), fs.Error | stream.Error | Cancelled>
+{
+  testing.file(t.io, "ab", content: "ab")
+  let r = t.io.fs.open("ab")?
+  let inner = t.io
+    .within(time.ms(1), fn(io) {
+      testing.advance(io, time.ms(1))
+      io.log.info(stream_outcome(r.read(max: 1)))
+    })
+  t.equal(inner, want: TimedOut)
+  t.equal(testing.log_lines(t.io), want: ["{\"level\":\"info\",\"message\":\"cancelled\"}"])
+  t.equal(r.read(max: 1)?, want: Some("a".to_bytes()))
+  return Ok(())
 }

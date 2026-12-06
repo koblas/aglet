@@ -932,6 +932,7 @@ impl<'c, 'a> Body<'c, 'a> {
                     loc: self.loc(n),
                     ord: None,
                     codec: None,
+                    stream: None,
                 };
             }
             if s.method {
@@ -945,6 +946,14 @@ impl<'c, 'a> Body<'c, 'a> {
                 Ok(c) => c,
                 Err(why) => return self.unsupported(n, why),
             };
+            // The stream a maker is over is resolved at its call (#201).
+            if matches!(
+                (s.owner, s.name.as_str()),
+                ("Reader", "over" | "sized") | ("Writer", "over")
+            ) {
+                let what = format!("`{}.{}` as a value", s.owner, s.name);
+                return self.unsupported(n, not_built(&what, "#201"));
+            }
             return Expr::StdFunc {
                 op: self.std_op(s.owner, &s.name),
                 ord,
@@ -1309,6 +1318,10 @@ impl<'c, 'a> Body<'c, 'a> {
             Ok(c) => c,
             Err(why) => return self.unsupported(n, why),
         };
+        let stream = match self.std_stream(callee, owner, name) {
+            Ok(s) => s,
+            Err(why) => return self.unsupported(n, why),
+        };
         let mut out = Vec::new();
         if method {
             let Some(recv) = self.exprs(callee).first().copied() else {
@@ -1329,7 +1342,57 @@ impl<'c, 'a> Body<'c, 'a> {
             loc: self.loc(n),
             ord,
             codec,
+            stream,
         }
+    }
+
+    /// The package stream that `Reader.over`, `Reader.sized` or
+    /// `Writer.over` at callee `callee` is made over: the impl's `fill`,
+    /// or `drain` and `finish`, for its type argument (design 044).
+    /// `Ok(None)` for a std source or sink, which the native knows by
+    /// its value, and for every other member.
+    fn std_stream(
+        &self,
+        callee: u32,
+        owner: &str,
+        name: &str,
+    ) -> Result<Option<ir::StreamImpl>, String> {
+        let (param, iface) = match (owner, name) {
+            ("Reader", "over" | "sized") => ("S", "Source"),
+            ("Writer", "over") => ("K", "Sink"),
+            _ => return Ok(None),
+        };
+        let t = self
+            .facts()
+            .and_then(|f| f.targs.get(&callee))
+            .and_then(|ps| ps.iter().find(|(p, _)| &*p.name == param))
+            .map(|(_, t)| self.ty(t));
+        let Some(t) = t else {
+            return Err(format!(
+                "internal error: no type for the stream of `{name}`"
+            ));
+        };
+        if matches!(t, Ty::Named(Def::Std(..), _)) {
+            return Ok(None);
+        }
+        let def = Def::Std("stream", iface);
+        let func = |member: &str| match mono::resolve(self.cx, &def, member, &t) {
+            Target::Func(f) => Ok(f),
+            Target::Fail(why) => Err(why),
+            Target::Builtin(_) | Target::Union(_) => Err(format!(
+                "internal error: `{member}` of a stream that is no package type"
+            )),
+        };
+        Ok(Some(if iface == "Source" {
+            ir::StreamImpl::Source {
+                fill: func("fill")?,
+            }
+        } else {
+            ir::StreamImpl::Sink {
+                drain: func("drain")?,
+                finish: func("finish")?,
+            }
+        }))
     }
 
     /// `R.of` as a value: a function of one argument doing what
@@ -1699,13 +1762,12 @@ impl<'c, 'a> Body<'c, 'a> {
             }
             SyntaxKind::ForStmt => self.for_stmt(n),
             SyntaxKind::GuardStmt => self.guard(n),
-            // A deferred call must run at each normal exit, never in place
-            // and never not at all: until it is built (#175), it is an
-            // unsupported node.
-            SyntaxKind::DeferStmt => Stmt::Expr(self.unsupported(
-                n,
-                "not built yet in the bootstrap interpreter: `defer` (#175)".into(),
-            )),
+            // A deferred call runs when its block exits normally (design
+            // 044).
+            SyntaxKind::DeferStmt => match self.exprs(n).first().copied() {
+                Some(call) => Stmt::Defer(self.expr(call)),
+                None => Stmt::Expr(self.unsupported(n, "internal error: an empty `defer`".into())),
+            },
             SyntaxKind::AssertStmt => {
                 let cond = self.exprs(n).first().copied();
                 let msg = self.ast().node_of(n, SyntaxKind::StringLit);

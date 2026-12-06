@@ -1,0 +1,220 @@
+module app
+
+import std.fs
+import std.stream
+import std.string
+import std.testing
+import std.time
+
+// `read_line` splits as `lines` does (decision ST-7); `peek` consumes
+// nothing (ST-10).
+fn lines_and_peeks(t: Test) -> Result<(), stream.Error | Cancelled> {
+  let r = mem("one\ntwo\r\n\nthree")
+  t.equal(r.peek(3)?, want: "one".to_bytes())
+  t.equal(r.peek(100)?, want: "one\ntwo\r\n\nthree".to_bytes())
+  t.equal(r.read_line()?, want: Some("one"))
+  t.equal(r.read(max: 3)?, want: Some("two".to_bytes()))
+  t.equal(r.read_line()?, want: Some(""))
+  t.equal(r.read_line()?, want: Some(""))
+  t.equal(r.read_line()?, want: Some("three"))
+  t.equal(r.read_line()?, want: None)
+  t.equal(r.read(max: 1)?, want: None)
+  t.equal(r.peek(1)?, want: Bytes.empty())
+  return Ok(())
+}
+
+// `read_until` keeps the delimiter, stops at `max`, and gives what is
+// left at the end (ST-8).
+fn until_a_delimiter(t: Test) -> Result<(), stream.Error | Cancelled> {
+  let r = mem("a,bb,cccc")
+  t.equal(r.read_until(44, max: 10)?, want: Some("a,".to_bytes()))
+  t.equal(r.read_until(44, max: 2)?, want: Some("bb".to_bytes()))
+  t.equal(r.read_until(44, max: 10)?, want: Some(",".to_bytes()))
+  t.equal(r.read_until(44, max: 10)?, want: Some("cccc".to_bytes()))
+  t.equal(r.read_until(44, max: 10)?, want: None)
+  return Ok(())
+}
+
+// `read_exact` short of its count is `Ended` (ST-11); `read_all` is
+// bounded (ST-9).
+fn exact_and_all(t: Test) -> Result<(), stream.Error | Cancelled> {
+  let r = mem("abcdef")
+  t.equal(r.read_exact(2)?, want: "ab".to_bytes())
+  t.equal(r.read_all(max: 4)?, want: "cdef".to_bytes())
+  t.equal(r.read_all(max: 4)?, want: Bytes.empty())
+  t.equal(why(mem("ab").read_exact(3)), want: "ended")
+  t.equal(why(mem("abcde").read_all(max: 4)), want: "failed: more than 4 bytes")
+  return Ok(())
+}
+
+// The buffer is refilled only when it is empty, and a read as large as
+// the buffer goes to the source directly (ST-3); `read_into` and `fill`
+// replace the buffer's contents (ST-4).
+fn buffers_and_chunks(t: Test) -> Result<(), stream.Error | Cancelled> {
+  let r = stream.Reader.sized(take stream.memory("abcdefghij".to_bytes()), buffer: 3)
+  var chunk = "old".to_bytes()
+  t.equal(r.read_into(mut chunk, max: 5)?, want: Some(5))
+  t.equal(chunk, want: "abcde".to_bytes())
+  t.equal(r.read_into(mut chunk, max: 2)?, want: Some(2))
+  t.equal(chunk, want: "fg".to_bytes())
+  t.equal(r.read(max: 10)?, want: Some("h".to_bytes()))
+  t.equal(r.fill(mut chunk, max: 8)?, want: Some(2))
+  t.equal(chunk, want: "ij".to_bytes())
+  t.equal(r.read_into(mut chunk, max: 2)?, want: None)
+  t.equal(chunk, want: Bytes.empty())
+  r.close()
+  return Ok(())
+}
+
+// A `Memory` fills straight through its impl line.
+fn a_memory_fills(t: Test) -> Result<(), stream.Error | Cancelled> {
+  let m = stream.memory("xyz".to_bytes())
+  var b = Bytes.empty()
+  t.equal(m.fill(mut b, max: 2)?, want: Some(2))
+  t.equal(b, want: "xy".to_bytes())
+  t.equal(m.fill(mut b, max: 2)?, want: Some(1))
+  t.equal(m.fill(mut b, max: 2)?, want: None)
+  return Ok(())
+}
+
+// Nothing reaches the file until `finish` (ST-2).
+fn writing_a_file(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let files = t.io.fs
+  let w = files.create("out")?
+  w.write_string("ab")?
+  w.write("cd".to_bytes())?
+  w.flush()?
+  t.equal(files.stat("out").is_ok(), want: false)
+  w.finish()?
+  t.equal(files.read_string("out")?, want: "abcd")
+  return Ok(())
+}
+
+fn finishing_replaces_a_file(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  testing.file(t.io, "f", content: "old content")
+  let w = t.io.fs.create("f")?
+  w.write_string("new")?
+  t.equal(t.io.fs.read_string("f")?, want: "old content")
+  w.finish()?
+  t.equal(t.io.fs.read_string("f")?, want: "new")
+  return Ok(())
+}
+
+// Writes larger than the buffer, and many small ones.
+fn large_and_small_writes(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  var parts: List<String> = []
+  for _ in 0..2000 {
+    parts.push("xxxxxxxxxx")
+  }
+  let w = t.io.fs.create("big")?
+  w.write_string(string.concat(parts))?
+  for _ in 0..1000 {
+    w.write_string("y")?
+  }
+  w.finish()?
+  let back = t.io.fs.read_string("big")?
+  t.equal(back.len(), want: 21000)
+  t.equal(back.starts_with("xxx"), want: true)
+  t.equal(back.ends_with("yyy"), want: true)
+  return Ok(())
+}
+
+fn copying_a_file(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  testing.file(t.io, "in", content: "the quick brown fox")
+  copy_file(t.io.fs, from: "in", to: "out")?
+  t.equal(t.io.fs.read_string("out")?, want: "the quick brown fox")
+  save(t.io.fs, "saved", content: "kept")?
+  t.equal(t.io.fs.read_string("saved")?, want: "kept")
+  return Ok(())
+}
+
+// A reader sees the file as it was at `open`.
+fn a_reader_reads_its_file(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  testing.file(t.io, "lines", content: "one\ntwo\nthree\n")
+  let r = t.io.fs.open("lines")?
+  t.io.fs.write_string("lines", content: "changed")?
+  t.equal(count_lines(r)?, want: 3)
+  t.equal(count_lines(mem("a\nb")), want: Ok(2))
+  return Ok(())
+}
+
+// `copy_to` counts the bytes and leaves the writer to be finished
+// (ST-12).
+fn copy_to_a_writer(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let r = mem("copy me")
+  let w = t.io.fs.create("c")?
+  t.equal(r.copy_to(w)?, want: 7)
+  t.equal(t.io.fs.stat("c").is_ok(), want: false)
+  w.finish()?
+  t.equal(t.io.fs.read_string("c")?, want: "copy me")
+  return Ok(())
+}
+
+// Readers and writers stack, and `boxed` hides the type.
+fn stacked_and_boxed(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let outer = stream.Reader.over(take mem("xyz"))
+  t.equal(outer.read_all(max: 8)?, want: "xyz".to_bytes())
+  let w = stream.Writer.over(take t.io.fs.create("n")?)
+  w.write_string("q")?
+  w.drain("r".to_bytes())?
+  w.finish()?
+  t.equal(t.io.fs.read_string("n")?, want: "qr")
+  let b = mem("hi").boxed()
+  t.equal(b.read_line()?, want: Some("hi"))
+  let wb = t.io.fs.create("bx")?.boxed()
+  wb.write_string("b")?
+  wb.finish()?
+  t.equal(t.io.fs.read_string("bx")?, want: "b")
+  return Ok(())
+}
+
+// A file error inside a stream error is found with `find_cause`.
+fn errors_keep_their_cause(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let files = t.io.fs
+  match files.create("gone/x") {
+    Ok(w) => w.finish()?,
+    Err(e) => t.equal(f"{e}", want: "NotFound(\"gone/x\")"),
+  }
+  files.make_dir("d")?
+  let v = files.create("d/x")?
+  v.write_string("1")?
+  files.remove("d")?
+  t.equal(why(v.finish()), want: "not found: d/x")
+  return Ok(())
+}
+
+// A character split across two refills is still one character (ST-7).
+fn a_split_character_reads_whole(t: Test) -> Result<(), stream.Error | Cancelled> {
+  let r = stream.Reader.sized(take stream.memory("é\nü".to_bytes()), buffer: 1)
+  t.equal(r.read_line()?, want: Some("é"))
+  t.equal(r.read_line()?, want: Some("ü"))
+  return Ok(())
+}
+
+// The largest counts allocate only what the data holds.
+fn the_largest_counts(t: Test) -> Result<(), stream.Error | Cancelled> {
+  let most = 9223372036854775807
+  let r = stream.Reader.sized(take stream.memory("abcdef".to_bytes()), buffer: most)
+  t.equal(r.peek(most)?, want: "abcdef".to_bytes())
+  t.equal(r.read(max: most)?, want: Some("abcdef".to_bytes()))
+  t.equal(why(mem("ab").read_exact(most)), want: "ended")
+  t.equal(mem("ab").read_all(max: most)?, want: "ab".to_bytes())
+  t.equal(mem("a,b").read_until(44, max: most)?, want: Some("a,".to_bytes()))
+  var b = Bytes.empty()
+  t.equal(mem("xy").read_into(mut b, max: most)?, want: Some(2))
+  return Ok(())
+}
+
+// `finish` with nothing written makes an empty file, and stamps it then;
+// `flush` publishes nothing (ST-2).
+fn finish_publishes_and_stamps(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let w = t.io.fs.create("e")?
+  testing.advance(t.io, time.seconds(5))
+  w.flush()?
+  t.equal(t.io.fs.stat("e").is_ok(), want: false)
+  w.finish()?
+  let e = t.io.fs.stat("e")?
+  t.equal(e.size, want: 0)
+  t.equal(e.modified, want: t.io.clock.now())
+  return Ok(())
+}
