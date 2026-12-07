@@ -23,6 +23,7 @@ mod world;
 pub use consts::{ConstFault, FaultKind, eval_constants};
 pub use limits::{COMPILE_TIME_STEPS, Limits, STACK_SIZE, heap_now};
 pub use natives::members as native_members;
+pub use natives::ordering_members;
 
 use agl_ir::{Loc, Program};
 use eval::{Interp, Stop};

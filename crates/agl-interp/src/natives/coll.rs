@@ -110,12 +110,6 @@ pub(super) const ENTRIES: &[Entry] = &[
         }
         Ok(i.option(None))
     }),
-    Entry(&["List"], "sort", |i, _, a, loc| {
-        let xs = list(a, 0)?.to_vec();
-        // Stable (DOC-SPEC 13).
-        Ok(Value::list(sort(i, xs, itself, loc)?))
-    }),
-    Entry(&["List"], "sort_by", sort_by),
     Entry(&["List"], "reverse", |_, _, a, _| {
         Ok(Value::list(list(a, 0)?.iter().rev().cloned().collect()))
     }),
@@ -137,6 +131,71 @@ pub(super) const ENTRIES: &[Entry] = &[
                 .collect(),
         ))
     }),
+    Entry(&["Map"], "keys", |_, _, a, _| {
+        Ok(Value::list(
+            entries(a)?.iter().map(|e| e.0.clone()).collect(),
+        ))
+    }),
+    Entry(&["Map"], "values", |_, _, a, _| {
+        Ok(Value::list(
+            entries(a)?.iter().map(|e| e.1.clone()).collect(),
+        ))
+    }),
+    Entry(&["Map"], "entries", |_, _, a, _| {
+        Ok(Value::list(
+            entries(a)?
+                .iter()
+                .map(|(k, v)| pair(k.clone(), v.clone()))
+                .collect(),
+        ))
+    }),
+    Entry(&["Set"], "to_list", |_, _, a, _| {
+        Ok(Value::list(set(a, 0)?.to_vec()))
+    }),
+    Entry(&["list"], "repeat", |i, _, a, loc| {
+        let n = size(i, a, 1, std::mem::size_of::<Value>(), loc)?;
+        let item = arg(a, 0)?;
+        Ok(Value::list(std::iter::repeat_n(item.clone(), n).collect()))
+    }),
+    Entry(&["list"], "concat", |i, _, a, loc| {
+        let mut out = Vec::new();
+        for xs in list(a, 0)?.iter() {
+            match xs {
+                Value::List(xs) => {
+                    i.reserve(
+                        out.len().saturating_add(xs.len()),
+                        std::mem::size_of::<Value>(),
+                        loc,
+                    )?;
+                    out.extend(xs.iter().cloned());
+                }
+                _ => return internal("a `List<List<T>>` holding a value that is no List"),
+            }
+        }
+        Ok(Value::list(out))
+    }),
+    Entry(&["list"], "unzip", |_, _, a, _| {
+        let (mut xs, mut ys) = (Vec::new(), Vec::new());
+        for p in list(a, 0)?.iter() {
+            let (x, y) = unpair(p)?;
+            xs.push(x);
+            ys.push(y);
+        }
+        Ok(pair(Value::list(xs), Value::list(ys)))
+    }),
+];
+
+/// The members that order their items or keys through `Interp::order`:
+/// lowering gives each call its order, from `ORDERS` in agl-check
+/// (decision DI-F1). A native that orders belongs here, not in
+/// [`ENTRIES`].
+pub(super) const ORDERED: &[Entry] = &[
+    Entry(&["List"], "sort", |i, _, a, loc| {
+        let xs = list(a, 0)?.to_vec();
+        // Stable (DOC-SPEC 13).
+        Ok(Value::list(sort(i, xs, itself, loc)?))
+    }),
+    Entry(&["List"], "sort_by", sort_by),
     Entry(&["Map"], "from", |i, _, a, loc| {
         let mut es = Vec::new();
         for p in list(a, 0)?.iter() {
@@ -190,24 +249,6 @@ pub(super) const ENTRIES: &[Entry] = &[
         };
         Ok(i.option(v))
     }),
-    Entry(&["Map"], "keys", |_, _, a, _| {
-        Ok(Value::list(
-            entries(a)?.iter().map(|e| e.0.clone()).collect(),
-        ))
-    }),
-    Entry(&["Map"], "values", |_, _, a, _| {
-        Ok(Value::list(
-            entries(a)?.iter().map(|e| e.1.clone()).collect(),
-        ))
-    }),
-    Entry(&["Map"], "entries", |_, _, a, _| {
-        Ok(Value::list(
-            entries(a)?
-                .iter()
-                .map(|(k, v)| pair(k.clone(), v.clone()))
-                .collect(),
-        ))
-    }),
     Entry(&["Set"], "from", |i, _, a, loc| {
         let xs = sort(i, list(a, 0)?.to_vec(), itself, loc)?;
         // Of equal items the first stays (SR-13).
@@ -243,40 +284,6 @@ pub(super) const ENTRIES: &[Entry] = &[
     }),
     Entry(&["Set"], "minus", |i, _, a, loc| {
         set_filter(i, a, false, loc)
-    }),
-    Entry(&["Set"], "to_list", |_, _, a, _| {
-        Ok(Value::list(set(a, 0)?.to_vec()))
-    }),
-    Entry(&["list"], "repeat", |i, _, a, loc| {
-        let n = size(i, a, 1, std::mem::size_of::<Value>(), loc)?;
-        let item = arg(a, 0)?;
-        Ok(Value::list(std::iter::repeat_n(item.clone(), n).collect()))
-    }),
-    Entry(&["list"], "concat", |i, _, a, loc| {
-        let mut out = Vec::new();
-        for xs in list(a, 0)?.iter() {
-            match xs {
-                Value::List(xs) => {
-                    i.reserve(
-                        out.len().saturating_add(xs.len()),
-                        std::mem::size_of::<Value>(),
-                        loc,
-                    )?;
-                    out.extend(xs.iter().cloned());
-                }
-                _ => return internal("a `List<List<T>>` holding a value that is no List"),
-            }
-        }
-        Ok(Value::list(out))
-    }),
-    Entry(&["list"], "unzip", |_, _, a, _| {
-        let (mut xs, mut ys) = (Vec::new(), Vec::new());
-        for p in list(a, 0)?.iter() {
-            let (x, y) = unpair(p)?;
-            xs.push(x);
-            ys.push(y);
-        }
-        Ok(pair(Value::list(xs), Value::list(ys)))
     }),
 ];
 

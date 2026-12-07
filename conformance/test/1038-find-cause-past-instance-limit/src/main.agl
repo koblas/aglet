@@ -1,0 +1,467 @@
+module app
+
+// `find_cause` past the package's generic instances (decision DI-F3,
+// #374). Chains `a` to `n` (each calling the next at two types), ten
+// `pad` instances and `z` take 32,763 of the 32,768 a package holds. The
+// tests ask for `z` first, so it is lowered last, and its search of `E1`
+// for an `E10` needs ten functions, one per type on the way: the first
+// five are made and the sixth is past the limit. The whole search
+// then traps `OutOfMemory` at the `find_cause` call in `z`, not inside
+// the search where no source line is known.
+
+pub fn a0<T>(x: T) -> Int {
+  a1(Some(x)) + a1([x])
+}
+
+pub fn a1<T>(x: T) -> Int {
+  a2(Some(x)) + a2([x])
+}
+
+pub fn a2<T>(x: T) -> Int {
+  a3(Some(x)) + a3([x])
+}
+
+pub fn a3<T>(x: T) -> Int {
+  a4(Some(x)) + a4([x])
+}
+
+pub fn a4<T>(x: T) -> Int {
+  a5(Some(x)) + a5([x])
+}
+
+pub fn a5<T>(x: T) -> Int {
+  a6(Some(x)) + a6([x])
+}
+
+pub fn a6<T>(x: T) -> Int {
+  a7(Some(x)) + a7([x])
+}
+
+pub fn a7<T>(x: T) -> Int {
+  a8(Some(x)) + a8([x])
+}
+
+pub fn a8<T>(x: T) -> Int {
+  a9(Some(x)) + a9([x])
+}
+
+pub fn a9<T>(x: T) -> Int {
+  a10(Some(x)) + a10([x])
+}
+
+pub fn a10<T>(x: T) -> Int {
+  a11(Some(x)) + a11([x])
+}
+
+pub fn a11<T>(x: T) -> Int {
+  a12(Some(x)) + a12([x])
+}
+
+pub fn a12<T>(x: T) -> Int {
+  a13(Some(x)) + a13([x])
+}
+
+pub fn a13<T>(x: T) -> Int { 1 }
+
+pub fn b0<T>(x: T) -> Int {
+  b1(Some(x)) + b1([x])
+}
+
+pub fn b1<T>(x: T) -> Int {
+  b2(Some(x)) + b2([x])
+}
+
+pub fn b2<T>(x: T) -> Int {
+  b3(Some(x)) + b3([x])
+}
+
+pub fn b3<T>(x: T) -> Int {
+  b4(Some(x)) + b4([x])
+}
+
+pub fn b4<T>(x: T) -> Int {
+  b5(Some(x)) + b5([x])
+}
+
+pub fn b5<T>(x: T) -> Int {
+  b6(Some(x)) + b6([x])
+}
+
+pub fn b6<T>(x: T) -> Int {
+  b7(Some(x)) + b7([x])
+}
+
+pub fn b7<T>(x: T) -> Int {
+  b8(Some(x)) + b8([x])
+}
+
+pub fn b8<T>(x: T) -> Int {
+  b9(Some(x)) + b9([x])
+}
+
+pub fn b9<T>(x: T) -> Int {
+  b10(Some(x)) + b10([x])
+}
+
+pub fn b10<T>(x: T) -> Int {
+  b11(Some(x)) + b11([x])
+}
+
+pub fn b11<T>(x: T) -> Int {
+  b12(Some(x)) + b12([x])
+}
+
+pub fn b12<T>(x: T) -> Int { 1 }
+
+pub fn c0<T>(x: T) -> Int {
+  c1(Some(x)) + c1([x])
+}
+
+pub fn c1<T>(x: T) -> Int {
+  c2(Some(x)) + c2([x])
+}
+
+pub fn c2<T>(x: T) -> Int {
+  c3(Some(x)) + c3([x])
+}
+
+pub fn c3<T>(x: T) -> Int {
+  c4(Some(x)) + c4([x])
+}
+
+pub fn c4<T>(x: T) -> Int {
+  c5(Some(x)) + c5([x])
+}
+
+pub fn c5<T>(x: T) -> Int {
+  c6(Some(x)) + c6([x])
+}
+
+pub fn c6<T>(x: T) -> Int {
+  c7(Some(x)) + c7([x])
+}
+
+pub fn c7<T>(x: T) -> Int {
+  c8(Some(x)) + c8([x])
+}
+
+pub fn c8<T>(x: T) -> Int {
+  c9(Some(x)) + c9([x])
+}
+
+pub fn c9<T>(x: T) -> Int {
+  c10(Some(x)) + c10([x])
+}
+
+pub fn c10<T>(x: T) -> Int {
+  c11(Some(x)) + c11([x])
+}
+
+pub fn c11<T>(x: T) -> Int { 1 }
+
+pub fn d0<T>(x: T) -> Int {
+  d1(Some(x)) + d1([x])
+}
+
+pub fn d1<T>(x: T) -> Int {
+  d2(Some(x)) + d2([x])
+}
+
+pub fn d2<T>(x: T) -> Int {
+  d3(Some(x)) + d3([x])
+}
+
+pub fn d3<T>(x: T) -> Int {
+  d4(Some(x)) + d4([x])
+}
+
+pub fn d4<T>(x: T) -> Int {
+  d5(Some(x)) + d5([x])
+}
+
+pub fn d5<T>(x: T) -> Int {
+  d6(Some(x)) + d6([x])
+}
+
+pub fn d6<T>(x: T) -> Int {
+  d7(Some(x)) + d7([x])
+}
+
+pub fn d7<T>(x: T) -> Int {
+  d8(Some(x)) + d8([x])
+}
+
+pub fn d8<T>(x: T) -> Int {
+  d9(Some(x)) + d9([x])
+}
+
+pub fn d9<T>(x: T) -> Int {
+  d10(Some(x)) + d10([x])
+}
+
+pub fn d10<T>(x: T) -> Int { 1 }
+
+pub fn e0<T>(x: T) -> Int {
+  e1(Some(x)) + e1([x])
+}
+
+pub fn e1<T>(x: T) -> Int {
+  e2(Some(x)) + e2([x])
+}
+
+pub fn e2<T>(x: T) -> Int {
+  e3(Some(x)) + e3([x])
+}
+
+pub fn e3<T>(x: T) -> Int {
+  e4(Some(x)) + e4([x])
+}
+
+pub fn e4<T>(x: T) -> Int {
+  e5(Some(x)) + e5([x])
+}
+
+pub fn e5<T>(x: T) -> Int {
+  e6(Some(x)) + e6([x])
+}
+
+pub fn e6<T>(x: T) -> Int {
+  e7(Some(x)) + e7([x])
+}
+
+pub fn e7<T>(x: T) -> Int {
+  e8(Some(x)) + e8([x])
+}
+
+pub fn e8<T>(x: T) -> Int {
+  e9(Some(x)) + e9([x])
+}
+
+pub fn e9<T>(x: T) -> Int { 1 }
+
+pub fn f0<T>(x: T) -> Int {
+  f1(Some(x)) + f1([x])
+}
+
+pub fn f1<T>(x: T) -> Int {
+  f2(Some(x)) + f2([x])
+}
+
+pub fn f2<T>(x: T) -> Int {
+  f3(Some(x)) + f3([x])
+}
+
+pub fn f3<T>(x: T) -> Int {
+  f4(Some(x)) + f4([x])
+}
+
+pub fn f4<T>(x: T) -> Int {
+  f5(Some(x)) + f5([x])
+}
+
+pub fn f5<T>(x: T) -> Int {
+  f6(Some(x)) + f6([x])
+}
+
+pub fn f6<T>(x: T) -> Int {
+  f7(Some(x)) + f7([x])
+}
+
+pub fn f7<T>(x: T) -> Int {
+  f8(Some(x)) + f8([x])
+}
+
+pub fn f8<T>(x: T) -> Int { 1 }
+
+pub fn g0<T>(x: T) -> Int {
+  g1(Some(x)) + g1([x])
+}
+
+pub fn g1<T>(x: T) -> Int {
+  g2(Some(x)) + g2([x])
+}
+
+pub fn g2<T>(x: T) -> Int {
+  g3(Some(x)) + g3([x])
+}
+
+pub fn g3<T>(x: T) -> Int {
+  g4(Some(x)) + g4([x])
+}
+
+pub fn g4<T>(x: T) -> Int {
+  g5(Some(x)) + g5([x])
+}
+
+pub fn g5<T>(x: T) -> Int {
+  g6(Some(x)) + g6([x])
+}
+
+pub fn g6<T>(x: T) -> Int {
+  g7(Some(x)) + g7([x])
+}
+
+pub fn g7<T>(x: T) -> Int { 1 }
+
+pub fn h0<T>(x: T) -> Int {
+  h1(Some(x)) + h1([x])
+}
+
+pub fn h1<T>(x: T) -> Int {
+  h2(Some(x)) + h2([x])
+}
+
+pub fn h2<T>(x: T) -> Int {
+  h3(Some(x)) + h3([x])
+}
+
+pub fn h3<T>(x: T) -> Int {
+  h4(Some(x)) + h4([x])
+}
+
+pub fn h4<T>(x: T) -> Int {
+  h5(Some(x)) + h5([x])
+}
+
+pub fn h5<T>(x: T) -> Int {
+  h6(Some(x)) + h6([x])
+}
+
+pub fn h6<T>(x: T) -> Int { 1 }
+
+pub fn i0<T>(x: T) -> Int {
+  i1(Some(x)) + i1([x])
+}
+
+pub fn i1<T>(x: T) -> Int {
+  i2(Some(x)) + i2([x])
+}
+
+pub fn i2<T>(x: T) -> Int {
+  i3(Some(x)) + i3([x])
+}
+
+pub fn i3<T>(x: T) -> Int {
+  i4(Some(x)) + i4([x])
+}
+
+pub fn i4<T>(x: T) -> Int {
+  i5(Some(x)) + i5([x])
+}
+
+pub fn i5<T>(x: T) -> Int { 1 }
+
+pub fn j0<T>(x: T) -> Int {
+  j1(Some(x)) + j1([x])
+}
+
+pub fn j1<T>(x: T) -> Int {
+  j2(Some(x)) + j2([x])
+}
+
+pub fn j2<T>(x: T) -> Int {
+  j3(Some(x)) + j3([x])
+}
+
+pub fn j3<T>(x: T) -> Int {
+  j4(Some(x)) + j4([x])
+}
+
+pub fn j4<T>(x: T) -> Int { 1 }
+
+pub fn k0<T>(x: T) -> Int {
+  k1(Some(x)) + k1([x])
+}
+
+pub fn k1<T>(x: T) -> Int {
+  k2(Some(x)) + k2([x])
+}
+
+pub fn k2<T>(x: T) -> Int {
+  k3(Some(x)) + k3([x])
+}
+
+pub fn k3<T>(x: T) -> Int { 1 }
+
+pub fn l0<T>(x: T) -> Int {
+  l1(Some(x)) + l1([x])
+}
+
+pub fn l1<T>(x: T) -> Int {
+  l2(Some(x)) + l2([x])
+}
+
+pub fn l2<T>(x: T) -> Int { 1 }
+
+pub fn m0<T>(x: T) -> Int {
+  m1(Some(x)) + m1([x])
+}
+
+pub fn m1<T>(x: T) -> Int { 1 }
+
+pub fn n0<T>(x: T) -> Int { 1 }
+
+pub fn pad0<T>(x: T) -> Int { 1 }
+
+pub fn pad1<T>(x: T) -> Int { 1 }
+
+pub fn pad2<T>(x: T) -> Int { 1 }
+
+pub fn pad3<T>(x: T) -> Int { 1 }
+
+pub fn pad4<T>(x: T) -> Int { 1 }
+
+pub fn pad5<T>(x: T) -> Int { 1 }
+
+pub fn pad6<T>(x: T) -> Int { 1 }
+
+pub fn pad7<T>(x: T) -> Int { 1 }
+
+pub fn pad8<T>(x: T) -> Int { 1 }
+
+pub fn pad9<T>(x: T) -> Int { 1 }
+
+pub type E1 =
+  | Leaf1
+  | Wrap1(inner: E2)
+
+pub type E2 =
+  | Leaf2
+  | Wrap2(inner: E3)
+
+pub type E3 =
+  | Leaf3
+  | Wrap3(inner: E4)
+
+pub type E4 =
+  | Leaf4
+  | Wrap4(inner: E5)
+
+pub type E5 =
+  | Leaf5
+  | Wrap5(inner: E6)
+
+pub type E6 =
+  | Leaf6
+  | Wrap6(inner: E7)
+
+pub type E7 =
+  | Leaf7
+  | Wrap7(inner: E8)
+
+pub type E8 =
+  | Leaf8
+  | Wrap8(inner: E9)
+
+pub type E9 =
+  | Leaf9
+  | Wrap9(inner: E10)
+
+pub type E10 = { s: String }
+
+pub fn z<T>(x: T) -> Int {
+  let e: E1 = Leaf1
+  return e.find_cause<E10>()
+    .map(fn(c) { 1 })
+    .or(0)
+}

@@ -2,8 +2,10 @@ module app
 
 // Four chains of generic functions with no cycle (DI-3 accepts them),
 // each calling the next at two types: no declaration needs more than
-// 256 instances, but together they need 2,044, past lowering's 2,000
-// per package.
+// 256 instances, and together they need 2,044, under the interpreter's
+// 32,768 per package (decision DI-F3), so they run. A plain run of many
+// generic instances, well under every limit: it pins no limit
+// (`test/1015-past-instances-per-package` does).
 
 pub fn a0<T>(x: T) -> Int {
   a1(Some(x)) + a1([x])

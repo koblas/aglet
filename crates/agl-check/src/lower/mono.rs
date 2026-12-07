@@ -16,16 +16,21 @@ use agl_ir::{self as ir, BinOp, Expr, FieldKey, FuncId, Loc, Pat, Shape, Stmt, T
 use std::collections::HashMap;
 
 /// The most instances, `find_cause` traversals included, one package may
-/// need (decision DI-3).
-const MAX_INSTANCES: usize = 2_000;
+/// need (decision DI-F3).
+const MAX_INSTANCES: usize = 32_768;
 /// The most instances of one declaration, so one generic whose instances
-/// do not close leaves room for the rest (decision DI-3).
-const MAX_PER_DECL: usize = 500;
-/// The deepest type argument an instance may have (decision DI-3).
-const MAX_TYPE_DEPTH: usize = 64;
+/// do not close leaves room for the rest (decision DI-F3).
+const MAX_PER_DECL: usize = 8_192;
+/// The deepest type argument an instance may have (decision DI-F3).
+const MAX_TYPE_DEPTH: usize = 256;
 /// The most parts a type argument of an instance may have (decision
-/// DI-3): `f((x, x))` doubles its argument with each call.
-const MAX_TYPE_NODES: usize = 256;
+/// DI-F3): `f((x, x))` doubles its argument with each call.
+const MAX_TYPE_NODES: usize = 4_096;
+
+/// The lowering error past any of the limits above or [`super::codec`]'s.
+/// It is heap the interpreter does not have: [`fail`] turns it into an
+/// `OutOfMemory` trap (DOC-SPEC 9; decision DI-F3).
+const PAST_A_LIMIT: &str = "more generic instances than the interpreter holds";
 
 /// A function body still to lower for an instance.
 pub(super) struct Pending {
@@ -50,7 +55,9 @@ pub(super) struct Mono {
     /// `Program::type_args`; index 0 is "none".
     pub(super) type_args: Vec<String>,
     type_arg_ids: HashMap<String, TypeArgs>,
-    causes: HashMap<(Ty, Ty), FuncId>,
+    /// [`cause_fn`]'s answers: a traversal that could not be built is an
+    /// error for every caller, each at its own site.
+    causes: HashMap<(Ty, Ty), Result<FuncId, String>>,
     /// [`resolve`]'s answers, by interface, member and `Self`.
     resolved: HashMap<(Def, String, Ty), Target>,
     /// `Program::codecs`, and each concrete type's codec (design 038).
@@ -87,8 +94,24 @@ impl Mono {
     }
 }
 
-fn too_many() -> String {
-    "not built yet in the bootstrap interpreter: more generic instances than the bootstrap holds (decision DI-3, #352)".into()
+/// The error past one of lowering's limits.
+pub(super) fn too_many() -> String {
+    PAST_A_LIMIT.into()
+}
+
+/// The node for what lowering could not build, for reason `why`: past a
+/// limit ([`too_many`]) it traps `OutOfMemory` when reached; anything
+/// else is not built. Every lowering error becomes a node here.
+pub(super) fn fail(why: String, loc: Loc) -> Expr {
+    if why == PAST_A_LIMIT {
+        Expr::Trap {
+            kind: "OutOfMemory",
+            message: why,
+            loc,
+        }
+    } else {
+        Expr::Unsupported { what: why, loc }
+    }
 }
 
 pub(super) fn not_built(what: &str, issue: &str) -> String {
@@ -259,6 +282,9 @@ pub(super) fn resolve(cx: &Cx<'_>, iface: &Def, member: &str, t: &Ty) -> Target 
 }
 
 fn find_target(cx: &Cx<'_>, iface: &Def, member: &str, t: &Ty) -> Target {
+    if too_big(t) {
+        return Target::Fail(too_many());
+    }
     if !concrete(t) {
         return Target::Fail(format!(
             "internal error: `{member}` through an interface on a type not known here"
@@ -423,7 +449,9 @@ pub(super) fn member_key(cx: &Cx<'_>, t: &Ty) -> Option<(TypeId, TypeArgs)> {
 
 /// The function that searches a value of type `e` for a `want`
 /// (DOC-SPEC 9): a fixed traversal from the declared type, made once per
-/// pair, so a recursive type gives a recursive function.
+/// pair, so a recursive type gives a recursive function. When a part of
+/// the traversal cannot be built (past a limit, say), the whole of it is
+/// the error, so the call of `find_cause` fails at its own site.
 pub(super) fn cause_fn(cx: &Cx<'_>, e: &Ty, want: &Ty) -> Result<FuncId, String> {
     if too_big(e) || too_big(want) {
         return Err(too_many());
@@ -432,8 +460,8 @@ pub(super) fn cause_fn(cx: &Cx<'_>, e: &Ty, want: &Ty) -> Result<FuncId, String>
         return Err("internal error: `find_cause` on a type not known here".into());
     }
     let key = (e.clone(), want.clone());
-    if let Some(&id) = cx.mono.borrow().causes.get(&key) {
-        return Ok(id);
+    if let Some(found) = cx.mono.borrow().causes.get(&key) {
+        return found.clone();
     }
     let name = format!(
         "find_cause<{}> in {}",
@@ -443,16 +471,19 @@ pub(super) fn cause_fn(cx: &Cx<'_>, e: &Ty, want: &Ty) -> Result<FuncId, String>
     let id = {
         let mut m = cx.mono.borrow_mut();
         let id = m.alloc(placeholder(name.clone()))?;
-        m.causes.insert(key, id);
+        m.causes.insert(key.clone(), Ok(id));
         id
     };
     let mut slots = 1;
-    let body = match cause_body(cx, e, want, &mut slots) {
-        Ok(b) => b,
-        Err(why) => Expr::Unsupported {
-            what: why,
-            loc: Loc::default(),
-        },
+    // A failed body is reached only through a traversal made while this
+    // one was being built, which refers to it before it failed: that call
+    // has no site of its own here.
+    let (body, failed) = match cause_body(cx, e, want, &mut slots) {
+        Ok(b) => (b, None),
+        Err(why) => {
+            cx.mono.borrow_mut().causes.insert(key, Err(why.clone()));
+            (fail(why.clone(), Loc::default()), Some(why))
+        }
     };
     cx.mono.borrow_mut().set(
         id,
@@ -469,7 +500,7 @@ pub(super) fn cause_fn(cx: &Cx<'_>, e: &Ty, want: &Ty) -> Result<FuncId, String>
             contract: None,
         },
     );
-    Ok(id)
+    failed.map_or(Ok(id), Err)
 }
 
 fn some(cx: &Cx<'_>, v: Expr) -> Expr {
@@ -670,4 +701,33 @@ fn cause_fields(
         };
     }
     Ok(acc)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The limit's error is the one [`fail`] turns into a trap; any other
+    /// stays not built.
+    #[test]
+    fn only_the_limit_error_traps() {
+        let loc = Loc {
+            line: 3,
+            ..Loc::default()
+        };
+        match fail(too_many(), loc) {
+            Expr::Trap {
+                kind,
+                message,
+                loc: at,
+            } => {
+                assert_eq!(kind, "OutOfMemory");
+                assert_eq!(message, too_many());
+                assert_eq!(at, loc);
+            }
+            other => panic!("not a trap: {other:?}"),
+        }
+        let other = not_built("something", "#1");
+        assert!(matches!(fail(other, loc), Expr::Unsupported { .. }));
+    }
 }

@@ -1,0 +1,30 @@
+module app
+
+// `Trap` is a prelude record (DOC-SPEC 9): built by hand with its type
+// name, its fields typed, members on them, a pattern and `Show` (#274).
+
+fn test_a_hand_built_trap(t: Test) {
+  let x = Trap(
+    kind: Overflow,
+    message: "m",
+    location: "src/a.agl:1:2",
+    trace: ["src/a.agl:1:2", "src/b.agl:3:4"],
+  )
+  t.equal(x.trace.len(), want: 2)
+  t.equal(x.message.len(), want: 1)
+  t.equal(x.location, want: "src/a.agl:1:2")
+  t.equal(x.kind, want: Overflow)
+  t.equal(f"{x}", want: "Overflow: m")
+  let k = match x {
+    Trap(kind: k, ..) => k,
+  }
+  t.equal(k, want: Overflow)
+}
+
+fn test_an_isolated_trap_has_typed_fields(t: Test) {
+  let caught = t.io.isolate(fn(inner) { 9223372036854775807 + Int.parse("1").or(0) })
+  t.equal(caught.map_err(fn(e) { e.message.len() > 0 }), want: Err(true))
+  // Each field where its type says: the interpreter builds this one.
+  let read = caught.map_err(fn(e) { (e.kind, e.location.len() > 0, e.trace.len() > 0) })
+  t.equal(read, want: Err((Overflow, true, true)))
+}

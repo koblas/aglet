@@ -1,0 +1,8 @@
+FAIL  app.test_chain_a
+      src/main.agl:12:3: trap OutOfMemory: more generic instances than the interpreter holds
+FAIL  app.test_chain_b
+      src/main.agl:66:3: trap OutOfMemory: more generic instances than the interpreter holds
+ok    app.test_chain_c
+ok    app.test_chain_d
+
+4 tests: 2 passed, 2 failed

@@ -1,0 +1,29 @@
+module app
+
+// `Trap`'s fields have DOC-SPEC 9's types: a wrong one is E0200, once
+// each, in a constructor, a field read and a pattern (#274). It has no
+// other fields or methods: one it lacks is E0199, as on a record.
+
+pub fn built() -> Trap {
+  Trap(kind: Overflow, message: 1, location: "l", trace: [])
+}
+
+pub fn read(x: Trap) -> Int {
+  let n: Int = x.message
+  return n
+}
+
+pub fn kind(x: Trap) -> Int {
+  match x {
+    Trap(kind: 1, ..) => 1,
+    _ => 0,
+  }
+}
+
+pub fn unknown_field(x: Trap) -> Int {
+  x.nope
+}
+
+pub fn unknown_method(x: Trap) -> Int {
+  x.foo()
+}

@@ -1,0 +1,5 @@
+ok    app.test_a_codec_under_the_limit_runs
+FAIL  app.test_codecs_past_the_limit_trap
+      src/main.agl:61:3: trap OutOfMemory: more generic instances than the interpreter holds
+
+2 tests: 1 passed, 1 failed

@@ -1,0 +1,1048 @@
+module app
+
+// A chain with no cycle that wraps its argument at each call: the type
+// argument of `dN` is N deep, and the interpreter holds 256. The first
+// call past it, `d256`'s of `d257`, traps `OutOfMemory` (decision DI-F3,
+// #374).
+
+pub fn d0<T>(x: T) -> Int {
+  d1(Some(x))
+}
+
+pub fn d1<T>(x: T) -> Int {
+  d2(Some(x))
+}
+
+pub fn d2<T>(x: T) -> Int {
+  d3(Some(x))
+}
+
+pub fn d3<T>(x: T) -> Int {
+  d4(Some(x))
+}
+
+pub fn d4<T>(x: T) -> Int {
+  d5(Some(x))
+}
+
+pub fn d5<T>(x: T) -> Int {
+  d6(Some(x))
+}
+
+pub fn d6<T>(x: T) -> Int {
+  d7(Some(x))
+}
+
+pub fn d7<T>(x: T) -> Int {
+  d8(Some(x))
+}
+
+pub fn d8<T>(x: T) -> Int {
+  d9(Some(x))
+}
+
+pub fn d9<T>(x: T) -> Int {
+  d10(Some(x))
+}
+
+pub fn d10<T>(x: T) -> Int {
+  d11(Some(x))
+}
+
+pub fn d11<T>(x: T) -> Int {
+  d12(Some(x))
+}
+
+pub fn d12<T>(x: T) -> Int {
+  d13(Some(x))
+}
+
+pub fn d13<T>(x: T) -> Int {
+  d14(Some(x))
+}
+
+pub fn d14<T>(x: T) -> Int {
+  d15(Some(x))
+}
+
+pub fn d15<T>(x: T) -> Int {
+  d16(Some(x))
+}
+
+pub fn d16<T>(x: T) -> Int {
+  d17(Some(x))
+}
+
+pub fn d17<T>(x: T) -> Int {
+  d18(Some(x))
+}
+
+pub fn d18<T>(x: T) -> Int {
+  d19(Some(x))
+}
+
+pub fn d19<T>(x: T) -> Int {
+  d20(Some(x))
+}
+
+pub fn d20<T>(x: T) -> Int {
+  d21(Some(x))
+}
+
+pub fn d21<T>(x: T) -> Int {
+  d22(Some(x))
+}
+
+pub fn d22<T>(x: T) -> Int {
+  d23(Some(x))
+}
+
+pub fn d23<T>(x: T) -> Int {
+  d24(Some(x))
+}
+
+pub fn d24<T>(x: T) -> Int {
+  d25(Some(x))
+}
+
+pub fn d25<T>(x: T) -> Int {
+  d26(Some(x))
+}
+
+pub fn d26<T>(x: T) -> Int {
+  d27(Some(x))
+}
+
+pub fn d27<T>(x: T) -> Int {
+  d28(Some(x))
+}
+
+pub fn d28<T>(x: T) -> Int {
+  d29(Some(x))
+}
+
+pub fn d29<T>(x: T) -> Int {
+  d30(Some(x))
+}
+
+pub fn d30<T>(x: T) -> Int {
+  d31(Some(x))
+}
+
+pub fn d31<T>(x: T) -> Int {
+  d32(Some(x))
+}
+
+pub fn d32<T>(x: T) -> Int {
+  d33(Some(x))
+}
+
+pub fn d33<T>(x: T) -> Int {
+  d34(Some(x))
+}
+
+pub fn d34<T>(x: T) -> Int {
+  d35(Some(x))
+}
+
+pub fn d35<T>(x: T) -> Int {
+  d36(Some(x))
+}
+
+pub fn d36<T>(x: T) -> Int {
+  d37(Some(x))
+}
+
+pub fn d37<T>(x: T) -> Int {
+  d38(Some(x))
+}
+
+pub fn d38<T>(x: T) -> Int {
+  d39(Some(x))
+}
+
+pub fn d39<T>(x: T) -> Int {
+  d40(Some(x))
+}
+
+pub fn d40<T>(x: T) -> Int {
+  d41(Some(x))
+}
+
+pub fn d41<T>(x: T) -> Int {
+  d42(Some(x))
+}
+
+pub fn d42<T>(x: T) -> Int {
+  d43(Some(x))
+}
+
+pub fn d43<T>(x: T) -> Int {
+  d44(Some(x))
+}
+
+pub fn d44<T>(x: T) -> Int {
+  d45(Some(x))
+}
+
+pub fn d45<T>(x: T) -> Int {
+  d46(Some(x))
+}
+
+pub fn d46<T>(x: T) -> Int {
+  d47(Some(x))
+}
+
+pub fn d47<T>(x: T) -> Int {
+  d48(Some(x))
+}
+
+pub fn d48<T>(x: T) -> Int {
+  d49(Some(x))
+}
+
+pub fn d49<T>(x: T) -> Int {
+  d50(Some(x))
+}
+
+pub fn d50<T>(x: T) -> Int {
+  d51(Some(x))
+}
+
+pub fn d51<T>(x: T) -> Int {
+  d52(Some(x))
+}
+
+pub fn d52<T>(x: T) -> Int {
+  d53(Some(x))
+}
+
+pub fn d53<T>(x: T) -> Int {
+  d54(Some(x))
+}
+
+pub fn d54<T>(x: T) -> Int {
+  d55(Some(x))
+}
+
+pub fn d55<T>(x: T) -> Int {
+  d56(Some(x))
+}
+
+pub fn d56<T>(x: T) -> Int {
+  d57(Some(x))
+}
+
+pub fn d57<T>(x: T) -> Int {
+  d58(Some(x))
+}
+
+pub fn d58<T>(x: T) -> Int {
+  d59(Some(x))
+}
+
+pub fn d59<T>(x: T) -> Int {
+  d60(Some(x))
+}
+
+pub fn d60<T>(x: T) -> Int {
+  d61(Some(x))
+}
+
+pub fn d61<T>(x: T) -> Int {
+  d62(Some(x))
+}
+
+pub fn d62<T>(x: T) -> Int {
+  d63(Some(x))
+}
+
+pub fn d63<T>(x: T) -> Int {
+  d64(Some(x))
+}
+
+pub fn d64<T>(x: T) -> Int {
+  d65(Some(x))
+}
+
+pub fn d65<T>(x: T) -> Int {
+  d66(Some(x))
+}
+
+pub fn d66<T>(x: T) -> Int {
+  d67(Some(x))
+}
+
+pub fn d67<T>(x: T) -> Int {
+  d68(Some(x))
+}
+
+pub fn d68<T>(x: T) -> Int {
+  d69(Some(x))
+}
+
+pub fn d69<T>(x: T) -> Int {
+  d70(Some(x))
+}
+
+pub fn d70<T>(x: T) -> Int {
+  d71(Some(x))
+}
+
+pub fn d71<T>(x: T) -> Int {
+  d72(Some(x))
+}
+
+pub fn d72<T>(x: T) -> Int {
+  d73(Some(x))
+}
+
+pub fn d73<T>(x: T) -> Int {
+  d74(Some(x))
+}
+
+pub fn d74<T>(x: T) -> Int {
+  d75(Some(x))
+}
+
+pub fn d75<T>(x: T) -> Int {
+  d76(Some(x))
+}
+
+pub fn d76<T>(x: T) -> Int {
+  d77(Some(x))
+}
+
+pub fn d77<T>(x: T) -> Int {
+  d78(Some(x))
+}
+
+pub fn d78<T>(x: T) -> Int {
+  d79(Some(x))
+}
+
+pub fn d79<T>(x: T) -> Int {
+  d80(Some(x))
+}
+
+pub fn d80<T>(x: T) -> Int {
+  d81(Some(x))
+}
+
+pub fn d81<T>(x: T) -> Int {
+  d82(Some(x))
+}
+
+pub fn d82<T>(x: T) -> Int {
+  d83(Some(x))
+}
+
+pub fn d83<T>(x: T) -> Int {
+  d84(Some(x))
+}
+
+pub fn d84<T>(x: T) -> Int {
+  d85(Some(x))
+}
+
+pub fn d85<T>(x: T) -> Int {
+  d86(Some(x))
+}
+
+pub fn d86<T>(x: T) -> Int {
+  d87(Some(x))
+}
+
+pub fn d87<T>(x: T) -> Int {
+  d88(Some(x))
+}
+
+pub fn d88<T>(x: T) -> Int {
+  d89(Some(x))
+}
+
+pub fn d89<T>(x: T) -> Int {
+  d90(Some(x))
+}
+
+pub fn d90<T>(x: T) -> Int {
+  d91(Some(x))
+}
+
+pub fn d91<T>(x: T) -> Int {
+  d92(Some(x))
+}
+
+pub fn d92<T>(x: T) -> Int {
+  d93(Some(x))
+}
+
+pub fn d93<T>(x: T) -> Int {
+  d94(Some(x))
+}
+
+pub fn d94<T>(x: T) -> Int {
+  d95(Some(x))
+}
+
+pub fn d95<T>(x: T) -> Int {
+  d96(Some(x))
+}
+
+pub fn d96<T>(x: T) -> Int {
+  d97(Some(x))
+}
+
+pub fn d97<T>(x: T) -> Int {
+  d98(Some(x))
+}
+
+pub fn d98<T>(x: T) -> Int {
+  d99(Some(x))
+}
+
+pub fn d99<T>(x: T) -> Int {
+  d100(Some(x))
+}
+
+pub fn d100<T>(x: T) -> Int {
+  d101(Some(x))
+}
+
+pub fn d101<T>(x: T) -> Int {
+  d102(Some(x))
+}
+
+pub fn d102<T>(x: T) -> Int {
+  d103(Some(x))
+}
+
+pub fn d103<T>(x: T) -> Int {
+  d104(Some(x))
+}
+
+pub fn d104<T>(x: T) -> Int {
+  d105(Some(x))
+}
+
+pub fn d105<T>(x: T) -> Int {
+  d106(Some(x))
+}
+
+pub fn d106<T>(x: T) -> Int {
+  d107(Some(x))
+}
+
+pub fn d107<T>(x: T) -> Int {
+  d108(Some(x))
+}
+
+pub fn d108<T>(x: T) -> Int {
+  d109(Some(x))
+}
+
+pub fn d109<T>(x: T) -> Int {
+  d110(Some(x))
+}
+
+pub fn d110<T>(x: T) -> Int {
+  d111(Some(x))
+}
+
+pub fn d111<T>(x: T) -> Int {
+  d112(Some(x))
+}
+
+pub fn d112<T>(x: T) -> Int {
+  d113(Some(x))
+}
+
+pub fn d113<T>(x: T) -> Int {
+  d114(Some(x))
+}
+
+pub fn d114<T>(x: T) -> Int {
+  d115(Some(x))
+}
+
+pub fn d115<T>(x: T) -> Int {
+  d116(Some(x))
+}
+
+pub fn d116<T>(x: T) -> Int {
+  d117(Some(x))
+}
+
+pub fn d117<T>(x: T) -> Int {
+  d118(Some(x))
+}
+
+pub fn d118<T>(x: T) -> Int {
+  d119(Some(x))
+}
+
+pub fn d119<T>(x: T) -> Int {
+  d120(Some(x))
+}
+
+pub fn d120<T>(x: T) -> Int {
+  d121(Some(x))
+}
+
+pub fn d121<T>(x: T) -> Int {
+  d122(Some(x))
+}
+
+pub fn d122<T>(x: T) -> Int {
+  d123(Some(x))
+}
+
+pub fn d123<T>(x: T) -> Int {
+  d124(Some(x))
+}
+
+pub fn d124<T>(x: T) -> Int {
+  d125(Some(x))
+}
+
+pub fn d125<T>(x: T) -> Int {
+  d126(Some(x))
+}
+
+pub fn d126<T>(x: T) -> Int {
+  d127(Some(x))
+}
+
+pub fn d127<T>(x: T) -> Int {
+  d128(Some(x))
+}
+
+pub fn d128<T>(x: T) -> Int {
+  d129(Some(x))
+}
+
+pub fn d129<T>(x: T) -> Int {
+  d130(Some(x))
+}
+
+pub fn d130<T>(x: T) -> Int {
+  d131(Some(x))
+}
+
+pub fn d131<T>(x: T) -> Int {
+  d132(Some(x))
+}
+
+pub fn d132<T>(x: T) -> Int {
+  d133(Some(x))
+}
+
+pub fn d133<T>(x: T) -> Int {
+  d134(Some(x))
+}
+
+pub fn d134<T>(x: T) -> Int {
+  d135(Some(x))
+}
+
+pub fn d135<T>(x: T) -> Int {
+  d136(Some(x))
+}
+
+pub fn d136<T>(x: T) -> Int {
+  d137(Some(x))
+}
+
+pub fn d137<T>(x: T) -> Int {
+  d138(Some(x))
+}
+
+pub fn d138<T>(x: T) -> Int {
+  d139(Some(x))
+}
+
+pub fn d139<T>(x: T) -> Int {
+  d140(Some(x))
+}
+
+pub fn d140<T>(x: T) -> Int {
+  d141(Some(x))
+}
+
+pub fn d141<T>(x: T) -> Int {
+  d142(Some(x))
+}
+
+pub fn d142<T>(x: T) -> Int {
+  d143(Some(x))
+}
+
+pub fn d143<T>(x: T) -> Int {
+  d144(Some(x))
+}
+
+pub fn d144<T>(x: T) -> Int {
+  d145(Some(x))
+}
+
+pub fn d145<T>(x: T) -> Int {
+  d146(Some(x))
+}
+
+pub fn d146<T>(x: T) -> Int {
+  d147(Some(x))
+}
+
+pub fn d147<T>(x: T) -> Int {
+  d148(Some(x))
+}
+
+pub fn d148<T>(x: T) -> Int {
+  d149(Some(x))
+}
+
+pub fn d149<T>(x: T) -> Int {
+  d150(Some(x))
+}
+
+pub fn d150<T>(x: T) -> Int {
+  d151(Some(x))
+}
+
+pub fn d151<T>(x: T) -> Int {
+  d152(Some(x))
+}
+
+pub fn d152<T>(x: T) -> Int {
+  d153(Some(x))
+}
+
+pub fn d153<T>(x: T) -> Int {
+  d154(Some(x))
+}
+
+pub fn d154<T>(x: T) -> Int {
+  d155(Some(x))
+}
+
+pub fn d155<T>(x: T) -> Int {
+  d156(Some(x))
+}
+
+pub fn d156<T>(x: T) -> Int {
+  d157(Some(x))
+}
+
+pub fn d157<T>(x: T) -> Int {
+  d158(Some(x))
+}
+
+pub fn d158<T>(x: T) -> Int {
+  d159(Some(x))
+}
+
+pub fn d159<T>(x: T) -> Int {
+  d160(Some(x))
+}
+
+pub fn d160<T>(x: T) -> Int {
+  d161(Some(x))
+}
+
+pub fn d161<T>(x: T) -> Int {
+  d162(Some(x))
+}
+
+pub fn d162<T>(x: T) -> Int {
+  d163(Some(x))
+}
+
+pub fn d163<T>(x: T) -> Int {
+  d164(Some(x))
+}
+
+pub fn d164<T>(x: T) -> Int {
+  d165(Some(x))
+}
+
+pub fn d165<T>(x: T) -> Int {
+  d166(Some(x))
+}
+
+pub fn d166<T>(x: T) -> Int {
+  d167(Some(x))
+}
+
+pub fn d167<T>(x: T) -> Int {
+  d168(Some(x))
+}
+
+pub fn d168<T>(x: T) -> Int {
+  d169(Some(x))
+}
+
+pub fn d169<T>(x: T) -> Int {
+  d170(Some(x))
+}
+
+pub fn d170<T>(x: T) -> Int {
+  d171(Some(x))
+}
+
+pub fn d171<T>(x: T) -> Int {
+  d172(Some(x))
+}
+
+pub fn d172<T>(x: T) -> Int {
+  d173(Some(x))
+}
+
+pub fn d173<T>(x: T) -> Int {
+  d174(Some(x))
+}
+
+pub fn d174<T>(x: T) -> Int {
+  d175(Some(x))
+}
+
+pub fn d175<T>(x: T) -> Int {
+  d176(Some(x))
+}
+
+pub fn d176<T>(x: T) -> Int {
+  d177(Some(x))
+}
+
+pub fn d177<T>(x: T) -> Int {
+  d178(Some(x))
+}
+
+pub fn d178<T>(x: T) -> Int {
+  d179(Some(x))
+}
+
+pub fn d179<T>(x: T) -> Int {
+  d180(Some(x))
+}
+
+pub fn d180<T>(x: T) -> Int {
+  d181(Some(x))
+}
+
+pub fn d181<T>(x: T) -> Int {
+  d182(Some(x))
+}
+
+pub fn d182<T>(x: T) -> Int {
+  d183(Some(x))
+}
+
+pub fn d183<T>(x: T) -> Int {
+  d184(Some(x))
+}
+
+pub fn d184<T>(x: T) -> Int {
+  d185(Some(x))
+}
+
+pub fn d185<T>(x: T) -> Int {
+  d186(Some(x))
+}
+
+pub fn d186<T>(x: T) -> Int {
+  d187(Some(x))
+}
+
+pub fn d187<T>(x: T) -> Int {
+  d188(Some(x))
+}
+
+pub fn d188<T>(x: T) -> Int {
+  d189(Some(x))
+}
+
+pub fn d189<T>(x: T) -> Int {
+  d190(Some(x))
+}
+
+pub fn d190<T>(x: T) -> Int {
+  d191(Some(x))
+}
+
+pub fn d191<T>(x: T) -> Int {
+  d192(Some(x))
+}
+
+pub fn d192<T>(x: T) -> Int {
+  d193(Some(x))
+}
+
+pub fn d193<T>(x: T) -> Int {
+  d194(Some(x))
+}
+
+pub fn d194<T>(x: T) -> Int {
+  d195(Some(x))
+}
+
+pub fn d195<T>(x: T) -> Int {
+  d196(Some(x))
+}
+
+pub fn d196<T>(x: T) -> Int {
+  d197(Some(x))
+}
+
+pub fn d197<T>(x: T) -> Int {
+  d198(Some(x))
+}
+
+pub fn d198<T>(x: T) -> Int {
+  d199(Some(x))
+}
+
+pub fn d199<T>(x: T) -> Int {
+  d200(Some(x))
+}
+
+pub fn d200<T>(x: T) -> Int {
+  d201(Some(x))
+}
+
+pub fn d201<T>(x: T) -> Int {
+  d202(Some(x))
+}
+
+pub fn d202<T>(x: T) -> Int {
+  d203(Some(x))
+}
+
+pub fn d203<T>(x: T) -> Int {
+  d204(Some(x))
+}
+
+pub fn d204<T>(x: T) -> Int {
+  d205(Some(x))
+}
+
+pub fn d205<T>(x: T) -> Int {
+  d206(Some(x))
+}
+
+pub fn d206<T>(x: T) -> Int {
+  d207(Some(x))
+}
+
+pub fn d207<T>(x: T) -> Int {
+  d208(Some(x))
+}
+
+pub fn d208<T>(x: T) -> Int {
+  d209(Some(x))
+}
+
+pub fn d209<T>(x: T) -> Int {
+  d210(Some(x))
+}
+
+pub fn d210<T>(x: T) -> Int {
+  d211(Some(x))
+}
+
+pub fn d211<T>(x: T) -> Int {
+  d212(Some(x))
+}
+
+pub fn d212<T>(x: T) -> Int {
+  d213(Some(x))
+}
+
+pub fn d213<T>(x: T) -> Int {
+  d214(Some(x))
+}
+
+pub fn d214<T>(x: T) -> Int {
+  d215(Some(x))
+}
+
+pub fn d215<T>(x: T) -> Int {
+  d216(Some(x))
+}
+
+pub fn d216<T>(x: T) -> Int {
+  d217(Some(x))
+}
+
+pub fn d217<T>(x: T) -> Int {
+  d218(Some(x))
+}
+
+pub fn d218<T>(x: T) -> Int {
+  d219(Some(x))
+}
+
+pub fn d219<T>(x: T) -> Int {
+  d220(Some(x))
+}
+
+pub fn d220<T>(x: T) -> Int {
+  d221(Some(x))
+}
+
+pub fn d221<T>(x: T) -> Int {
+  d222(Some(x))
+}
+
+pub fn d222<T>(x: T) -> Int {
+  d223(Some(x))
+}
+
+pub fn d223<T>(x: T) -> Int {
+  d224(Some(x))
+}
+
+pub fn d224<T>(x: T) -> Int {
+  d225(Some(x))
+}
+
+pub fn d225<T>(x: T) -> Int {
+  d226(Some(x))
+}
+
+pub fn d226<T>(x: T) -> Int {
+  d227(Some(x))
+}
+
+pub fn d227<T>(x: T) -> Int {
+  d228(Some(x))
+}
+
+pub fn d228<T>(x: T) -> Int {
+  d229(Some(x))
+}
+
+pub fn d229<T>(x: T) -> Int {
+  d230(Some(x))
+}
+
+pub fn d230<T>(x: T) -> Int {
+  d231(Some(x))
+}
+
+pub fn d231<T>(x: T) -> Int {
+  d232(Some(x))
+}
+
+pub fn d232<T>(x: T) -> Int {
+  d233(Some(x))
+}
+
+pub fn d233<T>(x: T) -> Int {
+  d234(Some(x))
+}
+
+pub fn d234<T>(x: T) -> Int {
+  d235(Some(x))
+}
+
+pub fn d235<T>(x: T) -> Int {
+  d236(Some(x))
+}
+
+pub fn d236<T>(x: T) -> Int {
+  d237(Some(x))
+}
+
+pub fn d237<T>(x: T) -> Int {
+  d238(Some(x))
+}
+
+pub fn d238<T>(x: T) -> Int {
+  d239(Some(x))
+}
+
+pub fn d239<T>(x: T) -> Int {
+  d240(Some(x))
+}
+
+pub fn d240<T>(x: T) -> Int {
+  d241(Some(x))
+}
+
+pub fn d241<T>(x: T) -> Int {
+  d242(Some(x))
+}
+
+pub fn d242<T>(x: T) -> Int {
+  d243(Some(x))
+}
+
+pub fn d243<T>(x: T) -> Int {
+  d244(Some(x))
+}
+
+pub fn d244<T>(x: T) -> Int {
+  d245(Some(x))
+}
+
+pub fn d245<T>(x: T) -> Int {
+  d246(Some(x))
+}
+
+pub fn d246<T>(x: T) -> Int {
+  d247(Some(x))
+}
+
+pub fn d247<T>(x: T) -> Int {
+  d248(Some(x))
+}
+
+pub fn d248<T>(x: T) -> Int {
+  d249(Some(x))
+}
+
+pub fn d249<T>(x: T) -> Int {
+  d250(Some(x))
+}
+
+pub fn d250<T>(x: T) -> Int {
+  d251(Some(x))
+}
+
+pub fn d251<T>(x: T) -> Int {
+  d252(Some(x))
+}
+
+pub fn d252<T>(x: T) -> Int {
+  d253(Some(x))
+}
+
+pub fn d253<T>(x: T) -> Int {
+  d254(Some(x))
+}
+
+pub fn d254<T>(x: T) -> Int {
+  d255(Some(x))
+}
+
+pub fn d255<T>(x: T) -> Int {
+  d256(Some(x))
+}
+
+pub fn d256<T>(x: T) -> Int {
+  d257(Some(x))
+}
+
+pub fn d257<T>(x: T) -> Int {
+  d258(Some(x))
+}
+
+pub fn d258<T>(x: T) -> Int {
+  d259(Some(x))
+}
+
+pub fn d259<T>(x: T) -> Int {
+  d260(Some(x))
+}
+
+pub fn d260<T>(x: T) -> Int { 1 }

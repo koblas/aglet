@@ -1,0 +1,62 @@
+module app
+
+import std.json
+
+// JSON codecs past the interpreter's 4,096 per package (decision DI-F3,
+// #374). The chain wraps its argument in `Option` and `List` at each
+// call, so `f12`'s 4,096 instances encode types up to 12 deep, and their
+// codecs, one per type, number 8,191. No other limit is near: 8,191
+// instances, no type over 13 deep or 13 parts. An encode whose codec
+// is past the limit traps `OutOfMemory` when it runs.
+
+pub fn f0<T: Json>(x: T) -> Int {
+  f1(Some(x)) + f1([x])
+}
+
+pub fn f1<T: Json>(x: T) -> Int {
+  f2(Some(x)) + f2([x])
+}
+
+pub fn f2<T: Json>(x: T) -> Int {
+  f3(Some(x)) + f3([x])
+}
+
+pub fn f3<T: Json>(x: T) -> Int {
+  f4(Some(x)) + f4([x])
+}
+
+pub fn f4<T: Json>(x: T) -> Int {
+  f5(Some(x)) + f5([x])
+}
+
+pub fn f5<T: Json>(x: T) -> Int {
+  f6(Some(x)) + f6([x])
+}
+
+pub fn f6<T: Json>(x: T) -> Int {
+  f7(Some(x)) + f7([x])
+}
+
+pub fn f7<T: Json>(x: T) -> Int {
+  f8(Some(x)) + f8([x])
+}
+
+pub fn f8<T: Json>(x: T) -> Int {
+  f9(Some(x)) + f9([x])
+}
+
+pub fn f9<T: Json>(x: T) -> Int {
+  f10(Some(x)) + f10([x])
+}
+
+pub fn f10<T: Json>(x: T) -> Int {
+  f11(Some(x)) + f11([x])
+}
+
+pub fn f11<T: Json>(x: T) -> Int {
+  f12(Some(x)) + f12([x])
+}
+
+pub fn f12<T: Json>(x: T) -> Int {
+  json.encode(x).len()
+}

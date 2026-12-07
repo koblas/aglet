@@ -601,6 +601,13 @@ pub enum Expr {
         func: FuncId,
         loc: Loc,
     },
+    /// A trap of `kind` (a `TrapKind` variant) with `message`, raised when
+    /// reached: lowering's answer to a call past one of its limits.
+    Trap {
+        kind: &'static str,
+        message: String,
+        loc: Loc,
+    },
     /// What the interpreter does not run yet: reaching it fails the test.
     Unsupported {
         what: String,

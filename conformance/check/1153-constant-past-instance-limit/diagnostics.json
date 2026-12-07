@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0261",
+    "docs": "agl explain E0261",
+    "fixes": [],
+    "message": "the initializer of `c` traps with OutOfMemory: more generic instances than the interpreter holds, at src/main.agl:54:3",
+    "related": [],
+    "rule": "trapping-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 59
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 59
+      }
+    }
+  }
+]
