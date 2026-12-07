@@ -1,0 +1,15 @@
+module app
+
+import billing
+
+// An argument that is a call returning a function value counts: the
+// dependency may run `chosen`, which reads the constant that calls it
+// (decisions TL-6, TL-11l).
+
+fn chosen(x: Int) -> Int {
+  x + picked
+}
+
+fn pick() -> fn(Int) -> Int { chosen }
+
+let picked: Int = billing.apply(pick())

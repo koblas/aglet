@@ -297,6 +297,9 @@ pub(crate) struct Walk<'e, 'a> {
     /// Callee nodes that name a std or prelude function or method, until
     /// an argument gives one a function value (decision TL-11k).
     std_callees: HashSet<u32>,
+    /// Callee nodes that name a dependency's function, until an argument
+    /// holds a function value (decision TL-11l).
+    dep_callees: HashSet<u32>,
     /// Every node naming a package function, with the function.
     /// A dependency member is `None`: unchecked, so anything.
     fn_sites: Vec<(u32, Option<crate::items::Item>)>,
@@ -389,6 +392,8 @@ pub(crate) struct Walk<'e, 'a> {
     /// The type of every expression node, for the interval proofs
     /// (design 058). Settled after the file.
     node_tys: Vec<(u32, Ty)>,
+    /// Each node's latest entry in `node_tys`, for a lookup by node.
+    node_ty_at: HashMap<u32, usize>,
     /// Each `/` and `%`: its divisor is judged after the file (E0710).
     div_sites: Vec<u32>,
     /// Each `+ - * /` and prefix `-`: whether its result fits is judged
@@ -639,6 +644,7 @@ impl<'e, 'a> Walk<'e, 'a> {
             api_sites: Vec::new(),
             item_reached: HashSet::new(),
             std_callees: HashSet::new(),
+            dep_callees: HashSet::new(),
             fn_sites: Vec::new(),
             of_sites: Vec::new(),
             dispatch_sites: Vec::new(),
@@ -667,6 +673,7 @@ impl<'e, 'a> Walk<'e, 'a> {
             let_lambdas: HashMap::new(),
             lit_args: HashMap::new(),
             node_tys: Vec::new(),
+            node_ty_at: HashMap::new(),
             div_sites: Vec::new(),
             arith_sites: Vec::new(),
             req_callees: HashMap::new(),
@@ -2105,6 +2112,7 @@ impl Walk<'_, '_> {
         if !is_expr(kind) {
             return ty;
         }
+        self.node_ty_at.insert(n, self.node_tys.len());
         self.node_tys.push((n, ty.clone()));
         self.record_site(n, kind, &f.kids, f.has_else);
         match expect {
@@ -2890,8 +2898,9 @@ impl Walk<'_, '_> {
 
     /// An argument of a call whose callee has no signature may reach any
     /// package impl of the prelude interfaces. A std callee calls a
-    /// function value it is given; a lambda's body already counts for the
-    /// holder (decision TL-11k).
+    /// function value it is given; a dependency's, one held anywhere in an
+    /// argument; a lambda's body already counts for the holder (decisions
+    /// TL-11k, TL-11l).
     fn arg_reach(&mut self, n: u32, t: &Ty) {
         let call = self
             .frames
@@ -2912,18 +2921,69 @@ impl Walk<'_, '_> {
         if untyped {
             self.open_site(self.ast.span(n), t);
         }
-        let std_callee = callee.map(|(c, _)| c);
-        let mut e = self.ast.nodes(n).next();
-        while let Some(p) = e.filter(|&p| self.ast.kind(p) == Some(SyntaxKind::ParenExpr)) {
-            e = self.ast.nodes(p).next();
-        }
-        let lambda = e.is_some_and(|e| self.ast.kind(e) == Some(SyntaxKind::Lambda));
-        if !lambda
-            && matches!(self.tab.shallow(t), Ty::Fn(..))
-            && std_callee.is_some_and(|c| self.std_callees.remove(&c))
-        {
+        let Some(c) = callee.map(|(c, _)| c) else {
+            return;
+        };
+        let calls = if self.dep_callees.contains(&c) {
+            self.passes_fn_value(n) && self.dep_callees.remove(&c)
+        } else {
+            let mut e = self.ast.nodes(n).next();
+            while let Some(p) = e.filter(|&p| self.ast.kind(p) == Some(SyntaxKind::ParenExpr)) {
+                e = self.ast.nodes(p).next();
+            }
+            let lambda = e.is_some_and(|e| self.ast.kind(e) == Some(SyntaxKind::Lambda));
+            // Only the argument itself, by `shallow`; a dependency's rule
+            // resolves it and looks inside with `any_sub`
+            // ([`Self::passes_fn_value`]): keep the two aligned.
+            !lambda && matches!(self.tab.shallow(t), Ty::Fn(..)) && self.std_callees.remove(&c)
+        };
+        if calls {
             self.push_reach(self.ast.span(call_node), Reach::ValueCall);
         }
+    }
+
+    /// Whether argument `arg` of a dependency callee may hand it a package
+    /// function value: a list, tuple or constructor call counts for what
+    /// it holds, a lambda literal for nothing (its body counts for the
+    /// holder), and any other expression when its type holds a function
+    /// or a type parameter not bounded by `Data` (decision TL-11l).
+    fn passes_fn_value(&self, arg: u32) -> bool {
+        let holds = |x: &Ty, _| match x {
+            Ty::Fn(..) => true,
+            Ty::Param(p) => self.env.bounds_known(p) && !self.env.data_bounded(p),
+            _ => false,
+        };
+        let mut work: Vec<u32> = self.ast.nodes(arg).take(1).collect();
+        while let Some(e) = work.pop() {
+            match self.ast.kind(e) {
+                Some(SyntaxKind::Lambda) => {}
+                Some(SyntaxKind::ParenExpr | SyntaxKind::TupleExpr | SyntaxKind::ListExpr) => {
+                    work.extend(self.ast.nodes(e));
+                }
+                Some(SyntaxKind::CallExpr)
+                    if self
+                        .ast
+                        .nodes(e)
+                        .next()
+                        .is_some_and(|c| self.facts.ctors.contains_key(&c)) =>
+                {
+                    let lists = self
+                        .ast
+                        .nodes(e)
+                        .filter(|&l| self.ast.kind(l) == Some(SyntaxKind::ArgList));
+                    for l in lists {
+                        work.extend(self.ast.nodes(l).filter_map(|a| self.ast.nodes(a).next()));
+                    }
+                }
+                _ => {
+                    let t = (self.node_ty_at.get(&e)).and_then(|&i| self.node_tys.get(i));
+                    if t.is_some_and(|(_, t)| super::ty::any_sub(&self.tab.resolve(t), 0, &holds)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
     }
 
     /// Marks member or path `n` as a std or prelude callee when it is one.
@@ -3428,6 +3488,10 @@ impl Walk<'_, '_> {
                 if matches!(target, Target::Dependency) {
                     self.push_reach(self.ast.span(n), Reach::Dependency);
                     self.fn_sites.push((n, None));
+                    // A constructor runs nothing (decision TL-6).
+                    if !upper && self.is_callee(n) {
+                        self.dep_callees.insert(n);
+                    }
                 }
                 return Ty::Unknown;
             };

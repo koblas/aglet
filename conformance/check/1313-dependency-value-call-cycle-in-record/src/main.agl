@@ -1,0 +1,15 @@
+module app
+
+import billing
+
+// A constructor call counts for what it is given: the dependency may run
+// `step`, held in a record, and `step` reads the constant that calls it
+// (decisions TL-6, TL-11l).
+
+type H = { f: fn(Int) -> Int }
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+let limit: Int = billing.run(H(step))

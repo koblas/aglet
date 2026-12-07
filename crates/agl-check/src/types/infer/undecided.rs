@@ -86,6 +86,7 @@ impl Walk<'_, '_> {
     /// binds their variables to `Unknown`, so sites sharing a variable
     /// report once.
     pub(super) fn undecided_calls(&mut self) {
+        self.unused_placeholders();
         let mut sites: Vec<(Span, u32)> = self
             .facts
             .targs
@@ -105,6 +106,27 @@ impl Walk<'_, '_> {
         for bare in [true, false] {
             for &(_, n) in &sites {
                 self.undecided_site(n, bare, &quiet);
+            }
+        }
+    }
+
+    /// Binds the free variables of each static call's unused owner
+    /// parameter that has no bound to `()`: nothing needs to decide it, so
+    /// a placeholder fills it (DOC-SPEC 6; decision T-9f). One with a
+    /// bound, or whose bounds are unknown (a bad bound), is left free.
+    fn unused_placeholders(&mut self) {
+        for (n, targs) in &self.facts.targs {
+            let Some(site) = self.targ_sites.get(n) else {
+                continue;
+            };
+            for (p, t) in targs.iter().filter(|(p, _)| site.unused.contains(p)) {
+                if self.env.bounds_known(p) && self.env.bounds(p).is_empty() {
+                    let mut open = Vec::new();
+                    self.tab.free_vars(t, &mut open);
+                    for v in open {
+                        self.tab.bind(v, Ty::Unit);
+                    }
+                }
             }
         }
     }
