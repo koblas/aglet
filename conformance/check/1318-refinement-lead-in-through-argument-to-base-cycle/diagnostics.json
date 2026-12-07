@@ -1,0 +1,37 @@
+[
+  {
+    "code": "E0254",
+    "docs": "agl explain E0254",
+    "fixes": [],
+    "message": "the bases of `P2` lead back to it, so it has no root: it refines `P1`, which refines `P2`; a chain of refinement bases must end at a type that is not a refinement",
+    "related": [
+      {
+        "message": "`P1` refines `P2` here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 8
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 8
+          }
+        }
+      }
+    ],
+    "rule": "refinement-base-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 10
+      }
+    }
+  }
+]

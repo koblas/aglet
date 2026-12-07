@@ -23,11 +23,11 @@ pub(crate) mod std_sigs;
 mod test_impls;
 mod ty;
 
-#[cfg(test)]
-pub(crate) use env::LOOKUP_WORK;
 pub(crate) use env::{
     Env, ImplEntry, STD_RESOURCES, TEST, fit, prelude_ctor, result_type, trap_fields,
 };
+#[cfg(test)]
+pub(crate) use env::{HOPS_CAPPED, LOOKUP_WORK};
 pub(crate) use impls::{LawInfo, Laws, law_data, mismatched};
 pub(crate) use infer::{Dispatch, Facts, Reach, RefineOf, std_may_overflow};
 pub(crate) use std_sigs::{StdShape, StdSigs};

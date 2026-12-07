@@ -8,6 +8,8 @@ use std::fmt::Write as _;
 use std::rc::Rc;
 
 /// How deep a walk over one type goes before it gives up.
+/// A chain of refinement bases has its own cap,
+/// [`agl_ir::MAX_REFINEMENT_LEVELS`] (DOC-SPEC 12).
 pub(crate) const MAX_DEPTH: usize = 128;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

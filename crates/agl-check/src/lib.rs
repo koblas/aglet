@@ -315,6 +315,7 @@ fn names(
         std: types::std_sigs::StdSigs::load(),
         bad_bounds: Default::default(),
         cyclic: Default::default(),
+        endless: Default::default(),
         too_large: Default::default(),
         bound_members: Default::default(),
     };
@@ -322,6 +323,7 @@ fn names(
     let refined = types::refine_decl::check(&env, &mut extra);
     env.bad_bounds = refined.bad;
     env.cyclic = refined.cyclic;
+    env.endless = refined.endless;
     env.too_large = refined.too_large;
     env.mismatched = types::mismatched(&env);
     types::type_bounds(&mut env, &resolved, &refined.untyped, &mut extra);
@@ -806,6 +808,36 @@ mod tests {
             got.len()
         );
         assert!(took < std::time::Duration::from_secs(3), "took {took:?}");
+    }
+
+    /// Design 498 (#511): `Env::holds` counts refinement hops on their own
+    /// cap. A legal 128-level chain reaches its root within it; a chain
+    /// with no root, a cycle or one level too deep, ends at it.
+    #[test]
+    fn holds_ends_a_chain_with_no_root_at_its_hop_cap() {
+        let chain = |levels: usize| {
+            let mut src = String::from("module app\n\ntype I0 = Int in 0..=1000\n");
+            for i in 1..levels {
+                src += &format!("\ntype I{i} = I{} in 0..=1000\n", i - 1);
+            }
+            src += &format!(
+                "\nfn f(x: I{}) -> Int {{\n  let _ = x\n  return 0\n}}\n",
+                levels - 1
+            );
+            src
+        };
+        let run = |src: &str| {
+            types::HOPS_CAPPED.with(|c| c.set(false));
+            let got = one(MANIFEST, &[("src/main.agl", src.as_bytes())]);
+            let got: Vec<_> = got.into_iter().filter(|(_, c)| *c != "E0010").collect();
+            (got, types::HOPS_CAPPED.with(std::cell::Cell::get))
+        };
+        assert_eq!(run(&chain(agl_ir::MAX_REFINEMENT_LEVELS)), (vec![], false));
+        let (got, capped) = run(&chain(agl_ir::MAX_REFINEMENT_LEVELS + 1));
+        assert_eq!(got, vec![pair("src/main.agl", "E0254")]);
+        assert!(capped);
+        let cycle = "module app\n\ntype W<T> = T in ..\n\ntype X = W<X> in 1..=2\n\nfn f(x: X) -> Int {\n  let _ = x\n  return 0\n}\n";
+        assert_eq!(run(cycle), (vec![pair("src/main.agl", "E0254")], true));
     }
 
     #[test]

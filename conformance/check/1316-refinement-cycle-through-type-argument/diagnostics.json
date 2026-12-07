@@ -1,0 +1,287 @@
+[
+  {
+    "code": "E0254",
+    "docs": "agl explain E0254",
+    "fixes": [],
+    "message": "`X` refines `W<X>`, whose base, with its type arguments put in, leads back to `X`, so it has no root: a chain of refinement bases must end at a type that is not a refinement",
+    "related": [],
+    "rule": "refinement-base-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0254",
+    "docs": "agl explain E0254",
+    "fixes": [],
+    "message": "`B` refines `W<A>`, whose base, with its type arguments put in, leads to `A`, which refines `W<B>`, whose base leads back to `B`, so it has no root: a chain of refinement bases must end at a type that is not a refinement",
+    "related": [
+      {
+        "message": "`A` refines `W<B>` here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 18
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 18
+          }
+        }
+      }
+    ],
+    "rule": "refinement-base-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0254",
+    "docs": "agl explain E0254",
+    "fixes": [],
+    "message": "`V` refines `W<V<T>>`, whose base, with its type arguments put in, leads back to `V`, so it has no root: a chain of refinement bases must end at a type that is not a refinement",
+    "related": [],
+    "rule": "refinement-base-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "E0254",
+    "docs": "agl explain E0254",
+    "fixes": [],
+    "message": "`G` refines `W<G<List<T>>>`, whose base, with its type arguments put in, leads back to `G`, so it has no root: a chain of refinement bases must end at a type that is not a refinement",
+    "related": [],
+    "rule": "refinement-base-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "E0254",
+    "docs": "agl explain E0254",
+    "fixes": [],
+    "message": "`N` refines `W<W<W<W<W<W<W<…>>>>>>>`, whose base, with its type arguments put in, leads to `M`, which refines `W<W<W<W<W<W<W<…>>>>>>>`, whose base leads back to `N`, so it has no root: a chain of refinement bases must end at a type that is not a refinement",
+    "related": [
+      {
+        "message": "`M` refines `W<W<W<W<W<W<W<…>>>>>>>` here",
+        "span": {
+          "end": {
+            "col": 2,
+            "line": 174
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 34
+          }
+        }
+      }
+    ],
+    "rule": "refinement-base-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 2,
+        "line": 316
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 176
+      }
+    }
+  },
+  {
+    "code": "E0254",
+    "docs": "agl explain E0254",
+    "fixes": [],
+    "message": "the bases of `P2` lead back to it, so it has no root: it refines `P1`, which refines `P2`; a chain of refinement bases must end at a type that is not a refinement",
+    "related": [
+      {
+        "message": "`P1` refines `P2` here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 319
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 319
+          }
+        }
+      }
+    ],
+    "rule": "refinement-base-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 321
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 321
+      }
+    }
+  },
+  {
+    "code": "E0254",
+    "docs": "agl explain E0254",
+    "fixes": [],
+    "message": "`P3` is its own base, so it has no root: a chain of refinement bases must end at a type that is not a refinement",
+    "related": [],
+    "rule": "refinement-base-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 326
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 326
+      }
+    }
+  },
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this field gives `T` of `Q1` the type `List<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 330
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 330
+      }
+    }
+  },
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this field gives `T` of `Q2` the type `List<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 334
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 334
+      }
+    }
+  },
+  {
+    "code": "E0254",
+    "docs": "agl explain E0254",
+    "fixes": [],
+    "message": "`G2` refines `W<G2<(T, T)>>`, whose base, with its type arguments put in, leads back to `G2`, so it has no root: a chain of refinement bases must end at a type that is not a refinement",
+    "related": [],
+    "rule": "refinement-base-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 366
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 366
+      }
+    }
+  },
+  {
+    "code": "E0254",
+    "docs": "agl explain E0254",
+    "fixes": [],
+    "message": "`S`'s chain of refinement bases, with each level's type arguments put in, is more than 128 levels deep: a chain of refinement bases may be at most 128 levels deep",
+    "related": [],
+    "rule": "refinement-base-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 2,
+        "line": 651
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 371
+      }
+    }
+  },
+  {
+    "code": "E0254",
+    "docs": "agl explain E0254",
+    "fixes": [],
+    "message": "`D` refines `W<C>`, whose base, with its type arguments put in, leads to `C` in src/main.agl, which refines `W<D>`, whose base leads back to `D`, so it has no root: a chain of refinement bases must end at a type that is not a refinement",
+    "related": [],
+    "rule": "refinement-base-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 3
+      },
+      "file": "src/zz.agl",
+      "start": {
+        "col": 10,
+        "line": 3
+      }
+    }
+  }
+]

@@ -1,0 +1,22 @@
+module app
+
+// A chain that reaches a cycle of bases through a type argument is a
+// lead-in: the cycle's E0254 is its cause, so it reports nothing of its own
+// (DOC-SPEC 12, SR-G4).
+type W<T> = T in ..
+
+type P1 = P2 in 1..=2
+
+type P2 = P1 in 1..=2
+
+// `R`, `W<P1>`, `P1`, ...: reaches the cycle of `P1` and `P2`.
+type R = W<P1> in 1..=2
+
+// `S`, `W<R>`, `R`, ...: built on that lead-in.
+type S = W<R> in 1..=2
+
+fn r(x: R) -> String { x }
+
+fn s(m: Map<S, Int>) -> Int {
+  m.len()
+}

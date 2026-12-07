@@ -882,6 +882,13 @@ pub(crate) fn check_types(
             SyntaxKind::NewtypeDef,
             SyntaxKind::RefineDef,
         ] {
+            // A refinement's base is not a field: a member of a cycle of
+            // bases, through a type argument or not, is E0254's alone
+            // (design 498). A lead-in, or one too large or too deep, keeps
+            // an E0251 of its own.
+            if def == SyntaxKind::RefineDef && env.endless.contains(&(unit, decl)) {
+                continue;
+            }
             if let Some(d) = ast.node_of(decl, def) {
                 type_nodes(&ast, d, &mut roots, 0);
             }

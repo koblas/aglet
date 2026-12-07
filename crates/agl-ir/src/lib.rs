@@ -29,6 +29,11 @@ pub type Slot = u32;
 /// (`agl_interp::STACK_SIZE`).
 pub const MAX_DEPTH: u32 = 100_000;
 
+/// How many levels deep a chain of refinement bases may be, each level's
+/// type arguments put in (DOC-SPEC 12): a walk down a legal chain meets at
+/// most this many refinements and then its root.
+pub const MAX_REFINEMENT_LEVELS: usize = 128;
+
 /// A lowered package.
 #[derive(Clone, Debug, Default)]
 pub struct Program {

@@ -1,0 +1,6 @@
+FAIL  app.test_forall_shrinks_through_every_level
+      seed 0: replay with `agl test --seed 0`
+      src/main_test.agl:5:32: t.check: 100 is not below 100
+      src/main_test.agl:5:3: t.forall: failed for 100 after 5 shrinks
+
+1 test: 0 passed, 1 failed

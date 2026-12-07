@@ -1,0 +1,261 @@
+module app
+
+// A chain of 128 refinement levels is legal (DOC-SPEC 12): `forall` over
+// its last level `S127` generates values that meet every level's check,
+// the root's pattern included: `S1` and `S2`, far below `S127`, narrow its
+// length to 3 to 6, and every level above keeps it there.
+type S0 = String matching "[a-z]{1,8}"
+
+type S1 = S0 len 3..=8
+
+type S2 = S1 len 3..=6
+
+type S3 = S2 len 3..=6
+
+type S4 = S3 len 3..=6
+
+type S5 = S4 len 3..=6
+
+type S6 = S5 len 3..=6
+
+type S7 = S6 len 3..=6
+
+type S8 = S7 len 3..=6
+
+type S9 = S8 len 3..=6
+
+type S10 = S9 len 3..=6
+
+type S11 = S10 len 3..=6
+
+type S12 = S11 len 3..=6
+
+type S13 = S12 len 3..=6
+
+type S14 = S13 len 3..=6
+
+type S15 = S14 len 3..=6
+
+type S16 = S15 len 3..=6
+
+type S17 = S16 len 3..=6
+
+type S18 = S17 len 3..=6
+
+type S19 = S18 len 3..=6
+
+type S20 = S19 len 3..=6
+
+type S21 = S20 len 3..=6
+
+type S22 = S21 len 3..=6
+
+type S23 = S22 len 3..=6
+
+type S24 = S23 len 3..=6
+
+type S25 = S24 len 3..=6
+
+type S26 = S25 len 3..=6
+
+type S27 = S26 len 3..=6
+
+type S28 = S27 len 3..=6
+
+type S29 = S28 len 3..=6
+
+type S30 = S29 len 3..=6
+
+type S31 = S30 len 3..=6
+
+type S32 = S31 len 3..=6
+
+type S33 = S32 len 3..=6
+
+type S34 = S33 len 3..=6
+
+type S35 = S34 len 3..=6
+
+type S36 = S35 len 3..=6
+
+type S37 = S36 len 3..=6
+
+type S38 = S37 len 3..=6
+
+type S39 = S38 len 3..=6
+
+type S40 = S39 len 3..=6
+
+type S41 = S40 len 3..=6
+
+type S42 = S41 len 3..=6
+
+type S43 = S42 len 3..=6
+
+type S44 = S43 len 3..=6
+
+type S45 = S44 len 3..=6
+
+type S46 = S45 len 3..=6
+
+type S47 = S46 len 3..=6
+
+type S48 = S47 len 3..=6
+
+type S49 = S48 len 3..=6
+
+type S50 = S49 len 3..=6
+
+type S51 = S50 len 3..=6
+
+type S52 = S51 len 3..=6
+
+type S53 = S52 len 3..=6
+
+type S54 = S53 len 3..=6
+
+type S55 = S54 len 3..=6
+
+type S56 = S55 len 3..=6
+
+type S57 = S56 len 3..=6
+
+type S58 = S57 len 3..=6
+
+type S59 = S58 len 3..=6
+
+type S60 = S59 len 3..=6
+
+type S61 = S60 len 3..=6
+
+type S62 = S61 len 3..=6
+
+type S63 = S62 len 3..=6
+
+type S64 = S63 len 3..=6
+
+type S65 = S64 len 3..=6
+
+type S66 = S65 len 3..=6
+
+type S67 = S66 len 3..=6
+
+type S68 = S67 len 3..=6
+
+type S69 = S68 len 3..=6
+
+type S70 = S69 len 3..=6
+
+type S71 = S70 len 3..=6
+
+type S72 = S71 len 3..=6
+
+type S73 = S72 len 3..=6
+
+type S74 = S73 len 3..=6
+
+type S75 = S74 len 3..=6
+
+type S76 = S75 len 3..=6
+
+type S77 = S76 len 3..=6
+
+type S78 = S77 len 3..=6
+
+type S79 = S78 len 3..=6
+
+type S80 = S79 len 3..=6
+
+type S81 = S80 len 3..=6
+
+type S82 = S81 len 3..=6
+
+type S83 = S82 len 3..=6
+
+type S84 = S83 len 3..=6
+
+type S85 = S84 len 3..=6
+
+type S86 = S85 len 3..=6
+
+type S87 = S86 len 3..=6
+
+type S88 = S87 len 3..=6
+
+type S89 = S88 len 3..=6
+
+type S90 = S89 len 3..=6
+
+type S91 = S90 len 3..=6
+
+type S92 = S91 len 3..=6
+
+type S93 = S92 len 3..=6
+
+type S94 = S93 len 3..=6
+
+type S95 = S94 len 3..=6
+
+type S96 = S95 len 3..=6
+
+type S97 = S96 len 3..=6
+
+type S98 = S97 len 3..=6
+
+type S99 = S98 len 3..=6
+
+type S100 = S99 len 3..=6
+
+type S101 = S100 len 3..=6
+
+type S102 = S101 len 3..=6
+
+type S103 = S102 len 3..=6
+
+type S104 = S103 len 3..=6
+
+type S105 = S104 len 3..=6
+
+type S106 = S105 len 3..=6
+
+type S107 = S106 len 3..=6
+
+type S108 = S107 len 3..=6
+
+type S109 = S108 len 3..=6
+
+type S110 = S109 len 3..=6
+
+type S111 = S110 len 3..=6
+
+type S112 = S111 len 3..=6
+
+type S113 = S112 len 3..=6
+
+type S114 = S113 len 3..=6
+
+type S115 = S114 len 3..=6
+
+type S116 = S115 len 3..=6
+
+type S117 = S116 len 3..=6
+
+type S118 = S117 len 3..=6
+
+type S119 = S118 len 3..=6
+
+type S120 = S119 len 3..=6
+
+type S121 = S120 len 3..=6
+
+type S122 = S121 len 3..=6
+
+type S123 = S122 len 3..=6
+
+type S124 = S123 len 3..=6
+
+type S125 = S124 len 3..=6
+
+type S126 = S125 len 3..=6
+
+type S127 = S126 len 3..=6

@@ -1,0 +1,9 @@
+module app
+
+fn test_forall_meets_every_level(t: Test) {
+  t.forall<S127>(fn(each, s) {
+    each.equal(S127.of(s), want: Some(s))
+    each.equal(S0.of(s), want: Some(s))
+    each.equal(S2.of(s), want: Some(s))
+  })
+}
