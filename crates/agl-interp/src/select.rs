@@ -150,8 +150,8 @@ impl Interp<'_> {
             Err(e) => Err(e),
         };
         // What the arm bound is released at its end (TK-10).
-        self.release(&arm.pat);
-        let v = out?;
+        let released = self.release(&arm.pat);
+        let v = crate::eval::merge(out, released)?;
         Ok(self.result(Ok(v)))
     }
 }

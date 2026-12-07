@@ -30,6 +30,14 @@ pub(crate) enum Res {
     Conn(super::net::Conn),
     /// A listener: the receiver of its backlog.
     Listener(super::net::Listener),
+    /// A value of a foreign resource type, made by `testing.handle` (design
+    /// 275): only its type, since a stand-in is the C behind it.
+    Foreign {
+        ty: agl_ir::TypeId,
+        /// The `testing.handle` call that made it, where a missing
+        /// destructor stand-in is reported.
+        made: agl_ir::Loc,
+    },
 }
 
 #[derive(Debug)]

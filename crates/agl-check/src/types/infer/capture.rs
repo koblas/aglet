@@ -902,6 +902,18 @@ impl Walk<'_, '_> {
         true
     }
 
+    /// Whether `t` is `testing.handle`'s `R` at callee `node` and not
+    /// second-class: the resource it makes, exempt from E0422 as `Option`'s
+    /// argument is (decision SH-7). A resource nested in it is E0422 where
+    /// its type is written.
+    pub(super) fn handle_made(&self, node: u32, t: &Ty) -> bool {
+        self.facts
+            .std
+            .get(&node)
+            .is_some_and(|f| f.owner == "testing" && f.name == "handle" && !f.method)
+            && !second_class(t)
+    }
+
     fn type_arg_resource(
         &mut self,
         var: &Ty,

@@ -1,0 +1,65 @@
+module app
+
+import std.fs
+import std.testing
+
+resource type Plain = { n: Int }
+
+fn keep_file(v: fs.File) {}
+
+fn keep_plain(v: Plain) {}
+
+fn keep_a(v: A) {}
+
+fn todo_a(s: take A) {
+  todo()
+}
+
+fn quiet_a(s: take A) {}
+
+fn test_a_handle_of_int(t: Test) {
+  let n: Int = testing.handle(t.io)
+  t.equal(n, want: 0)
+}
+
+fn test_a_handle_of_a_std_resource(t: Test) {
+  let f: fs.File = testing.handle(t.io)
+  keep_file(f)
+}
+
+fn test_a_handle_of_a_package_resource(t: Test) {
+  let p: Plain = testing.handle(t.io)
+  keep_plain(p)
+}
+
+fn test_no_destructor_stand_in(t: Test) {
+  let a: A = testing.handle(t.io)
+  keep_a(a)
+}
+
+fn test_a_destructor_trap_ends_the_scope(t: Test) {
+  testing.stand_in(t.io, free_a, with: todo_a)
+  let a: A = testing.handle(t.io)
+  keep_a(a)
+}
+
+fn test_a_destructor_does_not_outlive_its_test(t: Test) {
+  let a: A = testing.handle(t.io)
+  keep_a(a)
+}
+
+fn test_registers_one(t: Test) {
+  testing.stand_in(t.io, free_a, with: quiet_a)
+  let a: A = testing.handle(t.io)
+  keep_a(a)
+}
+
+fn keep_c(v: C) {}
+
+fn quiet_c(s: take C) {}
+
+fn test_a_stand_in_for_the_second_destructor_binding(t: Test) {
+  testing.stand_in(t.io, free_c, with: quiet_c)
+  let c: C = testing.handle(t.io)
+  keep_c(c)
+}

@@ -13,3 +13,4 @@ pub fn advance(io: Io, span: time.Duration)
 pub fn log_lines(io: Io) -> List<String>
 pub fn printed(io: Io) -> List<String>
 pub fn stand_in<F>(io: Io, target: F; with: F)
+pub fn handle<R>(io: Io) -> R

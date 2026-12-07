@@ -118,8 +118,28 @@ pub(super) const ENTRIES: &[Entry] = &[
             }
         };
         let with = arg(a, 2)?.clone();
-        i.world.stand_ins.insert(target, with);
+        // The checker admits the target's type, or it with a leading `Io`
+        // (ruling #349), and lowering recorded which.
+        let io = i.leading_io();
+        i.world
+            .stand_ins
+            .insert(target, crate::world::StandIn { with, io });
         Ok(Value::Unit)
+    }),
+    Entry(&["testing"], "handle", |i, _, _, loc| {
+        // What the call makes was settled by its type argument at lowering
+        // (design 275); one that is not a foreign resource type fails the
+        // test (decision SH-1).
+        match i.made() {
+            Some(agl_ir::Made::Foreign(ty)) => Ok(Value::Res(i.world.alloc_foreign(*ty, loc))),
+            Some(agl_ir::Made::Not(name)) => fail(
+                Stop::Misuse(format!(
+                    "`testing.handle`: `{name}` is not a foreign resource type"
+                )),
+                loc,
+            ),
+            None => crate::eval::internal("`testing.handle` with no type argument"),
+        }
     }),
     Entry(&["testing"], "env", |i, _, a, _| {
         let name = text(a, 1)?.str().to_string();

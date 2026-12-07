@@ -21,7 +21,8 @@ static LIVE: AtomicUsize = AtomicUsize::new(0);
 /// The heap bytes one trace holds: its `Arc` (two counts and the
 /// `Trace`) and its sites, reserved in full when it is made so they never
 /// grow.
-const COST: usize = 2 * size_of::<usize>() + size_of::<Trace>() + KEPT * size_of::<Site>();
+pub(crate) const COST: usize =
+    2 * size_of::<usize>() + size_of::<Trace>() + KEPT * size_of::<Site>();
 
 /// The heap bytes the live traces hold.
 pub(crate) fn live_bytes() -> usize {

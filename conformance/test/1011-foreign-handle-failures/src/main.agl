@@ -1,0 +1,28 @@
+module app
+
+// Two foreign resource types with bindings for their C destructors, so a
+// test can stand in for each (DOC-SPEC 8, rule 5; decision SH-2).
+pub foreign resource type A = "free_a"
+
+pub foreign resource type B = "free_b"
+
+foreign fn free_a(s: take A) = "free_a"
+
+// A destructor binding may have a result; the abandon action drops it.
+foreign fn free_b(s: take B) -> Int = "free_b"
+
+foreign fn open_a(io: Io) -> Option<A> = "open_a"
+
+foreign fn size(s: A) -> Int = "size_a"
+
+foreign fn consume(s: take A) -> Int = "consume_a"
+
+foreign fn reset(s: take A) -> Option<A> = "reset_a"
+
+// Two destructor bindings: the first declared is the abandon action, and
+// a stand-in only for the second leaves it with none (design 275).
+pub foreign resource type C = "free_c"
+
+foreign fn drop_c(s: C) = "free_c"
+
+foreign fn free_c(s: take C) = "free_c"

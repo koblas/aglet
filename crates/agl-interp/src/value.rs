@@ -142,7 +142,23 @@ pub(crate) enum Callable {
 /// The handle of a std resource: its index in `World::res`, which keeps
 /// a `Weak` of it (design 048).
 #[derive(Debug)]
-pub(crate) struct ResId(pub(crate) u32);
+pub(crate) struct ResId(pub(crate) u32, pub(crate) Kind);
+
+/// Whether a [`ResId`] is a live foreign resource's handle, whose last
+/// drop the eager walk must see (design 275).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Kind {
+    Std,
+    Foreign,
+}
+
+impl Drop for ResId {
+    fn drop(&mut self) {
+        if self.1 == Kind::Foreign {
+            crate::world::FOREIGN_DROPS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+}
 
 /// A closure: its lambda and the values it captured when it was made.
 #[derive(Debug)]

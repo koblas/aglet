@@ -1,0 +1,28 @@
+module app
+
+import std.testing
+
+fn test_a_second_class_argument(t: Test) {
+  let _ = testing.handle<Io>(t.io)
+}
+
+fn test_an_uninferred_argument(t: Test) {
+  let _ = testing.handle(t.io)
+}
+
+fn test_a_resource_inside_the_argument(t: Test) {
+  let n = testing.handle<List<A>>(t.io).len()
+  t.equal(n, want: 0)
+}
+
+fn clock_free(c: Clock, s: take A) {}
+
+// A leading `Io` only for a target that takes none (ruling #349).
+fn test_a_leading_io_for_a_target_with_one(t: Test) {
+  testing.stand_in(t.io, opens, with: fn(io: Io, again: Io) -> Int { 0 })
+}
+
+// The leading parameter is the test's `Io`, not another capability.
+fn test_a_leading_capability_that_is_not_io(t: Test) {
+  testing.stand_in(t.io, free_a, with: clock_free)
+}

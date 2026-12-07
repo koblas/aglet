@@ -1,0 +1,34 @@
+module app
+
+import std.testing
+
+fn inferred(io: Io) -> A {
+  testing.handle(io)
+}
+
+fn written(io: Io) -> Option<B> {
+  Some(testing.handle<B>(io))
+}
+
+fn test_makes_handles(t: Test) {
+  let a = inferred(t.io)
+  let b = written(t.io)
+  keep_a(a)
+  keep_b(b)
+}
+
+fn logged_free(io: Io, s: take A) {
+  io.log.info("free a")
+}
+
+// A stand-in for a binding with no `Io` may take the test's first
+// (ruling #349): named, or a literal with one parameter more.
+fn test_registers_leading_io_stand_ins(t: Test) {
+  testing.stand_in(t.io, free_a, with: logged_free)
+  testing.stand_in(t.io, free_b, with: fn(io: Io, take s: B) -> Int { 0 })
+  testing.stand_in(t.io, size, with: fn(io, s) { 1 })
+}
+
+fn keep_a(v: A) {}
+
+fn keep_b(v: Option<B>) {}

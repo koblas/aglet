@@ -1,0 +1,122 @@
+[
+  {
+    "code": "E0820",
+    "docs": "agl explain E0820",
+    "fixes": [],
+    "message": "`testing.handle` scripts the simulated `Io`, which exists only in test files: move this call into a `_test.agl` file",
+    "related": [],
+    "rule": "testing-outside-test-file",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 6
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 26,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer the type of this binding: `_` is not decided by its value; annotate it, as in `let xs: List<Int> = []`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 10
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 7,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`List<A>` is a collection of resources: a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of another resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 14
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 26,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `fn(Io) -> Int`, found `fn(Io, Io) -> Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 73,
+        "line": 22
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 39,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `fn(take A) -> ()`, found `fn(Clock, take A) -> ()`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 50,
+        "line": 27
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 40,
+        "line": 27
+      }
+    }
+  }
+]

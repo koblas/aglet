@@ -4,9 +4,15 @@
 //! environment and console, log lines and a SplitMix64 generator. Each
 //! test gets a fresh one, so no test sees another's.
 
-use crate::value::{ResId, Value};
-use std::collections::{BTreeMap, VecDeque};
+use crate::value::{Kind, ResId, Value};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+/// How many foreign resource handles have been dropped in the process: a
+/// hint, so the eager walk looks for a dead one only after one may have
+/// died (design 275). Runs elsewhere only make it look in vain.
+pub(crate) static FOREIGN_DROPS: AtomicUsize = AtomicUsize::new(0);
 
 /// Nanoseconds from 1970-01-01T00:00:00Z to the virtual clock's start,
 /// 2000-01-01T00:00:00Z (decision SM-3).
@@ -121,6 +127,14 @@ pub(crate) struct ResSlot {
     pub(crate) handle: std::sync::Weak<crate::value::ResId>,
 }
 
+/// A stand-in `testing.stand_in` registered: the replacement, and whether
+/// it takes the test's `Io` before the target's parameters (ruling #349).
+#[derive(Clone, Debug)]
+pub(crate) struct StandIn {
+    pub(crate) with: Value,
+    pub(crate) io: bool,
+}
+
 /// What answers at a host and port: a raw listener or an `http.serve`,
 /// and the channel of its backlog.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -151,7 +165,7 @@ pub(crate) struct Side {
     log: Vec<String>,
     programs: BTreeMap<String, Value>,
     hosts: BTreeMap<String, Value>,
-    stand_ins: BTreeMap<u32, Value>,
+    stand_ins: BTreeMap<u32, StandIn>,
     rand: Option<SplitMix64>,
     listeners: BTreeMap<(String, u16), Listening>,
 }
@@ -177,7 +191,7 @@ pub(crate) struct World {
     pub(crate) hosts: BTreeMap<String, Value>,
     /// The stand-in `testing.stand_in` registered for each foreign
     /// function, by its id (decisions SI-1 to SI-3).
-    pub(crate) stand_ins: BTreeMap<u32, Value>,
+    pub(crate) stand_ins: BTreeMap<u32, StandIn>,
     /// The second worlds `t.simulated` made, world `k` at `k - 1`; while
     /// world `k` is [`World::current`], its state and the test's have
     /// traded places (DOC-SPEC 11; decision TS-R1).
@@ -199,6 +213,16 @@ pub(crate) struct World {
     /// costs what is live, not what was ever made (#223). Ids are never
     /// reused.
     pub(crate) live_res: Vec<u32>,
+    /// The foreign slots of `res` neither released nor given away to a
+    /// stand-in (design 275). Only the eager walk frees them, never
+    /// [`World::sweep`]; while it is empty, each point of that walk costs
+    /// one compare.
+    pub(crate) live_foreign: BTreeSet<u32>,
+    /// How many foreign slots were given away and not given back: while
+    /// none is, a stand-in's result is not searched for one.
+    pub(crate) given: usize,
+    /// [`FOREIGN_DROPS`] when the eager walk last looked.
+    foreign_seen: usize,
     /// The open listeners and `http.serve` endpoints, by lower-case host
     /// and port: the channel of each one's backlog (design 048).
     pub(crate) listeners: BTreeMap<(String, u16), Listening>,
@@ -241,6 +265,9 @@ impl World {
             rand: SplitMix64::new(seed),
             res: Vec::new(),
             live_res: Vec::new(),
+            live_foreign: BTreeSet::new(),
+            given: 0,
+            foreign_seen: 0,
             listeners: BTreeMap::new(),
             sched: crate::sched::Sched::new(seed),
         }
@@ -268,6 +295,9 @@ impl World {
             rand: SplitMix64::new(0),
             res: Vec::new(),
             live_res: Vec::new(),
+            live_foreign: BTreeSet::new(),
+            given: 0,
+            foreign_seen: 0,
             listeners: BTreeMap::new(),
             sched: crate::sched::Sched::new(0),
         }
@@ -594,7 +624,7 @@ impl World {
     /// A new slot holding `r`, and the program's handle of it.
     pub(crate) fn alloc(&mut self, r: crate::natives::stream::Res) -> Arc<ResId> {
         let id = u32::try_from(self.res.len()).unwrap_or(u32::MAX);
-        let h = Arc::new(ResId(id));
+        let h = Arc::new(ResId(id, Kind::Std));
         self.res.push(ResSlot {
             res: Some(r),
             handle: Arc::downgrade(&h),
@@ -654,6 +684,89 @@ impl World {
         if let crate::natives::stream::Res::Listener(l) = r {
             crate::natives::net::close_listener(self, &l);
         }
+    }
+
+    /// A new slot holding a value of foreign resource type `ty`, live, and
+    /// the program's handle of it (design 275), made at `made`. It never
+    /// joins `live_res`.
+    pub(crate) fn alloc_foreign(&mut self, ty: agl_ir::TypeId, made: agl_ir::Loc) -> Arc<ResId> {
+        let id = u32::try_from(self.res.len()).unwrap_or(u32::MAX);
+        let h = Arc::new(ResId(id, Kind::Foreign));
+        self.res.push(ResSlot {
+            res: Some(crate::natives::stream::Res::Foreign { ty, made }),
+            handle: Arc::downgrade(&h),
+        });
+        self.live_foreign.insert(id);
+        h
+    }
+
+    /// The foreign resource type of slot `id`, while it is not released.
+    pub(crate) fn foreign_ty(&self, id: u32) -> Option<agl_ir::TypeId> {
+        match self.res.get(id as usize)?.res {
+            Some(crate::natives::stream::Res::Foreign { ty, .. }) => Some(ty),
+            _ => None,
+        }
+    }
+
+    /// Whether foreign slot `id` is live: neither released nor given away.
+    pub(crate) fn is_live_foreign(&self, id: u32) -> bool {
+        self.live_foreign.contains(&id)
+    }
+
+    /// Foreign slot `id` given to a stand-in, which is C (decision SH-4):
+    /// no abandon action runs for it until a stand-in gives it back.
+    pub(crate) fn give_away(&mut self, id: u32) {
+        if self.live_foreign.remove(&id) {
+            self.given += 1;
+        }
+    }
+
+    /// Foreign slot `id`, given away, returned by a stand-in: live again.
+    pub(crate) fn revive(&mut self, id: u32) {
+        if self.foreign_ty(id).is_none() || !self.live_foreign.insert(id) {
+            return;
+        }
+        self.given = self.given.saturating_sub(1);
+    }
+
+    /// Releases live foreign slot `id` for its abandon action: its type
+    /// and where it was made, or `None` when it was not live.
+    pub(crate) fn release_foreign(&mut self, id: u32) -> Option<(agl_ir::TypeId, agl_ir::Loc)> {
+        if !self.live_foreign.remove(&id) {
+            return None;
+        }
+        let slot = self.res.get_mut(id as usize)?;
+        match slot.res.take() {
+            Some(crate::natives::stream::Res::Foreign { ty, made }) => Some((ty, made)),
+            _ => None,
+        }
+    }
+
+    /// Whether a foreign handle may have been dropped since the last call
+    /// that said so: the eager walk need not look otherwise.
+    pub(crate) fn foreign_dropped(&mut self) -> bool {
+        let now = FOREIGN_DROPS.load(Ordering::Relaxed);
+        let changed = now != self.foreign_seen;
+        self.foreign_seen = now;
+        changed
+    }
+
+    /// The newest live foreign slot no handle holds, if any.
+    pub(crate) fn dead_foreign(&self) -> Option<u32> {
+        self.live_foreign.iter().rev().copied().find(|&id| {
+            self.res
+                .get(id as usize)
+                .is_some_and(|s| s.handle.strong_count() == 0)
+        })
+    }
+
+    /// Whether foreign slot `id` is live and no handle holds it.
+    pub(crate) fn foreign_dead(&self, id: u32) -> bool {
+        self.is_live_foreign(id)
+            && self
+                .res
+                .get(id as usize)
+                .is_some_and(|s| s.handle.strong_count() == 0)
     }
 
     /// Whether anything answers at lower-case host `key`: a listener or an
@@ -754,6 +867,34 @@ mod tests {
         assert_eq!(w.deadline(deep), Some(w.now + 1_000));
         w.now += 1_000;
         assert!(w.blocked(deep));
+    }
+
+    #[test]
+    fn foreign_slots_are_freed_newest_first_and_only_while_live() {
+        let mut w = World::new(0);
+        let at = agl_ir::Loc::default();
+        let a = w.alloc_foreign(3, at);
+        let b = w.alloc_foreign(4, at);
+        let (ia, ib) = (a.0, b.0);
+        w.foreign_dropped();
+        w.give_away(ia);
+        assert_eq!(w.given, 1);
+        drop(a);
+        assert!(w.foreign_dropped(), "a handle's drop is seen");
+        assert_eq!(w.dead_foreign(), None, "a given-away slot is C's");
+        w.revive(ia);
+        assert_eq!(w.given, 0);
+        w.revive(ia);
+        assert_eq!(w.given, 0, "a live slot is not revived twice");
+        assert_eq!(w.dead_foreign(), Some(ia));
+        drop(b);
+        assert_eq!(w.dead_foreign(), Some(ib), "the newest slot first");
+        w.sweep();
+        assert_eq!(w.foreign_ty(ib), Some(4), "the sweep leaves foreign slots");
+        assert_eq!(w.release_foreign(ib), Some((4, at)));
+        assert_eq!(w.release_foreign(ib), None);
+        w.revive(ib);
+        assert_eq!(w.dead_foreign(), Some(ia), "a released slot stays released");
     }
 
     #[test]

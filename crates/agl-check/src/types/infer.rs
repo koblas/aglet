@@ -37,6 +37,7 @@ mod old;
 mod pattern;
 mod reach;
 mod select;
+mod stand_in;
 mod wrapped;
 
 /// What a node's parent expects of it.
@@ -166,6 +167,9 @@ pub(crate) struct Walk<'e, 'a> {
     skip: Option<u32>,
     /// What the arguments of the `ArgList` being entered expect.
     pending_args: Option<(u32, HashMap<u32, Ty>)>,
+    /// The `with:` argument of each `testing.stand_in` call still to be
+    /// judged, with the target's type and the call's callee.
+    stand_in_withs: HashMap<u32, (Ty, u32)>,
     /// The type of each `let`/`var` value, for E0161's fix.
     pub(crate) values: HashMap<u32, Ty>,
     ensures: usize,
@@ -442,6 +446,7 @@ pub(crate) fn check_file(
         callees: HashMap::new(),
         skip: None,
         pending_args: None,
+        stand_in_withs: HashMap::new(),
         values: HashMap::new(),
         ensures: 0,
         member_seen: std::collections::HashSet::new(),
@@ -635,6 +640,9 @@ pub(crate) struct Facts {
     /// that names the result (DOC-SPEC 12; OL-2): lowering reads these.
     pub(crate) old_calls: HashSet<u32>,
     pub(crate) clause_results: HashSet<u32>,
+    /// The callee of each `testing.stand_in` call whose replacement takes
+    /// the test's `Io` before the target's parameters (ruling #349).
+    pub(crate) leading_io: HashSet<u32>,
     /// Each `f` literal placeholder's type as a message names it, for
     /// what lowering does not build.
     pub(crate) show_names: HashMap<u32, String>,
@@ -1098,6 +1106,9 @@ impl Walk<'_, '_> {
             }
             SyntaxKind::ExprStmt | SyntaxKind::ParenExpr | SyntaxKind::Arg => {
                 if pk == SyntaxKind::Arg {
+                    if let Some(e) = self.stand_in_expect(pnode, n, kind) {
+                        return Some(e);
+                    }
                     if let Some(e) = self.arg_join_expect(pnode, n, kind) {
                         return Some(e);
                     }
@@ -1656,6 +1667,7 @@ impl Walk<'_, '_> {
                 let t = kid(0);
                 self.arg_reach(n, &t);
                 if let Some((e, _)) = f.kids.first() {
+                    self.stand_in_with(n, *e, &t);
                     self.ctor_arg(*e, &t);
                 }
                 self.error_fed(n, &t);
@@ -4276,6 +4288,9 @@ impl Walk<'_, '_> {
             let owner_kind = self.owner_kind(&p);
             if self.report_cell_or_message(node, &t, span) {
                 seen.insert((span, p.clone()));
+                continue;
+            }
+            if self.handle_made(node, &t) {
                 continue;
             }
             let built_ty = built.as_ref().map(|b| self.tab.resolve(b));
