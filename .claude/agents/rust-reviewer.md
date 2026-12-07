@@ -27,7 +27,7 @@ Your brief gives the commit the slice started from. Read
 - Crate boundaries hold: no file system or process access below `agl`, and no compiler logic in `main.rs`.
 - Duplicated logic that will drift, such as two places deciding the same rule.
 - Premature generality: traits with one implementation, configuration nobody sets, layers no slice needs yet.
-- Names that mislead, functions doing two jobs, and comments that restate code or narrate history.
+- A name that says the opposite of what the thing does, and a function doing two jobs that the next slice will have to split. Do not report style: naming taste, comment wording, ordering, or a shape you would have written differently. A reviewer asked for findings always finds some, and each one costs a fix or an issue.
 
 **Performance traps** (the loop must stay fast)
 - Quadratic work in input size: for example `chars().nth()` in a loop over a long line, repeated `String` rebuilding, or `Vec::remove(0)`.
@@ -45,7 +45,7 @@ not one call per input. Each call re-sends your whole context.
 
 ## Report
 
-Return at most 15 findings, ranked by severity:
+Return at most 15 findings, ranked by severity, of which at most three are MINOR:
 
 ```
 BLOCKER|MAJOR|MINOR  <file:line>
@@ -55,6 +55,6 @@ BLOCKER|MAJOR|MINOR  <file:line>
 
 - BLOCKER: panic, hang or data loss on some input.
 - MAJOR: wrong result, cascade, missing test for a branch, or a boundary violation.
-- MINOR: simplicity and naming.
+- MINOR: a simplification with a cost you can state (code the next slice must work round, a duplicate that will drift). At most three, the costliest first. None is a normal result.
 
 End with one line: `verdict: ship | fix-then-ship | rethink`. Report no praise. Leave out findings without a concrete failure or a concrete cost.
