@@ -1565,6 +1565,19 @@ impl Walk<'_, '_> {
         }
     }
 
+    /// The type `result` names in an `ensures` clause: the enclosing
+    /// function's result, however many closures deep (spec section 12).
+    fn clause_result(&self) -> Option<Ty> {
+        for (_, cx) in self.fns.iter().rev() {
+            match cx {
+                FnCx::Fn(t) => return Some(t.clone()),
+                FnCx::Closure { .. } => {}
+                FnCx::Bench | FnCx::Other => return None,
+            }
+        }
+        None
+    }
+
     fn operand_expect(
         &self,
         op: Option<Punct>,
@@ -2510,7 +2523,7 @@ impl Walk<'_, '_> {
             self.name_sites
                 .insert((capture::Root::SelfValue, self.ast.span(n).start, n));
             let t = self.scope.self_ty.clone().unwrap_or(Ty::Unknown);
-            self.check_self_capture(n, &t);
+            self.check_outer_capture(n, &t, capture::SELF_ID);
             return t;
         }
         if let Some(t) = self.ast.lower(n) {
@@ -2536,7 +2549,11 @@ impl Walk<'_, '_> {
                     return Ty::Unknown;
                 }
                 self.facts.clause_results.insert(n);
-                return self.fn_result().unwrap_or(Ty::Unknown);
+                let Some(t) = self.clause_result() else {
+                    return Ty::Unknown;
+                };
+                self.check_outer_capture(n, &t, capture::RESULT_ID);
+                return t;
             }
             return Ty::Unknown;
         }

@@ -1,0 +1,6 @@
+module app
+
+// The parameter names are free; only their types are fixed.
+pub fn main(world: Io, argv: List<String>) -> Result<(), String> {
+  Ok(())
+}

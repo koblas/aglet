@@ -1,0 +1,8 @@
+module app
+
+// `take` on a resource is a legal mode, but `main`'s parameters take none.
+pub foreign resource type Handle = "handle"
+
+pub fn main(io: Io, args: take Handle) -> Result<(), String> {
+  Ok(())
+}

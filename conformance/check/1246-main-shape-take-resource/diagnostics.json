@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0195",
+    "docs": "agl explain E0195",
+    "fixes": [],
+    "message": "`main` must be `pub fn main(io: Io, args: List<String>) -> Result<(), E>`; `args` is `take`, and `main`'s parameters take no mode",
+    "related": [],
+    "rule": "main-shape",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 6
+      }
+    }
+  }
+]

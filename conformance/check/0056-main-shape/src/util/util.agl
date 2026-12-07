@@ -1,0 +1,4 @@
+module app.util
+
+// A `main` outside the root module is an ordinary function.
+pub fn main() -> Int { 0 }

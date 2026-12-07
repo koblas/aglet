@@ -1,0 +1,20 @@
+module app
+
+// Inside a lambda in `ensures`, `result` is the function's result.
+pub fn top(n: Int) -> Int
+  ensures [n].all(fn(x) { result >= x })
+{ n }
+
+// Two lambdas deep, `result` is still the function's `List<Int>`.
+pub fn pair(n: Int) -> List<Int>
+  ensures [n].all(fn(x) {
+    [x].all(fn(y) { result.len() > y - n })
+  })
+{
+  [n, n]
+}
+
+// A closure parameter named `result` is the program's name, and wins.
+pub fn low(n: Int) -> Int
+  ensures [n].all(fn(result) { result >= n })
+{ n }

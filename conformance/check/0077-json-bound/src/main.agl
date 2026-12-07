@@ -23,7 +23,7 @@ fn wrap<T: Json>(x: T) -> String {
   round(x).is_ok().show()
 }
 
-pub fn main() {
+pub fn demo() {
   let l = Label(tag: "a", size: 1)
   let _ = same(l, b: l)
   let _ = wrap(Wait(time.ms(1)))

@@ -1,0 +1,6 @@
+module app
+
+// `result` is the function's `Int`, so comparing it with a string is a mismatch.
+pub fn top(n: Int) -> Int
+  ensures [n].all(fn(x) { x > 0 && result == "a" })
+{ n }

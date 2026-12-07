@@ -1,0 +1,142 @@
+[
+  {
+    "code": "E0421",
+    "docs": "agl explain E0421",
+    "fixes": [],
+    "message": "this closure captures `result`, a resource (`Handle`), which is never copied: pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 21,
+            "line": 13
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 19,
+            "line": 13
+          }
+        }
+      }
+    ],
+    "rule": "closure-captures-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0421",
+    "docs": "agl explain E0421",
+    "fixes": [],
+    "message": "this closure captures `result`, a resource (`Handle`), which is never copied: pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 21,
+            "line": 20
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 19,
+            "line": 20
+          }
+        }
+      }
+    ],
+    "rule": "closure-captures-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0421",
+    "docs": "agl explain E0421",
+    "fixes": [],
+    "message": "this closure captures `result`, a resource (`Handle`), which is never copied: pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 21,
+            "line": 27
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 19,
+            "line": 27
+          }
+        }
+      }
+    ],
+    "rule": "closure-captures-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0421",
+    "docs": "agl explain E0421",
+    "fixes": [],
+    "message": "this closure captures `result`, a resource (`Handle`), which is never copied: pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 62,
+            "line": 27
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 60,
+            "line": 27
+          }
+        }
+      }
+    ],
+    "rule": "closure-captures-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 74,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 68,
+        "line": 27
+      }
+    }
+  }
+]

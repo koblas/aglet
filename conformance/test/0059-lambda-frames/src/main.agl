@@ -144,3 +144,8 @@ pub fn upto(n: Int) -> List<Int>
 {
   [n, n + 1]
 }
+
+// `result` read inside the lambda's body is the function's result.
+pub fn top(n: Int) -> Int
+  ensures [n - 1].all(fn(x) { result == x + 1 })
+{ n }

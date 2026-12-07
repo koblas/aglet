@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0195",
+    "docs": "agl explain E0195",
+    "fixes": [],
+    "message": "`main` must be `pub fn main(io: Io, args: List<String>) -> Result<(), E>`; it takes no type parameters, as the runtime cannot choose a type argument",
+    "related": [],
+    "rule": "main-shape",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 4
+      }
+    }
+  }
+]

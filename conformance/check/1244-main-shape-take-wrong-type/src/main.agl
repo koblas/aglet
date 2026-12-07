@@ -1,0 +1,7 @@
+module app
+
+// Two root causes: `take` on a value that is not a resource (E0502), and a
+// first parameter that is not `Io` (E0200).
+pub fn main(io: take Int, args: List<String>) -> Result<(), String> {
+  Ok(())
+}

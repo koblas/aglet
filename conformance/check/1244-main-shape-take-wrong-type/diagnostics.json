@@ -1,0 +1,63 @@
+[
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 5
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 5
+              }
+            }
+          }
+        ],
+        "title": "write it without `take`"
+      }
+    ],
+    "message": "`Int` is not a resource type or a task, so `io` cannot be taken: write it without `take`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0195",
+    "docs": "agl explain E0195",
+    "fixes": [],
+    "message": "`main` must be `pub fn main(io: Io, args: List<String>) -> Result<(), E>`; `io` is `Int`, not `Io`",
+    "related": [],
+    "rule": "main-shape",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 5
+      }
+    }
+  }
+]

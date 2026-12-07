@@ -31,7 +31,7 @@ pub type Plain = { n: Int }
 
 impl Json for Plain {}
 
-pub fn main() {
+pub fn demo() {
   let c = money.make(1)
   let _ = json.encode(c)
   let _ = json.decode<money.Cents>("{}").is_ok()

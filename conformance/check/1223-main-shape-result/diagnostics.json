@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0195",
+    "docs": "agl explain E0195",
+    "fixes": [],
+    "message": "`main` must be `pub fn main(io: Io, args: List<String>) -> Result<(), E>`; its success type is `Int`, not `()`",
+    "related": [],
+    "rule": "main-shape",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 54,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 51,
+        "line": 4
+      }
+    }
+  }
+]

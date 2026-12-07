@@ -1,0 +1,6 @@
+module app
+
+// `main`'s parameters take no mode.
+pub fn main(io: Io, args: mut List<String>) -> Result<(), String> {
+  Ok(())
+}

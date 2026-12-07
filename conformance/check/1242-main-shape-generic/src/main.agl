@@ -1,0 +1,6 @@
+module app
+
+// The runtime cannot choose a type argument: `main` has no type parameters.
+pub fn main<E: Show>(io: Io, args: List<String>) -> Result<(), E> {
+  Ok(())
+}

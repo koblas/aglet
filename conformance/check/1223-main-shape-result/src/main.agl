@@ -1,0 +1,6 @@
+module app
+
+// The result must be `Result<(), E>`.
+pub fn main(io: Io, args: List<String>) -> Result<Int, String> {
+  Ok(0)
+}
