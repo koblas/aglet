@@ -13,7 +13,7 @@ Left out: with `})` indented under the inner lambda (`xs.map(|x| {` NL `ys.map(|
 NL `})` NL `let j = 3` NL `j`, no final `}`), nothing is re-paired, and the outer lambda's `(`
 and `{` get no E0051 at the end of input while the `fn(x)` twin reports all three. Not a
 re-paired-brace shape: #382. A balanced item *after* the unclosed one, holding a misindented
-`}`, still falls back: #381, pinned by `parse/1147-balanced-item-after-unclosed-falls-back`.
+`}`, still falls back: #381, pinned by `parse/1147-balanced-item-after-unclosed-body` (renamed by note 381).
 
 ## Design
 
@@ -121,7 +121,7 @@ too. The E0053 hold tests the last missing comma, not the merged E0053's start.
 | `parse/1144-several-arms-missing-commas-and-brace` | rejects | Two arms without `,`: E0053 alone |
 | `parse/1145-refused-chain-closed-lambda` | rejects | Chain guard: a width-2 `}` popping a width-0 `{` refuses; one E0051 at the `fn`'s `{` |
 | `parse/1146-other-style-line-after-closer-falls-back` | rejects | Tab-indented body, space-indented line after the re-paired `}`: plain result |
-| `parse/1147-balanced-item-after-unclosed-falls-back` | rejects | A `None` link: plain result, pinned for #381 |
+| `parse/1147-balanced-item-after-unclosed-body` (renamed by note 381) | rejects | A `None` link: plain result, pinned for #381 |
 
 ## Review
 

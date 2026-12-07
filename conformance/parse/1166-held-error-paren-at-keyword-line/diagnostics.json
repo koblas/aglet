@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0018",
+    "docs": "agl explain E0018",
+    "fixes": [],
+    "message": "unexpected character `@`",
+    "related": [],
+    "rule": "unexpected-character",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 13,
+        "line": 4
+      }
+    }
+  }
+]

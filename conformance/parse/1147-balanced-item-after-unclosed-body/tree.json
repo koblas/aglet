@@ -1,0 +1,98 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower a",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower x",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower k"],
+        "punct =",
+        ["MatchExpr",
+          "keyword match",
+          ["NameExpr", "lower x"],
+          "punct {",
+          "newline \n",
+          ["MatchArm",
+            ["WildcardPat", "wildcard _"],
+            "punct =>",
+            ["Literal", "int 1"],
+            "punct ,"
+          ],
+          "newline \n",
+          ["MatchArm",
+            ["BindPat", "lower k"]
+          ]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower b",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower x",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["IfExpr",
+          "keyword if",
+          ["BinExpr",
+            ["NameExpr", "lower x"],
+            "punct >",
+            ["Literal", "int 0"]
+          ],
+          ["Block",
+            "punct {",
+            "newline \n",
+            ["ReturnStmt",
+              "keyword return",
+              ["Literal", "int 1"]
+            ],
+            "newline \n",
+            "punct }"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["Literal", "int 2"]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

@@ -689,3 +689,27 @@ fn a_chain_of_repairings_marks_the_innermost_body() {
     let mid = "fn f() {\n  let k = g(fn(x) {\n    h(fn(y) {\n      y\n  })\n  let j = 3\n  j}\n";
     assert_eq!(marked_lines(mid), [3]);
 }
+
+#[test]
+fn a_balanced_tail_is_read_only_from_an_item_keyword() {
+    // The match missing its `}` sits in `fn a`; the items after it are
+    // balanced, each with a misindented `}`.
+    let head = "fn a() {\n  let k = match x {\n    _ => 1,\n\n  k\n}\n\n";
+    let tail = "  if c {\n    1\n}\n  2\n}\n";
+    for item in ["fn b() {\n", "pub fn b() {\n", "impl P {\n"] {
+        let src = format!("{head}{item}{tail}");
+        assert_eq!(marked_lines(&src), [2], "{item}");
+    }
+    // A lambda, a statement or a comment at column 1 inside `fn a` is not a
+    // tail start: the match is still found.
+    for line in ["fn(y) { y }\n", "let y = 1\n", "return 0\n", "// old\n"] {
+        let src = format!("fn a() {{\n{line}  let k = match x {{\n    _ => 1,\n\n  k\n}}\n");
+        assert_eq!(marked_lines(&src), [3], "{line}");
+    }
+    // No balanced tail at all: the whole file is read, as before.
+    assert_eq!(marked_lines("fn f() {\n  if c {\n"), [1, 2]);
+    // A tab-indented balanced tail after a space-indented unclosed body is
+    // not read, so it forces no mixed-indentation fallback.
+    let tabs = format!("{head}fn b() {{\n\tif c {{\n\t\t1\n}}\n\t2\n}}\n");
+    assert_eq!(marked_lines(&tabs), [2]);
+}

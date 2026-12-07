@@ -106,6 +106,9 @@ pub(crate) struct Parser<'t> {
     /// Where a recovery skip last reported a `{` it swallowed (note 328):
     /// a bracket region unclosed there lost its closer to the same skip.
     swallowed_at: Option<usize>,
+    /// The closers of the brackets reported there (note 381): a bracket
+    /// of the same kind unclosed there takes the closer a fix would add.
+    swallowed_closers: Vec<TokenKind>,
     /// The E0053 that missing arm commas last added to, by index in
     /// `diags`, with the byte offset of that comma's spot.
     comma_end: Option<(usize, usize)>,
@@ -199,6 +202,7 @@ impl<'t> Parser<'t> {
             lines,
             unclosed_at: None,
             swallowed_at: None,
+            swallowed_closers: Vec::new(),
             comma_end: None,
         }
     }
@@ -454,7 +458,12 @@ impl<'t> Parser<'t> {
         let at_eof = self.at(TokenKind::Eof);
         if at_eof || self.at_enclosing_closer() || self.at_region_break() {
             if let Some(o) = opener {
-                self.unclosed(o, close, at_eof);
+                // A keyword line is not a closer: a held error's bracket
+                // stays unreported there (note 328, 1136).
+                let own = self.holding
+                    && self.at_enclosing_closer()
+                    && self.held_bracket_unclosed(o, close);
+                self.unclosed(o, close, at_eof, own);
             }
             return;
         }
@@ -465,16 +474,33 @@ impl<'t> Parser<'t> {
             self.bump_as(false);
         } else if let Some(o) = opener
             && held
-            && self.at_repaired_closer()
-            && !self.text_error_between(o, self.cur.current_index())
-            && !self.closer_between(o, close, self.cur.current_index())
+            && (self.at_repaired_closer() || self.at_enclosing_closer())
+            && self.held_bracket_unclosed(o, close)
         {
-            // The skip after an earlier error stopped at a `}` that ends an
-            // enclosing body, and swallowed no closer of this bracket: it
-            // is unclosed there too (note 347). An E0050 here would have
-            // named its closer already.
-            self.unclosed(o, close, false);
+            // The skip after an earlier error stopped at an enclosing
+            // closer (a re-paired `}` among them) or the end of input, and
+            // swallowed no closer of this bracket: it is unclosed
+            // there too (notes 347, 381). An E0050 here would have named
+            // its closer already.
+            let at_eof = self.at(TokenKind::Eof);
+            self.unclosed(o, close, at_eof, true);
         }
+    }
+
+    /// Whether the bracket at raw index `opener`, whose region ends at an
+    /// enclosing closer while an earlier error is held, is unclosed as a root
+    /// cause of its own (note 381): a `(` or `[` (a `{` at a re-paired `}`,
+    /// note 347) whose closer no skip swallowed, with no broken text literal
+    /// after it and no diagnostic already at this token.
+    fn held_bracket_unclosed(&self, opener: usize, close: TokenKind) -> bool {
+        let here = self.cur.current_index();
+        let bracket = matches!(close, TokenKind::Punct(Punct::RParen | Punct::RBracket))
+            || self.at_repaired_closer();
+        let at = self.span_at(here).start;
+        bracket
+            && !self.diags.iter().any(|d| d.span.start == at)
+            && !self.text_error_between(opener, here)
+            && !self.closer_between(opener, close, here)
     }
 
     /// E0050 for `>=` where type arguments or parameters close
@@ -518,7 +544,8 @@ impl<'t> Parser<'t> {
     pub(crate) fn swallowed_unclosed(&mut self, nest: &[(TokenKind, usize)], start: usize) {
         let here = self.cur.current_index();
         let in_body = self.cur.region().is_some_and(|r| r.opener.is_some());
-        if self.repaired_partner(here).is_none() || !in_body {
+        let at_eof = self.cur.raw_kind(here) == TokenKind::Eof;
+        if !in_body || !at_eof && self.repaired_partner(here).is_none() {
             return;
         }
         self.report_swallowed(nest, start);
@@ -549,14 +576,18 @@ impl<'t> Parser<'t> {
                 format!("`{open_text}` is never closed: expected `{what}` before {found}"),
             ));
             self.unclosed_at = Some(here);
+            if self.swallowed_at != Some(here) {
+                self.swallowed_closers.clear();
+            }
             self.swallowed_at = Some(here);
+            self.swallowed_closers.push(close);
         }
     }
 
     /// E0051 at `opener`. At the end of input every open region reports
     /// one, so it is not held back there; nor is a second one at a line
     /// that ends two bodies, each missing its own `}` (note 053).
-    fn unclosed(&mut self, opener: usize, close: TokenKind, at_eof: bool) {
+    fn unclosed(&mut self, opener: usize, close: TokenKind, at_eof: bool, own: bool) {
         let here = self.cur.current_index();
         // A skip that swallowed a `{` with no `}` may have swallowed this
         // bracket's closer too: then the `{`'s E0051 is the cause.
@@ -573,6 +604,11 @@ impl<'t> Parser<'t> {
         // it ends is reported, not held back: the cascade there was dropped
         // for this E0051 (note 067).
         let repaired = self.repaired_partner(here).is_some();
+        // An inner bracket's E0051 at this token: its closer goes where this
+        // one's would, so this one has no fix until that one is fixed (PR-1).
+        let shared = own
+            && (self.unclosed_at == Some(here) && self.swallowed_at != Some(here)
+                || self.inner_unclosed(opener, here));
         let again = self.unclosed_at == Some(here)
             && (repaired
                 || self.cur.region().is_some_and(|r| r.mode == Mode::Sensitive)
@@ -592,20 +628,41 @@ impl<'t> Parser<'t> {
             "E0051",
             self.span_at(opener),
             format!("`{open_text}` is never closed: expected `{what}` before {found}"),
-        )
-        .with_fix(
-            format!("add `{what}`"),
-            Applicability::Review,
-            vec![Edit {
-                span: Span::new(end as usize, end as usize),
-                replace: what.to_string(),
-            }],
         );
+        // In a text literal with no closing quote on its line, the closer
+        // would land inside the literal (note 381).
+        let in_text = self.in_open_text(at);
+        let d = if in_text {
+            d
+        } else {
+            d.with_fix(
+                format!("add `{what}`"),
+                Applicability::Review,
+                vec![Edit {
+                    span: Span::new(end as usize, end as usize),
+                    replace: what.to_string(),
+                }],
+            )
+        };
         if at_eof {
             // A broken text literal on the opener's line swallowed the
-            // closer; the lexer's diagnostic is the cause.
+            // closer; the lexer's diagnostic is the cause. A skip that
+            // swallowed a bracket of this kind with no closer inside it
+            // leaves no fix: the closer added at the end would close that
+            // first (note 381).
+            let swallowed = self.swallowed_at == Some(here)
+                && self.swallowed_closers.contains(&close)
+                // Braces are paired by indentation (note 067), not counted.
+                || close != TokenKind::Punct(Punct::RBrace) && self.inner_unclosed(opener, here);
             if !self.text_error_on_line(opener) {
-                self.diags.push(d);
+                self.diags.push(if swallowed {
+                    Diagnostic {
+                        fixes: Vec::new(),
+                        ..d
+                    }
+                } else {
+                    d
+                });
             }
             self.holding = true;
         } else if again {
@@ -643,9 +700,54 @@ impl<'t> Parser<'t> {
             // the held error was, so its E0051 is a root cause of its own
             // (an arm error before the line that ends the body, note 328).
             self.diags.push(d);
+        } else if own && !self.cur.is_stopped() {
+            // A held error before it is not its cause (note 381).
+            self.holding = true;
+            self.diags.push(if shared {
+                Diagnostic {
+                    fixes: Vec::new(),
+                    ..d
+                }
+            } else {
+                d
+            });
         } else {
             self.report(d);
         }
+    }
+
+    /// Whether raw token `i` lies in a text literal that has no closing
+    /// quote before it on its line: a string's piece, or a placeholder or
+    /// its contents in an `f` literal.
+    fn in_open_text(&self, i: usize) -> bool {
+        for t in (0..=i).rev() {
+            match self.cur.raw_kind(t) {
+                TokenKind::StrStart(_) => return true,
+                TokenKind::StrEnd | TokenKind::Newline => return false,
+                _ => {}
+            }
+        }
+        false
+    }
+
+    /// Whether a bracket of `opener`'s kind opened after it is still open at
+    /// raw index `before`: a closer added there would close that one first
+    /// (note 381).
+    fn inner_unclosed(&self, opener: usize, before: usize) -> bool {
+        let open = self.cur.raw_kind(opener);
+        let Some(close) = recover::matching(open) else {
+            return false;
+        };
+        let mut depth = 0usize;
+        for t in opener + 1..before {
+            let k = self.cur.raw_kind(t);
+            if k == open {
+                depth += 1;
+            } else if k == close {
+                depth = depth.saturating_sub(1);
+            }
+        }
+        depth > 0
     }
 
     /// Whether the bracket at raw index `opener` has its `close` before raw
@@ -842,18 +944,10 @@ impl<'t> Parser<'t> {
         let TokenKind::Keyword(k) = self.current() else {
             return None;
         };
+        if item_keyword(k, self.nth(1)) {
+            return Some(LineKeyword::Item);
+        }
         match k {
-            Keyword::Fn if self.nth(1) == TokenKind::Lower => Some(LineKeyword::Item),
-            Keyword::Type
-            | Keyword::Resource
-            | Keyword::Pub
-            | Keyword::Impl
-            | Keyword::Interface
-            | Keyword::Bench
-            | Keyword::Foreign
-            | Keyword::Law
-            | Keyword::Module
-            | Keyword::Import => Some(LineKeyword::Item),
             Keyword::Let
             | Keyword::Var
             | Keyword::For
@@ -1222,10 +1316,12 @@ pub(crate) fn unmatched_braces(tokens: &[Token], lines: &[Line]) -> Unpaired {
         let at = tokens.get(i).map_or(0, |t| t.span.start as usize);
         indent_at(lines, at)
     };
+    let to = balanced_tail(tokens, from, indent);
     let brace_lines = || {
         tokens
             .iter()
             .enumerate()
+            .take(to)
             .skip(from)
             .filter(|(_, t)| matches!(t.kind, TokenKind::Punct(Punct::LBrace | Punct::RBrace)))
             .map(|(i, _)| indent(i))
@@ -1256,7 +1352,7 @@ pub(crate) fn unmatched_braces(tokens: &[Token], lines: &[Line]) -> Unpaired {
                 next.starts_line && (next.width > width || other_style)
             })
     };
-    let by_indent = pair_braces(tokens, from, indent);
+    let by_indent = pair_braces(tokens.get(..to).unwrap_or(tokens), from, indent);
     let read = plain.pairs.iter().filter(|p| p.close >= from);
     let differs: Vec<(&Pair, &Pair)> = read
         .zip(&by_indent.pairs)
@@ -1288,6 +1384,62 @@ pub(crate) fn unmatched_braces(tokens: &[Token], lines: &[Line]) -> Unpaired {
             .filter_map(|(_, now)| now.open.map(|o| (now.close, o)))
             .collect(),
     }
+}
+
+/// The raw index where a brace-balanced tail of the file starts at an item
+/// keyword at column 1, the earliest one from `from`, or the token
+/// count when there is none. The plain pairing of a balanced tail is its
+/// own, so the indentation pass need not read it (note 381): a balanced
+/// item after the unclosed one is never read for indentation, as a
+/// balanced prefix is not.
+fn balanced_tail(tokens: &[Token], from: usize, indent: impl Fn(usize) -> Indent) -> usize {
+    // Walking back, `depth` counts the `}` not yet paired; a `{` with none
+    // to pair is unclosed in every longer tail.
+    let mut depth = 0usize;
+    let mut tail = tokens.len();
+    for (i, t) in tokens.iter().enumerate().skip(from).rev() {
+        match t.kind {
+            TokenKind::Punct(Punct::RBrace) => depth += 1,
+            TokenKind::Punct(Punct::LBrace) => match depth.checked_sub(1) {
+                Some(d) => depth = d,
+                None => break,
+            },
+            TokenKind::Newline | TokenKind::Eof => continue,
+            _ => {}
+        }
+        let here = indent(i);
+        if depth == 0 && here.starts_line && here.width == 0 && starts_item(tokens, i) {
+            tail = i;
+        }
+    }
+    tail
+}
+
+/// Whether keyword `k`, followed by a token of kind `next`, starts an
+/// item: `fn` only before a name, so a lambda on its own line does not.
+fn item_keyword(k: Keyword, next: TokenKind) -> bool {
+    match k {
+        Keyword::Fn => next == TokenKind::Lower,
+        Keyword::Type
+        | Keyword::Resource
+        | Keyword::Pub
+        | Keyword::Impl
+        | Keyword::Interface
+        | Keyword::Bench
+        | Keyword::Foreign
+        | Keyword::Law
+        | Keyword::Module
+        | Keyword::Import => true,
+        _ => false,
+    }
+}
+
+/// Whether raw token `i` starts an item, as [`Parser::line_keyword`] reads
+/// one: a comment or a statement at column 1 inside a body does not end
+/// that body's part of the file.
+fn starts_item(tokens: &[Token], i: usize) -> bool {
+    let next = || tokens.get(i + 1).map_or(TokenKind::Eof, |t| t.kind);
+    matches!(tokens.get(i).map(|t| t.kind), Some(TokenKind::Keyword(k)) if item_keyword(k, next()))
 }
 
 /// The indentation of a line, as far as a token on it is concerned.

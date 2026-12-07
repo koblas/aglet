@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0051",
+    "docs": "agl explain E0051",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "}",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 12
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 12,
+                "line": 12
+              }
+            }
+          }
+        ],
+        "title": "add `}`"
+      }
+    ],
+    "message": "`{` is never closed: expected `}` before `}`",
+    "related": [],
+    "rule": "unclosed-delimiter",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 11
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 19,
+        "line": 11
+      }
+    }
+  }
+]

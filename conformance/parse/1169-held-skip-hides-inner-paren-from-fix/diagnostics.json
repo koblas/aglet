@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0051",
+    "docs": "agl explain E0051",
+    "fixes": [],
+    "message": "`(` is never closed: expected `)` before `}`",
+    "related": [],
+    "rule": "unclosed-delimiter",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 14,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0018",
+    "docs": "agl explain E0018",
+    "fixes": [],
+    "message": "unexpected character `@`",
+    "related": [],
+    "rule": "unexpected-character",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 15,
+        "line": 5
+      }
+    }
+  }
+]

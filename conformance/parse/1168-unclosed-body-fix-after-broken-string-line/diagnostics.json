@@ -1,0 +1,84 @@
+[
+  {
+    "code": "E0005",
+    "docs": "agl explain E0005",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "\"",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 4
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 13,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "close it at the end of the line"
+      }
+    ],
+    "message": "string literal is not closed on its line; a string over several lines is a `\"\"\"` block",
+    "related": [],
+    "rule": "line-break-in-string",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 11,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0051",
+    "docs": "agl explain E0051",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "}",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 6
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 14,
+                "line": 6
+              }
+            }
+          }
+        ],
+        "title": "add `}`"
+      }
+    ],
+    "message": "`{` is never closed: expected `}` before `}`",
+    "related": [],
+    "rule": "unclosed-delimiter",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 12,
+        "line": 5
+      }
+    }
+  }
+]
