@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0801",
+    "docs": "agl explain E0801",
+    "fixes": [],
+    "message": "`only_for_tests` is declared in a test file, which builds leave out: only the module's test files may use it",
+    "related": [],
+    "rule": "test-item-used",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 43,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0803",
+    "docs": "agl explain E0803",
+    "fixes": [],
+    "message": "`only_for_tests` is a helper that nothing calls; call it from a test, or remove it",
+    "related": [],
+    "rule": "helper-never-called",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 9
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 4,
+        "line": 9
+      }
+    }
+  }
+]

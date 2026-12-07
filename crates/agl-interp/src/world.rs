@@ -229,6 +229,13 @@ pub(crate) struct World {
     /// The tasks, groups, channels and cells, and the scheduler's
     /// generator (design 045).
     pub(crate) sched: crate::sched::Sched,
+    /// The generator stream `t.forall` draws from, seeded as `split`
+    /// seeds a child of the test's seed (design
+    /// `037-doc-examples-and-forall.md`).
+    pub(crate) forall: SplitMix64,
+    /// Whether a `t.forall` of the test failed, so its report names its
+    /// seed even at seed 0.
+    pub(crate) forall_failed: bool,
 }
 
 impl Default for World {
@@ -270,7 +277,34 @@ impl World {
             foreign_seen: 0,
             listeners: BTreeMap::new(),
             sched: crate::sched::Sched::new(seed),
+            forall: SplitMix64::new(SplitMix64::new(seed).next()),
+            forall_failed: false,
         }
+    }
+
+    /// Trades what a test's `Io` observes (the clock, files, environment,
+    /// console, log, scripted programs and hosts, stand-ins, listeners and
+    /// `Rand`, and the `t.forall` stream and flag) with `other`'s: a
+    /// `t.forall` run sees a fresh world this way, so a nested `t.forall`
+    /// draws from the run's seed and a replay draws the same. The
+    /// scheduler, scopes and resources stay the test's, so its tasks and
+    /// step budget carry across runs.
+    pub(crate) fn trade_observed(&mut self, other: &mut World) {
+        std::mem::swap(&mut self.now, &mut other.now);
+        std::mem::swap(&mut self.start, &mut other.start);
+        std::mem::swap(&mut self.files, &mut other.files);
+        std::mem::swap(&mut self.env, &mut other.env);
+        std::mem::swap(&mut self.platform, &mut other.platform);
+        std::mem::swap(&mut self.stdin, &mut other.stdin);
+        std::mem::swap(&mut self.printed, &mut other.printed);
+        std::mem::swap(&mut self.log, &mut other.log);
+        std::mem::swap(&mut self.programs, &mut other.programs);
+        std::mem::swap(&mut self.hosts, &mut other.hosts);
+        std::mem::swap(&mut self.stand_ins, &mut other.stand_ins);
+        std::mem::swap(&mut self.listeners, &mut other.listeners);
+        std::mem::swap(&mut self.rand, &mut other.rand);
+        std::mem::swap(&mut self.forall, &mut other.forall);
+        std::mem::swap(&mut self.forall_failed, &mut other.forall_failed);
     }
 
     /// A world that holds nothing, left in a task's place while another
@@ -300,6 +334,8 @@ impl World {
             foreign_seen: 0,
             listeners: BTreeMap::new(),
             sched: crate::sched::Sched::new(0),
+            forall: SplitMix64::new(0),
+            forall_failed: false,
         }
     }
 

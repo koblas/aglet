@@ -1,0 +1,15 @@
+module app
+
+pub type Mid = Int in 10..=20
+
+pub type Mil = Int in 0..=1000
+
+pub type Thousand = List<Int> len 1000..=1000
+
+pub type Huge = Float in 0.0..=1.0e300
+
+pub type Point = { x: Int, y: Int }
+
+pub type Shape =
+  | Dot
+  | Circle(radius: Int)

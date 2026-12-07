@@ -1,0 +1,7 @@
+module app
+
+// Runs under `--seed 7` and `--explore 2`: a property that holds passes at
+// every seed.
+fn test_forall_holds_at_every_seed(t: Test) {
+  t.forall<List<Int>>(fn(each, xs) { each.equal(xs.len() >= 0, want: true) })
+}

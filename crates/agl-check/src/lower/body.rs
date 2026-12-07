@@ -319,6 +319,37 @@ impl<'c, 'a> Body<'c, 'a> {
         }
     }
 
+    /// The codec `t.forall<T>` at callee `callee` generates `T` by
+    /// (design `037-doc-examples-and-forall.md`), or why it cannot: a type
+    /// with a part no generator is built for runs as not built.
+    fn forall_codec(&self, callee: u32) -> Result<ir::CodecId, String> {
+        let t = self
+            .facts()
+            .and_then(|f| f.targs.get(&callee))
+            .and_then(|ps| ps.iter().find(|(p, _)| &*p.name == "T"))
+            .map(|(_, t)| self.ty(t));
+        let Some(t) = t else {
+            return Err("internal error: no type for `t.forall`".into());
+        };
+        if !mono::concrete(&t) && !mono::too_big(&t) {
+            return Err(not_built(
+                "`t.forall` of a type the checker has not settled",
+                "#427",
+            ));
+        }
+        let id = codec::codec(self.cx, &t);
+        if codec::generated(self.cx, id) {
+            return Ok(id);
+        }
+        Err(not_built(
+            &format!(
+                "generators for `{}`",
+                self.cx.env.show_ty(self.cx.file as usize, &t)
+            ),
+            "#427",
+        ))
+    }
+
     /// Runs `target` with `args`, the receiver first.
     fn run(&mut self, target: Target, args: Vec<Arg>, loc: Loc) -> Expr {
         let value = |a: Arg| match a {
@@ -1622,7 +1653,10 @@ impl<'c, 'a> Body<'c, 'a> {
             "check" => TestOp::Check,
             "fail" => TestOp::Fail,
             "simulated" => TestOp::Simulated,
-            "forall" => return self.unsupported(n, not_built("`t.forall`", "step 6")),
+            "forall" => match self.forall_codec(callee) {
+                Ok(c) => TestOp::Forall(c),
+                Err(why) => return self.unsupported(n, why),
+            },
             other => return self.unsupported(n, not_built(&format!("`t.{other}`"), "step 5")),
         };
         let Some(base) = self.exprs(callee).first().copied() else {

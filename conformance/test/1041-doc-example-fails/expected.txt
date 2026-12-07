@@ -1,0 +1,11 @@
+FAIL  app.double.example_1
+      src/main.agl:6:5: t.check: double is wrong
+FAIL  app.boom.example_1
+      src/main.agl:18:3: trap Todo: reached `todo`
+FAIL  app.triple.example_1
+      src/main.agl:24:5: t.equal: the values differ
+          got:  6
+          want: 7
+ok    app.test_double
+
+4 tests: 1 passed, 3 failed

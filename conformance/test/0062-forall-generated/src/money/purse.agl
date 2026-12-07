@@ -1,0 +1,7 @@
+module app.money
+
+pub opaque type Purse = { coins: Int }
+
+pub fn coins(p: Purse) -> Int {
+  p.coins
+}

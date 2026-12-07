@@ -1,0 +1,184 @@
+[
+  {
+    "code": "E0162",
+    "docs": "agl explain E0162",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 5
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "remove the import"
+      }
+    ],
+    "message": "`import std.time` is never used",
+    "related": [],
+    "rule": "unused-import",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 3
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 1,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected an expression, found `)`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0320",
+    "docs": "agl explain E0320",
+    "fixes": [],
+    "message": "`?` on a `Result` needs a function that returns a `Result`; this one returns `()`",
+    "related": [],
+    "rule": "try-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected an expression, found `}`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "E0161",
+    "docs": "agl explain E0161",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "_",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 53
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 53
+              }
+            }
+          }
+        ],
+        "title": "replace with `_`"
+      }
+    ],
+    "message": "`unused` is never used",
+    "related": [],
+    "rule": "unused-binding",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 53
+      }
+    }
+  }
+]

@@ -1379,8 +1379,15 @@ fn tests(input: &Input<'_>, ids: &Ids) -> Vec<ir::TestFn> {
                 continue;
             }
             if let Some(&func) = ids.funcs.get(&(unit, f)) {
+                let name = fn_name(&ast, f);
+                // A doc-comment example is named after what it documents.
+                let name = u
+                    .synthetic
+                    .as_ref()
+                    .and_then(|s| s.names.get(&name).cloned())
+                    .unwrap_or(name);
                 out.push(ir::TestFn {
-                    name: format!("{mpath}.{}", fn_name(&ast, f)),
+                    name: format!("{mpath}.{name}"),
                     func,
                     integration: kind == Some(FileKind::Integration),
                 });

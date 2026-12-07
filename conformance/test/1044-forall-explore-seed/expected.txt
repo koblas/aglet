@@ -1,0 +1,6 @@
+FAIL  app.test_explore_prints_one_seed_line
+      seed 0: replay with `agl test --seed 0`
+      src/main_test.agl:7:31: t.check: 0 is not positive
+      src/main_test.agl:7:3: t.forall: failed for 0 after 1 shrink
+
+1 test: 0 passed, 1 failed

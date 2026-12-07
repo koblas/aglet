@@ -1,0 +1,16 @@
+module app
+
+// A plain test, so the package has a test file of its own.
+fn test_double(t: Test) {
+  t.equal(double(4), want: 8)
+  t.equal(helper(3), want: 6)
+}
+
+/// An example in the doc of a helper in a test file runs too.
+///
+/// ```
+/// t.equal(helper(1), want: 2)
+/// ```
+fn helper(n: Int) -> Int {
+  double(n)
+}

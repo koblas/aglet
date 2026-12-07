@@ -1,0 +1,8 @@
+module app
+
+// Runs under `--explore 3`. This property fails at every seed (the edge run
+// 0 is the smallest Int), so exploring stops at the first seed and the
+// output carries exactly one seed line.
+fn test_explore_prints_one_seed_line(t: Test) {
+  t.forall<Int>(fn(each, n) { each.check(that: n > 0, reason: f"{n} is not positive") })
+}

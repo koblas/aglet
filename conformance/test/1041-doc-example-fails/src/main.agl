@@ -1,0 +1,27 @@
+module app
+
+/// A failing check inside an example.
+///
+/// ```
+/// t.check(that: double(2) == 5, reason: "double is wrong")
+/// ```
+pub fn double(n: Int) -> Int {
+  n * 2
+}
+
+/// A trap inside an example.
+///
+/// ```
+/// t.equal(boom(), want: 0)
+/// ```
+pub fn boom() -> Int {
+  todo()
+}
+
+/// An unclosed fence still runs, and its failure is reported too.
+///
+/// ```
+/// t.equal(triple(2), want: 7)
+pub fn triple(n: Int) -> Int {
+  n * 3
+}

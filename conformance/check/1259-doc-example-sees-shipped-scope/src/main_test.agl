@@ -1,0 +1,11 @@
+module app
+
+fn test_twice(t: Test) {
+  t.equal(twice(2), want: 4)
+}
+
+// Called only from the shipped file's example, which may not: no test
+// calls it.
+fn only_for_tests(n: Int) -> Int {
+  n * 2
+}

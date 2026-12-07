@@ -1,0 +1,103 @@
+module app
+
+import std.time
+
+/// Doubles `n`.
+///
+/// ```
+/// t.equal(double(2), want: 4)
+/// ```
+/// A second example on the same item is `example_2`.
+/// ```
+/// t.equal(double(-1), want: -2)
+/// ```
+pub fn double(n: Int) -> Int {
+  n * 2
+}
+
+/// An example sees the module's private items.
+///
+/// ```
+/// t.equal(secret_base(), want: 40)
+/// ```
+fn secret_base() -> Int { 40 }
+
+/// A pair of counts.
+///
+/// ```
+/// t.equal(Pair(a: 1, b: 2).a, want: 1)
+/// ```
+pub type Pair = {
+  /// The first count.
+  ///
+  /// ```
+  /// t.equal(Pair(a: 3, b: 4).a, want: 3)
+  /// ```
+  a: Int,
+  b: Int,
+}
+
+/// A light.
+pub type Light =
+  /// Stopped.
+  ///
+  /// ```
+  /// t.equal(Red, want: Red)
+  /// ```
+  | Red
+  | Green(seconds: Int)
+
+impl Pair {
+  /// The sum of both counts.
+  ///
+  /// ```
+  /// t.equal(Pair(a: 1, b: 2).total(), want: 3)
+  /// ```
+  pub fn total(self) -> Int {
+    self.a + self.b
+  }
+}
+
+pub interface Describe {
+  /// A short description.
+  ///
+  /// ```
+  /// t.equal(Pair(a: 1, b: 2).describe(), want: "1+2")
+  /// ```
+  fn describe(self) -> String
+}
+
+impl Describe for Pair {
+  /// Joins the counts with a plus.
+  ///
+  /// ```
+  /// t.equal(Pair(a: 5, b: 6).describe(), want: "5+6")
+  /// ```
+  fn describe(self) -> String { f"{self.a}+{self.b}" }
+}
+
+/// Fences with an info string are prose and never run; the closing fence
+/// pairs with the tagged opener.
+///
+/// ```text
+/// t.equal(this is not even AGL
+/// ```
+/// ```agl
+/// t.fail("never runs")
+/// ```
+pub fn prose_only() -> Int { 0 }
+
+/// The import `time` is used only by this example.
+///
+/// ```
+/// t.equal(time.ms(5), want: time.ms(5))
+/// ```
+pub fn uses_time() -> Int { 1 }
+
+/// An unclosed fence still runs, to the end of the comment.
+///
+/// ```
+/// t.equal(triple(2), want: 6)
+pub fn triple(n: Int) -> Int {
+  n * 3
+}

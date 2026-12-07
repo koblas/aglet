@@ -1,0 +1,77 @@
+module app
+
+import std.testing
+import std.time
+import app.money
+
+// Any Int is equal to itself.
+fn test_forall_int(t: Test) {
+  t.forall<Int>(fn(each, n) { each.equal(n, want: n) })
+}
+
+// A refined Int stays in its bounds.
+fn test_forall_refined_int(t: Test) {
+  t.forall<Pct>(fn(each, p) {
+    each.check(that: p >= 10 && p <= 20, reason: f"{p} is out of range")
+  })
+}
+
+// An unrefined Float is equal to itself, NaN aside.
+fn test_forall_float(t: Test) {
+  t.forall<Float>(fn(each, x) { each.check(that: x == x || x != x, reason: "a float is a float") })
+}
+
+fn test_forall_bool(t: Test) {
+  t.forall<Bool>(fn(each, b) { each.equal(!(!b), want: b) })
+}
+
+// A `len` refinement bounds the generated length.
+fn test_forall_string_with_len(t: Test) {
+  t.forall<Code>(fn(each, s) {
+    each.check(that: s.len() >= 1 && s.len() <= 3, reason: "length out of range")
+  })
+}
+
+fn test_forall_tuple(t: Test) {
+  t.forall<(Int, Bool)>(fn(each, (n, b)) { each.equal((n, b), want: (n, b)) })
+}
+
+fn test_forall_record(t: Test) {
+  t.forall<Pair>(fn(each, p) { each.equal(Pair(a: p.a, b: p.b), want: p) })
+}
+
+// Every variant of a sum is generated; a refined field keeps its bounds.
+fn test_forall_sum(t: Test) {
+  t.forall<Light>(fn(each, l) {
+    match l {
+      Red => each.check(that: true, reason: "red"),
+      Green(_) => each.check(that: true, reason: "green"),
+      Blue(level) => each.check(that: level >= 0 && level <= 5, reason: "blue in range"),
+    }
+  })
+}
+
+// An opaque type is generated anywhere (TS-22).
+fn test_forall_opaque(t: Test) {
+  t.forall<Cents>(fn(each, c) { each.equal(amount(c), want: amount(c)) })
+}
+
+// An opaque type of another module is generated too: `Data` grants
+// generation everywhere; only its JSON codec stays home (TS-22).
+fn test_forall_opaque_of_another_module(t: Test) {
+  t.forall<money.Purse>(fn(each, p) { each.equal(money.coins(p), want: money.coins(p)) })
+}
+
+fn test_forall_option_of_list(t: Test) {
+  t.forall<Option<List<Int>>>(fn(each, xs) { each.equal(xs, want: xs) })
+}
+
+// Each run has its own world: its clock starts where a fresh one does,
+// however far an earlier run advanced it.
+fn test_forall_runs_are_independent(t: Test) {
+  let start = t.io.now()
+  t.forall<Int>(fn(each, n) {
+    each.equal(each.io.now(), want: start)
+    testing.advance(each.io, time.ms(5))
+  })
+}

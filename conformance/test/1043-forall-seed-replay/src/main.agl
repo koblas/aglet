@@ -1,0 +1,3 @@
+module app
+
+pub type Mil = Int in 0..=1000

@@ -135,6 +135,11 @@ pub(crate) fn check(
     let mut any_use = vec![false; decls.len()];
     for (unit, res) in resolved.iter().enumerate() {
         let Some(res) = res else { continue };
+        // A shipped file's examples may not reach a helper (E0801), so
+        // their uses leave it unused (TN-12).
+        if pkg.shipped_examples.get(unit) == Some(&true) {
+            continue;
+        }
         for u in &res.fn_uses {
             let Some(&i) = index.get(&(u.unit, u.node)) else {
                 continue;

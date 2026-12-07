@@ -1,0 +1,10 @@
+FAIL  app.test_failure_names_its_seed
+      seed 5: replay with `agl test --seed 5`
+      src/main_test.agl:7:31: t.check: 100 is not below 100
+      src/main_test.agl:7:3: t.forall: failed for 100 after 61 shrinks
+FAIL  app.test_mil_ending_in_7
+      seed 5: replay with `agl test --seed 5`
+      src/main_test.agl:13:31: t.check: 7 ends in 7
+      src/main_test.agl:13:3: t.forall: failed for 7 after 0 shrinks
+
+2 tests: 0 passed, 2 failed

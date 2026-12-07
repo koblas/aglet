@@ -1,0 +1,14 @@
+ok    app.test_forall_int
+ok    app.test_forall_refined_int
+ok    app.test_forall_float
+ok    app.test_forall_bool
+ok    app.test_forall_string_with_len
+ok    app.test_forall_tuple
+ok    app.test_forall_record
+ok    app.test_forall_sum
+ok    app.test_forall_opaque
+ok    app.test_forall_opaque_of_another_module
+ok    app.test_forall_option_of_list
+ok    app.test_forall_runs_are_independent
+
+12 tests: 12 passed, 0 failed

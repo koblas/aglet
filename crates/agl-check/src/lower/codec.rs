@@ -82,6 +82,51 @@ pub(super) fn unbuilt(cx: &Cx<'_>, root: CodecId) -> Option<String> {
     None
 }
 
+/// Whether `t.forall` can generate every value the codec at `root`
+/// describes (design `037-doc-examples-and-forall.md`): not when it reaches
+/// a `Map`, a `Set`, a `json.Value`, a `matching` refinement or a codec
+/// that is not built.
+pub(super) fn generated(cx: &Cx<'_>, root: CodecId) -> bool {
+    let m = cx.mono.borrow();
+    let mut seen = vec![false; m.codecs.len()];
+    let mut work = vec![root];
+    while let Some(id) = work.pop() {
+        match seen.get_mut(id as usize) {
+            Some(s) if !*s => *s = true,
+            Some(_) => continue,
+            None => return false,
+        }
+        let Some(c) = m.codecs.get(id as usize) else {
+            return false;
+        };
+        match c {
+            Codec::Unsupported(_) | Codec::Value | Codec::Set { .. } | Codec::Map { .. } => {
+                return false;
+            }
+            Codec::Refine { check, base, .. } => {
+                if matches!(check, Refine::Matching { .. }) {
+                    return false;
+                }
+                work.push(*base);
+            }
+            Codec::Unit
+            | Codec::Bool
+            | Codec::Int(_)
+            | Codec::Float(_)
+            | Codec::Str
+            | Codec::Bytes
+            | Codec::Instant
+            | Codec::Duration => {}
+            Codec::List(c) | Codec::Option { some: c, .. } | Codec::Newtype { inner: c, .. } => {
+                work.push(*c);
+            }
+            Codec::Tuple(cs) | Codec::Record { fields: cs, .. } => work.extend(cs),
+            Codec::Sum { variants, .. } => work.extend(variants.iter().flatten()),
+        }
+    }
+    true
+}
+
 fn push(cx: &Cx<'_>, c: Codec) -> CodecId {
     let mut m = cx.mono.borrow_mut();
     let id = u32::try_from(m.codecs.len()).unwrap_or(u32::MAX);

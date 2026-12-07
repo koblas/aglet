@@ -2265,6 +2265,7 @@ impl<'p> Interp<'p> {
                 };
                 return fail(Stop::Fail(reason), loc);
             }
+            TestOp::Forall(c) => return self.forall(c, args, loc),
         }
         Ok(Value::Unit)
     }

@@ -1,0 +1,80 @@
+module app
+
+// Shrinks to the smallest failing Int, 100.
+fn test_int_shrinks_to_100(t: Test) {
+  t.forall<Int>(fn(each, n) { each.check(that: n < 100, reason: f"{n} is not below 100") })
+}
+
+// A list property shrinks to the shortest failing list, of zeros.
+fn test_list_shrinks_to_three_elements(t: Test) {
+  t.forall<List<Int>>(fn(each, xs) {
+    each.check(that: xs.len() < 3, reason: "the list has 3 elements or more")
+  })
+}
+
+// A refined Int shrinks to its smallest failing value inside the bounds.
+fn test_refined_int_shrinks_to_15(t: Test) {
+  t.forall<Mid>(fn(each, m) { each.check(that: m < 15, reason: f"{m} is not below 15") })
+}
+
+// Edge run: the smallest Int8 fails on the first run.
+fn test_int8_fails_at_its_edge(t: Test) {
+  t.forall<Int8>(fn(each, n) { each.check(that: n.to_int() != -128, reason: "the smallest Int8") })
+}
+
+// Passes: Float's `==` is a total order in which NaN equals itself, so
+// `x == x` holds for every generated value, edges included.
+fn test_float_equal_to_itself(t: Test) {
+  t.forall<Float>(fn(each, x) { each.check(that: x == x, reason: "x is not equal to itself") })
+}
+
+// Fails on the edge runs: +inf and NaN.
+fn test_float_below_the_top(t: Test) {
+  t.forall<Float>(fn(each, x) { each.check(that: x < 1.0e308, reason: "x is not below 1.0e308") })
+}
+
+// The edge runs take `Some`, so the Int8 inside reaches -128 on run 0.
+fn test_option_reaches_its_edge(t: Test) {
+  t.forall<Option<Int8>>(fn(each, o) {
+    match o {
+      Some(n) => each.check(that: n.to_int() != -128, reason: "the smallest Int8"),
+      None => each.check(that: true, reason: "none"),
+    }
+  })
+}
+
+// The failing value is drawn, so the minimal one depends on the seed:
+// `test/1043-forall-seed-replay` runs the same property under seed 5.
+fn test_mil_ending_in_7(t: Test) {
+  t.forall<Mil>(fn(each, n) { each.check(that: n % 10 != 7, reason: f"{n} ends in 7") })
+}
+
+// A failing inner `t.forall` fails the outer run, and the replay of the
+// outer value replays the inner search: both failures are printed.
+fn test_nested_forall_reports_the_inner_failure(t: Test) {
+  t.forall<Bool>(fn(each, b) {
+    each.forall<Int8>(fn(inner, n) {
+      inner.check(that: n.to_int() != 100 || b, reason: f"{n} is 100")
+    })
+  })
+}
+
+// A long list shrinks by halves and drops only, and a `len` bound that
+// refuses every shorter list leaves it as it is: the search ends at once.
+fn test_long_list_ends_fast(t: Test) {
+  t.forall<Thousand>(fn(each, xs) { each.check(that: xs.len() < 5, reason: "the list is long") })
+}
+
+// A composite shrinks through every arm: record fields, the String, the
+// Option and the sum's fields, each part in turn.
+fn test_composite_shrinks_each_part(t: Test) {
+  t.forall<(Point, String, Option<Int>, Shape)>(fn(each, v) {
+    each.check(that: v != v, reason: "always fails")
+  })
+}
+
+// Halving 1.0e300 toward 0 takes more body runs than shrinking may spend:
+// the search stops at the budget.
+fn test_shrinking_stops_at_its_budget(t: Test) {
+  t.forall<Huge>(fn(each, x) { each.check(that: x < 1.0, reason: "not below 1") })
+}
