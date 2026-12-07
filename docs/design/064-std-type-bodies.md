@@ -36,7 +36,7 @@ matched or propagated with `?`"), 8 ("Purity"), 9 (`find_cause`), 12 (refinement
    holds a resource directly is E0422 (STB-3). This is the one route by which an impure function
    could reach a std function that decides how often to call it (`o.map(fn(r) { … })`); every
    other route is closed by its own rule (E0440, E0441, E0421, E0422 at a collection, E0200), so
-   no purity check of its own is built. Code and scope: ruling #307.
+   no purity check of its own is built. Ruled (#307, rev 486): option (a).
 
 Not in scope: running anything new. Lowering already builds std constructors and reads std
 fields by name (design 037), and matches std patterns by constructor name.
@@ -87,7 +87,7 @@ members, now typed, to `std.sql`, still open), and the `test/` cases in STB-5.
    its base's. Supersedes SL-21's "Other std types answer Unknown".
 3. **STB-3 Purity of a function given to std.** No code in the spec, and DOC-SPEC 8's two
    sentences overlap for `map`. Built as DOC-SPEC 6's E0422 on a method call on a
-   resource-holding `Option`/`Result`. Ruling #307.
+   resource-holding `Option`/`Result`. Ruled (#307, rev 486 §8): as built.
 4. **STB-4 Qualified std variants in a fix.**
 5. **STB-5 Fixtures that needed an unchecked std body** leave their `test/` cases.
 
