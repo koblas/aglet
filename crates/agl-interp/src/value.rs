@@ -7,7 +7,7 @@ use crate::seq::SeqNode;
 use agl_ir::{CodecId, FloatTy, FuncId, IntTy, OrdBy, Program, Shape, Slot, TypeArgs, TypeId};
 use std::cmp::Ordering;
 use std::fmt::Write;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 #[derive(Clone, Debug, Default)]
 pub(crate) enum Value {
@@ -179,9 +179,77 @@ pub(crate) struct Text {
     buf: Arc<[u8]>,
     start: usize,
     end: usize,
-    /// Whether the whole buffer is ASCII, so a scalar index is a byte
-    /// index: found once, when the buffer is made, and kept by its views.
-    ascii: bool,
+    /// The scalar index of a buffer longer than a block that is not all
+    /// ASCII, built on the first scalar question and shared by its views
+    /// (SR-F1). `None` for any other buffer: a longer one is ASCII, so a
+    /// scalar index is a byte index, and a shorter one is walked. Chosen
+    /// once, when the buffer is made, and kept by its views; one word, so
+    /// a `Value` is no larger than before.
+    marks: Option<Arc<OnceLock<Marks>>>,
+}
+
+/// The bytes a block of the scalar index covers.
+const BLOCK: usize = 256;
+
+/// A scalar index of a buffer: entry `j` counts the scalars that start
+/// in its first `j * BLOCK` bytes, so a byte offset's scalar index, or a
+/// scalar's byte offset, is one look-up and a walk of at most a block.
+///
+/// It counts lead bytes, not `chars`: a `String` can be a view of part of
+/// a `Bytes` buffer (`Bytes.to_string`), whose other bytes need not be
+/// UTF-8. In a valid range that starts at a scalar boundary, the lead
+/// bytes are exactly the scalars.
+#[derive(Debug)]
+struct Marks(Box<[usize]>);
+
+/// Whether `b` starts a scalar: it is no UTF-8 continuation byte.
+fn is_lead(b: u8) -> bool {
+    b & 0xC0 != 0x80
+}
+
+fn leads(bytes: &[u8]) -> usize {
+    bytes.iter().filter(|b| is_lead(**b)).count()
+}
+
+/// The scalars that start before byte `at` of `buf`; `m` is its index,
+/// or `None` for a buffer at most a block long.
+fn rank(m: Option<&Marks>, buf: &[u8], at: usize) -> usize {
+    let at = at.min(buf.len());
+    let j = if m.is_some() { at / BLOCK } else { 0 };
+    let before = m.and_then(|m| m.0.get(j).copied()).unwrap_or_default();
+    before + leads(buf.get(j * BLOCK..at).unwrap_or_default())
+}
+
+/// The byte offset in `buf` of the scalar with `n` scalars before it, or
+/// `buf.len()` when there is none; `m` as for [`rank`].
+fn select(m: Option<&Marks>, buf: &[u8], n: usize) -> usize {
+    // The last block that starts with at most `n` scalars before it holds
+    // scalar `n`, if any block does.
+    let j = m.map_or(0, |m| m.0.partition_point(|&c| c <= n).saturating_sub(1));
+    let mut seen = m.and_then(|m| m.0.get(j).copied()).unwrap_or_default();
+    let from = j * BLOCK;
+    for (k, b) in buf.get(from..).unwrap_or_default().iter().enumerate() {
+        if is_lead(*b) {
+            if seen == n {
+                return from + k;
+            }
+            seen += 1;
+        }
+    }
+    buf.len()
+}
+
+impl Marks {
+    fn of(buf: &[u8]) -> Marks {
+        let mut counts = Vec::with_capacity(buf.len() / BLOCK + 1);
+        let mut n = 0;
+        counts.push(0);
+        for block in buf.chunks(BLOCK) {
+            n += leads(block);
+            counts.push(n);
+        }
+        Marks(counts.into_boxed_slice())
+    }
 }
 
 impl Text {
@@ -196,17 +264,61 @@ impl Text {
     /// A value over all of `buf`, sharing it.
     pub(crate) fn of(buf: Arc<[u8]>) -> Text {
         Text {
-            ascii: buf.is_ascii(),
+            marks: (buf.len() > BLOCK && !buf.is_ascii()).then(|| Arc::new(OnceLock::new())),
             start: 0,
             end: buf.len(),
             buf,
         }
     }
 
-    /// Whether every byte is ASCII: then `String` indexes are byte
-    /// indexes, and a scalar count is the length.
+    /// Whether every byte of the buffer is ASCII: then `String` indexes
+    /// are byte indexes, and a scalar count is the length.
+    #[cfg(test)]
     pub(crate) fn is_ascii(&self) -> bool {
-        self.ascii
+        self.marks.is_none() && self.buf.is_ascii()
+    }
+
+    /// `None` for a long ASCII buffer, whose scalar indexes are byte
+    /// indexes; else its scalar index, if it is long enough to have one.
+    fn marks(&self) -> Option<Option<&Marks>> {
+        match &self.marks {
+            Some(m) => Some(Some(m.get_or_init(|| Marks::of(&self.buf)))),
+            None if self.buf.len() <= BLOCK => Some(None),
+            None => None,
+        }
+    }
+
+    /// The scalars of a `String`: its length (SR-F1).
+    pub(crate) fn scalar_len(&self) -> usize {
+        match self.marks() {
+            None => self.end - self.start,
+            Some(m) => rank(m, &self.buf, self.end).saturating_sub(rank(m, &self.buf, self.start)),
+        }
+    }
+
+    /// The byte offset in a `String` of scalar `n`, or its byte length
+    /// when it has no scalar `n`.
+    pub(crate) fn scalar_byte(&self, n: usize) -> usize {
+        let len = self.end - self.start;
+        let Some(m) = self.marks() else {
+            return n.min(len);
+        };
+        match rank(m, &self.buf, self.start).checked_add(n) {
+            Some(at) => select(m, &self.buf, at).clamp(self.start, self.end) - self.start,
+            None => len,
+        }
+    }
+
+    /// The scalar index in a `String` of byte offset `b`, a scalar
+    /// boundary.
+    pub(crate) fn byte_scalar(&self, b: usize) -> usize {
+        let b = b.min(self.end - self.start);
+        match self.marks() {
+            None => b,
+            Some(m) => {
+                rank(m, &self.buf, self.start + b).saturating_sub(rank(m, &self.buf, self.start))
+            }
+        }
     }
 
     pub(crate) fn bytes(&self) -> &[u8] {
@@ -239,7 +351,7 @@ impl Text {
             buf: Arc::clone(&self.buf),
             start: self.start + from,
             end: self.start + to,
-            ascii: self.ascii,
+            marks: self.marks.clone(),
         }
     }
 
@@ -809,6 +921,69 @@ mod tests {
             debug_within(&prog, &Value::string(&"x".repeat(1100)), usize::MAX).map(|s| s.len()),
             Some(1102)
         );
+    }
+
+    /// Scalar indexes of views of `t`, against a walk of `chars`.
+    fn check_scalars(t: &Text) {
+        let s = t.str();
+        let starts: Vec<usize> = s.char_indices().map(|(b, _)| b).chain([s.len()]).collect();
+        for (i, &from) in starts.iter().enumerate() {
+            for &to in starts.get(i..).unwrap_or_default().iter().step_by(37) {
+                let v = t.view(from, to);
+                let vs = v.str();
+                assert_eq!(v.scalar_len(), vs.chars().count(), "{from}..{to}");
+                for (n, (b, _)) in vs.char_indices().enumerate().step_by(13) {
+                    assert_eq!(v.scalar_byte(n), b, "{from}..{to} scalar {n}");
+                    assert_eq!(v.byte_scalar(b), n, "{from}..{to} byte {b}");
+                }
+                let n = vs.chars().count();
+                assert_eq!(v.scalar_byte(n), vs.len());
+                assert_eq!(v.scalar_byte(n + 5), vs.len());
+                assert_eq!(v.scalar_byte(usize::MAX), vs.len());
+                assert_eq!(v.byte_scalar(vs.len()), n);
+            }
+        }
+    }
+
+    #[test]
+    fn scalar_index_agrees_with_chars() {
+        // 1-, 2-, 3- and 4-byte scalars, across several blocks, so views
+        // start and end on both sides of block edges.
+        let mut s = String::new();
+        for i in 0..400 {
+            s.push(['a', 'é', '€', '𝄞'][i % 4]);
+            if i % 7 == 0 {
+                s.push_str("xyz");
+            }
+        }
+        check_scalars(&Text::from_str(&s));
+        // Each block edge falls on a lead byte when the text is ASCII up
+        // to it.
+        let edge = format!("{}é{}", "a".repeat(BLOCK - 1), "b".repeat(BLOCK));
+        check_scalars(&Text::from_str(&edge));
+        assert_eq!(Text::from_str("").scalar_len(), 0);
+        // A buffer at most a block long walks its bytes, with no index.
+        let short = Text::from_str("aé€𝄞b");
+        assert!(short.marks.is_none());
+        check_scalars(&short);
+        assert_eq!(Text::from_str("aé").scalar_byte(2), 3);
+        let short_edge = format!("{}é", "a".repeat(BLOCK - 2));
+        check_scalars(&Text::from_str(&short_edge));
+    }
+
+    #[test]
+    fn a_string_view_of_bytes_counts_its_own_scalars() {
+        // `Bytes.to_string` of a valid part of a buffer that is not UTF-8
+        // as a whole: the stray continuation and invalid bytes around it
+        // are no scalars of the view.
+        let mut b = vec![0x80, 0xFF, 0xBF];
+        let valid = "héllo wörld €";
+        b.extend_from_slice(valid.as_bytes());
+        b.extend_from_slice(&[0x80; 600]);
+        let t = Text::new(b);
+        let v = t.view(3, 3 + valid.len());
+        assert_eq!(v.str(), valid);
+        check_scalars(&v);
     }
 
     #[test]

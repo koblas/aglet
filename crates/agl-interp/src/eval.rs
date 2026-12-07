@@ -2317,7 +2317,7 @@ pub(crate) fn unproved(name: &str, check: Refine, v: &Value) -> Stop {
         ),
         (Refine::Len { low, high }, v) => {
             let n = match v {
-                Value::Str(t) => t.str().chars().count(),
+                Value::Str(t) => t.scalar_len(),
                 Value::Bytes(t) => t.bytes().len(),
                 Value::List(xs) => xs.len(),
                 _ => 0,
@@ -2398,7 +2398,7 @@ pub(crate) fn refine_holds(r: &Refine, v: &Value) -> bool {
         }
         (Refine::Len { .. }, v) => {
             let n = match v {
-                Value::Str(t) => t.str().chars().count(),
+                Value::Str(t) => t.scalar_len(),
                 Value::Bytes(t) => t.bytes().len(),
                 Value::List(xs) => xs.len(),
                 _ => return false,

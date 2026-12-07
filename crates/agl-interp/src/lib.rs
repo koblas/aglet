@@ -90,6 +90,14 @@ pub fn work_probe() -> (usize, usize) {
     probe::counts()
 }
 
+/// The sequences `chain` cursors copied into queues of their own, counted
+/// so far in this process: for the test that pins `split_first` over a
+/// long chain (IN-G3), not for callers.
+#[doc(hidden)]
+pub fn queue_probe() -> usize {
+    probe::queue_copies()
+}
+
 /// A source position: a package-relative path, and a line and column
 /// counted from 1.
 #[derive(Clone, Debug, PartialEq, Eq)]

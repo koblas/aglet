@@ -148,17 +148,52 @@ impl Pattern {
     }
 
     /// Whether the pattern matches the whole of `text`, scalar by scalar.
+    /// The state sets are this thread's, kept from call to call, so a
+    /// pattern checked once per item of a list allocates them once (#387).
     pub fn is_match(&self, text: &str) -> bool {
-        let mut seen = vec![usize::MAX; self.prog.len()];
-        let (mut now, mut next, mut work) = (Vec::new(), Vec::new(), Vec::new());
-        self.add(&mut now, &mut seen, 0, 0, &mut work);
+        SCRATCH.with(|cell| match cell.try_borrow_mut() {
+            Ok(mut scratch) => self.run(&mut scratch, text),
+            Err(_) => self.run(&mut Scratch::default(), text),
+        })
+    }
+
+    fn run(&self, s: &mut Scratch, text: &str) -> bool {
+        // A step's stamp is `base + step`; the stamps an earlier call left
+        // in `seen` are all below `base`, so none reads as this call's. A
+        // text has no more scalars than bytes.
+        let steps = text.len();
+        let base = match s
+            .next_base
+            .checked_add(steps)
+            .and_then(|end| end.checked_add(1))
+        {
+            Some(end) => mem::replace(&mut s.next_base, end),
+            None => {
+                s.seen.clear();
+                s.next_base = steps.saturating_add(1);
+                0
+            }
+        };
+        if s.seen.len() < self.prog.len() {
+            s.seen.resize(self.prog.len(), usize::MAX);
+        }
+        let Scratch {
+            seen,
+            now,
+            next,
+            work,
+            ..
+        } = s;
+        now.clear();
+        work.clear();
+        self.add(now, seen, base, 0, work);
         for (step, c) in text.chars().enumerate() {
             if now.is_empty() {
                 return false;
             }
             next.clear();
-            let stamp = step + 1;
-            for &pc in &now {
+            let stamp = base + step + 1;
+            for &pc in now.iter() {
                 let steps = match self.prog.get(pc) {
                     Some(Inst::Char(x)) => *x == c,
                     Some(Inst::Any) => true,
@@ -166,10 +201,10 @@ impl Pattern {
                     _ => false,
                 };
                 if steps {
-                    self.add(&mut next, &mut seen, stamp, pc + 1, &mut work);
+                    self.add(next, seen, stamp, pc + 1, work);
                 }
             }
-            mem::swap(&mut now, &mut next);
+            mem::swap(now, next);
         }
         now.iter()
             .any(|&pc| matches!(self.prog.get(pc), Some(Inst::Match)))
@@ -205,6 +240,22 @@ impl Pattern {
             }
         }
     }
+}
+
+/// The state sets of a match, kept per thread (#387). `seen[pc]` is the
+/// stamp of the step that last added `pc`; `usize::MAX` is never one.
+#[derive(Default)]
+struct Scratch {
+    seen: Vec<usize>,
+    now: Vec<usize>,
+    next: Vec<usize>,
+    work: Vec<usize>,
+    /// The first stamp the next call may use.
+    next_base: usize,
+}
+
+thread_local! {
+    static SCRATCH: std::cell::RefCell<Scratch> = std::cell::RefCell::default();
 }
 
 /// An open group, or the whole pattern.
@@ -925,6 +976,34 @@ mod tests {
             Some((c, _)) => c.to_string(),
             None => m,
         }
+    }
+
+    #[test]
+    fn kept_state_sets_do_not_leak_between_calls() {
+        // Programs of different sizes and texts of different lengths, in
+        // turn on one thread's scratch: each answer is the fresh one.
+        let big = Pattern::parse("(a|b){0,40}c").expect("parses");
+        let small = Pattern::parse("ab").expect("parses");
+        let long = format!("{}c", "ab".repeat(20));
+        for _ in 0..3 {
+            assert!(big.is_match(&long));
+            assert!(!big.is_match("abx"));
+            assert!(small.is_match("ab"));
+            assert!(!small.is_match("a"));
+            assert!(big.is_match("c"));
+            assert!(!big.is_match(""));
+            assert!(small.is_match("ab") && !small.is_match("abab"));
+        }
+        // A stamp count that would overflow starts the stamps again.
+        SCRATCH.with(|c| c.borrow_mut().next_base = usize::MAX - 2);
+        assert!(small.is_match("ab"));
+        assert!(!small.is_match("ba"));
+        assert!(big.is_match("abc"));
+        // A borrowed scratch (a nested call) falls back to fresh sets.
+        SCRATCH.with(|c| {
+            let _held = c.borrow_mut();
+            assert!(small.is_match("ab") && !small.is_match("b"));
+        });
     }
 
     #[test]

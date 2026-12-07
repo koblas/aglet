@@ -13,7 +13,6 @@
 use crate::eval::{Eval, Interp, internal, trap};
 use crate::value::Value;
 use agl_ir::{IntTy, Loc};
-use std::collections::VecDeque;
 use std::sync::Arc;
 
 /// A node of a sequence's tree. Each `src`, `more` and `other` is a
@@ -118,6 +117,55 @@ impl SeqNode {
     }
 }
 
+/// The sequences a chain cursor has still to come: segments of shared
+/// lists, each with the index of its next item, the front segment last. A
+/// snapshot of the cursor (`split_first`) shares them, so it copies no
+/// sequence however long the chain (IN-G3); a chain that comes next pushes
+/// its own queue's segments, so joining it copies none either. A popped
+/// sequence stays in its segment's list until the whole segment is
+/// popped or every sharer drops it.
+#[derive(Clone, Debug)]
+pub(crate) struct Queue {
+    segments: Vec<(Arc<Vec<Value>>, usize)>,
+}
+
+impl Queue {
+    /// A queue of `items`, in order: the one place a queue copies
+    /// sequences, which the work probe counts.
+    fn new(items: Vec<Value>) -> Queue {
+        crate::probe::queued(items.len());
+        let mut q = Queue {
+            segments: Vec::new(),
+        };
+        q.push_segment(Arc::new(items), 0);
+        q
+    }
+
+    fn push_segment(&mut self, items: Arc<Vec<Value>>, next: usize) {
+        if next < items.len() {
+            self.segments.push((items, next));
+        }
+    }
+
+    /// The next sequence, taking it off the queue.
+    fn pop_front(&mut self) -> Option<Value> {
+        let (items, next) = self.segments.last_mut()?;
+        let v = items.get(*next).cloned();
+        *next += 1;
+        if *next >= items.len() {
+            self.segments.pop();
+        }
+        v
+    }
+
+    /// Puts all of `front` ahead of what is left.
+    fn push_front(&mut self, front: Queue) {
+        for (items, next) in front.segments {
+            self.push_segment(items, next);
+        }
+    }
+}
+
 /// The state of one traversal: a tree that mirrors the nodes it reads.
 #[derive(Clone, Debug)]
 pub(crate) enum Cursor {
@@ -179,7 +227,7 @@ pub(crate) enum Cursor {
     /// a pull costs the same however deep the chains nest (IN-G1).
     Chain {
         src: Box<Cursor>,
-        more: VecDeque<Value>,
+        more: Queue,
     },
     Zip {
         src: Box<Cursor>,
@@ -229,7 +277,11 @@ impl Cursor {
                 | Cursor::Enumerate { src, .. }
                 | Cursor::Chunks { src, .. } => stack.push(src),
                 Cursor::Chain { src, more } => {
-                    work.extend(more);
+                    work.extend(
+                        more.segments
+                            .into_iter()
+                            .map(|(items, _)| Value::List(items)),
+                    );
                     stack.push(src);
                 }
                 Cursor::Zip { src, other } => {
@@ -313,17 +365,18 @@ impl Interp<'_> {
             SeqNode::Chain { src, more } => {
                 // Down the left spine without recursion: `a.chain(b).chain(c)`
                 // is one cursor over `a` with `[b, c]` to come.
-                let mut queue = VecDeque::from([more.clone()]);
+                let mut queue = vec![more.clone()];
                 let mut first = src;
                 while let Value::Seq(n) = first
                     && let SeqNode::Chain { src, more } = &**n
                 {
-                    queue.push_front(more.clone());
+                    queue.push(more.clone());
                     first = src;
                 }
+                queue.reverse();
                 Cursor::Chain {
                     src: sub(self, first)?,
-                    more: queue,
+                    more: Queue::new(queue),
                 }
             }
             SeqNode::Zip { src, other } => Cursor::Zip {
@@ -496,9 +549,7 @@ impl Interp<'_> {
                         more: rest,
                     } => {
                         *src = next;
-                        for v in rest.into_iter().rev() {
-                            more.push_front(v);
-                        }
+                        more.push_front(rest);
                     }
                     next => **src = next,
                 }
@@ -592,7 +643,7 @@ mod tests {
         for _ in 0..1_000_000 {
             let c = Cursor::Chain {
                 src: Box::new(Cursor::Done),
-                more: VecDeque::from([v]),
+                more: Queue::new(vec![v]),
             };
             v = seq(SeqNode::Resume(Box::new(c)));
         }
