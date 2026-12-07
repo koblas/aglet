@@ -1,0 +1,59 @@
+module app
+
+import std.json
+
+// The impl-method forms that reported E0260 before #442: a non-generic
+// impl reached through an interface bound decodes a concrete type
+// (decision TL-11d), and a generic function calls the method on a
+// `Holder<U>`, which fixes the impl's parameter by inference (decision
+// TL-11h).
+
+interface Loader {
+  fn load(self) -> Int
+}
+
+// A non-generic impl, reached through the bound.
+type Capped = Int in 0..=cap
+
+type Box = { c: Capped }
+
+type Plain = { n: Int }
+
+impl Loader for Plain {
+  fn load(self) -> Int {
+    match json.decode<Box>("null") {
+      Ok(_) => 1,
+      Err(_) => 0,
+    }
+  }
+}
+
+fn via<H: Loader>(h: H) -> Int {
+  h.load()
+}
+
+let cap: Int = via(Plain(1))
+
+// A generic call on a `Holder<U>`.
+type Holder<T> = { item: Option<T> }
+
+impl<T: Json> Loader for Holder<T> {
+  fn load(self) -> Int {
+    match json.decode<T>("null") {
+      Ok(_) => 1,
+      Err(_) => 0,
+    }
+  }
+}
+
+type GenCapped = Int in 0..=gen_cap
+
+type GenBox = { c: GenCapped }
+
+fn no_gen_box() -> Option<GenBox> { None }
+
+fn generic<U: Json>(h: Holder<U>) -> Int {
+  h.load()
+}
+
+let gen_cap: Int = generic(Holder(no_gen_box()))

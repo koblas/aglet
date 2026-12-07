@@ -1,0 +1,225 @@
+module app
+
+import std.json
+
+// A call through an interface bound dispatches to a generic impl whose
+// method decodes the impl's parameter. Each instance of the holder fixes
+// that parameter by matching the impl's target against the bound
+// parameter's argument (decision TL-11j, #442): a constant reaching such
+// a call, whose value a bound of the decoded type reads, is E0260.
+
+interface Loader {
+  fn load(self) -> Int
+}
+
+interface Maker {
+  fn make() -> Int
+}
+
+type Holder<T> = { item: Option<T> }
+
+impl<T: Json> Loader for Holder<T> {
+  fn load(self) -> Int {
+    match json.decode<T>("null") {
+      Ok(_) => 1,
+      Err(_) => 0,
+    }
+  }
+}
+
+impl<T: Json> Maker for Holder<T> {
+  fn make() -> Int {
+    match json.decode<T>("null") {
+      Ok(_) => 1,
+      Err(_) => 0,
+    }
+  }
+}
+
+type Wrap<T> = { inner: T }
+
+impl<T: Loader> Loader for Wrap<T> {
+  fn load(self) -> Int {
+    self.inner.load()
+  }
+}
+
+fn via<H: Loader>(h: H) -> Int {
+  h.load()
+}
+
+// The program of #442: a method call on the bound parameter.
+type Capped = Int in 0..=cap
+
+type Box = { c: Capped }
+
+fn no_box() -> Option<Box> { None }
+
+let cap: Int = via(Holder(no_box()))
+
+// An associated function of the bound, called on the parameter.
+type AssocCapped = Int in 0..=assoc_cap
+
+type AssocBox = { c: AssocCapped }
+
+fn no_assoc_box() -> Option<AssocBox> { None }
+
+fn assoc<H: Maker>(h: H) -> Int {
+  H.make()
+}
+
+let assoc_cap: Int = assoc(Holder(no_assoc_box()))
+
+// A generic function passing its bound parameter on to another.
+type ChainCapped = Int in 0..=chain_cap
+
+type ChainBox = { c: ChainCapped }
+
+fn no_chain_box() -> Option<ChainBox> { None }
+
+fn outer<H: Loader>(h: H) -> Int {
+  via(h)
+}
+
+let chain_cap: Int = outer(Holder(no_chain_box()))
+
+// An impl whose method dispatches on the impl's own parameter.
+type WrapCapped = Int in 0..=wrap_cap
+
+type WrapBox = { c: WrapCapped }
+
+fn no_wrap_box() -> Option<WrapBox> { None }
+
+let wrap_cap: Int = via(Wrap(Holder(no_wrap_box())))
+
+// The bound parameter's argument holds the caller's own parameter.
+type ParamCapped = Int in 0..=param_cap
+
+type ParamBox = { c: ParamCapped }
+
+fn no_param_box() -> Option<ParamBox> { None }
+
+fn hold<U: Json>(item: Option<U>) -> Int {
+  via(Holder(item))
+}
+
+let param_cap: Int = hold(no_param_box())
+
+// An instance named as a value, then called through it.
+type TakenCapped = Int in 0..=taken_cap
+
+type TakenBox = { c: TakenCapped }
+
+let taken_cap: Int = through()
+
+fn through() -> Int {
+  let f: fn(Holder<TakenBox>) -> Int = via
+  return f(Holder(None))
+}
+
+// The same instance both named as a value and called: the call reaches.
+type BothCapped = Int in 0..=both_cap
+
+type BothBox = { c: BothCapped }
+
+fn no_both_box() -> Option<BothBox> { None }
+
+let both_cap: Int = both()
+
+fn both() -> Int {
+  let f: fn(Holder<BothBox>) -> Int = via
+  let n = via(Holder(no_both_box()))
+  return n + [f].len()
+}
+
+// The impl is for the refinement's base.
+impl<T: Json> Loader for List<T> {
+  fn load(self) -> Int {
+    match json.decode<T>("null") {
+      Ok(_) => 1,
+      Err(_) => 0,
+    }
+  }
+}
+
+type ListCapped = Int in 0..=list_cap
+
+type ListBox = { c: ListCapped }
+
+type Few = List<ListBox> len 0..=3
+
+fn few() -> Few {
+  match Few.of([]) {
+    Some(f) => f,
+    None => few(),
+  }
+}
+
+let list_cap: Int = via(few())
+
+// A method of an inherent generic impl dispatches on the impl's parameter.
+type Bag<T> = { inner: T }
+
+impl<T: Loader> Bag<T> {
+  fn go(self) -> Int {
+    self.inner.load()
+  }
+}
+
+type BagCapped = Int in 0..=bag_cap
+
+type BagBox = { c: BagCapped }
+
+fn no_bag_box() -> Option<BagBox> { None }
+
+let bag_cap: Int = bag()
+
+fn bag() -> Int {
+  let b: Bag<Holder<BagBox>> = Bag(Holder(no_bag_box()))
+  return b.go()
+}
+
+// A blanket impl's method dispatches on its parameter.
+interface Twice {
+  fn twice(self) -> Int
+}
+
+impl<X: Loader> Twice for X {
+  fn twice(self) -> Int {
+    self.load() + self.load()
+  }
+}
+
+type TwiceCapped = Int in 0..=twice_cap
+
+type TwiceBox = { c: TwiceCapped }
+
+fn no_twice_box() -> Option<TwiceBox> { None }
+
+fn twice_via<H: Loader>(h: H) -> Int {
+  h.twice()
+}
+
+let twice_cap: Int = twice_via(Holder(no_twice_box()))
+
+// An impl method passes its parameter on to a generic function, which
+// dispatches on it; the caller's own parameter fills it.
+type Relay<T> = { inner: T }
+
+impl<T: Loader> Loader for Relay<T> {
+  fn load(self) -> Int {
+    via(self.inner)
+  }
+}
+
+type RelayCapped = Int in 0..=relay_cap
+
+type RelayBox = { c: RelayCapped }
+
+fn no_relay_box() -> Option<RelayBox> { None }
+
+fn relay<U: Loader>(u: U) -> Int {
+  via(Relay(u))
+}
+
+let relay_cap: Int = relay(Holder(no_relay_box()))

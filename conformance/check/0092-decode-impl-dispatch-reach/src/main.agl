@@ -1,0 +1,104 @@
+module app
+
+import std.json
+
+// A call through an interface bound reaches the refinements of the type
+// the dispatched impl's method decodes, and no more (decision TL-11j,
+// #442). None of these bounds reads a constant that reaches such a
+// decode, so there is no cycle.
+
+interface Loader {
+  fn load(self) -> Int
+}
+
+type Holder<T> = { item: Option<T>, extra: Option<HoldCapped> }
+
+impl<T: Json> Loader for Holder<T> {
+  fn load(self) -> Int {
+    match json.decode<T>("null") {
+      Ok(_) => 1,
+      Err(_) => 0,
+    }
+  }
+}
+
+type Other<T> = { item: Option<T> }
+
+impl<T: Json> Loader for Other<T> {
+  fn load(self) -> Int {
+    match json.decode<T>("null") {
+      Ok(_) => 1,
+      Err(_) => 0,
+    }
+  }
+}
+
+fn via<H: Loader>(h: H) -> Int {
+  h.load()
+}
+
+// The decoded argument has no refinement.
+type Plain = { n: Int }
+
+fn no_plain() -> Option<Plain> { None }
+
+let plain_cap: Int = via(Holder(item: no_plain(), extra: None))
+
+// `Holder`'s own field is not decoded: `load` decodes only `T`.
+type HoldCapped = Int in 0..=hold_cap
+
+let hold_cap: Int = via(Holder(item: no_plain(), extra: None))
+
+// Another instance of `via`, at `Other<OtherBox>`, that no constant
+// reaches: the reach is per instance, not per function.
+type OtherCapped = Int in 0..=other_cap
+
+type OtherBox = { c: OtherCapped }
+
+fn no_other_box() -> Option<OtherBox> { None }
+
+let other_cap: Int = via(Holder(item: no_plain(), extra: None))
+
+fn uses_other() -> Int {
+  via(Other(no_other_box()))
+}
+
+// A generic function passing `Holder` of its own parameter on: the
+// instance at `Plain` reaches no refinement; the one at `PassBox` would,
+// but no constant reaches it.
+type PassCapped = Int in 0..=pass_cap
+
+type PassBox = { c: PassCapped }
+
+fn no_pass_box() -> Option<PassBox> { None }
+
+fn pass_on<U: Json>(item: Option<U>) -> Int {
+  via(Holder(item: item, extra: None))
+}
+
+let pass_cap: Int = pass_on(no_plain())
+
+fn uses_pass() -> Int {
+  pass_on(no_pass_box())
+}
+
+// The impl is for a refinement's base, whose element has no refinement.
+impl<T: Json> Loader for List<T> {
+  fn load(self) -> Int {
+    match json.decode<T>("null") {
+      Ok(_) => 1,
+      Err(_) => 0,
+    }
+  }
+}
+
+type FewPlain = List<Plain> len 0..=3
+
+fn few_plain() -> FewPlain {
+  match FewPlain.of([]) {
+    Some(f) => f,
+    None => few_plain(),
+  }
+}
+
+let few_cap: Int = via(few_plain())

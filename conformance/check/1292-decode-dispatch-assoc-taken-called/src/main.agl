@@ -1,0 +1,36 @@
+module app
+
+import std.json
+
+// An associated function of a bound named as a value is taken (decisions
+// TL-6, TL-11j): the impl it dispatches to runs only through a call
+// through a function value, which this function makes. Its own package,
+// as every taken reach meets at one value-call hub.
+
+interface Maker {
+  fn make() -> Int
+}
+
+type Holder<T> = { item: Option<T> }
+
+impl<T: Json> Maker for Holder<T> {
+  fn make() -> Int {
+    match json.decode<T>("null") {
+      Ok(_) => 1,
+      Err(_) => 0,
+    }
+  }
+}
+
+type Capped = Int in 0..=cap
+
+type Box = { c: Capped }
+
+fn no_box() -> Option<Box> { None }
+
+fn make_call<H: Maker>(h: H) -> Int {
+  let m: fn() -> Int = H.make
+  return m()
+}
+
+let cap: Int = make_call(Holder(no_box()))

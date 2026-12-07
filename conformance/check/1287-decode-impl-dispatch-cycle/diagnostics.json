@@ -1,0 +1,387 @@
+[
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `cap` needs its own value: its initializer checks a value against `Capped`, which reads `cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 19,
+            "line": 58
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 58
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 58
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 58
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `assoc_cap` needs its own value: its initializer checks a value against `AssocCapped`, which reads `assoc_cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 27,
+            "line": 71
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 22,
+            "line": 71
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 71
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 71
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `chain_cap` needs its own value: its initializer checks a value against `ChainCapped`, which reads `chain_cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 27,
+            "line": 84
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 22,
+            "line": 84
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 84
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 84
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `wrap_cap` needs its own value: its initializer checks a value against `WrapCapped`, which reads `wrap_cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 24,
+            "line": 93
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 21,
+            "line": 93
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 93
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 93
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `param_cap` needs its own value: its initializer checks a value against `ParamCapped`, which reads `param_cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 26,
+            "line": 106
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 22,
+            "line": 106
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 106
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 106
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `taken_cap` needs its own value: its initializer calls `through`, which checks a value against `TakenCapped`, which reads `taken_cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 29,
+            "line": 113
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 22,
+            "line": 113
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 113
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 113
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `both_cap` needs its own value: its initializer calls `both`, which checks a value against `BothCapped`, which reads `both_cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 25,
+            "line": 127
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 21,
+            "line": 127
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 127
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 127
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `list_cap` needs its own value: its initializer checks a value against `ListCapped`, which reads `list_cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 24,
+            "line": 158
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 21,
+            "line": 158
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 158
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 158
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `bag_cap` needs its own value: its initializer calls `bag`, which checks a value against `BagCapped`, which reads `bag_cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 175
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 20,
+            "line": 175
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 175
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 175
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `twice_cap` needs its own value: its initializer checks a value against `TwiceCapped`, which reads `twice_cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 203
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 22,
+            "line": 203
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 203
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 203
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `relay_cap` needs its own value: its initializer checks a value against `RelayCapped`, which reads `relay_cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 27,
+            "line": 225
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 22,
+            "line": 225
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 225
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 225
+      }
+    }
+  }
+]

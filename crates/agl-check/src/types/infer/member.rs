@@ -771,6 +771,7 @@ impl Walk<'_, '_> {
             );
             return Ty::Unknown;
         }
+        self.dispatches_on(n, bt, &b.iface, member);
         if let Some((Mode::Mut, _)) = &sig.receiver {
             self.facts.mut_receivers.insert(n);
             self.mut_receiver(n, member);
@@ -831,6 +832,7 @@ impl Walk<'_, '_> {
             );
             return Ty::Unknown;
         }
+        self.dispatches_on(n, &t, &b.iface, member);
         self.sig_value(n, format!("{tn}.{member}"), &sig, None)
     }
 

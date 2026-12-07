@@ -1,0 +1,46 @@
+module app
+
+// Member diagnostics fire inside interpolation placeholders and inside
+// closures whose parameters take their types from the expected function
+// type: a std method (`map`, `fold`, `sort_by`), and a generic function of
+// the package. E0400 cannot occur in a placeholder: an assignment there is
+// E0007. Each unknown member has its own name, as E0199 is reported once
+// per (type, member) per file (MB-15).
+
+type Box = { width: Int }
+
+impl Box {
+  fn size(self) -> Int
+    deprecated use Box.area
+  { 0 }
+
+  fn area(self) -> Int {
+    self.width
+  }
+}
+
+fn apply<T>(xs: List<T>, f: fn(T) -> Int) -> Int { 0 }
+
+fn shown(b: Box, o: Option<Int>, ys: List<Int>) -> String {
+  f"{b.size()} {b.gone} {o.unwrap()} {ys.iter()}"
+}
+
+fn mapped(xs: List<Box>, opts: List<Option<Int>>, ys: List<Int>) -> Int {
+  let a = xs.map(fn(x) { x.size() })
+  let b = xs.map(fn(x) { x.lost })
+  let c = opts.map(fn(o) { o.unwrap() })
+  let d = ys.map(fn(y) { y.iter() })
+  let e = xs.map(fn(x) { x.width = 3 })
+  let f = xs.fold(0, fn(n, x) { n + x.size() })
+  let g = apply(xs, fn(x) { x.missing })
+  return a.len() + b.len() + c.len() + d.len() + e.len() + f + g
+}
+
+// A parameter with no expected type is E0210 alone, and a closure passed to
+// an unknown method is silent behind that method's E0199: neither reports
+// the members used inside.
+fn unknown(b: Box) -> Int {
+  let f = fn(x) { x.size() }
+  let n = b.absent(fn(x) { x.size() })
+  return f(b) + n
+}

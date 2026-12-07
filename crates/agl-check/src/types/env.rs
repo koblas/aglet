@@ -2403,14 +2403,38 @@ pub(crate) fn fit(
     depth: usize,
     binds: &mut Vec<(usize, Ty)>,
 ) -> bool {
+    fit_by(target, imp, t, depth, &mut |p, t| {
+        if !binds.iter().any(|(i, _)| *i == p.index) {
+            binds.push((p.index, t.clone()));
+        }
+    })
+}
+
+/// [`fit`], recording each of the impl's parameters by its `ParamId`, the
+/// one its methods' types hold; the first binding of a parameter wins.
+pub(crate) fn fit_params(target: &Ty, imp: u32, t: &Ty, binds: &mut Vec<(ParamId, Ty)>) -> bool {
+    fit_by(target, imp, t, 0, &mut |p, t| {
+        if !binds.iter().any(|(q, _)| q == p) {
+            binds.push((p.clone(), t.clone()));
+        }
+    })
+}
+
+/// [`target_fits`], calling `bind` with each of the impl's parameters the
+/// target holds and what it stands for.
+fn fit_by(
+    target: &Ty,
+    imp: u32,
+    t: &Ty,
+    depth: usize,
+    bind: &mut dyn FnMut(&ParamId, &Ty),
+) -> bool {
     if depth > MAX_DEPTH {
         return true;
     }
     match (target, t) {
         (Ty::Param(p), _) if p.owner == imp => {
-            if !binds.iter().any(|(i, _)| *i == p.index) {
-                binds.push((p.index, t.clone()));
-            }
+            bind(p, t);
             true
         }
         (_, Ty::Unknown | Ty::Var(_)) | (Ty::Unknown, _) => true,
@@ -2419,13 +2443,13 @@ pub(crate) fn fit(
                 && a.len() == b.len()
                 && a.iter()
                     .zip(b)
-                    .all(|(x, y)| fit(x, imp, y, depth + 1, binds))
+                    .all(|(x, y)| fit_by(x, imp, y, depth + 1, bind))
         }
         (Ty::Tuple(a), Ty::Tuple(b)) => {
             a.len() == b.len()
                 && a.iter()
                     .zip(b)
-                    .all(|(x, y)| fit(x, imp, y, depth + 1, binds))
+                    .all(|(x, y)| fit_by(x, imp, y, depth + 1, bind))
         }
         _ => target == t,
     }

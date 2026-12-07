@@ -23,6 +23,7 @@
 //! foreign call through one when it meets it. A path through another
 //! constant is that constant's own E0263.
 
+use super::env::fit_params;
 use super::infer::decode_refines;
 use super::{Def, Env, ParamId, Reach, Ty};
 use crate::items::ItemKind;
@@ -283,6 +284,9 @@ fn edges(
     // instances each names (decision TL-11e).
     let mut decodes: Vec<HashSet<ParamId>> = nodes.iter().map(|_| HashSet::new()).collect();
     let mut instances: Vec<Instance> = Vec::new();
+    // `D(f)`: the bound calls on its type parameters each node's own body
+    // makes (decision TL-11j).
+    let mut dispatch: Vec<Vec<Dispatch>> = nodes.iter().map(|_| Vec::new()).collect();
     for (u, sites) in reach.iter().enumerate() {
         let errs = errors.get(u).map(Vec::as_slice).unwrap_or_default();
         // A function named rather than called is recorded as an item and
@@ -355,16 +359,24 @@ fn edges(
                             taken: *taken,
                             args: targs
                                 .iter()
-                                .map(|(p, t)| {
-                                    let (refines, params) = decode_refines(env, t.clone());
-                                    InstanceArg {
-                                        param: p.clone(),
-                                        refines,
-                                        params,
-                                    }
-                                })
+                                .map(|(p, t)| InstanceArg::new(env, p.clone(), t.clone()))
                                 .collect(),
                         });
+                    }
+                    continue;
+                }
+                Reach::BoundDispatch {
+                    param,
+                    iface,
+                    member,
+                    taken,
+                } => {
+                    let site = (param.clone(), iface.clone(), member.clone(), *taken);
+                    if let Some(from) = holder(nodes, u, *span)
+                        && let Some(ds) = dispatch.get_mut(from)
+                        && !ds.contains(&site)
+                    {
+                        ds.push(site);
                     }
                     continue;
                 }
@@ -378,6 +390,11 @@ fn edges(
             }
         }
     }
+    dispatch_instances(&mut instances, &mut dispatch, |t, iface, member| {
+        let (k, binds) = dispatched(env, index, t, iface, member)?;
+        let args = binds.into_iter().map(|(q, t)| InstanceArg::new(env, q, t));
+        Some((k, args.collect()))
+    });
     instance_edges(&instances, decodes, index, &mut edges, &mut taken_refines);
     taken.extend(taken_refines);
     taken.sort_unstable();
@@ -411,6 +428,135 @@ struct InstanceArg {
     param: ParamId,
     refines: Vec<(usize, u32)>,
     params: Vec<ParamId>,
+    /// The argument's settled type.
+    ty: Ty,
+}
+
+impl InstanceArg {
+    fn new(env: &Env<'_>, param: ParamId, ty: Ty) -> Self {
+        let (refines, params) = decode_refines(env, ty.clone());
+        InstanceArg {
+            param,
+            refines,
+            params,
+            ty,
+        }
+    }
+}
+
+/// A call of an interface's member through a bound on a type parameter
+/// of the node making it: the parameter, the interface, the member, and
+/// whether it is taken: named as a value, by the node or on the way to
+/// it, so only a call through a function value may run it (TL-6).
+type Dispatch = (ParamId, Def, String, bool);
+
+/// What tells two instances apart: holder, callee, arguments and whether
+/// it is taken.
+type InstanceKey = (usize, usize, Vec<(ParamId, Ty)>, bool);
+
+fn instance_key(inst: &Instance) -> InstanceKey {
+    let args = inst.args.iter().map(|a| (a.param.clone(), a.ty.clone()));
+    (inst.from, inst.callee, args.collect(), inst.taken)
+}
+
+/// Adds the impl methods a call through a bound runs, as instances
+/// (decision TL-11j). `dispatch[f]` starts as `D(f)`, the bound calls
+/// `f`'s own body makes. For an instance of `g` in `f` and each
+/// `(p, iface, member)` in `D(g)`, with the instance's argument `A` for
+/// `p`: a parameter `q` of `f` puts `(q, iface, member)` in `D(f)`, and
+/// the instances of `f` are revisited; any other `A` adds an instance in
+/// `f` of the method of the impl of `iface` that applies to `A`, at the
+/// impl's parameters `A` fixes. Either is taken when the instance or the
+/// `D(g)` entry is. Added instances are visited in turn; one equal to an
+/// instance already present is dropped. `resolve(A, iface, member)` is
+/// the impl method's node and its arguments ([`dispatched`]).
+fn dispatch_instances(
+    instances: &mut Vec<Instance>,
+    dispatch: &mut [Vec<Dispatch>],
+    resolve: impl Fn(&Ty, &Def, &str) -> Option<(usize, Vec<InstanceArg>)>,
+) {
+    if dispatch.iter().all(Vec::is_empty) {
+        return;
+    }
+    let mut by_callee: HashMap<usize, Vec<usize>> = HashMap::new();
+    let mut seen: HashSet<InstanceKey> = HashSet::new();
+    for (i, inst) in instances.iter().enumerate() {
+        by_callee.entry(inst.callee).or_default().push(i);
+        seen.insert(instance_key(inst));
+    }
+    let mut queue: VecDeque<usize> = (0..instances.len()).collect();
+    while let Some(i) = queue.pop_front() {
+        let Some(inst) = instances.get(i) else {
+            continue;
+        };
+        let (from, span) = (inst.from, inst.span);
+        let mut lifted: Vec<Dispatch> = Vec::new();
+        let mut added: Vec<Instance> = Vec::new();
+        for (p, iface, member, d_taken) in dispatch.get(inst.callee).into_iter().flatten() {
+            let Some(arg) = inst.args.iter().find(|a| &a.param == p) else {
+                continue;
+            };
+            // Taken when either the instance or the dispatch is named as a
+            // value rather than called (decision TL-6).
+            let taken = inst.taken || *d_taken;
+            if let Ty::Param(q) = &arg.ty {
+                lifted.push((q.clone(), iface.clone(), member.clone(), taken));
+                continue;
+            }
+            let Some((callee, args)) = resolve(&arg.ty, iface, member) else {
+                continue;
+            };
+            added.push(Instance {
+                from,
+                callee,
+                span,
+                taken,
+                args,
+            });
+        }
+        let mut grown = false;
+        if let Some(own) = dispatch.get_mut(from) {
+            for d in lifted {
+                if !own.contains(&d) {
+                    own.push(d);
+                    grown = true;
+                }
+            }
+        }
+        if grown && let Some(users) = by_callee.get(&from) {
+            queue.extend(users.iter().copied());
+        }
+        for inst in added {
+            if seen.insert(instance_key(&inst)) {
+                let at = instances.len();
+                by_callee.entry(inst.callee).or_default().push(at);
+                instances.push(inst);
+                queue.push_back(at);
+            }
+        }
+    }
+}
+
+/// The node of `member` of the package impl of `iface` that applies to
+/// `t`, and the type each of the impl's parameters stands for, matched
+/// against `t` or the refinement base the impl was found for.
+fn dispatched(
+    env: &Env<'_>,
+    index: &HashMap<(usize, u32), usize>,
+    t: &Ty,
+    iface: &Def,
+    member: &str,
+) -> Option<(usize, Vec<(ParamId, Ty)>)> {
+    let e = env.impl_for(t, iface)?;
+    let it = e.methods.get(member)?;
+    let k = index.get(&(it.unit, it.node)).copied()?;
+    let mut binds = Vec::new();
+    if fit_params(&e.target, e.node, t, &mut binds) {
+        return Some((k, binds));
+    }
+    binds.clear();
+    let base = env.refinement_base(t)?;
+    fit_params(&e.target, e.node, &base, &mut binds).then_some((k, binds))
 }
 
 /// The edges generic instances add (decision TL-11e). `P(f)`, the type
@@ -920,6 +1066,7 @@ mod tests {
                 param: param(callee),
                 refines: Vec::new(),
                 params: vec![param(from)],
+                ty: Ty::Param(param(from)),
             }],
         }
     }
@@ -977,6 +1124,7 @@ mod tests {
                     param: param(i + 1),
                     refines: vec![(0, u32::try_from(i).unwrap())],
                     params: vec![param(i)],
+                    ty: Ty::Param(param(i)),
                 }],
             })
             .collect();
@@ -993,6 +1141,75 @@ mod tests {
             assert_eq!(es, &vec![(i, Span::default())]);
         }
         assert!(edges[n - 1].is_empty() && taken.is_empty());
+    }
+
+    /// A chain of `n` generic functions, `f_i` passing its own parameter
+    /// to `f_{i+1}`, listed caller-first; the last dispatches `load` on
+    /// its parameter, taken when `d_taken`. Node `n` is a constant
+    /// calling `f_0` at a concrete type; `link_taken` is the one link
+    /// named as a value rather than called. Checks that `D(f_i)` grows
+    /// to that one call on `f_i`'s own parameter, taken from the taken
+    /// link or dispatch up; returns the instances the pass adds and how
+    /// often it looked an impl up.
+    fn lift_chain(n: usize, d_taken: bool, link_taken: Option<usize>) -> (Vec<Instance>, usize) {
+        let iface = Def::Prelude("Loader");
+        let mut instances: Vec<Instance> = (0..n - 1)
+            .map(|i| Instance {
+                taken: link_taken == Some(i),
+                ..passes(i, i + 1)
+            })
+            .collect();
+        instances.push(Instance {
+            from: n,
+            callee: 0,
+            span: Span::default(),
+            taken: false,
+            args: vec![InstanceArg {
+                param: param(0),
+                refines: Vec::new(),
+                params: Vec::new(),
+                ty: Ty::Named(Def::Prelude("Holder"), Vec::new()),
+            }],
+        });
+        let before = instances.len();
+        let mut dispatch: Vec<Vec<Dispatch>> = vec![Vec::new(); n + 2];
+        dispatch[n - 1].push((param(n - 1), iface.clone(), "load".into(), d_taken));
+        let lookups = std::cell::Cell::new(0);
+        dispatch_instances(&mut instances, &mut dispatch, |t, i, m| {
+            lookups.set(lookups.get() + 1);
+            assert!(!matches!(t, Ty::Param(_)) && *i == iface && m == "load");
+            Some((n + 1, Vec::new()))
+        });
+        for (i, d) in dispatch.iter().enumerate().take(n) {
+            let taken = d_taken || link_taken.is_some_and(|l| i <= l);
+            assert_eq!(d, &vec![(param(i), iface.clone(), "load".into(), taken)]);
+        }
+        assert!(dispatch[n].is_empty() && dispatch[n + 1].is_empty());
+        (instances.split_off(before), lookups.get())
+    }
+
+    #[test]
+    fn a_bound_call_lifts_up_a_chain_in_worst_order_once() {
+        let n = 2_000;
+        let (added, lookups) = lift_chain(n, false, None);
+        // The dispatch reaches `f_0` and is looked up once, at the
+        // constant's concrete argument: one called instance of the impl.
+        assert_eq!(lookups, 1);
+        assert_eq!(added.len(), 1);
+        assert!(added[0].from == n && added[0].callee == n + 1 && !added[0].taken);
+    }
+
+    #[test]
+    fn a_taken_link_or_dispatch_keeps_the_lifted_call_taken() {
+        // A link named as a value midway: the lift from there up is
+        // taken, so the constant's instance of the impl is too.
+        let (added, _) = lift_chain(50, false, Some(20));
+        assert_eq!(added.len(), 1);
+        assert!(added[0].taken);
+        // The bound member itself named as a value (`H.make`).
+        let (added, _) = lift_chain(50, true, None);
+        assert_eq!(added.len(), 1);
+        assert!(added[0].taken);
     }
 
     #[test]
