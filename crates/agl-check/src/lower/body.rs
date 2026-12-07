@@ -300,7 +300,8 @@ impl<'c, 'a> Body<'c, 'a> {
             .and_then(|ps| ps.iter().find(|(p, _)| &*p.name == "T"))
             .map(|(_, t)| self.ty(t));
         match t {
-            Some(t) if mono::concrete(&t) => {
+            // Past the size limit, `codec` gives the limit's error.
+            Some(t) if mono::concrete(&t) || mono::too_big(&t) => {
                 let id = codec::codec(self.cx, &t);
                 match codec::unbuilt(self.cx, id) {
                     Some(why) => Err(why),
@@ -324,7 +325,7 @@ impl<'c, 'a> Body<'c, 'a> {
         };
         match target {
             Target::Func(func) => Expr::Call { func, args, loc },
-            Target::Fail(what) => Expr::Unsupported { what, loc },
+            Target::Fail(what) => mono::fail(what, loc),
             Target::Builtin(b) => {
                 let mut it = args.into_iter().map(value);
                 let (Some(lhs), rhs) = (it.next(), it.next()) else {
@@ -589,10 +590,7 @@ impl<'c, 'a> Body<'c, 'a> {
     }
 
     fn unsupported(&self, n: u32, what: String) -> Expr {
-        Expr::Unsupported {
-            what,
-            loc: self.loc(n),
-        }
+        mono::fail(what, self.loc(n))
     }
 
     fn fresh(&mut self) -> u32 {

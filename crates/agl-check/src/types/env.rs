@@ -1432,6 +1432,9 @@ impl<'a> Env<'a> {
                 product => product.ctor_fields(n),
             };
         }
+        if matches!(t, Ty::Named(Def::Prelude("Trap"), _)) {
+            return Some(trap_fields());
+        }
         let Ty::Named(Def::Pkg { module, name }, args) = t else {
             return None;
         };
@@ -2288,8 +2291,11 @@ impl<'a> Env<'a> {
         // built-in interface methods and the package's impls (SB-1).
         match t {
             Ty::Prim(_) => return true,
+            // `Trap` is a record: its fields (DOC-SPEC 9) and the rest.
             Ty::Named(Def::Prelude(n), _) => {
-                return CAPABILITY_OWNERS.contains(n) || super::std_sigs::Owner::of(t).is_some();
+                return CAPABILITY_OWNERS.contains(n)
+                    || super::std_sigs::Owner::of(t).is_some()
+                    || *n == "Trap";
             }
             Ty::Named(Def::Std(m, n), _) => return self.std.sealed(m, n),
             _ => {}
@@ -2612,7 +2618,18 @@ fn prelude_param(index: usize, name: &str) -> ParamId {
     }
 }
 
-/// A prelude constructor. `Trap`'s fields are not modelled.
+/// The fields of the prelude record `Trap`, in DOC-SPEC 9's order.
+pub(crate) fn trap_fields() -> Vec<(String, Ty)> {
+    let text = || Ty::Prim(Prim::String);
+    vec![
+        ("kind".into(), Ty::prelude("TrapKind", Vec::new())),
+        ("message".into(), text()),
+        ("location".into(), text()),
+        ("trace".into(), Ty::prelude("List", vec![text()])),
+    ]
+}
+
+/// A prelude constructor.
 pub(crate) fn prelude_ctor(name: &str) -> Option<Ctor> {
     let t = || prelude_param(0, "T");
     let e = || prelude_param(1, "E");
@@ -2642,6 +2659,10 @@ pub(crate) fn prelude_ctor(name: &str) -> Option<Ctor> {
         },
         "Less" | "Equal" | "Greater" => simple("Ordering"),
         "Cancelled" => simple("Cancelled"),
+        "Trap" => Ctor {
+            fields: trap_fields(),
+            ..simple("Trap")
+        },
         "Finished" | "TimedOut" => Ctor {
             owner: Ty::prelude("Timed", vec![Ty::Param(t())]),
             tparams: vec![t()],

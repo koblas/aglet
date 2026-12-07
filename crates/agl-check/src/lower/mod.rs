@@ -177,9 +177,9 @@ fn prelude_types(prog: &mut Program, ids: &mut Ids) {
         (
             "Trap",
             Shape::Record(
-                ["kind", "message", "location", "trace"]
-                    .iter()
-                    .map(|f| (*f).to_string())
+                crate::types::trap_fields()
+                    .into_iter()
+                    .map(|(f, _)| f)
                     .collect(),
             ),
         ),

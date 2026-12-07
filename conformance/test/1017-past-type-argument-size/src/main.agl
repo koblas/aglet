@@ -1,0 +1,82 @@
+module app
+
+import std.json
+
+// A chain with no cycle that pairs its argument at each call: the type
+// argument of the last one has 8,191 parts, past the interpreter's 4,096.
+// The call that needs it traps `OutOfMemory`, and so do `json.encode`,
+// `json.decode`, `Show` and `+` of a value of that type, as `via` picks
+// (decision DI-F3, #374).
+
+pub type Via = | Direct | Encode | Decode | Shown | Added
+
+pub type W<T> = { value: T }
+
+impl<T> Show for W<T> {
+  fn show(self) -> String { "w" }
+}
+
+impl<T> Add for W<T> {
+  fn add(self, other: W<T>) -> W<T> { self }
+}
+
+pub fn p0<T: Json>(x: T, via: Via) -> Int {
+  p1((x, x), via)
+}
+
+pub fn p1<T: Json>(x: T, via: Via) -> Int {
+  p2((x, x), via)
+}
+
+pub fn p2<T: Json>(x: T, via: Via) -> Int {
+  p3((x, x), via)
+}
+
+pub fn p3<T: Json>(x: T, via: Via) -> Int {
+  p4((x, x), via)
+}
+
+pub fn p4<T: Json>(x: T, via: Via) -> Int {
+  p5((x, x), via)
+}
+
+pub fn p5<T: Json>(x: T, via: Via) -> Int {
+  p6((x, x), via)
+}
+
+pub fn p6<T: Json>(x: T, via: Via) -> Int {
+  p7((x, x), via)
+}
+
+pub fn p7<T: Json>(x: T, via: Via) -> Int {
+  p8((x, x), via)
+}
+
+pub fn p8<T: Json>(x: T, via: Via) -> Int {
+  p9((x, x), via)
+}
+
+pub fn p9<T: Json>(x: T, via: Via) -> Int {
+  p10((x, x), via)
+}
+
+pub fn p10<T: Json>(x: T, via: Via) -> Int {
+  p11((x, x), via)
+}
+
+pub fn p11<T: Json>(x: T, via: Via) -> Int {
+  match via {
+    Direct => p12((x, x)),
+    Encode => json.encode((x, x)).len(),
+    Decode => match json.decode<(T, T)>("[]") {
+      Ok(_) => 1,
+      Err(_) => 0,
+    },
+    Shown => f"{W((x, x))}".len(),
+    Added => match W((x, x)) + W((x, x)) {
+      _ => 1,
+    },
+  }
+}
+
+pub fn p12<T>(x: T) -> Int { 1 }

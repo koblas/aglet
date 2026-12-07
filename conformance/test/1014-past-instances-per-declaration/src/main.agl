@@ -1,0 +1,84 @@
+module app
+
+// A chain of generic functions with no cycle, each calling the next at
+// two types: the last link needs 16,384 instances, past the interpreter's
+// 8,192 per declaration, either of `f14` (a direct call, or `f14` named
+// as a function value) or of `W`'s `Show` method (interface dispatch from
+// an f-string), as `via` picks. A call or value that needs one past the
+// limit traps `OutOfMemory` when it runs (decision DI-F3, #374); one
+// never made runs. The chain, `f14` and `W.show` together make at most
+// 32,767 instances, under the 32,768 per package.
+
+pub type Via = | Direct | Value | Dispatch
+
+pub type W<T> = { value: T }
+
+impl<T> Show for W<T> {
+  fn show(self) -> String { "w" }
+}
+
+pub fn f0<T>(x: T, via: Via) -> Int {
+  f1(Some(x), via) + f1([x], via)
+}
+
+pub fn f1<T>(x: T, via: Via) -> Int {
+  f2(Some(x), via) + f2([x], via)
+}
+
+pub fn f2<T>(x: T, via: Via) -> Int {
+  f3(Some(x), via) + f3([x], via)
+}
+
+pub fn f3<T>(x: T, via: Via) -> Int {
+  f4(Some(x), via) + f4([x], via)
+}
+
+pub fn f4<T>(x: T, via: Via) -> Int {
+  f5(Some(x), via) + f5([x], via)
+}
+
+pub fn f5<T>(x: T, via: Via) -> Int {
+  f6(Some(x), via) + f6([x], via)
+}
+
+pub fn f6<T>(x: T, via: Via) -> Int {
+  f7(Some(x), via) + f7([x], via)
+}
+
+pub fn f7<T>(x: T, via: Via) -> Int {
+  f8(Some(x), via) + f8([x], via)
+}
+
+pub fn f8<T>(x: T, via: Via) -> Int {
+  f9(Some(x), via) + f9([x], via)
+}
+
+pub fn f9<T>(x: T, via: Via) -> Int {
+  f10(Some(x), via) + f10([x], via)
+}
+
+pub fn f10<T>(x: T, via: Via) -> Int {
+  f11(Some(x), via) + f11([x], via)
+}
+
+pub fn f11<T>(x: T, via: Via) -> Int {
+  f12(Some(x), via) + f12([x], via)
+}
+
+pub fn f12<T>(x: T, via: Via) -> Int {
+  f13(Some(x), via) + f13([x], via)
+}
+
+pub fn f13<T>(x: T, via: Via) -> Int {
+  match via {
+    Direct => f14(Some(x)) + f14([x]),
+    Value => {
+      let h: fn(Option<T>) -> Int = f14
+      let h2: fn(List<T>) -> Int = f14
+      h(Some(x)) + h2([x])
+    },
+    Dispatch => f"{W(Some(x))}{W([x])}".len(),
+  }
+}
+
+pub fn f14<T>(x: T) -> Int { 1 }

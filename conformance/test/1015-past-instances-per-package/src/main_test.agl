@@ -1,0 +1,17 @@
+module app
+
+fn test_chain_a(t: Test) {
+  t.equal(a0(1), want: 8192)
+}
+
+fn test_chain_b(t: Test) {
+  t.equal(b0(1), want: 8192)
+}
+
+fn test_chain_c(t: Test) {
+  t.equal(c0(1), want: 8192)
+}
+
+fn test_chain_d(t: Test) {
+  t.equal(d0(1), want: 8192)
+}

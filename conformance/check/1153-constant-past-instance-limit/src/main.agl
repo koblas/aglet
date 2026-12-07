@@ -1,0 +1,59 @@
+module app
+
+// A constant whose initializer calls past a generic-instance limit: the
+// chain pairs its argument at each call, so `p12`'s type argument has
+// 8,191 parts, past the interpreter's 4,096. The call traps `OutOfMemory`
+// while the constant is evaluated, so the constant is E0261 once
+// (decision DI-F3, TL-5, #374).
+
+pub fn p0<T>(x: T) -> Int {
+  p1((x, x))
+}
+
+pub fn p1<T>(x: T) -> Int {
+  p2((x, x))
+}
+
+pub fn p2<T>(x: T) -> Int {
+  p3((x, x))
+}
+
+pub fn p3<T>(x: T) -> Int {
+  p4((x, x))
+}
+
+pub fn p4<T>(x: T) -> Int {
+  p5((x, x))
+}
+
+pub fn p5<T>(x: T) -> Int {
+  p6((x, x))
+}
+
+pub fn p6<T>(x: T) -> Int {
+  p7((x, x))
+}
+
+pub fn p7<T>(x: T) -> Int {
+  p8((x, x))
+}
+
+pub fn p8<T>(x: T) -> Int {
+  p9((x, x))
+}
+
+pub fn p9<T>(x: T) -> Int {
+  p10((x, x))
+}
+
+pub fn p10<T>(x: T) -> Int {
+  p11((x, x))
+}
+
+pub fn p11<T>(x: T) -> Int {
+  p12((x, x))
+}
+
+pub fn p12<T>(x: T) -> Int { 1 }
+
+pub let c: Int = p0(1)
