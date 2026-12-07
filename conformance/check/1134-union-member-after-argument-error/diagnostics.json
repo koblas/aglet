@@ -1,0 +1,82 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `fn(Int) -> _`, found an integer literal",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `nope`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer which member this `Bag` value is: `Bag<Int>` and `Bag<String>` both fit; write its type, as in `let v: Bag<Int> = …`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Bool`, found an integer literal",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 22
+      }
+    }
+  }
+]

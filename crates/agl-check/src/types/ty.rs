@@ -687,6 +687,24 @@ pub(crate) fn find_param(t: &Ty, depth: usize, want: &dyn Fn(&ParamId) -> bool) 
     }
 }
 
+/// Whether `f` accepts a part of `t`, `t` itself included, given the part
+/// and how deeply it nests in `t` (`t` is at `depth`).
+pub(crate) fn any_sub(t: &Ty, depth: usize, f: &dyn Fn(&Ty, usize) -> bool) -> bool {
+    if depth > MAX_DEPTH {
+        return false;
+    }
+    if f(t, depth) {
+        return true;
+    }
+    match t {
+        Ty::Named(_, a) | Ty::Tuple(a) | Ty::Union(a) => a.iter().any(|x| any_sub(x, depth + 1, f)),
+        Ty::Fn(ps, r) => {
+            ps.iter().any(|(_, x)| any_sub(x, depth + 1, f)) || any_sub(r, depth + 1, f)
+        }
+        _ => false,
+    }
+}
+
 /// Whether `t` holds an `Unknown`: a part that did not resolve, which has
 /// its own diagnostic.
 pub(crate) fn has_unknown(t: &Ty, depth: usize) -> bool {
@@ -716,6 +734,22 @@ mod tests {
             negative: false,
             span: Span::new(0, 1),
         }
+    }
+
+    /// `any_sub` sees every part, the function type's result included,
+    /// at its nesting depth.
+    #[test]
+    fn test_any_sub_visits_parts_at_their_depth() {
+        let list = |t: Ty| Ty::prelude("List", vec![t]);
+        let t = Ty::Fn(
+            vec![(Mode::Read, Ty::Unit)],
+            Box::new(list(list(Ty::Prim(Prim::Bool)))),
+        );
+        let bool_at = |want: usize| any_sub(&t, 0, &|s, d| *s == Ty::Prim(Prim::Bool) && d == want);
+        assert!(bool_at(3));
+        assert!(!bool_at(2));
+        assert!(any_sub(&t, 0, &|_, d| d > 2));
+        assert!(!any_sub(&t, 0, &|_, d| d > 3));
     }
 
     /// The pairs of DOC-SPEC 4's "Lossless conversions" table, and no

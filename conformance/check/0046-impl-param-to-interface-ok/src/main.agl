@@ -1,0 +1,67 @@
+module app
+
+// A resource type's `impl` that gives its parameter to an interface is
+// accepted; its uses at a plain type are too, and a resource type's
+// other methods take a resource (decision GN-27b).
+interface Conv<A> {
+  fn conv(self) -> Int
+}
+
+resource type Src requires close = { left: Int }
+
+impl Src {
+  fn close(take self) -> Int {
+    self.left
+  }
+}
+
+type Coin = { n: Int }
+
+impl Conv<Int> for Coin {
+  fn conv(self) -> Int {
+    self.n
+  }
+}
+
+resource type Wrap<A> requires done = { a: A }
+
+impl<A> Wrap<A> {
+  fn done(take self) -> A {
+    self.a
+  }
+
+  fn size(self) -> Int { 1 }
+
+  fn m<K: Conv<A>>(self, k: K) -> Int {
+    k.conv()
+  }
+}
+
+impl<A> Conv<A> for Wrap<A> {
+  fn conv(self) -> Int { 0 }
+}
+
+// A resource type that holds its parameter in a collection takes no
+// resource for it (decision SL-29), so its `impl` may give it to `Conv`.
+resource type Bag<A> = { items: List<A> }
+
+impl<A> Bag<A> {
+  fn x(self) -> Int {
+    self.conv()
+  }
+}
+
+impl<A> Conv<A> for Bag<A> {
+  fn conv(self) -> Int { 0 }
+}
+
+fn plain(w: take Wrap<Int>) -> Int {
+  let n = w.conv() + w.m(Coin(1))
+  return n + w.done()
+}
+
+fn held(s: take Src) -> Int {
+  let w = Wrap(s)
+  let n = w.size()
+  return n + w.done().close()
+}

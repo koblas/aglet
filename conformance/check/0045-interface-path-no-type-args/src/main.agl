@@ -1,0 +1,41 @@
+module app
+
+// An interface path written without type arguments, where an inherent
+// method or a second interface forces it (decisions IP-3, GN-11b).
+type Grade = { n: Int }
+
+impl Grade {
+  fn cmp(self, other: Grade) -> Int { 0 }
+}
+
+impl Ord for Grade {
+  fn cmp(self, other: Grade) -> Ordering { Equal }
+}
+
+interface Conv<A> {
+  fn conv(self) -> A
+}
+
+interface Turn {
+  fn conv(self) -> Int
+}
+
+type Box = { size: Int }
+
+impl Conv<Int> for Box {
+  fn conv(self) -> Int {
+    self.size
+  }
+}
+
+impl Turn for Box {
+  fn conv(self) -> Int { 0 }
+}
+
+fn graded(a: Grade; b: Grade) -> Ordering {
+  Ord.cmp(a, b)
+}
+
+fn sized(b: Box) -> Int {
+  Conv.conv(b) + Turn.conv(b)
+}

@@ -7,7 +7,7 @@
 use super::{Expect, Walk, has_type_params};
 use crate::std_lib::holds_capability;
 use crate::types::env::{Env, Scope, Sig};
-use crate::types::ty::{Def, MAX_DEPTH, ParamId, Tri, Ty};
+use crate::types::ty::{Def, MAX_DEPTH, ParamId, Tri, Ty, any_sub, find_param};
 use agl_syntax::diag::Related;
 use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind, WalkEvent};
 use std::collections::HashSet;
@@ -58,7 +58,7 @@ fn has_var(t: &Ty, depth: usize) -> bool {
 }
 
 /// Collects the type variables in `t`, unresolved.
-fn var_ids(t: &Ty, out: &mut Vec<u32>, depth: usize) {
+pub(super) fn var_ids(t: &Ty, out: &mut Vec<u32>, depth: usize) {
     if depth > MAX_DEPTH {
         return;
     }
@@ -298,6 +298,24 @@ pub(super) fn only_in_resources(env: &Env, sig: &Sig, p: &ParamId) -> bool {
             .receiver
             .as_ref()
             .is_none_or(|(_, t)| walk(env, t, p, false, 0))
+}
+
+/// The interface that `impl` parameter `p` is given to as a type
+/// argument, if any: in the `impl` header's interface, or in a bound of one
+/// of `params`, the `impl`'s own and the called member's (decision GN-27b).
+fn impl_param_iface(env: &Env, p: &ParamId, params: &[ParamId]) -> Option<Def> {
+    let names = |t: &Ty| any_sub(t, 0, &|s, _| matches!(s, Ty::Param(q) if q == p));
+    let header = env.impls.iter().find(|e| {
+        (e.unit, e.node) == (p.unit, p.owner) && e.iface.is_some() && e.iface_args.iter().any(names)
+    });
+    if let Some(d) = header.and_then(|e| e.iface.clone()) {
+        return Some(d);
+    }
+    params
+        .iter()
+        .flat_map(|q| env.bounds(q))
+        .find(|b| b.args.iter().any(names))
+        .map(|b| b.iface)
 }
 
 /// What a second-class value is, for a message.
@@ -727,6 +745,62 @@ impl Walk<'_, '_> {
                 return;
             }
         }
+    }
+
+    /// E0422 at a call into an `impl` that gives its parameter `p` to an
+    /// interface as a type argument (its header's, or a bound of one of
+    /// `params`), where `p` is given `t`: a type parameter in scope that
+    /// may stand for a resource, or a type that holds one (DOC-SPEC 6
+    /// "Checked at the definition", 10 rule 6; decision GN-27b). An
+    /// interface's type argument holds no resource. `Some(true)` when `t`
+    /// holds a resource, `Some(false)` when a parameter only may.
+    pub(super) fn impl_param_resource(
+        &mut self,
+        p: &ParamId,
+        t: &Ty,
+        params: &[ParamId],
+        span: Span,
+    ) -> Option<bool> {
+        const ONLY: &str = "only `Option`, `Result`, a resource type or a function may take a resource as a type argument";
+        let iface = impl_param_iface(self.env, p, params)?;
+        let iname = self.env.def_name(self.unit, &iface);
+        let env = self.env;
+        // A function's parameter its signature holds only inside resource
+        // types, or a resource type's `impl` parameter (decision SL-29).
+        let may_be_resource = |q: &ParamId| match env.ast(q.unit).and_then(|a| a.kind(q.owner)) {
+            Some(SyntaxKind::FnDecl) => only_in_resources(env, &env.sig(q.unit, q.owner, None), q),
+            Some(SyntaxKind::ImplDecl) => env.holds_resource(&Ty::Param(q.clone())) == Tri::Yes,
+            _ => false,
+        };
+        let (message, resource) = if let Some(s) = find_param(t, 0, &may_be_resource) {
+            let why = if env.ast(s.unit).and_then(|a| a.kind(s.owner)) == Some(SyntaxKind::ImplDecl)
+            {
+                "it is a resource type's parameter"
+            } else {
+                "its signature uses it only inside resource types"
+            };
+            let m = format!(
+                "`{}` may stand for a resource ({why}), and this `impl` gives it to interface `{iname}` as a type argument, which cannot hold one: {ONLY}",
+                s.name
+            );
+            (m, false)
+        } else if !holds_second_class(t, 0) && env.holds_resource(t) == Tri::Yes {
+            let tn = self.name_of(t);
+            let what = if matches!(t, Ty::Named(d, _) if resource_head(env, d)) {
+                "is a resource"
+            } else {
+                "holds a resource"
+            };
+            let m = format!(
+                "`{tn}` {what}, and this `impl` gives its `{}` to interface `{iname}` as a type argument, which cannot hold one: {ONLY}",
+                p.name
+            );
+            (m, true)
+        } else {
+            return None;
+        };
+        self.error("E0422", span, message);
+        Some(resource)
     }
 
     /// E0440 when a call's type argument is second-class: `Some(io)`,

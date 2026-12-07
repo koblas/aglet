@@ -1,0 +1,45 @@
+module app
+
+// An interface path that is a second spelling of a method call: its fix
+// drops a written type argument list too (decision GN-11b), and a
+// resource given to an interface through the impl is reported at the
+// path as at the method call the fix writes (decision GN-27b).
+type Coin = { n: Int }
+
+impl Ord for Coin {
+  fn cmp(self, other: Coin) -> Ordering { Equal }
+}
+
+fn ranked(a: Coin; b: Coin) -> Ordering {
+  Ord.cmp<Coin>(a, b)
+}
+
+interface Conv<A> {
+  fn conv(self) -> Int
+}
+
+resource type Src requires close = { left: Int }
+
+impl Src {
+  fn close(take self) -> Int {
+    self.left
+  }
+}
+
+resource type Wrap<A> requires done = { a: A }
+
+impl<A> Wrap<A> {
+  fn done(take self) -> A {
+    self.a
+  }
+}
+
+impl<A> Conv<A> for Wrap<A> {
+  fn conv(self) -> Int { 0 }
+}
+
+fn path(s: take Src) -> Int {
+  let w = Wrap(s)
+  let n = Conv.conv(w)
+  return n + w.done().close()
+}

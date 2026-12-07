@@ -1,0 +1,23 @@
+module app
+
+// A member left open by an error in the argument that decides it gets
+// no E0210: that error is the root cause (decision DI-5b).
+type Bag<T> = { items: List<T> }
+
+// A failed call inside the argument.
+fn inner(xs: List<Int>) -> Result<Int, Bag<Int> | Bag<String>> {
+  Err(Bag(xs.map(3)))
+}
+
+// A bare field, whose argument is typed as a join (decision RC-8b).
+type Box<T> = { v: T }
+
+fn bare() -> Result<Int, Box<Int> | Box<String>> {
+  Err(Box(nope))
+}
+
+// An error that decides nothing about the member leaves the E0210: two
+// causes, and fixing the condition brings no new one.
+fn cond() -> Result<Int, Bag<Int> | Bag<String>> {
+  Err(Bag(if 1 { [] } else { [] }))
+}

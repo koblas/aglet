@@ -1,0 +1,137 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`Ord.cmp` takes no type arguments, and this gives 1",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`Ord.cmp` takes no type arguments, and this gives 2",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`Conv.conv` takes no type arguments, and this gives 1",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`Labeled.labeled` takes no type arguments, and this gives 1",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 48,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 37,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "T.make",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 75
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 75
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 75
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 75
+              }
+            }
+          }
+        ],
+        "title": "write `T.make`"
+      }
+    ],
+    "message": "`Make.make` here is `T.make`: write it through the type parameter",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 75
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 75
+      }
+    }
+  }
+]

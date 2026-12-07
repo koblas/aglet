@@ -1,0 +1,30 @@
+module app
+
+// A value whose member is left open by another error gets no E0210 of
+// its own: the first error is the root cause (decision DI-5b).
+type Bag<T> = { items: List<T> }
+
+fn unknown() -> Result<Int, Bag<Int> | Bag<String>> {
+  Err(Bag(nope))
+}
+
+// The binding's E0210 is the root; the `return` adds none.
+fn bound() -> Result<Int, Bag<Int> | Bag<String>> {
+  let b = Bag([])
+  return Err(b)
+}
+
+// An error in an argument that does not decide the member leaves the
+// E0210: two causes.
+type Two<T> = { items: List<T>, n: Int }
+
+fn wrong() -> Result<Int, Two<Int> | Two<String>> {
+  Err(Two(items: [], n: "s"))
+}
+
+// An argument that did not resolve, at a parameter that does not hold
+// the member's type argument, leaves the E0210: two causes. (A second
+// `nope` would get no E0199: one per name per file, decision N-17.)
+fn unresolved() -> Result<Int, Two<Int> | Two<String>> {
+  Err(Two(items: [], n: gone))
+}

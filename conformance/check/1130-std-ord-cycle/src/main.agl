@@ -1,0 +1,83 @@
+module app
+
+// A std member that needs `Ord` of a type larger than the impl's own
+// asks for a copy of the impl at that type, each round (decision DI-3c).
+pub type W<T> = { v: T }
+
+impl<T: Ord> Ord for W<T> {
+  fn cmp(self, other: W<T>) -> Ordering {
+    let xs: List<W<W<T>>> = [W(self)]
+    if xs.sort().len() > 1 {
+      return Less
+    }
+    return Equal
+  }
+}
+
+/// Through a `Map` key.
+pub type K<T> = { v: T }
+
+impl<T: Ord> Ord for K<T> {
+  fn cmp(self, other: K<T>) -> Ordering {
+    let m: Map<K<K<T>>, Int> = Map.from([(K(self), 1)])
+    if m.len() > 1 {
+      return Less
+    }
+    return Equal
+  }
+}
+
+/// Through a `Set` element.
+pub type E<T> = { v: T }
+
+impl<T: Ord> Ord for E<T> {
+  fn cmp(self, other: E<T>) -> Ordering {
+    let s: Set<E<E<T>>> = Set.from([E(self)])
+    if s.len() > 1 {
+      return Less
+    }
+    return Equal
+  }
+}
+
+/// Through `sort_by`'s own key.
+pub type B<T> = { v: T }
+
+impl<T: Ord> Ord for B<T> {
+  fn cmp(self, other: B<T>) -> Ordering {
+    let xs = [self, other].sort_by(fn(x) { B(x) })
+    if xs.len() > 2 {
+      return Less
+    }
+    return Equal
+  }
+}
+
+/// Through a `Seq` member that compares.
+pub type M<T> = { v: T }
+
+impl<T: Ord> Ord for M<T> {
+  fn cmp(self, other: M<T>) -> Ordering {
+    let top = [M(self)].seq().max()
+    if top.is_some() {
+      return Less
+    }
+    return Equal
+  }
+}
+
+/// Through a generic function whose `sort` is on its bare parameter.
+pub fn srt<T: Ord>(xs: List<T>) -> List<T> {
+  xs.sort()
+}
+
+pub type S<T> = { v: T }
+
+impl<T: Ord> Ord for S<T> {
+  fn cmp(self, other: S<T>) -> Ordering {
+    if srt([S(self)]).len() > 1 {
+      return Less
+    }
+    return Equal
+  }
+}

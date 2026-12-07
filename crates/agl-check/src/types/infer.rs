@@ -57,8 +57,9 @@ struct Callee {
     /// The instantiated type parameters a call's arguments decide.
     targs: Vec<Ty>,
     /// The ones a written type argument list gives, in order, when the
-    /// callee is known to declare them: `None` for a function value, an
-    /// interface path or a conversion, whose list is not counted.
+    /// callee is known to declare them: `None` for a function value,
+    /// whose list is not counted, or an interface path, whose list is
+    /// judged once it resolves.
     written: Option<Vec<Ty>>,
     /// The declared types of `params` before instantiation, when the
     /// callee is a signature: where a type parameter's `take` is judged.
@@ -212,6 +213,9 @@ pub(crate) struct Walk<'e, 'a> {
     earlier_errs: Vec<Span>,
     /// Variables a call that reported a diagnostic left undecided (SL-12).
     quiet_vars: Vec<u32>,
+    /// Open variables of a callee's parameter whose argument has an error
+    /// (decision DI-5b): a member they leave open gets no E0210.
+    err_fed: Vec<u32>,
     /// The last value that fit two members of one head (decision DI-5):
     /// its head and the members that fit, for the E0210 that replaces the
     /// mismatch.
@@ -457,6 +461,7 @@ pub(crate) fn check_file(
         untyped_params: HashSet::new(),
         earlier_errs: Vec::new(),
         quiet_vars: Vec::new(),
+        err_fed: Vec::new(),
         ambiguous: None,
         deferred_paths: Vec::new(),
         bound_uses: Vec::new(),
@@ -787,6 +792,16 @@ impl Walk<'_, '_> {
         let members = expected.members();
         if !same_head || !fits.iter().all(|f| members.contains(f)) {
             return false;
+        }
+        // An error left the member open: an argument with an error at a
+        // parameter that holds it, or a binding with its own E0210, whose
+        // open variables became `Unknown` (decision DI-5b).
+        let mut free = Vec::new();
+        self.tab.free_vars(&found, &mut free);
+        let root = |v: u32| self.tab.resolve(&Ty::Var(v));
+        let fed: Vec<Ty> = self.err_fed.iter().map(|&v| root(v)).collect();
+        if super::ty::has_unknown(&found, 0) || free.iter().any(|&v| fed.contains(&root(v))) {
+            return true;
         }
         let names: Vec<String> = fits.iter().map(|f| self.name_of(f)).collect();
         let hn = self.env.def_name(self.unit, &head);
@@ -1638,6 +1653,7 @@ impl Walk<'_, '_> {
                 if let Some((e, _)) = f.kids.first() {
                     self.ctor_arg(*e, &t);
                 }
+                self.error_fed(n, &t);
                 t
             }
             SyntaxKind::ParenExpr | SyntaxKind::MatchArm => kid(0),
@@ -2541,6 +2557,45 @@ impl Walk<'_, '_> {
         }
     }
 
+    /// Records the callee's open variables in the parameter type of
+    /// argument `n`, of type `t`, when its type shows an error: it is
+    /// `Unknown`, or holds a variable a failed call left open (decision
+    /// DI-5b). The variables are the parameter's own, not what they are
+    /// bound to: an enclosing `Err(…)` feeds none. An argument of a join
+    /// feeds the join's variable.
+    fn error_fed(&mut self, n: u32, t: &Ty) {
+        let r = self.tab.resolve(t);
+        if !super::ty::has_unknown(&r, 0) {
+            let mut free = Vec::new();
+            self.tab.free_vars(&r, &mut free);
+            if free.is_empty() || !free.iter().any(|v| self.quiet(&[*v])) {
+                return;
+            }
+        }
+        let Some(mut e) = parent_arg_expect(&self.frames, n) else {
+            return;
+        };
+        let list = self
+            .frames
+            .iter()
+            .rev()
+            .find(|f| f.kind == Some(SyntaxKind::ArgList))
+            .map(|f| f.node);
+        if let Some(j) = list
+            .and_then(|l| self.arg_joins.get(&l))
+            .and_then(|js| js.iter().find(|j| j.args.contains(&n)))
+        {
+            e = Ty::Var(j.var);
+        }
+        let mut own = Vec::new();
+        capture::var_ids(&e, &mut own, 0);
+        for v in own {
+            if let Ty::Var(root) = self.tab.shallow(&Ty::Var(v)) {
+                self.err_fed.push(root);
+            }
+        }
+    }
+
     /// Keeps argument value `e` of a constructor call for
     /// [`Walk::implicit_give`], once the call itself is judged.
     fn ctor_arg(&mut self, e: u32, t: &Ty) {
@@ -2709,9 +2764,13 @@ impl Walk<'_, '_> {
         // arguments: its owner's come from the receiver (decision GN-11).
         let from_receiver = receiver.is_some()
             && sig.receiver.as_ref().is_some_and(|(_, rt)| {
-                sig.tparams
-                    .last()
-                    .is_some_and(|l| holds_owner(rt, l.owner, 0))
+                sig.tparams.last().is_some_and(|l| {
+                    super::ty::any_sub(
+                        rt,
+                        0,
+                        &|t, _| matches!(t, Ty::Param(p) if p.owner == l.owner),
+                    )
+                })
             });
         let written = Some(if from_receiver {
             Vec::new()
@@ -3493,6 +3552,10 @@ impl Walk<'_, '_> {
             .filter(|&c| self.ast.kind(c).is_some_and(SyntaxKind::is_type))
             .map(|c| self.env.lower(&self.scope, c))
             .collect();
+        let call_node = call.node;
+        if self.iface_path_list(call_node, self.ast.span(n), tys.len()) {
+            return;
+        }
         let found = match self.callees.get(&callee_node) {
             Some(c) => c
                 .written
@@ -4175,6 +4238,7 @@ impl Walk<'_, '_> {
         // on such a value fails the same bound for the same cause (decision
         // SL-D2). Another bound failing there is a cause of its own.
         let mut failed: HashSet<(Ty, Ty)> = HashSet::new();
+        let [reported, given] = self.impl_params_to_ifaces(&uses);
         for BoundUse {
             var,
             param: p,
@@ -4187,21 +4251,13 @@ impl Walk<'_, '_> {
             built,
         } in uses
         {
-            let t = self.tab.resolve(&var);
-            let mut free = Vec::new();
-            self.tab.free_vars(&t, &mut free);
-            if !free.is_empty() || seen.contains(&(span, p.clone())) {
+            if seen.contains(&(span, p.clone())) || reported.contains(&(span, p.clone())) {
                 continue;
             }
-            if self.env.lost_param(&t) {
+            let Some(t) = self.settled_use(&var) else {
                 continue;
-            }
-            // A std `impl` header line's parameter is an impl's (design 027).
-            let owner_kind = if self.env.std.is_header_param(&p) {
-                Some(SyntaxKind::ImplDecl)
-            } else {
-                self.env.ast(p.unit).and_then(|a| a.kind(p.owner))
             };
+            let owner_kind = self.owner_kind(&p);
             if self.report_cell_or_message(node, &t, span) {
                 seen.insert((span, p.clone()));
                 continue;
@@ -4232,6 +4288,13 @@ impl Walk<'_, '_> {
                     .map(|(_, v)| self.tab.resolve(v))
             };
             for b in self.env.bounds(&p) {
+                // A bound naming a parameter given a resource has that E0422.
+                let poisoned = b.args.iter().any(|a| {
+                    super::ty::find_param(a, 0, &|q| given.contains(&(span, q.clone()))).is_some()
+                });
+                if poisoned {
+                    continue;
+                }
                 let b = b.subst(&map);
                 if self.env.implements_in(&t, &b, self.unit) == Tri::No {
                     seen.insert((span, p.clone()));
@@ -4250,6 +4313,54 @@ impl Walk<'_, '_> {
                 }
             }
         }
+    }
+
+    /// The kind of node that declares type parameter `p`; a std `impl`
+    /// header line's parameter is an impl's (design 027).
+    fn owner_kind(&self, p: &ParamId) -> Option<SyntaxKind> {
+        if self.env.std.is_header_param(p) {
+            Some(SyntaxKind::ImplDecl)
+        } else {
+            self.env.ast(p.unit).and_then(|a| a.kind(p.owner))
+        }
+    }
+
+    /// The settled type a bound use's variable stands for, when it is
+    /// judged at all: decided, and not a parameter lost to an error.
+    fn settled_use(&self, var: &Ty) -> Option<Ty> {
+        let t = self.tab.resolve(var);
+        let mut free = Vec::new();
+        self.tab.free_vars(&t, &mut free);
+        (free.is_empty() && !self.env.lost_param(&t)).then_some(t)
+    }
+
+    /// E0422 at each call into an `impl` whose parameter, given to an
+    /// interface, takes a resource (decision GN-27b), once per call.
+    /// Returns the (call, parameter) pairs reported, and of those the ones
+    /// given a resource: a bound naming one that then fails gives no
+    /// E0240. A parameter that only may stand for a resource keeps its
+    /// bounds' E0240: they fail whatever it stands for.
+    fn impl_params_to_ifaces(&mut self, uses: &[BoundUse]) -> [HashSet<(Span, ParamId)>; 2] {
+        let mut reported: HashSet<(Span, ParamId)> = HashSet::new();
+        let mut given: HashSet<(Span, ParamId)> = HashSet::new();
+        let mut calls: HashSet<Span> = HashSet::new();
+        for u in uses {
+            if calls.contains(&u.span) || self.owner_kind(&u.param) != Some(SyntaxKind::ImplDecl) {
+                continue;
+            }
+            let Some(t) = self.settled_use(&u.var) else {
+                continue;
+            };
+            let params: Vec<ParamId> = u.vars.iter().map(|(q, _)| q.clone()).collect();
+            if let Some(resource) = self.impl_param_resource(&u.param, &t, &params, u.span) {
+                calls.insert(u.span);
+                reported.insert((u.span, u.param.clone()));
+                if resource {
+                    given.insert((u.span, u.param.clone()));
+                }
+            }
+        }
+        [reported, given]
     }
 
     /// Records that node `n` names std member `name` of `owner`.
@@ -5640,23 +5751,5 @@ fn has_param(t: &Ty, depth: usize) -> bool {
         Ty::Named(_, a) | Ty::Tuple(a) | Ty::Union(a) => a.iter().any(|x| has_param(x, depth + 1)),
         Ty::Fn(ps, r) => ps.iter().any(|(_, x)| has_param(x, depth + 1)) || has_param(r, depth + 1),
         _ => false,
-    }
-}
-
-/// Whether `t` names a type parameter of `owner`.
-fn holds_owner(t: &Ty, owner: u32, depth: usize) -> bool {
-    if depth > 64 {
-        return false;
-    }
-    match t {
-        Ty::Param(p) => p.owner == owner,
-        Ty::Named(_, xs) | Ty::Tuple(xs) | Ty::Union(xs) => {
-            xs.iter().any(|x| holds_owner(x, owner, depth + 1))
-        }
-        Ty::Fn(xs, r) => {
-            xs.iter().any(|(_, x)| holds_owner(x, owner, depth + 1))
-                || holds_owner(r, owner, depth + 1)
-        }
-        Ty::Unknown | Ty::Never | Ty::Unit | Ty::Prim(_) | Ty::Var(_) => false,
     }
 }
