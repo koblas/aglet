@@ -1,0 +1,8 @@
+module app.spec.live
+
+import app
+
+// The only use of `app.Crate<Int>`: it counts under plain `agl test`.
+fn test_crate(t: Test) {
+  t.equal(app.Crate(1).stable(), want: 0)
+}

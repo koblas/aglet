@@ -1,0 +1,12 @@
+module app
+
+fn test_generic_uses(t: Test) {
+  t.equal(Pair(a: 1, b: 2).keep(), want: Pair(a: 1, b: 2))
+  t.equal(Pair(a: true, b: false).keep(), want: Pair(a: true, b: false))
+  t.equal(use_mark(), want: 1)
+  t.equal(V(1) + V(2), want: V(3))
+  t.equal(V(1.5) + V(2.0), want: V(3.5))
+  t.equal(Plain(1).probe(), want: 0)
+  t.equal(use_grow(), want: 1)
+  t.equal(use_conv(), want: 2)
+}

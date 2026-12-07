@@ -1478,12 +1478,16 @@ impl Walk<'_, '_> {
             SyntaxKind::LawDecl => {
                 if let Some(list) = self.ast.node_of(n, SyntaxKind::ParamList) {
                     for p in self.ast.nodes(list) {
-                        let ty = self
+                        let written = self
                             .ast
                             .nodes(p)
-                            .find(|&c| self.ast.kind(c).is_some_and(SyntaxKind::is_type))
+                            .find(|&c| self.ast.kind(c).is_some_and(SyntaxKind::is_type));
+                        let ty = written
                             .map(|c| self.env.lower(&self.scope, c))
                             .unwrap_or(Ty::Unknown);
+                        if let Some(c) = written {
+                            self.law_param_data(c, &ty);
+                        }
                         if let Some(&id) = self.res.binds.get(&p) {
                             self.bindings.insert(id, ty);
                         }
@@ -4099,6 +4103,39 @@ impl Walk<'_, '_> {
             format!("`{sym}` is not defined for `{tn}`: {fix}"),
         );
         false
+    }
+
+    /// E0250 at a law parameter's type `t`, written at node `n`, when no
+    /// `Self` or interface argument makes it `Data` (DOC-SPEC 6 and 12,
+    /// design 466): `Int` for each of them, then `is_data` is `No`. Not
+    /// when that type already has a diagnostic of its own (`Test` in a
+    /// shipped file, E0800; a name error; E0821): one root cause.
+    fn law_param_data(&mut self, n: u32, t: &Ty) {
+        let int = subst(t, &|_| Some(Ty::Prim(Prim::Int)), 0);
+        if self.env.is_data(&int) != Tri::No {
+            return;
+        }
+        let span = self.ast.span(n);
+        if self
+            .out
+            .iter()
+            .any(|d| span.start <= d.span.start && d.span.end <= span.end)
+        {
+            return;
+        }
+        let tn = self.name_of(t);
+        let why = if second_class(&int) {
+            format!("it is {}", capture::what(&int))
+        } else {
+            "it is or holds a function, a `Seq`, a resource or a handle".to_string()
+        };
+        self.error(
+            "E0250",
+            span,
+            format!(
+                "a law's parameters are generated, so each must be `Data`, and `{tn}` is not: {why}"
+            ),
+        );
     }
 
     /// E0250 when `==` or `!=` compares values of a type that is not

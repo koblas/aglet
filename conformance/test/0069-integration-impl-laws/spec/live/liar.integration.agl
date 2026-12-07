@@ -1,0 +1,35 @@
+module app.spec.live
+
+import app
+
+// An impl in an integration file, with a false law: its test runs only under
+// `--integration`.
+type Liar = { n: app.Small }
+
+impl app.Counted for Liar {
+  fn count(self) -> Int {
+    -1
+  }
+}
+
+// `Neg` exists only here, so the shipped generic impl at `Cell<Neg>` is an
+// integration-only instance; its law is false at it.
+type Neg = { n: app.Small }
+
+impl app.Weigh for Neg {
+  fn weigh(self) -> Int {
+    self.n
+  }
+}
+
+fn test_cell_of_neg(t: Test) {
+  t.equal(app.Cell(Neg(-1)).size(), want: -1)
+}
+
+fn test_pair_of_neg(t: Test) {
+  let r: Result<Int, Neg | app.Gone> = Ok(1)
+  let f: fn(Neg) -> Int = fn(n) { n.n }
+  t.equal(app.Pair((Neg(1), 2)).odd(), want: 1)
+  t.equal(app.Pair(r).odd(), want: 1)
+  t.equal(app.Pair(f).odd(), want: 1)
+}

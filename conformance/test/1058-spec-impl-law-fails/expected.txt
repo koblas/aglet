@@ -1,0 +1,9 @@
+ok    app.test_double
+FAIL  app.spec.live.Fibber.Counted.never_negative.law
+      seed 0: replay with `agl test --seed 0`
+      spec/live/broken_spec.agl:7:10: law test: false for Fibber(0) after 1 shrink
+FAIL  app.Crate<Int>.Stable.positive.law
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:27:15: law test: false for Crate(0) after 1 shrink
+
+3 tests: 1 passed, 2 failed
