@@ -26,12 +26,14 @@ struct Normal {
     comments: Vec<String>,
 }
 
+/// Checks `out`, the formatting of `src` (parsed as `parsed`), and returns
+/// its parse.
 pub(super) fn self_check(
     src: &str,
     parsed: &Parsed,
     out: &str,
     root: Root,
-) -> Result<(), FmtError> {
+) -> Result<Parsed, FmtError> {
     let again = parse_root(out, root);
     if let Some(d) = again
         .diagnostics
@@ -63,7 +65,7 @@ pub(super) fn self_check(
             b.items.get(at)
         )));
     }
-    Ok(())
+    Ok(again)
 }
 
 fn text<'a>(src: &'a str, t: &Token) -> &'a str {
@@ -223,7 +225,7 @@ mod tests {
     fn check(src: &str, out: &str) -> Result<(), FmtError> {
         let src = format!("module m\n\n{src}\n");
         let out = format!("module m\n\n{out}\n");
-        self_check(&src, &parse_root(&src, Root::File), &out, Root::File)
+        self_check(&src, &parse_root(&src, Root::File), &out, Root::File).map(|_| ())
     }
 
     fn rejected(src: &str, out: &str) {

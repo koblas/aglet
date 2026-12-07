@@ -5,12 +5,13 @@
 //! one bit per comment: whether a newline precedes it. The pipeline is a gate
 //! (no syntax errors), comment attachment ([`trivia`]), tree to doc IR
 //! ([`build`]), group widths ([`measure`]), layout ([`print`]) and a
-//! self-check that re-parses the output ([`normalize`]). Every pass is
-//! iterative.
+//! self-check that re-parses the output ([`normalize`]), then the bodies of
+//! doc-comment examples ([`examples`]). Every pass is iterative.
 
 mod build;
 mod check;
 mod clauses;
+mod examples;
 mod imports;
 mod measure;
 mod normalize;
@@ -123,8 +124,23 @@ pub fn format(src: &str) -> Result<String, FmtError> {
 
 /// Formats `src`, already parsed as `root`. Returns `Syntax` when the parse
 /// has errors (a broken tree is never printed), and `Internal` when the
-/// output fails the self-check.
+/// output fails the self-check. At roots `File` and `Items`, the bodies of
+/// doc-comment examples are formatted too ([`examples`]).
 pub fn format_parsed(src: &str, parsed: &Parsed, root: Root) -> Result<String, FmtError> {
+    let examples = matches!(root, Root::File | Root::Items);
+    format_at(src, parsed, root, WIDTH, examples)
+}
+
+/// [`format_parsed`] at line width `width`, with the example pass when
+/// `examples`. An example body is formatted without it, so the pass never
+/// nests.
+pub(crate) fn format_at(
+    src: &str,
+    parsed: &Parsed,
+    root: Root,
+    width: usize,
+    examples: bool,
+) -> Result<String, FmtError> {
     if has_errors(parsed) {
         return Err(FmtError::Syntax(parsed.diagnostics.clone()));
     }
@@ -137,13 +153,16 @@ pub fn format_parsed(src: &str, parsed: &Parsed, root: Root) -> Result<String, F
                 "reordering clauses broke the parse".to_string(),
             ));
         }
-        return format_parsed(&ordered, &again, root);
+        return format_at(&ordered, &again, root, width, examples);
     }
     let trivia = trivia::attach(&parsed.tokens);
     let docs = build::build(src, parsed, trivia);
     let sizes = measure::measure(&docs);
-    let out = print::print(&docs, &sizes);
-    normalize::self_check(src, parsed, &out, root)?;
+    let out = print::print(&docs, &sizes, width);
+    let again = normalize::self_check(src, parsed, &out, root)?;
+    if examples {
+        return examples::format_examples(src, parsed, &out, &again);
+    }
     Ok(out)
 }
 

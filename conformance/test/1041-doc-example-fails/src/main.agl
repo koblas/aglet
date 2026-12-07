@@ -18,10 +18,11 @@ pub fn boom() -> Int {
   todo()
 }
 
-/// An unclosed fence still runs, and its failure is reported too.
+/// A second failing example is reported too.
 ///
 /// ```
 /// t.equal(triple(2), want: 7)
+/// ```
 pub fn triple(n: Int) -> Int {
   n * 3
 }

@@ -94,10 +94,11 @@ pub fn prose_only() -> Int { 0 }
 /// ```
 pub fn uses_time() -> Int { 1 }
 
-/// An unclosed fence still runs, to the end of the comment.
+/// A fence closed by the comment's last line runs.
 ///
 /// ```
 /// t.equal(triple(2), want: 6)
+/// ```
 pub fn triple(n: Int) -> Int {
   n * 3
 }

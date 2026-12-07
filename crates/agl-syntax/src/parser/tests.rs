@@ -734,3 +734,50 @@ fn a_balanced_item_between_unclosed_ones_is_not_read() {
     let src = format!("{}{extra}{}", open("a"), open("c"));
     assert_eq!(marked_lines(&src), [13]);
 }
+
+/// A file whose one function has a doc comment of `n` lines.
+fn documented(n: usize) -> String {
+    format!(
+        "module m\n\n{}pub fn f() -> Int {{ 1 }}\n",
+        "/// t.check(true)\n".repeat(n)
+    )
+}
+
+/// The cursor's resolve steps for parsing `src`.
+fn resolve_steps(src: &str) -> u64 {
+    use super::cursor::RESOLVE_STEPS;
+    let before = RESOLVE_STEPS.with(std::cell::Cell::get);
+    let p = parse_file(src);
+    assert!(p.diagnostics.is_empty(), "{:?}", codes(&p));
+    RESOLVE_STEPS.with(std::cell::Cell::get) - before
+}
+
+#[test]
+fn a_long_doc_comment_parses_in_linear_steps() {
+    let (n, twice) = (
+        resolve_steps(&documented(2_000)),
+        resolve_steps(&documented(4_000)),
+    );
+    assert!(
+        twice * 10 <= n * 22,
+        "{n} steps for 2000 doc lines, {twice} for 4000"
+    );
+}
+
+#[test]
+fn children_past_lead_of_a_documented_function_has_the_same_length_for_any_doc_comment() {
+    let past = |n: usize| {
+        let p = parse_file(&documented(n));
+        let f = p.tree.preorder().find_map(|e| match e {
+            WalkEvent::Enter(m) if p.tree.kind(m) == Some(SyntaxKind::FnDecl) => Some(m),
+            _ => None,
+        });
+        let f = f.expect("a FnDecl");
+        assert_eq!(
+            p.tree.children(f).len() - p.tree.children_past_lead(f).len(),
+            2 * n
+        );
+        p.tree.children_past_lead(f).len()
+    };
+    assert_eq!(past(10), past(1_000));
+}

@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": " let x = double(2)\n/// t.equal(x, want: 4)\n/// ```\n///\n/// ```\n/// ```\npub fn double(n: Int) -> Int {\n  n * 2\n}\n\nfn wwwwwwwwwwwwwwwwwwwwwwwwww() -> Int { 0 }\n\npub type Pair = { a: Int, b: Int }\n\nimpl Pair {\n  /// The line below is 101 columns: it breaks at this comment's narrower width.\n  ///\n  /// ```\n  /// let total = Pair(a: 1, b: 2).total() +\n  ///   Pair(a: 3, b: 4).total() +\n  ///   wwwwwwwwwwwwwwwwwwwwwwwwww(0)\n  /// t.check(total > 0)\n  /// ```\n  pub fn total(self) -> Int {\n    self.a + self.b\n  }\n}\n\n/// A final `return` goes, as in any function returning `()`. Fences are spelled one way.\n///\n/// ```\n/// t.equal(one(), want: 1)\n/// ```\n///\n/// ```text\n/// let   x  =  1\n/// ```\npub fn one() -> Int { 1 }\n\n/// A fence with trailing spaces is bare: this example runs and is formatted.\n///\n/// ```\n/// t.equal(one(), want: 1)\n/// ```\npub fn three() -> Int { 3 }\n\n/// A plain comment line inside an example is a comment of its body.\n///\n/// ```\n/// let y = 2\n/// // why two\n/// t.equal(y, want: 2)\n/// ```\npub fn four() -> Int { 4 }\n\n/// A plain comment line inside a block string is part of the string, so its value stays.\n///\n/// ```\n/// let s = \"\"\"\n///     // not content\n///         a\"\"\"\n/// t.equal(s, want: \"// not content\\n    a\")\n/// ```\npub fn five() -> Int { 5 }\n\n/// A blank line inside an example is a blank line of its body.\n///\n/// ```\n/// let y = 1\n///\n/// t.equal(y, want: 1)\n/// ```\npub fn six() -> Int { 6 }\n\n/// An unclosed fence is closed, and its body formatted.\n///\n/// ```\n/// t.equal(two(), want: 2)\n/// ```",
+            "span": {
+              "end": {
+                "col": 30,
+                "line": 86
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 4,
+                "line": 6
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 6
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 4,
+        "line": 6
+      }
+    }
+  }
+]

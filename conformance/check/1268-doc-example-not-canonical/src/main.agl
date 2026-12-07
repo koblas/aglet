@@ -1,0 +1,55 @@
+module app
+
+/// A non-canonical body is E0010, once for the file, with a safe fix.
+///
+/// ```
+/// t.equal(double( 2 ),want: 4)
+/// ```
+pub fn double(n: Int) -> Int {
+  n * 2
+}
+
+/// A typed rewrite inside an example is E0010 with its fix on the doc line.
+///
+/// ```
+/// let x = Int32(3)
+/// t.equal(x, want: 3)
+/// ```
+pub fn three() -> Int { 3 }
+
+/// A body that does not parse reports only its parse error, no E0010.
+///
+/// ```
+/// t.equal(double(1), want: )
+/// ```
+pub fn broken() -> Int { 1 }
+
+/// An example of a declaration with errors is not checked: no rewrite either.
+///
+/// ```
+/// let z = Int32(3)
+/// ```
+pub fn faulty() -> Missing { 1 }
+
+/// A plain comment line inside an example belongs in its body as `/// //`:
+/// the file's E0010 covers it.
+///
+/// ```
+/// let y = 2
+// why two
+/// t.equal(y, want: 2)
+/// ```
+pub fn two() -> Int { 2 }
+
+/// The checker reads a body as the formatter does: the plain comment line
+/// is part of the string, and the blank line is a body line.
+///
+/// ```
+/// let s = """
+// not content
+///     a"""
+/// let   n = 1
+
+/// t.equal(s, want: "// not content\n    a")
+/// ```
+pub fn five() -> Int { 5 }

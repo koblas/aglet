@@ -1,0 +1,193 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "2), want: 4)\n/// ```\npub fn double(n: Int) -> Int {\n  n * 2\n}\n\n/// A typed rewrite inside an example is E0010 with its fix on the doc line.\n///\n/// ```\n/// let x = Int32(3)\n/// t.equal(x, want: 3)\n/// ```\npub fn three() -> Int { 3 }\n\n/// A body that does not parse reports only its parse error, no E0010.\n///\n/// ```\n/// t.equal(double(1), want: )\n/// ```\npub fn broken() -> Int { 1 }\n\n/// An example of a declaration with errors is not checked: no rewrite either.\n///\n/// ```\n/// let z = Int32(3)\n/// ```\npub fn faulty() -> Missing { 1 }\n\n/// A plain comment line inside an example belongs in its body as `/// //`:\n/// the file's E0010 covers it.\n///\n/// ```\n/// let y = 2\n/// // why two\n/// t.equal(y, want: 2)\n/// ```\npub fn two() -> Int { 2 }\n\n/// The checker reads a body as the formatter does: the plain comment line\n/// is part of the string, and the blank line is a body line.\n///\n/// ```\n/// let s = \"\"\"\n///     // not content\n///         a\"\"\"\n/// let n = 1\n///",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 52
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 20,
+                "line": 6
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ": Int32",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 15
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 15
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 15
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 15
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 15
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 20,
+                "line": 15
+              }
+            }
+          }
+        ],
+        "title": "write `Int32` on the binding"
+      }
+    ],
+    "message": "a literal is not converted: write its type on the binding or let the context give it, as in `let x: Int32 = …`",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected an expression, found `)`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `Missing`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "E0161",
+    "docs": "agl explain E0161",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "_",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 51
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 51
+              }
+            }
+          }
+        ],
+        "title": "replace with `_`"
+      }
+    ],
+    "message": "`n` is never used",
+    "related": [],
+    "rule": "unused-binding",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 51
+      }
+    }
+  }
+]

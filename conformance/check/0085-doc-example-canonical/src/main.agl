@@ -1,0 +1,35 @@
+module app
+
+/// Canonical example bodies add no E0010.
+///
+/// ```
+/// let x = double(2)
+///
+/// t.equal(x, want: 4)
+/// ```
+///
+/// ```
+/// let y: Int32 = 3
+/// t.equal(y, want: 3)
+/// ```
+pub fn double(n: Int) -> Int {
+  n * 2
+}
+
+pub type Pair = { a: Int, b: Int }
+
+impl Pair {
+  /// ```
+  /// t.equal(Pair(a: 1, b: 2).total(), want: 3)
+  /// ```
+  pub fn total(self) -> Int {
+    self.a + self.b
+  }
+}
+
+/// A prose fence is not formatted, so its layout is free.
+///
+/// ```text
+/// let   x  =  1
+/// ```
+pub fn one() -> Int { 1 }

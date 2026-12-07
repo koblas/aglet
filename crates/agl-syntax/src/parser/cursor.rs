@@ -21,6 +21,13 @@ use std::cell::Cell;
 /// Looks allowed since the last bump before the cursor reports `Eof`.
 pub(crate) const FUEL: u32 = 1_000;
 
+#[cfg(test)]
+thread_local! {
+    /// The raw tokens the cursor has stepped over while resolving, on this
+    /// thread: a count of work for tests, free of the clock.
+    pub(crate) static RESOLVE_STEPS: Cell<u64> = const { Cell::new(0) };
+}
+
 pub(crate) struct Cursor<'t> {
     tokens: &'t [Token],
     /// The next raw token not yet consumed.
@@ -165,10 +172,18 @@ impl<'t> Cursor<'t> {
 
     /// Consumes raw token `i`, which lies at or after `pos`.
     pub(crate) fn bump_raw(&mut self, i: usize, cont: bool) {
+        self.skip_raw(i, cont);
+        self.resolve_cache();
+    }
+
+    /// Consumes raw token `i` as [`Cursor::bump_raw`] does, but leaves the
+    /// current token unresolved: a run of consumed tokens ends with a
+    /// `bump_raw`, which resolves once for the run. Until then the current
+    /// token is stale.
+    pub(crate) fn skip_raw(&mut self, i: usize, cont: bool) {
         self.pos = i.saturating_add(1);
         self.last_continues = cont;
         self.stuck.set(0);
-        self.resolve_cache();
     }
 
     pub(crate) fn out_of_fuel(&self) -> bool {
@@ -272,6 +287,8 @@ impl<'t> Cursor<'t> {
             .map_or((Mode::Sensitive, TokenKind::Eof), |r| (r.mode, r.closer));
         let mut i = from;
         loop {
+            #[cfg(test)]
+            RESOLVE_STEPS.with(|s| s.set(s.get() + 1));
             let k = self.raw_kind(i);
             if is_trivia(k) {
                 i += 1;
