@@ -1,0 +1,5 @@
+module app
+
+pub foreign resource type Stream = "free_stream"
+
+pub foreign fn stream_new() -> Option<Stream> = "stream_new"

@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0900",
+    "docs": "agl explain E0900",
+    "fixes": [],
+    "message": "foreign function `tick` is declared in package `app`, which `[grants] foreign` in agl.toml does not list: foreign code is off until a human grants it",
+    "related": [],
+    "rule": "foreign-without-grant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0901",
+    "docs": "agl explain E0901",
+    "fixes": [],
+    "message": "parameter `xs: List<Int>` of foreign function `tick` cannot cross to C: a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "related": [],
+    "rule": "foreign-signature-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 5
+      }
+    }
+  }
+]

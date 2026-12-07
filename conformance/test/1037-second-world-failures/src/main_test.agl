@@ -5,7 +5,7 @@ import std.net
 import std.task
 import std.testing
 
-fn one(clock: Clock) -> String { "one" }
+fn one(clock: Clock) -> Int { 1 }
 
 // No task runs in a second world (DOC-SPEC 11): each fails the test.
 fn test_a_group_in_a_second_world(t: Test) {
@@ -27,7 +27,7 @@ fn test_serve_in_a_second_world(t: Test) {
 fn test_a_stand_in_of_the_other_world(t: Test) {
   let other = t.simulated(seed: 1)
   testing.stand_in(t.io, stamp, with: one)
-  t.equal(stamped(other), want: "one")
+  t.equal(stamped(other), want: 1)
 }
 
 // Its draws show in a failure, the same under any `--seed`.
@@ -47,6 +47,6 @@ fn test_net_serve_in_a_second_world(t: Test) -> Result<(), net.Error | Cancelled
 // is not seen.
 fn test_a_stand_in_only_in_the_second_world(t: Test) {
   let other = t.simulated(seed: 1)
-  testing.stand_in(other, version, with: fn() -> String { "2.0" })
-  t.equal(inner(other), want: "2.0")
+  testing.stand_in(other, version, with: fn() -> Int { 20 })
+  t.equal(inner(other), want: 20)
 }

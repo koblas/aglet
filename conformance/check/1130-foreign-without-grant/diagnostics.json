@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0900",
+    "docs": "agl explain E0900",
+    "fixes": [],
+    "message": "foreign function `tick` is declared in package `app`, which `[grants] foreign` in agl.toml does not list: foreign code is off until a human grants it; also foreign: `Stream`, `stream_new` in `src/raw.agl`",
+    "related": [],
+    "rule": "foreign-without-grant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 5
+      }
+    }
+  }
+]

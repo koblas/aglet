@@ -3,9 +3,9 @@ module app
 import std.http
 import std.net
 
-foreign fn stamp(clock: Clock) -> String = "stamp"
+foreign fn stamp(clock: Clock) -> Int = "stamp"
 
-pub fn stamped(io: Io) -> String {
+pub fn stamped(io: Io) -> Int {
   stamp(io.clock)
 }
 
@@ -13,9 +13,9 @@ pub fn show(io: Io, req: http.Request) -> http.Response {
   http.text(200, "x")
 }
 
-foreign fn version() -> String = "version"
+foreign fn version() -> Int = "version"
 
-pub fn inner(io: Io) -> String {
+pub fn inner(io: Io) -> Int {
   version()
 }
 

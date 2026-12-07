@@ -1,0 +1,8 @@
+module app
+
+// A C symbol is a C identifier: a letter or `_`, then letters, digits or `_`.
+pub foreign resource type Stream = "_free_stream2"
+
+pub foreign fn open_stream() -> Option<Stream> = "ZSTD_createCStream"
+
+pub foreign fn tick() -> Int = "t"

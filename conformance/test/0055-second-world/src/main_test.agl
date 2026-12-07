@@ -7,11 +7,11 @@ import std.net
 import std.testing
 import std.time
 
-fn one(clock: Clock) -> String { "one" }
+fn one(clock: Clock) -> Int { 1 }
 
-fn two(clock: Clock) -> String { "two" }
+fn two(clock: Clock) -> Int { 2 }
 
-fn v1() -> String { "1.0" }
+fn v1() -> Int { 10 }
 
 fn test_a_second_world_has_its_own_files(t: Test) -> Result<(), fs.Error | Cancelled> {
   let other = t.simulated(seed: 1)
@@ -94,9 +94,9 @@ fn test_a_stand_in_belongs_to_its_world(t: Test) {
   testing.stand_in(t.io, stamp, with: one)
   testing.stand_in(other, stamp, with: two)
   testing.stand_in(t.io, version, with: v1)
-  t.equal(stamped(t.io), want: "one")
-  t.equal(stamped(other), want: "two")
-  t.equal(version(), want: "1.0")
+  t.equal(stamped(t.io), want: 1)
+  t.equal(stamped(other), want: 2)
+  t.equal(version(), want: 10)
 }
 
 // With no capability argument the test's world decides, even inside a
@@ -104,6 +104,6 @@ fn test_a_stand_in_belongs_to_its_world(t: Test) {
 fn test_a_call_with_no_capability_uses_the_test_world(t: Test) {
   let other = t.simulated(seed: 6)
   testing.stand_in(t.io, version, with: v1)
-  testing.stand_in(other, version, with: fn() -> String { "2.0" })
-  t.equal(other.within(time.seconds(1), fn(io) { inner(io) }), want: Finished("1.0"))
+  testing.stand_in(other, version, with: fn() -> Int { 20 })
+  t.equal(other.within(time.seconds(1), fn(io) { inner(io) }), want: Finished(10))
 }

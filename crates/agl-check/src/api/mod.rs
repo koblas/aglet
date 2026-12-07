@@ -33,7 +33,7 @@ pub struct ApiFile {
 }
 
 /// The capability types of spec section 8, the ones a `reaches` line lists.
-const CAPABILITIES: &[&str] = &[
+pub(crate) const CAPABILITIES: &[&str] = &[
     "Io", "Clock", "Net", "Fs", "Rand", "Env", "Proc", "Console", "Log", "Group",
 ];
 

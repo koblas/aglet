@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0999",
+    "docs": "agl explain E0999",
+    "fixes": [],
+    "message": "`[grants] foreign` must be a list of package names, as `foreign = [\"app\"]`",
+    "related": [],
+    "rule": "bad-manifest",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 7
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 11,
+        "line": 7
+      }
+    }
+  }
+]

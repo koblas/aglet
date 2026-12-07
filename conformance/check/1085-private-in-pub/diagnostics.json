@@ -73,19 +73,19 @@
     "code": "E0197",
     "docs": "agl explain E0197",
     "fixes": [],
-    "message": "type `Secret` is private to this module, but function `native` is `pub` and shows it to modules that cannot name it: mark `Secret` `pub`, or make function `native` private",
+    "message": "foreign type `Handle` is private to this module, but function `native` is `pub` and shows it to modules that cannot name it: mark `Handle` `pub`, or make function `native` private",
     "related": [
       {
-        "message": "`Secret` is declared here",
+        "message": "`Handle` is declared here",
         "span": {
           "end": {
-            "col": 12,
-            "line": 3
+            "col": 29,
+            "line": 18
           },
           "file": "src/main.agl",
           "start": {
-            "col": 6,
-            "line": 3
+            "col": 23,
+            "line": 18
           }
         }
       }
@@ -95,12 +95,12 @@
     "span": {
       "end": {
         "col": 32,
-        "line": 18
+        "line": 20
       },
       "file": "src/main.agl",
       "start": {
         "col": 26,
-        "line": 18
+        "line": 20
       }
     }
   },
@@ -130,12 +130,12 @@
     "span": {
       "end": {
         "col": 23,
-        "line": 20
+        "line": 22
       },
       "file": "src/main.agl",
       "start": {
         "col": 17,
-        "line": 20
+        "line": 22
       }
     }
   },
@@ -165,12 +165,12 @@
     "span": {
       "end": {
         "col": 34,
-        "line": 23
+        "line": 25
       },
       "file": "src/main.agl",
       "start": {
         "col": 28,
-        "line": 23
+        "line": 25
       }
     }
   },
@@ -200,12 +200,12 @@
     "span": {
       "end": {
         "col": 26,
-        "line": 26
+        "line": 28
       },
       "file": "src/main.agl",
       "start": {
         "col": 20,
-        "line": 26
+        "line": 28
       }
     }
   },
@@ -235,12 +235,12 @@
     "span": {
       "end": {
         "col": 27,
-        "line": 29
+        "line": 31
       },
       "file": "src/main.agl",
       "start": {
         "col": 21,
-        "line": 29
+        "line": 31
       }
     }
   },
@@ -270,12 +270,12 @@
     "span": {
       "end": {
         "col": 26,
-        "line": 33
+        "line": 35
       },
       "file": "src/main.agl",
       "start": {
         "col": 20,
-        "line": 33
+        "line": 35
       }
     }
   },
@@ -305,12 +305,12 @@
     "span": {
       "end": {
         "col": 30,
-        "line": 40
+        "line": 42
       },
       "file": "src/main.agl",
       "start": {
         "col": 24,
-        "line": 40
+        "line": 42
       }
     }
   },
@@ -340,12 +340,12 @@
     "span": {
       "end": {
         "col": 24,
-        "line": 46
+        "line": 48
       },
       "file": "src/main.agl",
       "start": {
         "col": 18,
-        "line": 46
+        "line": 48
       }
     }
   },
@@ -375,12 +375,12 @@
     "span": {
       "end": {
         "col": 32,
-        "line": 55
+        "line": 57
       },
       "file": "src/main.agl",
       "start": {
         "col": 26,
-        "line": 55
+        "line": 57
       }
     }
   },
@@ -410,12 +410,12 @@
     "span": {
       "end": {
         "col": 38,
-        "line": 57
+        "line": 59
       },
       "file": "src/main.agl",
       "start": {
         "col": 32,
-        "line": 57
+        "line": 59
       }
     }
   }

@@ -1,0 +1,142 @@
+[
+  {
+    "code": "E0902",
+    "docs": "agl explain E0902",
+    "fixes": [],
+    "message": "the C symbol of foreign type `Stream` must be a C identifier, a letter or `_` followed by letters, digits or `_`, but it is empty: write the name the C library exports",
+    "related": [],
+    "rule": "foreign-symbol",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 36,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0902",
+    "docs": "agl explain E0902",
+    "fixes": [],
+    "message": "the C symbol of foreign type `Frame` must be a C identifier, a letter or `_` followed by letters, digits or `_`, but `free frame` is not a C identifier: write the name the C library exports",
+    "related": [],
+    "rule": "foreign-symbol",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 47,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 35,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0902",
+    "docs": "agl explain E0902",
+    "fixes": [],
+    "message": "the C symbol of foreign function `empty` must be a C identifier, a letter or `_` followed by letters, digits or `_`, but it is empty: write the name the C library exports",
+    "related": [],
+    "rule": "foreign-symbol",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0902",
+    "docs": "agl explain E0902",
+    "fixes": [],
+    "message": "the C symbol of foreign function `spaced` must be a C identifier, a letter or `_` followed by letters, digits or `_`, but `ZSTD compressBound` is not a C identifier: write the name the C library exports",
+    "related": [],
+    "rule": "foreign-symbol",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 54,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0902",
+    "docs": "agl explain E0902",
+    "fixes": [],
+    "message": "the C symbol of foreign function `digit` must be a C identifier, a letter or `_` followed by letters, digits or `_`, but `2fast` is not a C identifier: write the name the C library exports",
+    "related": [],
+    "rule": "foreign-symbol",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0902",
+    "docs": "agl explain E0902",
+    "fixes": [],
+    "message": "the C symbol of foreign function `dashed` must be a C identifier, a letter or `_` followed by letters, digits or `_`, but `free-it` is not a C identifier: write the name the C library exports",
+    "related": [],
+    "rule": "foreign-symbol",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 43,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0902",
+    "docs": "agl explain E0902",
+    "fixes": [],
+    "message": "the C symbol of foreign function `dotted` must be a C identifier, a letter or `_` followed by letters, digits or `_`, but `lib.call` is not a C identifier: write the name the C library exports",
+    "related": [],
+    "rule": "foreign-symbol",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 44,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 16
+      }
+    }
+  }
+]

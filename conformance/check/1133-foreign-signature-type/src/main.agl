@@ -1,0 +1,92 @@
+module app
+
+import std.c
+import std.fs
+import std.rand
+
+pub foreign resource type Stream = "free_stream"
+
+pub type Point = { x: Int, y: Int }
+
+pub type Shape =
+  | Dot
+  | Square(side: Int)
+
+pub type Meters = new Int
+
+pub resource type Lease = { id: Int }
+
+// Records, sums, collections, tuples and function values do not cross.
+pub foreign fn list(xs: List<Int>) -> Int = "f1"
+
+pub foreign fn pair(p: (Int, Int)) -> Int = "f2"
+
+pub foreign fn point(p: Point) -> Int = "f3"
+
+pub foreign fn shape(s: Shape) -> Int = "f4"
+
+pub foreign fn call(f: fn(Int) -> Int) -> Int = "f5"
+
+// Only `c.Size` among newtypes and refinements.
+pub foreign fn natural(n: Natural) -> Int = "f6"
+
+pub foreign fn meters(m: Meters) -> Int = "f7"
+
+// Only a foreign resource type, not another resource.
+pub foreign fn lease(l: Lease) -> Int = "f8"
+
+pub foreign fn file(f: fs.File) -> Int = "f9"
+
+// Only the capability types themselves.
+pub foreign fn secure(r: rand.Secure) -> Int = "f10"
+
+pub foreign fn task(t: Task<Int>) -> Int = "f11"
+
+// `Option` only as a result.
+pub foreign fn maybe(n: Option<Int>) -> Int = "f12"
+
+pub foreign fn maybe_stream(s: Option<Stream>) -> Int = "f13"
+
+// `mut` only on `Bytes`, `take` only on a foreign resource.
+pub foreign fn bump(n: mut Int) -> Int = "f14"
+
+pub foreign fn poke(s: mut Stream) -> Int = "f15"
+
+pub foreign fn keep(b: take Bytes) -> Int = "f16"
+
+pub foreign fn hold(io: take Io) -> Int = "f17"
+
+// A foreign fn is top-level: no `self`, no `Self`.
+pub foreign fn method(self) -> Int = "f18"
+
+pub foreign fn me(x: Self) -> Int = "f19"
+
+// A C function cannot return a lent buffer.
+pub foreign fn name() -> String = "f20"
+
+pub foreign fn data() -> Bytes = "f21"
+
+pub foreign fn c_name() -> c.Str = "f22"
+
+// A capability is only a parameter.
+pub foreign fn io() -> Io = "f24"
+
+// `Option` only of a foreign resource type.
+pub foreign fn maybe_int() -> Option<Int> = "f25"
+
+pub foreign fn lease_new() -> Lease = "f26"
+
+pub foreign fn maybe_lease() -> Option<Lease> = "f27"
+
+pub foreign fn maybe_maybe() -> Option<Option<Stream>> = "f28"
+
+// An unknown type inside `Option` is E0199 alone.
+pub foreign fn maybe_missing() -> Option<Missing> = "f29"
+
+// An unknown type is E0199 alone.
+pub foreign fn unknown(x: Missing) -> Int = "f23"
+
+// A caller sees the declared type: no E0200.
+pub fn caller() -> Int {
+  list([1])
+}

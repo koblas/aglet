@@ -1,0 +1,4 @@
+module app
+
+// A written `-> ()` is no result: E0010 alone, no E0901.
+pub foreign fn flush() -> () = "flush"

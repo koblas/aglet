@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0999",
+    "docs": "agl explain E0999",
+    "fixes": [],
+    "message": "`grants` must be a table: `[grants]` then `foreign = [\"<package>\"]`",
+    "related": [],
+    "rule": "bad-manifest",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 1
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 10,
+        "line": 1
+      }
+    }
+  }
+]

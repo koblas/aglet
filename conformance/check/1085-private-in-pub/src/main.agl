@@ -15,7 +15,9 @@ pub fn bounded<T: Hidden>(x: T) -> Int {
   x.hide()
 }
 
-pub foreign fn native(s: Secret) -> Int = "native"
+foreign resource type Handle = "free_handle"
+
+pub foreign fn native(h: Handle) -> Int = "native"
 
 pub let origin: Secret = Secret(0)
 

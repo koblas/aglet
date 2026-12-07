@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 30,
+                "line": 4
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 24,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 4
+      }
+    }
+  }
+]
