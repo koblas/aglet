@@ -1,0 +1,13 @@
+module app
+
+import billing
+
+// A function value inside an argument counts, not only one at its root:
+// the dependency may run `item`, which reads the constant that calls it
+// (decisions TL-6, TL-11l).
+
+fn item(x: Int) -> Int {
+  x + listed
+}
+
+let listed: Int = billing.apply_all([item])

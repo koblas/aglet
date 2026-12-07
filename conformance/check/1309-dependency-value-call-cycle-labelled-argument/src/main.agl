@@ -1,0 +1,12 @@
+module app
+
+import billing
+
+// A labelled argument is an argument: the dependency may run `tag`, which
+// reads the constant that calls it (decisions TL-6, TL-11l).
+
+fn tag(x: Int) -> Int {
+  x + labelled
+}
+
+let labelled: Int = billing.apply(1, with: tag)

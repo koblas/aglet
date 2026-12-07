@@ -1,0 +1,17 @@
+module app
+
+import billing
+
+// A value of a type parameter with no bound may be a function: the
+// dependency may run `step`, handed to it through `via`, and `step` reads
+// the constant that calls `via` (decisions TL-6, TL-11l).
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+fn via<F>(f: F) -> Int {
+  billing.apply(f)
+}
+
+let limit: Int = via(step)

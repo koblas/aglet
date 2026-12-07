@@ -1,0 +1,37 @@
+[
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `limit` needs its own value: its initializer calls `step`, which reads `limit`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 38,
+            "line": 15
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 18,
+            "line": 15
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 15
+      }
+    }
+  }
+]

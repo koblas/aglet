@@ -1,0 +1,15 @@
+module app
+
+// `Foo.zero()` never mentions the owner's `T`, which needs no deciding
+// (DOC-SPEC 6), but its own `U` is a type argument nothing decides
+// (decisions T-9d, T-9f).
+
+pub type Foo<T> = { v: Int }
+
+impl<T> Foo<T> {
+  pub fn zero<U: Data>() -> Int { 0 }
+}
+
+fn use_it() -> Int {
+  Foo.zero()
+}
