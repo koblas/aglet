@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0351",
+    "docs": "agl explain E0351",
+    "fixes": [],
+    "message": "`Put.put` takes `Self` as a parameter, not as a receiver, so a union cannot be its `Self`: `match` on the union and pass each member to it",
+    "related": [],
+    "rule": "union-lacks-interface",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Word` does not implement `Put`, so `Put.put` cannot take it",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 30
+      }
+    }
+  }
+]

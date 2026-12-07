@@ -62,7 +62,8 @@ fn int_open(i: Int) -> Int {
 }
 
 // An inherent `title` on `Word`, below the `LongWord` impl the path runs:
-// which one `w.title()` runs waits on ruling #503, so the path stays.
+// `w.title()` runs the inherent one (ruling #503), so the path is the one
+// spelling of the hidden interface method.
 interface Titled {
   fn title(self) -> String
 }

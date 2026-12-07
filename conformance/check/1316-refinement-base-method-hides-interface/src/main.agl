@@ -1,0 +1,70 @@
+module app
+
+// `w.len()` is the base's `String.len`, an `Int`, not the `Lenny` impl's
+// `len` on the refinement's own level (DOC-SPEC 5, ruling #503): using it
+// as a `String` is E0200. Outside a call, `l.title` is `Word`'s inherent
+// method, not `LongWord`'s `Titled` one: a method value, E0199 as for any
+// inherent method.
+interface Lenny {
+  fn len(self) -> String
+}
+
+type Word = String matching "[a-z]+"
+
+impl Lenny for Word {
+  fn len(self) -> String { "lenny" }
+}
+
+fn wrong(w: Word) -> String {
+  w.len()
+}
+
+interface Titled {
+  fn title(self) -> String
+}
+
+type LongWord = Word len 3..=8
+
+impl Word {
+  fn title(self) -> String { "inherent" }
+}
+
+impl Titled for LongWord {
+  fn title(self) -> String { "titled" }
+}
+
+fn value(l: LongWord) -> String {
+  let f = l.title
+  return f()
+}
+
+// A constant on a base level is named through the level that declares it.
+impl Word {
+  let limit: Int = 3
+}
+
+fn constant(l: LongWord) -> Int {
+  l.limit
+}
+
+// With no inherent `go` on any level, two interfaces of one level that
+// both declare it are still E0220 from a refinement above it.
+interface Ga {
+  fn go(self) -> Int
+}
+
+interface Gb {
+  fn go(self) -> Int
+}
+
+impl Ga for Word {
+  fn go(self) -> Int { 1 }
+}
+
+impl Gb for Word {
+  fn go(self) -> Int { 2 }
+}
+
+fn two_ifaces(l: LongWord) -> Int {
+  l.go()
+}

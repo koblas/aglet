@@ -1,0 +1,37 @@
+module app
+
+// An interface path whose function takes `Self` in a parameter that is not
+// a receiver settles `Self` at the argument's own refinement level, as a
+// receiver does (DOC-SPEC 5, 12; decisions IV-22b, IV-22h). The impl that
+// runs is on `Int`, an open root: no type path is known to reach it, so the
+// interface path is the one spelling (IP-4). The other `Self` arguments
+// are checked at the level of that impl, so either order is accepted.
+interface Tag {
+  fn tag(x: Self) -> Int
+}
+
+interface Mk {
+  fn mk(x: Self, y: Self) -> Int
+}
+
+type Tiny = Int in 0..=10
+
+impl Tag for Int {
+  fn tag(x: Int) -> Int { 1 }
+}
+
+impl Mk for Int {
+  fn mk(x: Int, y: Int) -> Int { 2 }
+}
+
+fn root_level(t: Tiny) -> Int {
+  Tag.tag(t)
+}
+
+fn refined_first(t: Tiny, i: Int) -> Int {
+  Mk.mk(t, i)
+}
+
+fn refined_second(t: Tiny, i: Int) -> Int {
+  Mk.mk(i, t)
+}

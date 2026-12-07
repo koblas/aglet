@@ -2238,25 +2238,42 @@ impl<'a> Env<'a> {
     /// subtyping; DOC-SPEC 12). A chain that meets a cycle of bases has
     /// nothing past the level on it: the cycle's E0254 is the one report.
     /// Past the levels [`Env::levels`] gives there is nothing either, so
-    /// the calls of a chain that is too deep are silent.
+    /// the calls of a chain that is too deep are silent. The inherent
+    /// members of every level come before any interface method of any
+    /// level (DOC-SPEC 5, ruling #503); within each kind the nearest level
+    /// wins.
     fn method_of(&self, t: &Ty, name: &str) -> Found {
-        self.levels(t)
-            .find_map(|l| match self.method_here(&l, name) {
+        let first = |here: fn(&Self, &Ty, &str) -> Found| {
+            self.levels(t).find_map(|l| match here(self, &l, name) {
                 Found::Nothing => None,
                 found => Some(found),
             })
+        };
+        first(Self::inherent_here)
+            .or_else(|| first(Self::iface_here))
             .unwrap_or(Found::Nothing)
     }
 
-    fn method_here(&self, t: &Ty, name: &str) -> Found {
+    /// `t`'s own inherent member `name`, or the one its prelude listing
+    /// gives; not a type parameter's.
+    fn inherent_here(&self, t: &Ty, name: &str) -> Found {
         if let Some(it) = self.method(t, name) {
             return Found::Own(it);
         }
+        if matches!(t, Ty::Param(_)) {
+            return Found::Nothing;
+        }
+        match self.std.member(t, name) {
+            Some(sig) => Found::Std(Rc::clone(sig)),
+            None => Found::Nothing,
+        }
+    }
+
+    /// The interface method `name` of `t` itself: from a type parameter's
+    /// bounds, or from the impls for `t`.
+    fn iface_here(&self, t: &Ty, name: &str) -> Found {
         if let Ty::Param(p) = t {
             return self.param_method(p, t, name);
-        }
-        if let Some(sig) = self.std.member(t, name) {
-            return Found::Std(Rc::clone(sig));
         }
         let key = impl_key(t);
         // A second impl of one interface for one type breaks coherence
@@ -2356,15 +2373,21 @@ impl<'a> Env<'a> {
     /// impl applies to every type (decision IP-5). A chain that meets a
     /// cycle, or is deeper than `MAX_DEPTH`, has none past that point.
     pub(crate) fn impl_for(&self, t: &Ty, iface: &Def) -> Option<&ImplEntry<'a>> {
-        let here = |t: &Ty| {
-            let key = impl_key(t);
-            self.impls_for(t).find(|e| {
-                e.iface.as_ref() == Some(iface)
-                    && (e.key == ImplKey::Blanket
-                        || (key.as_ref() == Some(&e.key) && target_fits(&e.target, e.node, t, 0)))
-            })
-        };
-        here(t).or_else(|| self.levels(t).skip(1).find_map(|l| here(&l)))
+        self.impl_here(t, iface).or_else(|| {
+            self.levels(t)
+                .skip(1)
+                .find_map(|l| self.impl_here(&l, iface))
+        })
+    }
+
+    /// The impl of `iface` for `t` itself, not for a base of its chain.
+    pub(crate) fn impl_here(&self, t: &Ty, iface: &Def) -> Option<&ImplEntry<'a>> {
+        let key = impl_key(t);
+        self.impls_for(t).find(|e| {
+            e.iface.as_ref() == Some(iface)
+                && (e.key == ImplKey::Blanket
+                    || (key.as_ref() == Some(&e.key) && target_fits(&e.target, e.node, t, 0)))
+        })
     }
 
     /// Whether `t`'s refinement chain meets a cycle of bases, a level

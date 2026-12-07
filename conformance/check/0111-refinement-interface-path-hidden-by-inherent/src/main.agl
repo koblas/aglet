@@ -1,0 +1,46 @@
+module app
+
+// An inherent function of a refinement's chain hides the interface's of
+// the same name, so the interface path is the one way to call the hidden
+// one (DOC-SPEC 5): accepted, with `Self` at the argument's level and the
+// remaining `Self` arguments checked at the level of the impl that runs
+// (decision IV-22h).
+interface Tag {
+  fn tag(x: Self) -> Int
+}
+
+interface Mk {
+  fn mk(x: Self; y: Self) -> Int
+}
+
+type Tiny = Int in 0..=9
+
+impl Tiny {
+  fn tag(x: Tiny) -> Int { 0 }
+}
+
+impl Tag for Tiny {
+  fn tag(x: Tiny) -> Int { 2 }
+}
+
+fn one(a: Tiny) -> Int {
+  Tag.tag(a)
+}
+
+type Word = String matching "[a-z]+"
+
+type LongWord = Word len 3..=8
+
+type Short = LongWord len 3..=4
+
+impl Word {
+  fn mk(x: Word; y: Word) -> Int { 0 }
+}
+
+impl Mk for LongWord {
+  fn mk(x: LongWord; y: LongWord) -> Int { 2 }
+}
+
+fn two(a: Short, c: LongWord) -> Int {
+  Mk.mk(a, y: c)
+}

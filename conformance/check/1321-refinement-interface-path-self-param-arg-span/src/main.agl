@@ -1,0 +1,31 @@
+module app
+
+// With no receiver, the argument at the first `Self` parameter settles
+// `Self`, so a type that cannot be `Self` is reported there, not at the
+// first argument (decision IV-22h). A union cannot be `Self` of a function
+// that takes it (UN-7): E0351 at `u`. A refinement no level of which
+// implements `Put` is E0240 at `w`.
+interface Put {
+  fn put(n: Int, x: Self) -> Int
+}
+
+type Word = String matching "[a-z]+"
+
+type A = new Int
+
+type B = new Int
+
+impl Put for A {
+  fn put(n: Int, x: A) -> Int { n }
+}
+
+fn union_arg(r: Result<Int, A | B>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(u) => Put.put(1, u),
+  }
+}
+
+fn no_impl(w: Word) -> Int {
+  Put.put(1, w)
+}

@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Word` does not implement `Tag`, so `Tag.tag` cannot take it",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Pct` does not implement `Dbl`, so `Dbl.dbl` cannot take it: a refinement does not take `Dbl` from its base, as its members can hand back or write back `Self`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 34
+      }
+    }
+  }
+]

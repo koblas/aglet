@@ -1,0 +1,52 @@
+module app
+
+// A refinement has the inherent methods of every level of its base chain,
+// tried before any interface method, those of its own `impl` included
+// (DOC-SPEC 5, ruling #503): `w.len()` is `String.len`, an `Int`, though
+// `Word`'s `Lenny` impl has a `len` that hands back a `String`. The hidden
+// interface method is reached by its interface path, which is then the one
+// spelling of that call and not E0199. A second interface with `len` on
+// the same level is no E0220: the inherent method comes first.
+interface Lenny {
+  fn len(self) -> String
+}
+
+interface Measure {
+  fn len(self) -> String
+}
+
+type Word = String matching "[a-z]+"
+
+type LongWord = Word len 3..=8
+
+impl Lenny for Word {
+  fn len(self) -> String { "lenny" }
+}
+
+impl Measure for Word {
+  fn len(self) -> String { "measure" }
+}
+
+fn base_len(w: Word) -> Int {
+  w.len()
+}
+
+fn base_len_two_levels(w: LongWord) -> Int {
+  w.len()
+}
+
+fn hidden(w: Word) -> String {
+  Lenny.len(w)
+}
+
+fn hidden_two_levels(w: LongWord) -> String {
+  Lenny.len(w)
+}
+
+fn bounded<T: Lenny>(x: T) -> String {
+  x.len()
+}
+
+fn through_bound(w: LongWord) -> String {
+  bounded(w)
+}

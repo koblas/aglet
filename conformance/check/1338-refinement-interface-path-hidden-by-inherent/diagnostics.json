@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "LongWord.of(b)",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 25
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 25
+              }
+            }
+          }
+        ],
+        "title": "check it with `LongWord.of`, which returns an `Option<LongWord>`"
+      }
+    ],
+    "message": "only a literal is proved to fit `LongWord`, and this value is not one",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 25
+      }
+    }
+  }
+]

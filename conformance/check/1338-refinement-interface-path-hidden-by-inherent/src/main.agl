@@ -1,0 +1,26 @@
+module app
+
+// The interface path to a function an inherent one hides checks its
+// remaining `Self` arguments at the level of the impl that runs,
+// `LongWord`: a `Word` is not proved to fit it, E0700 (decision IV-22h).
+interface Mk {
+  fn mk(x: Self; y: Self) -> Int
+}
+
+type Word = String matching "[a-z]+"
+
+type LongWord = Word len 3..=8
+
+type Short = LongWord len 3..=4
+
+impl Word {
+  fn mk(x: Word; y: Word) -> Int { 0 }
+}
+
+impl Mk for LongWord {
+  fn mk(x: LongWord; y: LongWord) -> Int { 2 }
+}
+
+fn bad(a: Short, b: Word) -> Int {
+  Mk.mk(a, y: b)
+}

@@ -1,0 +1,16 @@
+module app
+
+// An interface path whose `Self` an argument settles reports a type that
+// does not implement the interface at that argument, as it does a
+// receiver (decision IV-22h): here a type parameter with no bound.
+interface Tag {
+  fn tag(x: Self) -> Int
+}
+
+impl Tag for Int {
+  fn tag(x: Int) -> Int { x }
+}
+
+fn unbound<T>(x: T) -> Int {
+  Tag.tag(x)
+}
