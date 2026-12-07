@@ -96,6 +96,7 @@ pub(super) fn contract_tests<'c>(
                     col: lc.col,
                 },
                 kind: ir::TestKind::Contract,
+                discard_overflow: false,
             });
         }
     }

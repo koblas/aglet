@@ -77,6 +77,26 @@ impl Ord for Bit {
   }
 }
 
+// `+` on a type that holds a `Float` is tested for commutativity only:
+// the operator table excepts `Float` from associativity.
+pub type Meters = { v: Float }
+
+impl Add for Meters {
+  fn add(self, other: Meters) -> Meters {
+    Meters(self.v + other.v)
+  }
+}
+
+// Plain `Int` addition: the draws that overflow are discarded, and the
+// rest hold both laws.
+pub type Tally = { n: Int }
+
+impl Add for Tally {
+  fn add(self, other: Tally) -> Tally {
+    Tally(self.n + other.n)
+  }
+}
+
 // Skipped (no line): a generic impl has no concrete `Self` to generate.
 pub type Box<T> = { item: T }
 

@@ -13,17 +13,11 @@ FAIL  app.Hot.Ord.transitive.law
       seed 0: replay with `agl test --seed 0`
       src/main.agl:8:6: trap Overflow: the result does not fit `Int`
       src/main.agl:6:6: law test: failed for (Hot(-2), Hot(0), Hot(0)) after 64 shrinks
-FAIL  app.Big.Add.associative.law
-      seed 0: replay with `agl test --seed 0`
-      src/main.agl:16:9: trap Overflow: the result does not fit `Int`
-      src/main.agl:14:6: law test: failed for (Big(0), Big(-1), Big(-9223372036854775808)) after 64 shrinks
-FAIL  app.Big.Add.commutative.law
-      seed 0: replay with `agl test --seed 0`
-      src/main.agl:16:9: trap Overflow: the result does not fit `Int`
-      src/main.agl:14:6: law test: failed for (Big(-1), Big(-9223372036854775808)) after 63 shrinks
+ok    app.Big.Add.associative.law
+ok    app.Big.Add.commutative.law
 FAIL  app.Chaos.Ord.antisymmetric.law
       seed 0: replay with `agl test --seed 0`
       src/main.agl:23:6: law test: false for (Chaos(0), Chaos(0)) after 2 shrinks
 ok    app.Chaos.Ord.transitive.law
 
-10 tests: 2 passed, 8 failed
+10 tests: 4 passed, 6 failed

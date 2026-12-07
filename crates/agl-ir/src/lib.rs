@@ -350,6 +350,9 @@ pub struct ContractTest {
     /// The function's name; for a law, the interface in the `impl` header.
     pub loc: Loc,
     pub kind: TestKind,
+    /// A law the operator table states in prose: a draw whose call traps
+    /// `Overflow` is discarded, not a failure (DOC-SPEC 6).
+    pub discard_overflow: bool,
 }
 
 /// What a [`ContractTest`] checks.

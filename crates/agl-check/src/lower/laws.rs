@@ -7,7 +7,9 @@
 //! test per law: a written law is lowered as an instance with `Self` and
 //! the interface's parameters bound to the `impl`'s types; a law of a
 //! prelude interface is built here as a function. A law the operator
-//! table states in prose runs only when the implementing type is `Data`;
+//! table states in prose runs only when the implementing type is `Data`,
+//! associativity not on one that holds a float, and discards a draw that
+//! overflows;
 //! a `law` block, written or `Ord`'s, whose parameters are not all `Data`
 //! fails as not built.
 
@@ -85,7 +87,13 @@ pub(super) fn law_tests<'c>(
             }
             Some(Def::Prelude(i)) => {
                 let data = env.is_data(&e.target) == Tri::Yes;
+                // `+` and `*` are not associative on `Float` (operator
+                // table), nor on a type that holds one.
+                let float = data && codec::holds_float(&cx, codec::codec(&cx, &e.target));
                 for &law in builtin_laws(env, i, &e.target) {
+                    if float && law.associative() {
+                        continue;
+                    }
                     // The operator table's prose laws run only on `Data`;
                     // `Ord`'s are `law` blocks, so a type with no generator
                     // fails them as not built, as a written law (LT-2).
@@ -97,7 +105,7 @@ pub(super) fn law_tests<'c>(
                         continue;
                     };
                     let func = builtin(&cx, &head, law, &e.target);
-                    out.push(head.test(law.name(), func, args));
+                    out.push(head.test(law.name(), func, args, !law.written()));
                 }
             }
             _ => {}
@@ -156,13 +164,16 @@ impl Head {
         })
     }
 
-    fn test(&self, law: &str, func: FuncId, args: ir::CodecId) -> ir::ContractTest {
+    /// The test of law `law`; `prose` for one the operator table states,
+    /// whose overflowing draws are discarded (DOC-SPEC 6).
+    fn test(&self, law: &str, func: FuncId, args: ir::CodecId, prose: bool) -> ir::ContractTest {
         ir::ContractTest {
             name: format!("{}.{law}.law", self.prefix),
             func,
             args,
             loc: self.loc,
             kind: ir::TestKind::Law,
+            discard_overflow: prose,
         }
     }
 }
@@ -233,7 +244,7 @@ fn written<'c>(
             Ok(id) => id,
             Err(why) => unbuilt(cx, format!("{}.{law_name}", head.prefix), why, head.loc),
         };
-        out.push(head.test(law_name, func, args));
+        out.push(head.test(law_name, func, args, false));
     }
     out
 }
@@ -281,6 +292,12 @@ impl Law {
     /// the operator table stating it in prose.
     fn written(self) -> bool {
         matches!(self, Law::OrdAntisymmetric | Law::OrdTransitive)
+    }
+
+    /// Whether it is an associativity law, which the operator table
+    /// excepts on `Float`.
+    fn associative(self) -> bool {
+        matches!(self, Law::AddAssociative | Law::MulAssociative)
     }
 }
 

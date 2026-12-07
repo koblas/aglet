@@ -58,7 +58,7 @@ pub enum FailureKind {
     Misuse,
     /// No generated value met a refinement, or a contract test's
     /// `requires` discarded over 90% of its argument sets (E0830; design
-    /// 427).
+    /// 427), or a prose law's draws overflowed until under 100 were left.
     Generation,
 }
 
@@ -439,6 +439,9 @@ fn run_contract_once(
             .collect(),
         Ok(forall::Contracted::Discarded(text, clause)) => {
             vec![line(FailureKind::Generation, text, vec![clause])]
+        }
+        Ok(forall::Contracted::Overflowed(text)) => {
+            vec![line(FailureKind::Generation, text, Vec::new())]
         }
         Err(f) => {
             // A trap while generating names what it interrupted after it.

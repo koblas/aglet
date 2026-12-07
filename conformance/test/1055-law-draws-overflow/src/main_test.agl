@@ -1,0 +1,5 @@
+module app
+
+fn test_mass(t: Test) {
+  t.equal(Mass(4611686018427387904).n, want: 4611686018427387904)
+}

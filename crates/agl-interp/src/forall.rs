@@ -1281,7 +1281,9 @@ impl Interp<'_> {
     /// `min(d, 99)`, until [`RUNS`] satisfy `requires`; a function with no
     /// parameters is called once, and a false `requires` there is E0830
     /// too. A law has no `requires`, and fails when it yields `false` as
-    /// well as when it traps. The first set that fails is shrunk.
+    /// well as when it traps, except that a prose law discards a set that
+    /// traps `Overflow` as `requires` would. The first set that fails is
+    /// shrunk.
     pub(crate) fn contract(&mut self, ct: &ContractTest) -> Eval<Contracted> {
         let prog = self.program();
         let Some(f) = prog.funcs.get(ct.func as usize) else {
@@ -1298,6 +1300,7 @@ impl Interp<'_> {
         };
         let edges = edges_of(prog, ct.args);
         let mut discards = vec![0u64; clauses.len()];
+        let mut overflowed = 0u64;
         let mut accepted = 0u64;
         let mut found = None;
         for d in 0..draws {
@@ -1313,6 +1316,7 @@ impl Interp<'_> {
                         *n += 1;
                     }
                 }
+                Call::Overflowed => overflowed += 1,
                 Call::Failed(stop) => {
                     found = Some((args, Some(stop)));
                     break;
@@ -1327,6 +1331,11 @@ impl Interp<'_> {
             // No parameters: the one call is the whole test (TG-1).
             if accepted >= RUNS || (f.params.is_empty() && accepted == draws) {
                 return Ok(Contracted::Passed);
+            }
+            if overflowed > 0 {
+                return Ok(Contracted::Overflowed(format!(
+                    "{what}: {overflowed} of {draws} generated draws overflowed"
+                )));
             }
             // The first of the clauses most often false.
             let most = discards.iter().copied().max().unwrap_or(0);
@@ -1356,7 +1365,7 @@ impl Interp<'_> {
                 match self.contract_run(ct, &cand)? {
                     Call::Failed(s) => moved = Some((cand, Some(s))),
                     Call::False => moved = Some((cand, None)),
-                    Call::Passed | Call::Discarded(_) => return Ok(false),
+                    Call::Passed | Call::Discarded(_) | Call::Overflowed => return Ok(false),
                 }
                 Ok(true)
             })?;
@@ -1389,6 +1398,9 @@ impl Interp<'_> {
         };
         self.world.sched.steps = 0;
         let trapped = |r: Flow| match r {
+            Flow::Fail(f) if ct.discard_overflow && matches!(f.stop, Stop::Trap("Overflow", _)) => {
+                Ok(Call::Overflowed)
+            }
             Flow::Fail(f) if matches!(f.stop, Stop::Trap(..)) => Ok(Call::Failed(f)),
             e => Err(e),
         };
@@ -1416,6 +1428,8 @@ enum Call {
     Discarded(usize),
     /// A trap, in `requires` or in the call.
     Failed(eval::Failure),
+    /// An `Overflow` trap in a prose law, which discards the draw.
+    Overflowed,
     /// A law yielded `false`.
     False,
 }
@@ -1429,6 +1443,9 @@ pub(crate) enum Contracted {
     /// Over 90% discarded (E0830): the message and the clause most often
     /// false.
     Discarded(String, String),
+    /// A prose law's draws overflowed until under [`RUNS`] were left: the
+    /// message.
+    Overflowed(String),
 }
 
 #[cfg(test)]
