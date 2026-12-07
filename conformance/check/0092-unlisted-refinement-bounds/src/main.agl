@@ -1,0 +1,22 @@
+module app
+
+// Forms DOC-SPEC 12 does not list prove nothing (decision IV-9), but
+// bounds of the right type are not errors at the declaration.
+fn k() -> String { "m" }
+
+type Letters = String in "a"..="m"
+
+type Called = String in "a"..=k()
+
+type Digits = Int len 1..=3
+
+// A root that is not a primitive leaves the bounds unread (#456).
+type Q = Option<Int> in 1..=2
+
+// An unlisted form over a refinement root, typed at its `String` root.
+type W = String matching "[a-z]+"
+
+type WL = W in "a"..="z"
+
+// One length: not empty.
+type One = Int len 2..=2

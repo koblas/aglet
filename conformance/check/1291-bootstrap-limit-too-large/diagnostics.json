@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0940",
+    "docs": "agl explain E0940",
+    "fixes": [],
+    "message": "`[bootstrap.limits] heap_mib` is too large",
+    "related": [],
+    "rule": "bad-manifest",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 8
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 12,
+        "line": 8
+      }
+    }
+  }
+]

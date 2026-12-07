@@ -1,0 +1,25 @@
+module app
+
+fn test_std_member_through_chain(t: Test) {
+  let w: LongWord = "abcd"
+  t.equal(w.len(), want: 4)
+  t.equal(size(w), want: 4)
+  t.equal(w.starts_with("ab"), want: true)
+  t.equal(begins(w), want: true)
+}
+
+fn test_generated_chain_value(t: Test) {
+  t.forall<LongWord>(fn(each, w) {
+    each.check(that: w.len() >= 3 && w.len() <= 8, reason: "length out of range")
+  })
+}
+
+// The closure's annotation decides what `t.forall` generates.
+fn test_forall_decided_by_annotation(t: Test) {
+  t.forall(fn(each, x: Int) { each.equal(x - x, want: 0) })
+}
+
+fn test_middle_level_method(t: Test) {
+  let w: LongWord = "abcd"
+  t.equal(w.first(), want: "a")
+}

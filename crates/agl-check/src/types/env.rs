@@ -1505,12 +1505,7 @@ impl<'a> Env<'a> {
     pub(crate) fn root(&self, t: &Ty) -> Ty {
         let mut t = t.clone();
         for _ in 0..MAX_DEPTH {
-            if !self.cyclic.is_empty()
-                && let Ty::Named(Def::Pkg { module, name }, _) = &t
-                && self
-                    .type_decl(*module, name)
-                    .is_some_and(|k| self.cyclic.contains(&k))
-            {
+            if self.in_cycle(&t) {
                 return Ty::Unknown;
             }
             match self.refinement_base(&t) {
@@ -1519,6 +1514,13 @@ impl<'a> Env<'a> {
             }
         }
         Ty::Unknown
+    }
+
+    /// Whether `t` is a package type on a cycle of refinement bases.
+    fn in_cycle(&self, t: &Ty) -> bool {
+        !self.cyclic.is_empty()
+            && matches!(t, Ty::Named(Def::Pkg { module, name }, _)
+                if self.type_decl(*module, name).is_some_and(|k| self.cyclic.contains(&k)))
     }
 
     /// Whether binding `t` to `_` would discard what must not be
@@ -2153,15 +2155,26 @@ impl<'a> Env<'a> {
     }
 
     /// The inherent member, or the interface method, `name` of `t`; a
-    /// refinement also has its base type's (DOC-SPEC 4, subtyping).
+    /// refinement also has every base's down its chain (DOC-SPEC 4,
+    /// subtyping; DOC-SPEC 12). A chain that meets a cycle of bases has
+    /// nothing: the cycle's E0254 is the one report.
     fn method_of(&self, t: &Ty, name: &str) -> Found {
-        match self.method_here(t, name) {
-            Found::Nothing => match self.refinement_base(t) {
-                Some(b) if b != *t => self.method_here(&b, name),
-                _ => Found::Nothing,
-            },
-            found => found,
+        let mut t = t.clone();
+        for _ in 0..MAX_DEPTH {
+            match self.method_here(&t, name) {
+                Found::Nothing => {}
+                found => return found,
+            }
+            if self.in_cycle(&t) {
+                return Found::Nothing;
+            }
+            match self.refinement_base(&t) {
+                Some(b) if b != t => t = b,
+                _ => return Found::Nothing,
+            }
         }
+        // A chain deeper than `MAX_DEPTH` has nothing, so its calls are silent.
+        Found::Nothing
     }
 
     fn method_here(&self, t: &Ty, name: &str) -> Found {

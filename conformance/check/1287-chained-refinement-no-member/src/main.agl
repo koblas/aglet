@@ -1,0 +1,30 @@
+module app
+
+pub type Word = String matching "[a-z]+"
+
+pub type LongWord = Word len 3..=8
+
+// No level of the chain has `nope`: one E0199.
+pub fn f(w: LongWord) -> Int {
+  w.nope()
+}
+
+// A cycle of bases: its E0254 only, nothing at the member call.
+pub type A = B len 1..=2
+
+pub type B = A matching "x"
+
+pub fn g(a: A) -> Int {
+  a.len()
+}
+
+// A lead-in to the cycle: its members are silent beside the E0254.
+pub type C = A len 1..=2
+
+pub fn c(x: C) -> Int {
+  x.len()
+}
+
+pub fn c2(x: C) -> Int {
+  x.nope()
+}

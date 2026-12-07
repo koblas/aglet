@@ -447,9 +447,8 @@ fn bounds(
     let base = env.lower(&env.decl_scope(unit, decl), base_node);
     let root = env.root(&base);
     let len = ast.tokens(def).any(|t| ast.text(t) == "len");
-    // A form DOC-SPEC 12 does not list (`len` on a number, `in` on a
-    // `String`) proves nothing (decision IV-9); its bounds are not read.
     let Some(want) = bound_root(&root, len) else {
+        unlisted_bounds(ast, Decl { unit, decl }, range, &root, len, out, untyped);
         return false;
     };
     let kind = match want {
@@ -509,6 +508,55 @@ fn bounds(
         out.push(empty_range(ast, range));
     }
     misfit
+}
+
+/// The bounds of a form DOC-SPEC 12 does not list (`len` on a number, `in`
+/// on a `String`), over `root`: the form proves nothing (decision IV-9),
+/// so no range is judged, but each bound goes to `untyped`, typed at the
+/// root for `in` and at `Int` for `len` (decision SR-G2c). A literal
+/// `len` bound that is no length is E0201 into `out` instead, as is a
+/// pair of literal lengths that holds none. A root that
+/// is not a primitive leaves the bounds unread (#456).
+fn unlisted_bounds(
+    ast: &crate::syntax::Ast<'_>,
+    Decl { unit, decl }: Decl,
+    range: u32,
+    root: &Ty,
+    len: bool,
+    out: &mut Vec<Diagnostic>,
+    untyped: &mut Vec<Untyped>,
+) {
+    let &Ty::Prim(p) = root else {
+        return;
+    };
+    let want = if len { Prim::Int } else { p };
+    let (low, high, inclusive) = range_ends(ast, range);
+    let before = out.len();
+    let mut ends: [Option<BoundLit>; 2] = [None, None];
+    for (i, node) in [low, high].into_iter().enumerate() {
+        let Some(n) = node else { continue };
+        let lit = bound_literal(ast, n).filter(|_| len);
+        match lit.as_ref().and_then(len_fault) {
+            Some(m) => out.push(Diagnostic::error("E0201", ast.span(n), m.to_string())),
+            None => {
+                untyped.push(Untyped {
+                    unit,
+                    decl,
+                    node: n,
+                    root: want,
+                });
+                // Only an integer is a length: another literal is the type
+                // pass's E0200, and not an empty range too.
+                if let Some(slot) = ends.get_mut(i) {
+                    *slot = lit.filter(|l| matches!(l, BoundLit::Int(_)));
+                }
+            }
+        }
+    }
+    // Literal lengths that hold none between them: the type has no value.
+    if len && out.len() == before && holds_none(&ends, inclusive) {
+        out.push(empty_range(ast, range));
+    }
 }
 
 /// The diagnostic for `fault`, a type error in a bound of a refinement of

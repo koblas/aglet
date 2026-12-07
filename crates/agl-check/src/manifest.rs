@@ -6,6 +6,7 @@ use crate::ForeignBuild;
 use agl_syntax::{Diagnostic, Keyword, SourceFile, Span};
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
+use std::num::IntErrorKind;
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
@@ -77,20 +78,23 @@ fn read_bootstrap(doc: &DeTable<'_>, diags: &mut Vec<Diagnostic>) -> Option<Limi
         };
         for (key, value) in limits {
             let name = key.get_ref().as_ref();
-            let n = match value.get_ref() {
-                DeValue::Integer(i) => u64::from_str_radix(i.as_str(), i.radix())
-                    .ok()
-                    .filter(|&n| n > 0),
+            let parsed = match value.get_ref() {
+                DeValue::Integer(i) => Some(u64::from_str_radix(i.as_str(), i.radix())),
                 _ => None,
             };
+            let past_u64 =
+                matches!(&parsed, Some(Err(e)) if *e.kind() == IntErrorKind::PosOverflow);
+            let n = parsed.and_then(Result::ok).filter(|&n| n > 0);
             let size = |n: u64| usize::try_from(n).ok();
             let mib = |n: u64| n.checked_mul(1 << 20).and_then(size);
             let set = match (name, n) {
                 ("calls" | "heap_mib" | "stack_mib" | "steps", None) => {
-                    diags.push(at(
-                        value,
-                        format!("`[bootstrap.limits] {name}` must be a positive integer"),
-                    ));
+                    let why = if past_u64 {
+                        "is too large"
+                    } else {
+                        "must be a positive integer"
+                    };
+                    diags.push(at(value, format!("`[bootstrap.limits] {name}` {why}")));
                     continue;
                 }
                 ("calls", Some(n)) => size(n).map(|v| out.calls = Some(v)),
@@ -1005,6 +1009,20 @@ mod tests {
             let d = limits_of(bad).expect_err(bad);
             let spans: Vec<_> = d.iter().map(|d| bad.get(d.span.range())).collect();
             assert_eq!(spans, [Some(at)], "{bad}");
+        }
+        for (src, want) in [
+            (
+                "[bootstrap.limits]\nheap_mib = 99999999999999999999\n",
+                "`[bootstrap.limits] heap_mib` is too large",
+            ),
+            (
+                "[bootstrap.limits]\ncalls = -99999999999999999999\n",
+                "`[bootstrap.limits] calls` must be a positive integer",
+            ),
+        ] {
+            let d = limits_of(src).expect_err(src);
+            let msgs: Vec<_> = d.iter().map(|d| d.message.as_str()).collect();
+            assert_eq!(msgs, [want], "{src}");
         }
         let two = "[bootstrap.limits]\nstepz = 5\nheap_mib = 0\n";
         assert_eq!(limits_of(two).expect_err(two).len(), 2);
