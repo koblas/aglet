@@ -26,27 +26,34 @@ fn matching(k: TokenKind) -> Option<TokenKind> {
 }
 
 /// Bumps the current token for a skip, keeping `nest` (the closers of the
-/// brackets the skip opened) up to date.
-fn skip_one(p: &mut Parser<'_>, nest: &mut Vec<TokenKind>) {
+/// brackets the skip opened, with the raw index of each opener) up to date.
+fn skip_one(p: &mut Parser<'_>, nest: &mut Vec<(TokenKind, usize)>) {
     let k = p.current();
-    if nest.last() == Some(&k) {
+    if top(nest) == Some(k) {
         nest.pop();
     } else if let Some(c) = matching(k) {
-        nest.push(c);
+        nest.push((c, p.cur.current_index()));
     }
     // Doc comments in skipped text belong to it, not to E0060.
     p.bump_docs();
     p.bump_quiet(super::continues(k));
 }
 
+/// The closer of the innermost bracket a skip opened.
+fn top(nest: &[(TokenKind, usize)]) -> Option<TokenKind> {
+    nest.last().map(|&(c, _)| c)
+}
+
 /// Whether a skip at statement or item level stops before the current
 /// token.
-fn line_stop(p: &Parser<'_>, nest: &[TokenKind]) -> bool {
+fn line_stop(p: &Parser<'_>, nest: &[(TokenKind, usize)]) -> bool {
     let k = p.current();
-    if k == TokenKind::Eof {
+    // A `}` the indentation pass gave to an enclosing `{` is that body's,
+    // whatever the skip opened (note 067).
+    if k == TokenKind::Eof || p.repaired_partner(p.cur.current_index()).is_some() {
         return true;
     }
-    if nest.last() == Some(&k) {
+    if top(nest) == Some(k) {
         return false;
     }
     if p.at_any_closer() {
@@ -69,6 +76,7 @@ pub(crate) fn skip_arm(p: &mut Parser<'_>) {
 }
 
 fn skip(p: &mut Parser<'_>, arm: bool) {
+    let start = p.cur.current_index();
     let m = p.start();
     let mut nest = Vec::new();
     let mut first = true;
@@ -92,6 +100,7 @@ fn skip(p: &mut Parser<'_>, arm: bool) {
             break;
         }
     }
+    p.swallowed_unclosed(&nest, start);
     if first {
         m.abandon(p);
     } else {
@@ -105,6 +114,7 @@ fn skip(p: &mut Parser<'_>, arm: bool) {
 /// end of input, an enclosing closer or a keyword line.
 pub(crate) fn skip_to_closer(p: &mut Parser<'_>) -> bool {
     let close = p.closer();
+    let start = p.cur.current_index();
     let m = p.start();
     let mut nest = Vec::new();
     let mut moved = false;
@@ -113,6 +123,12 @@ pub(crate) fn skip_to_closer(p: &mut Parser<'_>) -> bool {
         if k == TokenKind::Eof {
             break false;
         }
+        // A `}` the indentation pass gave to an enclosing `{` ends the
+        // skip whatever is nested: the bodies opened since are unclosed
+        // (note 067).
+        if let Some(o) = p.repaired_partner(p.cur.current_index()) {
+            break p.cur.region().and_then(|r| r.opener) == Some(o);
+        }
         if nest.is_empty() {
             if k == close {
                 break true;
@@ -120,7 +136,7 @@ pub(crate) fn skip_to_closer(p: &mut Parser<'_>) -> bool {
             if p.at_enclosing_closer() || p.at_region_break() {
                 break false;
             }
-        } else if nest.last() != Some(&k) && p.at_any_closer() && k != close {
+        } else if top(&nest) != Some(k) && p.at_any_closer() && k != close {
             break false;
         }
         let before = p.cur.pos();
@@ -130,6 +146,7 @@ pub(crate) fn skip_to_closer(p: &mut Parser<'_>) -> bool {
         }
         moved = true;
     };
+    p.swallowed_unclosed(&nest, start);
     if moved {
         m.complete(p, SyntaxKind::Error);
     } else {

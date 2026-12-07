@@ -3,3 +3,10 @@ module hashmap
 fn test_call_test(t: Test) {
   t.equal(call("000-0000"), want: "Hi! Who is this again?")
 }
+
+fn test_call_block_reply(t: Test) {
+  t.equal(
+    call("798-1364"),
+    want: "We're sorry, the call cannot be completed as dialed.\nPlease hang up and try again.",
+  )
+}

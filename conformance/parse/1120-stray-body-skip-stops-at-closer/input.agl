@@ -1,0 +1,8 @@
+module m
+
+interface I {
+  fn get(self) -> Int {
+    1
+}
+
+type Q = { b: Int }

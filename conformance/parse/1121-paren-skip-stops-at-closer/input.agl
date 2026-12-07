@@ -1,0 +1,9 @@
+module m
+
+impl P {
+  fn get(self) -> Int {
+    g(self.a x {
+      1
+}
+
+type Q = { b: Int }

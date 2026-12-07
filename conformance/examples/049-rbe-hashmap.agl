@@ -3,15 +3,19 @@
 // Intent: A key-value store: insert, look up (an Option), overwrite, remove, and
 //   iterate over every entry; matching on text values.
 // Adaptation: `Map<K, V>` is ordered by key, so iteration order is fixed (Rust's
-//   HashMap order is unspecified). String literals are one line only, so the multi-line
-//   replies are joined into single lines. String literals are legal patterns.
+//   HashMap order is unspecified). The two-line replies are `"""` blocks, which strip
+//   the indentation their lines share. String literals are legal patterns.
 
 module hashmap
 
 fn call(number: String) -> String {
   match number {
-    "798-1364" => "We're sorry, the call cannot be completed as dialed. Please hang up and try again.",
-    "645-7689" => "Hello, this is Mr. Awesome's Pizza. My name is Fred. What can I get for you today?",
+    "798-1364" => """
+        We're sorry, the call cannot be completed as dialed.
+        Please hang up and try again.""",
+    "645-7689" => """
+        Hello, this is Mr. Awesome's Pizza. My name is Fred.
+        What can I get for you today?""",
     _ => "Hi! Who is this again?",
   }
 }

@@ -1,0 +1,45 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["InterfaceDecl",
+    "keyword interface",
+    "upper I",
+    "punct {",
+    "newline \n",
+    ["FnSig",
+      "keyword fn",
+      "lower get",
+      ["ParamList",
+        "punct (",
+        ["Param", "keyword self"],
+        "punct )"
+      ],
+      "punct ->",
+      ["PathType", "upper Int"]
+    ],
+    ["Error", "punct {", "newline \n", "int 1"],
+    "newline \n",
+    "punct }"
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "keyword type",
+    "upper Q",
+    "punct =",
+    ["RecordDef",
+      "punct {",
+      ["Field",
+        "lower b",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

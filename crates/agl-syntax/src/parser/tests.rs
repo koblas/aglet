@@ -603,3 +603,47 @@ fn out_of_fuel_reports_the_internal_message() {
         )]
     );
 }
+
+/// The lines (1-based) of the `{` tokens `unmatched_braces` marks in `src`.
+fn marked_lines(src: &str) -> Vec<usize> {
+    let tokens = crate::lexer::lex(src).tokens;
+    super::unmatched_braces(&tokens, &super::lines(src))
+        .open
+        .into_iter()
+        .map(|i| {
+            src.as_bytes()[..tokens[i].span.start as usize]
+                .iter()
+                .filter(|&&b| b == b'\n')
+                .count()
+                + 1
+        })
+        .collect()
+}
+
+#[test]
+fn the_nested_body_missing_its_brace_is_marked() {
+    // A match missing its `}` inside a function: the match, not the function.
+    let a = "fn f() {\n  let k = match x {\n    _ => 1,\n\n  k\n}\n";
+    assert_eq!(marked_lines(a), [2]);
+    // A method missing its `}` before an indented member: the method.
+    let b = "impl P {\n  fn a() {\n    1\n\n  fn b() {\n    2\n  }\n}\n";
+    assert_eq!(marked_lines(b), [2]);
+    // At the end of input every body left open is marked, as before.
+    assert_eq!(marked_lines("fn f() {\n  if c {\n"), [1, 2]);
+}
+
+#[test]
+fn a_balanced_file_marks_nothing_whatever_its_indentation() {
+    let src = "fn f() {\n    if c {\n  }\n      }\n";
+    assert!(marked_lines(src).is_empty());
+}
+
+#[test]
+fn the_indentation_pass_falls_back_to_the_plain_pass() {
+    // A tab in the indentation: the plain pass's outermost brace.
+    let tab = "fn f() {\n\tlet k = match x {\n\t\t_ => 1,\n\n\tk\n}\n";
+    assert_eq!(marked_lines(tab), [1]);
+    // A `}` mid-line pairs with the top, as the plain pass does.
+    let mid = "fn f() {\n  let k = match x {\n    _ => 1,\n\n  k }\n";
+    assert_eq!(marked_lines(mid), [1]);
+}

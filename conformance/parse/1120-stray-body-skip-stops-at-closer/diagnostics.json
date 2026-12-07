@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected the end of the member, found `{`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 23,
+        "line": 4
+      }
+    }
+  }
+]

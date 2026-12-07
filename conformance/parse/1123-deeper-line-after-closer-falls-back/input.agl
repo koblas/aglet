@@ -1,0 +1,11 @@
+module m
+
+fn a(x: Int) -> Int {
+  if x > 0 {
+    return 1
+}
+  2
+
+fn b() -> Int {
+  1
+}

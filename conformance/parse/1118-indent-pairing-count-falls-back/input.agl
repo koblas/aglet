@@ -1,0 +1,15 @@
+module m
+
+fn a(x: Int) -> Int {
+  if x > 0 {
+    return 1
+}
+  2
+}
+
+fn b(x: Int) -> Int {
+  let k = match x {
+    _ => 1,
+
+  k
+}
