@@ -9,5 +9,10 @@ ok    app.test_ensures_sees_an_err_through_question_mark
 ok    app.test_clauses_read_self
 ok    app.test_clauses_hold_through_a_function_value
 ok    app.test_a_constant_costs_no_test_its_heap
+ok    app.halve.contract
+ok    app.bump.contract
+ok    app.first_positive.contract
+ok    app.parse_small.contract
+ok    app.Meter.advance.contract
 
-11 tests: 11 passed, 0 failed
+16 tests: 16 passed, 0 failed

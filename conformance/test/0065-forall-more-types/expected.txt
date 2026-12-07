@@ -1,0 +1,12 @@
+ok    app.test_forall_map
+ok    app.test_forall_set
+ok    app.test_forall_json_value
+ok    app.test_forall_error_union
+ok    app.test_forall_matching
+ok    app.test_forall_matching_with_len
+ok    app.test_forall_set_with_len
+ok    app.test_forall_map_with_len
+ok    app.test_forall_set_by_package_order
+ok    app.test_forall_map_by_package_order
+
+10 tests: 10 passed, 0 failed

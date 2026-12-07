@@ -1,0 +1,27 @@
+ok    app.test_source_tests_still_pass
+FAIL  app.capped.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:5:3: trap Contract: `ensures result <= 10` is false; n = 11, result = 11
+      src/main.agl:4:8: contract test: failed for 11 after 61 shrinks
+FAIL  app.ordered.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:10:3: trap Contract: `ensures result >= a` is false; a = 0, b = 1, result = -1
+      src/main.agl:9:8: contract test: failed for (0, 1) after 64 shrinks
+FAIL  app.next.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:19:3: trap Overflow: the result does not fit `Int`
+      src/main.agl:16:8: contract test: failed for 9223372036854775807 after 0 shrinks
+FAIL  app.above.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:24:12: trap Overflow: the result does not fit `Int`
+      src/main.agl:23:8: contract test: failed for 9223372036854775807 after 0 shrinks
+FAIL  app.even_small.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:32:3: trap Contract: `ensures result < 4` is false; n = 4, result = 4
+      src/main.agl:30:8: contract test: failed for 4 after 0 shrinks
+FAIL  app.Gauge.lower.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:42:5: trap Contract: `ensures result.reading >= self.reading` is false; self = Gauge(0), by = 1, result = Gauge(-1)
+      src/main.agl:39:10: contract test: failed for (Gauge(0), 1) after 4 shrinks
+
+7 tests: 1 passed, 6 failed

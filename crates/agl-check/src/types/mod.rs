@@ -44,6 +44,52 @@ pub(crate) const PRELUDE_IFACES: &[&str] = &["Data", "Json", "Show", "Ord", "Add
 use crate::scope::Resolved;
 use agl_syntax::{Applicability, Diagnostic};
 
+/// Types every refinement bound that neither is a literal nor folds
+/// (decision SR-G2b), before any use is judged, in two phases over every
+/// unit: first the types, whose errors other than E0010 make their
+/// declarations bad (IV-19); then, against that final set, the refined
+/// values inside the bounds, whose errors make theirs bad too. A bound
+/// with an error from the first phase is not judged in the second.
+pub(crate) fn type_bounds(
+    env: &mut Env<'_>,
+    resolved: &[Option<Resolved>],
+    untyped: &[refine_decl::Untyped],
+    extra: &mut [Vec<Diagnostic>],
+) {
+    let mut by_unit: Vec<Vec<refine_decl::Untyped>> = vec![Vec::new(); env.units.len()];
+    for b in untyped {
+        if let Some(v) = by_unit.get_mut(b.unit) {
+            v.push(*b);
+        }
+    }
+    for phase in [infer::Phase::Type, infer::Phase::Judge] {
+        let mut bad = Vec::new();
+        for (u, bounds) in by_unit.iter_mut().enumerate() {
+            let (Some(Some(res)), Some(out)) = (resolved.get(u), extra.get_mut(u)) else {
+                continue;
+            };
+            if bounds.is_empty() {
+                continue;
+            }
+            // `Json` holds for an opaque type only in its home module.
+            let outer = env.json_home.replace(env.module_of(u));
+            let failed = infer::type_bounds(env, u, res, bounds, phase, out);
+            env.json_home.set(outer);
+            bad.extend(
+                failed
+                    .iter()
+                    .filter_map(|&i| bounds.get(i).map(|b| (b.unit, b.decl))),
+            );
+            let mut i = 0;
+            bounds.retain(|_| {
+                i += 1;
+                failed.binary_search(&(i - 1)).is_err()
+            });
+        }
+        env.bad_bounds.extend(bad);
+    }
+}
+
 /// Types one file, reporting into `out`, then settles the E0161 fixes on
 /// whole `let`/`var` bindings the scope walk left for the types to decide
 /// (decision N-15). Returns the interfaces whose laws compare `Self` with

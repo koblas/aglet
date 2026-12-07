@@ -1,0 +1,5 @@
+module app
+
+fn test_seven(t: Test) {
+  t.equal(only_seven(7), want: 7)
+}

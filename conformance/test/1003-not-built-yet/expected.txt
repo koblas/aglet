@@ -1,6 +1,7 @@
-FAIL  app.test_generated_values
-      src/main_test.agl:6:3: not built yet in the bootstrap interpreter: generators for `Map<String, Int>` (#427)
 FAIL  app.test_a_streaming_fetch
-      src/main_test.agl:19:22: not built yet in the bootstrap interpreter: `http.fetch` (step 5)
+      src/main_test.agl:15:22: not built yet in the bootstrap interpreter: `http.fetch` (step 5)
+FAIL  app.reseed.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:7:8: not built yet in the bootstrap interpreter: the JSON codec of `rand.Seeded` (#149)
 
 2 tests: 0 passed, 2 failed

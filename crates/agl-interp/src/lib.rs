@@ -56,6 +56,10 @@ pub enum FailureKind {
     NoStandIn,
     /// A test API used against its rule (decisions SI-2, TS-R1).
     Misuse,
+    /// No generated value met a refinement, or a contract test's
+    /// `requires` discarded over 90% of its argument sets (E0830; design
+    /// 427).
+    Generation,
 }
 
 impl FailureKind {
@@ -71,6 +75,7 @@ impl FailureKind {
             FailureKind::Steps => "steps",
             FailureKind::NoStandIn => "no-stand-in",
             FailureKind::Misuse => "misuse",
+            FailureKind::Generation => "generation",
         }
     }
 }
@@ -377,7 +382,70 @@ pub fn run_tests_in(
         done(&result);
         run.results.push(result);
     }
+    // The contract tests, after the source tests (decision TG-4).
+    for ct in &prog.contract_tests {
+        if opts.filter.is_some_and(|f| !ct.name.contains(f)) {
+            continue;
+        }
+        let mut seed = opts.seed;
+        let mut failures = run_contract_once(&mut interp, prog, ct, seed);
+        for k in 1..=opts.explore {
+            if !failures.is_empty() {
+                break;
+            }
+            seed = opts.seed.wrapping_add(k);
+            failures = run_contract_once(&mut interp, prog, ct, seed);
+        }
+        if failures.is_empty() {
+            seed = opts.seed;
+        }
+        let result = TestResult {
+            name: ct.name.clone(),
+            seed,
+            // A contract test's arguments come from the seed.
+            generated: true,
+            failures,
+        };
+        done(&result);
+        run.results.push(result);
+    }
     run
+}
+
+/// Runs contract test `ct` once under `seed`: its failures.
+fn run_contract_once(
+    interp: &mut Interp<'_>,
+    prog: &Program,
+    ct: &agl_ir::ContractTest,
+    seed: u64,
+) -> Vec<Failure> {
+    let at = || Some(position(prog, ct.loc));
+    let line = |kind, message, lines| Failure {
+        kind,
+        trap: None,
+        message,
+        lines,
+        at: at(),
+        return_trace: Vec::new(),
+        trace_dropped: 0,
+    };
+    match interp.run_contract(ct, seed) {
+        Ok(forall::Contracted::Passed) => Vec::new(),
+        Ok(forall::Contracted::Failed(f, text)) => vec![
+            stopped(prog, f.stop, f.loc),
+            line(FailureKind::Check, text, Vec::new()),
+        ],
+        Ok(forall::Contracted::Discarded(text, clause)) => {
+            vec![line(FailureKind::Generation, text, vec![clause])]
+        }
+        Err(f) => {
+            // A trap while generating names what it interrupted after it.
+            let (_, trailing) = reported(interp, prog);
+            std::iter::once(stopped(prog, f.stop, f.loc))
+                .chain(trailing)
+                .collect()
+        }
+    }
 }
 
 /// Runs test `func` once under `seed`: its failures, and whether a
@@ -390,20 +458,7 @@ fn run_once(
 ) -> (Vec<Failure>, bool) {
     let outcome = interp.run_test(t.func, seed, t.integration);
     let generated = interp.world.forall_failed;
-    let mut failures = Vec::new();
-    for rep in std::mem::take(&mut interp.reports) {
-        let mut lines = rep.lines.into_iter();
-        let message = lines.next().unwrap_or_default();
-        failures.push(Failure {
-            kind: FailureKind::Check,
-            trap: None,
-            message,
-            lines: lines.collect(),
-            at: Some(position(prog, rep.loc)),
-            return_trace: Vec::new(),
-            trace_dropped: 0,
-        });
-    }
+    let (mut failures, trailing) = reported(interp, prog);
     match outcome {
         Ok(v) => {
             if let Some(f) = returned_err(prog, &v) {
@@ -412,7 +467,33 @@ fn run_once(
         }
         Err(f) => failures.push(stopped(prog, f.stop, f.loc)),
     }
+    failures.extend(trailing);
     (failures, generated)
+}
+
+/// The run's reports as failures: those printed before its stop, and
+/// those printed after it.
+fn reported(interp: &mut Interp<'_>, prog: &Program) -> (Vec<Failure>, Vec<Failure>) {
+    let (mut before, mut after) = (Vec::new(), Vec::new());
+    for rep in std::mem::take(&mut interp.reports) {
+        let mut lines = rep.lines.into_iter();
+        let message = lines.next().unwrap_or_default();
+        let f = Failure {
+            kind: FailureKind::Check,
+            trap: None,
+            message,
+            lines: lines.collect(),
+            at: Some(position(prog, rep.loc)),
+            return_trace: Vec::new(),
+            trace_dropped: 0,
+        };
+        if rep.trails {
+            after.push(f)
+        } else {
+            before.push(f)
+        }
+    }
+    (before, after)
 }
 
 /// The failure of a test that returned `v`, when `v` is an `Err`: its
@@ -484,6 +565,7 @@ fn stopped(prog: &Program, stop: Stop, loc: Option<Loc>) -> Failure {
         }
         Stop::NoStandIn(what) => (FailureKind::NoStandIn, None, what),
         Stop::Misuse(what) => (FailureKind::Misuse, None, what),
+        Stop::Generation(what) => (FailureKind::Generation, None, what),
         Stop::Killed => (
             FailureKind::Internal,
             None,

@@ -2,10 +2,6 @@ module app
 
 import std.http
 
-fn test_generated_values(t: Test) {
-  t.forall<Map<String, Int>>(fn(each, m) { each.equal(m, want: m) })
-}
-
 // The streaming HTTP calls are provisional (#217). The network runs since
 // designs 047 and 048, tasks since design 045, foreign stand-ins and second
 // worlds since 063.

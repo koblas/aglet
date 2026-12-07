@@ -1,0 +1,5 @@
+module app
+
+fn test_capped_below(t: Test) {
+  t.equal(capped(3), want: 3)
+}

@@ -1,0 +1,61 @@
+module app
+
+import std.json
+
+// A method of a generic impl decodes the impl's parameter, which a call
+// fixes through the receiver's type (decision TL-11h, #422): a constant
+// reaching such a call, whose value a bound of the decoded type reads,
+// is E0260.
+
+type Holder<T> = { item: Option<T> }
+
+impl<T: Json> Holder<T> {
+  fn load(hint: Option<T>) -> Int {
+    match json.decode<T>("null") {
+      Ok(_) => 1,
+      Err(_) => 0,
+    }
+  }
+
+  fn count(self) -> Int {
+    self.peek()
+  }
+
+  fn peek(self) -> Int {
+    let none: Option<T> = None
+    return Holder.load(none)
+  }
+}
+
+// Through an associated function.
+type Capped = Int in 0..=cap
+
+type Box = { c: Capped }
+
+fn no_box() -> Option<Box> { None }
+
+let cap: Int = Holder.load(no_box())
+
+// Through a method call on a value, then `self`.
+type ViaCapped = Int in 0..=via_cap
+
+type ViaBox = { c: ViaCapped }
+
+let via_cap: Int = via()
+
+fn via() -> Int {
+  let h: Holder<ViaBox> = Holder(None)
+  return h.count()
+}
+
+// An associated function named as a value, then called through it.
+type TakenCapped = Int in 0..=taken_cap
+
+type TakenBox = { c: TakenCapped }
+
+let taken_cap: Int = through()
+
+fn through() -> Int {
+  let f: fn(Option<TakenBox>) -> Int = Holder.load
+  return f(None)
+}

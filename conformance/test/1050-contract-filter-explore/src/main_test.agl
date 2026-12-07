@@ -1,0 +1,7 @@
+module app
+
+// Left out by the filter `.contract`.
+fn test_left_out(t: Test) {
+  t.equal(identity(1), want: 1)
+  t.equal(capped(1), want: 1)
+}

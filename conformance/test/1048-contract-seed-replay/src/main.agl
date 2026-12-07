@@ -1,0 +1,5 @@
+module app
+
+pub fn capped(n: Int) -> Int
+  ensures result <= 10
+{ n }

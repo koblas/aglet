@@ -1,0 +1,13 @@
+module app
+
+// A helper's `ensures` gets no contract test: test files are not shipped.
+fn twice(n: Small) -> Int
+  ensures result == n + n
+{
+  n + n
+}
+
+fn test_a_source_test_runs_first(t: Test) {
+  t.equal(twice(2), want: 4)
+  t.equal(uses(), want: 0)
+}

@@ -1,0 +1,69 @@
+module app
+
+import std.json
+
+fn test_forall_map(t: Test) {
+  t.forall<Map<String, Int>>(fn(each, m) { each.equal(Map.from(m.entries()), want: m) })
+}
+
+// A generated set is sorted and has no repeats.
+fn test_forall_set(t: Test) {
+  t.forall<Set<Int>>(fn(each, s) {
+    let xs = s.to_list()
+    each.equal(xs.len(), want: s.len())
+    each.equal(Set.from(xs), want: s)
+  })
+}
+
+fn test_forall_json_value(t: Test) {
+  t.forall<json.Value>(fn(each, v) {
+    each.equal(json.decode<json.Value>(json.encode(v)), want: Ok(v))
+  })
+}
+
+fn test_forall_error_union(t: Test) {
+  t.forall<Result<Int, Short | Late>>(fn(each, r) {
+    match r {
+      Ok(n) => each.equal(n, want: n),
+      Err(Short(n)) => each.equal(n, want: n),
+      Err(Late(by)) => each.equal(by, want: by),
+    }
+  })
+}
+
+fn test_forall_matching(t: Test) {
+  t.forall<Sku>(fn(each, s) { each.equal(s.len(), want: 5) })
+}
+
+// `len` bounds a `matching` base too.
+fn test_forall_matching_with_len(t: Test) {
+  t.forall<LongWord>(fn(each, w) {
+    // A method call on a chained refinement is not lowered yet.
+    let s: String = w
+    each.check(that: s.len() >= 30 && s.len() <= 40, reason: "length out of range")
+  })
+}
+
+// A `len` range on a `Set` or a `Map` is met by distinct items.
+fn test_forall_set_with_len(t: Test) {
+  t.forall<SmallSet>(fn(each, s) {
+    let xs: Set<Int> = s
+    each.check(that: xs.len() >= 2 && xs.len() <= 5, reason: "size out of range")
+  })
+}
+
+fn test_forall_map_with_len(t: Test) {
+  t.forall<SmallMap>(fn(each, m) {
+    let es: Map<String, Int> = m
+    each.check(that: es.len() >= 2 && es.len() <= 5, reason: "size out of range")
+  })
+}
+
+// Items are sorted by the package `cmp`, so rebuilding gives the same.
+fn test_forall_set_by_package_order(t: Test) {
+  t.forall<Set<Rev>>(fn(each, s) { each.equal(Set.from(s.to_list()), want: s) })
+}
+
+fn test_forall_map_by_package_order(t: Test) {
+  t.forall<Map<Rev, Int>>(fn(each, m) { each.equal(Map.from(m.entries()), want: m) })
+}

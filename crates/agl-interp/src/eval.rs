@@ -59,6 +59,9 @@ pub(crate) enum Stop {
     /// A test API used against its rule, not a trap: a stand-in for what
     /// is not foreign (SI-2), a task in a second world (TS-R1).
     Misuse(String),
+    /// No generated value met a refinement (design 427, TG-5): the text
+    /// of the failure.
+    Generation(String),
 }
 
 #[derive(Clone, Debug)]
@@ -89,6 +92,9 @@ pub(crate) type Eval<T> = Result<T, Flow>;
 pub(crate) struct Report {
     pub(crate) loc: Loc,
     pub(crate) lines: Vec<String>,
+    /// Printed after the stop that ended the test: the line naming a
+    /// `t.forall` value whose run stopped (TS-21).
+    pub(crate) trails: bool,
 }
 
 pub(crate) enum ConstState {
@@ -466,6 +472,66 @@ impl<'p> Interp<'p> {
                 stack: None,
             }),
         }
+    }
+
+    /// Runs contract test `ct` with a fresh stack, its generator stream
+    /// seeded from `seed` as a test's is (design 427): how it ended, or
+    /// why it stopped.
+    pub(crate) fn run_contract(
+        &mut self,
+        ct: &agl_ir::ContractTest,
+        seed: u64,
+    ) -> Result<crate::forall::Contracted, Failure> {
+        self.frames.clear();
+        self.calls.clear();
+        self.world = World::new(seed);
+        self.scope = 0;
+        self.budget = Budget::start(self.budget.limits);
+        self.here = ct.loc;
+        self.reports.clear();
+        match crate::sched::run_as_test(self, |i| i.contract(ct)) {
+            Ok(c) => Ok(c),
+            Err(Flow::Fail(f)) => Err(f),
+            Err(_) => Err(Failure {
+                stop: Stop::Unsupported("internal error: a contract test left by a jump".into()),
+                loc: Some(ct.loc),
+                stack: None,
+            }),
+        }
+    }
+
+    /// Evaluates `func`'s `requires` clauses in order with its parameters
+    /// bound to `args`: the index of the first false one, `None` when all
+    /// hold. A trap in a clause is the error.
+    pub(crate) fn requires_fail(
+        &mut self,
+        func: FuncId,
+        args: Vec<Value>,
+        loc: Loc,
+    ) -> Eval<Option<usize>> {
+        let Some(f) = self.prog.funcs.get(func as usize) else {
+            return internal("an unknown function");
+        };
+        let Some(c) = &f.contract else {
+            return Ok(None);
+        };
+        self.check_calls(loc)?;
+        let mut frame = vec![Value::Unit; f.slots as usize];
+        for (p, a) in f.params.iter().zip(args) {
+            if let Some(s) = frame.get_mut(p.slot as usize) {
+                *s = a;
+            }
+        }
+        let (result, frame) = self.framed(frame, loc, |i| {
+            for (k, clause) in c.requires.iter().enumerate() {
+                if !i.truth(&clause.cond)? {
+                    return Ok(Some(k));
+                }
+            }
+            Ok(None)
+        });
+        drop(frame);
+        self.after_pop(result)
     }
 
     /// The body of foreign function `func` (DOC-SPEC 8, rule 5): calls
@@ -2220,6 +2286,7 @@ impl<'p> Interp<'p> {
                             format!("  got:  {}", value::debug(self.prog, &got)),
                             format!("  want: {}", value::debug(self.prog, &want)),
                         ],
+                        trails: false,
                     });
                 }
             }
@@ -2232,6 +2299,7 @@ impl<'p> Interp<'p> {
                             "t.not_equal: the values are equal".into(),
                             format!("  got:  {}", value::debug(self.prog, &got)),
                         ],
+                        trails: false,
                     });
                 }
             }
@@ -2244,6 +2312,7 @@ impl<'p> Interp<'p> {
                     self.reports.push(Report {
                         loc,
                         lines: vec![format!("t.check: {reason}")],
+                        trails: false,
                     });
                 }
             }
@@ -2412,6 +2481,8 @@ pub(crate) fn refine_holds(r: &Refine, v: &Value) -> bool {
                 Value::Str(t) => t.scalar_len(),
                 Value::Bytes(t) => t.bytes().len(),
                 Value::List(xs) => xs.len(),
+                Value::Set(xs) => xs.len(),
+                Value::Map(es) => es.len(),
                 _ => return false,
             };
             r.length_fits(n)

@@ -1,0 +1,4 @@
+ok    app.test_one_call
+ok    app.sum_to.contract
+
+2 tests: 2 passed, 0 failed

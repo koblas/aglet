@@ -8,11 +8,19 @@
 //! ([`World::forall`]), separate from the scheduler's and `Rand`'s. Runs 0
 //! and 1 (and 2 when `T` holds an unrefined `Float`) take the edges of
 //! every numeric leaf; run `k` has size `k`.
+//!
+//! Contract tests (DOC-SPEC 12, "Contracts"; design 427) draw argument
+//! sets from the same generators: a set `requires` refuses is discarded,
+//! an accepted one is called, and a trap fails the test and is shrunk as
+//! a `t.forall` value is. Over 90% discarded is E0830.
 
-use crate::eval::{Eval, Flow, Interp, Report, Stop, fail, internal, refine_holds};
+use crate::eval::{self, Eval, Flow, Interp, Report, Stop, fail, internal, refine_holds};
+use crate::ordered::Ordered;
 use crate::value::{self, Text, Value};
 use crate::world::{SplitMix64, World};
-use agl_ir::{Codec, CodecId, FloatTy, IntTy, Loc, Program, Refine};
+use agl_ir::pattern::{Draws, Pattern};
+use agl_ir::{Codec, CodecId, ContractTest, FloatTy, IntTy, Loc, OrdBy, Program, Refine, TypeId};
+use std::cmp::Ordering;
 use std::sync::Arc;
 
 /// How many runs a `t.forall` makes before it passes.
@@ -37,6 +45,12 @@ const SMALL_SEQ: usize = 32;
 const SHOWN: usize = 200;
 /// The non-ASCII scalars a generated `String` draws one in ten from.
 const NON_ASCII: [char; 8] = ['é', 'ß', 'ñ', 'Ω', 'ж', '中', 'あ', '😀'];
+/// How many argument sets a contract test draws at most (decision TG-2).
+const DRAWS: u64 = 1_000;
+/// How many walks a `matching` refinement takes before no value is found.
+const WALKS: u32 = 100;
+/// The most instructions one pattern walk runs.
+const WALK_STEPS: usize = 4_096;
 
 /// Which fixed edge a run takes, for runs 0 to 2.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,13 +64,20 @@ enum Edge {
 }
 
 /// Why no value was generated.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 enum GenError {
     /// A broken invariant of the toolchain.
     Internal(String),
     /// A type the generators do not reach: the test is not built.
     NotBuilt(String),
+    /// No value met refinement `name` (TG-5).
+    Unmet(String),
+    /// A package `cmp` ordering a `Set` or a `Map` stopped.
+    Stopped(eval::Failure),
 }
+
+/// How a generator orders two items of a `Set` or keys of a `Map`.
+type Order<'o> = dyn FnMut(OrdBy, &Value, &Value) -> Result<Ordering, GenError> + 'o;
 
 /// The bounds refinements push down onto a generator.
 #[derive(Clone, Copy, Debug, Default)]
@@ -129,7 +150,7 @@ impl Bounds {
 /// The not-built failure for a type the generators do not reach.
 fn no_value(what: &str) -> GenError {
     GenError::NotBuilt(format!(
-        "not built yet in the bootstrap interpreter: generators for {what} (#427)"
+        "not built yet in the bootstrap interpreter: generators for {what}"
     ))
 }
 
@@ -143,14 +164,27 @@ fn nonempty(r: (i128, i128)) -> Result<(i128, i128), GenError> {
 }
 
 /// The generator of one `t.forall` run: the program's codecs, the stream,
-/// and how many nodes the value has so far.
-struct Gen<'a> {
+/// how many nodes the value has so far, and the order `Set` items and
+/// `Map` keys are sorted by.
+struct Gen<'a, 'o> {
     prog: &'a Program,
     rng: SplitMix64,
     nodes: u32,
+    order: &'o mut Order<'o>,
 }
 
-impl Gen<'_> {
+impl Draws for Gen<'_, '_> {
+    fn below(&mut self, n: u64) -> u64 {
+        let top = i128::from(n.max(1)) - 1;
+        u64::try_from(self.int(0, top)).unwrap_or(0)
+    }
+
+    fn scalar(&mut self) -> char {
+        Gen::scalar(self)
+    }
+}
+
+impl Gen<'_, '_> {
     fn int(&mut self, low: i128, high: i128) -> i128 {
         self.rng.int(low, high).unwrap_or(low)
     }
@@ -191,14 +225,7 @@ impl Gen<'_> {
                 Value::Duration(self.int_in(nonempty(b.ints(IntTy::Int.range()))?, s, edge))
             }
             Codec::Float(ty) => Value::Float(self.float_in(*ty, &b, s, edge), *ty),
-            Codec::Str => {
-                let n = self.length(s, 20, &b, edge)?;
-                let mut out = String::with_capacity(n);
-                for _ in 0..n {
-                    out.push(self.scalar());
-                }
-                Value::string(&out)
-            }
+            Codec::Str => Value::string(&self.text(s, &b, edge)?),
             Codec::Bytes => {
                 let n = self.length(s, 20, &b, edge)?;
                 let bytes = (0..n)
@@ -270,16 +297,63 @@ impl Gen<'_> {
                 Value::built(*ty, *targs, u32::try_from(k).ok(), xs)
             }
             Codec::Refine { name, base, check } => {
+                if let Some((pattern, within, checks)) = matching_chain(prog, c, b) {
+                    return self.matched(name, &pattern, &within, &checks, s, edge);
+                }
                 let v = self.value(*base, s, edge, b.with(check), depth + 1)?;
                 if !refine_holds(check, &v) {
-                    return Err(no_value(&format!(
-                        "`{name}`, whose bounds the generator cannot meet"
-                    )));
+                    return Err(GenError::Unmet(name.clone()));
                 }
                 v
             }
-            Codec::Map { .. } | Codec::Set { .. } | Codec::Value => {
-                return Err(no_value("a `Map`, `Set` or `json.Value`"));
+            Codec::Set { item, ord } => {
+                let n = if deep {
+                    self.length(0, 0, &b, Some(Edge::Low))?
+                } else {
+                    self.length(s, 10, &b, edge)?
+                };
+                let item = *item;
+                let xs = self.distinct(n, *ord, edge, |g, e, more| {
+                    g.value(item, half + more, e, Bounds::default(), depth + 1)
+                })?;
+                Value::Set(Arc::new(Ordered::from_sorted(xs)))
+            }
+            Codec::Map {
+                key, value, ord, ..
+            } => {
+                let n = if deep {
+                    self.length(0, 0, &b, Some(Edge::Low))?
+                } else {
+                    self.length(s, 10, &b, edge)?
+                };
+                let key = *key;
+                let keys = self.distinct(n, *ord, edge, |g, e, more| {
+                    g.value(key, half + more, e, Bounds::default(), depth + 1)
+                })?;
+                let mut es = Vec::with_capacity(keys.len());
+                for k in keys {
+                    es.push((
+                        k,
+                        self.value(*value, half, edge, Bounds::default(), depth + 1)?,
+                    ));
+                }
+                Value::Map(Arc::new(Ordered::from_sorted(es)))
+            }
+            Codec::Value => self.json_value(c, s, edge, deep, depth)?,
+            Codec::Union(cs) => {
+                let last = i128::try_from(cs.len()).unwrap_or(0) - 1;
+                if last < 0 {
+                    return Err(GenError::Internal(
+                        "internal error: an error union with no member".into(),
+                    ));
+                }
+                let k = usize::try_from(self.int(0, last)).unwrap_or(0);
+                let Some(&m) = cs.get(k) else {
+                    return Err(GenError::Internal(
+                        "internal error: an error union member out of range".into(),
+                    ));
+                };
+                self.value(m, s, edge, Bounds::default(), depth + 1)?
             }
             Codec::Unsupported(why) => return Err(GenError::NotBuilt(why.clone())),
         };
@@ -396,6 +470,198 @@ impl Gen<'_> {
             .and_then(char::from_u32)
             .unwrap_or('a')
     }
+
+    /// A `String` of a length `length` draws, of scalars `scalar` draws.
+    fn text(&mut self, s: u64, b: &Bounds, edge: Option<Edge>) -> Result<String, GenError> {
+        let n = self.length(s, 20, b, edge)?;
+        let mut out = String::with_capacity(n);
+        for _ in 0..n {
+            out.push(self.scalar());
+        }
+        Ok(out)
+    }
+
+    /// Puts `x` into `xs`, kept sorted under `ord`, unless an item equal
+    /// to it is there already: whether it went in.
+    fn insert_unique(
+        &mut self,
+        ord: OrdBy,
+        xs: &mut Vec<Value>,
+        x: Value,
+    ) -> Result<bool, GenError> {
+        // A binary search; the order may trap, so no `partition_point`.
+        let (mut lo, mut hi) = (0, xs.len());
+        while lo < hi {
+            let mid = lo + (hi - lo) / 2;
+            let Some(y) = xs.get(mid) else { break };
+            match (self.order)(ord, &x, y)? {
+                Ordering::Equal => return Ok(false),
+                Ordering::Less => hi = mid,
+                Ordering::Greater => lo = mid + 1,
+            }
+        }
+        xs.insert(lo, x);
+        Ok(true)
+    }
+
+    /// Up to `n` distinct items sorted under `ord`, each drawn by `item`
+    /// with an edge and a size added to the item's: `edge` and 0 until the
+    /// first repeat; after it no edge, and one more for each repeat, so
+    /// items drawn at size 0 can still differ. At most `4n + 16` draws, so
+    /// a type with fewer values ends short.
+    fn distinct(
+        &mut self,
+        n: usize,
+        ord: OrdBy,
+        mut edge: Option<Edge>,
+        mut item: impl FnMut(&mut Self, Option<Edge>, u64) -> Result<Value, GenError>,
+    ) -> Result<Vec<Value>, GenError> {
+        let mut xs = Vec::with_capacity(n);
+        let mut more = 0u64;
+        for _ in 0..n.saturating_mul(4).saturating_add(16) {
+            if xs.len() >= n {
+                break;
+            }
+            let x = item(self, edge, more)?;
+            if !self.insert_unique(ord, &mut xs, x)? {
+                edge = None;
+                more += 1;
+            }
+        }
+        Ok(xs)
+    }
+
+    /// A `json.Value` (codec `c`): its kind drawn from null, boolean,
+    /// number (finite), text, array and object, only the first four when
+    /// `deep`; children at half the size.
+    fn json_value(
+        &mut self,
+        c: CodecId,
+        s: u64,
+        edge: Option<Edge>,
+        deep: bool,
+        depth: u32,
+    ) -> Result<Value, GenError> {
+        let half = s / 2;
+        let kind = self.int(0, if deep { 3 } else { 5 });
+        let (name, fields) = match kind {
+            0 => ("Null", Vec::new()),
+            1 => {
+                let t = match edge {
+                    Some(Edge::Low) => false,
+                    Some(_) => true,
+                    None => self.int(0, 1) == 1,
+                };
+                ("Boolean", vec![Value::Bool(t)])
+            }
+            2 => {
+                let finite = Bounds {
+                    float: (Some(-f64::MAX), Some(f64::MAX), true),
+                    ..Bounds::default()
+                };
+                let f = self.float_in(FloatTy::Float, &finite, s, edge);
+                ("Number", vec![Value::Float(f, FloatTy::Float)])
+            }
+            3 => (
+                "Text",
+                vec![Value::string(&self.text(s, &Bounds::default(), edge)?)],
+            ),
+            4 => {
+                let n = self.length(s, 10, &Bounds::default(), edge)?;
+                let mut xs = Vec::with_capacity(n);
+                for _ in 0..n {
+                    xs.push(self.value(c, half, edge, Bounds::default(), depth + 1)?);
+                }
+                ("Array", vec![Value::list(xs)])
+            }
+            _ => {
+                let n = self.length(s, 10, &Bounds::default(), edge)?;
+                let keys = self.distinct(n, OrdBy::Builtin, edge, |g, e, more| {
+                    Ok(Value::string(&g.text(
+                        half + more,
+                        &Bounds::default(),
+                        e,
+                    )?))
+                })?;
+                let mut es = Vec::with_capacity(keys.len());
+                for k in keys {
+                    es.push((k, self.value(c, half, edge, Bounds::default(), depth + 1)?));
+                }
+                (
+                    "Object",
+                    vec![Value::Map(Arc::new(Ordered::from_sorted(es)))],
+                )
+            }
+        };
+        let (ty, variant) = json_variant(self.prog, name)?;
+        Ok(Value::data(ty, Some(variant), fields))
+    }
+
+    /// A `String` that every check of a `matching` chain holds: a walk
+    /// over `pattern` toward a length `length` draws within `b`, up to
+    /// [`WALKS`] times; else no value of `name` is found.
+    fn matched(
+        &mut self,
+        name: &str,
+        pattern: &Pattern,
+        b: &Bounds,
+        checks: &[Refine],
+        s: u64,
+        edge: Option<Edge>,
+    ) -> Result<Value, GenError> {
+        for _ in 0..WALKS {
+            let t = self.length(s, 20, b, edge)?;
+            let Some(text) = pattern.walk(t, WALK_STEPS, self) else {
+                continue;
+            };
+            let v = Value::string(&text);
+            if checks.iter().all(|k| refine_holds(k, &v)) {
+                return Ok(v);
+            }
+        }
+        Err(GenError::Unmet(name.to_string()))
+    }
+}
+
+/// Where `json.Value` is and which of its variants `name` is.
+fn json_variant(prog: &Program, name: &str) -> Result<(TypeId, u32), GenError> {
+    let missing = || GenError::Internal("internal error: no `json.Value` variant".into());
+    let ty = prog.std_type("json.Value").ok_or_else(missing)?;
+    let Some(agl_ir::Shape::Sum(vs)) = prog.types.get(ty as usize).map(|t| &t.shape) else {
+        return Err(missing());
+    };
+    let k = vs.iter().position(|v| v.name == name).ok_or_else(missing)?;
+    Ok((ty, u32::try_from(k).map_err(|_| missing())?))
+}
+
+/// When refinement codec `c` and the refinements under it reach a
+/// `matching` check over `String`: the first pattern met on the way down,
+/// the bounds every level pushes onto `b`, and every level's check.
+fn matching_chain(
+    prog: &Program,
+    c: CodecId,
+    mut b: Bounds,
+) -> Option<(Arc<Pattern>, Bounds, Vec<Refine>)> {
+    let mut first = None;
+    let mut checks = Vec::new();
+    let mut at = c;
+    for _ in 0..MAX_DEPTH {
+        match prog.codecs.get(at as usize)? {
+            Codec::Refine { base, check, .. } => {
+                if let Refine::Matching { patterns, .. } = check
+                    && first.is_none()
+                {
+                    first = patterns.first().cloned();
+                }
+                b = b.with(check);
+                checks.push(check.clone());
+                at = *base;
+            }
+            Codec::Str => return first.map(|p| (p, b, checks)),
+            _ => return None,
+        }
+    }
+    None
 }
 
 /// The largest float of `ty` below `h`.
@@ -449,13 +715,52 @@ fn reaches_free_float(prog: &Program, root: CodecId) -> bool {
                 | Codec::Newtype { inner: c, .. }
                 | Codec::Set { item: c, .. },
             ) => work.push(*c),
-            Some(Codec::Tuple(cs) | Codec::Record { fields: cs, .. }) => work.extend(cs),
+            Some(Codec::Tuple(cs) | Codec::Record { fields: cs, .. } | Codec::Union(cs)) => {
+                work.extend(cs);
+            }
             Some(Codec::Sum { variants, .. }) => work.extend(variants.iter().flatten()),
             Some(Codec::Map { key, value, .. }) => work.extend([*key, *value]),
             _ => {}
         }
     }
     false
+}
+
+/// The edge each of the first runs or draws takes (TS-21).
+fn edges_of(prog: &Program, root: CodecId) -> &'static [Edge] {
+    if reaches_free_float(prog, root) {
+        &[Edge::Low, Edge::High, Edge::Top]
+    } else {
+        &[Edge::Low, Edge::High]
+    }
+}
+
+/// The nominal type of codec `c`'s values, through refinements.
+fn codec_type(prog: &Program, mut c: CodecId) -> Option<(TypeId, agl_ir::TypeArgs)> {
+    for _ in 0..MAX_DEPTH {
+        match prog.codecs.get(c as usize)? {
+            Codec::Refine { base, .. } => c = *base,
+            Codec::Record { ty, targs, .. }
+            | Codec::Newtype { ty, targs, .. }
+            | Codec::Sum { ty, targs, .. } => return Some((*ty, *targs)),
+            _ => return None,
+        }
+    }
+    None
+}
+
+/// Whether `xs` is strictly increasing under the built-in order.
+fn strictly_sorted<'v>(mut xs: impl Iterator<Item = &'v Value>) -> bool {
+    let Some(mut prev) = xs.next() else {
+        return true;
+    };
+    for x in xs {
+        if value::compare(prev, x) != Some(Ordering::Less) {
+            return false;
+        }
+        prev = x;
+    }
+    true
 }
 
 /// What shrinking does with one candidate: `Ok(true)` stops the walk.
@@ -492,7 +797,9 @@ fn shrink_each(
         Ok(false)
     };
     match (codec, v) {
-        (Codec::Bool, Value::Bool(true)) => f(Value::Bool(false)),
+        (Codec::Bool, Value::Bool(_))
+        | (Codec::Float(_), Value::Float(..))
+        | (Codec::Str, Value::Str(_)) => leaf_each(v, &b, f),
         (Codec::Int(_), Value::Int(n, ty)) => {
             let ty = *ty;
             ints(int_steps(*n, b.ints(ty.range())), &|n| Value::Int(n, ty), f)
@@ -507,22 +814,6 @@ fn shrink_each(
             &Value::Duration,
             f,
         ),
-        (Codec::Float(_), Value::Float(x, ty)) => {
-            for y in float_steps(*x, *ty) {
-                if f(Value::Float(y, *ty))? {
-                    return Ok(true);
-                }
-            }
-            Ok(false)
-        }
-        (Codec::Str, Value::Str(t)) => {
-            let chars: Vec<char> = t.str().chars().collect();
-            let make = |cs: Vec<char>| Value::string(&cs.into_iter().collect::<String>());
-            let smaller = |&ch: &char, g: &mut dyn FnMut(char) -> Eval<bool>| {
-                if ch == 'a' { Ok(false) } else { g('a') }
-            };
-            seq_each(&chars, &b, &make, &smaller, f)
-        }
         (Codec::Bytes, Value::Bytes(t)) => {
             let make = |bs: Vec<u8>| Value::Bytes(Text::new(bs));
             let smaller = |&x: &u8, g: &mut dyn FnMut(u8) -> Eval<bool>| {
@@ -587,6 +878,112 @@ fn shrink_each(
                     Ok(false)
                 }
             })
+        }
+        (Codec::Set { item, ord }, Value::Set(xs)) => {
+            let (item, ord) = (*item, *ord);
+            let items: Vec<Value> = xs.iter().cloned().collect();
+            let make = |v: Vec<Value>| Value::Set(Arc::new(Ordered::from_sorted(v)));
+            // A shrunk item may break the order; a package `cmp` cannot
+            // be asked here, so only the built-in order shrinks items.
+            let smaller = |x: &Value, g: &mut dyn FnMut(Value) -> Eval<bool>| {
+                if ord != OrdBy::Builtin {
+                    return Ok(false);
+                }
+                shrink_each(prog, item, x, Bounds::default(), depth + 1, g)
+            };
+            seq_each(&items, &b, &make, &smaller, &mut |cand| match &cand {
+                Value::Set(s) if ord == OrdBy::Builtin && !strictly_sorted(s.iter()) => Ok(false),
+                _ => f(cand),
+            })
+        }
+        (Codec::Map { value, .. }, Value::Map(es)) => {
+            let value = *value;
+            let entries: Vec<(Value, Value)> = es.iter().cloned().collect();
+            let make = |v: Vec<(Value, Value)>| Value::Map(Arc::new(Ordered::from_sorted(v)));
+            let smaller =
+                |(k, x): &(Value, Value), g: &mut dyn FnMut((Value, Value)) -> Eval<bool>| {
+                    shrink_each(prog, value, x, Bounds::default(), depth + 1, &mut |y| {
+                        g((k.clone(), y))
+                    })
+                };
+            seq_each(&entries, &b, &make, &smaller, f)
+        }
+        (Codec::Value, Value::Data(d)) => {
+            let Ok((ty, null)) = json_variant(prog, "Null") else {
+                return Ok(false);
+            };
+            if d.variant == Some(null) {
+                return Ok(false);
+            }
+            if f(Value::data(ty, Some(null), Vec::new()))? {
+                return Ok(true);
+            }
+            let variant = d.variant;
+            let smaller = |x: &Value, g: &mut dyn FnMut(Value) -> Eval<bool>| {
+                shrink_each(prog, c, x, Bounds::default(), depth + 1, g)
+            };
+            match d.fields.first() {
+                Some(Value::List(xs)) => {
+                    let make = |v: Vec<Value>| Value::data(ty, variant, vec![Value::list(v)]);
+                    seq_each(xs, &Bounds::default(), &make, &smaller, f)
+                }
+                Some(Value::Map(es)) => {
+                    let entries: Vec<(Value, Value)> = es.iter().cloned().collect();
+                    let make = |v: Vec<(Value, Value)>| {
+                        Value::data(
+                            ty,
+                            variant,
+                            vec![Value::Map(Arc::new(Ordered::from_sorted(v)))],
+                        )
+                    };
+                    let smaller =
+                        |(k, x): &(Value, Value),
+                         g: &mut dyn FnMut((Value, Value)) -> Eval<bool>| {
+                            smaller(x, &mut |y| g((k.clone(), y)))
+                        };
+                    seq_each(&entries, &Bounds::default(), &make, &smaller, f)
+                }
+                // A leaf's payload shrinks as a `Bool`, `Float` or
+                // `String` does.
+                Some(x) => leaf_each(x, &Bounds::default(), &mut |y| {
+                    f(Value::data(ty, variant, vec![y]))
+                }),
+                None => Ok(false),
+            }
+        }
+        (Codec::Union(cs), Value::Data(d)) => {
+            let member = cs
+                .iter()
+                .find(|&&m| codec_type(prog, m) == Some((d.ty, d.targs)));
+            match member {
+                Some(&m) => shrink_each(prog, m, v, Bounds::default(), depth + 1, f),
+                None => Ok(false),
+            }
+        }
+        _ => Ok(false),
+    }
+}
+
+/// Offers `f` the smaller values of a `Bool`, `Float` or `String` leaf
+/// `v`, as [`shrink_each`] does; none for any other value.
+fn leaf_each(v: &Value, b: &Bounds, f: &mut Try<'_>) -> Eval<bool> {
+    match v {
+        Value::Bool(true) => f(Value::Bool(false)),
+        Value::Float(x, ty) => {
+            for y in float_steps(*x, *ty) {
+                if f(Value::Float(y, *ty))? {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        }
+        Value::Str(t) => {
+            let chars: Vec<char> = t.str().chars().collect();
+            let make = |cs: Vec<char>| Value::string(&cs.into_iter().collect::<String>());
+            let smaller = |&ch: &char, g: &mut dyn FnMut(char) -> Eval<bool>| {
+                if ch == 'a' { Ok(false) } else { g('a') }
+            };
+            seq_each(&chars, b, &make, &smaller, f)
         }
         _ => Ok(false),
     }
@@ -730,27 +1127,11 @@ impl Interp<'_> {
             return internal("`t.forall` with no body");
         };
         let prog = self.program();
-        let edges: &[Edge] = if reaches_free_float(prog, codec) {
-            &[Edge::Low, Edge::High, Edge::Top]
-        } else {
-            &[Edge::Low, Edge::High]
-        };
+        let edges = edges_of(prog, codec);
         let mut found = None;
         for k in 0..RUNS {
-            let mut generator = Gen {
-                prog,
-                rng: self.world.forall.clone(),
-                nodes: 0,
-            };
-            let seed = generator.rng.next();
             let edge = usize::try_from(k).ok().and_then(|k| edges.get(k)).copied();
-            let made = generator.value(codec, k, edge, Bounds::default(), 0);
-            self.world.forall = generator.rng;
-            let v = match made {
-                Ok(v) => v,
-                Err(GenError::Internal(why)) => return internal(&why),
-                Err(GenError::NotBuilt(why)) => return fail(Stop::Unsupported(why), loc),
-            };
+            let (seed, v) = self.draw(codec, k, edge, loc, "t.forall")?;
             if let Run::Failed(_) = self.forall_run(&body, v.clone(), seed, loc, false)? {
                 found = Some((v, seed));
                 break;
@@ -788,12 +1169,15 @@ impl Interp<'_> {
             return Ok(Value::Unit);
         };
         let noun = if shrinks == 1 { "shrink" } else { "shrinks" };
+        // After the run's stop, when it stopped, as a contract test's
+        // line follows its trap.
         self.reports.push(Report {
             loc,
             lines: vec![format!(
                 "t.forall: failed for {} after {shrinks} {noun}",
                 shown(prog, &v)
             )],
+            trails: stop.is_some(),
         });
         self.world.forall_failed = true;
         match stop {
@@ -826,6 +1210,203 @@ impl Interp<'_> {
             Err(e) => Err(e),
         }
     }
+
+    /// A seed for a run's world, then a value of codec `codec` at size
+    /// `s`, both from the test's generator stream. A value no generator
+    /// can make stops the test at `loc`; `what` names the caller in the
+    /// text of an unmet refinement.
+    fn draw(
+        &mut self,
+        codec: CodecId,
+        s: u64,
+        edge: Option<Edge>,
+        loc: Loc,
+        what: &str,
+    ) -> Eval<(u64, Value)> {
+        let prog = self.program();
+        let mut rng = self.world.forall.clone();
+        let seed = rng.next();
+        let made = {
+            let mut order = |ord: OrdBy, a: &Value, b: &Value| {
+                let outer = self.ord.replace(ord);
+                let r = self.order(a, b, loc);
+                self.ord = outer;
+                match r {
+                    Ok(o) => Ok(o),
+                    Err(Flow::Fail(f)) => Err(GenError::Stopped(f)),
+                    Err(_) => Err(GenError::Internal(
+                        "internal error: an order that left by a jump".into(),
+                    )),
+                }
+            };
+            let mut generator = Gen {
+                prog,
+                rng,
+                nodes: 0,
+                order: &mut order,
+            };
+            let made = generator.value(codec, s, edge, Bounds::default(), 0);
+            rng = generator.rng;
+            made
+        };
+        self.world.forall = rng;
+        match made {
+            Ok(v) => Ok((seed, v)),
+            Err(GenError::Internal(why)) => internal(&why),
+            Err(GenError::NotBuilt(why)) => fail(Stop::Unsupported(why), loc),
+            Err(GenError::Unmet(name)) => {
+                self.world.forall_failed = true;
+                fail(
+                    Stop::Generation(format!("{what}: no value of `{name}` found")),
+                    loc,
+                )
+            }
+            Err(GenError::Stopped(f)) => {
+                // The package `cmp`'s trap, then what it interrupted.
+                self.world.forall_failed = true;
+                self.reports.push(Report {
+                    loc,
+                    lines: vec![format!("{what}: trapped while generating a value")],
+                    trails: true,
+                });
+                Err(Flow::Fail(f))
+            }
+        }
+    }
+
+    /// Contract test `ct` (design 427): up to [`DRAWS`] argument sets, the
+    /// first ones the edges and draw `d` at size `min(d, 99)`, until
+    /// [`RUNS`] satisfy `requires`; a function with no parameters is
+    /// called once, and a false `requires` there is E0830 too. The first set that traps is shrunk.
+    pub(crate) fn contract(&mut self, ct: &ContractTest) -> Eval<Contracted> {
+        let prog = self.program();
+        let Some(f) = prog.funcs.get(ct.func as usize) else {
+            return internal("an unknown function");
+        };
+        let clauses = f
+            .contract
+            .as_ref()
+            .map_or(&[][..], |c| c.requires.as_slice());
+        let draws = if f.params.is_empty() { 1 } else { DRAWS };
+        let edges = edges_of(prog, ct.args);
+        let mut discards = vec![0u64; clauses.len()];
+        let mut accepted = 0u64;
+        let mut found = None;
+        for d in 0..draws {
+            if accepted >= RUNS {
+                break;
+            }
+            let edge = usize::try_from(d).ok().and_then(|d| edges.get(d)).copied();
+            let (_, args) = self.draw(ct.args, d.min(RUNS - 1), edge, ct.loc, "contract test")?;
+            match self.contract_run(ct, &args)? {
+                Call::Passed => accepted += 1,
+                Call::Discarded(k) => {
+                    if let Some(n) = discards.get_mut(k) {
+                        *n += 1;
+                    }
+                }
+                Call::Failed(stop) => {
+                    found = Some((args, stop));
+                    break;
+                }
+            }
+        }
+        let Some((mut args, mut stop)) = found else {
+            // No parameters: the one call is the whole test (TG-1).
+            if accepted >= RUNS || (f.params.is_empty() && accepted == draws) {
+                return Ok(Contracted::Passed);
+            }
+            // The first of the clauses most often false.
+            let most = discards.iter().copied().max().unwrap_or(0);
+            let clause = discards
+                .iter()
+                .position(|&n| n == most)
+                .and_then(|k| clauses.get(k))
+                .map_or_else(String::new, |c| c.text.clone());
+            return Ok(Contracted::Discarded(
+                format!(
+                    "E0830: {} of {draws} generated argument sets failed `requires`: use a \
+                     refinement type that holds what `requires` checks",
+                    draws - accepted
+                ),
+                format!("most often false: {clause}"),
+            ));
+        };
+        let mut budget = SHRINK_RUNS;
+        let mut shrinks = 0u32;
+        while budget > 0 {
+            let mut moved = None;
+            shrink_each(prog, ct.args, &args, Bounds::default(), 0, &mut |cand| {
+                if budget == 0 {
+                    return Ok(true);
+                }
+                budget -= 1;
+                if let Call::Failed(s) = self.contract_run(ct, &cand)? {
+                    moved = Some((cand, s));
+                    return Ok(true);
+                }
+                Ok(false)
+            })?;
+            match moved {
+                Some((c, s)) => {
+                    (args, stop) = (c, s);
+                    shrinks += 1;
+                }
+                None => break,
+            }
+        }
+        let shown_args = match &args {
+            Value::Tuple(xs) if xs.len() == 1 => xs.first().map(|x| shown(prog, x)),
+            v => Some(shown(prog, v)),
+        }
+        .unwrap_or_default();
+        let noun = if shrinks == 1 { "shrink" } else { "shrinks" };
+        Ok(Contracted::Failed(
+            stop,
+            format!("contract test: failed for {shown_args} after {shrinks} {noun}"),
+        ))
+    }
+
+    /// One call of `ct`'s function with the argument tuple `args`, with a
+    /// step budget of its own: the budget bounds one call, not a thousand.
+    fn contract_run(&mut self, ct: &ContractTest, args: &Value) -> Eval<Call> {
+        let Value::Tuple(xs) = args else {
+            return internal("contract test arguments that are no tuple");
+        };
+        self.world.sched.steps = 0;
+        let trapped = |r: Flow| match r {
+            Flow::Fail(f) if matches!(f.stop, Stop::Trap(..)) => Ok(Call::Failed(f)),
+            e => Err(e),
+        };
+        match self.requires_fail(ct.func, xs.to_vec(), ct.loc) {
+            Ok(Some(k)) => return Ok(Call::Discarded(k)),
+            Ok(None) => {}
+            Err(e) => return trapped(e),
+        }
+        match self.call_out(ct.func, xs.to_vec(), ct.loc) {
+            Ok(_) => Ok(Call::Passed),
+            Err(e) => trapped(e),
+        }
+    }
+}
+
+/// How one call of a contract test went.
+enum Call {
+    Passed,
+    /// `requires` clause `k` was false.
+    Discarded(usize),
+    /// A trap, in `requires` or in the call.
+    Failed(eval::Failure),
+}
+
+/// How a contract test ended.
+pub(crate) enum Contracted {
+    Passed,
+    /// A set trapped: the minimal set's trap, and the line naming it.
+    Failed(eval::Failure, String),
+    /// Over 90% discarded (E0830): the message and the clause most often
+    /// false.
+    Discarded(String, String),
 }
 
 #[cfg(test)]
@@ -849,11 +1430,21 @@ mod tests {
             .collect()
     }
 
-    fn gen_of(prog: &Program) -> Gen<'_> {
+    /// The built-in order, for values with one.
+    fn builtin_order(_: OrdBy, a: &Value, b: &Value) -> Result<Ordering, GenError> {
+        value::compare(a, b).ok_or_else(|| GenError::Internal("no built-in order".into()))
+    }
+
+    fn gen_of(prog: &Program) -> Gen<'_, 'static> {
+        gen_seeded(prog, 1)
+    }
+
+    fn gen_seeded(prog: &Program, seed: u64) -> Gen<'_, 'static> {
         Gen {
             prog,
-            rng: SplitMix64::new(1),
+            rng: SplitMix64::new(seed),
             nodes: 0,
+            order: Box::leak(Box::new(builtin_order)),
         }
     }
 
@@ -1181,11 +1772,7 @@ mod tests {
             ..Program::default()
         };
         for seed in 0..20 {
-            let mut g = Gen {
-                prog: &prog,
-                rng: SplitMix64::new(seed),
-                nodes: 0,
-            };
+            let mut g = gen_seeded(&prog, seed);
             assert!(g.value(0, 99, None, Bounds::default(), 0).is_ok());
             assert!(g.nodes < MAX_NODES + 8 * DEEP * 8);
         }
@@ -1260,5 +1847,144 @@ mod tests {
         let w = World::new(7);
         let mut parent = SplitMix64::new(7);
         assert_eq!(w.forall.state(), parent.next());
+    }
+
+    #[test]
+    fn generated_sets_and_map_keys_are_sorted_and_unique() {
+        let prog = Program {
+            codecs: vec![
+                Codec::Set {
+                    item: 2,
+                    ord: OrdBy::Builtin,
+                },
+                Codec::Map {
+                    key: 2,
+                    value: 2,
+                    ord: OrdBy::Builtin,
+                    object: false,
+                },
+                Codec::Int(IntTy::Int8),
+            ],
+            ..Program::default()
+        };
+        for seed in 0..50 {
+            let mut g = gen_seeded(&prog, seed);
+            let Ok(Value::Set(ref s)) = g.value(0, 60, None, Bounds::default(), 0) else {
+                panic!("no set");
+            };
+            assert!(strictly_sorted(s.iter()));
+            let Ok(Value::Map(ref m)) = g.value(1, 60, None, Bounds::default(), 0) else {
+                panic!("no map");
+            };
+            assert!(strictly_sorted(m.iter().map(|(k, _)| k)));
+        }
+    }
+
+    #[test]
+    fn a_shrunk_set_stays_sorted_and_a_map_keeps_its_keys() {
+        let prog = Program {
+            codecs: vec![
+                Codec::Set {
+                    item: 2,
+                    ord: OrdBy::Builtin,
+                },
+                Codec::Map {
+                    key: 2,
+                    value: 2,
+                    ord: OrdBy::Builtin,
+                    object: false,
+                },
+                Codec::Int(IntTy::Int),
+            ],
+            ..Program::default()
+        };
+        let set = Value::Set(Arc::new(Ordered::from_sorted(vec![int(0), int(4)])));
+        for c in all(&prog, 0, &set) {
+            let Value::Set(ref s) = c else {
+                panic!("no set")
+            };
+            assert!(strictly_sorted(s.iter()));
+        }
+        // `{0, 4}`: each half, each drop, then 4 toward 0 but not onto it.
+        assert_eq!(all(&prog, 0, &set).len(), 2 + 2 + 2);
+        let map = Value::Map(Arc::new(Ordered::from_sorted(vec![(int(3), int(2))])));
+        let got = debug_all(&prog, 1, &map);
+        assert_eq!(got.first().map(String::as_str), Some("Map.from([])"));
+        assert!(got.iter().skip(1).all(|m| m.starts_with("Map.from([(3, ")));
+    }
+
+    #[test]
+    fn a_union_value_shrinks_as_its_own_member() {
+        let prog = Program {
+            codecs: vec![
+                Codec::Union(vec![1, 2]),
+                Codec::Record {
+                    ty: 0,
+                    targs: 0,
+                    fields: vec![3],
+                },
+                Codec::Record {
+                    ty: 1,
+                    targs: 0,
+                    fields: vec![3],
+                },
+                Codec::Int(IntTy::Int),
+            ],
+            ..Program::default()
+        };
+        let late = Value::built(1, 0, None, vec![int(6)]);
+        let got = all(&prog, 0, &late);
+        assert!(!got.is_empty());
+        assert!(got.iter().all(|v| matches!(v, Value::Data(d) if d.ty == 1)));
+        let mut seen = [false, false];
+        for seed in 0..40 {
+            if let Ok(Value::Data(ref d)) =
+                gen_seeded(&prog, seed).value(0, 5, None, Bounds::default(), 0)
+                && let Some(s) = seen.get_mut(d.ty as usize)
+            {
+                *s = true;
+            }
+        }
+        assert_eq!(seen, [true, true]);
+    }
+
+    fn matching(src: &str, low: Option<i128>, high: Option<i128>) -> Program {
+        Program {
+            codecs: vec![
+                Codec::Refine {
+                    name: "Word".into(),
+                    base: 1,
+                    check: Refine::Matching {
+                        patterns: vec![Arc::new(Pattern::parse(src).unwrap())],
+                        low,
+                        high,
+                    },
+                },
+                Codec::Str,
+            ],
+            ..Program::default()
+        }
+    }
+
+    #[test]
+    fn matching_values_meet_the_pattern_and_the_length() {
+        let prog = matching("[a-z]+", Some(30), Some(40));
+        for seed in 0..20 {
+            let Ok(Value::Str(ref t)) =
+                gen_seeded(&prog, seed).value(0, 7, None, Bounds::default(), 0)
+            else {
+                panic!("no string");
+            };
+            let n = t.str().chars().count();
+            assert!((30..=40).contains(&n), "{}", t.str());
+        }
+    }
+
+    #[test]
+    fn a_matching_refinement_no_walk_meets_is_unmet() {
+        // Every text of `(ab)+` has an even length.
+        let prog = matching("(ab)+", Some(3), Some(3));
+        let got = gen_of(&prog).value(0, 5, None, Bounds::default(), 0);
+        assert!(matches!(got, Err(GenError::Unmet(n)) if n == "Word"));
     }
 }

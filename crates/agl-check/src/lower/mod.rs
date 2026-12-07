@@ -9,6 +9,7 @@
 
 mod body;
 mod codec;
+mod contracts;
 mod mono;
 
 pub(crate) use body::const_value;
@@ -143,11 +144,13 @@ pub(crate) fn program(input: &Input<'_>) -> (Program, Vec<ConstDecl>) {
         let f = body::function(&cx, p.node, p.name, p.map);
         mono.borrow_mut().set(p.id, f);
     }
+    let contract_tests = contracts::contract_tests(input, &ids, &cx_for);
     let mono = mono.into_inner();
     prog.funcs.extend(mono.funcs);
     prog.type_args = mono.type_args;
     prog.codecs = mono.codecs;
     prog.tests = tests(input, &ids);
+    prog.contract_tests = contract_tests;
     prog.std = std_refs.into_inner();
     prog.lambdas = lambdas.into_inner();
     (prog, ids.const_decls)
@@ -666,9 +669,49 @@ enum Step {
     /// Apply binary operator `op` to the two values on top; `rhs` is the
     /// right operand's node, for a zero divisor's span.
     Bin(Punct, u32, FoldAt),
+    /// Apply integer method `Method` to the receiver and its arguments,
+    /// the values on top, the receiver deepest.
+    Method(Method, FoldAt),
     /// Keep the value on top as the folded initializer of the constant
     /// declared at this unit and node.
     Keep((usize, u32)),
+}
+
+/// An integer method a bound folds through (DOC-SPEC 4, decision TL-11g).
+#[derive(Clone, Copy)]
+enum Method {
+    Min,
+    Max,
+    Abs,
+    Clamp,
+}
+
+impl Method {
+    /// The method a call written `name(labels)` is, in the std shape
+    /// only: `min`/`max` with one unlabelled argument, `abs` with none,
+    /// `clamp` with `low:` then `high:`.
+    fn of(name: &str, labels: &[Option<&str>]) -> Option<Method> {
+        match (name, labels) {
+            ("min", [None]) => Some(Method::Min),
+            ("max", [None]) => Some(Method::Max),
+            ("abs", []) => Some(Method::Abs),
+            ("clamp", [Some("low"), Some("high")]) => Some(Method::Clamp),
+            _ => None,
+        }
+    }
+
+    /// The method on receiver `x` and arguments `args`, over `i128`:
+    /// `clamp` as `max(low, min(x, high))`, as the native computes it.
+    /// `None` when the result leaves the `i128` or the arity is wrong.
+    fn apply(self, x: i128, args: &[i128]) -> Option<i128> {
+        match (self, args) {
+            (Method::Min, [o]) => Some(x.min(*o)),
+            (Method::Max, [o]) => Some(x.max(*o)),
+            (Method::Abs, []) => x.checked_abs(),
+            (Method::Clamp, [low, high]) => Some((*low).max(x.min(*high))),
+            _ => None,
+        }
+    }
 }
 
 /// A constant's folded initializer, kept for the rest of one fold so
@@ -762,9 +805,43 @@ fn bound_fold(env: &Env<'_>, unit: usize, n: u32, want: Prim) -> Fold {
                 let l = vals.pop().unwrap_or(Fold::Unknown);
                 vals.push(apply(env, op, l, r, rhs, at, top));
             }
+            Step::Method(m, at) => {
+                let arity = match m {
+                    Method::Abs => 0,
+                    Method::Min | Method::Max => 1,
+                    Method::Clamp => 2,
+                };
+                let from = vals.len().saturating_sub(arity + 1);
+                let operands = vals.split_off(from);
+                vals.push(call_method(m, operands, at, top));
+            }
         }
     }
     vals.pop().unwrap_or(Fold::Unknown)
+}
+
+/// Method `m` on folded `operands`, the receiver first. A failing operand
+/// wins, the first `Bad` from the left, then a `Misfit`; a `Float`
+/// operand, or a missing one, gives `Unknown` (decision TL-11g).
+fn call_method(m: Method, operands: Vec<Fold>, at: FoldAt, top: Span) -> Fold {
+    let mut ints = Vec::with_capacity(operands.len());
+    let mut misfit = false;
+    let mut unknown = false;
+    for f in operands {
+        match f {
+            Fold::Bad(_) => return f,
+            Fold::Misfit => misfit = true,
+            Fold::Value(Num::Int(v)) => ints.push(v),
+            Fold::Value(Num::Float(_)) | Fold::Unknown => unknown = true,
+        }
+    }
+    if misfit {
+        return Fold::Misfit;
+    }
+    let Some((&x, args)) = ints.split_first().filter(|_| !unknown) else {
+        return Fold::Unknown;
+    };
+    int_result(m.apply(x, args), at, top)
 }
 
 /// An integer result `v` at `at`: `None` when it left the `i128`. Inside
@@ -903,6 +980,25 @@ fn fold_node(
             Some(Next::Pushed)
         }
         SyntaxKind::Literal | SyntaxKind::StringLit => literal(&ast, n, at, bad),
+        SyntaxKind::CallExpr => {
+            let Some((m, recv, args)) = method_call(&ast, n) else {
+                return unknown;
+            };
+            // A user type's `min` may return the bound's type: such a call
+            // is typed, not folded (decision SR-G2b).
+            if let Some(it) = crate::types::consts::bound_item(env, &ast, at.unit, recv)
+                && it.kind == crate::items::ItemKind::Const
+                && !matches!(env.root(&env.const_type(it)), Ty::Prim(p) if p.is_int() || p.is_float())
+            {
+                return unknown;
+            }
+            work.push(Step::Method(m, at));
+            for &a in args.iter().rev() {
+                work.push(Step::Eval(a, at));
+            }
+            work.push(Step::Eval(recv, at));
+            Some(Next::Pushed)
+        }
         SyntaxKind::NameExpr | SyntaxKind::FieldExpr => {
             let item = crate::types::consts::bound_item(env, &ast, at.unit, n);
             if let Some(it) = item {
@@ -949,6 +1045,48 @@ fn fold_node(
         }
         _ => unknown,
     }
+}
+
+/// Call `n` as an integer method a bound folds through: the method, the
+/// receiver node and the argument expressions in order. `None` for any
+/// other call, a std method in another shape included.
+fn method_call(ast: &Ast<'_>, n: u32) -> Option<(Method, u32, Vec<u32>)> {
+    let mut kids = ast.nodes(n);
+    let (callee, list) = (kids.next()?, kids.next()?);
+    if kids.next().is_some()
+        || ast.kind(callee)? != SyntaxKind::FieldExpr
+        || ast.kind(list)? != SyntaxKind::ArgList
+    {
+        return None;
+    }
+    let mut recv = ast.nodes(callee);
+    let r = recv.next()?;
+    if recv.next().is_some() || ast.tokens(callee).count() != 2 {
+        return None;
+    }
+    let mut labels = Vec::new();
+    let mut args = Vec::new();
+    for a in ast.nodes(list) {
+        let mut parts = ast.nodes(a);
+        let (Some(e), None) = (parts.next(), parts.next()) else {
+            return None;
+        };
+        let toks: Vec<u32> = ast.tokens(a).collect();
+        let label = match toks.as_slice() {
+            [] => None,
+            [l, c]
+                if ast.token(*l).map(|t| t.kind) == Some(TokenKind::Lower)
+                    && ast.token(*c).map(|t| t.kind) == Some(TokenKind::Punct(Punct::Colon)) =>
+            {
+                Some(ast.text(*l))
+            }
+            _ => return None,
+        };
+        labels.push(label);
+        args.push(e);
+    }
+    let m = Method::of(ast.text(ast.lower(callee)?), &labels)?;
+    Some((m, r, args))
 }
 
 /// `P.min_value` or `P.max_value` at node `n` of `unit`, `P` an integer

@@ -320,8 +320,7 @@ impl<'c, 'a> Body<'c, 'a> {
     }
 
     /// The codec `t.forall<T>` at callee `callee` generates `T` by
-    /// (design `037-doc-examples-and-forall.md`), or why it cannot: a type
-    /// with a part no generator is built for runs as not built.
+    /// (designs 037 and 427), or why it cannot: a codec that is not built.
     fn forall_codec(&self, callee: u32) -> Result<ir::CodecId, String> {
         let t = self
             .facts()
@@ -334,20 +333,14 @@ impl<'c, 'a> Body<'c, 'a> {
         if !mono::concrete(&t) && !mono::too_big(&t) {
             return Err(not_built(
                 "`t.forall` of a type the checker has not settled",
-                "#427",
+                "#445",
             ));
         }
         let id = codec::codec(self.cx, &t);
-        if codec::generated(self.cx, id) {
-            return Ok(id);
+        match codec::unbuilt(self.cx, id) {
+            Some(why) => Err(why),
+            None => Ok(id),
         }
-        Err(not_built(
-            &format!(
-                "generators for `{}`",
-                self.cx.env.show_ty(self.cx.file as usize, &t)
-            ),
-            "#427",
-        ))
     }
 
     /// Runs `target` with `args`, the receiver first.

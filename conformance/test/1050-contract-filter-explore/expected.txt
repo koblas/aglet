@@ -1,0 +1,7 @@
+ok    app.identity.contract
+FAIL  app.capped.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:10:3: trap Contract: `ensures result <= 10` is false; n = 11, result = 11
+      src/main.agl:9:8: contract test: failed for 11 after 61 shrinks
+
+2 tests: 1 passed, 1 failed

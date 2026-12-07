@@ -1,1 +1,9 @@
 module app
+
+import std.rand
+
+// `rand.Seeded` is `Data`, but no generator makes one (#149): its contract
+// test is listed and fails as not built.
+pub fn reseed(r: rand.Seeded) -> Int
+  ensures result == 0
+{ 0 }

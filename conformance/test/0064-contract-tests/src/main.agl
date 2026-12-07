@@ -1,0 +1,132 @@
+module app
+
+pub type Small = Int in -1000..=1000
+
+pub type Meter = { reading: Small }
+
+// About half the generated sets fail `requires`: still well under 90%.
+pub fn halve(n: Int) -> Int
+  requires n % 2 == 0
+  ensures result * 2 == n
+{
+  n / 2
+}
+
+// Near the line: at seed 0, 456 of the 556 sets drawn are discarded
+// (82%), under the 90% of E0830.
+pub fn eighth(n: Int) -> Int
+  requires n % 8 == 0
+  ensures result * 8 == n
+{
+  n / 8
+}
+
+// A `mut` parameter, with `old`, in a range where `+ 1` cannot overflow.
+pub fn bump(n: mut Small)
+  requires n < 1000
+  ensures n == old(n) + 1
+{
+  n = (n + 1).clamp(low: -1000, high: 1000)
+}
+
+// A private function gets a contract test too.
+fn clamp_low(n: Int) -> Int
+  ensures result >= 0
+{
+  if n < 0 {
+    0
+  } else {
+    n
+  }
+}
+
+// No parameters: one call checks it.
+pub fn answer() -> Int
+  ensures result == 42
+{ 42 }
+
+impl Meter {
+  // A method whose receiver is `Data`.
+  pub fn reset(self) -> Meter
+    ensures result.reading == 0
+  {
+    Meter(0)
+  }
+}
+
+// Skipped: takes `Io`, which is not `Data`.
+pub fn now_ns(io: Io) -> Int
+  ensures result >= 0
+{ 0 }
+
+// Skipped: a handle is pure but not `Data`.
+pub fn hold(s: Sender<Int>) -> Int
+  ensures result == 1
+{ 1 }
+
+// Skipped: generic.
+pub fn same<T: Data>(x: T) -> T
+  ensures result == x
+{ x }
+
+pub type Box<T> = { item: T }
+
+impl<T: Data> Box<T> {
+  // Skipped: a method of a generic `impl`.
+  pub fn get(self) -> T
+    ensures result == self.item
+  {
+    self.item
+  }
+}
+
+// Skipped: takes a function.
+pub fn apply(f: fn(Int) -> Int, n: Int) -> Int
+  ensures result == result
+{
+  f(n)
+}
+
+// Skipped: `requires` alone is no contract test.
+pub fn positive(n: Int) -> Int
+  requires n > 0
+{ n }
+
+pub fn uses() -> Int {
+  clamp_low(-1)
+}
+
+pub interface Named {
+  fn label(self) -> Int
+}
+
+pub interface Tagged {
+  fn label(self) -> Int
+}
+
+// Two interfaces' methods of one name: `app.Meter.Named.label.contract`
+// and `app.Meter.Tagged.label.contract`.
+impl Named for Meter {
+  fn label(self) -> Int
+    ensures result == 1
+  { 1 }
+}
+
+impl Tagged for Meter {
+  fn label(self) -> Int
+    ensures result == 2
+  { 2 }
+}
+
+// A law is not run until #438: nothing in the output names it.
+pub interface Sized {
+  fn size(self) -> Int
+
+  law never_negative(a: Self) {
+    a.size() >= 0
+  }
+}
+
+impl Sized for Meter {
+  fn size(self) -> Int { 0 }
+}
