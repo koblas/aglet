@@ -1,0 +1,4 @@
+module zstd
+
+// Every top-level table agl.toml knows: no diagnostic.
+pub fn level() -> Int { 3 }

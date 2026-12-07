@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0999",
-    "docs": "agl explain E0999",
+    "code": "E0940",
+    "docs": "agl explain E0940",
     "fixes": [],
     "message": "agl.toml is not valid: unclosed table, expected `]`",
     "related": [],

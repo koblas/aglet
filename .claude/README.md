@@ -69,3 +69,32 @@ stood out: a spilled result read back whole (38k characters), a loop printing ca
 
 Unproven when written: whether the scout's pointers are enough to design from. Watch
 `spec-reviewer` design verdicts for spec sections the design did not consider.
+
+## 2026-12-07: the builder's context, and LSP
+
+Measured on the first twelve slices built after #339 to #357 landed. Main sessions: average
+context per call 215k to 154k, calls above 200k from 55% to 13%, sessions peaking over 300k
+from 26 of 31 to 1 of 21, context read per PR 36M to 13M. The builder took the growth over:
+16 runs, 120 to 190 calls each, context from 16k to between 230k and 330k at about 1.6k a
+call with no plateau, 20M tokens read per run.
+
+Where a builder's tool results went: shell reads 66% (766 calls, ranges of 200 to 370 lines
+were common), Read 9%, `git diff` 6%, cargo, bless and the gate about 10% together. Half of
+all calls were single Edits, 68 a run. A fix pass resumed the same context at over 200k.
+
+| Rule | In | Evidence |
+| --- | --- | --- |
+| Fix pass in a fresh builder | `agl-slice` step 8, `slice-builder` | The resumed builder carried over 200k into every call of the fix pass; a fresh one starts at 16k |
+| `partial` hand-back past about 80 calls | `slice-builder`, `agl-slice` step 5 | Context grew linearly, so the second half of a run cost about three times the first. The builder cannot see its context size; a call count is the proxy it has |
+| Reading rules written into `slice-builder` | `slice-builder` | They were a pointer to `agl-slice`; builders read ranges four times the limit |
+| Independent Edits in one message | `slice-builder` | 750 Edit calls in 11 runs, one per message |
+
+LSP made no calls in any session or subagent. `enabledPlugins` in `settings.json` turns a
+plugin on but does not install it: `rust-analyzer-lsp` was never installed, and the tool
+answered "No LSP server available for file type: .rs". Each machine needs
+`claude plugin install rust-analyzer-lsp@claude-plugins-official` once, and a `rust-analyzer`
+on the PATH of the process that starts Claude Code, which devenv's is not: a wrapper that
+runs `direnv exec "$PWD" rust-analyzer "$@"` does it.
+
+Unproven when written: that a builder stops at about 80 calls, that a fresh fix-pass builder
+finds its way from the diff, and that LSP is used once it answers.

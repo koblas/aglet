@@ -151,7 +151,7 @@ evaluation runs only on a clean package. No panic paths: every limit is a `Stop:
 | `check/1179-cycles-through-functions` | rejects | static E0260: an untaken branch, `ping`/`pong`, `left`/`right`, an `impl` method, interface dispatch, a function named as a value, recursion beside a cycle |
 | `check/1181-cycle-found-by-evaluation` | rejects | E0260 from the evaluator through an `f` literal's `Show` impl |
 | `check/1180-unfinished-constants` | rejects | E0262 under a 1,000,000-step budget: `while true`, an endless `Seq` counted, a loop just past the budget, a reader of an unfinished constant gets nothing |
-| `check/1182-bad-bootstrap-limits` | rejects | E0999 for a bad `[bootstrap.limits]` value |
+| `check/1182-bad-bootstrap-limits` | rejects | E0999 (now E0940, ruling #439) for a bad `[bootstrap.limits]` value |
 | `crates/agl-check/tests/heap_baseline.rs` | — | live heap does not grow over repeated trapping tests |
 | `check/0066-constants-acyclic` | accepts | a constant calling a recursive function that reads other constants, beside a function that reads it |
 | `test/1003-not-built-yet` | rejects | `contract` and `a_long_adapter_chain` leave |

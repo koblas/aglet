@@ -1,0 +1,6 @@
+ok    app.test_compare_in_loop
+ok    app.test_add_in_loop
+ok    app.test_float_literal_list
+ok    app.test_nested_and_tuple_literal_lists
+
+4 tests: 4 passed, 0 failed

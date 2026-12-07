@@ -1,0 +1,5 @@
+module app
+
+// `[pkg]` is the one root cause: E0940 at `pkg`, naming `[package]`, and
+// no second E0940 for the missing `[package] name`.
+pub fn level() -> Int { 3 }

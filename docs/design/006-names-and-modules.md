@@ -25,7 +25,7 @@ The first checker slice. A new crate, `agl-check`, takes a package in memory and
 | E0020, E0021, E0023, E0025, E0027, E0029, E0041 | An unknown name that is a foreign idiom (table below) |
 | E0198 (provisional) | Import of a module that does not exist |
 | E0199 (provisional) | Unknown lower-case name in an expression, or a qualifier that is not an import |
-| E0999 (provisional) | `agl.toml` unreadable, or `[package] name` missing or not a module name |
+| E0999 (provisional) (now E0940, ruling #439) | `agl.toml` unreadable, or `[package] name` missing or not a module name |
 
 | Unknown name | Code |
 | --- | --- |

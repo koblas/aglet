@@ -243,6 +243,26 @@
     "code": "E0200",
     "docs": "agl explain E0200",
     "fixes": [],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 77
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 77
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
     "message": "expected `Int`, found `()`: an `if` used as a value needs an `else`",
     "related": [],
     "rule": "type-mismatch",

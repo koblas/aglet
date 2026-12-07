@@ -1,0 +1,5 @@
+module app
+
+// A top-level key `edition` and a table `[deps]`: one E0940 each, at the
+// name; the second names `[dependencies]`.
+pub fn level() -> Int { 3 }

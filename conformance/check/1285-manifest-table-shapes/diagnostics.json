@@ -1,0 +1,82 @@
+[
+  {
+    "code": "E0940",
+    "docs": "agl explain E0940",
+    "fixes": [],
+    "message": "`[package] version` must be a string, as `version = \"0.1.0\"`",
+    "related": [],
+    "rule": "bad-manifest",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 3
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 11,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "E0940",
+    "docs": "agl explain E0940",
+    "fixes": [],
+    "message": "dependency `billing` has the wrong shape: a dependency is `billing = { path = \"../billing\" }` or `billing = { git = \"https://…\", rev = \"<revision>\" }`",
+    "related": [],
+    "rule": "bad-manifest",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 6
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 11,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0940",
+    "docs": "agl explain E0940",
+    "fixes": [],
+    "message": "`[protect] paths` must be a list of path patterns, as `paths = [\"spec/**\"]`",
+    "related": [],
+    "rule": "bad-manifest",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 9
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 9,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0940",
+    "docs": "agl explain E0940",
+    "fixes": [],
+    "message": "`[bootstrap]` has no key `limts`: it takes only `limits`",
+    "related": [],
+    "rule": "bad-manifest",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 11
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 12,
+        "line": 11
+      }
+    }
+  }
+]

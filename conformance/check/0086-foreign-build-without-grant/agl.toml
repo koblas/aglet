@@ -1,0 +1,8 @@
+[package]
+name = "zstd"
+version = "0.1.0"
+edition = "2027"
+
+[foreign]
+sources = ["c/shim.c"]
+link = ["z"]

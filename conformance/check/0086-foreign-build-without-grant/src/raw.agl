@@ -1,0 +1,4 @@
+module zstd
+
+// A `[foreign]` table with no grant and no foreign items: no diagnostic.
+pub fn level() -> Int { 3 }

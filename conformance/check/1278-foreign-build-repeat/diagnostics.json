@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0940",
+    "docs": "agl explain E0940",
+    "fixes": [],
+    "message": "`c/shim.c` is listed twice in `[foreign] sources`: list each once",
+    "related": [],
+    "rule": "bad-manifest",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 10
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 24,
+        "line": 10
+      }
+    }
+  }
+]

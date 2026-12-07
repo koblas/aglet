@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0940",
+    "docs": "agl explain E0940",
+    "fixes": [],
+    "message": "agl.toml has no table `foriegn`: did you mean `[foreign]`?",
+    "related": [],
+    "rule": "bad-manifest",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 9
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 2,
+        "line": 9
+      }
+    }
+  }
+]

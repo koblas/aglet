@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0940",
+    "docs": "agl explain E0940",
+    "fixes": [],
+    "message": "`-Wl,--wrap=malloc` is not a library name: write one plain name, `[A-Za-z0-9_][A-Za-z0-9_.+-]*`, as `zstd` for `-lzstd`",
+    "related": [],
+    "rule": "bad-manifest",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 10
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 17,
+        "line": 10
+      }
+    }
+  }
+]

@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0940",
+    "docs": "agl explain E0940",
+    "fixes": [],
+    "message": "agl.toml has no top-level key `edition`: it belongs under `[package]`",
+    "related": [],
+    "rule": "bad-manifest",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 1
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 1,
+        "line": 1
+      }
+    }
+  },
+  {
+    "code": "E0940",
+    "docs": "agl explain E0940",
+    "fixes": [],
+    "message": "agl.toml has no table `deps`: did you mean `[dependencies]`?",
+    "related": [],
+    "rule": "bad-manifest",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 7
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 2,
+        "line": 7
+      }
+    }
+  }
+]

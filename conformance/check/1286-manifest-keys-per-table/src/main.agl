@@ -1,0 +1,4 @@
+module app
+
+// Each manifest key above is its own E0940.
+pub fn level() -> Int { 3 }

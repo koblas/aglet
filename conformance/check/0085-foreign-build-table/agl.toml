@@ -1,0 +1,11 @@
+[package]
+name = "zstd"
+version = "0.1.0"
+edition = "2027"
+
+[grants]
+foreign = ["zstd"]
+
+[foreign]
+sources = ["c/shim.c", "c/more/extra.c"]
+link = ["zstd", "stdc++"]

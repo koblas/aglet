@@ -1,0 +1,11 @@
+module app
+
+// The element of a list literal of integer literals is an `Int` in the
+// loop body, not an unknown that accepts anything (#424).
+pub fn last() -> String {
+  var s = ""
+  for n in [1, 2] {
+    s = n
+  }
+  return s
+}

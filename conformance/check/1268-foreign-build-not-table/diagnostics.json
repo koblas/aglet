@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0940",
+    "docs": "agl explain E0940",
+    "fixes": [],
+    "message": "`foreign` must be a table: `[foreign]` then `sources = [\"c/shim.c\"]` and `link = [\"zstd\"]`",
+    "related": [],
+    "rule": "bad-manifest",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 1
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 11,
+        "line": 1
+      }
+    }
+  }
+]

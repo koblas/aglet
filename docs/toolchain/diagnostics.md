@@ -81,6 +81,7 @@ imports, items, visibility, deprecation and local names:
 | E0163 | `{name}` in a plain literal where `name` is a binding: a missing `f` |
 | E0170 | A use of a deprecated function. The safe fix renames it to the replacement its `deprecated use` clause names, importing that module when the file does not yet |
 | E0171 | A `deprecated use` replacement that does not exist, is not visible where the deprecated function is, has another signature, or is itself deprecated |
+| E0194 | A `self` parameter outside a method's receiver: in a free function, or after another parameter |
 | E0195 | A root-module `pub fn main` not of the shape `pub fn main(io: Io, args: List<String>) -> Result<(), E>`, at the first part that differs |
 | E0196 | An item declared twice in one module, or named after a prelude name |
 | E0197 | A member of another module that is not `pub`, or the constructor of a `pub opaque` type |
@@ -94,6 +95,12 @@ fix that adds the module to every use.
 An unknown name that comes from another language gets its foreign-idiom code
 instead of E0199: `throw` (E0020), `null` (E0021), `range` (E0023), `this`
 (E0025), `await` (E0027), `print` (E0029), `yield` (E0041).
+
+## Foreign code and packages
+
+| Code | Meaning |
+| --- | --- |
+| E0940 | `agl.toml` has the wrong shape: not TOML, a table or value of the wrong shape, or a top-level table the spec does not define. The message names the closest known table |
 
 ## Provisional codes
 
@@ -115,7 +122,6 @@ The ones today:
 | E0018 | Unexpected characters, a byte order mark, or single quotes |
 | E0019 | Malformed number |
 | E0049 | Block comment |
-| E0999 | `agl.toml` has no valid `[package] name` |
 
 ## One diagnostic per root cause
 

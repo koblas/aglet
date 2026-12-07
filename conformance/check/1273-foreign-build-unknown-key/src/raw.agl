@@ -1,0 +1,5 @@
+module zstd
+
+foreign resource type Stream = "ZSTD_freeCStream"
+
+foreign fn stream_new() -> Option<Stream> = "ZSTD_createCStream"

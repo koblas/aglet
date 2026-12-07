@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0940",
+    "docs": "agl explain E0940",
+    "fixes": [],
+    "message": "`../shared/x.c` is not a source path inside the package: write plain names joined by `/`, each `[A-Za-z0-9_][A-Za-z0-9_.+-]*`, as `c/shim.c`",
+    "related": [],
+    "rule": "bad-manifest",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 10
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 24,
+        "line": 10
+      }
+    }
+  }
+]
