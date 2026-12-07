@@ -30,10 +30,10 @@ Slice = one step, or part of one, of DOC-SPEC 15 build order (1 lexer, parser, f
 2. **Design note.** Slice adding module, data structure, public API between crates, or choice spec leaves open gets `docs/design/NNN-<slug>.md`, from template in `docs/design/README.md`. `NNN` = GitHub issue number slice starts from (`docs/design/341-<slug>.md` for #341); slice without issue opens one first (`--label slice`). Never take next number in directory or reserve one. Max one page: scope, data types, error recovery, spec gaps + choice for each, planned conformance cases. Slice with none of these skips note, says so in one line.
 3. **Design review.** Spawn `spec-reviewer` on note (`mode: design`). Fix every BLOCKER and MAJOR before code. Wrong design cheapest to fix here.
 4. **Conformance first.** Write cases in DOC-SPEC 15 layout (`conformance/<kind>/XNNN-name/`, decision C-4): ≥1 accepting + ≥1 rejecting case per rule and per error code. Get numbers from `.claude/scripts/next-case.sh <kind> <0|1> [count]` — prints lowest numbers unused here, on `main`, or any pushed branch. Never reserve range. Merge from `main` brings case with your number → keep both: whole name `XNNN-name` names case (decision C-6). Cite case by whole name. Don't bless expected files yet; slice red now.
-5. **Implement, in a subagent.** Commit note + red cases (`wip: cases`), spawn `slice-builder` with brief under *Handing off the build*. It writes Rust, blesses expected files, runs gate, commits. No edit-and-test loop in this session. While it runs, touch nothing in working tree. Build here only if change = few lines in one file. Reports `blocked` → settle question (note, decision, ruling issue), then `SendMessage` same builder; no second spawn.
+5. **Implement, in a subagent.** Commit note + red cases (`wip: cases`), spawn `slice-builder` with brief under *Handing off the build*. It writes Rust, blesses expected files, runs gate, commits. No edit-and-test loop in this session. While it runs, touch nothing in working tree. Build here only if change = few lines in one file. Reports `blocked` → settle question (note, decision, ruling issue), then `SendMessage` same builder. Reports `partial` → spawn fresh builder with continuation brief; no `SendMessage`.
 6. **Read what was blessed.** Builder blessed with `UPDATE_EXPECT=1 cargo test --test conformance`. Read every new/changed expected file as reviewer, from `git diff <base>..HEAD -- conformance`; check report's "changed outside the slice" and "departures from the note" lines against diff. Blessed cascade, wrong span, unfixable fix = bug, not baseline: send back to builder.
 7. **Verify.** Run `.claude/scripts/verify.sh` once yourself, report its `rc=` lines; builder's report = claim, not gate. Every line must be `rc=0`. Script applies `cargo fmt` itself, names rewritten files; commit them. Don't run `cargo fmt` as own step first.
-8. **Code review.** Spawn `spec-reviewer` (`mode: diff`) + `rust-reviewer` in parallel on diff since slice start. One fix pass over BLOCKER/MAJOR findings: `SendMessage` findings to same `slice-builder` (still holds code in context), re-run `verify.sh`. Reviewer returns ≤3 MINOR findings, each with stated cost. Each: fix or defer to `deferred` issue (see *Tracking work in issues*) and list in commit body. Max two rounds: second runs only if fix pass changed design or ruling changed code, covers only fix commits, reports only BLOCKER/MAJOR. Still open after round two → `deferred` issue, or user if BLOCKER.
+8. **Code review.** Spawn `spec-reviewer` (`mode: diff`) + `rust-reviewer` in parallel on diff since slice start. One fix pass over BLOCKER/MAJOR findings: spawn fresh `slice-builder` with fix-pass brief under *Handing off the build* (no `SendMessage` to builder that built), re-run `verify.sh`. Reviewer returns ≤3 MINOR findings, each with stated cost. Each: fix or defer to `deferred` issue (see *Tracking work in issues*) and list in commit body. Max two rounds: second runs only if fix pass changed design or ruling changed code, covers only fix commits, reports only BLOCKER/MAJOR. Still open after round two → `deferred` issue, or user if BLOCKER.
 9. **Record and commit.**
    - Record each spec-open choice in `docs/decisions.md` with pinning case. Candidates for DOC-SPEC 16; don't write into spec doc. Add rows or section; don't rewrite/reorder existing (file merges by union).
    - Edit `README.md` status table only when slice changes state of whole build-order area (row goes not built → done). What slice built lives in design note and PR.
@@ -94,6 +94,26 @@ Out of scope: <what a later slice does>
 ```
 
 Don't paste note or spec into brief; builder reads files. Returns report ≤400 words with commit to check.
+
+Builder reports `partial` → fresh builder, same brief plus:
+
+```
+Continue from: <short sha of the last builder's commit>
+Green already: <cases>
+Still red: <cases>
+From the last builder: <its "for the next builder" lines, verbatim>
+```
+
+Fix pass → fresh builder:
+
+```
+Fix pass: <slice> (#<issue>)
+Note: docs/design/NNN-<slug>.md
+Diff: <base sha>..<head sha>
+Findings, fix each:
+  <severity> <file:line> <finding, with its failing input, verbatim from the reviewer>
+Not to fix: <findings deferred or rejected, so it leaves them>
+```
 
 ## Running reviews
 
