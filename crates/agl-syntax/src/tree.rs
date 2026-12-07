@@ -29,6 +29,9 @@ pub struct NodeData {
     pub span: Span,
     first_child: u32,
     len: u32,
+    /// How many of the first children are trivia tokens (newlines,
+    /// comments, doc comments): a documented item's doc lines.
+    lead: u32,
 }
 
 /// Nodes are numbered in preorder; node 0 is the root.
@@ -76,6 +79,15 @@ impl Tree {
                 self.children.get(start..start + d.len as usize)
             })
             .unwrap_or_default()
+    }
+
+    /// The children of `n` after its leading trivia tokens: what a reader
+    /// that skips trivia wants, in time independent of a doc comment's
+    /// length.
+    pub fn children_past_lead(&self, n: u32) -> &[Child] {
+        let all = self.children(n);
+        let lead = self.node(n).map_or(0, |d| d.lead as usize);
+        all.get(lead..).unwrap_or_default()
     }
 
     /// Every node and token, in source order, with an explicit stack.
@@ -407,6 +419,7 @@ impl Builder<'_> {
             span: Span::default(),
             first_child: 0,
             len: 0,
+            lead: 0,
         });
         self.stack.push(OpenNode {
             idx,
@@ -423,6 +436,23 @@ impl Builder<'_> {
         let before = self.tree.children.len();
         self.tree.children.extend(self.pending.drain(start..));
         let len = u32::try_from(self.tree.children.len() - before).unwrap_or(u32::MAX);
+        let lead = self
+            .tree
+            .children
+            .get(before..)
+            .unwrap_or_default()
+            .iter()
+            .take_while(|c| match c {
+                Child::Token(t) => self.tokens.get(*t as usize).is_some_and(|k| {
+                    matches!(
+                        k.kind,
+                        TokenKind::Newline | TokenKind::Comment | TokenKind::DocComment
+                    )
+                }),
+                Child::Node(_) => false,
+            })
+            .count();
+        let lead = u32::try_from(lead).unwrap_or(0);
         let span_of = |t: Option<u32>| t.and_then(|t| self.tokens.get(t as usize)).map(|t| t.span);
         let span = match (span_of(n.first), span_of(n.last)) {
             (Some(a), Some(b)) => Span {
@@ -437,6 +467,7 @@ impl Builder<'_> {
         if let Some(d) = self.tree.nodes.get_mut(n.idx as usize) {
             d.first_child = first_child;
             d.len = len;
+            d.lead = lead;
             d.span = span;
         }
         if let Some(parent) = self.stack.last_mut() {

@@ -1,13 +1,14 @@
 //! Layout (design 003, pipeline step 6), Wadler/Oppen style.
 //!
-//! A group is flat if `column + width + tail <= WIDTH`, otherwise broken; a
+//! A group is flat if `column + width + tail` is at most the line width
+//! (`WIDTH` for a file), otherwise broken; a
 //! group inside a flat group is flat. Newlines and spaces are emitted lazily,
 //! so the output has no trailing spaces and runs of newlines collapse.
 //! Trailing comments wait for the next newline. Columns count scalar
 //! values. The output ends with exactly one LF.
 
 use super::measure::Sizes;
-use super::{Doc, Mode, WIDTH};
+use super::{Doc, Mode};
 
 struct Printer {
     out: String,
@@ -105,7 +106,8 @@ impl Printer {
     }
 }
 
-pub(crate) fn print(docs: &[Doc], sizes: &Sizes) -> String {
+/// Lays `docs` out at line width `width`.
+pub(crate) fn print(docs: &[Doc], sizes: &Sizes, width: usize) -> String {
     let mut p = Printer {
         out: String::new(),
         col: 0,
@@ -168,7 +170,7 @@ pub(crate) fn print(docs: &[Doc], sizes: &Sizes) -> String {
                     };
                     let w = sizes.width.get(k).copied().unwrap_or(0);
                     let t = sizes.tail.get(k).copied().unwrap_or(0);
-                    if col.saturating_add(w).saturating_add(t) <= WIDTH {
+                    if col.saturating_add(w).saturating_add(t) <= width {
                         Mode::Flat
                     } else {
                         Mode::Broken
@@ -229,7 +231,7 @@ mod tests {
     }
 
     fn render(docs: &[Doc]) -> String {
-        print(docs, &measure(docs))
+        print(docs, &measure(docs), super::super::WIDTH)
     }
 
     #[test]

@@ -1,0 +1,103 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "/// ```\npub fn double(n: Int) -> Int {\n  n * 2\n}\n\n/// A closing fence with trailing spaces is bare: it closes the prose\n/// block, so the example after it is checked.\n///\n/// ```text\n/// prose\n/// ```",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 8
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 1,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected an expression, found `)`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 28
+      }
+    }
+  }
+]

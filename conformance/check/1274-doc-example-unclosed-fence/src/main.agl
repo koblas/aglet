@@ -1,0 +1,29 @@
+module app
+
+/// An unclosed fence runs to the end of the comment: its body is checked,
+/// and the file is not canonical until the fence is closed.
+///
+/// ```
+/// t.equal(double(1), want: "two")
+pub fn double(n: Int) -> Int {
+  n * 2
+}
+
+/// A closing fence with trailing spaces is bare: it closes the prose
+/// block, so the example after it is checked.
+///
+/// ```text
+/// prose
+/// ```   
+///
+/// ```
+/// t.equal(double(2), want: "four")
+/// ```
+pub fn after_prose() -> Int { 2 }
+
+/// An unclosed example that does not parse is left as written: only its
+/// parse error, and no fence is added.
+///
+/// ```
+/// t.equal(double(1), want: )
+pub fn broken() -> Int { 1 }

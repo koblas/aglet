@@ -6,6 +6,7 @@
 
 pub mod codes;
 pub mod diag;
+pub mod doc_examples;
 pub mod fmt;
 pub mod lexer;
 pub mod loops;

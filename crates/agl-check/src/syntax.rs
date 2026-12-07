@@ -45,6 +45,22 @@ pub(crate) fn arm_parts(ast: &Ast<'_>, arm: u32) -> ArmParts {
     p
 }
 
+#[cfg(test)]
+thread_local! {
+    /// The children [`Ast::nodes`] and [`Ast::tokens`] have read on this
+    /// thread: a count of work for tests, free of the clock.
+    static VISITED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Counts one child read by [`Ast::nodes`] or [`Ast::tokens`], in tests.
+#[cfg(test)]
+fn visited() {
+    VISITED.with(|v| v.set(v.get() + 1));
+}
+
+#[cfg(not(test))]
+fn visited() {}
+
 /// One parsed file and its text.
 #[derive(Clone, Copy)]
 pub(crate) struct Ast<'a> {
@@ -99,12 +115,18 @@ impl<'a> Ast<'a> {
         out.split_whitespace().collect::<Vec<_>>().join(" ")
     }
 
-    /// The child nodes of `n`.
+    /// The child nodes of `n`. A documented item's doc lines lead its
+    /// children and are skipped without a look.
     pub(crate) fn nodes(&self, n: u32) -> impl Iterator<Item = u32> + 'a {
-        self.parsed.tree.children(n).iter().filter_map(|c| match c {
-            Child::Node(m) => Some(*m),
-            Child::Token(_) => None,
-        })
+        self.parsed
+            .tree
+            .children_past_lead(n)
+            .iter()
+            .inspect(|_| visited())
+            .filter_map(|c| match c {
+                Child::Node(m) => Some(*m),
+                Child::Token(_) => None,
+            })
     }
 
     /// The children of `n`, nodes and tokens, in order.
@@ -122,8 +144,9 @@ impl<'a> Ast<'a> {
         let toks = &self.parsed.tokens;
         self.parsed
             .tree
-            .children(n)
+            .children_past_lead(n)
             .iter()
+            .inspect(|_| visited())
             .filter_map(|c| match c {
                 Child::Token(t) => Some(*t),
                 Child::Node(_) => None,
@@ -217,5 +240,43 @@ impl<'a> Ast<'a> {
         let is_lower = self.token(first)?.kind == TokenKind::Lower;
         let dot = self.token(second)?.kind == TokenKind::Punct(Punct::Dot);
         (is_lower && dot).then_some(first)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The children read to list the nodes and tokens of a function whose
+    /// doc comment has `n` lines.
+    fn reads(n: usize) -> u64 {
+        let src = format!(
+            "module m\n\n{}pub fn f() -> Int {{ 1 }}\n",
+            "/// t.check(true)\n".repeat(n)
+        );
+        let parsed = agl_syntax::parse_file(&src);
+        assert!(parsed.diagnostics.is_empty());
+        let ast = Ast {
+            src: &src,
+            parsed: &parsed,
+        };
+        let f = ast
+            .tree()
+            .preorder()
+            .find_map(|e| match e {
+                agl_syntax::WalkEvent::Enter(m) if ast.kind(m) == Some(SyntaxKind::FnDecl) => {
+                    Some(m)
+                }
+                _ => None,
+            })
+            .expect("a FnDecl");
+        let before = VISITED.with(std::cell::Cell::get);
+        assert!(ast.nodes(f).count() > 0 && ast.tokens(f).count() > 0);
+        VISITED.with(std::cell::Cell::get) - before
+    }
+
+    #[test]
+    fn listing_a_documented_function_does_not_read_its_doc_lines() {
+        assert_eq!(reads(500), reads(1_000));
     }
 }

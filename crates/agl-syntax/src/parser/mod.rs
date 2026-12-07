@@ -409,23 +409,27 @@ impl<'t> Parser<'t> {
     }
 
     /// Bumps any doc comments between the last token and the current one.
-    /// True when there were some.
+    /// True when there were some. The cursor resolves once, after the last
+    /// of them, so a comment of n lines costs O(n).
     pub(crate) fn bump_docs(&mut self) -> bool {
         let end = self.cur.current_index();
         let mut i = self.cur.pos();
-        let mut any = false;
+        let mut last = None;
         while i < end {
             if self.cur.raw_kind(i) == TokenKind::DocComment {
-                self.cur.bump_raw(i, true);
+                self.cur.skip_raw(i, true);
                 self.push_token(i);
                 if let Some(u) = self.docs_used.get_mut(i) {
                     *u = true;
                 }
-                any = true;
+                last = Some(i);
             }
             i += 1;
         }
-        any
+        if let Some(i) = last {
+            self.cur.bump_raw(i, true);
+        }
+        last.is_some()
     }
 
     /// `open`, then `f` inside a region of `mode`, then the closer. Without

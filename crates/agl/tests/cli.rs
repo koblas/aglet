@@ -206,6 +206,37 @@ fn test_fmt_removes_nested_literal_conversions_at_once() {
     assert_eq!(code(&o), 0, "{o:?}");
 }
 
+/// A literal conversion inside a doc-comment example goes as it would in
+/// code, with the example's layout (design 428, F-29); a package whose
+/// examples are canonical is left alone.
+#[test]
+fn test_fmt_removes_a_literal_conversion_inside_an_example() {
+    let d = dir("fmt_conversion_in_example");
+    std::fs::write(
+        d.join("agl.toml"),
+        "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2027\"\n",
+    )
+    .unwrap();
+    std::fs::create_dir_all(d.join("src")).unwrap();
+    let f = d.join("src/main.agl");
+    let doc = |line: &str| {
+        format!(
+            "module app\n\n/// Three.\n///\n/// ```\n/// {line}\n/// t.equal(x, want: three())\n\
+             /// ```\npub fn three() -> Int32 {{ 3 }}\n"
+        )
+    };
+    std::fs::write(&f, doc("let x = Int32(3)")).unwrap();
+    let o = agl(&["fmt"], &f);
+    assert_eq!(code(&o), 0, "{o:?}");
+    assert_eq!(read(&f), doc("let x: Int32 = 3"));
+    let o = agl(&["check"], &d);
+    assert_eq!(code(&o), 0, "{o:?}");
+
+    let o = agl(&["fmt"], &f);
+    assert_eq!(code(&o), 0, "{o:?}");
+    assert_eq!(read(&f), doc("let x: Int32 = 3"));
+}
+
 /// A package with a file that does not parse gets no type pass (F-16,
 /// N-1): the other files are only formatted.
 #[test]

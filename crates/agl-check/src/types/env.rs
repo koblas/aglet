@@ -2739,7 +2739,7 @@ pub(crate) fn fn_type_shape(ast: &Ast<'_>, n: u32) -> (Vec<(Mode, u32)>, Option<
 /// The result type node of a function: the type after `->`.
 pub(crate) fn result_type(ast: &Ast<'_>, f: u32) -> Option<u32> {
     let mut arrow = false;
-    for c in ast.tree().children(f) {
+    for c in ast.tree().children_past_lead(f) {
         match c {
             agl_syntax::Child::Token(t) => {
                 if ast.token(*t).map(|k| k.kind) == Some(TokenKind::Punct(agl_syntax::Punct::Arrow))

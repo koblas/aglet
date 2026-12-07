@@ -1,0 +1,85 @@
+module m
+
+/// Doubles `n`.
+///
+/// ```
+/// let x = double(2)
+/// t.equal(x, want: 4)
+/// ```
+///
+/// ```
+/// ```
+pub fn double(n: Int) -> Int {
+  n * 2
+}
+
+fn wwwwwwwwwwwwwwwwwwwwwwwwww() -> Int { 0 }
+
+pub type Pair = { a: Int, b: Int }
+
+impl Pair {
+  /// The line below is 101 columns: it breaks at this comment's narrower width.
+  ///
+  /// ```
+  /// let total = Pair(a: 1, b: 2).total() +
+  ///   Pair(a: 3, b: 4).total() +
+  ///   wwwwwwwwwwwwwwwwwwwwwwwwww(0)
+  /// t.check(total > 0)
+  /// ```
+  pub fn total(self) -> Int {
+    self.a + self.b
+  }
+}
+
+/// A final `return` goes, as in any function returning `()`. Fences are spelled one way.
+///
+/// ```
+/// t.equal(one(), want: 1)
+/// ```
+///
+/// ```text
+/// let   x  =  1
+/// ```
+pub fn one() -> Int { 1 }
+
+/// A fence with trailing spaces is bare: this example runs and is formatted.
+///
+/// ```
+/// t.equal(one(), want: 1)
+/// ```
+pub fn three() -> Int { 3 }
+
+/// A plain comment line inside an example is a comment of its body.
+///
+/// ```
+/// let y = 2
+/// // why two
+/// t.equal(y, want: 2)
+/// ```
+pub fn four() -> Int { 4 }
+
+/// A plain comment line inside a block string is part of the string, so its value stays.
+///
+/// ```
+/// let s = """
+///     // not content
+///         a"""
+/// t.equal(s, want: "// not content\n    a")
+/// ```
+pub fn five() -> Int { 5 }
+
+/// A blank line inside an example is a blank line of its body.
+///
+/// ```
+/// let y = 1
+///
+/// t.equal(y, want: 1)
+/// ```
+pub fn six() -> Int { 6 }
+
+/// An unclosed fence is closed, and its body formatted.
+///
+/// ```
+/// t.equal(two(), want: 2)
+/// ```
+pub fn two() -> Int { 2 }

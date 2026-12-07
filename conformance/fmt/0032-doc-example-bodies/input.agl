@@ -1,0 +1,74 @@
+module m
+
+/// Doubles `n`.
+///
+/// ```
+/// let x = double(2)
+///
+/// t.equal(x, want: 4)
+/// ```
+///
+/// An empty example, then a second one in the same comment with a one-atom body:
+///
+/// ```
+/// ```
+///
+/// ```
+/// double(1)
+/// ```
+pub fn double(n: Int) -> Int {
+  n * 2
+}
+
+fn wwwwwwwwwwwwwwwwwwwwwwwwww() -> Int { 0 }
+
+pub type Pair = { a: Int, b: Int }
+
+impl Pair {
+  /// The sum. The first line below is exactly 100 columns, so it stays flat.
+  ///
+  /// ```
+  /// let total = Pair(a: 1, b: 2).total() + Pair(a: 3, b: 4).total() + wwwwwwwwwwwwwwwwwwwwwwwwww()
+  /// // A comment in a body is code: it stays.
+  /// t.check(total > 0)
+  /// ```
+  pub fn total(self) -> Int {
+    self.a + self.b
+  }
+}
+
+/// A block string keeps its layout, shifted under `/// `.
+///
+/// ```
+/// let s = """
+///     hello"""
+/// t.equal(s, want: "hello")
+/// ```
+pub fn hello() -> String { "hello" }
+
+/// Prose fences and unparseable examples are left as written.
+///
+/// ```text
+/// let   x  =  1
+/// ```
+///
+/// ```
+/// t.equal(double(1), want: )
+/// ```
+pub fn one() -> Int { 1 }
+
+/// Trailing spaces on a block string's line are part of its value, so they stay.
+///
+/// ```
+/// let s = """
+///     a   
+///     b"""
+/// t.equal(s, want: "a   \nb")
+/// ```
+pub fn spaced() -> Int { 2 }
+
+/// An unclosed example that does not parse is left as written: no fence is added.
+///
+/// ```
+/// t.equal(double(1), want: )
+pub fn four() -> Int { 4 }
