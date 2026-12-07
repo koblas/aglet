@@ -1,0 +1,51 @@
+module app
+
+fn want() -> Box<Int> {
+  Box(v: 50, w: 0)
+}
+
+fn test_an_if_join_builds_the_join_type(t: Test) {
+  let b = Box(v: big(), w: 0)
+  t.equal(in_if(b, first: true), want: want())
+  t.equal(in_if(b, first: false), want: want())
+  t.equal(which(Err(in_if(b, first: true))), want: 50)
+  t.equal(which(Err(in_if(b, first: false))), want: 50)
+}
+
+fn test_a_list_join_builds_the_join_type(t: Test) {
+  let b = Box(v: big(), w: 0)
+  t.equal(at(in_list(b), 0), want: want())
+  t.equal(at(in_list_last(b), 1), want: want())
+  t.equal(which(Err(at(in_list(b), 0))), want: 50)
+  t.equal(which(Err(at(in_list_last(b), 1))), want: 50)
+}
+
+fn test_a_call_join_builds_the_join_type(t: Test) {
+  let b = Box(v: big(), w: 0)
+  t.equal(in_call(b), want: want())
+  t.equal(in_call_last(b), want: Box(v: 150, w: 0))
+  t.equal(at(in_nested(b), 0), want: want())
+  t.equal(which(Err(in_call(b))), want: 50)
+  t.equal(which(Err(in_call_last(b))), want: 150)
+  t.equal(which(Err(at(in_nested(b), 0))), want: 50)
+}
+
+fn test_a_later_built_argument_builds_the_join_type(t: Test) {
+  let b = Box(v: big(), w: 0)
+  t.equal(in_call_built_last(b), want: want())
+  t.equal(which(Err(in_call_built_last(b))), want: 50)
+  t.equal(at(in_nested_last(b), 0), want: want())
+  t.equal(which(Err(at(in_nested_last(b), 0))), want: 50)
+}
+
+fn test_a_generic_function_result_builds_the_join_type(t: Test) {
+  let b = Box(v: big(), w: 0)
+  t.equal(in_wrap(b), want: want())
+  t.equal(in_wrap_last(b), want: want())
+  t.equal(which(Err(in_wrap(b))), want: 50)
+  t.equal(which(Err(in_wrap_last(b))), want: 50)
+}
+
+fn test_prelude_containers_at_the_join_type(t: Test) {
+  t.equal(opts(), want: [Some(50), Some(150)])
+}

@@ -1,0 +1,8 @@
+ok    app.test_an_if_join_builds_the_join_type
+ok    app.test_a_list_join_builds_the_join_type
+ok    app.test_a_call_join_builds_the_join_type
+ok    app.test_a_later_built_argument_builds_the_join_type
+ok    app.test_a_generic_function_result_builds_the_join_type
+ok    app.test_prelude_containers_at_the_join_type
+
+6 tests: 6 passed, 0 failed

@@ -73,15 +73,19 @@ struct Callee {
     decl: Vec<Ty>,
 }
 
-/// The arguments of one call at one bare type parameter, joined as a
-/// list's elements are (decision RC-8b).
+/// The arguments of one call at one of its type parameters, whose values
+/// there are joined as a list's elements are (decisions RC-8b, RC-8h).
+#[derive(Clone)]
 struct ArgJoin {
     /// The call's variable for the type parameter.
     var: u32,
-    /// What the first argument is typed against.
-    first: Ty,
-    /// The argument nodes at the bare parameter, in order.
+    /// The argument nodes where a parameter holds it bare, in order.
     args: Vec<u32>,
+    /// The other arguments at a parameter that mentions it, not deferred
+    /// lambdas, each with that parameter's type, in order.
+    nested: Vec<(u32, Ty)>,
+    /// The private variables standing for it in `nested`'s expected types.
+    privs: Vec<u32>,
 }
 
 #[derive(Default)]
@@ -341,15 +345,19 @@ pub(crate) struct Walk<'e, 'a> {
     /// The children of each list, tuple, `if`, `match` and container call,
     /// by node, for the joins that hold them (design 295).
     sites: HashMap<u32, join::Site>,
-    /// The argument nodes filling each position of a container call's
-    /// result, by argument list, until the list closes.
-    call_plans: HashMap<u32, Vec<Vec<u32>>>,
+    /// How a container call's arguments fill its result, by argument
+    /// list, until the list closes.
+    call_plans: HashMap<u32, join::CallPlan>,
     /// The type a later value of a join is typed against, by its first
     /// value's node, with the variables to renew for each later value.
     join_templates: HashMap<u32, (Ty, Vec<u32>)>,
     /// The expected type of each list, `if` and `match` joining its own
     /// values while it holds an open join variable, by node.
     held_joins: HashMap<u32, Ty>,
+    /// Each value and type-argument position a join found open, as
+    /// `None`'s (decision RC-8g): an enclosing join reads it as open too,
+    /// though the inner join has bound it.
+    open_slots: HashSet<(u32, usize)>,
     /// The type variables of calls' type parameters bounded by `Add`,
     /// `Sub` or `Mul`, which a refinement does not implement: found from
     /// a value, they settle at its base (DOC-SPEC 12, decision IV-14).
@@ -661,6 +669,7 @@ impl<'e, 'a> Walk<'e, 'a> {
             call_plans: HashMap::new(),
             join_templates: HashMap::new(),
             held_joins: HashMap::new(),
+            open_slots: HashSet::new(),
             arith_vars: HashSet::new(),
             var_args: HashMap::new(),
             excused_calls: HashMap::new(),
@@ -2235,7 +2244,14 @@ impl Walk<'_, '_> {
     /// first that is not `Never` has type `first` (DOC-SPEC 4; decisions
     /// RC-8, RC-8c, RC-8d): [`Self::join_values`].
     fn join_of(&mut self, vals: &[(u32, Ty)], first: Ty) -> Ty {
-        self.join_values(vals).unwrap_or(first)
+        let joined = self.join_values(vals).unwrap_or(first);
+        let r = self.tab.resolve(&joined);
+        if matches!(r, Ty::Named(..) | Ty::Tuple(..)) {
+            for (n, _) in vals {
+                self.rerecord(*n, &r, 0);
+            }
+        }
+        joined
     }
 
     /// The type of a join whose node `n` has the expected type `e`, of
@@ -3822,14 +3838,10 @@ impl Walk<'_, '_> {
     }
 
     /// Opens a join for each of the call's own type variables still
-    /// undecided whose every parameter holds it bare: the first argument
-    /// there is typed against a private variable, so it settles nothing,
-    /// and the rest against its base, as a list's elements are. A variable
-    /// that a parameter also holds inside another type (`List<T>`,
-    /// `fn(T) -> T`) is not joined: that parameter fixes it exactly, since
-    /// no type is covariant (DOC-SPEC 4; decision RC-8b). Unless that
-    /// parameter's argument is a deferred lambda: it is typed after the
-    /// rest, against the settled variable (decision RC-8e).
+    /// undecided, over its values at the arguments of the parameters that
+    /// mention it ([`Self::open_arg_join`]; decisions RC-8b, RC-8h). Every
+    /// deferred lambda of a call with a join is typed after the rest,
+    /// against the settled variables (decision RC-8e).
     fn open_arg_joins(
         &mut self,
         list: u32,
@@ -3837,106 +3849,39 @@ impl Walk<'_, '_> {
         args: &[u32],
         expects: &mut HashMap<u32, Ty>,
     ) {
-        let pairs = arg_params(&self.ast, &callee.params, args);
-        let mut deferred = Vec::new();
-        let mut joins = Vec::new();
-        for t in &callee.targs {
-            // A literal's variable is already a value's type: an argument
-            // typed against it gets the literal's range check.
-            let Ty::Var(var) = self.tab.shallow(t) else {
-                continue;
-            };
-            if self.tab.is_literal(var) {
-                continue;
-            }
-            let mut later = Vec::new();
-            let joinable = callee.params.iter().all(|p| {
-                let t = self.tab.resolve(&p.ty);
-                if matches!(t, Ty::Var(x) if x == var) || !occurs(&self.tab, var, &t, 0) {
-                    return true;
-                }
-                match pairs.iter().find(|(_, q)| std::ptr::eq(*q, p)) {
-                    Some(&(a, _)) if self.deferred_lambda(a) => {
-                        later.push(a);
-                        true
-                    }
-                    _ => false,
-                }
-            });
-            if !joinable {
-                continue;
-            }
-            let bare: Vec<u32> = args
-                .iter()
-                .copied()
-                .filter(|a| {
-                    expects
-                        .get(a)
-                        .is_some_and(|e| matches!(self.tab.shallow(e), Ty::Var(x) if x == var))
-                })
-                .collect();
-            let Some(&head) = bare.first() else {
-                continue;
-            };
-            let first = self.tab.fresh(Origin::Param);
-            if let Ty::Var(j) = first {
-                self.join_vars.insert(j);
-            }
-            expects.insert(head, first.clone());
-            joins.push(ArgJoin {
-                var,
-                first,
-                args: bare,
-            });
-            deferred.extend(later);
+        // A literal's variable is already a value's type: an argument
+        // typed against it gets the literal's range check.
+        let vars: Vec<u32> = callee
+            .targs
+            .iter()
+            .filter_map(|t| match self.tab.shallow(t) {
+                Ty::Var(v) if !self.tab.is_literal(v) => Some(v),
+                _ => None,
+            })
+            .collect();
+        if vars.is_empty() {
+            return;
         }
-        // A lambda that reads a deferred lambda's result is typed after it,
-        // so once one is deferred every other is too, but a join's own
-        // value (RC-8e).
+        let pairs: Vec<(u32, Ty)> = arg_params(&self.ast, &callee.params, args)
+            .into_iter()
+            .map(|(a, p)| (a, p.ty.clone()))
+            .collect();
+        let joins: Vec<ArgJoin> = vars
+            .into_iter()
+            .filter_map(|var| self.open_arg_join(var, &pairs, expects))
+            .collect();
+        if joins.is_empty() {
+            return;
+        }
+        let deferred: Vec<u32> = args
+            .iter()
+            .copied()
+            .filter(|&a| self.deferred_arg(a))
+            .collect();
+        self.arg_joins.insert(list, joins);
         if !deferred.is_empty() {
-            let more: Vec<u32> = args
-                .iter()
-                .copied()
-                .filter(|a| !joins.iter().any(|j| j.args.contains(a)))
-                .filter(|&a| self.deferred_lambda(a))
-                .collect();
-            deferred.extend(more);
-        }
-        if !joins.is_empty() {
-            self.arg_joins.insert(list, joins);
-        }
-        if !deferred.is_empty() {
-            deferred.sort_unstable();
-            deferred.dedup();
             self.arg_plans.insert(list, deferred);
         }
-    }
-
-    /// Whether argument `a` is a deferred lambda: a lambda literal with a
-    /// parameter written without a type, in parentheses or not (decision
-    /// RC-8e).
-    fn deferred_lambda(&self, a: u32) -> bool {
-        let Some(mut x) = self.ast.nodes(a).last() else {
-            return false;
-        };
-        while self.ast.kind(x) == Some(SyntaxKind::ParenExpr) {
-            let Some(inner) = self.ast.nodes(x).last() else {
-                return false;
-            };
-            x = inner;
-        }
-        self.ast.kind(x) == Some(SyntaxKind::Lambda)
-            && self
-                .ast
-                .node_of(x, SyntaxKind::LamParamList)
-                .is_some_and(|l| {
-                    self.ast.nodes(l).any(|p| {
-                        !self
-                            .ast
-                            .nodes(p)
-                            .any(|c| self.ast.kind(c).is_some_and(SyntaxKind::is_type))
-                    })
-                })
     }
 
     /// The deferred lambdas of argument list `n`, which [`drive`] enters
@@ -3965,11 +3910,12 @@ impl Walk<'_, '_> {
         self.close_arg_joins(list, &kids);
     }
 
-    /// What argument `arg`, whose expression `expr` is of kind `kind`, is
-    /// typed against in an argument join, recording a later value in
-    /// `join_kids`: a later value, the first value's base; a first value
-    /// that is itself an `if` or `match`, nothing, so it is the join of
-    /// its own values (decision RC-8b).
+    /// What bare argument `arg`, whose expression `expr` is of kind `kind`,
+    /// is typed against in an argument join, recording a later value in
+    /// `join_kids`: after the join's head ([`Self::arg_head`]), the head's
+    /// base; as the head, an `if` or `match` nothing, so it is the join of
+    /// its own values, anything else a private variable (decisions RC-8b,
+    /// RC-8i).
     fn arg_join_expect(&mut self, arg: u32, expr: u32, kind: SyntaxKind) -> Option<Expect> {
         let frame = self
             .frames
@@ -3980,64 +3926,35 @@ impl Walk<'_, '_> {
             .arg_joins
             .get(&frame.node)?
             .iter()
-            .find(|j| j.args.contains(&arg))?;
-        let head = *j.args.first()?;
-        if head == arg {
-            return matches!(kind, SyntaxKind::IfExpr | SyntaxKind::MatchExpr)
-                .then_some(Expect::None);
-        }
-        let first = j.first.clone();
-        let head_ty = frame
-            .kids
-            .iter()
-            .find(|(n, _)| *n == head)
-            .map(|(_, t)| t.clone());
-        // A first value typed with no expected type gives the variable its
-        // type now, so later values are held to its base.
-        if let Some(t) = head_ty {
-            self.try_unify(&first, &t);
-        }
+            .find(|j| j.args.contains(&arg))?
+            .clone();
+        let kids = frame.kids.clone();
+        let Some((head, head_ty)) = self.arg_head(&j, &kids, arg) else {
+            if matches!(kind, SyntaxKind::IfExpr | SyntaxKind::MatchExpr) {
+                return Some(Expect::None);
+            }
+            // The first bare argument has its private variable already.
+            if j.args.first() == Some(&arg) {
+                return None;
+            }
+            let fresh = self.tab.fresh(Origin::Param);
+            if let Ty::Var(v) = fresh {
+                self.join_vars.insert(v);
+            }
+            return Some(Expect::Ty(fresh));
+        };
         self.join_kids.insert(expr);
-        Some(Expect::Ty(self.join_expect(Some(head), &first)))
+        Some(Expect::Ty(self.join_expect(head, &head_ty)))
     }
 
     /// Settles the argument joins of list `list` from its typed arguments
-    /// `kids`: each variable becomes the join of its values. Bounded by
-    /// `Add`, `Sub` or `Mul`, it is the base of the first value instead,
-    /// every value read at its base as an operator's operand is, so another
-    /// module's opaque refinement takes a literal there (decisions RC-8b,
-    /// IV-14; DOC-SPEC 3, Visibility).
+    /// `kids` ([`Self::close_arg_join`]).
     fn close_arg_joins(&mut self, list: u32, kids: &[(u32, Ty)]) {
         let Some(joins) = self.arg_joins.remove(&list) else {
             return;
         };
         for j in joins {
-            let vals: Vec<(u32, Ty)> = kids
-                .iter()
-                .filter(|(n, _)| j.args.contains(n))
-                .cloned()
-                .collect();
-            let head = vals
-                .iter()
-                .map(|(_, t)| self.tab.resolve(t))
-                .find(|t| !matches!(t, Ty::Never | Ty::Unknown));
-            let Some(head) = head else {
-                continue;
-            };
-            if !self.env.inert_ops.is_empty() {
-                let met = vals.iter().map(|(_, t)| t.clone());
-                self.var_args.entry(j.var).or_default().extend(met);
-            }
-            let joined = if self.arith_vars.contains(&j.var) {
-                if vals.iter().any(|(n, _)| self.mismatched_at(*n)) {
-                    Ty::Unknown
-                } else {
-                    self.env.root(&head)
-                }
-            } else {
-                self.join_of(&vals, head)
-            };
-            self.try_unify(&Ty::Var(j.var), &joined);
+            self.close_arg_join(&j, kids);
         }
     }
 

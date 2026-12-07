@@ -294,12 +294,12 @@
             "span": {
               "end": {
                 "col": 32,
-                "line": 81
+                "line": 80
               },
               "file": "src/main.agl",
               "start": {
                 "col": 27,
-                "line": 81
+                "line": 80
               }
             }
           }
@@ -314,12 +314,12 @@
             "span": {
               "end": {
                 "col": 32,
-                "line": 81
+                "line": 80
               },
               "file": "src/main.agl",
               "start": {
                 "col": 27,
-                "line": 81
+                "line": 80
               }
             }
           }
@@ -334,12 +334,73 @@
     "span": {
       "end": {
         "col": 32,
-        "line": 81
+        "line": 80
       },
       "file": "src/main.agl",
       "start": {
         "col": 27,
-        "line": 81
+        "line": 80
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Pct.of(x + 1)",
+            "span": {
+              "end": {
+                "col": 42,
+                "line": 88
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 37,
+                "line": 88
+              }
+            }
+          }
+        ],
+        "title": "check it with `Pct.of`, which returns an `Option<Pct>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "(x + 1).clamp(low: 0, high: 100)",
+            "span": {
+              "end": {
+                "col": 42,
+                "line": 88
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 37,
+                "line": 88
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Pct`"
+      }
+    ],
+    "message": "`Pct` takes 0..=100, but this value is only known to lie in 1..=101",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 42,
+        "line": 88
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 37,
+        "line": 88
       }
     }
   },
@@ -347,7 +408,7 @@
     "code": "E0200",
     "docs": "agl explain E0200",
     "fixes": [],
-    "message": "expected `Int`, found `fn(_) -> _`",
+    "message": "expected `Pct`, found `fn(_) -> _`",
     "related": [],
     "rule": "type-mismatch",
     "severity": "error",

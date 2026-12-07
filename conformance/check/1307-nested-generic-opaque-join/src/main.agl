@@ -1,0 +1,31 @@
+module app
+
+import app.score
+
+fn spread<T>(x: T, xs: List<T>) -> List<T> { xs }
+
+fn spread_last<T>(xs: List<T>, x: T) -> List<T> { xs }
+
+// A base value beside another module's opaque refinement fixed by a
+// nested argument: E0197 at the base value, in either order (decisions
+// RC-12, RC-8h).
+fn base_bare(n: Int, ss: List<score.Score>) -> Int {
+  let a = spread(n, ss)
+  let b = spread_last(ss, n)
+  return a.len() + b.len()
+}
+
+// The opaque value bare, the base fixed by a nested name: E0197 at the
+// name that fixes the base, in either order.
+fn base_fixed(s: score.Score, ns: List<Int>) -> Int {
+  let a = spread(s, ns)
+  let b = spread_last(ns, s)
+  return a.len() + b.len()
+}
+
+// The opaque value built nested: E0197 at the base value.
+fn opaque_built(n: Int, s: score.Score) -> Int {
+  let a = spread(n, [s])
+  let b = spread_last([s], n)
+  return a.len() + b.len()
+}

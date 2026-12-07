@@ -1,0 +1,24 @@
+module app
+
+type Pct = Int in 0..=100
+
+fn big() -> Int { 150 }
+
+fn on<T>(x: T; f: fn(T) -> T) -> T { x }
+
+fn on_last<T>(f: fn(T) -> T; x: T) -> T { x }
+
+// An annotated lambda at `fn(T) -> T` fixes `T` to `Pct`: the bare
+// `big()` is out of its range, E0700 at it in either order (decision
+// RC-8h).
+fn fixed_by_lambda() -> Int {
+  let _ = on(big(), f: fn(x: Pct) -> Pct { x })
+  let _ = on_last(fn(x: Pct) -> Pct { x }, x: big())
+  return 0
+}
+
+// A lambda whose parameter and result disagree on `T`: one E0200 at it.
+fn lambda_disagrees() -> Int {
+  let _ = on(big(), f: fn(x: Int) -> Pct { 1 })
+  return 0
+}

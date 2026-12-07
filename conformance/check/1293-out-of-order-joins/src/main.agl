@@ -74,16 +74,16 @@ fn lambda_first() -> Int {
   return v
 }
 
-// For a variable that is not joined, the first argument is the first in
-// typing order, so `u:` decides `U` before the deferred lambda. Current
-// behaviour, which #476 may revisit.
+// The deferred lambda is typed after the join, so the nested `u:` decides
+// `U` (decision RC-8h).
 fn other_variable() -> Int {
   let v = m(1, f: fn(x) { big() }, u: [fifty()])
   return v
 }
 
-// An unannotated lambda at a bare position is a value of the join, not
-// deferred: it meets the join's `Int`.
+// An unannotated lambda at a bare position adds no value and is typed
+// after the join, against its `Pct`: E0200 at it, and E0700 at `x + 1`
+// (decision RC-8h).
 fn bare_lambda() -> Int {
   let _ = apply(fifty(), f: fn(x) { x + 1 }, other: fn(y) { y })
   return 0
