@@ -12,7 +12,7 @@ type Least = Int in 0..=50.min(60)
 
 type Most = Int in 0..=cap.max(10)
 
-type Magnitude = Int in 0..= (-cap).abs()
+type Magnitude = Int in 0..=(-cap).abs()
 
 type Clamped = Int in 0..=cap.clamp(low: 0, high: 10)
 

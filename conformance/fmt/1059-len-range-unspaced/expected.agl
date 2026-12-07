@@ -1,0 +1,4 @@
+module app
+
+// `len` takes a space before `..=`, as `in` does.
+type S = String len ..=64

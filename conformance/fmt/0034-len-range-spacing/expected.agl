@@ -1,0 +1,11 @@
+module app
+
+// `len` in a refinement is a keyword that does not end an operand, as
+// `in` is: one space before a `..` or `..=` that has no low end.
+type S = String len ..=64
+
+type T = String len 1..=64
+
+type U = String len 1..
+
+type V = String len ..

@@ -1,0 +1,7 @@
+module app
+
+// A parenthesised high end takes no space after `..` or `..=`, as any
+// other high end does.
+type T = (Int, Int) in (0, 0)..=(1, 1)
+
+type U = (Int, Int) in ..(1, 1)
