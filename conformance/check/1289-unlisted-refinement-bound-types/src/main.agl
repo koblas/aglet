@@ -1,0 +1,39 @@
+module app
+
+fn h() -> Int { 3 }
+
+// An `in` bound is a value of the base: E0200 at each, and the
+// declaration is bad, so its use is not E0700 too.
+type S1 = String in "a"..=h()
+
+type S2 = String in "a"..=5
+
+// A `len` bound is a length.
+type D1 = Int len "a"..=3
+
+// A length is never negative, whatever the base.
+type D2 = Int len -1..=3
+
+fn s() -> S1 { "b" }
+
+// Literal lengths that hold none: E0201 at the range.
+type E1 = Int len 5..=3
+
+// No value has a length this large.
+type D3 = Int len 0..=99999999999999999999
+
+// A declaration made bad by its E0201: its uses are silent.
+fn d() -> D2 { 2 }
+
+fn e() -> E1 { 4 }
+
+// Through a chain, an `in` bound is typed at the root, `String`.
+type W = String matching "[a-z]+"
+
+type WB = W in "a"..=5
+
+// A float is not a length: E0200 at each bound, not an empty range too.
+type U1 = Int len 1.5..=0.5
+
+// An exclusive range from 2 to 2 holds no length.
+type E2 = Int len 2..2

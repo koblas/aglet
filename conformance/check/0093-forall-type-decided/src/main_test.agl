@@ -1,0 +1,19 @@
+module app
+
+// The literal decides `T` (decision T-4): no E0210.
+fn test_by_literal(t: Test) {
+  t.forall(fn(each, x) { each.equal(x, want: 3) })
+}
+
+fn test_written(t: Test) {
+  t.forall<Int>(fn(each, x) { each.equal(x, want: x) })
+}
+
+// The enclosing function's type parameter decides `T`.
+fn helper<T: Data>(t: Test, f: fn(Test, T) -> ()) {
+  t.forall(f)
+}
+
+fn test_helper(t: Test) {
+  helper(t, fn(each, x: Int) { each.equal(x, want: x) })
+}

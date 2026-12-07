@@ -1,0 +1,50 @@
+module app
+
+// Nothing decides `T`: E0210 at `t.forall`, and nothing in the closure.
+fn test_open(t: Test) {
+  t.forall(fn(each, x) { each.equal(x, want: x) })
+}
+
+// The `let` reports E0210 (decision T-9): not `t.forall` too.
+fn test_let(t: Test) {
+  t.forall(fn(each, x) {
+    let y = x
+    each.equal(y, want: y)
+  })
+}
+
+// One E0210 here: the receiver's, or else `t.forall`'s, never both.
+fn test_receiver(t: Test) {
+  t.forall(fn(each, x) { each.equal(x.len(), want: 0) })
+}
+
+// An unrelated E0210 in the closure does not hide `t.forall`'s: two.
+fn test_unrelated(t: Test) {
+  t.forall(fn(each, x) {
+    let z = []
+    each.equal(z.len(), want: 0)
+    each.equal(x, want: x)
+  })
+}
+
+// A call that does not match `t.forall`'s signature: its E0200 alone.
+fn test_extra_arg(t: Test) {
+  t.forall(fn(each, x) { each.equal(x, want: 1) }, 5)
+}
+
+fn test_few_params(t: Test) {
+  t.forall(fn(each) { each.equal(1, want: 1) })
+}
+
+fn test_not_fn(t: Test) {
+  t.forall(1)
+}
+
+fn test_no_args(t: Test) {
+  t.forall()
+}
+
+// An unknown type argument feeds `T`: its error alone.
+fn test_unknown_targ(t: Test) {
+  t.forall<Missing>(fn(each, x) { each.equal(x, want: x) })
+}

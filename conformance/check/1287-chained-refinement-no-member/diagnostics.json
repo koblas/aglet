@@ -1,0 +1,57 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `LongWord` has no field or method `nope`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0254",
+    "docs": "agl explain E0254",
+    "fixes": [],
+    "message": "the bases of `B` lead back to it, so it has no root: it refines `A`, which refines `B`; a chain of refinement bases must end at a type that is not a refinement",
+    "related": [
+      {
+        "message": "`A` refines `B` here",
+        "span": {
+          "end": {
+            "col": 15,
+            "line": 13
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 13
+          }
+        }
+      }
+    ],
+    "rule": "refinement-base-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 15
+      }
+    }
+  }
+]

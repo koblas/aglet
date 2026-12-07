@@ -216,10 +216,15 @@ impl Walk<'_, '_> {
                     );
                 }
                 let name = format!("{}.{member}", self.head_name(bt));
-                if matches!(self.tab.shallow(bt), Ty::Named(Def::Prelude("Test"), _)) {
+                let test = matches!(self.tab.shallow(bt), Ty::Named(Def::Prelude("Test"), _));
+                if test {
                     self.facts.test_methods.insert(n, member.to_string());
                 }
-                self.sig_value(n, name, &sig, Some(bt))
+                let t = self.sig_value(n, name, &sig, Some(bt));
+                if test && member == "forall" {
+                    self.forall_site(n);
+                }
+                t
             }
             Found::Std(sig) => self.std_call(n, bt, member, &sig, span),
             Found::Nothing => {
@@ -859,10 +864,9 @@ impl Walk<'_, '_> {
             self.std_unknown.insert(n);
             return;
         }
-        let base = lit
-            .clone()
-            .or_else(|| self.env.refinement_base(bt))
-            .unwrap_or_else(|| bt.clone());
+        // A refinement chain is judged at its root; a cyclic one (root
+        // `Unknown`) stays silent beside the cycle's E0254.
+        let base = lit.clone().unwrap_or_else(|| self.env.root(bt));
         let prelude = matches!(
             base,
             Ty::Named(Def::Prelude(_) | Def::Std(..), _) | Ty::Prim(_)
@@ -956,6 +960,52 @@ impl Walk<'_, '_> {
             format!("`{member}` is {noun} of type `{tn}`, not a method: write `{tn}.{member}`"),
         );
         Ty::Unknown
+    }
+
+    /// Records `t.forall` callee `n`'s `T`, for [`Walk::undecided_foralls`].
+    fn forall_site(&mut self, n: u32) {
+        let called = self
+            .frames
+            .last()
+            .is_some_and(|p| p.kind == Some(SyntaxKind::CallExpr) && p.node != n);
+        if !called {
+            return;
+        }
+        let t = self
+            .facts
+            .targs
+            .get(&n)
+            .and_then(|vs| vs.iter().find(|(p, _)| &*p.name == "T"))
+            .map(|(_, t)| t.clone());
+        if let Some(t) = t {
+            self.forall_sites.push((n, t));
+        }
+    }
+
+    /// E0210 at each `t.forall` whose `T` nothing decided, once the file
+    /// is typed and its literals defaulted (decision T-9c): the generator
+    /// needs `T` before the body runs. None when an error fed `T` (a call
+    /// that does not match), or an earlier E0210 bound `T`'s variables to
+    /// `Unknown` (a `let y = x`). `T` then becomes `Unknown`.
+    pub(super) fn undecided_foralls(&mut self) {
+        for (n, t) in std::mem::take(&mut self.forall_sites) {
+            let mut free = Vec::new();
+            self.tab.free_vars(&t, &mut free);
+            if free.is_empty() {
+                continue;
+            }
+            if !self.quiet(&free) {
+                self.error(
+                    "E0210",
+                    self.ast.span(n),
+                    "cannot infer the type `t.forall` generates: write it, as in `t.forall<Int>(…)`"
+                        .to_string(),
+                );
+            }
+            for v in free {
+                self.tab.bind(v, Ty::Unknown);
+            }
+        }
     }
 
     /// E0801 or E0821 for a call of method `it`, declared in a test file

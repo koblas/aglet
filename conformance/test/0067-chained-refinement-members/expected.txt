@@ -1,0 +1,6 @@
+ok    app.test_std_member_through_chain
+ok    app.test_generated_chain_value
+ok    app.test_forall_decided_by_annotation
+ok    app.test_middle_level_method
+
+4 tests: 4 passed, 0 failed
