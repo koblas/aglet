@@ -12,7 +12,7 @@ down now, in the place the next session will read.
 | Phase | Where the hand-off lives |
 | --- | --- |
 | Slice designed (note reviewed, no code yet) | `docs/design/NNN-*.md`, status `reviewed` |
-| Slice built (verified, reviewed, committed, PR open) | The design note (status `built`), `docs/decisions.md` and the README status table |
+| Slice built (verified, reviewed, committed, PR open) | The design note (status `built`), `docs/decisions.md`, and the README status table only when a whole area changed state (`agl-slice` step 9) |
 | Fix pass done | The design note's `## Review` section: each finding fixed (with its sha) or deferred (with its reason and issue) |
 
 ## 2. Make the record complete
@@ -24,7 +24,7 @@ down now, in the place the next session will read.
   gh issue create --title "<ID>: <short summary>" --label deferred --label <area> --body-file <file>
   ```
 
-  The body holds the full summary, when it should be done ("Next"), and links to the record on `main` (`https://github.com/koblas/aglet/blob/main/docs/design/NNN-*.md`). Areas: `lexer`, `parser`, `fmt`, `check`, `cli`, `conformance`, `examples`, `perf`. Build the body in a file: backticks in `--body "…"` run in the shell. Write design-note finding numbers as "finding 3", not `#3`, which GitHub links to issue 3.
+  The body holds the full summary, when it should be done ("Next"), and links to the record on `main` (`https://github.com/koblas/aglet/blob/main/docs/design/NNN-*.md`). Areas: `lexer`, `parser`, `fmt`, `check`, `interp`, `cli`, `conformance`, `examples`, `perf`. Build the body in a file: backticks in `--body "…"` run in the shell. Write design-note finding numbers as "finding 3", not `#3`, which GitHub links to issue 3.
 - **A ruling the user needs gets an issue too.** A spec defect or gap keeps its row in `docs/decisions.md` (the record, pinned by a case) and also gets an issue labelled `ruling` plus an area, whose body states the question, the suggested reading and a link to the row.
 - **Close what this phase finished.** The PR that finishes an issue says `Fixes #n` in its body, one line per issue, so merging closes it. Partly done: comment on the issue with what is left instead.
 - **Check against the sources.** Every `**Spec defect` or `**Spec gap` row in `docs/decisions.md` that is still open has a `ruling` issue, and every design note's `### Deferred` table entry has a `deferred` issue. Run `gh issue list --label <label>` before you create one, so you do not open a duplicate. `docs/open-items.md` is only a pointer to these lists; do not add rows to it.

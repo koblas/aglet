@@ -2,7 +2,8 @@ name: rust
 
 # The CI side of .claude/scripts/verify.sh: fmt, clippy with -D warnings, and
 # the full test suite, conformance cases included. Keep the commands in step
-# with that script and with enterTest in devenv.nix.
+# with that script and with enterTest in devenv.nix. One difference is meant:
+# verify.sh applies cargo fmt, and this workflow only checks it.
 #
 # The toolchain version is read from devenv.nix, so the pin lives in one place.
 # No path filter: a required check that never runs would block the PR.

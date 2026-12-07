@@ -1,5 +1,6 @@
 #!/bin/sh
-# The aglet gate: fmt, clippy, the full test suite, and the conformance case count.
+# The aglet gate: fmt (applied, not only checked), clippy, the full test suite,
+# and the conformance case count.
 # Prints one "<step> rc=<n>" line per step and exits 1 if any step failed.
 # Output from each step goes to a log under $TMPDIR, named in its rc line;
 # read that log on failure rather than re-running.
@@ -35,7 +36,13 @@ step() {
 failed=0
 step rustc rustc --version || failed=1
 echo "rustc: $(grep '^rustc ' "$dir/rustc.log" | tail -1); pinned: $(grep -o 'version = "[0-9.]*"' devenv.nix | head -1)"
-step fmt cargo fmt --all --check || failed=1
+# fmt rewrites instead of checking: a formatting slip is fixed here, not
+# reported for another round. CI still runs --check, so commit what it changed.
+unformatted=$(run cargo fmt --all -- --check -l 2>/dev/null | grep '\.rs$' | sed "s|^$root/||" | sort -u)
+step fmt cargo fmt --all || failed=1
+if [ -n "$unformatted" ]; then
+	echo "fmt: reformatted $(echo "$unformatted" | wc -l | tr -d ' ') file(s); commit them: $(echo "$unformatted" | tr '\n' ' ')"
+fi
 step clippy cargo clippy --workspace --all-targets -- -D warnings || failed=1
 # nextest runs each test in its own process, in parallel. It does not run
 # doctests; the workspace has none.

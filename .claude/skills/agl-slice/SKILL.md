@@ -32,17 +32,18 @@ when they touch that PR; the next slice starts in a fresh session from the `hand
 
 A slice is one step, or a part of one step, of the DOC-SPEC 15 build order (1 lexer, parser and formatter; 2 names and types; 3 the pure interpreter and `agl test`; and so on). Make it small enough to review in one sitting: about one spec subsection, or one family of error codes.
 
-1. **Orient.** Read the spec sections the slice implements, plus every `IMP-*` pitfall and `W-*` weak point that touches them. How to read the doc is in `agl-spec`. Read `docs/decisions.md` and the existing conformance cases nearby. List the rules and error codes the slice owns.
+1. **Orient.** Read the spec sections the slice implements, plus every `IMP-*` pitfall and `W-*` weak point that touches them. How to read the doc is in `agl-spec`. Read the sections of `docs/decisions.md` that touch the slice, not the whole file (it is over 300 KB): `rg -n '^## ' docs/decisions.md` lists them, and `rg -n '<code or id>' docs/decisions.md` finds a row. Read the existing conformance cases nearby. List the rules and error codes the slice owns.
 2. **Design note.** A slice that adds a module, a data structure, a public API between crates, or a choice the spec leaves open gets `docs/design/NNN-<slug>.md`, from the template in `docs/design/README.md`. Keep it to a page: what is in scope, the data types, how errors recover, the spec gaps and the choice made for each, and the conformance cases planned. A slice with none of these skips the note and says so in one line.
 3. **Design review.** Spawn `spec-reviewer` on the note (`mode: design`). Fix every BLOCKER and MAJOR before you write code. This step is the cheap one. A wrong design found after implementation costs about ten times as much.
 4. **Conformance first.** Write the cases in the layout DOC-SPEC 15 gives (`conformance/<kind>/XNNN-name/`, decision C-4): at least one accepting and one rejecting case per rule and per error code. Do not bless the expected files yet; the slice is red now.
-5. **Implement.** Follow `rust-compiler`. Use the narrow loop while working (`cargo test -p <crate> <filter>`). Do not run the full gate after every edit.
+5. **Implement.** Follow `rust-compiler`. Use the narrow loop while working (`cargo test -p <crate> <filter>`). Do not run the full gate after every edit. To see whether the code compiles, run `cargo clippy -p <crate> --all-targets -- -D warnings` instead of `cargo build`: it costs the same and finds the lints the gate would otherwise fail on. Change files with the Edit tool and read them with Read or `rg`; a `python3` or `sed -i` rewrite through Bash costs more and can miss without saying so.
 6. **Bless and read.** Run `UPDATE_EXPECT=1 cargo test --test conformance`, then read every new or changed expected file as a reviewer would. A blessed cascade, a wrong span or an unfixable fix is a bug, not a baseline.
-7. **Verify.** Run `.claude/scripts/verify.sh` once and report its `rc=` lines. Every line must be `rc=0`.
+7. **Verify.** Run `.claude/scripts/verify.sh` once and report its `rc=` lines. Every line must be `rc=0`. The script applies `cargo fmt` itself and names the files it rewrote; commit them, and do not run `cargo fmt` as a step of your own first.
 8. **Code review.** Spawn `spec-reviewer` (`mode: diff`) and `rust-reviewer` in parallel on the diff since the slice started. Do one fix pass over their BLOCKER and MAJOR findings, then re-run `verify.sh`. For each MINOR, either fix it or defer it to a `deferred` issue (see *Tracking work in issues*) and list it in the commit body. At most two rounds: a second runs only if the fix pass changed the design or a ruling changed the code, covers only the fix commits, and reports only BLOCKER and MAJOR. Anything still open after round two is a `deferred` issue, or goes to the user if it is a BLOCKER.
 9. **Record and commit.**
    - Record each choice the spec left open in `docs/decisions.md`, with the case that pins it. These are candidates for DOC-SPEC 16; do not write them into the spec doc.
-   - Update the status table in `README.md`.
+   - Record each choice by adding rows or a section; do not rewrite or reorder what is there. `.gitattributes` merges the file by union, so two slices that both append never conflict.
+   - Leave the status table in `README.md` alone unless the slice changes the state of a whole build-order area (a row goes from not built to done). Every slice used to add a sentence to the same row, which made the table the main source of merge conflicts. What a slice built is in its design note and its PR.
    - Commit with a Conventional Commit message, for example `feat(lexer): ...` or `fix(parser): ...`.
 10. **Open the PR.** One PR per slice, based on `main`. Never stack PRs: a squash-merge into a stack branch never reaches `main`. A slice too big for one PR splits into sequential PRs, each opened after the one before it has merged. Squash to one commit whose subject matches the PR title (`.claude/rules/git.md`), put `Fixes #n` lines in the body, then read `gh pr checks <n>` once and report every check. A check that fails or never starts (`startup_failure`) is reported, not ignored. Never merge.
 
@@ -54,7 +55,9 @@ Open work lives in GitHub issues on `koblas/aglet`, not in a file. `docs/open-it
 - **Defer.** Work either lane puts off (a MINOR left unfixed, a case that needs a later slice) gets an issue: `gh issue create --title "<ID>: <summary>" --label deferred --label <area> --body-file <file>`. The body has the full summary, when to do it, and links to the record on `main`. A design note also lists it, with its `#n`. The `handoff` skill has the details.
 - **Rulings.** A spec defect or gap the user must rule on gets a row in `docs/decisions.md` and an issue labelled `ruling`.
 - **Finish.** The PR that completes an issue says `Fixes #n` in its body, one line per issue.
-- Check `gh issue list` before you open an issue, so you do not open a duplicate.
+- Check for a duplicate before you open an issue, with one search: `gh issue list --state open --search "<code or id>" --json number,title,labels --jq '.[] | "\(.number) \([.labels[].name] | join(",")) \(.title)"'`.
+- The labels are fixed, so do not run `gh label list`. Kinds: `deferred`, `ruling`, `slice`. Areas: `lexer`, `parser`, `fmt`, `check`, `interp`, `cli`, `conformance`, `examples`, `perf`.
+- Read an issue once, as `gh issue view <n> --json title,body,labels --jq '.title, .body'`. Add `comments` to the fields only when a ruling was given in a comment.
 
 ## Running reviews
 
