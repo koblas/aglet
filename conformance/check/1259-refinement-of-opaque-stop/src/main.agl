@@ -1,0 +1,28 @@
+module app
+
+import app.codes
+
+// `R.of` takes the root, unless a level between `R` and the root is an
+// opaque refinement of another module: only its home module makes its
+// values, so `R.of` takes that level (DOC-SPEC 12, decision SR-Gb).
+type Low = codes.Code in 0..=99
+
+type Lower = Low in 0..=9
+
+// An `Int` is not a `codes.Code` outside its module: E0197.
+fn from_int(n: Int) -> Option<Low> {
+  Low.of(n)
+}
+
+fn lower_from_int(n: Int) -> Option<Lower> {
+  Lower.of(n)
+}
+
+// A `codes.Code` is what `Low.of` and `Lower.of` take.
+fn from_code(c: codes.Code) -> Option<Low> {
+  Low.of(c)
+}
+
+fn lower_from_code(c: codes.Code) -> Option<Lower> {
+  Lower.of(c)
+}

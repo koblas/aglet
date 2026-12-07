@@ -1,0 +1,50 @@
+module app
+
+// A bound folds each constant once (decision TL-11f): a chain that
+// doubles twenty times folds to 1048576, not 2^20 reads.
+
+let c0: Int = 1
+
+let c1: Int = c0 + c0
+
+let c2: Int = c1 + c1
+
+let c3: Int = c2 + c2
+
+let c4: Int = c3 + c3
+
+let c5: Int = c4 + c4
+
+let c6: Int = c5 + c5
+
+let c7: Int = c6 + c6
+
+let c8: Int = c7 + c7
+
+let c9: Int = c8 + c8
+
+let c10: Int = c9 + c9
+
+let c11: Int = c10 + c10
+
+let c12: Int = c11 + c11
+
+let c13: Int = c12 + c12
+
+let c14: Int = c13 + c13
+
+let c15: Int = c14 + c14
+
+let c16: Int = c15 + c15
+
+let c17: Int = c16 + c16
+
+let c18: Int = c17 + c17
+
+let c19: Int = c18 + c18
+
+let c20: Int = c19 + c19
+
+type Doubled = Int in 0..=c20
+
+fn doubled() -> Doubled { 1048576 }

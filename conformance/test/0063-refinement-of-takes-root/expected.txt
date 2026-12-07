@@ -1,0 +1,4 @@
+ok    app.test_small_of_int
+ok    app.test_small_of_value
+
+2 tests: 2 passed, 0 failed

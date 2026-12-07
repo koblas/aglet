@@ -3,9 +3,12 @@ module app
 import app.units
 
 // IV-19: E0700 names the level whose bound is not a literal, not the
-// level written at the site. `floor` is computed, so its value is not
-// known (IV-19 applies); a literal one folds (TL-11b).
-let floor: Int = 0 + 1
+// level written at the site. `floor` is a call, so its value is not
+// known (IV-19 applies); a literal or arithmetic one folds (TL-11b,
+// TL-11f).
+let floor: Int = one()
+
+fn one() -> Int { 1 }
 
 type Lo = Int in floor..9
 
@@ -68,12 +71,14 @@ type Digits = Pct len 1..=200
 
 fn digits() -> Digits { 5 }
 
-// A std constant in a bound is not a literal (IV-9).
+// A `max_value` of another type than the base's is E0200 at the bound
+// (TL-11f), so its uses report nothing.
 type Byteish = Int in 0..=Int8.max_value
 
 fn byteish() -> Byteish { 3 }
 
-// `R.of` takes its base: an `Int` must be proved a `Pct` first (SR-G).
+// `R.of` takes the root and checks every level (SR-Gb): an `Int` needs
+// no proof that it is a `Pct`.
 type Small = Pct in 0..=10
 
 fn from_int(n: Int) -> Option<Small> {

@@ -101,7 +101,7 @@ fn overlaps(r: Rec) -> Pct {
 
 // A good bound whose member shares its name with a reported unknown
 // name is not bad: its uses are judged.
-type Octet = Int in 0..=Int8.max_value
+type Octet = Int in 0..=Int.max_value
 
 fn unknown_member() -> Int { max_value }
 

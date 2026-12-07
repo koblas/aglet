@@ -1,0 +1,13 @@
+module app
+
+fn test_small_of_int(t: Test) {
+  t.check(that: small(5).is_some(), reason: "5 is within Small")
+  t.equal(small(50).is_some(), want: false)
+  t.equal(small(500).is_some(), want: false)
+}
+
+fn test_small_of_value(t: Test) {
+  let f: fn(Int) -> Option<Small> = Small.of
+  t.check(that: f(10).is_some(), reason: "10 is within Small")
+  t.equal(f(-1).is_some(), want: false)
+}

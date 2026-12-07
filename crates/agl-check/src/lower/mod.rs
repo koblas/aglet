@@ -19,7 +19,7 @@ use crate::scope::Resolved;
 use crate::syntax::Ast;
 use crate::types::{Def, Env, Facts, Prim, Ty};
 use agl_ir::{self as ir, FuncId, Program, Shape, TypeId, TypeInfo};
-use agl_syntax::{Child, Punct, SyntaxKind, TokenKind};
+use agl_syntax::{Child, Punct, Span, SyntaxKind, TokenKind};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
@@ -516,6 +516,19 @@ pub(crate) fn refinement_of_type(env: &Env<'_>, t: &Ty) -> Option<ir::Refine> {
     check_at(env, t, 0)
 }
 
+/// Whether refinement type `t`'s `.of` is built: its check lowers, for a
+/// package refinement or a prelude one. A std refinement has no `.of`
+/// call to lower.
+pub(crate) fn of_built(env: &Env<'_>, t: &Ty) -> bool {
+    match t {
+        Ty::Named(Def::Pkg { module, name }, _) => env
+            .type_decl(*module, name)
+            .is_some_and(|(u, d)| refinement(env, u, d).is_some()),
+        Ty::Named(Def::Prelude(n), _) => codec::prelude_refine(n).is_some(),
+        _ => false,
+    }
+}
+
 fn check_at(env: &Env<'_>, t: &Ty, depth: usize) -> Option<ir::Refine> {
     match t {
         Ty::Named(Def::Pkg { module, name }, _) => {
@@ -595,97 +608,424 @@ pub(crate) fn std_refinement(ast: &Ast<'_>, decl: u32) -> Option<ir::Refine> {
     own_refinement(ast, def, &root, None)
 }
 
-/// What a refinement bound folds to (decision TL-11b).
+/// At most this many expression nodes are read folding one bound,
+/// through every constant it reaches.
+const FOLD_LIMIT: usize = 1024;
+
+/// What a refinement bound folds to (decisions TL-11b, TL-11f).
 enum Fold {
     /// The number it stands for.
     Value(Num),
-    /// A constant it passes through holds a literal that does not fit
-    /// the constant's declared type: that error is the root cause.
+    /// A type error in the bound itself, its root cause.
+    Bad(Fault),
+    /// A constant it passes through has an error of its own (a literal or
+    /// constant of another type, a zero divisor, a value outside its
+    /// type): that error is the root cause.
     Misfit,
-    /// No known value (IV-9, TL-11c): a computed initializer, a name that
-    /// is no constant, or a cycle of constants (E0260's).
+    /// No known value (IV-9, TL-11c): a call, a name that is no constant,
+    /// a form outside the folded subset, or a cycle of constants.
     Unknown,
 }
 
-/// Folds bound `n` of a refinement declared in `unit` (decision TL-11b):
-/// a literal, possibly negated, through parentheses, as [`number`] reads
-/// it with `float`; or, for a name of a package constant or a path
-/// `Type.name` to an `impl` constant, its initializer, read in the
-/// constant's own unit, through at most [`crate::types::MAX_DEPTH`]
-/// constants. A literal reached through constants is read by its own
-/// token and must fit each one's declared type's root, an integer within
-/// its range.
-fn bound_fold(env: &Env<'_>, unit: usize, n: u32, float: bool) -> Fold {
-    let (mut u, mut n) = (unit, n);
-    let mut roots: Vec<Ty> = Vec::new();
-    for _ in 0..=crate::types::MAX_DEPTH {
-        let Some(ast) = env.ast(u) else {
-            return Fold::Unknown;
-        };
-        while ast.kind(n) == Some(SyntaxKind::ParenExpr) {
-            match ast.nodes(n).next() {
-                Some(inner) => n = inner,
-                None => return Fold::Unknown,
-            }
+/// Why a refinement bound has no value, reported at the bound (decision
+/// TL-11f).
+pub(crate) enum Fault {
+    /// A literal of another type than the bound's (E0200): the literal's
+    /// type, and a hint to append (`: write `1.0``) or nothing.
+    Mismatch(Span, &'static str, String),
+    /// An integer literal too large for any integer type where an integer
+    /// is wanted (E0201).
+    Huge(Span),
+    /// A constant or a `P.max_value` of another type (E0200): what is
+    /// written, and its type.
+    Named(Span, String, Ty),
+    /// A divisor that is zero (E0710).
+    ZeroDivisor(Span),
+    /// A value past the `i128` the bound is computed in (E0201), at the
+    /// whole bound: it lies past every integer type.
+    Overflow(Span),
+}
+
+/// Where an expression is folded: its unit, the root type its value has,
+/// whether it is a constant's initializer (whose values must each lie in
+/// `want`), and how many constants were passed through to reach it.
+#[derive(Clone, Copy)]
+struct FoldAt {
+    unit: usize,
+    want: Prim,
+    inner: bool,
+    hops: usize,
+}
+
+/// One step of [`bound_fold`]'s explicit stack.
+enum Step {
+    /// Fold expression node `n`.
+    Eval(u32, FoldAt),
+    /// Negate the value on top.
+    Neg(FoldAt),
+    /// Apply binary operator `op` to the two values on top; `rhs` is the
+    /// right operand's node, for a zero divisor's span.
+    Bin(Punct, u32, FoldAt),
+    /// Keep the value on top as the folded initializer of the constant
+    /// declared at this unit and node.
+    Keep((usize, u32)),
+}
+
+/// A constant's folded initializer, kept for the rest of one fold so
+/// that each constant is read once (a doubling chain stays linear).
+#[derive(Clone, Copy)]
+enum Held {
+    Value(Num),
+    Misfit,
+    Unknown,
+}
+
+impl Held {
+    /// An initializer's fold, which is never [`Fold::Bad`]: inside a
+    /// constant a failure is the constant's own.
+    fn of(f: &Fold) -> Held {
+        match f {
+            Fold::Value(v) => Held::Value(*v),
+            Fold::Misfit => Held::Misfit,
+            Fold::Bad(_) | Fold::Unknown => Held::Unknown,
         }
-        let item = env
-            .module_of(u)
-            .and_then(|m| crate::types::consts::bound_item(env, &ast, m, n));
-        match item {
-            Some(it) if it.kind == crate::items::ItemKind::Const => {
-                roots.push(env.root(&env.const_type(it)));
-                match env.ast(it.unit).and_then(|a| const_value(&a, it.node)) {
-                    Some(v) => (u, n) = (it.unit, v),
-                    None => return Fold::Unknown,
+    }
+
+    fn fold(self) -> Fold {
+        match self {
+            Held::Value(v) => Fold::Value(v),
+            Held::Misfit => Fold::Misfit,
+            Held::Unknown => Fold::Unknown,
+        }
+    }
+}
+
+/// Whether a value of root `root` may stand where `want` is expected.
+fn same_root(want: Prim, root: Prim) -> bool {
+    want == root || (want.is_float() && root.is_float())
+}
+
+/// Folds bound `n` of a refinement declared in `unit`, whose values have
+/// root type `want` (an `Int` for a `len` bound), as DOC-SPEC 4 types it
+/// (decision TL-11f): literals of `want`'s kind, negation, parentheses,
+/// `+ - *` and, on integers, `/` and `%` (truncating, `%` taking the
+/// dividend's sign); constants by name, `Type.name` or `module.name`,
+/// whose declared root must be `want` and whose initializers fold in
+/// their own units at their own roots; and `P.min_value`/`P.max_value`
+/// for an integer primitive `P` that is `want`. The bound is computed
+/// over the mathematical integers, in `i128`; inside a constant's
+/// initializer every value must lie in the constant's root.
+fn bound_fold(env: &Env<'_>, unit: usize, n: u32, want: Prim) -> Fold {
+    let Some(top) = env.ast(unit).map(|a| a.span(n)) else {
+        return Fold::Unknown;
+    };
+    let mut work = vec![Step::Eval(
+        n,
+        FoldAt {
+            unit,
+            want,
+            inner: false,
+            hops: 0,
+        },
+    )];
+    let mut vals: Vec<Fold> = Vec::new();
+    let mut held: HashMap<(usize, u32), Held> = HashMap::new();
+    let mut budget = FOLD_LIMIT;
+    while let Some(step) = work.pop() {
+        match step {
+            Step::Keep(key) => {
+                if let Some(v) = vals.last() {
+                    held.insert(key, Held::of(v));
                 }
             }
-            _ if roots.is_empty() => {
-                return number(&ast, n, float).map_or(Fold::Unknown, Fold::Value);
+            Step::Eval(n, at) => {
+                if budget == 0 {
+                    return Fold::Unknown;
+                }
+                budget -= 1;
+                match fold_node(env, n, at, &held, &mut work) {
+                    Some(Next::Leaf(v)) => vals.push(v),
+                    Some(Next::Pushed) => {}
+                    None => vals.push(Fold::Unknown),
+                }
             }
-            _ => {
-                let v = match bound_literal(&ast, n) {
-                    None => return Fold::Unknown,
-                    Some(BoundLit::Int(v)) => Num::Int(v),
-                    Some(BoundLit::Float(v)) => Num::Float(v),
-                    Some(BoundLit::Huge(_) | BoundLit::Other(_)) => return Fold::Misfit,
-                };
-                let fits = |root: &Ty| match (root, v) {
-                    (Ty::Prim(p), Num::Int(v)) => {
-                        p.int_range().is_some_and(|(lo, hi)| (lo..=hi).contains(&v))
-                    }
-                    (Ty::Prim(p), Num::Float(_)) => p.is_float(),
-                    _ => false,
-                };
-                return if roots.iter().all(fits) {
-                    Fold::Value(v)
-                } else {
-                    Fold::Misfit
-                };
+            Step::Neg(at) => {
+                let v = vals.pop().unwrap_or(Fold::Unknown);
+                vals.push(match v {
+                    Fold::Value(Num::Int(v)) => int_result(v.checked_neg(), at, top),
+                    Fold::Value(Num::Float(v)) => Fold::Value(Num::Float(-v)),
+                    other => other,
+                });
+            }
+            Step::Bin(op, rhs, at) => {
+                let r = vals.pop().unwrap_or(Fold::Unknown);
+                let l = vals.pop().unwrap_or(Fold::Unknown);
+                vals.push(apply(env, op, l, r, rhs, at, top));
             }
         }
     }
-    Fold::Unknown
+    vals.pop().unwrap_or(Fold::Unknown)
 }
 
-/// Bound `n` of a refinement declared in `unit`, folded ([`bound_fold`]),
-/// when it has a value.
-fn bound_value(env: &Env<'_>, unit: usize, n: u32, float: bool) -> Option<Num> {
-    match bound_fold(env, unit, n, float) {
-        Fold::Value(v) => Some(v),
-        Fold::Misfit | Fold::Unknown => None,
+/// An integer result `v` at `at`: `None` when it left the `i128`. Inside
+/// a constant's initializer it must lie in the constant's root.
+fn int_result(v: Option<i128>, at: FoldAt, top: Span) -> Fold {
+    match v {
+        Some(v)
+            if !at.inner
+                || at
+                    .want
+                    .int_range()
+                    .is_some_and(|(lo, hi)| (lo..=hi).contains(&v)) =>
+        {
+            Fold::Value(Num::Int(v))
+        }
+        None if !at.inner => Fold::Bad(Fault::Overflow(top)),
+        _ => Fold::Misfit,
     }
 }
 
-/// Integer bound `n` of a refinement declared in `unit`, folded
-/// ([`bound_fold`]).
-pub(crate) fn bound_int(env: &Env<'_>, unit: usize, n: u32) -> Option<i128> {
-    bound_value(env, unit, n, false)?.int()
+/// Operator `op` on folded operands `l` and `r`. A failing operand wins,
+/// the left first; `rhs` is the right operand's node.
+fn apply(env: &Env<'_>, op: Punct, l: Fold, r: Fold, rhs: u32, at: FoldAt, top: Span) -> Fold {
+    let (a, b) = match (l, r) {
+        (Fold::Value(a), Fold::Value(b)) => (a, b),
+        (l @ Fold::Bad(_), _) => return l,
+        (_, r @ Fold::Bad(_)) => return r,
+        (Fold::Misfit, _) | (_, Fold::Misfit) => return Fold::Misfit,
+        _ => return Fold::Unknown,
+    };
+    match (a, b) {
+        (Num::Int(a), Num::Int(b)) => {
+            if matches!(op, Punct::Slash | Punct::Percent) && b == 0 {
+                if at.inner {
+                    return Fold::Misfit;
+                }
+                let span = env.ast(at.unit).map_or(top, |ast| ast.span(rhs));
+                return Fold::Bad(Fault::ZeroDivisor(span));
+            }
+            let v = match op {
+                Punct::Plus => a.checked_add(b),
+                Punct::Minus => a.checked_sub(b),
+                Punct::Star => a.checked_mul(b),
+                Punct::Slash => a.checked_div(b),
+                Punct::Percent => a.checked_rem(b),
+                _ => return Fold::Unknown,
+            };
+            int_result(v, at, top)
+        }
+        (Num::Float(a), Num::Float(b)) => {
+            // `Float` `/` is not folded (IV-9).
+            let v = match op {
+                Punct::Plus => a + b,
+                Punct::Minus => a - b,
+                Punct::Star => a * b,
+                _ => return Fold::Unknown,
+            };
+            if v.is_finite() {
+                Fold::Value(Num::Float(v))
+            } else {
+                Fold::Unknown
+            }
+        }
+        _ => Fold::Unknown,
+    }
+}
+
+/// What [`fold_node`] did with a node.
+enum Next {
+    /// A leaf: its value.
+    Leaf(Fold),
+    /// The steps that fold it are on the stack.
+    Pushed,
+}
+
+/// Folds node `n` at `at`: a leaf's value, or the steps that fold it
+/// pushed onto `work`. `None` is a node with no value ([`Fold::Unknown`]);
+/// nothing is pushed then.
+fn fold_node(
+    env: &Env<'_>,
+    n: u32,
+    at: FoldAt,
+    held: &HashMap<(usize, u32), Held>,
+    work: &mut Vec<Step>,
+) -> Option<Next> {
+    let ast = env.ast(at.unit)?;
+    // A failure in the bound itself is reported there; inside a constant
+    // the type pass reports it at the constant.
+    let bad = |fault: Fault| {
+        Some(Next::Leaf(if at.inner {
+            Fold::Misfit
+        } else {
+            Fold::Bad(fault)
+        }))
+    };
+    let unknown = Some(Next::Leaf(Fold::Unknown));
+    match ast.kind(n)? {
+        SyntaxKind::ParenExpr => {
+            work.push(Step::Eval(ast.nodes(n).next()?, at));
+            Some(Next::Pushed)
+        }
+        SyntaxKind::PrefixExpr => {
+            let minus = ast
+                .tokens(n)
+                .any(|t| ast.token(t).map(|k| k.kind) == Some(TokenKind::Punct(Punct::Minus)));
+            let inner = ast.nodes(n).next()?;
+            if !minus {
+                return unknown;
+            }
+            // A negated literal is one literal: `-128` is an `Int8`.
+            if ast.kind(inner) == Some(SyntaxKind::Literal) {
+                return literal(&ast, n, at, bad);
+            }
+            work.push(Step::Neg(at));
+            work.push(Step::Eval(inner, at));
+            Some(Next::Pushed)
+        }
+        SyntaxKind::BinExpr => {
+            let op = ast.tokens(n).find_map(|t| match ast.token(t)?.kind {
+                TokenKind::Punct(p) => Some(p),
+                _ => None,
+            });
+            let Some(
+                op @ (Punct::Plus | Punct::Minus | Punct::Star | Punct::Slash | Punct::Percent),
+            ) = op
+            else {
+                return unknown;
+            };
+            let mut kids = ast.nodes(n);
+            let (Some(l), Some(r)) = (kids.next(), kids.next()) else {
+                return unknown;
+            };
+            work.push(Step::Bin(op, r, at));
+            work.push(Step::Eval(r, at));
+            work.push(Step::Eval(l, at));
+            Some(Next::Pushed)
+        }
+        SyntaxKind::Literal | SyntaxKind::StringLit => literal(&ast, n, at, bad),
+        SyntaxKind::NameExpr | SyntaxKind::FieldExpr => {
+            let item = crate::types::consts::bound_item(env, &ast, at.unit, n);
+            if let Some(it) = item {
+                if it.kind != crate::items::ItemKind::Const {
+                    return unknown;
+                }
+                let t = env.const_type(it);
+                let root = match env.root(&t) {
+                    Ty::Unknown => return unknown,
+                    Ty::Prim(p) if same_root(at.want, p) => p,
+                    _ => {
+                        let text = ast.one_line(ast.span(n));
+                        return bad(Fault::Named(ast.span(n), text, t));
+                    }
+                };
+                let key = (it.unit, it.node);
+                if let Some(held) = held.get(&key) {
+                    return Some(Next::Leaf(held.fold()));
+                }
+                if at.hops >= crate::types::MAX_DEPTH {
+                    return unknown;
+                }
+                let v = env.ast(it.unit).and_then(|a| const_value(&a, it.node))?;
+                work.push(Step::Keep(key));
+                work.push(Step::Eval(
+                    v,
+                    FoldAt {
+                        unit: it.unit,
+                        want: root,
+                        inner: true,
+                        hops: at.hops + 1,
+                    },
+                ));
+                return Some(Next::Pushed);
+            }
+            let Some((p, v)) = prim_end(env, &ast, at.unit, n) else {
+                return unknown;
+            };
+            if p != at.want {
+                let text = ast.one_line(ast.span(n));
+                return bad(Fault::Named(ast.span(n), text, Ty::Prim(p)));
+            }
+            Some(Next::Leaf(Fold::Value(Num::Int(v))))
+        }
+        _ => unknown,
+    }
+}
+
+/// `P.min_value` or `P.max_value` at node `n` of `unit`, `P` an integer
+/// primitive no type of the module shadows: `P` and the value.
+fn prim_end(env: &Env<'_>, ast: &Ast<'_>, unit: usize, n: u32) -> Option<(Prim, i128)> {
+    if ast.kind(n)? != SyntaxKind::FieldExpr {
+        return None;
+    }
+    let q = ast
+        .nodes(n)
+        .next()
+        .filter(|&q| ast.kind(q) == Some(SyntaxKind::NameExpr))?;
+    let name = ast.text(ast.upper(q)?);
+    let table = env.table(env.module_of(unit)?)?;
+    if table.types.contains_key(name) || table.dropped.contains(name) {
+        return None;
+    }
+    let p = Prim::from_name(name)?;
+    let (lo, hi) = p.int_range()?;
+    match ast.text(ast.lower(n)?) {
+        "min_value" => Some((p, lo)),
+        "max_value" => Some((p, hi)),
+        _ => None,
+    }
+}
+
+/// Literal `n` (possibly negated) folded at `at`: an integer literal only
+/// where an integer is wanted, a float one only where a float is (INV-8).
+fn literal(ast: &Ast<'_>, n: u32, at: FoldAt, bad: impl Fn(Fault) -> Option<Next>) -> Option<Next> {
+    let span = ast.span(n);
+    let v = match (bound_literal(ast, n)?, at.want.is_float()) {
+        (BoundLit::Int(v), false) => {
+            let fits = at
+                .want
+                .int_range()
+                .is_some_and(|(lo, hi)| (lo..=hi).contains(&v));
+            if at.inner && !fits {
+                Fold::Misfit
+            } else {
+                Fold::Value(Num::Int(v))
+            }
+        }
+        (BoundLit::Float(v), true) if v.is_finite() => Fold::Value(Num::Float(v)),
+        (BoundLit::Float(_), true) => Fold::Unknown,
+        (BoundLit::Huge(_), false) => return bad(Fault::Huge(span)),
+        // An integer literal is never read as a `Float`, however large.
+        (BoundLit::Huge(_), true) => return bad(Fault::Mismatch(span, "Int", String::new())),
+        (BoundLit::Int(v), true) => {
+            return bad(Fault::Mismatch(span, "Int", format!(": write `{v}.0`")));
+        }
+        (BoundLit::Float(_), false) => return bad(Fault::Mismatch(span, "Float", String::new())),
+        (BoundLit::Other(t), _) => return bad(Fault::Mismatch(span, t, String::new())),
+    };
+    Some(Next::Leaf(v))
+}
+
+/// Bound `n` of a refinement declared in `unit`, folded ([`bound_fold`])
+/// at root `want`, when it has a value.
+fn bound_value(env: &Env<'_>, unit: usize, n: u32, want: Prim) -> Option<Num> {
+    match bound_fold(env, unit, n, want) {
+        Fold::Value(v) => Some(v),
+        Fold::Bad(_) | Fold::Misfit | Fold::Unknown => None,
+    }
+}
+
+/// Integer bound `n` of an `in` refinement declared in `unit` over
+/// integer root `want`, folded ([`bound_fold`]).
+pub(crate) fn bound_int(env: &Env<'_>, unit: usize, n: u32, want: Prim) -> Option<i128> {
+    bound_value(env, unit, n, want)?.int()
 }
 
 /// A bound that is not a literal, folded ([`bound_fold`]).
 pub(crate) enum Folded {
     /// The literal it stands for.
     Lit(BoundLit),
+    /// A type error in the bound, to report there.
+    Bad(Fault),
     /// A constant it reads has an error of its own, the root cause: the
     /// bound is bad, with no diagnostic of its own.
     Misfit,
@@ -694,12 +1034,12 @@ pub(crate) enum Folded {
 }
 
 /// Bound `n` of a refinement declared in `unit` that is not a literal,
-/// folded through the constants it names ([`bound_fold`]); `float` for a
-/// `Float` base.
-pub(crate) fn folded_bound(env: &Env<'_>, unit: usize, n: u32, float: bool) -> Folded {
-    match bound_fold(env, unit, n, float) {
+/// folded at root `want` ([`bound_fold`]).
+pub(crate) fn folded_bound(env: &Env<'_>, unit: usize, n: u32, want: Prim) -> Folded {
+    match bound_fold(env, unit, n, want) {
         Fold::Value(Num::Int(v)) => Folded::Lit(BoundLit::Int(v)),
         Fold::Value(Num::Float(v)) => Folded::Lit(BoundLit::Float(v)),
+        Fold::Bad(f) => Folded::Bad(f),
         Fold::Misfit => Folded::Misfit,
         Fold::Unknown => Folded::Unknown,
     }
@@ -754,18 +1094,32 @@ pub(crate) fn is_matching(ast: &Ast<'_>, def: u32) -> bool {
     ast.tokens(def).any(|t| ast.text(t) == "matching")
 }
 
+/// The root type the bounds of a range refinement over root `root` fold
+/// at: `Int` for a `len` bound (over `String`, `Bytes` or a collection),
+/// the root itself for an `in` bound over a number. `None` for a form
+/// DOC-SPEC 12 does not list (`len` on a number, `in` on a `String`),
+/// whose bounds are not read (IV-9).
+pub(crate) fn bound_root(root: &Ty, len: bool) -> Option<Prim> {
+    match root {
+        Ty::Prim(p) if len => matches!(p, Prim::String | Prim::Bytes).then_some(Prim::Int),
+        _ if len => Some(Prim::Int),
+        Ty::Prim(p) if p.is_int() || p.is_float() => Some(*p),
+        _ => None,
+    }
+}
+
 /// A level's own check, `RefineDef` `def` over root type `root`. With
-/// `consts`, the env and the declaring unit, a bound naming a constant is
-/// folded ([`bound_value`]); without, only a literal is read.
+/// `consts`, the env and the declaring unit, a bound is folded at root
+/// `want` ([`bound_value`]); without, only a literal is read.
 fn own_refinement(
     ast: &Ast<'_>,
     def: u32,
     root: &Ty,
     consts: Option<(&Env<'_>, usize)>,
 ) -> Option<ir::Refine> {
-    let bound = |n: u32, float: bool| match consts {
-        Some((env, unit)) => bound_value(env, unit, n, float),
-        None => number(ast, n, float),
+    let bound = |n: u32, want: Prim| match consts {
+        Some((env, unit)) => bound_value(env, unit, n, want),
+        None => number(ast, n, want.is_float()),
     };
     if is_matching(ast, def) {
         if !matches!(root, Ty::Prim(Prim::String)) {
@@ -783,28 +1137,18 @@ fn own_refinement(
     let range = ast.node_of(def, SyntaxKind::Range)?;
     let (low, high, inclusive) = range_ends(ast, range);
     let len = ast.tokens(def).any(|t| ast.text(t) == "len");
-    let prim = match root {
-        Ty::Prim(p) => Some(*p),
-        _ => None,
-    };
-    // `len` on a number is a form DOC-SPEC 12 does not list (IV-9).
-    if len && prim.is_some_and(|p| !matches!(p, Prim::String | Prim::Bytes)) {
-        return None;
-    }
-    if !len && prim.is_some_and(Prim::is_float) {
-        let low = low.map_or(Some(None), |n| bound(n, true).map(Some))?;
-        let high = high.map_or(Some(None), |n| bound(n, true).map(Some))?;
+    let want = bound_root(root, len)?;
+    if want.is_float() {
+        let low = low.map_or(Some(None), |n| bound(n, want).map(Some))?;
+        let high = high.map_or(Some(None), |n| bound(n, want).map(Some))?;
         return Some(ir::Refine::Float {
             low: low.map(Num::float),
             high: high.map(Num::float),
             high_inclusive: inclusive,
         });
     }
-    if !len && !prim.is_some_and(Prim::is_int) {
-        return None;
-    }
-    let low = low.map_or(Some(None), |n| bound(n, false).map(Some))?;
-    let high = high.map_or(Some(None), |n| bound(n, false).map(Some))?;
+    let low = low.map_or(Some(None), |n| bound(n, want).map(Some))?;
+    let high = high.map_or(Some(None), |n| bound(n, want).map(Some))?;
     let low = low.and_then(Num::int);
     let high = match high.and_then(Num::int) {
         Some(h) if !inclusive => Some(h.checked_sub(1)?),

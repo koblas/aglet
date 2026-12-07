@@ -1,0 +1,27 @@
+module app
+
+// `R.of` of a refinement of a refinement takes the root type and checks
+// every level of the chain (DOC-SPEC 12, decision SR-Gb), so an `Int`
+// needs no proof that it is a `Pct` first, and E0700's `.of` fix
+// clears the diagnostic.
+type Pct = Int in 0..=100
+
+type Small = Pct in 0..=10
+
+fn small(n: Int) -> Option<Small> {
+  Small.of(n)
+}
+
+// A `matching` chain: `ShortSku.of` takes a `String`, any `String`.
+type Sku = String matching "[A-Z]-[0-9]{3}"
+
+type ShortSku = Sku len 5..=5
+
+fn short_sku() -> Option<ShortSku> {
+  ShortSku.of("c-300")
+}
+
+// Taken as a value, it takes the root too.
+fn checker() -> fn(Int) -> Option<Small> {
+  Small.of
+}

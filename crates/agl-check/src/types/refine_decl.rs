@@ -9,8 +9,8 @@
 
 use super::{Def, Env, Prim, Ty};
 use crate::lower::{
-    BoundLit, Folded, bound_literal, folded_bound, is_matching, plain_string, range_ends,
-    refine_base, refinement_of_type,
+    BoundLit, Fault, Folded, bound_literal, bound_root, folded_bound, is_matching, plain_string,
+    range_ends, refine_base, refinement_of_type,
 };
 use agl_syntax::diag::Related;
 use agl_syntax::{Diagnostic, Severity, Span, SyntaxKind, WalkEvent};
@@ -418,12 +418,13 @@ fn bounds(
     let len = ast.tokens(def).any(|t| ast.text(t) == "len");
     // A form DOC-SPEC 12 does not list (`len` on a number, `in` on a
     // `String`) proves nothing (decision IV-9); its bounds are not read.
-    let kind = match root {
-        Ty::Prim(p) if len && !matches!(p, Prim::String | Prim::Bytes) => return false,
+    let Some(want) = bound_root(&root, len) else {
+        return false;
+    };
+    let kind = match want {
         _ if len => Kind::Len,
-        Ty::Prim(p) if p.is_int() => Kind::Int(p),
-        Ty::Prim(p) if p.is_float() => Kind::Float,
-        _ => return false,
+        p if p.is_float() => Kind::Float,
+        p => Kind::Int(p),
     };
     let bsp = ast.span(base_node);
     let base_name = ast
@@ -439,23 +440,20 @@ fn bounds(
         let Some(n) = node else { continue };
         let lit = match bound_literal(ast, n) {
             Some(lit) => lit,
-            // A bound naming a constant is read as the literal it folds
-            // to (decision TL-11b), once its type fits.
-            None => {
-                let before_named = out.len();
-                named(env, ast, unit, n, kind, base_name, out);
-                if out.len() > before_named {
+            // Any other bound is read as the literal it folds to
+            // (decisions TL-11b, TL-11f), typed as DOC-SPEC 4 types it.
+            None => match folded_bound(env, unit, n, want) {
+                Folded::Lit(lit) => lit,
+                Folded::Bad(fault) => {
+                    out.push(fault_diagnostic(env, unit, fault, kind, base_name));
                     continue;
                 }
-                match folded_bound(env, unit, n, matches!(kind, Kind::Float)) {
-                    Folded::Lit(lit) => lit,
-                    Folded::Misfit => {
-                        misfit = true;
-                        continue;
-                    }
-                    Folded::Unknown => continue,
+                Folded::Misfit => {
+                    misfit = true;
+                    continue;
                 }
-            }
+                Folded::Unknown => continue,
+            },
         };
         match judge(kind, &lit, exclusive_high, below.as_ref(), base_name) {
             Some((code, message)) => out.push(Diagnostic::error(code, ast.span(n), message)),
@@ -474,51 +472,71 @@ fn bounds(
     misfit
 }
 
-/// E0200 at bound `n` when it names a module constant whose type is not
-/// the base's: a bound is a value of the base (decision SR-G2).
-fn named(
+/// The diagnostic for `fault`, a type error in a bound of a refinement of
+/// `base` declared in `unit` (decisions SR-G2, TL-11f): a bound is a
+/// value of the base.
+fn fault_diagnostic(
     env: &Env<'_>,
-    ast: &crate::syntax::Ast<'_>,
     unit: usize,
-    n: u32,
+    fault: Fault,
     kind: Kind,
     base: &str,
-    out: &mut Vec<Diagnostic>,
-) {
-    if ast.kind(n) != Some(SyntaxKind::NameExpr) {
-        return;
+) -> Diagnostic {
+    match fault {
+        Fault::Huge(span) => Diagnostic::error(
+            "E0201",
+            span,
+            "this literal is not a value of any integer type".to_string(),
+        ),
+        Fault::Mismatch(span, found, hint) => {
+            let want = match kind {
+                Kind::Int(_) | Kind::Len => "an integer",
+                Kind::Float => "a `Float`",
+            };
+            Diagnostic::error(
+                "E0200",
+                span,
+                format!(
+                    "a bound of a refinement of `{base}` is {want}, and this literal is of type `{found}`{hint}"
+                ),
+            )
+        }
+        Fault::Named(span, text, t) => {
+            let want = match kind {
+                Kind::Int(p) => a_type(p.name()),
+                Kind::Len => a_type("Int"),
+                Kind::Float => a_type("Float"),
+            };
+            Diagnostic::error(
+                "E0200",
+                span,
+                format!(
+                    "a bound of a refinement of `{base}` is {want}, and `{text}` is {}",
+                    a_type(&env.show_ty(unit, &t))
+                ),
+            )
+        }
+        Fault::ZeroDivisor(span) => Diagnostic::error(
+            "E0710",
+            span,
+            "this divisor is zero, so the bound has no value".to_string(),
+        ),
+        Fault::Overflow(span) => Diagnostic::error(
+            "E0201",
+            span,
+            "this bound lies past every integer type".to_string(),
+        ),
     }
-    let Some(it) = ast
-        .lower(n)
-        .and_then(|t| env.table(env.module_of(unit)?)?.lower.get(ast.text(t)))
-        .filter(|it| it.kind == crate::items::ItemKind::Const)
-    else {
-        return;
-    };
-    let t = env.const_type(it);
-    let fits = match (kind, env.root(&t)) {
-        (_, Ty::Unknown) => true,
-        (Kind::Int(p), Ty::Prim(q)) => p == q,
-        (Kind::Len, Ty::Prim(q)) => q == Prim::Int,
-        (Kind::Float, Ty::Prim(q)) => q.is_float(),
-        _ => false,
-    };
-    if !fits {
-        let want = match kind {
-            Kind::Int(p) => format!("an `{}`", p.name()),
-            Kind::Len => "an `Int`".to_string(),
-            Kind::Float => "a `Float`".to_string(),
-        };
-        out.push(Diagnostic::error(
-            "E0200",
-            ast.span(n),
-            format!(
-                "a bound of a refinement of `{base}` is {want}, and `{}` is a `{}`",
-                ast.lower(n).map_or("", |t| ast.text(t)),
-                env.show_ty(unit, &t)
-            ),
-        ));
-    }
+}
+
+/// Type name `name` in backticks after its article: "an `Int8`", "a
+/// `UInt8`" (read "you-int").
+fn a_type(name: &str) -> String {
+    let an = name
+        .chars()
+        .next()
+        .is_some_and(|c| matches!(c.to_ascii_uppercase(), 'A' | 'E' | 'I' | 'O'));
+    format!("{} `{name}`", if an { "an" } else { "a" })
 }
 
 /// Why bound `lit` is not a value of the base: E0200 for a literal of

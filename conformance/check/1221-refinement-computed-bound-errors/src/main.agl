@@ -1,0 +1,125 @@
+module app
+
+import app.limits
+
+// Bounds folded through arithmetic (decision TL-11f, #406) are checked
+// like literal bounds, and their type errors are reported at the bound.
+
+let cap: Int = 50 + 50
+
+type Capped = Int in 0..=cap * 2
+
+// A value outside a computed range: E0700 naming the range.
+fn over() -> Capped { 201 }
+
+let small: Int8 = 5
+
+// E0201 at the declaration, with no E0700 at the uses. A bound is over
+// the mathematical integers: `small * 30` is 150, past `Int8`.
+type Past = Int8 in 0..=small * 30
+
+fn past() -> Past { 1 }
+
+type Empty = Int in cap..=cap - 1
+
+fn empty() -> Empty { 1 }
+
+type NegLen = String len 0..=-cap
+
+fn neg_len() -> NegLen { "a" }
+
+type ExclusivePast = Int8 in 0..small + 124
+
+fn exclusive_past() -> ExclusivePast { 1 }
+
+type HugeSum = Int in 0..=170141183460469231731687303715884105728 - 1
+
+fn huge_sum() -> HugeSum { 1 }
+
+type Overflowing = Int in 0..=Int.max_value * Int.max_value * Int.max_value
+
+fn overflowing() -> Overflowing { 1 }
+
+// E0200 at a leaf of another type (INV-8), E0710 at a zero divisor.
+type IntInFloat = Float in 0.0..=1 + 2
+
+fn int_in_float() -> IntInFloat { 1.0 }
+
+type OtherRoot = Int in 0..=small + 1
+
+fn other_root() -> OtherRoot { 1 }
+
+type OtherMax = Int in 0..=Int8.max_value
+
+fn other_max() -> OtherMax { 1 }
+
+type ByZero = Int in 0..=10 / 0
+
+fn by_zero() -> ByZero { 1 }
+
+type RemZero = Int in 0..=10 % 0
+
+fn rem_zero() -> RemZero { 1 }
+
+// An integer literal is never a `Float`, however large (INV-8).
+type HugeFloat = Float in 0.0..=1.0 + 340282366920938463463374607431768211456
+
+fn huge_float() -> HugeFloat { 1.0 }
+
+// A module-qualified or `impl` constant of another type (E0200).
+type Tiny = Int in 0..=limits.tiny
+
+fn tiny() -> Tiny { 1 }
+
+type Gate = { open: Bool }
+
+impl Gate {
+  let most: Int8 = 9
+}
+
+type ByGate = Int in 0..=Gate.most + 1
+
+fn by_gate() -> ByGate { 1 }
+
+// Over the mathematical integers, `Int.min_value / -1` lies past `Int`
+// (E0201), and `Int.min_value % -1` is 0.
+type DivMin = Int in 0..=Int.min_value / -1
+
+fn div_min() -> DivMin { 1 }
+
+type RemMin = Int in Int.min_value % -1..=0
+
+fn rem_min() -> RemMin { 1 }
+
+// Negating a value past `i128` is still past it (E0201).
+type NegOverflow = Int in -(Int.max_value * Int.max_value * Int.max_value)..=0
+
+fn neg_overflow() -> NegOverflow { 0 }
+
+// A constant with an error of its own holds the one diagnostic; the
+// bound reading it adds none, nor its uses.
+let mixed: Int = small + 1
+
+type Mixed = Int in 0..=mixed
+
+fn mixed_of() -> Mixed { 3 }
+
+let zero_div: Int = 10 / 0
+
+type ZeroDiv = Int in 0..=zero_div
+
+fn zero_div_of() -> ZeroDiv { 3 }
+
+let huge: Int = 340282366920938463463374607431768211456 - 1
+
+type HugeConst = Int in 0..=huge
+
+fn huge_const() -> HugeConst { 3 }
+
+// A call has no single value: IV-9's E0700, with no `.of` fix, since
+// `Called.of` is not built.
+fn lim() -> Int { 10 }
+
+type Called = Int in 0..=lim()
+
+fn called() -> Called { 1 }

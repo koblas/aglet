@@ -1,0 +1,11 @@
+module app
+
+// `R.of` of a refinement of a refinement takes the root and checks every
+// level of the chain at run time (DOC-SPEC 12, decision SR-Gb).
+type Pct = Int in 0..=100
+
+type Small = Pct in 0..=10
+
+fn small(n: Int) -> Option<Small> {
+  Small.of(n)
+}

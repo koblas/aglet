@@ -1243,7 +1243,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                     continue;
                 }
                 if let Some((level, fail)) = self.judge(leaf, chain) {
-                    let d = self.e0700(leaf, &level, fail);
+                    let d = self.e0700(leaf, chain.first().unwrap_or(&level), &level, fail);
                     causes.insert((d.span.start, d.span.end));
                     out.push(d);
                 }
@@ -1261,7 +1261,11 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                 .any(|&(_, end)| end <= span.end)
     }
 
-    fn e0700(&mut self, leaf: u32, level: &Ty, fail: Fail) -> Diagnostic {
+    /// E0700 at `leaf`, a value of type `expected` that no rule proves
+    /// lies in `level`, the level blamed. The message and the `clamp` fix
+    /// name the level; the `.of` fix names `expected`, offered only when
+    /// its `.of` is built (decision IV-19e).
+    fn e0700(&mut self, leaf: u32, expected: &Ty, level: &Ty, fail: Fail) -> Diagnostic {
         let w = self.w;
         let name = w.name_of(level);
         let span = w.ast.span(leaf);
@@ -1285,11 +1289,15 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
         } else {
             format!("({text})")
         };
-        let mut fixes = vec![fix(
-            format!("check it with `{name}.of`, which returns an `Option<{name}>`"),
-            span,
-            format!("{name}.of({text})"),
-        )];
+        let mut fixes = Vec::new();
+        if crate::lower::of_built(w.env, expected) {
+            let of = w.name_of(expected);
+            fixes.push(fix(
+                format!("check it with `{of}.of`, which returns an `Option<{of}>`"),
+                span,
+                format!("{of}.of({text})"),
+            ));
+        }
         let message = match fail {
             Fail::Int { range, root, got } => {
                 let into = match (range.lo > root.lo, range.hi < root.hi) {
@@ -1527,7 +1535,8 @@ impl Walk<'_, '_> {
         }
         let range = ast.node_of(rd, SyntaxKind::Range)?;
         let (low, high, inclusive) = crate::lower::range_ends(&ast, range);
-        let bound = |n: u32| crate::lower::bound_int(self.env, unit, n);
+        let want = crate::lower::bound_root(&self.env.root(t), false)?;
+        let bound = |n: u32| crate::lower::bound_int(self.env, unit, n, want);
         let lo = match low {
             Some(n) => bound(n)?,
             None => base_lo,
@@ -1557,7 +1566,8 @@ impl Walk<'_, '_> {
             let range = ast.node_of(rd, SyntaxKind::Range)?;
             let (low, high, inclusive) = crate::lower::range_ends(&ast, range);
             // `None` for an end that is written but does not evaluate.
-            let bound = |n: u32| crate::lower::bound_int(self.env, unit, n);
+            let want = crate::lower::bound_root(&self.env.root(t), false)?;
+            let bound = |n: u32| crate::lower::bound_int(self.env, unit, n, want);
             let lo = low.map_or(Some(base_lo), bound);
             let hi = high.map_or(Some(base_hi), |n| {
                 let v = bound(n)?;

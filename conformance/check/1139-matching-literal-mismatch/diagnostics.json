@@ -576,28 +576,7 @@
   {
     "code": "E0700",
     "docs": "agl explain E0700",
-    "fixes": [
-      {
-        "applicability": "review",
-        "edits": [
-          {
-            "replace": "IntPattern.of(1)",
-            "span": {
-              "end": {
-                "col": 24,
-                "line": 52
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 23,
-                "line": 52
-              }
-            }
-          }
-        ],
-        "title": "check it with `IntPattern.of`, which returns an `Option<IntPattern>`"
-      }
-    ],
+    "fixes": [],
     "message": "`IntPattern` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
     "related": [],
     "rule": "refinement-not-proved",

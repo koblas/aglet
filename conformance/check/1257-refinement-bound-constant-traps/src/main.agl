@@ -1,0 +1,11 @@
+module app
+
+// A constant whose initializer leaves its type part way (`100 * 2` is
+// past `Int8`) holds the one error, E0261 when the package is otherwise
+// clean (decisions TL-5, TL-11f); the bound reading it adds none, nor
+// its uses.
+let a: Int8 = 100 * 2 / 2
+
+type Halved = Int8 in 0..=a
+
+fn halved() -> Halved { 1 }
