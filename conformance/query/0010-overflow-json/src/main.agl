@@ -1,0 +1,11 @@
+module app
+
+type Small = Int8 in 0..=10
+
+// With `--json`, each kept operation is one object a line (QY-6).
+fn mixed(a: Small, x: Int8, n: Int) -> Int {
+  let p = a + a
+  let q = x * 2
+  let r = -x
+  return Int(p) + Int(q) + Int(r) + n.pow(2)
+}

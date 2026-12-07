@@ -1,0 +1,18 @@
+module app
+
+type Small = Int8 in 0..=10
+
+type Low = Int in -1000..=1000
+
+fn mixed(a: Small, x: Int8, n: Int, k: Low) -> Int {
+  let p = a + a
+  let q = a + a + x
+  let r = x * 2
+  let s = -a
+  let t = -x
+  let u = -128 + 0
+  let v = n.abs()
+  let w = k.abs()
+  let y = n.pow(2)
+  return Int(p) + Int(q) + Int(r) + Int(s) + Int(t) + u + v + w + y
+}

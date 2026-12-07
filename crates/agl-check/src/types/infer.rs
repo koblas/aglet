@@ -387,6 +387,9 @@ pub(crate) struct Walk<'e, 'a> {
     node_tys: Vec<(u32, Ty)>,
     /// Each `/` and `%`: its divisor is judged after the file (E0710).
     div_sites: Vec<u32>,
+    /// Each `+ - * /` and prefix `-`: whether its result fits is judged
+    /// after the file (design 437).
+    arith_sites: Vec<u32>,
     /// The functions with a `requires` clause found as callees, by callee
     /// node, and whether the call passes a receiver (designs 286, 436).
     req_callees: HashMap<u32, (interval::Callee, bool)>,
@@ -660,6 +663,7 @@ impl<'e, 'a> Walk<'e, 'a> {
             lit_args: HashMap::new(),
             node_tys: Vec::new(),
             div_sites: Vec::new(),
+            arith_sites: Vec::new(),
             req_callees: HashMap::new(),
             req_sites: Vec::new(),
             wrapped_calls: Vec::new(),
@@ -818,6 +822,12 @@ pub(crate) struct Facts {
     /// Each `+ - * < <= > >=` expression: its operands' type, a
     /// refinement as its base.
     pub(crate) ops: HashMap<u32, Ty>,
+    /// Each `+ - * /` and prefix `-` expression: its operands' type, a
+    /// refinement as its base (design 437).
+    pub(crate) arith: HashMap<u32, Ty>,
+    /// Each of those whose result the interval rules prove fits its
+    /// integer type's range, so it runs no check (design 437).
+    pub(crate) fits: HashSet<u32>,
     /// Each `f` literal placeholder: its type.
     pub(crate) show_tys: HashMap<u32, Ty>,
     /// Each `is` pattern: the member type it names.
@@ -855,6 +865,27 @@ pub(crate) struct StdFact {
     pub(crate) method: bool,
     /// Whether the interpreter runs it; the I/O std waits for build step 5.
     pub(crate) built: bool,
+}
+
+/// Whether std owner `owner` is a built-in integer type.
+pub(crate) fn is_int_owner(owner: &str) -> bool {
+    matches!(
+        owner,
+        "Int" | "Int8" | "Int16" | "Int32" | "UInt8" | "UInt16" | "UInt32" | "UInt64"
+    )
+}
+
+/// Whether std member `owner.name` is an integer operation that can trap
+/// `Overflow` (design 437, QY-3): each native that checks its result
+/// against an integer range. These are the natives `abs`, `int_pow`, `gcd`
+/// and `lcm` in `agl-interp`'s `natives/num.rs`; a native added there that
+/// traps `Overflow` is listed here too, or `agl query overflow` misses it.
+pub(crate) fn std_may_overflow(owner: &str, name: &str) -> bool {
+    match name {
+        "abs" | "pow" => is_int_owner(owner),
+        "gcd" | "lcm" => owner == "math",
+        _ => false,
+    }
 }
 
 /// The refinement an `R.of` checks.
@@ -2938,7 +2969,12 @@ impl Walk<'_, '_> {
         for d in f.dispatch.values_mut() {
             d.self_ty = tab.settle(&d.self_ty);
         }
-        for t in f.ops.values_mut().chain(f.is_pats.values_mut()) {
+        for t in f
+            .ops
+            .values_mut()
+            .chain(f.arith.values_mut())
+            .chain(f.is_pats.values_mut())
+        {
             *t = tab.settle(t);
         }
         for (e, want) in f.causes.values_mut() {
@@ -4072,8 +4108,16 @@ impl Walk<'_, '_> {
             Some(Punct::Minus) => {
                 let r = self.env.root(&self.tab.resolve(&t));
                 match self.tab.shallow(&r) {
-                    Ty::Unknown | Ty::Var(_) => r,
-                    x if self.is_numeric(&x) => r,
+                    Ty::Unknown | Ty::Var(_) => {
+                        self.facts.arith.insert(n, r.clone());
+                        self.arith_sites.push(n);
+                        r
+                    }
+                    x if self.is_numeric(&x) => {
+                        self.facts.arith.insert(n, r.clone());
+                        self.arith_sites.push(n);
+                        r
+                    }
                     other => {
                         let tn = self.name_of(&other);
                         self.error(
@@ -4199,6 +4243,10 @@ impl Walk<'_, '_> {
         }
         if matches!(op, Punct::Slash | Punct::Percent) {
             self.div_sites.push(n);
+        }
+        if matches!(op, Punct::Plus | Punct::Minus | Punct::Star | Punct::Slash) {
+            self.facts.arith.insert(n, t.clone());
+            self.arith_sites.push(n);
         }
         // Both operands have one type, so a built-in one on either side
         // rules out a package impl.
@@ -6010,13 +6058,30 @@ impl Walk<'_, '_> {
             proofs.push((n, chain));
         }
         let mut found = Vec::new();
+        // The callee of each integer `abs` call, whose result may be proved
+        // to fit (design 437).
+        let mut abs_callees: Vec<u32> = self
+            .facts
+            .std
+            .iter()
+            .filter(|(_, s)| s.method && s.name == "abs" && is_int_owner(s.owner))
+            .map(|(&n, _)| n)
+            .collect();
+        abs_callees.sort_unstable();
         // A file with nothing to prove builds no prover.
-        if !proofs.is_empty() || !self.div_sites.is_empty() || !self.req_sites.is_empty() {
+        if !proofs.is_empty()
+            || !self.div_sites.is_empty()
+            || !self.req_sites.is_empty()
+            || !self.arith_sites.is_empty()
+            || !abs_callees.is_empty()
+        {
             let mut prover = interval::Prover::new(self);
             prover.sites(&proofs, &mut found);
             prover.divisors(&self.div_sites, &mut found);
             let (proved, all_proved) = prover.requires(&self.req_sites, &mut found);
+            let fits = prover.fits(&self.arith_sites, &abs_callees);
             self.facts.proved.extend(proved);
+            self.facts.fits.extend(fits);
             if self.env.api {
                 for (at, callee) in all_proved {
                     let item = match callee {

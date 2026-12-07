@@ -257,6 +257,10 @@ pub(super) struct Prover<'w, 'e, 'a> {
     /// runs, with the memos of the other mode in `other`.
     widen: bool,
     other: Memos,
+    /// Each `+ - * /`, prefix `-` and `abs` computed in the normal mode:
+    /// its result over the mathematical integers, before it is met with
+    /// its type's range (design 437).
+    raw: HashMap<u32, Iv>,
 }
 
 /// The memos that depend on [`Prover::widen`]; [`Prover::swap_mode`]
@@ -384,6 +388,15 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             depth: 0,
             widen: false,
             other: Memos::default(),
+            raw: HashMap::new(),
+        }
+    }
+
+    /// Records `v` as operation `n`'s unclipped result, in the normal mode
+    /// only: a widened interval proves nothing about the program as it is.
+    fn note_raw(&mut self, n: u32, v: Iv) {
+        if !self.widen {
+            self.raw.insert(n, v);
         }
     }
 
@@ -601,10 +614,16 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                 // outside the type (`-128` at `Int8`), so it is not met
                 // with the type's range first.
                 if let Some(v) = w.const_int(&w.ast, inner) {
-                    return Some((Iv::point(v).neg(), false));
+                    let v = Iv::point(v).neg();
+                    self.note_raw(n, v);
+                    return Some((v, false));
                 }
                 let (v, t) = self.ivt(inner);
-                Some((v.map_or(range, Iv::neg), t))
+                let v = v.map(Iv::neg);
+                if let Some(v) = v {
+                    self.note_raw(n, v);
+                }
+                Some((v.unwrap_or(range), t))
             }
             SyntaxKind::BinExpr => self.chain(n),
             SyntaxKind::NameExpr => self.name(n),
@@ -663,16 +682,25 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             };
             taint = taint || rt || self.bad_node(b);
             let v = match (acc, right, self.op(b)) {
-                (Some(a), Some(r), Some(op)) => match op {
-                    Punct::Plus => Some(a.add(r)),
-                    Punct::Minus => Some(a.sub(r)),
-                    Punct::Star => Some(a.mul(r)),
-                    // A divisor that is zero alone has its E0710; the
-                    // dividend's interval stands in, so nothing cascades.
-                    Punct::Slash => Some(a.div(r).unwrap_or(a)),
-                    Punct::Percent => Some(a.rem(r).unwrap_or(a)),
-                    _ => None,
-                },
+                (Some(a), Some(r), Some(op)) => {
+                    let raw = match op {
+                        Punct::Plus => Some(a.add(r)),
+                        Punct::Minus => Some(a.sub(r)),
+                        Punct::Star => Some(a.mul(r)),
+                        Punct::Slash => a.div(r),
+                        _ => None,
+                    };
+                    if let Some(raw) = raw {
+                        self.note_raw(b, raw);
+                    }
+                    match op {
+                        // A divisor that is zero alone has its E0710; the
+                        // dividend's interval stands in, so nothing cascades.
+                        Punct::Slash => Some(raw.unwrap_or(a)),
+                        Punct::Percent => Some(a.rem(r).unwrap_or(a)),
+                        _ => raw,
+                    }
+                }
                 _ => None,
             };
             let v = match (v, range) {
@@ -743,6 +771,9 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                 _ => recv.abs(),
             })
         })();
+        if let (Some(v), "abs") = (v, member) {
+            self.note_raw(n, v);
+        }
         Some((v.unwrap_or(range), taint))
     }
 
@@ -1444,6 +1475,37 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
         let mut d = Diagnostic::error("E0700", span, message);
         d.fixes = fixes;
         d
+    }
+
+    /// The operations of `ops` (each `+ - * /` and prefix `-`) and the
+    /// `abs` calls at `abs_callees` whose result the interval rules prove
+    /// lies in its type's root range, so they run no check (DOC-SPEC 4;
+    /// design 437). The root range, never a refinement's: an operation
+    /// that overflows traps, whatever type its value enters next. A site
+    /// that is tainted, or whose result was not computed (an operand with
+    /// no interval, a divisor that is zero alone), is not proved.
+    pub(super) fn fits(&mut self, ops: &[u32], abs_callees: &[u32]) -> HashSet<u32> {
+        let calls = abs_callees.iter().filter_map(|&c| {
+            let call = self.parent(c)?;
+            let first = self.w.ast.nodes(call).next();
+            (self.kind(call) == Some(SyntaxKind::CallExpr) && first == Some(c)).then_some(call)
+        });
+        let sites: Vec<u32> = ops
+            .iter()
+            .copied()
+            .chain(calls.collect::<Vec<_>>())
+            .collect();
+        let mut out = HashSet::new();
+        for n in sites {
+            let (_, taint) = self.ivt(n);
+            let (Some(raw), Some(root)) = (self.raw.get(&n).copied(), self.node_root(n)) else {
+                continue;
+            };
+            if !taint && raw.within(root) {
+                out.insert(n);
+            }
+        }
+        out
     }
 
     /// E0710 at each integer divisor whose interval holds zero and is not

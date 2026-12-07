@@ -20,7 +20,7 @@ use super::mono::{self, Target};
 use super::{Ids, Input, codec, impl_iface};
 use crate::syntax::Ast;
 use crate::types::{Def, Env, ImplEntry, ParamId, Tri, Ty, fit};
-use agl_ir::{self as ir, Arg, BinOp, Expr, FuncId, Loc, Pat, UnOp};
+use agl_ir::{self as ir, Arg, BinOp, Expr, FuncId, Loc, Overflow, Pat, UnOp};
 use agl_syntax::SyntaxKind;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -523,6 +523,8 @@ fn builtin(cx: &Cx<'_>, head: &Head, law: Law, t: &Ty) -> FuncId {
         lhs: Box::new(l),
         rhs: Box::new(r),
         loc,
+        op_at: loc,
+        overflow: Overflow::None,
     };
     // A prelude `Ordering` variant, found by name.
     let ordering = cx.ids.prelude.get("Ordering").copied().unwrap_or_default();
@@ -596,6 +598,7 @@ fn builtin(cx: &Cx<'_>, head: &Head, law: Law, t: &Ty) -> FuncId {
                     op: UnOp::Not,
                     expr: Box::new(both),
                     loc,
+                    overflow: Overflow::None,
                 }),
                 Box::new(less(a, c)),
             )

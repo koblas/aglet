@@ -1,0 +1,67 @@
+module app
+
+type Small = Int8 in 0..=10
+
+type Pos = Int8 in 1..=10
+
+type NotMin = Int8 in -127..=127
+
+type Low = Int in -1000..=1000
+
+fn sum(a: Small; b: Small) -> Int8 {
+  a + b
+}
+
+fn quotient(a: Int8, b: Pos) -> Int8 {
+  a / b
+}
+
+fn flipped(d: NotMin) -> Int8 {
+  -d
+}
+
+fn magnitude(k: Low) -> Int {
+  k.abs()
+}
+
+fn test_elided_sum_at_its_edge(t: Test) {
+  t.equal(sum(10, b: 10), want: 20)
+}
+
+fn test_elided_division_at_min(t: Test) {
+  t.equal(quotient(-128, 1), want: -128)
+}
+
+fn test_elided_negation_at_its_edge(t: Test) {
+  t.equal(flipped(-127), want: 127)
+}
+
+fn test_elided_abs_at_its_edge(t: Test) {
+  t.equal(magnitude(-1000), want: 1000)
+}
+
+type Down = Int8 in -64..=0
+
+type Up = Int8 in 0..=64
+
+// `-64 - 64` is `Int8.min`: the difference stays inside `Int8`.
+fn difference(a: Down, b: Up) -> Int8 {
+  a - b
+}
+
+type Wide = Int8 in -16..=8
+
+type Eight = Int8 in 0..=8
+
+// `-16 * 8` is `Int8.min`: the product stays inside `Int8`.
+fn product(a: Wide, b: Eight) -> Int8 {
+  a * b
+}
+
+fn test_elided_difference_at_its_edge(t: Test) {
+  t.equal(difference(-64, 64), want: -128)
+}
+
+fn test_elided_product_at_its_edge(t: Test) {
+  t.equal(product(-16, 8), want: -128)
+}

@@ -1,0 +1,16 @@
+module app
+
+import std.math
+
+// `gcd`, `lcm`, `pow` (only `Int` has it) and a signed `abs` keep their
+// check; an unsigned `abs` cannot overflow. `math.lcm` used as a value is listed where it is
+// named: its call through `f` can trap.
+fn members(a: Int; b: Int, n: Int8, u: UInt8) -> Int {
+  let g = math.gcd(a, b: b)
+  let l = math.lcm(a, b: b)
+  let p = a.pow(2)
+  let s = n.abs()
+  let w = u.abs()
+  let f = math.lcm
+  return g + l + p + Int(s) + Int(w) + f(a, b)
+}

@@ -144,6 +144,7 @@ fn int_ty(owner: &str) -> Option<IntTy> {
     })
 }
 
+/// Traps `Overflow`: listed in `agl-check`'s `std_may_overflow`.
 fn abs(_: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value> {
     let (n, ty) = int_arg(a, 0)?;
     eval::fit_int(n.checked_abs(), ty, loc)
@@ -165,6 +166,7 @@ fn clamp(_: &mut Interp<'_>, _: &str, a: &mut [Value], _: Loc) -> Eval<Value> {
     Ok(Value::Int(low.max(x.min(high)), ty))
 }
 
+/// Traps `Overflow`: listed in `agl-check`'s `std_may_overflow`.
 fn int_pow(_: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value> {
     let (x, ty) = int_arg(a, 0)?;
     let e = natural(a, 1, loc)?;
@@ -373,13 +375,15 @@ fn gcd_of(a: i128, b: i128) -> i128 {
     a
 }
 
-/// `gcd(0, 0)` is 0; a result `Int` cannot hold traps (SR-10).
+/// `gcd(0, 0)` is 0; a result `Int` cannot hold traps (SR-10). Traps
+/// `Overflow`: listed in `agl-check`'s `std_may_overflow`.
 fn gcd(_: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value> {
     let ((x, _), (y, _)) = (int_arg(a, 0)?, int_arg(a, 1)?);
     eval::fit_int(Some(gcd_of(x, y)), IntTy::Int, loc)
 }
 
-/// Traps on overflow (DOC-SPEC 13); 0 when either is 0.
+/// Traps on overflow (DOC-SPEC 13); 0 when either is 0. Traps `Overflow`:
+/// listed in `agl-check`'s `std_may_overflow`.
 fn lcm(_: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value> {
     let ((x, _), (y, _)) = (int_arg(a, 0)?, int_arg(a, 1)?);
     let g = gcd_of(x, y);

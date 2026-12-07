@@ -14,8 +14,8 @@ use crate::value::{
 };
 use crate::world::World;
 use agl_ir::{
-    Arg, BinOp, CodecId, Expr, FieldKey, FloatTy, FuncId, IntTy, Loc, Mode, Num, OrdBy, Pat, Place,
-    Program, Refine, Shape, Stmt, StreamImpl, TestOp, UnOp,
+    Arg, BinOp, CodecId, Expr, FieldKey, FloatTy, FuncId, IntTy, Loc, Mode, Num, OrdBy, Overflow,
+    Pat, Place, Program, Refine, Shape, Stmt, StreamImpl, TestOp, UnOp,
 };
 use std::cmp::Ordering;
 use std::sync::Arc;
@@ -156,6 +156,9 @@ pub(crate) struct Interp<'p> {
     /// How many `requires` clauses this interpreter has evaluated: one a
     /// call proves is not (design 436). A spawned task counts its own.
     pub(crate) requires_checked: u64,
+    /// How many integer range checks this interpreter has run: an
+    /// operation proved to fit runs none (design 437).
+    pub(crate) overflow_checked: u64,
 }
 
 pub(crate) fn fail<T>(stop: Stop, loc: Loc) -> Eval<T> {
@@ -221,6 +224,7 @@ impl<'p> Interp<'p> {
             in_const: 0,
             std_ref: None,
             requires_checked: 0,
+            overflow_checked: 0,
         }
     }
 
@@ -250,6 +254,7 @@ impl<'p> Interp<'p> {
             in_const: 0,
             std_ref: None,
             requires_checked: 0,
+            overflow_checked: 0,
         }
     }
 
@@ -279,6 +284,7 @@ impl<'p> Interp<'p> {
             in_const: 0,
             std_ref: None,
             requires_checked: 0,
+            overflow_checked: 0,
         }
     }
 
@@ -307,6 +313,7 @@ impl<'p> Interp<'p> {
             in_const: self.in_const,
             std_ref: None,
             requires_checked: self.requires_checked,
+            overflow_checked: self.overflow_checked,
         }
     }
 
@@ -1215,13 +1222,14 @@ impl<'p> Interp<'p> {
                 ord,
                 codec,
                 stream,
+                overflow,
             } => {
                 // A package `cmp` the native calls may itself call a native
                 // that orders another type.
                 let outer = std::mem::replace(&mut self.ord, *ord);
                 let outer_codec = std::mem::replace(&mut self.codec, *codec);
                 let outer_stream = std::mem::replace(&mut self.stream, *stream);
-                let r = self.std_call(*op, args, *loc);
+                let r = self.std_call(*op, args, *loc, *overflow);
                 self.ord = outer;
                 self.codec = outer_codec;
                 self.stream = outer_stream;
@@ -1238,6 +1246,7 @@ impl<'p> Interp<'p> {
                 ord,
                 codec,
                 stream,
+                ..
             } => Ok(Value::Func(Callable::Std {
                 op: *op,
                 ord: *ord,
@@ -1326,14 +1335,26 @@ impl<'p> Interp<'p> {
             }
             Expr::Tuple(items) => Ok(Value::Tuple(Arc::new(self.eval_all(items)?))),
             Expr::List(items) => Ok(Value::List(Arc::new(self.eval_all(items)?))),
-            Expr::Unary { op, expr, loc } => {
+            Expr::Unary {
+                op,
+                expr,
+                loc,
+                overflow,
+            } => {
                 let v = self.eval(expr)?;
-                unary(*op, v, *loc)
+                unary(*op, v, *loc, *overflow, &mut self.overflow_checked)
             }
-            Expr::Binary { op, lhs, rhs, loc } => {
+            Expr::Binary {
+                op,
+                lhs,
+                rhs,
+                loc,
+                overflow,
+                ..
+            } => {
                 let a = self.eval(lhs)?;
                 let b = self.eval(rhs)?;
-                binary(*op, a, b, *loc)
+                binary(*op, a, b, *loc, *overflow, &mut self.overflow_checked)
             }
             Expr::And(a, b) => {
                 if self.truth(a)? {
@@ -1876,8 +1897,19 @@ impl<'p> Interp<'p> {
 
     /// A std call: the receiver and arguments left to right, a `mut self`
     /// receiver taken out of its place so the native updates it in place
-    /// when it is its only owner (DOC-SPEC 15), and put back after.
-    fn std_call(&mut self, op: u32, args: &[Arg], loc: Loc) -> Eval<Value> {
+    /// when it is its only owner (DOC-SPEC 15), and put back after. A
+    /// proved `abs` (design 437), the one member that can be, builds its
+    /// receiver's magnitude with no range check.
+    fn std_call(&mut self, op: u32, args: &[Arg], loc: Loc, overflow: Overflow) -> Eval<Value> {
+        if overflow == Overflow::Proved
+            && let [Arg::Value(x)] = args
+        {
+            return match self.eval(x)? {
+                Value::Int(n, ty) => int_result(n.checked_abs(), ty, loc, overflow),
+                _ => internal("a proved `abs` of a value that is not an integer"),
+            };
+        }
+        count(overflow, &mut self.overflow_checked);
         let mut values = Vec::with_capacity(args.len());
         let mut back = Vec::new();
         for (i, a) in args.iter().enumerate() {
@@ -2649,9 +2681,39 @@ pub(crate) fn float(f: f64, ty: FloatTy) -> Value {
     Value::Float(f, ty)
 }
 
-fn unary(op: UnOp, v: Value, loc: Loc) -> Eval<Value> {
+/// Counts the range check an operation with `overflow` runs.
+fn count(overflow: Overflow, checked: &mut u64) {
+    if overflow == Overflow::Checked {
+        *checked = checked.saturating_add(1);
+    }
+}
+
+/// Integer result `n` of an operation with `overflow`: a proved one is
+/// built as it is, any other is checked against `ty`'s range.
+fn int_result(n: Option<i128>, ty: IntTy, loc: Loc, overflow: Overflow) -> Eval<Value> {
+    match n {
+        Some(n) if overflow == Overflow::Proved => {
+            debug_assert!(
+                {
+                    let (lo, hi) = ty.range();
+                    lo <= n && n <= hi
+                },
+                "a result proved to fit `{}` does not: {n}",
+                ty.name()
+            );
+            Ok(Value::Int(n, ty))
+        }
+        n => fit_int(n, ty, loc),
+    }
+}
+
+/// `op` on `v`; `checked` counts the range checks run (design 437). Not a
+/// method: a call through `self` here grows the frame of [`Interp::eval`],
+/// which every level of recursion pays (test/1019's deep tasks).
+fn unary(op: UnOp, v: Value, loc: Loc, overflow: Overflow, checked: &mut u64) -> Eval<Value> {
+    count(overflow, checked);
     match (op, v) {
-        (UnOp::Neg, Value::Int(n, ty)) => fit_int(n.checked_neg(), ty, loc),
+        (UnOp::Neg, Value::Int(n, ty)) => int_result(n.checked_neg(), ty, loc, overflow),
         (UnOp::Neg, Value::Float(f, ty)) => Ok(float(-f, ty)),
         (UnOp::Not, Value::Bool(b)) => Ok(Value::Bool(!b)),
         _ => internal("an operator on a value of the wrong type"),
@@ -2668,7 +2730,16 @@ fn holds(op: BinOp, o: Ordering) -> bool {
     }
 }
 
-fn binary(op: BinOp, a: Value, b: Value, loc: Loc) -> Eval<Value> {
+/// `a op b`; `checked` counts the range checks run, as in [`unary`].
+fn binary(
+    op: BinOp,
+    a: Value,
+    b: Value,
+    loc: Loc,
+    overflow: Overflow,
+    checked: &mut u64,
+) -> Eval<Value> {
+    count(overflow, checked);
     match op {
         BinOp::Eq => return Ok(Value::Bool(equal(&a, &b))),
         BinOp::Ne => return Ok(Value::Bool(!equal(&a, &b))),
@@ -2707,7 +2778,7 @@ fn binary(op: BinOp, a: Value, b: Value, loc: Loc) -> Eval<Value> {
                 BinOp::Rem => x.checked_rem(y),
                 _ => None,
             };
-            fit_int(r, ty, loc)
+            int_result(r, ty, loc, overflow)
         }
         (Value::Float(x, ty), Value::Float(y, _)) => {
             let r = match op {

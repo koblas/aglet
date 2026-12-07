@@ -104,6 +104,21 @@ enum Command {
     },
     /// Print a compact language reference.
     Guide,
+    /// Answer a question about the package in the current directory.
+    Query {
+        #[command(subcommand)]
+        kind: QueryKind,
+    },
+}
+
+#[derive(Subcommand)]
+enum QueryKind {
+    /// List each integer operation of a function that keeps its overflow
+    /// check.
+    Overflow {
+        /// The function: its qualified name, or the end of one after a `.`.
+        func: String,
+    },
 }
 
 const OK: u8 = 0;
@@ -162,6 +177,9 @@ fn run(cli: Cli) -> u8 {
             }
         }
         Command::Fix { review } => fix_cmd(Path::new("."), review, cli.json),
+        Command::Query {
+            kind: QueryKind::Overflow { func },
+        } => query_overflow(Path::new("."), &func, cli.json),
         Command::Run { .. } | Command::Build { .. } | Command::Guide => {
             errln!("agl: this command is not implemented yet in the bootstrap compiler");
             USAGE
@@ -599,6 +617,54 @@ fn test_cmd(root: &Path, flags: &TestFlags, json: bool) -> u8 {
         OK
     } else {
         REPORTED
+    }
+}
+
+/// `agl query overflow <fn>` (spec sections 4 and 14; design 437): each
+/// integer operation of `func` that keeps its overflow check, one a line
+/// (with `json`, one JSON object a line, QY-6).
+/// A package that does not check prints its diagnostics; a name that
+/// matches no function, or more than one declaration, is a usage error.
+fn query_overflow(root: &Path, func: &str, json: bool) -> u8 {
+    let manifest = root.join("agl.toml");
+    if !manifest.is_file() {
+        errln!("agl: {}: not a package (no agl.toml)", root.display());
+        return USAGE;
+    }
+    let src = match read_package(root, &manifest) {
+        Ok(src) => src,
+        Err(status) => return status,
+    };
+    let (report, program) = agl_check::lower_package(src);
+    let Some(program) = program else {
+        let status = print_report(&report, json);
+        return if status == OK { REPORTED } else { status };
+    };
+    match agl_ir::query::overflow_checks(&program, func) {
+        Ok(sites) => {
+            for s in sites {
+                if json {
+                    // QY-6: one object per kept operation, in the same order.
+                    outln!(
+                        "{}",
+                        serde_json::json!({ "path": s.path, "line": s.line, "col": s.col, "op": s.op })
+                    );
+                } else {
+                    outln!("{s}");
+                }
+            }
+            OK
+        }
+        Err(agl_ir::query::QueryError::NoFunction) => {
+            errln!(
+                "agl: no function `{func}` (a generic function is listed only once it has an instance)"
+            );
+            USAGE
+        }
+        Err(agl_ir::query::QueryError::Ambiguous(names)) => {
+            errln!("agl: `{func}` is ambiguous: {}", names.join(", "));
+            USAGE
+        }
     }
 }
 

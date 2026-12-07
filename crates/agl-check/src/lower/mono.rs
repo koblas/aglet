@@ -12,7 +12,9 @@
 use super::body::Cx;
 use crate::items::Item;
 use crate::types::{Def, ParamId, Prim, StdShape, Ty, fit, subst};
-use agl_ir::{self as ir, BinOp, Expr, FieldKey, FuncId, Loc, Pat, Shape, Stmt, TypeArgs, TypeId};
+use agl_ir::{
+    self as ir, BinOp, Expr, FieldKey, FuncId, Loc, Overflow, Pat, Shape, Stmt, TypeArgs, TypeId,
+};
 use std::collections::HashMap;
 
 /// The most instances, `find_cause` traversals included, one package may
@@ -350,7 +352,8 @@ pub(super) fn instance(
 pub(super) enum Builtin {
     Cmp,
     Show,
-    Arith(BinOp),
+    /// The operator, and whether it checks its integer result (design 437).
+    Arith(BinOp, Overflow),
 }
 
 /// What a call through an interface runs for one `Self`.
@@ -471,13 +474,22 @@ fn builtin(cx: &Cx<'_>, iface: &Def, member: &str, t: &Ty) -> Option<Builtin> {
     };
     let root = cx.env.root(t);
     let num = |p: &Prim| p.is_int() || p.is_float();
+    // A method form or generic operator is never proved to fit.
+    let arith = |op: BinOp, p: &Prim| {
+        let overflow = if p.is_int() {
+            Overflow::Checked
+        } else {
+            Overflow::None
+        };
+        Some(Builtin::Arith(op, overflow))
+    };
     match (*i, member, &root) {
         ("Ord", "cmp", Ty::Prim(p)) if *p != Prim::Bool => Some(Builtin::Cmp),
         ("Show", "show", Ty::Prim(p)) if *p != Prim::Bytes => Some(Builtin::Show),
         ("Show", "show", Ty::Unit) => Some(Builtin::Show),
-        ("Add", "add", Ty::Prim(p)) if num(p) => Some(Builtin::Arith(BinOp::Add)),
-        ("Sub", "sub", Ty::Prim(p)) if num(p) => Some(Builtin::Arith(BinOp::Sub)),
-        ("Mul", "mul", Ty::Prim(p)) if num(p) => Some(Builtin::Arith(BinOp::Mul)),
+        ("Add", "add", Ty::Prim(p)) if num(p) => arith(BinOp::Add, p),
+        ("Sub", "sub", Ty::Prim(p)) if num(p) => arith(BinOp::Sub, p),
+        ("Mul", "mul", Ty::Prim(p)) if num(p) => arith(BinOp::Mul, p),
         // `Duration` and `Instant` (DOC-SPEC 13; decision SM-5), and the
         // `Show` every std error type and `Cancelled` have (DOC-SPEC 3;
         // decision SM-6).
@@ -485,10 +497,10 @@ fn builtin(cx: &Cx<'_>, iface: &Def, member: &str, t: &Ty) -> Option<Builtin> {
             Some(Builtin::Cmp)
         }
         ("Add", "add", Ty::Named(Def::Std("time", "Duration"), _)) => {
-            Some(Builtin::Arith(BinOp::Add))
+            Some(Builtin::Arith(BinOp::Add, Overflow::None))
         }
         ("Sub", "sub", Ty::Named(Def::Std("time", "Duration"), _)) => {
-            Some(Builtin::Arith(BinOp::Sub))
+            Some(Builtin::Arith(BinOp::Sub, Overflow::None))
         }
         ("Show", "show", Ty::Named(Def::Std("time", "Duration"), _)) => Some(Builtin::Show),
         // Only the error types: a std record or sum has no derived `Show`

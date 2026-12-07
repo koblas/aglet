@@ -1,0 +1,5 @@
+module app
+
+fn broken(a: Int) -> Int {
+  a + true
+}

@@ -1,0 +1,70 @@
+module app
+
+type Half = Int8 in 0..=100
+
+type Neg = Int8 in -10..=-1
+
+fn doubled(x: Half) -> Int8 {
+  x + x
+}
+
+type Small = Int8 in 0..=10
+
+// `c` holds `0..=20`, not `Small`'s range: `10 * k` fits `Int`, `20 * k`
+// does not, so the product keeps its check.
+fn grown(a: Small; b: Small) -> Int {
+  let c = a + b
+  return Int(c) * 500_000_000_000_000_000
+}
+
+fn quotient(a: Int8, c: Neg) -> Int8 {
+  a / c
+}
+
+fn scaled(x: Int8) -> Int8 {
+  x * 2
+}
+
+fn flipped(x: Int8) -> Int8 {
+  -x
+}
+
+fn magnitude(n: Int8) -> Int8 {
+  n.abs()
+}
+
+fn test_kept_sum_traps(t: Test) {
+  t.equal(doubled(100), want: 0)
+}
+
+fn test_kept_sum_in_range(t: Test) {
+  t.equal(doubled(60), want: 120)
+}
+
+fn test_a_let_of_a_sum_is_not_its_refinement(t: Test) {
+  t.equal(grown(10, b: 10), want: 0)
+}
+
+fn test_kept_division_traps_at_min(t: Test) {
+  t.equal(quotient(-128, -1), want: 0)
+}
+
+fn test_kept_product_traps(t: Test) {
+  t.equal(scaled(100), want: 0)
+}
+
+fn test_kept_negation_traps(t: Test) {
+  t.equal(flipped(-128), want: 0)
+}
+
+fn test_kept_abs_traps(t: Test) {
+  t.equal(magnitude(-128), want: 0)
+}
+
+fn under(u: UInt8; v: UInt8) -> UInt8 {
+  u - v
+}
+
+fn test_kept_unsigned_difference_traps(t: Test) {
+  t.equal(under(0, v: 1), want: 0)
+}

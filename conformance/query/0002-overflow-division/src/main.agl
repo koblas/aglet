@@ -1,0 +1,15 @@
+module app
+
+type Pos = Int8 in 1..=10
+
+type Neg = Int8 in -10..=-1
+
+type NotMin = Int8 in -127..=127
+
+fn divide(a: Int8, b: Pos, c: Neg, d: NotMin) -> Int8 {
+  let one = a / b
+  let two = a / c
+  let three = d / c
+  let four = a % c
+  return one + two + three + four
+}

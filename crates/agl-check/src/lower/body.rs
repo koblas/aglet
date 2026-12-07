@@ -9,7 +9,7 @@ use crate::syntax::Ast;
 use crate::types::{Def, Dispatch, Env, Facts, ParamId, Prim, RefineOf, StdSigs, Ty};
 use agl_ir::{
     self as ir, Arg, BinOp, Expr, FieldKey, FloatTy, FuncId, IntTy, Loc, MAX_DEPTH, Mode, OrdBy,
-    Pat, Place, Shape, Stmt, TestOp, TypeInfo, UnOp,
+    Overflow, Pat, Place, Shape, Stmt, TestOp, TypeInfo, UnOp,
 };
 use agl_syntax::{Child, Keyword, Punct, SourceFile, Span, SyntaxKind, TokenKind};
 use std::cell::RefCell;
@@ -372,11 +372,13 @@ impl<'c, 'a> Body<'c, 'a> {
                         rhs: Box::new(rhs),
                         loc,
                     },
-                    (Builtin::Arith(op), Some(rhs)) => Expr::Binary {
+                    (Builtin::Arith(op, overflow), Some(rhs)) => Expr::Binary {
                         op,
                         lhs: Box::new(lhs),
                         rhs: Box::new(rhs),
                         loc,
+                        op_at: loc,
+                        overflow,
                     },
                     _ => Expr::Unsupported {
                         what: "internal error: a built-in method with one operand".into(),
@@ -1063,6 +1065,7 @@ impl<'c, 'a> Body<'c, 'a> {
                     ord: None,
                     codec: None,
                     stream: None,
+                    overflow: Overflow::None,
                 };
             }
             if s.method {
@@ -1082,11 +1085,20 @@ impl<'c, 'a> Body<'c, 'a> {
                 Ok(st) => st,
                 Err(why) => return self.unsupported(n, why),
             };
+            // A value form is called later, with operands the prover does
+            // not see: never proved.
+            let overflow = if crate::types::std_may_overflow(s.owner, &s.name) {
+                Overflow::Checked
+            } else {
+                Overflow::None
+            };
             return Expr::StdFunc {
                 op: self.std_op_at(n, s.owner, &s.name),
                 ord,
                 codec,
                 stream,
+                loc: self.loc(n),
+                overflow,
             };
         }
         if let Some(r) = facts.and_then(|f| f.refine_of.get(&n)).copied() {
@@ -1450,6 +1462,13 @@ impl<'c, 'a> Body<'c, 'a> {
             Ok(a) => out.extend(a),
             Err(e) => return e,
         }
+        let overflow = if !crate::types::std_may_overflow(owner, name) {
+            Overflow::None
+        } else if name == "abs" && self.facts().is_some_and(|f| f.fits.contains(&n)) {
+            Overflow::Proved
+        } else {
+            Overflow::Checked
+        };
         Expr::Std {
             op: self.std_op_at(callee, owner, name),
             args: out,
@@ -1457,6 +1476,7 @@ impl<'c, 'a> Body<'c, 'a> {
             ord,
             codec,
             stream,
+            overflow,
         }
     }
 
@@ -1708,6 +1728,35 @@ impl<'c, 'a> Body<'c, 'a> {
             })
     }
 
+    /// The position of operator expression `n`'s operator token.
+    fn op_loc(&self, n: u32) -> Loc {
+        self.ast()
+            .tokens(n)
+            .find_map(|t| {
+                let tok = self.ast().token(t)?;
+                matches!(tok.kind, TokenKind::Punct(_)).then_some(tok.span)
+            })
+            .map_or_else(|| self.loc(n), |s| self.loc_at(s))
+    }
+
+    /// Whether operator expression `n` checks its result's range: `Checked`
+    /// on a built-in integer operand, `Proved` when the checker proved the
+    /// result fits, `None` on any other (design 437).
+    fn overflow(&self, n: u32) -> Overflow {
+        let Some(f) = self.facts() else {
+            return Overflow::None;
+        };
+        let int = f
+            .arith
+            .get(&n)
+            .is_some_and(|t| matches!(self.cx.env.root(&self.ty(t)), Ty::Prim(p) if p.is_int()));
+        match (int, f.fits.contains(&n)) {
+            (false, _) => Overflow::None,
+            (true, false) => Overflow::Checked,
+            (true, true) => Overflow::Proved,
+        }
+    }
+
     fn prefix(&mut self, n: u32) -> Expr {
         let Some(&e) = self.exprs(n).first() else {
             return self.unsupported(n, "internal error: a prefix with no operand".into());
@@ -1721,6 +1770,7 @@ impl<'c, 'a> Body<'c, 'a> {
             op,
             expr: Box::new(self.expr(e)),
             loc: self.loc(n),
+            overflow: self.overflow(n),
         }
     }
 
@@ -1764,10 +1814,14 @@ impl<'c, 'a> Body<'c, 'a> {
             .and_then(|f| f.ops.get(&n))
             .map(|t| self.ty(t))
             .filter(|t| !matches!(self.cx.env.root(t), Ty::Prim(_) | Ty::Unit));
+        let op_at = self.op_loc(n);
         if let (Some((i, m)), Some(t)) = (iface, operand) {
             let target = mono::resolve(self.cx, &Def::Prelude(i), m, &t);
             let args = vec![Arg::Value(self.expr(l)), Arg::Value(self.expr(r))];
-            let call = self.run(target, args, loc);
+            let mut call = self.run(target, args, loc);
+            if let Expr::Binary { op_at: at, .. } = &mut call {
+                *at = op_at;
+            }
             return if i == "Ord" {
                 Expr::OrdTest {
                     op,
@@ -1780,7 +1834,18 @@ impl<'c, 'a> Body<'c, 'a> {
         }
         let lhs = Box::new(self.expr(l));
         let rhs = Box::new(self.expr(r));
-        Expr::Binary { op, lhs, rhs, loc }
+        let overflow = match op {
+            BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div => self.overflow(n),
+            _ => Overflow::None,
+        };
+        Expr::Binary {
+            op,
+            lhs,
+            rhs,
+            loc,
+            op_at,
+            overflow,
+        }
     }
 
     fn if_expr(&mut self, n: u32) -> Expr {

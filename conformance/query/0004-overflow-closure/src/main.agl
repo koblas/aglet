@@ -1,0 +1,15 @@
+module app
+
+// A closure's `+` is listed.
+
+type Digit = Int in 0..=9
+
+fn safe(a: Digit; b: Digit) -> Int {
+  let s = a + b
+  let d = a * b - s
+  return d / 2
+}
+
+fn in_closure(xs: List<Int>) -> List<Int> {
+  xs.map(fn(x) { x + 1 })
+}
