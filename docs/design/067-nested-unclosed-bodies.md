@@ -90,8 +90,8 @@ review ruled it out of this slice (it would end closed blocks at a merely misind
 | `parse/1114-unclosed-method-indented-member` | rejects | Shape b: one E0051 at the method's `{`, plus an unrelated E0050 in a later function |
 | `parse/1115-unclosed-last-method` | rejects | The last method missing its `}`: E0051 before the re-paired `}`, which closes the impl |
 | `parse/1116-misindented-closer-falls-back` | rejects | A misindented `}` inside a body that is closed: the plain result, as on `main` |
-| `parse/1117-tab-indented-unclosed-body` | rejects | Tab indentation: the plain result, as on `main` |
-| `parse/1118-indent-pairing-count-falls-back` | rejects | The indentation pass would mark a closed body: the plain result, as on `main` |
+| `parse/1117-tab-indented-unclosed-body` | rejects | Tab-only indentation, compared in bytes: the match missing its `}` is marked (note 347) |
+| `parse/1118-balanced-item-before-unclosed-body` | rejects | A balanced item before the unclosed one is not read for indentation: `fn b`'s match is marked (note 347) |
 | `parse/1119-unclosed-method-left-of-member` | rejects | The block break at a member strictly left of the opener's indentation |
 | `parse/1120-stray-body-skip-stops-at-closer` | rejects | A line skip (a body on an interface method) stops at the re-paired `}`, which closes the interface |
 | `parse/1121-paren-skip-stops-at-closer` | rejects | A closer skip (a bad token in a call) stops at the re-paired `}` |

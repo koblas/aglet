@@ -36,20 +36,28 @@
             "punct =>",
             ["Literal", "int 1"],
             "punct ,"
-          ],
-          "newline \n",
-          "newline \n",
-          ["Error", "keyword let", "lower j", "punct =", "int 3"],
-          "newline \n",
-          ["MatchArm",
-            ["BindPat", "lower k"],
-            ["Error", "punct +", "lower j"]
-          ],
-          "newline \n",
-          "punct }"
+          ]
         ]
       ],
-      "newline \n"
+      "newline \n",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower j"],
+        "punct =",
+        ["Literal", "int 3"]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["BinExpr",
+          ["NameExpr", "lower k"],
+          "punct +",
+          ["NameExpr", "lower j"]
+        ]
+      ],
+      "newline \n",
+      "punct }"
     ]
-  ]
+  ],
+  "newline \n"
 ]

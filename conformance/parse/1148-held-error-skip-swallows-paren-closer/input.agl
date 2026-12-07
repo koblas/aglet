@@ -1,0 +1,8 @@
+module m
+
+fn f(x: Int) -> Int {
+  let k = h(@, {
+    2
+  )
+  0
+}
