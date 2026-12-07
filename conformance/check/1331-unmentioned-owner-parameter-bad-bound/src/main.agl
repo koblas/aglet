@@ -1,0 +1,14 @@
+module app
+
+// A bound that does not resolve is reported once; the owner parameter it
+// bounds is not reported again at the call (decision T-9g).
+
+pub type Bar<T> = { v: Int }
+
+impl<T: Nope> Bar<T> {
+  pub fn get() -> Int { 1 }
+}
+
+fn use_it() -> Int {
+  Bar.get()
+}

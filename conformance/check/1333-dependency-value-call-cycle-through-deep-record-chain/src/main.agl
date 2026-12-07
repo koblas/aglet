@@ -1,0 +1,280 @@
+module app
+
+import billing
+
+// A function value held 130 record types deep is still held: the walk
+// through field types ends on a type it has opened, not at a depth, so
+// the dependency may run `step`, which reads `limit` (decisions TL-11l,
+// TL-11m).
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+fn hold() -> T129 {
+  T129(step)
+}
+
+fn deep() -> T0 { todo }
+
+let limit: Int = billing.run(deep())
+
+type T0 = { a: T1 }
+
+type T1 = { a: T2 }
+
+type T2 = { a: T3 }
+
+type T3 = { a: T4 }
+
+type T4 = { a: T5 }
+
+type T5 = { a: T6 }
+
+type T6 = { a: T7 }
+
+type T7 = { a: T8 }
+
+type T8 = { a: T9 }
+
+type T9 = { a: T10 }
+
+type T10 = { a: T11 }
+
+type T11 = { a: T12 }
+
+type T12 = { a: T13 }
+
+type T13 = { a: T14 }
+
+type T14 = { a: T15 }
+
+type T15 = { a: T16 }
+
+type T16 = { a: T17 }
+
+type T17 = { a: T18 }
+
+type T18 = { a: T19 }
+
+type T19 = { a: T20 }
+
+type T20 = { a: T21 }
+
+type T21 = { a: T22 }
+
+type T22 = { a: T23 }
+
+type T23 = { a: T24 }
+
+type T24 = { a: T25 }
+
+type T25 = { a: T26 }
+
+type T26 = { a: T27 }
+
+type T27 = { a: T28 }
+
+type T28 = { a: T29 }
+
+type T29 = { a: T30 }
+
+type T30 = { a: T31 }
+
+type T31 = { a: T32 }
+
+type T32 = { a: T33 }
+
+type T33 = { a: T34 }
+
+type T34 = { a: T35 }
+
+type T35 = { a: T36 }
+
+type T36 = { a: T37 }
+
+type T37 = { a: T38 }
+
+type T38 = { a: T39 }
+
+type T39 = { a: T40 }
+
+type T40 = { a: T41 }
+
+type T41 = { a: T42 }
+
+type T42 = { a: T43 }
+
+type T43 = { a: T44 }
+
+type T44 = { a: T45 }
+
+type T45 = { a: T46 }
+
+type T46 = { a: T47 }
+
+type T47 = { a: T48 }
+
+type T48 = { a: T49 }
+
+type T49 = { a: T50 }
+
+type T50 = { a: T51 }
+
+type T51 = { a: T52 }
+
+type T52 = { a: T53 }
+
+type T53 = { a: T54 }
+
+type T54 = { a: T55 }
+
+type T55 = { a: T56 }
+
+type T56 = { a: T57 }
+
+type T57 = { a: T58 }
+
+type T58 = { a: T59 }
+
+type T59 = { a: T60 }
+
+type T60 = { a: T61 }
+
+type T61 = { a: T62 }
+
+type T62 = { a: T63 }
+
+type T63 = { a: T64 }
+
+type T64 = { a: T65 }
+
+type T65 = { a: T66 }
+
+type T66 = { a: T67 }
+
+type T67 = { a: T68 }
+
+type T68 = { a: T69 }
+
+type T69 = { a: T70 }
+
+type T70 = { a: T71 }
+
+type T71 = { a: T72 }
+
+type T72 = { a: T73 }
+
+type T73 = { a: T74 }
+
+type T74 = { a: T75 }
+
+type T75 = { a: T76 }
+
+type T76 = { a: T77 }
+
+type T77 = { a: T78 }
+
+type T78 = { a: T79 }
+
+type T79 = { a: T80 }
+
+type T80 = { a: T81 }
+
+type T81 = { a: T82 }
+
+type T82 = { a: T83 }
+
+type T83 = { a: T84 }
+
+type T84 = { a: T85 }
+
+type T85 = { a: T86 }
+
+type T86 = { a: T87 }
+
+type T87 = { a: T88 }
+
+type T88 = { a: T89 }
+
+type T89 = { a: T90 }
+
+type T90 = { a: T91 }
+
+type T91 = { a: T92 }
+
+type T92 = { a: T93 }
+
+type T93 = { a: T94 }
+
+type T94 = { a: T95 }
+
+type T95 = { a: T96 }
+
+type T96 = { a: T97 }
+
+type T97 = { a: T98 }
+
+type T98 = { a: T99 }
+
+type T99 = { a: T100 }
+
+type T100 = { a: T101 }
+
+type T101 = { a: T102 }
+
+type T102 = { a: T103 }
+
+type T103 = { a: T104 }
+
+type T104 = { a: T105 }
+
+type T105 = { a: T106 }
+
+type T106 = { a: T107 }
+
+type T107 = { a: T108 }
+
+type T108 = { a: T109 }
+
+type T109 = { a: T110 }
+
+type T110 = { a: T111 }
+
+type T111 = { a: T112 }
+
+type T112 = { a: T113 }
+
+type T113 = { a: T114 }
+
+type T114 = { a: T115 }
+
+type T115 = { a: T116 }
+
+type T116 = { a: T117 }
+
+type T117 = { a: T118 }
+
+type T118 = { a: T119 }
+
+type T119 = { a: T120 }
+
+type T120 = { a: T121 }
+
+type T121 = { a: T122 }
+
+type T122 = { a: T123 }
+
+type T123 = { a: T124 }
+
+type T124 = { a: T125 }
+
+type T125 = { a: T126 }
+
+type T126 = { a: T127 }
+
+type T127 = { a: T128 }
+
+type T128 = { a: T129 }
+
+type T129 = { f: fn(Int) -> Int }

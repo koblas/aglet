@@ -1,0 +1,21 @@
+module app
+
+import billing
+
+// An untyped value an error left behind is not a dependency's: with an
+// error in the package, a call on an untyped value adds no cycle, even
+// from another item (decision TL-11m).
+
+fn mk() -> missing.Client {
+  billing.client()
+}
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+fn run() -> Int {
+  mk().apply(step)
+}
+
+let limit: Int = run()

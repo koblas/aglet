@@ -1,5 +1,5 @@
 //! E0210 at a generic call whose type argument nothing decides (DOC-SPEC 6,
-//! "Type arguments"; decisions T-9d, T-9e): once the file is typed and its
+//! "Type arguments"; decisions T-9d, T-9e, T-9g): once the file is typed and its
 //! literals defaulted, each type argument still free is reported at the
 //! call that created it, then becomes `Unknown`.
 
@@ -19,7 +19,8 @@ pub(super) struct Site {
     /// The type parameters a written type-argument list at the site gives.
     written: Vec<ParamId>,
     /// The owner's type parameters a static call's signature never
-    /// mentions, as `Seq<T>`'s for `Seq.range`: nothing could decide them.
+    /// mentions, as `Seq<T>`'s for `Seq.range`: no call can decide them, so
+    /// one with a bound is E0210 (decision T-9g).
     unused: Vec<ParamId>,
 }
 
@@ -49,14 +50,15 @@ impl Walk<'_, '_> {
     }
 
     /// [`Walk::targ_site`] for a use of signature `sig`: its own type
-    /// parameters are written, unless they come from the receiver
-    /// (decision GN-11).
+    /// parameters are written at a call, unless they come from the receiver
+    /// (decision GN-11); a value takes an annotation instead.
     pub(super) fn sig_site(&mut self, n: u32, name: &str, sig: &Sig, from_receiver: bool) {
         let last = sig.tparams.last().map(|l| (l.unit, l.owner));
+        let call = !from_receiver && self.is_callee(n);
         let written = sig
             .tparams
             .iter()
-            .filter(|p| !from_receiver && Some((p.unit, p.owner)) == last)
+            .filter(|p| call && Some((p.unit, p.owner)) == last)
             .cloned()
             .collect();
         self.targ_site(n, name, written, unmentioned(sig, last));
@@ -142,7 +144,9 @@ impl Walk<'_, '_> {
         let mut named: Vec<&ParamId> = Vec::new();
         let mut open = Vec::new();
         for (p, t) in targs {
-            if site.unused.contains(p) {
+            // An unused parameter with no bound is `()` already; one whose
+            // bound is bad has that bound's diagnostic (decision T-9g).
+            if site.unused.contains(p) && !self.env.bounds_known(p) {
                 continue;
             }
             let mut free = Vec::new();
@@ -164,23 +168,7 @@ impl Walk<'_, '_> {
             }
             open.extend(free);
         }
-        let message = named.first().map(|first| {
-            let names: Vec<String> = named.iter().map(|p| p.name.to_string()).collect();
-            let what = if names.len() == 1 {
-                format!("type argument `{}`", first.name)
-            } else {
-                format!("type arguments {}", join_names(&names))
-            };
-            let callee = &site.name;
-            if named.iter().all(|p| site.written.contains(p)) {
-                let it = if names.len() == 1 { "it" } else { "them" };
-                format!("cannot infer {what} of `{callee}`: write {it}, as in `{callee}<…>(…)`")
-            } else {
-                format!(
-                    "cannot infer {what} of `{callee}`: give the value a written type, as in an annotated `let`"
-                )
-            }
-        });
+        let message = (!named.is_empty()).then(|| undecided_message(site, &named));
         if let Some(message) = message {
             self.error("E0210", self.ast.span(n), message);
         }
@@ -188,6 +176,46 @@ impl Walk<'_, '_> {
             self.tab.bind(v, Ty::Unknown);
         }
     }
+}
+
+/// E0210's message for the parameters `named` of `site`: each keeps its own
+/// remedy. An unused owner parameter has none a call can give (decision
+/// T-9g); a written one is written; any other takes an annotation.
+fn undecided_message(site: &Site, named: &[&ParamId]) -> String {
+    let all: Vec<String> = named.iter().map(|p| p.name.to_string()).collect();
+    let what = match all.as_slice() {
+        [one] => format!("type argument `{one}`"),
+        _ => format!("type arguments {}", join_names(&all)),
+    };
+    let callee = &site.name;
+    let (unused, rest): (Vec<&ParamId>, Vec<&ParamId>) =
+        named.iter().partition(|p| site.unused.contains(p));
+    let pronoun = |n: usize| if n == 1 { "it" } else { "them" };
+    let names =
+        |ps: &[&ParamId]| join_names(&ps.iter().map(|p| p.name.to_string()).collect::<Vec<_>>());
+    let rest_remedy = if rest.iter().all(|p| site.written.contains(p)) {
+        let it = if unused.is_empty() {
+            pronoun(rest.len()).to_string()
+        } else {
+            names(&rest)
+        };
+        format!("write {it}, as in `{callee}<…>(…)`")
+    } else {
+        "give the value a written type, as in an annotated `let`".to_string()
+    };
+    if unused.is_empty() {
+        return format!("cannot infer {what} of `{callee}`: {rest_remedy}");
+    }
+    let it = pronoun(unused.len());
+    if rest.is_empty() {
+        return format!(
+            "cannot infer {what} of `{callee}`: the signature never mentions {it}, so no call can decide {it} (a path takes no type arguments)"
+        );
+    }
+    format!(
+        "cannot infer {what} of `{callee}`: the signature never mentions {}, so no call can decide {it}; {rest_remedy}",
+        names(&unused)
+    )
 }
 
 /// The type parameters of `sig` not owned by `own` that its parameters,
@@ -206,4 +234,47 @@ fn unmentioned(sig: &Sig, own: Option<(usize, u32)>) -> Vec<ParamId> {
         })
         .cloned()
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn param(owner: u32, index: usize, name: &str) -> ParamId {
+        ParamId {
+            unit: 0,
+            owner,
+            index,
+            name: name.into(),
+        }
+    }
+
+    fn site(written: Vec<ParamId>, unused: Vec<ParamId>) -> Site {
+        Site {
+            name: "Bar.pick".to_string(),
+            call: Span::new(0, 0),
+            written,
+            unused,
+        }
+    }
+
+    #[test]
+    fn unused_beside_an_own_parameter_not_written_takes_an_annotation() {
+        let (t, u) = (param(1, 0, "T"), param(2, 0, "U"));
+        let message = undecided_message(&site(Vec::new(), vec![t.clone()]), &[&t, &u]);
+        assert_eq!(
+            message,
+            "cannot infer type arguments `T` and `U` of `Bar.pick`: the signature never mentions `T`, so no call can decide it; give the value a written type, as in an annotated `let`"
+        );
+    }
+
+    #[test]
+    fn unused_beside_a_written_own_parameter_names_it() {
+        let (t, u) = (param(1, 0, "T"), param(2, 0, "U"));
+        let message = undecided_message(&site(vec![u.clone()], vec![t.clone()]), &[&t, &u]);
+        assert_eq!(
+            message,
+            "cannot infer type arguments `T` and `U` of `Bar.pick`: the signature never mentions `T`, so no call can decide it; write `U`, as in `Bar.pick<…>(…)`"
+        );
+    }
 }

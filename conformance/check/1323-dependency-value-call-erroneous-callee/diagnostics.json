@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `missing`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 12
+      }
+    }
+  }
+]

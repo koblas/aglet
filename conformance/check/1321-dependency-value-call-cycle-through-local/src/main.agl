@@ -1,0 +1,18 @@
+module app
+
+import billing
+
+// A local holding a value a dependency gave is as unchecked as the
+// dependency: a method on it may call the function value it is given
+// (decisions TL-11l, TL-11m).
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+fn run() -> Int {
+  let c = billing.client()
+  return c.apply(step)
+}
+
+let limit: Int = run()

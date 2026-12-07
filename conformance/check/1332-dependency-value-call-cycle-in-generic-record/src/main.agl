@@ -1,0 +1,20 @@
+module app
+
+import billing
+
+// A generic record's field holds what its type argument says: a
+// `Box<fn(Int) -> Int>` built before the call holds a function value
+// (decisions TL-11l, TL-11m).
+
+type Box<T> = { v: T }
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+fn run() -> Int {
+  let b = Box(step)
+  return billing.run(b)
+}
+
+let limit: Int = run()

@@ -1,0 +1,13 @@
+module app
+
+import billing
+
+// A file not in canonical form (E0010) changes no type, so a method on a
+// value a dependency returned still may call `step`, which reads `limit`:
+// both diagnostics (decisions TL-11l, TL-11m).
+
+fn step(x: Int) -> Int {
+  x+limit
+}
+
+let limit: Int = billing.client().apply(step)

@@ -1,0 +1,40 @@
+module app
+
+// An owner type parameter a static call's signature never mentions is a
+// type argument of the call when it has a bound, and nothing can decide
+// it: E0210 at the call (DOC-SPEC 6 "Type arguments"; decision T-9g). One
+// diagnostic per call, naming the function's own undecided parameter too.
+
+interface Make {
+  fn make() -> Int
+}
+
+pub type Bar<T> = { v: Int }
+
+impl<T: Make> Bar<T> {
+  pub fn get() -> Int {
+    T.make()
+  }
+
+  pub fn pick<U: Data>() -> Int {
+    T.make()
+  }
+}
+
+fn use_it() -> Int {
+  Bar.get()
+}
+
+fn use_both() -> Int {
+  Bar.pick()
+}
+
+pub type Baz<T, V> = { v: Int }
+
+impl<T: Data, V> Baz<T, V> {
+  pub fn get() -> Int { 2 }
+}
+
+fn use_data() -> Int {
+  Baz.get()
+}

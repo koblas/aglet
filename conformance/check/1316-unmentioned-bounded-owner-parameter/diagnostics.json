@@ -1,0 +1,62 @@
+[
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer type argument `T` of `Bar.get`: the signature never mentions it, so no call can decide it (a path takes no type arguments)",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer type arguments `T` and `U` of `Bar.pick`: the signature never mentions `T`, so no call can decide it; write `U`, as in `Bar.pick<…>(…)`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer type argument `T` of `Baz.get`: the signature never mentions it, so no call can decide it (a path takes no type arguments)",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 39
+      }
+    }
+  }
+]

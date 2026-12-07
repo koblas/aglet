@@ -1,0 +1,16 @@
+module app
+
+import billing
+
+// A parameter of a dependency type is as unchecked as the dependency
+// (decisions TL-11l, TL-11m).
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+fn via(c: billing.Handler) -> Int {
+  c.apply(step)
+}
+
+let limit: Int = via(billing.Handler(1))

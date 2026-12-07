@@ -1,0 +1,20 @@
+module app
+
+import billing
+
+// A record value built before the call still holds the function value in
+// its field, so a dependency given it may call it (decisions TL-11l,
+// TL-11m).
+
+type H = { f: fn(Int) -> Int }
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+fn run() -> Int {
+  let h = H(step)
+  return billing.run(h)
+}
+
+let limit: Int = run()

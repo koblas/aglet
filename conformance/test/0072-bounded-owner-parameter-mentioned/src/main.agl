@@ -1,0 +1,37 @@
+module app
+
+// An owner type parameter with a bound that a static call's signature
+// mentions is decided by the call's arguments, and one a method call
+// reaches through its receiver is decided by the receiver (DOC-SPEC 6
+// "Type arguments"; decision T-9g).
+
+interface Make {
+  fn make() -> Int
+}
+
+type Seven = { n: Int }
+
+impl Make for Seven {
+  fn make() -> Int { 7 }
+}
+
+pub type Bar<T> = { v: T }
+
+impl<T: Make> Bar<T> {
+  pub fn from(v: T) -> Int {
+    T.make()
+  }
+
+  pub fn got(self) -> Int {
+    T.make() + 1
+  }
+}
+
+fn by_arg() -> Int {
+  Bar.from(Seven(0))
+}
+
+fn by_receiver() -> Int {
+  let b = Bar(Seven(0))
+  return b.got()
+}

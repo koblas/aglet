@@ -1,0 +1,18 @@
+module app
+
+import billing
+
+// A tuple holding a function value may hand it to the dependency method
+// it is given to, which may call it: `step` reads `limit` (decisions
+// TL-11l, TL-11m).
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+fn run() -> Int {
+  let p = (step, 1)
+  return billing.client().apply(p)
+}
+
+let limit: Int = run()

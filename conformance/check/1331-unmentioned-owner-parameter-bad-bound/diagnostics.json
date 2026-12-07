@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `Nope`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 8
+      }
+    }
+  }
+]

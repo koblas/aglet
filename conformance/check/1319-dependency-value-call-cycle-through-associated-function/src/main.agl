@@ -1,0 +1,12 @@
+module app
+
+import billing
+
+// An associated function of a dependency type is unchecked, so it may
+// call the function value it is given (decisions TL-11l, TL-11m).
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+let limit: Int = billing.Handler.make(step)

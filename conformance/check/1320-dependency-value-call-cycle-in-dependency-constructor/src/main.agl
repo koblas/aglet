@@ -1,0 +1,13 @@
+module app
+
+import billing
+
+// A dependency constructor runs nothing, but what it holds is handed to
+// the dependency call around it, which may call it (decisions TL-6,
+// TL-11l, TL-11m).
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+let limit: Int = billing.apply(billing.Handler(step))
