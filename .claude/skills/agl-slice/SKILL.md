@@ -71,8 +71,7 @@ Answers in fixed shape, ≤700 words: `coverage` line, then issues, spec quotes 
 
 Applies to you, scout, builder.
 
-- **Outline, then a range.** `rg -n '^#' <note or spec>`, `rg -n 'fn |struct |enum ' <file>` or LSP symbols first; then `sed -n 'a,bp'` for needed part, ≤80 lines. Never `cat` design note, source file, or case directory.
-- **Find code with the LSP tool** (definition, references, symbols) before `rg` and `sed -n`.
+- **Outline, then a range.** `rg -n '^#' <note or spec>`, `rg -n 'fn |struct |enum ' <file>` first; then `sed -n 'a,bp'` for needed part, ≤80 lines. Never `cat` design note, source file, or case directory.
 - **Cap what a command prints.** `| cut -c1-220` on `rg`, `| head -40` per file in loop, `| tail -40` on build.
 - **Never read a spilled result.** Output cut off or saved to file for size → run narrower command. Reading saved file pays for same text twice.
 - **Several reads in one call.** Each call re-sends whole context.

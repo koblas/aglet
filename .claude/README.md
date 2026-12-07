@@ -98,3 +98,30 @@ runs `direnv exec "$PWD" rust-analyzer "$@"` does it.
 
 Unproven when written: that a builder stops at about 80 calls, that a fresh fix-pass builder
 finds its way from the diff, and that LSP is used once it answers.
+
+## 2026-12-07: what LSP is for
+
+With the server installed and answering, the next five slices made no LSP calls and never
+mentioned it. The one earlier call was `documentSymbol`, after which the builder read the
+whole file anyway. The rule "LSP before `rg`" asked for the tool where it loses.
+
+| Operation | Measured on `types/infer.rs` (5,910 lines) |
+| --- | --- |
+| `documentSymbol` | About 430 lines: every struct field and enum member. `rg -n 'fn '` gives 151 lines |
+| `workspaceSymbol` | One line: file, line, owning impl |
+| `incomingCalls` on `Walk::quiet` | Three callers with call sites; `rg 'quiet\('` also hits an unrelated `quiet` in `agl-interp` |
+| `findReferences` | Four exact positions, the same four `rg` finds |
+
+Callers and references need a position, so they cost two calls where `rg` chains five
+searches in one; each call re-sends the context. Of 306 builder searches, 157 were `fn name`
+lookups, where `rg` is as good, and 79 were caller or identifier-use searches, where LSP is
+exact.
+
+| Rule | In | Evidence |
+| --- | --- | --- |
+| `rg` for definitions and outlines; LSP for callers before a signature change | `slice-builder`, `rust-reviewer`, `rust-compiler` | The table above. A missed caller is a bug; an extra call is only tokens |
+| No LSP rule for the main session or the scout | `agl-slice`, `slice-scout` | Neither changes signatures; the main session has the tool behind a tool search |
+| Retry once on "No symbols found" | same three | The server answers that while it indexes, under a minute on this repo |
+
+A server holds about 730 MB, started by a session's first LSP call. Unproven when written:
+that builders and reviewers now call it.
