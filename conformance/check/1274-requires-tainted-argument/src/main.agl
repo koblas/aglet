@@ -1,0 +1,19 @@
+module app
+
+// `Low`'s bound has its E0201: that is the one report for the call that
+// passes a `Low`, whose interval rests on the bound (decision IV-19b).
+// A literal argument is still judged: one E0701.
+
+type Low = Int8 in -200..=-1
+
+fn positive(n: Int8) -> Int8
+  requires n > 0
+{ n }
+
+fn tainted(l: Low) -> Int8 {
+  positive(l)
+}
+
+fn literal() -> Int8 {
+  positive(-1)
+}

@@ -1,6 +1,8 @@
 //! Interval proofs (spec section 12): E0700 at a value accepted at a
-//! refined type without a proof, and E0710 at an integer divisor whose
-//! interval holds zero (spec section 9). Design 058.
+//! refined type without a proof, E0710 at an integer divisor whose
+//! interval holds zero (spec section 9), and E0701 at a call whose
+//! arguments make a `requires` clause of its callee certainly false.
+//! Designs 058 and 286.
 //!
 //! Every integer expression has an interval over the mathematical
 //! integers, intersected with the range of its type: a value outside it
@@ -8,8 +10,9 @@
 //! interval is the type's range, never narrower (IMP-13). An immutable
 //! local is narrowed by the comparisons and patterns that guard it.
 
-use super::{Def, Diagnostic, Keyword, Punct, SyntaxKind, TokenKind, Ty, Walk, WalkEvent};
-use crate::items::ItemKind;
+use super::{Def, Diagnostic, Keyword, Prim, Punct, SyntaxKind, TokenKind, Ty, Walk, WalkEvent};
+use crate::items::{Item, ItemKind};
+use crate::syntax::Ast;
 use agl_syntax::diag::{Edit, Fix};
 use agl_syntax::{Applicability, Span};
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -249,6 +252,58 @@ struct Memos {
 }
 
 const NO_PARENT: u32 = u32::MAX;
+
+/// A call to a package function that has a `requires` clause (design
+/// 286): the call, the callee, and the argument expression of each
+/// parameter by name, `self` for a receiver.
+pub(super) struct ReqSite {
+    pub(super) call: u32,
+    pub(super) item: Item,
+    pub(super) args: Vec<(String, u32)>,
+}
+
+/// An integer term of a `requires` clause over the callee's parameters,
+/// by index (design 286).
+enum Term {
+    Point(i128),
+    Param(usize),
+    Neg(Box<Term>),
+    Bin(Punct, Box<Term>, Box<Term>),
+    Abs(Box<Term>),
+    Min(Box<Term>, Box<Term>),
+    Max(Box<Term>, Box<Term>),
+    /// `x.clamp(low: a, high: b)`.
+    Clamp(Box<Term>, Box<Term>, Box<Term>),
+}
+
+/// A `requires` clause as the judge reads it (decision RQ-2): any other
+/// part is `Unknown`.
+enum Clause {
+    Bool(bool),
+    /// A comparison, with the range of its terms' root integer type.
+    Cmp(Punct, Term, Term, Iv),
+    Not(Box<Clause>),
+    And(Box<Clause>, Box<Clause>),
+    Or(Box<Clause>, Box<Clause>),
+    Unknown,
+}
+
+/// What a clause is for every value the arguments may hold.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Truth {
+    True,
+    False,
+    Unknown,
+}
+
+/// One callee's `requires` clauses, read once per file.
+struct Summary {
+    name: String,
+    /// Each parameter's name and its root integer type's range.
+    params: Vec<(String, Option<Iv>)>,
+    /// Each clause's text, the parameters it reads, and its reading.
+    clauses: Vec<(String, Vec<usize>, Clause)>,
+}
 
 impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
     pub(super) fn new(w: &'w Walk<'e, 'a>) -> Self {
@@ -1384,6 +1439,447 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             ));
         }
     }
+
+    /// E0701 at each call of `sites` whose arguments make a `requires`
+    /// clause of its callee false for every value they may hold: one per
+    /// call, for its first such clause (decision RQ-4). A call with an
+    /// argument typed `Unknown`, or with a diagnostic of the kinds
+    /// [`Prover::sites`] defers to (or E0710) inside an argument, is not
+    /// judged: that diagnostic is the root cause.
+    pub(super) fn requires(&mut self, sites: &[ReqSite], out: &mut Vec<Diagnostic>) {
+        let causes: BTreeSet<(u32, u32)> = out
+            .iter()
+            .chain(self.w.out.iter())
+            .filter(|d| {
+                matches!(d.code, "E0197" | "E0700" | "E0710")
+                    || d.code.starts_with("E01")
+                    || d.code.starts_with("E02")
+            })
+            .map(|d| (d.span.start, d.span.end))
+            .collect();
+        let mut summaries: HashMap<(usize, u32), Option<Summary>> = HashMap::new();
+        for site in sites {
+            let skip = site
+                .args
+                .iter()
+                .any(|&(_, a)| matches!(self.ty(a), Some(Ty::Unknown)) || self.covered(a, &causes));
+            if skip {
+                continue;
+            }
+            let summary = summaries
+                .entry((site.item.unit, site.item.node))
+                .or_insert_with(|| self.w.summary(&site.item));
+            let Some(summary) = summary else { continue };
+            let mut args: Vec<Option<Iv>> = Vec::with_capacity(summary.params.len());
+            let mut tainted: Vec<bool> = Vec::with_capacity(summary.params.len());
+            for (name, _) in &summary.params {
+                let arg = site.args.iter().find(|(p, _)| p == name).map(|&(_, a)| a);
+                let (v, t) = arg.map_or((None, false), |a| self.ivt(a));
+                args.push(v);
+                tainted.push(t);
+            }
+            for (text, read, clause) in &summary.clauses {
+                // An empty interval is dead code: anything holds there
+                // (decision RQ-5). A tainted one has its bound's error as
+                // its root cause (decision IV-19b).
+                let skip = read.iter().any(|&i| {
+                    tainted.get(i).copied().unwrap_or(false)
+                        || args.get(i).copied().flatten().is_some_and(Iv::is_empty)
+                });
+                if !skip && truth(clause, &args) == Truth::False {
+                    out.push(e0701(
+                        self.w.ast.span(site.call),
+                        summary,
+                        text,
+                        read,
+                        &args,
+                    ));
+                    break;
+                }
+            }
+        }
+    }
+}
+
+/// E0701 at call `span`, which makes clause `text` of `summary`'s callee
+/// false: it names each parameter the clause reads, `read`, with its
+/// argument's interval.
+fn e0701(
+    span: Span,
+    summary: &Summary,
+    text: &str,
+    read: &[usize],
+    args: &[Option<Iv>],
+) -> Diagnostic {
+    let shown: Vec<String> = read
+        .iter()
+        .filter_map(|&i| {
+            let (name, root) = summary.params.get(i)?;
+            let v = args.get(i).copied().flatten()?;
+            Some(format!("`{name}` is {}", show(v, root.unwrap_or(v))))
+        })
+        .collect();
+    let text = clip(text, 80);
+    let name = &summary.name;
+    let message = if read.is_empty() {
+        format!(
+            "`{text}` of `{name}` reads no parameter and is false at every call, this one included; fix the clause, or remove the call"
+        )
+    } else if shown.is_empty() {
+        format!(
+            "this call makes `{text}` of `{name}` false; guard the call, or pass a value the clause allows"
+        )
+    } else {
+        format!(
+            "this call makes `{text}` of `{name}` false: {} here; guard the call, or pass a value the clause allows",
+            shown.join(" and ")
+        )
+    };
+    Diagnostic::error("E0701", span, message)
+}
+
+/// `text` cut to at most `max` characters, an ellipsis marking the cut.
+fn clip(text: &str, max: usize) -> String {
+    if text.chars().count() <= max {
+        return text.to_string();
+    }
+    let mut out: String = text.chars().take(max.saturating_sub(1)).collect();
+    out.push('…');
+    out
+}
+
+/// What clause `c` is when parameter `i` holds the values `args[i]`, by
+/// Kleene logic: `Unknown && False` is false, since the clause is then
+/// false or traps at every value.
+fn truth(c: &Clause, args: &[Option<Iv>]) -> Truth {
+    match c {
+        Clause::Bool(true) => Truth::True,
+        Clause::Bool(false) => Truth::False,
+        Clause::Cmp(op, l, r, root) => match (eval(l, args, *root), eval(r, args, *root)) {
+            (Some(a), Some(b)) => cmp(*op, a, b),
+            _ => Truth::Unknown,
+        },
+        Clause::Not(x) => match truth(x, args) {
+            Truth::True => Truth::False,
+            Truth::False => Truth::True,
+            Truth::Unknown => Truth::Unknown,
+        },
+        Clause::And(x, y) => match (truth(x, args), truth(y, args)) {
+            (Truth::False, _) | (_, Truth::False) => Truth::False,
+            (Truth::True, Truth::True) => Truth::True,
+            _ => Truth::Unknown,
+        },
+        Clause::Or(x, y) => match (truth(x, args), truth(y, args)) {
+            (Truth::True, _) | (_, Truth::True) => Truth::True,
+            (Truth::False, Truth::False) => Truth::False,
+            _ => Truth::Unknown,
+        },
+        Clause::Unknown => Truth::Unknown,
+    }
+}
+
+/// `a op b` for every pair of values from `a` and `b`.
+fn cmp(op: Punct, a: Iv, b: Iv) -> Truth {
+    let same_point = a.lo == a.hi && b.lo == b.hi && a.lo == b.lo;
+    let disjoint = a.hi < b.lo || b.hi < a.lo;
+    let (never, always) = match op {
+        Punct::Lt => (a.lo >= b.hi, a.hi < b.lo),
+        Punct::Le => (a.lo > b.hi, a.hi <= b.lo),
+        Punct::Gt => (a.hi <= b.lo, a.lo > b.hi),
+        Punct::Ge => (a.hi < b.lo, a.lo >= b.hi),
+        Punct::EqEq => (disjoint, same_point),
+        Punct::NotEq => (same_point, disjoint),
+        _ => return Truth::Unknown,
+    };
+    if never {
+        Truth::False
+    } else if always {
+        Truth::True
+    } else {
+        Truth::Unknown
+    }
+}
+
+/// The values term `t` takes when parameter `i` holds `args[i]`, each
+/// operation's result met with its root integer range `root` (an
+/// operation that overflows traps; arithmetic on a refined value
+/// computes at the base). `None` when unknown: a parameter with no
+/// interval, a divisor that holds zero, or a result that overflows at
+/// every value (decision RQ-3). `/` and `%` of two points are exact.
+///
+/// It differs from [`Prover::chain`] and [`Prover::call`] on purpose:
+/// they `fit` a result, keeping one wholly outside the root so E0700 is
+/// not proved by an empty interval (IV-21), and take the dividend's
+/// interval for a zero divisor; here an empty meet or a zero divisor is
+/// unknown, so no clause is called false for a value that traps.
+fn eval(t: &Term, args: &[Option<Iv>], root: Iv) -> Option<Iv> {
+    let v = match t {
+        Term::Point(v) => Iv::point(*v),
+        Term::Param(i) => args.get(*i).copied().flatten()?,
+        Term::Neg(a) => eval(a, args, root)?.neg(),
+        Term::Bin(op, a, b) => {
+            let (a, b) = (eval(a, args, root)?, eval(b, args, root)?);
+            let points = a.lo == a.hi && b.lo == b.hi;
+            match op {
+                Punct::Plus => a.add(b),
+                Punct::Minus => a.sub(b),
+                Punct::Star => a.mul(b),
+                Punct::Slash | Punct::Percent if b.holds(0) => return None,
+                Punct::Slash if points => Iv::point(a.lo.checked_div(b.lo)?),
+                Punct::Percent if points => Iv::point(a.lo.checked_rem(b.lo)?),
+                Punct::Slash => a.div(b)?,
+                Punct::Percent => a.rem(b)?,
+                _ => return None,
+            }
+        }
+        Term::Abs(a) => eval(a, args, root)?.abs(),
+        Term::Min(a, b) => eval(a, args, root)?.min(eval(b, args, root)?),
+        Term::Max(a, b) => eval(a, args, root)?.max(eval(b, args, root)?),
+        // `max(low, min(x, high))`, as the native computes it.
+        Term::Clamp(x, low, high) => {
+            eval(low, args, root)?.max(eval(x, args, root)?.min(eval(high, args, root)?))
+        }
+    };
+    let v = v.meet(root);
+    (!v.is_empty()).then_some(v)
+}
+
+/// The root integer types one comparison's terms name, and its literals.
+#[derive(Default)]
+struct Roots {
+    prim: Option<Prim>,
+    mixed: bool,
+    lits: Vec<i128>,
+}
+
+impl Roots {
+    fn add(&mut self, p: Prim) {
+        match self.prim {
+            None => self.prim = Some(p),
+            Some(q) if q != p => self.mixed = true,
+            Some(_) => {}
+        }
+    }
+}
+
+/// What the clause reader knows of one parameter of the callee.
+struct ParamInfo {
+    name: String,
+    /// Its root integer type, if any.
+    prim: Option<Prim>,
+    /// Its declared type's range.
+    declared: Option<Iv>,
+    /// Its declared type is the primitive itself, so `x.abs()` and the
+    /// like cannot reach a member of its own: a refinement may declare
+    /// one.
+    bare: bool,
+}
+
+/// Reads one callee's `requires` clauses into [`Clause`]s, from its own
+/// syntax, so a callee in another file reads the same way.
+struct Reader<'r, 'e, 'a> {
+    w: &'r Walk<'e, 'a>,
+    ast: Ast<'a>,
+    params: Vec<ParamInfo>,
+    depth: usize,
+    /// The parameters the clause being read names.
+    read: BTreeSet<usize>,
+}
+
+impl Reader<'_, '_, '_> {
+    fn op(&self, n: u32) -> Option<Punct> {
+        self.ast
+            .tokens(n)
+            .find_map(|t| match self.ast.token(t)?.kind {
+                TokenKind::Punct(p) => Some(p),
+                _ => None,
+            })
+    }
+
+    /// The clause at `n`; past the nesting cap it is unknown (IV-12).
+    fn clause(&mut self, n: u32) -> Clause {
+        if self.depth > MAX_NEST {
+            return Clause::Unknown;
+        }
+        self.depth += 1;
+        let c = self.clause_at(n).unwrap_or(Clause::Unknown);
+        self.depth -= 1;
+        c
+    }
+
+    fn clause_at(&mut self, n: u32) -> Option<Clause> {
+        let ast = self.ast;
+        Some(match ast.kind(n)? {
+            SyntaxKind::ParenExpr => self.clause(ast.nodes(n).next()?),
+            SyntaxKind::Literal if ast.has_keyword(n, Keyword::True) => Clause::Bool(true),
+            SyntaxKind::Literal if ast.has_keyword(n, Keyword::False) => Clause::Bool(false),
+            SyntaxKind::PrefixExpr if self.op(n) == Some(Punct::Bang) => {
+                Clause::Not(Box::new(self.clause(ast.nodes(n).next()?)))
+            }
+            SyntaxKind::BinExpr => {
+                let kids: Vec<u32> = ast.nodes(n).collect();
+                let [l, r] = kids.as_slice() else {
+                    return None;
+                };
+                match self.op(n)? {
+                    Punct::AndAnd => {
+                        Clause::And(Box::new(self.clause(*l)), Box::new(self.clause(*r)))
+                    }
+                    Punct::OrOr => Clause::Or(Box::new(self.clause(*l)), Box::new(self.clause(*r))),
+                    op @ (Punct::Lt
+                    | Punct::Le
+                    | Punct::Gt
+                    | Punct::Ge
+                    | Punct::EqEq
+                    | Punct::NotEq) => self.compare(op, *l, *r)?,
+                    _ => return None,
+                }
+            }
+            _ => return None,
+        })
+    }
+
+    /// `l op r`, when both sides are integer terms of one root type whose
+    /// literals lie in its range (else the literal has its E0201), and
+    /// neither side overflows at every value of the parameters' declared
+    /// types nor divides by a divisor that may be zero there (the clause's
+    /// own E0710; decision RQ-3).
+    fn compare(&mut self, op: Punct, l: u32, r: u32) -> Option<Clause> {
+        let mut roots = Roots::default();
+        let a = self.term(l, &mut roots)?;
+        let b = self.term(r, &mut roots)?;
+        if roots.mixed {
+            return None;
+        }
+        let (lo, hi) = roots.prim.unwrap_or(Prim::Int).int_range()?;
+        let root = Iv::new(lo, hi);
+        if roots.lits.iter().any(|&v| !root.holds(v)) {
+            return None;
+        }
+        let declared: Vec<Option<Iv>> = self.params.iter().map(|p| p.declared).collect();
+        eval(&a, &declared, root)?;
+        eval(&b, &declared, root)?;
+        Some(Clause::Cmp(op, a, b, root))
+    }
+
+    /// The integer term at `n`; past the nesting cap it is unknown.
+    fn term(&mut self, n: u32, roots: &mut Roots) -> Option<Term> {
+        if self.depth > MAX_NEST {
+            return None;
+        }
+        self.depth += 1;
+        let t = self.term_at(n, roots);
+        self.depth -= 1;
+        t
+    }
+
+    fn term_at(&mut self, n: u32, roots: &mut Roots) -> Option<Term> {
+        let ast = self.ast;
+        // A literal, negated or in parentheses, is one value.
+        if let Some(v) = self.w.const_int(&ast, n) {
+            roots.lits.push(v);
+            return Some(Term::Point(v));
+        }
+        match ast.kind(n)? {
+            SyntaxKind::ParenExpr => self.term(ast.nodes(n).next()?, roots),
+            SyntaxKind::PrefixExpr if self.op(n) == Some(Punct::Minus) => {
+                Some(Term::Neg(Box::new(self.term(ast.nodes(n).next()?, roots)?)))
+            }
+            SyntaxKind::BinExpr => {
+                let op = self.op(n)?;
+                if !matches!(
+                    op,
+                    Punct::Plus | Punct::Minus | Punct::Star | Punct::Slash | Punct::Percent
+                ) {
+                    return None;
+                }
+                let kids: Vec<u32> = ast.nodes(n).collect();
+                let [l, r] = kids.as_slice() else {
+                    return None;
+                };
+                let a = self.term(*l, roots)?;
+                let b = self.term(*r, roots)?;
+                Some(Term::Bin(op, Box::new(a), Box::new(b)))
+            }
+            SyntaxKind::NameExpr => {
+                let name = if ast.has_keyword(n, Keyword::SelfValue) {
+                    "self"
+                } else {
+                    ast.text(ast.lower(n)?)
+                };
+                let i = self.params.iter().position(|p| p.name == name)?;
+                roots.add(self.params.get(i)?.prim?);
+                self.read.insert(i);
+                Some(Term::Param(i))
+            }
+            // `T.min_value` and `T.max_value` of an integer type (IV-18).
+            SyntaxKind::FieldExpr => {
+                let base = ast.nodes(n).next()?;
+                if ast.kind(base) != Some(SyntaxKind::NameExpr) {
+                    return None;
+                }
+                let prim = Prim::from_name(ast.text(ast.upper(base)?))?;
+                let (lo, hi) = prim.int_range()?;
+                let v = match ast.text(ast.lower(n)?) {
+                    "min_value" => lo,
+                    "max_value" => hi,
+                    _ => return None,
+                };
+                roots.add(prim);
+                Some(Term::Point(v))
+            }
+            SyntaxKind::CallExpr => self.method(n, roots),
+            _ => None,
+        }
+    }
+
+    /// `x.abs()`, `x.min(y)`, `x.max(y)` and `x.clamp(low: a, high: b)`
+    /// on a receiver that cannot reach a member of its own: a literal, an
+    /// arithmetic result (at the base type) or a parameter of a primitive
+    /// integer type. A refinement may declare its own `abs`.
+    fn method(&mut self, n: u32, roots: &mut Roots) -> Option<Term> {
+        let ast = self.ast;
+        let callee = ast.nodes(n).next()?;
+        if ast.kind(callee) != Some(SyntaxKind::FieldExpr) {
+            return None;
+        }
+        let member = ast.text(ast.lower(callee)?);
+        let args: Vec<(Option<String>, u32)> = ast
+            .node_of(n, SyntaxKind::ArgList)
+            .map(|l| {
+                ast.nodes(l)
+                    .filter_map(|a| Some((super::arg_label(&ast, a), ast.nodes(a).last()?)))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let labels: Vec<Option<&str>> = args.iter().map(|(l, _)| l.as_deref()).collect();
+        let shape_ok = match member {
+            "abs" => labels.is_empty(),
+            "min" | "max" => labels == [None],
+            "clamp" => labels == [Some("low"), Some("high")],
+            _ => false,
+        };
+        if !shape_ok {
+            return None;
+        }
+        let x = Box::new(self.term(ast.nodes(callee).next()?, roots)?);
+        if let Term::Param(i) = *x
+            && !self.params.get(i).is_some_and(|p| p.bare)
+        {
+            return None;
+        }
+        let mut terms = Vec::with_capacity(args.len());
+        for &(_, a) in &args {
+            terms.push(Box::new(self.term(a, roots)?));
+        }
+        let mut terms = terms.into_iter();
+        Some(match member {
+            "abs" => Term::Abs(x),
+            "min" => Term::Min(x, terms.next()?),
+            "max" => Term::Max(x, terms.next()?),
+            _ => Term::Clamp(x, terms.next()?, terms.next()?),
+        })
+    }
 }
 
 /// Result `v` at a type whose range is `range` and whose root integer
@@ -1498,6 +1994,92 @@ fn apply(base: Iv, facts: &[Fact]) -> Iv {
 }
 
 impl Walk<'_, '_> {
+    /// Records callee `n`, package function `it`, when it has a `requires`
+    /// clause, so its call is judged for E0701 (design 286); `receiver`
+    /// when the call passes `self`. An impl function of an interface has
+    /// its E0230 for any clause (IM-10).
+    pub(super) fn note_requires(&mut self, n: u32, it: &Item, receiver: bool) {
+        if it.kind != ItemKind::Fn || !self.is_callee(n) {
+            return;
+        }
+        let Some(ast) = self.env.ast(it.unit) else {
+            return;
+        };
+        if ast.kind(it.owner) == Some(SyntaxKind::ImplDecl)
+            && ast.has_keyword(it.owner, Keyword::For)
+        {
+            return;
+        }
+        let has = ast.nodes(it.node).any(|c| {
+            ast.kind(c) == Some(SyntaxKind::Clause) && ast.has_keyword(c, Keyword::Requires)
+        });
+        if has {
+            self.req_callees.insert(n, (*it, receiver));
+        }
+    }
+
+    /// Function `it`'s `requires` clauses, read from its own syntax.
+    fn summary(&self, it: &Item) -> Option<Summary> {
+        let ast = self.env.ast(it.unit)?;
+        let sig = self.env.item_sig(it);
+        let own = sig.receiver.iter().map(|(_, t)| ("self".to_string(), t));
+        let params = own
+            .chain(sig.params.iter().map(|p| (p.name.clone(), &p.ty)))
+            .map(|(name, t)| {
+                let prim = match self.env.root(t) {
+                    Ty::Prim(p) if p.is_int() => Some(p),
+                    _ => None,
+                };
+                let declared = self
+                    .refined_range(t, 0)
+                    .map(|(lo, hi)| Iv::new(lo, hi))
+                    .or_else(|| self.root_range(t));
+                ParamInfo {
+                    name,
+                    prim,
+                    declared,
+                    bare: matches!(t, Ty::Prim(p) if p.is_int()),
+                }
+            })
+            .collect();
+        let mut r = Reader {
+            w: self,
+            ast,
+            params,
+            depth: 0,
+            read: BTreeSet::new(),
+        };
+        let mut clauses = Vec::new();
+        for c in ast.nodes(it.node) {
+            if ast.kind(c) != Some(SyntaxKind::Clause) || !ast.has_keyword(c, Keyword::Requires) {
+                continue;
+            }
+            let Some(e) = ast.nodes(c).next() else {
+                continue;
+            };
+            r.read.clear();
+            let clause = r.clause(e);
+            let read = r.read.iter().copied().collect();
+            clauses.push((ast.one_line(ast.span(c)), read, clause));
+        }
+        let params = r
+            .params
+            .into_iter()
+            .map(|p| {
+                let root = p
+                    .prim
+                    .and_then(Prim::int_range)
+                    .map(|(lo, hi)| Iv::new(lo, hi));
+                (p.name, root)
+            })
+            .collect();
+        Some(Summary {
+            name: ast.text(ast.lower(it.node)?).to_string(),
+            params,
+            clauses,
+        })
+    }
+
     /// The values of an integer refinement: its declared range within its
     /// base's (spec section 12), a std refinement's included. A base with
     /// no known range stands in as its root's: each level is judged on
@@ -1608,7 +2190,7 @@ impl Walk<'_, '_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Iv, fit};
+    use super::{Clause, Iv, Punct, Term, Truth, cmp, eval, fit, truth};
 
     #[test]
     fn fit_keeps_only_a_value_wholly_outside_the_root() {
@@ -1670,5 +2252,107 @@ mod tests {
         assert_eq!(iv(1, 9).max(iv(3, 5)), iv(3, 9));
         assert!(iv(1, 0).within(iv(5, 6)));
         assert!(iv(1, 0).add(iv(0, 3)).is_empty());
+    }
+
+    const INT8: Iv = Iv { lo: -128, hi: 127 };
+
+    fn param(i: usize) -> Box<Term> {
+        Box::new(Term::Param(i))
+    }
+
+    fn point(v: i128) -> Box<Term> {
+        Box::new(Term::Point(v))
+    }
+
+    #[test]
+    fn comparisons_are_false_only_for_every_pair() {
+        assert_eq!(cmp(Punct::Lt, iv(5, 9), iv(0, 5)), Truth::False);
+        assert_eq!(cmp(Punct::Lt, iv(5, 9), iv(0, 6)), Truth::Unknown);
+        assert_eq!(cmp(Punct::Lt, iv(0, 4), iv(5, 9)), Truth::True);
+        assert_eq!(cmp(Punct::Ge, iv(0, 4), iv(5, 9)), Truth::False);
+        assert_eq!(cmp(Punct::EqEq, iv(0, 4), iv(5, 9)), Truth::False);
+        assert_eq!(cmp(Punct::EqEq, iv(0, 5), iv(5, 9)), Truth::Unknown);
+        assert_eq!(cmp(Punct::NotEq, iv(5, 5), iv(5, 5)), Truth::False);
+        assert_eq!(cmp(Punct::NotEq, iv(4, 5), iv(5, 5)), Truth::Unknown);
+    }
+
+    #[test]
+    fn terms_meet_the_root_and_are_unknown_when_empty() {
+        let args = [Some(iv(100, 100)), Some(iv(0, 0)), Some(iv(1, 0))];
+        // `n * 2` at `Int8` overflows at the only value: unknown (RQ-3).
+        let twice = Term::Bin(Punct::Star, param(0), point(2));
+        assert_eq!(eval(&twice, &args, INT8), None);
+        // A divisor that holds zero.
+        let quotient = Term::Bin(Punct::Slash, point(10), param(1));
+        assert_eq!(eval(&quotient, &args, INT8), None);
+        // `%` and `/` of two points are exact.
+        let rem = Term::Bin(Punct::Percent, point(3), point(2));
+        assert_eq!(eval(&rem, &args, INT8), Some(iv(1, 1)));
+        let div = Term::Bin(Punct::Slash, point(-7), point(2));
+        assert_eq!(eval(&div, &args, INT8), Some(iv(-3, -3)));
+        // A parameter with an empty interval has no value.
+        assert_eq!(eval(&Term::Param(2), &args, INT8), None);
+    }
+
+    /// The E0701 count of a package whose `f` has clause `clause` and is
+    /// called as `f(-1)`.
+    fn e0701s(clause: &str) -> usize {
+        let src = format!(
+            "module app\n\nfn f(n: Int) -> Int\n  requires {clause}\n{{ n }}\n\nfn g() -> Int {{\n  f(-1)\n}}\n"
+        );
+        let report = crate::check_package(crate::PackageSource {
+            manifest: b"[package]\nname = \"app\"\n".to_vec(),
+            files: vec![("src/main.agl".to_string(), src.into_bytes())],
+        });
+        assert!(report.internal.is_empty(), "{:?}", report.internal);
+        // A long line is E0010's, a formatting matter.
+        let ds: Vec<_> = report
+            .files
+            .iter()
+            .flat_map(|f| &f.diagnostics)
+            .filter(|d| d.code != "E0010")
+            .collect();
+        assert!(ds.iter().all(|d| d.code == "E0701"), "{ds:?}");
+        ds.len()
+    }
+
+    #[test]
+    fn a_long_clause_is_clipped_with_an_ellipsis() {
+        assert_eq!(super::clip("requires n > 0", 80), "requires n > 0");
+        let long = format!("requires {}", "n > 0 && ".repeat(20));
+        let cut = super::clip(&long, 80);
+        assert_eq!(cut.chars().count(), 80);
+        assert!(cut.ends_with('…'), "{cut}");
+    }
+
+    #[test]
+    fn clauses_past_the_nesting_cap_are_unknown() {
+        let deep = super::MAX_NEST + 10;
+        // A term nested past the cap: `0 + 0 + … + n`, left-deep.
+        let term = format!("{}n > 0", "0 + ".repeat(deep));
+        assert_eq!(e0701s(&term), 0);
+        assert_eq!(e0701s("0 + 0 + n > 0"), 1);
+        // A clause nested past the cap: `n > 0 && true && …`.
+        let clause = format!("n > 0{}", " && true".repeat(deep));
+        assert_eq!(e0701s(&clause), 0);
+        assert_eq!(e0701s("n > 0 && true && true"), 1);
+    }
+
+    #[test]
+    fn clauses_combine_by_kleene_logic() {
+        let args = [Some(iv(-5, 5))];
+        let unknown = || Box::new(Clause::Cmp(Punct::Gt, Term::Param(0), Term::Point(0), INT8));
+        let false_ = || Box::new(Clause::Bool(false));
+        assert_eq!(
+            truth(&Clause::And(unknown(), false_()), &args),
+            Truth::False
+        );
+        assert_eq!(
+            truth(&Clause::Or(unknown(), false_()), &args),
+            Truth::Unknown
+        );
+        assert_eq!(truth(&Clause::Or(false_(), false_()), &args), Truth::False);
+        assert_eq!(truth(&Clause::Not(false_()), &args), Truth::True);
+        assert_eq!(truth(&Clause::Not(unknown()), &args), Truth::Unknown);
     }
 }

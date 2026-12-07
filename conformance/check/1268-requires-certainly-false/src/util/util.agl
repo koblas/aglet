@@ -1,0 +1,5 @@
+module app.util
+
+pub fn at_least_one(n: Int) -> Int
+  requires n >= 1
+{ n }

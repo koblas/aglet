@@ -1,0 +1,246 @@
+module app
+
+import app.util
+
+// Each call below makes a `requires` clause of its callee false for every
+// value its arguments can hold (DOC-SPEC 12, design 286): one E0701 per
+// call.
+
+type Neg = Int in -5..=-1
+
+type Pct = Int in 0..=100
+
+fn positive(n: Int) -> Int
+  requires n > 0
+{ n }
+
+fn halve(n: Int) -> Int
+  requires n % 2 == 0
+{
+  n / 2
+}
+
+fn digit(n: Int) -> Int
+  requires n >= 0 && n <= 9
+{ n }
+
+fn outside(n: Int) -> Int
+  requires n < 0 || n > 100
+{ n }
+
+fn not_zero(n: Int) -> Int
+  requires !(n == 0)
+{ n }
+
+fn between(lo: Int; hi: Int) -> Int
+  requires lo <= hi
+{
+  hi - lo
+}
+
+fn both(n: Int) -> Int
+  requires n > 10
+  requires n > 20
+{ n }
+
+type Meter = { reading: Int }
+
+impl Meter {
+  fn advance(self, by: Int) -> Meter
+    requires by >= 0
+  {
+    Meter(self.reading + by)
+  }
+}
+
+fn literal() -> Int {
+  positive(0)
+}
+
+fn negated_literal() -> Int {
+  positive(-3)
+}
+
+fn refined(n: Neg) -> Int {
+  positive(n)
+}
+
+// The else branch has `n` at most 0.
+fn narrowed(n: Int) -> Int {
+  if n > 0 {
+    1
+  } else {
+    positive(n)
+  }
+}
+
+fn odd() -> Int {
+  halve(3)
+}
+
+fn and_clause() -> Int {
+  digit(12)
+}
+
+fn or_clause(p: Pct) -> Int {
+  outside(p)
+}
+
+fn not_clause() -> Int {
+  not_zero(0)
+}
+
+// Labelled argument, and no relation between names needed: 50..=60 is
+// never at most 0..=10.
+fn labelled(a: Pct; b: Pct) -> Int {
+  if a >= 50 && a <= 60 && b <= 10 {
+    between(a, hi: b)
+  } else {
+    0
+  }
+}
+
+// Both clauses are false: one E0701, for the first (RQ-4).
+fn first_only() -> Int {
+  both(5)
+}
+
+fn method(m: Meter) -> Meter {
+  m.advance(-1)
+}
+
+// A callee in another module.
+fn imported() -> Int {
+  util.at_least_one(0)
+}
+
+fn small_abs(n: Int) -> Int
+  requires n.abs() < 10
+{ n }
+
+fn low_min(n: Int) -> Int
+  requires n.min(3) > 5
+{ n }
+
+fn high_max(n: Int) -> Int
+  requires n.max(20) < 10
+{ n }
+
+fn clamped(n: Int) -> Int
+  requires n.clamp(low: 0, high: 5) > 7
+{ n }
+
+fn below_top(n: Int) -> Int
+  requires n < Int.max_value
+{ n }
+
+fn same(n: Int) -> Int
+  requires n == 5
+{ n }
+
+fn differs(n: Int) -> Int
+  requires n != 5
+{ n }
+
+fn picked<T>(x: T; n: Int) -> T
+  requires n > 0
+{ x }
+
+fn checked(n: Int) -> Int
+  ensures positive(0) > 0
+{ n }
+
+type Pos = Int in 1..
+
+fn pos_big(n: Pos) -> Int
+  requires n > 5
+{ n }
+
+fn eight(n: Int8) -> Int8
+  requires n > 300
+{ n }
+
+fn terms() -> Int {
+  small_abs(-50) + low_min(9) + high_max(0) + clamped(1) + below_top(Int.max_value)
+}
+
+// `==` of disjoint intervals, `!=` of the one point.
+fn equalities(p: Pct) -> Int {
+  if p > 50 {
+    same(p) + differs(5)
+  } else {
+    0
+  }
+}
+
+fn generic() -> Bool {
+  picked(true, n: 0)
+}
+
+// The argument fails its refinement: its E0700 is the one report.
+fn refinement_first() -> Int {
+  let x = 0
+  return pos_big(x)
+}
+
+// The clause's literal is out of `Int8`'s range: its E0201 is the one
+// report, at the clause, and no call gets an E0701.
+fn literal_first() -> Int8 {
+  eight(5)
+}
+
+fn quotient(n: Int; d: Int) -> Int
+  requires n / d > 0
+{ n }
+
+// A clause no argument can make true: the message names no parameter.
+fn never() -> Int
+  requires false
+{ 0 }
+
+fn never_called() -> Int {
+  never()
+}
+
+// A `self` clause on a refinement's method.
+impl Pct {
+  fn big(self) -> Int
+    requires self > 50
+  { 1 }
+}
+
+fn pct_small() -> Int {
+  let p: Pct = 10
+  return p.big()
+}
+
+// An interface impl's clause has its E0230, the one report: no E0701 for
+// the call.
+interface Sized {
+  fn size(self, n: Int) -> Int
+}
+
+impl Sized for Meter {
+  fn size(self, n: Int) -> Int
+    requires n > 0
+  { n }
+}
+
+fn sized(m: Meter) -> Int {
+  m.size(0)
+}
+
+// `Unknown && False` is false.
+fn both_parts(n: Int; xs: List<Int>) -> Int
+  requires n > 0 && xs.len() > 0
+{ n }
+
+fn kleene(ys: List<Int>) -> Int {
+  both_parts(-1, xs: ys)
+}
+
+// The clause's divisor may be zero: its E0710 is the one report, and the
+// call, false at the corners, gets no E0701 (RQ-3).
+fn divisor_first() -> Int {
+  quotient(-10, d: 1)
+}

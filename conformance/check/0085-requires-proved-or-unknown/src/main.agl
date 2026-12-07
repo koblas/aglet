@@ -1,0 +1,201 @@
+module app
+
+import app.util
+
+// Every call below makes each `requires` clause of its callee true or
+// unknown under the interval rules (DOC-SPEC 12, design 286): no E0701.
+
+type Pct = Int in 0..=100
+
+type Small = Int in 1..=9
+
+fn positive(n: Int) -> Int
+  requires n > 0
+{ n }
+
+fn halve(n: Int) -> Int
+  requires n % 2 == 0
+{
+  n / 2
+}
+
+fn between(lo: Int; hi: Int) -> Int
+  requires lo <= hi
+{
+  hi - lo
+}
+
+fn nonempty(xs: List<Int>) -> Int
+  requires xs.len() > 0
+{
+  xs.len()
+}
+
+fn grows(n: Int) -> Int
+  requires n + 1 > n
+{ n }
+
+fn small(n: Int8) -> Int8
+  requires n * 2 < 0
+{ n }
+
+// A literal in range, and a refined value whose range is inside the
+// clause's.
+fn literal() -> Int {
+  positive(3)
+}
+
+fn refined(s: Small) -> Int {
+  positive(s)
+}
+
+// A parameter of the caller has its type's range: unknown.
+fn unknown(n: Int) -> Int {
+  positive(n)
+}
+
+// The caller's narrowing applies to the argument.
+fn narrowed(n: Int) -> Int {
+  if n > 0 {
+    positive(n)
+  } else {
+    0
+  }
+}
+
+// `n % 2` of an unknown even-or-odd value is unknown; of the point 4 it
+// is exact.
+fn halves(n: Int) -> Int {
+  halve(n) + halve(4)
+}
+
+// Two names: no relation is tracked, but overlapping intervals are
+// unknown, and ordered ones are true.
+fn pairs(a: Pct; b: Pct) -> Int {
+  between(a, hi: b) + between(0, hi: b)
+}
+
+// A shape the judge does not read is unknown, even with a literal.
+fn shape() -> Int {
+  nonempty([])
+}
+
+// A function value carries no clause: checked at run time only.
+fn through_value() -> Int {
+  let f: fn(Int) -> Int = positive
+  return f(0)
+}
+
+// Arithmetic in a clause that would overflow at the argument traps with
+// `Overflow` before the clause is false: unknown (RQ-3).
+fn overflowing() -> Int {
+  grows(9223372036854775807)
+}
+
+fn overflowing8() -> Int8 {
+  small(100)
+}
+
+// A callee in another module, called with a value it allows.
+fn imported(s: Small) -> Int {
+  util.at_least_one(s)
+}
+
+fn plus_one(p: Pct) -> Int
+  requires p + 1 > 100
+{ p }
+
+fn either(n: Int; xs: List<Int>) -> Int
+  requires n > 0 || xs.len() > 0
+{ n }
+
+fn same(n: Int) -> Int
+  requires n == 5
+{ n }
+
+fn differs(n: Int) -> Int
+  requires n != 5
+{ n }
+
+fn picked<T>(x: T; n: Int) -> T
+  requires n > 0
+{ x }
+
+fn checked(n: Int) -> Int
+  ensures positive(result) > 0
+{ n }
+
+// Arithmetic on a refined value computes at the base: `p + 1` is
+// 1..=101, which holds 101.
+fn root_meet(p: Pct) -> Int {
+  plus_one(p)
+}
+
+// Contradictory guards: the call is dead, its interval empty (RQ-5).
+fn dead(n: Int) -> Int {
+  if n > 5 {
+    if n < 3 {
+      positive(-1 + n - n)
+    } else {
+      0
+    }
+  } else {
+    0
+  }
+}
+
+// `Unknown || False` is unknown.
+fn or_unknown(ys: List<Int>) -> Int {
+  either(-1, xs: ys)
+}
+
+// `==` and `!=` that may hold.
+fn equalities(p: Pct) -> Int {
+  same(p) + differs(p)
+}
+
+// A generic callee whose clause holds.
+fn generic() -> Bool {
+  picked(true, n: 1)
+}
+
+// A refinement's own `abs` and `min` are not the integer's: the judge
+// does not read them, so `p.abs() > 500` is unknown.
+impl Pct {
+  fn abs(self) -> Int { 1000 }
+
+  fn min(self, other: Int) -> Int { 1000 }
+
+  fn above(self) -> Int
+    requires self > 50
+  { 1 }
+}
+
+fn own_abs(p: Pct) -> Int
+  requires p.abs() > 500
+{ p }
+
+fn own_min(p: Pct) -> Int
+  requires p.min(0) > 500
+{ p }
+
+fn five() -> Pct { 5 }
+
+fn own_members() -> Int {
+  own_abs(five()) + own_min(five())
+}
+
+// A `self` clause that some `Pct` makes true: unknown.
+fn pct_receiver(p: Pct) -> Int {
+  p.above()
+}
+
+// A clause that guards its own divisor is unknown: the divisor is judged
+// at the parameters' declared types, where it may be zero (RQ-3).
+fn ratio(n: Int; d: Int) -> Int
+  requires d > 0 && n / d >= 1
+{ n }
+
+fn guarded_divisor() -> Int {
+  ratio(0, d: 5)
+}
