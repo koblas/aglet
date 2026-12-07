@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`gen`'s type argument `T` would be `Option<fs.File>`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "a tuple pattern cannot match a value of type `Option<fs.File>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 15
+      }
+    }
+  }
+]

@@ -1,0 +1,36 @@
+module app
+
+import std.fs
+
+// DOC-SPEC 10 rules 1 and 4 hold inside a string interpolation as
+// outside it (#408): an unbound `requires` value dropped there is E0500,
+// and a binding given away there and used after is E0501.
+resource type Outer requires close = { id: Int }
+
+impl Outer {
+  fn close(take self) -> Int {
+    self.id
+  }
+}
+
+fn make(files: Fs) -> Result<Outer, fs.Error | Cancelled> { todo }
+
+fn peek(o: Outer) -> Int { 0 }
+
+fn consume(o: take Outer) -> Int {
+  o.close()
+}
+
+fn lent(files: Fs) -> Result<String, fs.Error | Cancelled> {
+  Ok(f"{peek(make(files)?)}")
+}
+
+fn field_base(files: Fs) -> Result<String, fs.Error | Cancelled> {
+  Ok(f"{make(files)?.id}")
+}
+
+fn used_after(files: Fs) -> Result<Int, fs.Error | Cancelled> {
+  let o = make(files)?
+  let s = f"{consume(take o)}"
+  return Ok(o.close() + s.len())
+}

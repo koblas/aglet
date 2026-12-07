@@ -1,0 +1,77 @@
+[
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "this `Outer` must be finished, and is dropped unfinished at the end of its statement: bind it with `let`, then finish it with `close`, return it, or pass it on with `take`",
+    "related": [],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "this `Outer` must be finished, and is dropped unfinished at the end of its statement: bind it with `let`, then finish it with `close`, return it, or pass it on with `take`",
+    "related": [],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`o` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`o` is given away here",
+        "span": {
+          "end": {
+            "col": 28,
+            "line": 34
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 27,
+            "line": 34
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 35
+      }
+    }
+  }
+]
