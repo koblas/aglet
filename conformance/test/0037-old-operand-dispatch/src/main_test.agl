@@ -1,0 +1,19 @@
+module app
+
+fn test_old_dispatches_add(t: Test) {
+  var m = Money(10)
+  double(mut m)
+  t.equal(m, want: Money(21))
+}
+
+fn test_old_dispatches_ord(t: Test) {
+  var m = Money(1)
+  raise(mut m, floor: Money(5))
+  t.equal(m, want: Money(5))
+}
+
+fn test_old_inside_old(t: Test) {
+  var m = Money(10)
+  triple(mut m)
+  t.equal(m, want: Money(32))
+}

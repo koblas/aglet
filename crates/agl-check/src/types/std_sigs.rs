@@ -212,6 +212,30 @@ impl Owner {
     }
 }
 
+/// The std members that sort or search, each with the type parameter whose
+/// `Ord` they use (design 034, decision DI-2): owner, member, parameter.
+/// The headers cannot mark them: `Map.get` and the `Set` members sit
+/// under headers with no bound.
+const ORDERS: &[(&str, &str, &str)] = &[
+    ("List", "sort", "T"),
+    ("List", "sort_by", "K"),
+    ("Map", "from", "K"),
+    ("Map", "get", "K"),
+    ("Map", "has", "K"),
+    ("Map", "insert", "K"),
+    ("Map", "remove", "K"),
+    ("Set", "from", "T"),
+    ("Set", "has", "T"),
+    ("Set", "insert", "T"),
+    ("Set", "remove", "T"),
+    ("Set", "union", "T"),
+    ("Set", "intersect", "T"),
+    ("Set", "minus", "T"),
+    ("Seq", "to_set", "T"),
+    ("Seq", "min", "T"),
+    ("Seq", "max", "T"),
+];
+
 /// One function of a std interface: its name and signature.
 pub(crate) type IfaceFn = (String, Rc<Sig>);
 
@@ -348,6 +372,15 @@ impl StdSigs {
                 .or_default()
                 .insert(name, Rc::new(sig));
         }
+    }
+
+    /// The type parameter whose `Ord` std member `owner.name` sorts or
+    /// searches by; `None` for a member that does neither.
+    pub(crate) fn orders_by(owner: &str, name: &str) -> Option<&'static str> {
+        ORDERS
+            .iter()
+            .find(|(o, n, _)| *o == owner && *n == name)
+            .map(|(_, _, p)| *p)
     }
 
     /// Member `name` of `t`'s owner: a method or an associated function.
@@ -1372,6 +1405,33 @@ mod tests {
             let mut values: Vec<&str> = sm.values.to_vec();
             values.sort_unstable();
             assert_eq!(values, std.names(m), "{m}");
+        }
+    }
+
+    /// Each member that orders exists, and its signature names the type
+    /// parameter whose `Ord` it uses.
+    #[test]
+    fn ordering_members_name_their_parameter() {
+        let std = StdSigs::load();
+        for (owner, name, param) in ORDERS {
+            let o = Owner::named(owner).expect("an ordering member's owner is a prelude owner");
+            let sig = std
+                .members
+                .get(&o)
+                .and_then(|ms| ms.get(*name))
+                .unwrap_or_else(|| panic!("{owner}.{name} is not a std member"));
+            let named = |p: &ParamId| &*p.name == *param;
+            let tys = sig
+                .params
+                .iter()
+                .map(|p| &p.ty)
+                .chain(sig.receiver.as_ref().map(|(_, t)| t))
+                .chain(std::iter::once(&sig.result));
+            let found = sig.tparams.iter().any(named)
+                || tys
+                    .into_iter()
+                    .any(|t| super::super::ty::find_param(t, 0, &named).is_some());
+            assert!(found, "{owner}.{name} has no type parameter `{param}`");
         }
     }
 }

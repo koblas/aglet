@@ -1,0 +1,6 @@
+ok    app.test_list_members
+ok    app.test_seq_members
+ok    app.test_map_members
+ok    app.test_set_members
+
+4 tests: 4 passed, 0 failed

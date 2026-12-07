@@ -131,6 +131,9 @@ impl<'a> Env<'a> {
             return b;
         }
         match self.by_impl(t, b, q) {
+            // A set-aside operator `impl` is the root cause: the bound
+            // counts as met (OP-R2).
+            Tri::No if self.poisoned(t, iface) => Tri::Yes,
             Tri::No => match self.refinement_base(t) {
                 // A refinement does not itself implement `Add`, `Sub`, `Mul`
                 // or another interface that hands back `Self`: only its base

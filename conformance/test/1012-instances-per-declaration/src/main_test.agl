@@ -1,0 +1,5 @@
+module app
+
+fn test_past_the_instances_of_one_declaration(t: Test) {
+  t.equal(f0(1), want: 512)
+}

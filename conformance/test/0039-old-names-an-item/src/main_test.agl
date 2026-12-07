@@ -1,0 +1,7 @@
+module app
+
+fn test_old_names_the_function(t: Test) {
+  var n = 1
+  bump(mut n)
+  t.equal(n, want: 3)
+}

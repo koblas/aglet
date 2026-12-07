@@ -917,9 +917,8 @@ impl Walk<'_, '_> {
 
     /// Resolves a value name: a binding, an item, or an import.
     fn resolves(&mut self, n: u32, name: &str) -> bool {
-        if self.ensures > 0 && matches!(name, "result" | "old") {
-            return true;
-        }
+        // A binding named `result` or `old` keeps its meaning inside
+        // `ensures` (decision OL-2): it is looked up first.
         if let Some(&id) = self.visible.get(name).and_then(|v| v.last()) {
             if let Some(b) = self.bindings.get_mut(id) {
                 b.used = true;
@@ -928,6 +927,9 @@ impl Walk<'_, '_> {
                 }
             }
             self.res.locals.insert(n, id);
+            return true;
+        }
+        if self.ensures > 0 && matches!(name, "result" | "old") {
             return true;
         }
         self.table.lower.contains_key(name) || self.imports.use_name(name)

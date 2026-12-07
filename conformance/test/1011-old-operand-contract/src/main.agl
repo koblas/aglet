@@ -1,0 +1,19 @@
+module app
+
+// A clause on `old(e)` dispatches to the package `Add` (DOC-SPEC 6, 12):
+// the built-in sum would hold here, the package one does not, so the
+// clause is false and traps `Contract`.
+pub type Money = new Int
+
+// Adds one cent more than it is given.
+impl Add for Money {
+  fn add(self, other: Money) -> Money {
+    Money(self.value + other.value + 1)
+  }
+}
+
+pub fn double(m: mut Money)
+  ensures m == old(m) + old(m)
+{
+  m = Money(m.value * 2)
+}

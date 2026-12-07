@@ -1,0 +1,182 @@
+[
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Tag` is a refinement of `String`, and an operand of an operator is always read at its base type, so an `impl` of `Add` on a refinement would never run; for an operator of its own, declare a newtype in its place, as in `type Tag = new String`",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Tag` is a refinement of `String`, and an operand of an operator is always read at its base type, so an `impl` of `Sub` on a refinement would never run; for an operator of its own, declare a newtype in its place, as in `type Tag = new String`",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Tag` is a refinement of `String`, and an operand of an operator is always read at its base type, so an `impl` of `Mul` on a refinement would never run; for an operator of its own, declare a newtype in its place, as in `type Tag = new String`",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Batch` is a refinement of `List<Int>`, and an operand of an operator is always read at its base type, so an `impl` of `Ord` on a refinement would never run; for an operator of its own, declare a newtype in its place, as in `type Batch = new List<Int>`",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Short` is a refinement of `String`, and an operand of an operator is always read at its base type, so an `impl` of `Mul` on a refinement would never run; for an operator of its own, declare a newtype in its place, as in `type Short = new String`",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 45
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `Missing`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 66
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 66
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`NE<T>` is a refinement of `List<T>`, and an operand of an operator is always read at its base type, so an `impl` of `Ord` on a refinement would never run; for an operator of its own, declare a newtype in its place, as in `type NE<T> = new List<T>`",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 75
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 75
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`+` is not defined for `List<Int>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 59,
+        "line": 81
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 54,
+        "line": 81
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Tag` has no field or method `nope`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 67,
+        "line": 81
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 63,
+        "line": 81
+      }
+    }
+  }
+]

@@ -1,0 +1,14 @@
+module app
+
+// A package function named `old` is that function inside an `ensures`
+// clause too (decision OL-2): the clause below holds only when `old(n)`
+// calls it on the value on exit, not when it reads `n` on entry.
+fn old(n: Int) -> Int {
+  n + 1
+}
+
+pub fn bump(n: mut Int)
+  ensures old(n) == n + 1
+{
+  n = n + 2
+}

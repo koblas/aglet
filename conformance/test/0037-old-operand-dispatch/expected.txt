@@ -1,0 +1,5 @@
+ok    app.test_old_dispatches_add
+ok    app.test_old_dispatches_ord
+ok    app.test_old_inside_old
+
+3 tests: 3 passed, 0 failed

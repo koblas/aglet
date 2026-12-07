@@ -1,0 +1,81 @@
+module app
+
+// An operand of an operator is always read at its base type, so an
+// `impl` of `Add`, `Sub`, `Mul` or `Ord` on a refinement is E0231
+// (DOC-SPEC 12, rev 493; ruling #330), whether or not the base
+// implements the interface.
+type Tag = String len 1..=10
+
+impl Add for Tag {
+  fn add(self, other: Tag) -> Tag { self }
+}
+
+impl Sub for Tag {
+  fn sub(self, other: Tag) -> Tag { self }
+}
+
+impl Mul for Tag {
+  fn mul(self, other: Tag) -> Tag { self }
+}
+
+type Batch = List<Int> len 1..=3
+
+impl Ord for Batch {
+  fn cmp(self, other: Batch) -> Ordering { Equal }
+}
+
+// The use has one root cause, the impl: no second diagnostic here.
+fn joined(a: Tag; b: Tag) -> String { f"{a + b}" }
+
+// A refinement's own impl of an interface its base lacks, and that is
+// not an operator's, stands (ruling #302).
+interface Weigh {
+  fn weight(self) -> Int
+}
+
+impl Weigh for Batch {
+  fn weight(self) -> Int {
+    self.len()
+  }
+}
+
+// A refinement of a refinement is a refinement too.
+type Short = Tag len 1..=5
+
+impl Mul for Short {
+  fn mul(self, other: Short) -> Short { self }
+}
+
+// Every use of a rejected impl's interface at the refinement has the
+// same root cause: operators, the interface's methods and its bounds at
+// the refinement itself add nothing.
+fn uses(a: Batch, x: Tag; b: Batch, y: Tag) -> Bool {
+  let text = f"{x - y}{x * y}{x.add(y)}"
+  return if a < b && a >= b { a.cmp(b) == Equal } else { text == "" }
+}
+
+fn keyed(m: Map<Batch, Int>; xs: List<Batch>) -> List<Batch> {
+  xs.sort()
+}
+
+// A refinement of `Tag` with no `Add` of its own reads `Tag`'s: the
+// rejected impl is the root cause there too.
+fn shorter(s: Short; t: Short) -> String { f"{s + t}{s.add(t)}" }
+
+// A refinement whose base does not resolve has that one error.
+type W = Missing len 1..=3
+
+impl Add for W {
+  fn add(self, other: W) -> W { self }
+}
+
+// A generic refinement: the newtype keeps its parameters.
+type NE<T> = List<T> len 1..=3
+
+impl<T> Ord for NE<T> {
+  fn cmp(self, other: NE<T>) -> Ordering { Equal }
+}
+
+// Only the rejected impl's interface is quiet: `Batch` has no `Add`, and
+// `Tag` no `nope`.
+fn others(a: Batch, x: Tag; b: Batch) -> String { f"{a + b}{x.nope()}" }
