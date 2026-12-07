@@ -354,6 +354,10 @@ pub struct ContractTest {
     /// A law the operator table states in prose: a draw whose call traps
     /// `Overflow` is discarded, not a failure (DOC-SPEC 6).
     pub discard_overflow: bool,
+    /// A law test of an `impl` in an integration test file, or at an
+    /// instance naming a type declared in one: runs only under
+    /// `agl test --integration`.
+    pub integration: bool,
 }
 
 /// What a [`ContractTest`] checks.

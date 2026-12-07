@@ -1,0 +1,29 @@
+module app
+
+// A call through an interface path (`Sized.size(...)`) runs the
+// method of every package impl: it is a call, not a member named as a
+// value, so the cycle through `Crate.size` is found (decisions TL-6,
+// TL-11k).
+interface Sized {
+  fn size(self) -> Int
+}
+
+interface Weighed {
+  fn size(self) -> Int
+}
+
+type Crate = { n: Int }
+
+impl Sized for Crate {
+  fn size(self) -> Int {
+    stacked + self.n
+  }
+}
+
+impl Weighed for Crate {
+  fn size(self) -> Int {
+    self.n
+  }
+}
+
+let stacked: Int = Sized.size(Crate(1))

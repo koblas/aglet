@@ -1,0 +1,11 @@
+module app.spec.live
+
+import app
+
+// Pins design 466: an impl in a spec file is law-tested under plain
+// `agl test`; this one's law holds.
+type Steady = { n: app.Small }
+
+impl app.Counted for Steady {
+  fn count(self) -> Int { 0 }
+}

@@ -1,0 +1,20 @@
+module app
+
+// `len`'s `T` belongs to the receiver and cannot be written at `len`:
+// E0210 says to annotate the value (decision T-9d).
+pub fn empty_len() -> Int {
+  [].len()
+}
+
+// `None`'s `T` cannot be written at `None`.
+pub fn nones() -> Bool {
+  None == None
+}
+
+// `Ok`'s `E` is decided by nothing.
+pub fn matched() -> Int {
+  match Ok(1) {
+    Ok(n) => n,
+    Err(_) => 0,
+  }
+}

@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Word` is a refinement of `String`, which already implements `Show`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Word = new String`",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 7
+      }
+    }
+  }
+]

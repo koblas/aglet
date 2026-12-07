@@ -7,7 +7,6 @@ use super::{Expect, FnCx, Frame, Walk};
 use crate::scope::Resolved;
 use crate::types::Env;
 use crate::types::refine_decl::Untyped;
-use crate::types::ty::Ty;
 use agl_syntax::{Diagnostic, Severity, Span, SyntaxKind};
 
 /// Which diagnostics a typing of the bounds keeps.
@@ -53,7 +52,7 @@ pub(crate) fn type_bounds(
             node: b.decl,
             kind: Some(SyntaxKind::ConstDecl),
             expect: Some(Expect::None),
-            ann: Some(Ty::Prim(b.root)),
+            ann: Some(b.root.clone()),
             errs_at: w.out.len(),
             ..Frame::default()
         });

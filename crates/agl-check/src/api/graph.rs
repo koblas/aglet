@@ -9,9 +9,9 @@
 //! the types it is given, or, on a type parameter or an undecided type,
 //! every package impl of it (design 069). A function that owns a foreign
 //! resource may abandon it, which runs its C symbol. The std adds no trap of its
-//! own but where its signature has a contract. Every `requires` and
-//! `ensures` is taken to trap, though a call may drop a `requires` it
-//! proves (design 436; precision is #458). A dependency is
+//! own but where its signature has a contract. Every `ensures` is taken
+//! to trap; a function's `requires` traps in it, and in a caller whose
+//! call does not prove every clause (designs 436, 458). A dependency is
 //! not checked here, so using one, or dispatching on a value that may be of
 //! a dependency's type (a type parameter or an untyped value), can raise
 //! anything, and reaches foreign code when the manifest grants any
@@ -32,15 +32,25 @@ pub(crate) type FnId = (usize, u32);
 const VALUE_HUB: FnId = (usize::MAX, 1);
 
 /// The trap kinds a function can raise (spec section 9), as listed.
+/// `contract` is an `ensures`, a std contract, or what callees pass on;
+/// `requires`, that the function's own signature has a `requires`
+/// clause, which a caller gets only where its call does not prove it
+/// ([`solve`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Facts {
     pub(crate) assertion: bool,
     pub(crate) contract: bool,
+    pub(crate) requires: bool,
     pub(crate) todo: bool,
     pub(crate) foreign: bool,
 }
 
+/// Each function's callees.
+type Edges = HashMap<FnId, HashSet<FnId>>;
+
 impl Facts {
+    /// Joins what a callee passes on; never `requires`, which is the
+    /// function's own.
     fn join(&mut self, o: &Facts) -> bool {
         let before = *self;
         self.assertion |= o.assertion;
@@ -54,7 +64,7 @@ impl Facts {
     pub(crate) fn traps(&self) -> Vec<&'static str> {
         [
             (self.assertion, "Assertion"),
-            (self.contract, "Contract"),
+            (self.contract || self.requires, "Contract"),
             (self.todo, "Todo"),
         ]
         .into_iter()
@@ -92,13 +102,16 @@ pub(crate) fn build(
     let dependency = Facts {
         assertion: true,
         contract: true,
+        requires: false,
         todo: true,
         foreign: dep_foreign,
     };
     let mut own: HashMap<FnId, Facts> = HashMap::new();
     // The functions owning a value that may be a foreign resource.
     let mut maybe: Vec<FnId> = Vec::new();
-    let mut edges: HashMap<FnId, HashSet<FnId>> = HashMap::new();
+    let mut edges: Edges = HashMap::new();
+    // Calls that prove every `requires` clause of their callee.
+    let mut proved: Edges = HashMap::new();
     let mut taken: HashSet<FnId> = HashSet::new();
     // One node per interface stands for every package impl of it that
     // dispatch on an unknown type can run, so each site adds one edge,
@@ -148,23 +161,37 @@ pub(crate) fn build(
                 Some(SyntaxKind::Lambda) => {
                     taken.insert(id);
                 }
-                Some(SyntaxKind::Clause)
-                    if ast.has_keyword(n, Keyword::Requires)
-                        || ast.has_keyword(n, Keyword::Ensures) =>
-                {
+                Some(SyntaxKind::Clause) if ast.has_keyword(n, Keyword::Requires) => {
+                    facts.requires = true;
+                }
+                Some(SyntaxKind::Clause) if ast.has_keyword(n, Keyword::Ensures) => {
                     facts.contract = true;
                 }
                 _ => {}
             }
         }
         fns.sort_by_key(|(s, _)| s.start);
+        // The calls that prove every `requires` of their callee, by the
+        // callee's span and function, `None` for a std one.
+        let proved_at: HashSet<((u32, u32), Option<FnId>)> = sites
+            .iter()
+            .filter_map(|(s, r)| match r {
+                Reach::Proved(it) => Some(((s.start, s.end), it.map(|it| (it.unit, it.node)))),
+                _ => None,
+            })
+            .collect();
         for (span, r) in sites {
             let Some(from) = holder(&fns, *span) else {
                 continue;
             };
+            let at = (span.start, span.end);
             let to: Vec<FnId> = match r {
+                Reach::Item(it) if proved_at.contains(&(at, Some((it.unit, it.node)))) => {
+                    proved.entry(from).or_default().insert((it.unit, it.node));
+                    continue;
+                }
                 Reach::Item(it) => vec![(it.unit, it.node)],
-                Reach::Method(iface, m) => methods_of(env, iface, m),
+                Reach::Method { iface, member, .. } => methods_of(env, iface, member),
                 Reach::Dependency => {
                     own.entry(from).or_default().join(&dependency);
                     continue;
@@ -206,15 +233,18 @@ pub(crate) fn build(
                     continue;
                 }
                 Reach::StdContract => {
-                    own.entry(from).or_default().contract = true;
+                    if !proved_at.contains(&(at, None)) {
+                        own.entry(from).or_default().contract = true;
+                    }
                     continue;
                 }
                 // `R.of` and a decode run no package code; an instance's
-                // call is its `Item` site.
+                // call is its `Item` site, and a proof qualifies one.
                 Reach::Refine { .. }
                 | Reach::DecodeParam(_)
                 | Reach::Instance { .. }
-                | Reach::BoundDispatch { .. } => continue,
+                | Reach::BoundDispatch { .. }
+                | Reach::Proved(_) => continue,
             };
             edges.entry(from).or_default().extend(to);
         }
@@ -234,7 +264,7 @@ pub(crate) fn build(
             own.entry(f).or_default().foreign = true;
         }
     }
-    solve(own, &edges)
+    solve(own, &edges, &proved)
 }
 
 /// The hub node of the `i`th interface dispatch reached on an unknown type.
@@ -259,19 +289,31 @@ pub(crate) fn methods_of(env: &Env<'_>, iface: &Def, member: &str) -> Vec<FnId> 
         .collect()
 }
 
-/// Propagates facts from callees to callers until nothing changes.
-fn solve(mut facts: HashMap<FnId, Facts>, edges: &HashMap<FnId, HashSet<FnId>>) -> Graph {
-    let mut callers: HashMap<FnId, Vec<FnId>> = HashMap::new();
+/// Propagates facts from callees to callers until nothing changes. A
+/// callee's own `requires` reaches a caller as `Contract` through an
+/// ordinary edge, not through one in `proved` alone: any ordinary edge
+/// wins (decision API-6).
+fn solve(mut facts: HashMap<FnId, Facts>, edges: &Edges, proved: &Edges) -> Graph {
+    let mut callers: HashMap<FnId, Vec<(FnId, bool)>> = HashMap::new();
     for (from, tos) in edges {
         for to in tos {
-            callers.entry(*to).or_default().push(*from);
+            callers.entry(*to).or_default().push((*from, false));
+        }
+    }
+    for (from, tos) in proved {
+        for to in tos {
+            callers.entry(*to).or_default().push((*from, true));
         }
     }
     let mut work: Vec<FnId> = facts.keys().copied().collect();
     while let Some(f) = work.pop() {
         let mine = facts.get(&f).copied().unwrap_or_default();
-        for &c in callers.get(&f).map(Vec::as_slice).unwrap_or_default() {
-            if facts.entry(c).or_default().join(&mine) {
+        for &(c, proved) in callers.get(&f).map(Vec::as_slice).unwrap_or_default() {
+            let passed = Facts {
+                contract: mine.contract || (mine.requires && !proved),
+                ..mine
+            };
+            if facts.entry(c).or_default().join(&passed) {
                 work.push(c);
             }
         }
@@ -300,9 +342,42 @@ mod tests {
         edges.entry(a).or_default().insert(b);
         edges.entry(b).or_default().insert(a);
         edges.entry(b).or_default().insert(c);
-        let g = solve(own, &edges);
+        let g = solve(own, &edges, &HashMap::new());
         assert!(g.of(a).todo && g.of(b).todo && g.of(c).todo);
         assert!(!g.of(a).assertion);
+    }
+
+    #[test]
+    fn a_proved_call_passes_on_no_requires_but_what_its_callee_passes_on() {
+        // `a` and `b` call `r` proved, `b` also unproved; `r` calls `e`,
+        // which has an `ensures`, so `r` passes that on to `a`.
+        let (a, b, r, e) = ((0, 1), (0, 2), (0, 3), (0, 4));
+        let mut own = HashMap::new();
+        let requires = Facts {
+            requires: true,
+            ..Facts::default()
+        };
+        own.insert(r, requires);
+        own.insert(a, Facts::default());
+        own.insert(b, Facts::default());
+        let mut edges: Edges = HashMap::new();
+        let mut proved: Edges = HashMap::new();
+        proved.entry(a).or_default().insert(r);
+        proved.entry(b).or_default().insert(r);
+        edges.entry(b).or_default().insert(r);
+        let g = solve(own.clone(), &edges, &proved);
+        assert!(g.of(r).traps() == ["Contract"] && !g.of(r).contract);
+        assert!(g.of(a).traps().is_empty());
+        assert!(g.of(b).contract && !g.of(b).requires);
+        own.insert(
+            e,
+            Facts {
+                contract: true,
+                ..Facts::default()
+            },
+        );
+        edges.entry(r).or_default().insert(e);
+        assert!(solve(own, &edges, &proved).of(a).contract);
     }
 
     #[test]
@@ -321,6 +396,6 @@ mod tests {
                 ..Facts::default()
             },
         );
-        assert!(solve(own, &edges).of((0, 0)).assertion);
+        assert!(solve(own, &edges, &HashMap::new()).of((0, 0)).assertion);
     }
 }

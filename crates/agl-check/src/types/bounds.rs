@@ -82,6 +82,39 @@ impl<'a> Env<'a> {
         if *iface == Def::Prelude("Json") {
             return self.is_json(t, self.json_home.get());
         }
+        // Each level of `t`'s refinement chain, nearest first, as dispatch
+        // walks it (decision IV-22b): a level past `MAX_DEPTH` is not seen.
+        let mut last = t.clone();
+        for (i, l) in self.levels(t).enumerate() {
+            match self.implements_here(&l, b, q) {
+                Tri::No => {}
+                r => return r,
+            }
+            if i == 0 {
+                // A set-aside operator `impl` is the root cause: the bound
+                // counts as met (OP-R2).
+                if self.poisoned(t, iface) {
+                    return Tri::Yes;
+                }
+                // A refinement does not itself implement `Add`, `Sub`, `Mul`
+                // or another interface that hands back `Self`: only its
+                // base does (DOC-SPEC 12).
+                if self.refinement_lacks(iface) && self.refinement_base(t).is_some() {
+                    return Tri::No;
+                }
+            }
+            last = l;
+        }
+        // A chain on a cycle has its own E0254.
+        if self.meets_cycle(&last) {
+            return Tri::Unknown;
+        }
+        Tri::No
+    }
+
+    /// [`Env::implements`] at `t` alone, not its refinement bases.
+    fn implements_here(&self, t: &Ty, b: &Bound, q: &mut Query) -> Tri {
+        let iface = &b.iface;
         // A std type has exactly the prelude and std interfaces its listing
         // names (decisions SL-21, STB-2), and a std interface's std impls
         // are all listed (SL-28). Every std error type has `Show` (DOC-SPEC
@@ -130,20 +163,7 @@ impl<'a> Env<'a> {
         if let Some(b) = builtin(t, iface) {
             return b;
         }
-        match self.by_impl(t, b, q) {
-            // A set-aside operator `impl` is the root cause: the bound
-            // counts as met (OP-R2).
-            Tri::No if self.poisoned(t, iface) => Tri::Yes,
-            Tri::No => match self.refinement_base(t) {
-                // A refinement does not itself implement `Add`, `Sub`, `Mul`
-                // or another interface that hands back `Self`: only its base
-                // does (DOC-SPEC 12).
-                Some(_) if self.refinement_lacks(iface) => Tri::No,
-                Some(base) if base != *t => self.implements_at(&base, b, q),
-                _ => Tri::No,
-            },
-            r => r,
-        }
+        self.by_impl(t, b, q)
     }
 
     /// Whether a type argument inferred at `t` from values of types `met`

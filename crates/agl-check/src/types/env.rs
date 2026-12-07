@@ -445,6 +445,10 @@ impl<'a> Env<'a> {
             return None;
         }
         let base = self.refinement_base(&e.target).filter(|b| *b != e.target)?;
+        // A chain on a cycle has its own E0254, and no base to judge.
+        if self.meets_cycle(&base) {
+            return None;
+        }
         // Only the root implements `Add`, `Sub` and `Mul` (DOC-SPEC 12).
         if super::bounds::is_arithmetic(iface) {
             let root = self.root(&base);
@@ -455,22 +459,13 @@ impl<'a> Env<'a> {
         // `Self` from its base, so any refinement up the chain, or the
         // root, may hold the first `impl` (IV-14).
         if self.refinement_lacks(iface) {
-            let mut t = base;
-            for _ in 0..MAX_DEPTH {
-                let own = if self.iface_arity(iface) == 0 {
-                    self.implements(&t, &Bound::bare(iface.clone())) == Tri::Yes
+            return self.levels(&base).find(|t| {
+                if self.iface_arity(iface) == 0 {
+                    self.implements(t, &Bound::bare(iface.clone())) == Tri::Yes
                 } else {
-                    self.implemented_as(&t, iface).is_some()
-                };
-                if own {
-                    return Some(t);
+                    self.implemented_as(t, iface).is_some()
                 }
-                match self.refinement_base(&t) {
-                    Some(next) if next != t => t = next,
-                    _ => return None,
-                }
-            }
-            return None;
+            });
         }
         if self.iface_arity(iface) == 0 {
             let b = Bound {
@@ -481,17 +476,10 @@ impl<'a> Env<'a> {
         }
         // A type implements an interface once, whatever its arguments
         // (decision IM-1): any arguments the base has count.
-        let mut t = base.clone();
-        for _ in 0..MAX_DEPTH {
-            if self.implemented_as(&t, iface).is_some() {
-                return Some(base);
-            }
-            match self.refinement_base(&t) {
-                Some(next) if next != t => t = next,
-                _ => return None,
-            }
-        }
-        None
+        let any = self
+            .levels(&base)
+            .any(|t| self.implemented_as(&t, iface).is_some());
+        any.then_some(base)
     }
 
     /// The entries that take part in lookup: all but those [`ImplEntry::over_base`].
@@ -1503,12 +1491,38 @@ impl<'a> Env<'a> {
     /// `t` with refinements stripped down to their base; `Unknown` for a
     /// chain that meets a cycle of bases.
     pub(crate) fn root(&self, t: &Ty) -> Ty {
+        self.root_by(t, |t| self.refinement_base(t))
+    }
+
+    /// [`Env::root`] with each refinement's type arguments put in for its
+    /// own parameters: `Few<Int>`'s root is `List<Int>` where `Few<T>` is
+    /// `List<T>` refined.
+    pub(crate) fn root_applied(&self, t: &Ty) -> Ty {
+        self.root_by(t, |t| {
+            let base = self.refinement_base(t)?;
+            let Ty::Named(Def::Pkg { module, name }, args) = t else {
+                return Some(base);
+            };
+            let Some((unit, decl)) = self.type_decl(*module, name) else {
+                return Some(base);
+            };
+            let arg = |p: &ParamId| {
+                (args
+                    .get(p.index)
+                    .filter(|_| p.unit == unit && p.owner == decl))
+                .cloned()
+            };
+            Some(super::ty::subst(&base, &arg, 0))
+        })
+    }
+
+    fn root_by(&self, t: &Ty, base: impl Fn(&Ty) -> Option<Ty>) -> Ty {
         let mut t = t.clone();
         for _ in 0..MAX_DEPTH {
             if self.in_cycle(&t) {
                 return Ty::Unknown;
             }
-            match self.refinement_base(&t) {
+            match base(&t) {
                 Some(b) => t = b,
                 None => return t,
             }
@@ -2280,9 +2294,10 @@ impl<'a> Env<'a> {
         self.written_bounds(p).iter().all(Option::is_some)
     }
 
-    /// The `impl iface for t` that applies to `t`, or to its base when `t`
-    /// is a refinement; a blanket impl applies to every type (decision
-    /// IP-5).
+    /// The `impl iface for t` that applies to `t`, or to the nearest level
+    /// of its refinement chain that has one (decision IV-22b); a blanket
+    /// impl applies to every type (decision IP-5). A chain that meets a
+    /// cycle, or is deeper than `MAX_DEPTH`, has none past that point.
     pub(crate) fn impl_for(&self, t: &Ty, iface: &Def) -> Option<&ImplEntry<'a>> {
         let here = |t: &Ty| {
             let key = impl_key(t);
@@ -2292,10 +2307,31 @@ impl<'a> Env<'a> {
                         || (key.as_ref() == Some(&e.key) && target_fits(&e.target, e.node, t, 0)))
             })
         };
-        here(t).or_else(|| match self.refinement_base(t) {
-            Some(b) if b != *t => here(&b),
-            _ => None,
+        here(t).or_else(|| self.levels(t).skip(1).find_map(|l| here(&l)))
+    }
+
+    /// Whether `t`'s refinement chain meets a cycle of bases, which has
+    /// its own E0254 (decision IV-9), a level that is its own base
+    /// included. A chain cut at `MAX_DEPTH` does not.
+    /// Exact before [`Env::cyclic`] is filled in, as impls are judged.
+    pub(crate) fn meets_cycle(&self, t: &Ty) -> bool {
+        let mut seen = std::collections::HashSet::new();
+        self.levels(t).any(|l| {
+            self.in_cycle(&l) || self.refinement_base(&l).as_ref() == Some(&l) || !seen.insert(l)
         })
+    }
+
+    /// `t`, then each base of its refinement chain in turn, nearest
+    /// first. Stops after a level on a cycle of bases, after a level that
+    /// is its own base, and after `MAX_DEPTH` levels.
+    pub(crate) fn levels(&self, t: &Ty) -> impl Iterator<Item = Ty> {
+        std::iter::successors(Some(t.clone()), |l| {
+            if self.in_cycle(l) {
+                return None;
+            }
+            self.refinement_base(l).filter(|b| b != l)
+        })
+        .take(MAX_DEPTH)
     }
 
     fn field(&self, t: &Ty, name: &str) -> Option<Ty> {

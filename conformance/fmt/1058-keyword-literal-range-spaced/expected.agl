@@ -1,0 +1,5 @@
+module app
+
+// A keyword that ends an operand, as `false` does, takes no space before
+// `..=`.
+type B = Bool in false..=true

@@ -41,6 +41,14 @@ pub(super) struct Pending {
     pub(super) map: Vec<(ParamId, Ty)>,
 }
 
+/// An instance of a generic declaration: the declaration (unit, node) and
+/// what each of its type parameters stands for, its `impl`'s included.
+pub(super) struct Made {
+    pub(super) unit: usize,
+    pub(super) node: u32,
+    pub(super) pairs: Vec<(ParamId, Ty)>,
+}
+
 /// What monomorphization has made so far.
 #[derive(Default)]
 pub(super) struct Mono {
@@ -49,6 +57,8 @@ pub(super) struct Mono {
     /// The functions made here, in id order.
     pub(super) funcs: Vec<ir::Func>,
     instances: HashMap<(usize, u32, Vec<Ty>), FuncId>,
+    /// Each instance in [`Mono::instances`], in the order made.
+    made: Vec<Made>,
     /// How many instances each declaration has.
     per_decl: HashMap<(usize, u32), usize>,
     pub(super) queue: Vec<Pending>,
@@ -81,6 +91,11 @@ impl Mono {
         }
     }
 
+    /// The instances made so far, in the order made.
+    pub(super) fn made(&self) -> &[Made] {
+        &self.made
+    }
+
     /// A new function id, holding `f` until its body is lowered.
     fn alloc(&mut self, f: ir::Func) -> Result<FuncId, String> {
         if self.funcs.len() >= MAX_INSTANCES {
@@ -96,8 +111,10 @@ impl Mono {
     /// A new function id for finished function `f`, a law test's (design
     /// 438). Past [`MAX_INSTANCES`] the id is a function of `f`'s name and
     /// parameters that traps `OutOfMemory` instead: never an id with no
-    /// function behind it. These are one per law per `impl`, so the source
-    /// bounds them, not the limit.
+    /// function behind it. These are one per law per `impl` and `Self`
+    /// tested, a generic `impl` at each instance the package uses (design
+    /// 466): the source does not bound them, so they count against the
+    /// limit like any instance.
     pub(super) fn add(&mut self, f: ir::Func) -> FuncId {
         let f = if self.funcs.len() >= MAX_INSTANCES {
             ir::Func {
@@ -313,6 +330,11 @@ pub(super) fn instance(
     let name = format!("{base}<{}>", shown.join(", "));
     let id = m.alloc(placeholder(name.clone()))?;
     m.instances.insert(key, id);
+    m.made.push(Made {
+        unit,
+        node,
+        pairs: pairs.clone(),
+    });
     m.queue.push(Pending {
         id,
         unit,
@@ -400,8 +422,8 @@ fn find_target(cx: &Cx<'_>, iface: &Def, member: &str, t: &Ty) -> Target {
 }
 
 /// The instance of an impl's method for `t`: the impl's parameters bound
-/// by matching its target against `t`, or against `t`'s base when the
-/// impl is the base's.
+/// by matching its target against `t`, or against the nearest level of
+/// `t`'s refinement chain it fits when the impl is that level's.
 fn through_impl(
     cx: &Cx<'_>,
     unit: usize,
@@ -413,14 +435,13 @@ fn through_impl(
     let Some(it) = method else {
         return Target::Fail("internal error: an impl that lacks the method".into());
     };
-    let mut binds = Vec::new();
-    if !fit(target, imp, t, 0, &mut binds) {
-        binds.clear();
-        let base = cx.env.root(t);
-        if !fit(target, imp, &base, 0, &mut binds) {
-            return Target::Fail("internal error: an impl that does not fit".into());
-        }
-    }
+    let fitted = cx.env.levels(t).find_map(|level| {
+        let mut binds = Vec::new();
+        fit(target, imp, &level, 0, &mut binds).then_some(binds)
+    });
+    let Some(binds) = fitted else {
+        return Target::Fail("internal error: an impl that does not fit".into());
+    };
     let sig = cx.env.item_sig(it);
     let mut pairs = Vec::new();
     for p in &sig.tparams {

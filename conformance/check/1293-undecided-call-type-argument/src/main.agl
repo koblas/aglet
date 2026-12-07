@@ -1,0 +1,54 @@
+module app
+
+import std.json
+
+fn g<T: Data>(f: fn(T) -> Int) -> Int { 0 }
+
+fn mk<T>() -> List<T> {
+  []
+}
+
+fn pair<A, B>() -> List<(A, B)> {
+  []
+}
+
+// Nothing decides `json.decode`'s `T`: E0210 at the call (decision T-9d).
+pub fn decoded(s: String) -> Bool {
+  json.decode(s).is_ok()
+}
+
+// The closure's parameter type is `g`'s `T`: one E0210, at `g`.
+pub fn closure() -> Int {
+  g(fn(x) { 1 })
+}
+
+// A user generic call nothing decides.
+pub fn made() -> Int {
+  mk().len()
+}
+
+// A std generic call nothing decides.
+pub fn counted() -> Int {
+  Seq.empty().count()
+}
+
+pub fn least() -> Bool {
+  Seq.empty().min() == None
+}
+
+// Two undecided parameters: one E0210 naming both.
+pub fn both() -> Int {
+  pair().len()
+}
+
+fn unused<T: Data>() -> Int { 1 }
+
+fn h<T: Json>(s: String) -> Bool {
+  json.decode<T>(s).is_ok()
+}
+
+// A function's own parameter its signature never mentions is still
+// undecided: its body may read it (decision T-9d).
+pub fn unmentioned() -> Bool {
+  unused() == 1 && h("1")
+}

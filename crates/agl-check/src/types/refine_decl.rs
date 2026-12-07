@@ -7,6 +7,7 @@
 //! whose range or pattern holds an error or whose chain has no root, so a
 //! use of one reports nothing more (decisions IV-19, SR-G4).
 
+use super::ty::any_sub;
 use super::{Def, Env, Prim, Ty};
 use crate::lower::{
     BoundLit, Fault, Folded, bound_literal, bound_root, folded_bound, is_matching, plain_string,
@@ -30,7 +31,7 @@ pub(crate) struct Checked {
 /// A refinement bound that is neither a literal nor folds, of a rooted
 /// declaration with no earlier error in its range: the type pass types
 /// it at `root` (decision SR-G2b).
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(crate) struct Untyped {
     pub(crate) unit: usize,
     /// The `TypeDecl`.
@@ -38,7 +39,7 @@ pub(crate) struct Untyped {
     /// The bound's expression.
     pub(crate) node: u32,
     /// The root its values have: `Int` for a `len` bound.
-    pub(crate) root: Prim,
+    pub(crate) root: Ty,
 }
 
 /// A refinement `TypeDecl` by unit and node.
@@ -487,7 +488,7 @@ fn bounds(
                         unit,
                         decl,
                         node: n,
-                        root: want,
+                        root: Ty::Prim(want),
                     });
                     continue;
                 }
@@ -515,8 +516,10 @@ fn bounds(
 /// so no range is judged, but each bound goes to `untyped`, typed at the
 /// root for `in` and at `Int` for `len` (decision SR-G2c). A literal
 /// `len` bound that is no length is E0201 into `out` instead, as is a
-/// pair of literal lengths that holds none. A root that
-/// is not a primitive leaves the bounds unread (#456).
+/// pair of literal lengths that holds none. The root is taken whatever
+/// its kind (decision SR-G2d); one that holds an `Unknown` (no root, or
+/// a part that did not resolve) or a type parameter leaves the bounds
+/// unread (#477).
 fn unlisted_bounds(
     ast: &crate::syntax::Ast<'_>,
     Decl { unit, decl }: Decl,
@@ -526,10 +529,14 @@ fn unlisted_bounds(
     out: &mut Vec<Diagnostic>,
     untyped: &mut Vec<Untyped>,
 ) {
-    let &Ty::Prim(p) = root else {
+    if any_sub(root, 0, &|t, _| matches!(t, Ty::Unknown | Ty::Param(_))) {
         return;
+    }
+    let want = if len {
+        Ty::Prim(Prim::Int)
+    } else {
+        root.clone()
     };
-    let want = if len { Prim::Int } else { p };
     let (low, high, inclusive) = range_ends(ast, range);
     let before = out.len();
     let mut ends: [Option<BoundLit>; 2] = [None, None];
@@ -543,7 +550,7 @@ fn unlisted_bounds(
                     unit,
                     decl,
                     node: n,
-                    root: want,
+                    root: want.clone(),
                 });
                 // Only an integer is a length: another literal is the type
                 // pass's E0200, and not an empty range too.

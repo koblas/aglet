@@ -1,0 +1,8 @@
+module app
+
+fn test_uses(t: Test) {
+  t.equal(sizes(), want: 2)
+  t.equal(use_never(), want: 1)
+  t.equal(use_holder(), want: 0)
+  t.equal(use_nest(), want: 1)
+}

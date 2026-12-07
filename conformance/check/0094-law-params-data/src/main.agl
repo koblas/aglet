@@ -1,0 +1,49 @@
+module app
+
+// Pins design 466: a law parameter is `Data` once `Self` and the interface's
+// type parameters are `Data`. Law parameters typed `Self`, `T`, `List<T>` and
+// `Option<T>` are accepted, and so are impls for types that are not `Data`:
+// the impl site is not checked (ruling #475).
+interface Stepper {
+  fn step(self) -> Int
+
+  law pure(a: Self) {
+    a.step() == a.step()
+  }
+}
+
+interface Z<T> {
+  fn z(self, x: T) -> Int
+
+  law with_t(a: Self, x: T) {
+    a.z(x) >= 0
+  }
+
+  law with_list(a: Self, xs: List<T>) {
+    xs.len() >= 0
+  }
+
+  law with_option(a: Self, o: Option<T>) {
+    o.is_some() || !o.is_some()
+  }
+}
+
+type Thunk = new fn() -> Int
+
+impl Stepper for Thunk {
+  fn step(self) -> Int { 0 }
+}
+
+type Wrap<T> = { item: T }
+
+impl Z<Int> for Wrap<fn() -> Int> {
+  fn z(self, x: Int) -> Int { x }
+}
+
+type Plain = { n: Int }
+
+impl Z<fn() -> Int> for Plain {
+  fn z(self, x: fn() -> Int) -> Int {
+    x()
+  }
+}

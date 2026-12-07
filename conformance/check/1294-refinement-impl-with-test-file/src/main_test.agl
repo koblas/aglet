@@ -1,0 +1,6 @@
+module app
+
+fn test_word(t: Test) {
+  let w: Word = "abc"
+  t.equal(w.len(), want: 3)
+}

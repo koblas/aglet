@@ -1,0 +1,40 @@
+module app
+
+// A constant that dispatches through a two-level chain to the impl of
+// `List<T>`, which decodes `T`, whose field is capped by the constant:
+// E0260 at `list_cap`, as for one level (check/1287).
+import std.json
+
+interface Loader {
+  fn load(self) -> Int
+}
+
+fn via<H: Loader>(h: H) -> Int {
+  h.load()
+}
+
+impl<T: Json> Loader for List<T> {
+  fn load(self) -> Int {
+    match json.decode<T>("null") {
+      Ok(_) => 1,
+      Err(_) => 0,
+    }
+  }
+}
+
+type ListCapped = Int in 0..=list_cap
+
+type ListBox = { c: ListCapped }
+
+type Few = List<ListBox> len 0..=3
+
+type Fewer = Few len 0..=2
+
+fn fewer() -> Fewer {
+  match Fewer.of([]) {
+    Some(f) => f,
+    None => fewer(),
+  }
+}
+
+let list_cap: Int = via(fewer())

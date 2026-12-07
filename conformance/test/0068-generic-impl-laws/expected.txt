@@ -1,0 +1,16 @@
+ok    app.test_generic_uses
+ok    app.spec.live.Steady.Counted.never_negative.law
+ok    app.Pair<Bool>.Keep.idempotent.law
+ok    app.Pair<Int>.Keep.idempotent.law
+ok    app.W<Int>.Mark.reflexive.law
+ok    app.Plain.Probe.probe_ok.law
+ok    app.V<Float>.Add.commutative.law
+ok    app.V<Int>.Add.associative.law
+ok    app.V<Int>.Add.commutative.law
+ok    app.Nest<Int>.Grow.grows.law
+ok    app.Nest<Nest<Int>>.Grow.grows.law
+ok    app.Int.Grow.grows.law
+ok    app.Duo<Float, String>.Conv.stable.law
+ok    app.Duo<Int, Bool>.Conv.stable.law
+
+14 tests: 14 passed, 0 failed

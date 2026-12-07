@@ -2,8 +2,6 @@ module app.spec.live
 
 import app
 
-// Skipped (no line): an impl in a spec file gets no law tests (LT-1),
-// though this one breaks its law.
 type Fibber = { n: app.Small }
 
 impl app.Counted for Fibber {

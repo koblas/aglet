@@ -392,7 +392,10 @@ fn names(
             resolved: &resolved,
             facts: &facts,
             env: &env,
+            tests: want == Want::Lower,
         });
+        #[cfg(test)]
+        tests::LAW_TESTS.with(|c| c.set(program.law_tests.len()));
         let limits = manifest.limits.apply(agl_interp::Limits::COMPILE_TIME);
         consts_eval::check(&program, &decls, units, limits, &mut extra, internal);
         program
@@ -417,6 +420,26 @@ mod tests {
         /// The kinds of api-only reach site the last run's type pass
         /// recorded, sorted.
         pub(super) static API_ONLY: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+        /// How many law tests the last run's lowering made.
+        pub(super) static LAW_TESTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    /// Design 466 (#467): law tests are lowered for `agl test` only, not
+    /// for the constant evaluation of `agl check`.
+    #[test]
+    fn only_a_test_run_lowers_law_tests() {
+        let src = b"module app\n\npub interface Sized {\n  fn size(self) -> Int\n\n  law never_negative(a: Self) {\n    a.size() >= 0\n  }\n}\n\npub type Up = { n: Int }\n\nimpl Sized for Up {\n  fn size(self) -> Int { 0 }\n}\n";
+        let source = || PackageSource {
+            manifest: MANIFEST.to_vec(),
+            files: vec![("src/main.agl".to_string(), src.to_vec())],
+        };
+        LAW_TESTS.with(|c| c.set(usize::MAX));
+        let report = check_package(source());
+        assert!(report.files.iter().all(|f| f.diagnostics.is_empty()));
+        assert_eq!(LAW_TESTS.with(std::cell::Cell::get), 0);
+        let (_, program) = lower_package(source());
+        assert_eq!(program.map(|p| p.law_tests.len()), Some(1));
+        assert_eq!(LAW_TESTS.with(std::cell::Cell::get), 1);
     }
 
     /// Design 350: the report hands the `[foreign]` table on for the build.
@@ -442,7 +465,7 @@ mod tests {
     #[test]
     fn only_api_records_api_reach() {
         let manifest = b"[package]\nname = \"app\"\n\n[dependencies]\nplain = { path = \"../plain\" }\n\n[grants]\nforeign = [\"app\"]\n";
-        let src = b"module app\n\nimport std.rand\nimport std.stream\nimport plain.text\n\npub foreign resource type Stream = \"free_stream\"\n\npub type Money = { cents: Int }\n\nimpl Ord for Money {\n  fn cmp(self, other: Money) -> Ordering {\n    self.cents.cmp(other.cents)\n  }\n}\n\npub fn less(a: Money; b: Money) -> Bool {\n  a < b\n}\n\npub fn ranked(xs: List<Money>) -> List<Money> {\n  xs.sort()\n}\n\npub fn least<T: Ord>(a: T; b: T) -> Bool {\n  a < b\n}\n\npub fn roll(r: Rand; low: Int, high: Int) -> Int {\n  rand.Secure.from(r).int(low: low, high: high)\n}\n\npub fn drop_it(s: take Stream) {}\n\npub fn eat(r: take stream.Reader<stream.Boxed>) {}\n\npub fn trimmed(s: String) -> String {\n  text.trim(s)\n}\n\npub fn trimmer() -> fn(String) -> String {\n  text.trim\n}\n";
+        let src = b"module app\n\nimport std.rand\nimport std.stream\nimport plain.text\n\npub foreign resource type Stream = \"free_stream\"\n\npub type Money = { cents: Int }\n\nimpl Ord for Money {\n  fn cmp(self, other: Money) -> Ordering {\n    self.cents.cmp(other.cents)\n  }\n}\n\npub fn less(a: Money; b: Money) -> Bool {\n  a < b\n}\n\npub fn ranked(xs: List<Money>) -> List<Money> {\n  xs.sort()\n}\n\npub fn least<T: Ord>(a: T; b: T) -> Bool {\n  a < b\n}\n\npub fn roll(r: Rand; low: Int, high: Int) -> Int {\n  rand.Secure.from(r).int(low: low, high: high)\n}\n\npub fn roll_low(r: Rand) -> Int {\n  rand.Secure.from(r).int(low: 1, high: 2)\n}\n\npub fn drop_it(s: take Stream) {}\n\npub fn eat(r: take stream.Reader<stream.Boxed>) {}\n\npub fn trimmed(s: String) -> String {\n  text.trim(s)\n}\n\npub fn trimmer() -> fn(String) -> String {\n  text.trim\n}\n";
         let source = || PackageSource {
             manifest: manifest.to_vec(),
             files: vec![("src/main.agl".to_string(), src.to_vec())],
@@ -468,6 +491,7 @@ mod tests {
                 "Hub",
                 "MaybeForeign",
                 "Open",
+                "Proved",
                 "StdContract",
                 "TakenDependency",
             ]
