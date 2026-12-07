@@ -1,0 +1,142 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found `Pct`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `List<Pct>`, found `List<Int>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `List<Int>`, found `List<Pct>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `List<Pct>`, found `List<Int>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `List<Int>`, found `List<Pct>`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Pct`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 31
+      }
+    }
+  }
+]

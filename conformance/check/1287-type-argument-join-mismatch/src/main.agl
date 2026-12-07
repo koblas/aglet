@@ -1,0 +1,180 @@
+module app
+
+type Pct = Int in 0..=100
+
+pub type Lost = | Lost
+
+fn fifty() -> Pct { 50 }
+
+fn big() -> Int { 150 }
+
+fn mk<T>(x: T; f: fn() -> T) -> List<T> {
+  [f()]
+}
+
+fn dup<T: Ord>(x: T) -> List<T> {
+  [x]
+}
+
+fn wrap<T>(x: T) -> List<T> {
+  [x]
+}
+
+fn r1() -> Result<Int, Lost> {
+  Ok(1)
+}
+
+fn r3() -> Result<String, Lost> {
+  Ok("x")
+}
+
+// Two values not built at the join that differ inside a type argument:
+// no type is covariant, so the later one is E0200, in either order
+// (decision RC-8c).
+fn two_fixed(xs: List<Pct>, ys: List<Int>; c: Bool) -> Int {
+  let a = if c { xs } else { ys }
+  let b = if c { ys } else { xs }
+  return a.len() + b.len()
+}
+
+// A value built at the join enters the slot another value fixes: E0700
+// at the leaf that no rule proves, in either order.
+fn site_first(xs: List<Pct>; c: Bool) -> String {
+  let a = if c { [big()] } else { xs }
+  return a
+}
+
+fn site_second(xs: List<Pct>; c: Bool) -> String {
+  let b = if c { xs } else { [big()] }
+  return b
+}
+
+// A literal widens a slot nothing fixes; the `return` shows the join.
+fn widened() -> String {
+  let a = [[150], [big()]]
+  return a
+}
+
+// The `Ok` slots must join for the error slots to.
+fn ok_slot(; c: Bool) -> Int {
+  let _ = if c { r1() } else { r3() }
+  return 0
+}
+
+// A literal widens a position nothing fixes, in either order.
+fn literal_first() -> String {
+  let a = [[5], [fifty()]]
+  return a
+}
+
+fn literal_second() -> String {
+  let a = [[fifty()], [5]]
+  return a
+}
+
+// A call that could make a `T` no argument shows is not built at the
+// join: it fixes its position (decision RC-8c).
+fn lambda_call(xs: List<Pct>) -> Int {
+  let a = [xs, mk(50, f: fn() { 500 })]
+  return a.len()
+}
+
+fn bounded_call(xs: List<Pct>) -> Int {
+  let a = [xs, dup(500)]
+  return a.len()
+}
+
+fn written_call() -> String {
+  let a = [[fifty()], wrap<Int>(big())]
+  return a
+}
+
+fn inner_first(xs: List<Pct>) -> Int {
+  let a = [[big()], xs]
+  return a.len()
+}
+
+fn inner_second(xs: List<Pct>) -> Int {
+  let a = [xs, [big()]]
+  return a.len()
+}
+
+fn ok_slot_swapped(; c: Bool) -> Int {
+  let _ = if c { r3() } else { r1() }
+  return 0
+}
+
+fn rs() -> Result<Int, String> {
+  Ok(1)
+}
+
+// A literal's error type is a member of the union (decision RC-8d), in a
+// list and an `if` alike: `Int | String` is not `String`.
+fn literal_error() -> List<Result<Int, String>> {
+  let r = [Ok(1), Err("a"), Err(2)]
+  return r
+}
+
+fn literal_error_beside() -> List<Result<Int, String>> {
+  let r = [rs(), Err(2)]
+  return r
+}
+
+fn literal_error_if(; c: Bool) -> Result<Int, String> {
+  let r = if c { rs() } else { Err(2) }
+  return r
+}
+
+// A later `if` joins its own branches, then enters the position another
+// value fixes: E0700 at `big()`, in either order.
+fn nested_if_fixed(xs: List<Pct>; c: Bool) -> Int {
+  let a = [xs, if c { [fifty()] } else { [big()] }]
+  let b = [if c { [big()] } else { [fifty()] }, xs]
+  return a.len() + b.len()
+}
+
+// Two tuples not built at the join that differ at one position: E0200
+// at the later, with the first's type at that position.
+fn tuple_fixed(t1: (Pct, Int), t2: (Int, Int)) -> Int {
+  let a = [(fifty(), 1), t1, t2]
+  let b = [(fifty(), 1), t2, t1]
+  return a.len() + b.len()
+}
+
+// Tuples of different lengths are one E0200, at the later one.
+fn tuple_arity(n: Int) -> Int {
+  let a = [
+    match n {
+      0 => (n, 1),
+      _ => (n, 1, 2),
+    },
+    (n, 1),
+  ]
+  let b = [[(n, 1), (n, 1, 2)], [(n, 1)]]
+  return a.len() + b.len()
+}
+
+fn same<T>(x: T; other: T) -> T { x }
+
+// A later list, `if` or `match` joins its own values, each held to the
+// first value's type at the top: E0200 at each that is not.
+fn held_mismatch(n: Int; c: Bool, d: Bool) -> Int {
+  let a = [
+    Some(1),
+    match n {
+      0 => 2,
+      _ => 3,
+    },
+  ]
+  let b = if c { [1] } else if d { 2 } else { 3 }
+  let e = same([1], other: if c { 2 } else { 3 })
+  let f = [Some(1), if c { return 0 } else { 2 }]
+  return a.len() + b.len() + e.len() + f.len()
+}
+
+// A function type is one leaf, fixed by the first value: the later
+// lambda's `big()` is held to `Pct` (decision RC-8c).
+fn lambda_leaf() -> Int {
+  let a = [[fn() { fifty() }], [fn() { big() }]]
+  return a.len()
+}

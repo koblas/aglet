@@ -1,0 +1,273 @@
+module app
+
+type Pct = Int in 0..=100
+
+pub type Lost = | Lost
+
+pub type Late = | Late
+
+fn fifty() -> Pct { 50 }
+
+fn big() -> Int { 150 }
+
+fn wrap<T>(x: T) -> List<T> {
+  [x]
+}
+
+fn r1() -> Result<Int, Lost> {
+  Ok(1)
+}
+
+fn r2() -> Result<Int, Lost | Late> {
+  Ok(2)
+}
+
+fn r4() -> Result<Int, Late> {
+  Ok(4)
+}
+
+fn ints(xss: List<List<Int>>) -> Int {
+  xss.len()
+}
+
+fn deep(xsss: List<List<List<Int>>>) -> Int {
+  xsss.len()
+}
+
+fn pcts(xss: List<List<Pct>>) -> Int {
+  xss.len()
+}
+
+fn pct_list(xs: List<Pct>) -> Int {
+  xs.len()
+}
+
+fn opts(xs: List<Option<Int>>) -> Int {
+  xs.len()
+}
+
+fn pairs(xs: List<(Int, Int)>) -> Int {
+  xs.len()
+}
+
+fn nested(xs: List<Option<Result<Int, Lost | Late>>>) -> Int {
+  xs.len()
+}
+
+fn lost(r: Result<Int, Lost>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(_) => 0,
+  }
+}
+
+fn either(r: Result<Int, Lost | Late>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(_) => 0,
+  }
+}
+
+// A join is pointwise inside type arguments over values built at the
+// join, in either order (decision RC-8c).
+fn inner(c: Int) -> Int {
+  let a = [[fifty()], [big()]]
+  let b = [[big()], [fifty()]]
+  let d = if c > 0 { [fifty()] } else { [big()] }
+  let e = [[d], [[big()]]]
+  return ints(a) + ints(b) + deep(e)
+}
+
+// Values that all lie in a refinement keep it at the slot.
+fn kept() -> Int {
+  let a = [[fifty()], [fifty()]]
+  return pcts(a)
+}
+
+// A value not built at the join fixes its slot; a literal built there
+// is proved to fit it.
+fn fixed(xs: List<Pct>; c: Bool) -> Int {
+  let a = if c { xs } else { [5] }
+  let b = if c { [5] } else { xs }
+  return pct_list(a) + pct_list(b)
+}
+
+// A generic call's result is built at the join at its own type
+// parameter.
+fn calls() -> Int {
+  let a = [wrap(fifty()), [big()]]
+  let b = [[big()], wrap(fifty())]
+  return ints(a) + ints(b)
+}
+
+fn options_and_tuples() -> Int {
+  let a = [Some(fifty()), Some(big())]
+  let b = [(fifty(), 1), (big(), 2)]
+  return opts(a) + pairs(b)
+}
+
+// `Result`'s error argument joins by union, in either order (DOC-SPEC
+// 4, subtyping rule 3; decision RC-8d).
+fn errors(; c: Bool) -> Int {
+  let a = if c { r1() } else { r2() }
+  let b = if c { r2() } else { r1() }
+  return either(a) + either(b)
+}
+
+fn disjoint(; c: Bool) -> Int {
+  let a = if c { r1() } else { r4() }
+  let b = if c { r4() } else { r1() }
+  return either(a) + either(b)
+}
+
+fn inside(; c: Bool) -> Int {
+  let a = [Some(r1()), Some(r2())]
+  let b = [Some(r2()), Some(r1())]
+  return nested(a) + nested(b)
+}
+
+fn open_error(; c: Bool) -> Int {
+  let a = if c { Ok(1) } else { r1() }
+  let b = if c { r1() } else { Ok(1) }
+  return lost(a) + lost(b)
+}
+
+// A `Never` value is left out inside a type argument too.
+fn never(n: Int) -> Int {
+  let a = [[todo], [n]]
+  let b = [[n], [todo]]
+  return ints(a) + ints(b)
+}
+
+fn arms(n: Int) -> Int {
+  let a = match n {
+    0 => [fifty()],
+    1 => [big()],
+    _ => [fifty()],
+  }
+  return ints([a])
+}
+
+fn same<T>(x: T; other: T) -> T { x }
+
+fn int_list(xs: List<Int>) -> Int {
+  xs.len()
+}
+
+fn opt(x: Option<Int>) -> Int {
+  match x {
+    Some(n) => n,
+    None => 0,
+  }
+}
+
+fn losts(xs: List<Result<Int, Lost>>) -> Int {
+  xs.len()
+}
+
+fn fns(xss: List<List<fn() -> Int>>) -> Int {
+  xss.len()
+}
+
+// A value whose type at a position is still open, as `None`'s, takes
+// no part there, and that type becomes the join's.
+fn open_value(n: Int; c: Bool) -> Int {
+  let a = if c { Some(n) } else { None }
+  let b = if c { None } else { Some(n) }
+  let d = [Some(n), None, Some(n)]
+  let e = [None, Some(n)]
+  let f = match n {
+    0 => Some(n),
+    _ => None,
+  }
+  let g = match n {
+    0 => None,
+    _ => Some(n),
+  }
+  return opt(a) + opt(b) + opts(d) + opts(e) + opt(f) + opt(g)
+}
+
+// A later list joins its own elements first: its first element does
+// not hold the rest to its type.
+fn later_lists(n: Int; c: Bool) -> Int {
+  let a = if c { [big()] } else { [fifty(), big()] }
+  let b = if c { [fifty(), big()] } else { [big()] }
+  let d = [[big()], [fifty(), big()]]
+  let e = [[big()], [fifty()], [fifty(), big()]]
+  let f = [[n], [fifty(), 500]]
+  let g = same([big()], other: [fifty(), big()])
+  let h = same([fifty(), big()], other: [big()])
+  return int_list(a) + int_list(b) + ints(d) + ints(e) + ints(f) + int_list(g) + int_list(h)
+}
+
+// So does a later `if` or `match`, in either branch order.
+fn later_branches(n: Int; c: Bool, d: Bool) -> Int {
+  let a = [[fifty()], if c { [fifty()] } else { [big()] }]
+  let b = [[fifty()], if c { [big()] } else { [fifty()] }]
+  let e = if c { [fifty()] } else if d { [fifty()] } else { [big()] }
+  let f = if c { [fifty()] } else if d { [big()] } else { [fifty()] }
+  let g = if c {
+    [fifty()]
+  } else {
+    if d {
+      [fifty()]
+    } else {
+      [big()]
+    }
+  }
+  let h = [
+    [fifty()],
+    match n {
+      0 => [fifty()],
+      _ => [big()],
+    },
+  ]
+  let i = [
+    [fifty()],
+    match n {
+      0 => [big()],
+      _ => [fifty()],
+    },
+  ]
+  let j = [Some(fifty()), Some(if c { fifty() } else { big() })]
+  let k = [Some(fifty()), Some(if c { big() } else { fifty() })]
+  return ints(a) +
+    ints(b) +
+    int_list(e) +
+    int_list(f) +
+    int_list(g) +
+    ints(h) +
+    ints(i) +
+    opts(j) +
+    opts(k)
+}
+
+// Tuple positions: a tuple not built at the join fixes each of them.
+fn tuples(t: (Int, Int)) -> Int {
+  let a = [[(fifty(), 1)], [(fifty(), 1), (big(), 2)]]
+  let b = [[(big(), 1)], [(fifty(), 1), (big(), 2)]]
+  let d = [t, (fifty(), 1)]
+  let e = [(fifty(), 1), t]
+  return a.len() + b.len() + pairs(d) + pairs(e)
+}
+
+// A function type is one leaf: a later lambda is typed against the
+// first's, and a `Pct` body fits an `Int` result.
+fn lambdas() -> Int {
+  let a = [[fn() { big() }], [fn() { fifty() }]]
+  return fns(a)
+}
+
+// A later list's first value is typed against the first list's element
+// type, so its lambda takes its parameter type from there.
+fn held_lambdas() -> Int {
+  let a = [[(fifty(), fn(x: Int) -> Int { x })], [(big(), fn(x) { x })]]
+  return a.len()
+}
+
+// Two values that leave the error argument open both take the union.
+fn open_errors() -> Int {
+  let a = [Ok(1), Ok(2), r1()]
+  let b = [r1(), Ok(1), Ok(2)]
+  return losts(a) + losts(b)
+}

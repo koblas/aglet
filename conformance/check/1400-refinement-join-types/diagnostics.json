@@ -220,71 +220,10 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
-    "fixes": [
-      {
-        "applicability": "review",
-        "edits": [
-          {
-            "replace": "Pct.of(big())",
-            "span": {
-              "end": {
-                "col": 29,
-                "line": 79
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 24,
-                "line": 79
-              }
-            }
-          }
-        ],
-        "title": "check it with `Pct.of`, which returns an `Option<Pct>`"
-      },
-      {
-        "applicability": "review",
-        "edits": [
-          {
-            "replace": "big().clamp(low: 0, high: 100)",
-            "span": {
-              "end": {
-                "col": 29,
-                "line": 79
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 24,
-                "line": 79
-              }
-            }
-          }
-        ],
-        "title": "clamp it into `Pct`"
-      }
-    ],
-    "message": "`Pct` takes 0..=100, but this value may be any `Int`",
-    "related": [],
-    "rule": "refinement-not-proved",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 29,
-        "line": 79
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 24,
-        "line": 79
-      }
-    }
-  },
-  {
     "code": "E0200",
     "docs": "agl explain E0200",
     "fixes": [],
-    "message": "expected `String`, found `List<List<Pct>>`",
+    "message": "expected `String`, found `List<List<Int>>`",
     "related": [],
     "rule": "type-mismatch",
     "severity": "error",

@@ -34,6 +34,7 @@ pub(super) use bound_types::{Phase, type_bounds};
 mod convert;
 mod exhaust;
 mod interval;
+mod join;
 mod linear;
 mod old;
 mod pattern;
@@ -105,6 +106,8 @@ struct Frame {
     errs_at: usize,
     /// A value `if`'s or `match`'s first branch that is not `Never`.
     first: Option<Ty>,
+    /// That branch's node.
+    first_node: Option<u32>,
     /// An `if` has an `else`.
     has_else: bool,
     /// The callee of a call, once its arguments are matched.
@@ -310,6 +313,18 @@ pub(crate) struct Walk<'e, 'a> {
     join_kids: HashSet<u32>,
     /// The values of each nested join that kept its base type, by node.
     join_leaves: HashMap<u32, Vec<(u32, Ty)>>,
+    /// The children of each list, tuple, `if`, `match` and container call,
+    /// by node, for the joins that hold them (design 295).
+    sites: HashMap<u32, join::Site>,
+    /// The argument nodes filling each position of a container call's
+    /// result, by argument list, until the list closes.
+    call_plans: HashMap<u32, Vec<Vec<u32>>>,
+    /// The type a later value of a join is typed against, by its first
+    /// value's node, with the variables to renew for each later value.
+    join_templates: HashMap<u32, (Ty, Vec<u32>)>,
+    /// The expected type of each list, `if` and `match` joining its own
+    /// values while it holds an open join variable, by node.
+    held_joins: HashMap<u32, Ty>,
     /// The type variables of calls' type parameters bounded by `Add`,
     /// `Sub` or `Mul`, which a refinement does not implement: found from
     /// a value, they settle at its base (DOC-SPEC 12, decision IV-14).
@@ -598,6 +613,10 @@ impl<'e, 'a> Walk<'e, 'a> {
             mut_self_calls: Vec::new(),
             join_kids: HashSet::new(),
             join_leaves: HashMap::new(),
+            sites: HashMap::new(),
+            call_plans: HashMap::new(),
+            join_templates: HashMap::new(),
+            held_joins: HashMap::new(),
             arith_vars: HashSet::new(),
             var_args: HashMap::new(),
             excused_calls: HashMap::new(),
@@ -987,7 +1006,7 @@ impl Walk<'_, '_> {
             return;
         };
         let expect = match self.child_expect(n, kind) {
-            Some(e) => e,
+            Some(e) => self.held_first(kind, e),
             None => {
                 self.skip = Some(n);
                 return;
@@ -1008,6 +1027,7 @@ impl Walk<'_, '_> {
             ..Frame::default()
         };
         self.setup(&mut frame);
+        self.hold_join(&mut frame);
         if kind == SyntaxKind::Lambda {
             self.lambdas.push(self.frames.len());
         }
@@ -1032,6 +1052,7 @@ impl Walk<'_, '_> {
         let tail = self.frames.last().is_some_and(|p| p.tail == Some(node));
         let errs_at = frame.errs_at;
         let ty = self.synth(frame);
+        self.release_join(node, &ty);
         if tail {
             self.missing_return(node, &ty, errs_at);
         }
@@ -1104,12 +1125,12 @@ impl Walk<'_, '_> {
         let p_live0 = parent
             .kids
             .iter()
-            .map(|(_, t)| t)
-            .find(|t| !matches!(self.tab.walk(t), Ty::Never))
+            .find(|(_, t)| !matches!(self.tab.walk(t), Ty::Never))
             .cloned();
         let p_range = parent.range;
         let p_has_else = parent.has_else;
         let p_first = parent.first.clone();
+        let p_first_node = parent.first_node;
         let p_op = parent.op;
         let p_pattern = parent.pattern;
         if kind.is_type() {
@@ -1322,7 +1343,7 @@ impl Walk<'_, '_> {
                         Expect::None => match p_first {
                             Some(t) if index == 2 => {
                                 self.join_kids.insert(n);
-                                Expect::Ty(self.join_expect(&t))
+                                Expect::Ty(self.join_expect(p_first_node, &t))
                             }
                             _ => Expect::None,
                         },
@@ -1336,7 +1357,7 @@ impl Walk<'_, '_> {
                     Expect::None => match p_first {
                         Some(t) => {
                             self.join_kids.insert(n);
-                            Expect::Ty(self.join_expect(&t))
+                            Expect::Ty(self.join_expect(p_first_node, &t))
                         }
                         None => Expect::None,
                     },
@@ -1377,9 +1398,9 @@ impl Walk<'_, '_> {
                     _ => None,
                 };
                 let joined = match (&elem, p_live0) {
-                    (None, Some(t)) => {
+                    (None, Some((first, t))) => {
                         self.join_kids.insert(n);
-                        Some(self.join_expect(&t))
+                        Some(self.join_expect(Some(first), &t))
                     }
                     _ => None,
                 };
@@ -1638,6 +1659,7 @@ impl Walk<'_, '_> {
         };
         if first && !never {
             parent.first = Some(ty.clone());
+            parent.first_node = Some(node);
         }
         parent.kids.push((node, ty));
     }
@@ -1963,6 +1985,7 @@ impl Walk<'_, '_> {
             }
             SyntaxKind::ArgList => {
                 self.close_arg_joins(n, &f.kids);
+                self.close_call_site(n, &f.kids);
                 self.path_args(&f.kids);
                 self.conversion_args(&f.kids);
                 Ty::Unit
@@ -1983,6 +2006,7 @@ impl Walk<'_, '_> {
             return ty;
         }
         self.node_tys.push((n, ty.clone()));
+        self.record_site(n, kind, &f.kids, f.has_else);
         match expect {
             Expect::Discard => self.discard(n, kind, &ty),
             Expect::Ty(e) => {
@@ -2065,19 +2089,6 @@ impl Walk<'_, '_> {
         }
     }
 
-    /// What a later branch, arm or element of a join with no expected type
-    /// is typed against: the first one's type `t`, or its base when `t` is
-    /// a refinement, so a base value enters no refinement (decision RC-8).
-    /// A base value beside another module's `pub opaque` refinement is
-    /// [`Self::join_opaque`]'s E0197.
-    fn join_expect(&self, t: &Ty) -> Ty {
-        let r = self.tab.resolve(t);
-        if self.env.refinement_base(&r).is_none() {
-            return t.clone();
-        }
-        self.env.root(&r)
-    }
-
     /// The first level of `t`'s refinement chain that is another module's
     /// `pub opaque` refinement.
     fn opaque_level(&self, t: &Ty) -> Option<Ty> {
@@ -2087,41 +2098,10 @@ impl Walk<'_, '_> {
     }
 
     /// The type of a join with no expected type, of values `vals` whose
-    /// first that is not `Never` has type `first` (DOC-SPEC 4, subtyping
-    /// rule 1; decision RC-8):
-    /// - a later value that does not fit the first's base has its E0200:
-    ///   `Unknown`, so no use after it reports the same cause (#264);
-    /// - a value at another module's opaque refinement: that refinement,
-    ///   with E0197 at each base value (DOC-SPEC 3, Visibility);
-    /// - otherwise the first level of `first`'s refinement chain that every
-    ///   value lies in, else its base. A literal lies in none.
+    /// first that is not `Never` has type `first` (DOC-SPEC 4; decisions
+    /// RC-8, RC-8c, RC-8d): [`Self::join_values`].
     fn join_of(&mut self, vals: &[(u32, Ty)], first: Ty) -> Ty {
-        let vals: Vec<(u32, Ty)> = vals
-            .iter()
-            .map(|(n, t)| (*n, self.tab.resolve(t)))
-            .filter(|(_, t)| !matches!(t, Ty::Never | Ty::Unknown))
-            .collect();
-        let head = self.tab.resolve(&first);
-        let want = self.join_expect(&head);
-        let mut past_first = false;
-        for (n, t) in &vals {
-            if !past_first && *t == head {
-                past_first = true;
-                continue;
-            }
-            if !self.trial(|w| w.unify_top(t, &want)) || self.mismatched_at(*n) {
-                return Ty::Unknown;
-            }
-        }
-        if let Some(o) = self.join_opaque(&vals) {
-            return o;
-        }
-        let head = self.tab.resolve(&first);
-        if self.env.refinement_base(&head).is_none() {
-            return first;
-        }
-        self.join_level(&vals, &head)
-            .unwrap_or_else(|| self.env.root(&head))
+        self.join_values(vals).unwrap_or(first)
     }
 
     /// The type of a join whose node `n` has the expected type `e`, of
@@ -2231,7 +2211,11 @@ impl Walk<'_, '_> {
         }
         for (at, t) in &base_values {
             let (at, t) = (*at, t);
-            if self.inside_mismatch(at) {
+            // A leaf an inner join reported is not reported again.
+            let span = self.ast.span(at);
+            if self.inside_mismatch(at)
+                || self.out.iter().any(|d| d.code == "E0197" && d.span == span)
+            {
                 continue;
             }
             let lit = matches!(self.ast.kind(at), Some(SyntaxKind::Literal))
@@ -3557,6 +3541,7 @@ impl Walk<'_, '_> {
             );
             self.feed_failed_call(&callee);
         }
+        self.plan_call_site((call_node, callee_node, list), &callee, &args, &expects);
         self.open_arg_joins(list, &callee, &args, &mut expects);
         if let Some(f) = self.frames.last_mut() {
             f.callee = Some(callee);
@@ -3656,7 +3641,7 @@ impl Walk<'_, '_> {
             self.try_unify(&first, &t);
         }
         self.join_kids.insert(expr);
-        Some(Expect::Ty(self.join_expect(&first)))
+        Some(Expect::Ty(self.join_expect(Some(head), &first)))
     }
 
     /// Settles the argument joins of list `list` from its typed arguments

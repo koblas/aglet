@@ -300,6 +300,26 @@
     }
   },
   {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`score.Score` is `pub opaque`: only its own module makes its values, so this `Int` cannot be one here, even one that fits",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 54
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 54
+      }
+    }
+  },
+  {
     "code": "E0200",
     "docs": "agl explain E0200",
     "fixes": [],

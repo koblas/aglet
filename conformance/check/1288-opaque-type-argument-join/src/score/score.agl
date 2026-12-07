@@ -1,0 +1,21 @@
+module app.score
+
+pub opaque type Score = Int in 0..=100
+
+pub fn make(n: Int) -> Score {
+  if n < 0 {
+    0
+  } else if n > 100 {
+    100
+  } else {
+    n
+  }
+}
+
+pub opaque type Grade = Score in 0..=10
+
+pub opaque type Other = Int in 0..=50
+
+pub fn grade() -> Grade { 1 }
+
+pub fn other() -> Other { 1 }
