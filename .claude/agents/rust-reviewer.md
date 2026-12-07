@@ -34,6 +34,8 @@ Brief gives commit slice started from. Read `.claude/skills/rust-compiler/SKILL.
 - Bug fix comes with test that failed before fix.
 - No test depends on wall-clock time, network, or `HashMap` order.
 
+**Finding callers.** Diff changes signature or what function promises → check every caller: LSP `workspaceSymbol` with the name, then `incomingCalls` or `findReferences` at line it gives. `rg` for everything else. "No symbols found" on first call → still indexing; retry once.
+
 **Running inputs.** Write every adversarial input to `$TMPDIR` first, then run all in one Bash call (`for f in $TMPDIR/review-*/*.agl; do echo "== $f"; target/debug/agl check "$f"; done`), not one call per input. Each call re-sends whole context.
 
 ## Report

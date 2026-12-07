@@ -59,7 +59,8 @@ Dependency rule: arrows point toward syntax.
 - **Narrow loop while working**, e.g. `cargo nextest run -p agl-syntax lexer::` (or `cargo test`). Run full `.claude/scripts/verify.sh` once, at end.
 - **Edit loop is clippy, not `check`:** `cargo clippy -p <every crate you touched> --all-targets --keep-going -- -D warnings`. `check` hides lints until gate runs; without `--keep-going` signature change reports one crate per round.
 - **Wrap anything that can hang in `timeout`**, e.g. `timeout 120 cargo test -p agl-syntax <name>`. Lexer/parser loop making no progress looks like slow test until timeout gives exit code.
-- **Find code with LSP tool first** (rust-analyzer, from `rust-analyzer-lsp` plugin + devenv's toolchain): go to definition, find references, list file symbols. Doesn't miss caller through re-export or trait. Fall back to `rg` for non-symbol text (error code, string, comment), or when tool reports no server.
-- **Before changing signature,** find every caller, tests included: LSP references on function, or `rg -n '\.name\('`. Caller list = size of change.
+- **Find definitions and outlines with `rg`,** several searches in one call.
+- **Before changing signature,** or when name is shared by several items, find every caller, tests included: LSP `workspaceSymbol` with the name, then `incomingCalls` or `findReferences` at line it gives (rust-analyzer, from `rust-analyzer-lsp` plugin + devenv's toolchain). Doesn't miss caller through re-export or trait, doesn't hit same-named function. Caller list = size of change. Tool reports no server → `rg -n '\.name\('`.
+- **LSP traps.** "No symbols found" on first call = still indexing; retry once. Never `documentSymbol` on large file: prints every field.
 - **No tests that only assert value just set,** no tests asserting absence after refactor. Test behaviour.
 - **Never pipe gate command** through `head`, `tail`, `grep` without `set -o pipefail`. Pipe masks exit status.

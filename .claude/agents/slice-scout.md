@@ -19,7 +19,7 @@ Brief names issues, spec sections, cache file. Work outward from those:
 2. **Spec.** Cache file is markdown: `rg -n '^#' <file>` for headings, then named sections, then `rg -n` for each code, keyword, type issues mention. Find every `IMP-*` pitfall and `W-*` weak point touching them (notes tab's cache, if brief gives one).
 3. **Decisions.** `rg -n '<code or id>' docs/decisions.md | cut -c1-220`. File >300 KB: never print it or whole section.
 4. **Earlier notes.** `rg -ln '<code or keyword>' docs/design`, then `rg -n '^#'` in hits. Point at sections; never read note whole.
-5. **Code.** LSP tool for definitions, references, file symbols. `rg -n` for codes + strings. Find where each code registered (`crates/agl-syntax/src/codes.rs`), where rule checked today, functions slice must change or call.
+5. **Code.** `rg -n` for definitions, codes + strings, several searches in one call. Find where each code registered (`crates/agl-syntax/src/codes.rs`), where rule checked today, functions slice must change or call.
 6. **Cases.** `ls conformance/<kind> | rg '<keyword>'` and `rg -ln '<code>' conformance/<kind>`. Name cases already pinning nearby rules.
 
 ## Keep your own context small

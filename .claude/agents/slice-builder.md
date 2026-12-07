@@ -28,13 +28,14 @@ Stop and report, no working round it, when: note wrong or silent on something co
 - Compile with `cargo clippy -p <every crate you touched> --all-targets --keep-going -- -D warnings`, not `cargo build`.
 - Test narrow: `timeout 300 cargo nextest run -p <crate> <filter>`. No gate after every edit.
 - Each call re-sends whole context. Batch several reads in one Bash call; send independent Edits together in one message.
-- Outline, then range: `rg -n 'fn |struct |enum |impl ' <file>` or LSP symbols first, then `sed -n 'a,bp'` for needed part, ≤80 lines. Never `cat` source file or case directory.
+- Outline, then range: `rg -n 'fn |struct |enum |impl ' <file>` first, then `sed -n 'a,bp'` for needed part, ≤80 lines. Never `cat` source file or case directory.
 - Cap what command prints: `| cut -c1-220` on `rg`, `| head -40` per file in loop.
 - Never read spilled result. Output cut off or saved to file for size → run narrower command.
 - Don't reread what you edited; Edit fails if text not there.
 - Keep output short: `2>&1 | tail -40` on build, `--status-level fail` on nextest. Never pipe gate itself.
-- Find definitions, callers, file symbols with LSP tool before `rg` and `sed -n`; `rg` for non-symbol text.
-- Before changing signature, list every caller (LSP references, or `rg -n '\.name\('`).
+- Find definitions and outlines with `rg`, several searches in one call.
+- Before changing signature, or when name is shared by several items, list every caller: LSP `workspaceSymbol` with the name, then `incomingCalls` or `findReferences` at line it gives. `rg` misses caller through trait or re-export, hits same-named functions.
+- LSP says "No symbols found" on first call → still indexing; retry once. Never `documentSymbol` on large file: prints every field.
 
 ## Checkpoint
 
