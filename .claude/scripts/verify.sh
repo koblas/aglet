@@ -56,4 +56,16 @@ accept=$(find conformance -mindepth 2 -maxdepth 2 -type d -name '0*' | wc -l | t
 reject=$(find conformance -mindepth 2 -maxdepth 2 -type d -name '1*' | wc -l | tr -d ' ')
 echo "conformance: $accept accepting, $reject rejecting"
 
+# Record the tree the gate passed on. .claude/scripts/guard.py lets
+# `gh pr create` through only when HEAD's tree is this one, so a pull request
+# is opened for what was checked. The tree is the working tree as it would be
+# committed (git add -A), built in a scratch index.
+stamp="$(git rev-parse --absolute-git-dir)/aglet-verify-ok"
+if [ "$failed" -eq 0 ]; then
+	tree=$(GIT_INDEX_FILE="$dir/index" sh -c 'git read-tree HEAD && git add -A && git write-tree')
+	echo "$tree" >"$stamp"
+else
+	rm -f "$stamp"
+fi
+
 exit "$failed"
