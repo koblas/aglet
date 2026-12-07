@@ -315,6 +315,7 @@ impl Interp<'_> {
             root: Some(String::new()),
             read_only: false,
             hosts: None,
+            world: 0,
         }));
         let outer = std::mem::replace(&mut self.scope, gs);
         let r = self.call_value(&body, vec![cap], loc);

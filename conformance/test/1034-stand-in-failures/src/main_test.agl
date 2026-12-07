@@ -1,0 +1,43 @@
+module app
+
+import std.testing
+
+fn double(size: Int) -> Int {
+  size * 2
+}
+
+// A foreign call with no stand-in fails the test (DOC-SPEC 8, rule 5).
+fn test_no_stand_in(t: Test) {
+  t.equal(padded(1), want: 3)
+}
+
+// Only a foreign function can be stood in for (decision SI-2).
+fn test_a_target_that_is_not_foreign(t: Test) {
+  testing.stand_in(t.io, plain, with: double)
+  t.equal(plain(2), want: 2)
+}
+
+// The failure is not a trap: `isolate` does not catch it (decision SI-1).
+fn test_no_stand_in_inside_isolate_is_not_caught(t: Test) {
+  let r = t.io.isolate(fn(io) { padded(1) })
+  t.equal(r, want: Ok(3))
+}
+
+// In a task, it ends the test at once (decision TK-8).
+fn test_no_stand_in_in_a_task_ends_the_test(t: Test) {
+  let n = t.io
+    .group(fn(g) {
+      let a = g.spawn(fn(io) { padded(1) })
+      return a.join()
+    })
+  t.equal(n, want: 3)
+}
+
+fn test_registers_one(t: Test) {
+  testing.stand_in(t.io, bound, with: double)
+}
+
+// A stand-in registered in one test is gone in the next.
+fn test_a_stand_in_does_not_outlive_its_test(t: Test) {
+  t.equal(bound(5), want: 10)
+}

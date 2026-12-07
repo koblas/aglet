@@ -1,0 +1,21 @@
+module app
+
+// Each test has a budget of its own (decision TL-13): each of these takes
+// most of the package's 16,000 steps, and all pass.
+fn test_a_long_loop_within_the_budget(t: Test) {
+  t.equal(sum_to(1000), want: 499500)
+}
+
+fn test_another_test_starts_a_fresh_count(t: Test) {
+  t.equal(sum_to(1000), want: 499500)
+}
+
+fn test_tasks_within_the_budget(t: Test) {
+  let n = t.io
+    .group(fn(g) {
+      let a = g.spawn(fn(io) { sum_to(300) })
+      let b = g.spawn(fn(io) { sum_to(300) })
+      return a.join() + b.join()
+    })
+  t.equal(n, want: 89700)
+}

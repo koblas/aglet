@@ -47,6 +47,8 @@ pub(crate) struct Conn {
 pub(crate) struct Listener {
     rx: Arc<End>,
     key: (String, u16),
+    /// The world it listens in (TS-R1).
+    world: u32,
 }
 
 /// The body of a task a serve loop starts for one connection or request:
@@ -284,6 +286,7 @@ fn pipe(world: &mut World) -> Eval<(Outgoing, Incoming)> {
 /// the connections or requests waiting in its backlog are dropped, so
 /// their peers see a reset (NS-4).
 pub(crate) fn close_listener(world: &mut World, l: &Listener) {
+    let was = world.switch(l.world);
     if world
         .listeners
         .get(&l.key)
@@ -291,6 +294,7 @@ pub(crate) fn close_listener(world: &mut World, l: &Listener) {
     {
         world.listeners.remove(&l.key);
     }
+    world.switch(was);
     if let Some(c) = world.sched.chans.get_mut(l.rx.chan as usize) {
         let dropped = std::mem::take(&mut c.buf);
         drop(dropped);
@@ -507,7 +511,11 @@ impl Interp<'_> {
         // it runs on this task; a trap in it is this task's trap.
         let child = self.world.child(net.scope, None);
         let resp = self.in_scope(child, |i| {
-            i.call_value(&handler, vec![Cap::of(CapKind::Io, child), req], loc)
+            i.call_value(
+                &handler,
+                vec![Cap::of_in(CapKind::Io, child, i.world.current), req],
+                loc,
+            )
         })?;
         if self.world.blocked(net.scope) {
             return Ok(self.cancelled());
@@ -600,7 +608,11 @@ impl Interp<'_> {
         self.world
             .listeners
             .insert(key.clone(), Listening { chan, http });
-        Ok(Ok(self.world.alloc(Res::Listener(Listener { rx, key }))))
+        Ok(Ok(self.world.alloc(Res::Listener(Listener {
+            rx,
+            key,
+            world: self.world.current,
+        }))))
     }
 
     /// The oldest item in listener `id`'s backlog, waiting in `scope` while
@@ -854,7 +866,7 @@ mod tests {
             .map_err(|_| "chan")?
             .buf
             .push_back(Value::Unit);
-        let l = w.alloc(Res::Listener(Listener { rx, key }));
+        let l = w.alloc(Res::Listener(Listener { rx, key, world: 0 }));
         w.sweep();
         assert_eq!(w.listeners.len(), 1);
         drop(l);

@@ -1,0 +1,14 @@
+ok    app.test_a_directory_rename_moves_its_tree
+ok    app.test_a_directory_cannot_go_inside_itself
+ok    app.test_a_directory_cannot_replace_a_file
+ok    app.test_a_list_sees_children_only
+ok    app.test_a_list_of_a_file_fails
+ok    app.test_making_under_a_missing_parent_is_not_found
+ok    app.test_a_write_at_a_root_is_a_directory
+ok    app.test_modified_follows_the_clock
+ok    app.test_rfc3339_reads_every_form
+ok    app.test_a_whole_buffer_is_read_back
+ok    app.test_the_root_checks_in_order
+ok    app.test_create_through_a_read_only_view_is_denied
+
+12 tests: 12 passed, 0 failed

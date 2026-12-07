@@ -15,6 +15,13 @@
 //! closes the first such cycle a search from the constants in unit and
 //! source order meets (decision CN-2); pure recursion among functions is
 //! no E0260.
+//!
+//! E0263 uses the same graph: a constant whose initializer can reach a
+//! foreign function, through the bodies of the functions it calls (spec
+//! section 5, "Constants"; ruling #317). It is static too, and follows
+//! interface dispatch, but not a function value: the evaluator reports a
+//! foreign call through one when it meets it. A path through another
+//! constant is that constant's own E0263.
 
 use super::{Env, Reach};
 use crate::items::ItemKind;
@@ -36,6 +43,8 @@ struct Node {
     at: Span,
     name: String,
     constant: bool,
+    /// A `foreign fn`: no body, so no edges of its own.
+    foreign: bool,
 }
 
 /// An edge: the node reached, and the reference's span in the source's
@@ -59,6 +68,7 @@ pub(crate) fn check(env: &Env<'_>, reach: &[Vec<(Span, Reach)>], out: &mut [Vec<
         at: Span::default(),
         name: String::new(),
         constant: false,
+        foreign: false,
     });
     // A reference whose site already has a diagnostic adds no edge: a call
     // the type pass rejected must not also close a cycle (one diagnostic
@@ -82,6 +92,7 @@ pub(crate) fn check(env: &Env<'_>, reach: &[Vec<(Span, Reach)>], out: &mut [Vec<
         .map(|(i, c)| ((c.unit, c.decl), i))
         .collect();
     let edges = edges(env, &nodes, &index, reach, &errors);
+    foreign_reach(env, &nodes, &edges, out);
     let comp = components(&edges);
     // How many nodes each set holds, so a cycle is found without a scan.
     let mut sizes = vec![0usize; nodes.len()];
@@ -206,10 +217,14 @@ fn collect(env: &Env<'_>) -> Vec<Node> {
                     owner = Some((n, ty));
                     continue;
                 }
-                Some(SyntaxKind::ConstDecl) => true,
-                Some(SyntaxKind::FnDecl) => false,
+                Some(SyntaxKind::ConstDecl) => (true, false),
+                Some(SyntaxKind::FnDecl) => (false, false),
+                Some(SyntaxKind::ForeignDecl) if ast.has_keyword(n, agl_syntax::Keyword::Fn) => {
+                    (false, true)
+                }
                 _ => continue,
             };
+            let (constant, foreign) = constant;
             let Some(t) = ast.lower(n) else { continue };
             let name = match owner {
                 Some((_, ty)) if !ty.is_empty() => format!("{ty}.{}", ast.text(t)),
@@ -222,6 +237,7 @@ fn collect(env: &Env<'_>) -> Vec<Node> {
                 at: ast.token_span(t),
                 name,
                 constant,
+                foreign,
             });
         }
     }
@@ -258,7 +274,7 @@ fn edges(
             let tos: Vec<usize> = match r {
                 Reach::Item(it)
                     if it.kind == ItemKind::Const
-                        || (it.kind == ItemKind::Fn
+                        || (matches!(it.kind, ItemKind::Fn | ItemKind::Foreign)
                             && !taken_at.contains(&(span.start, span.end))) =>
                 {
                     index
@@ -297,6 +313,109 @@ fn edges(
         es.sort_by_key(|(_, s)| s.start);
     }
     edges
+}
+
+/// E0263 at each constant whose initializer reaches a foreign function
+/// through function bodies only. One walk back from the foreign functions
+/// marks each function that reaches one and the next step on its way, so
+/// the cost is one pass over the graph however many constants there are.
+fn foreign_reach(env: &Env<'_>, nodes: &[Node], edges: &[Vec<Edge>], out: &mut [Vec<Diagnostic>]) {
+    if !nodes.iter().any(|n| n.foreign) {
+        return;
+    }
+    let hub = nodes.len().saturating_sub(1);
+    let mut back: Vec<Vec<usize>> = vec![Vec::new(); nodes.len()];
+    for (from, es) in edges.iter().enumerate() {
+        for &(to, _) in es {
+            if let Some(b) = back.get_mut(to) {
+                b.push(from);
+            }
+        }
+    }
+    // `next[i]`: the node after `i` on a shortest way to a foreign
+    // function, and the span of the reference that takes it there.
+    let mut next: Vec<Option<(usize, Span)>> = vec![None; nodes.len()];
+    let mut reached = vec![false; nodes.len()];
+    let mut queue: VecDeque<usize> = VecDeque::new();
+    for (i, n) in nodes.iter().enumerate() {
+        if n.foreign
+            && let Some(r) = reached.get_mut(i)
+        {
+            *r = true;
+            queue.push_back(i);
+        }
+    }
+    while let Some(n) = queue.pop_front() {
+        for &p in back.get(n).map(Vec::as_slice).unwrap_or_default() {
+            let through = nodes.get(p).is_some_and(|x| !x.constant && !x.foreign);
+            if p == hub || !through || reached.get(p) != Some(&false) {
+                continue;
+            }
+            let span = edges
+                .get(p)
+                .and_then(|es| es.iter().find(|&&(to, _)| to == n))
+                .map_or(Span::default(), |&(_, s)| s);
+            if let (Some(r), Some(x)) = (reached.get_mut(p), next.get_mut(p)) {
+                *r = true;
+                *x = Some((n, span));
+            }
+            queue.push_back(p);
+        }
+    }
+    for c in nodes.iter().enumerate().filter(|(_, n)| n.constant) {
+        let (i, node) = c;
+        // The constant's first reference, in source order, that leads to
+        // foreign code.
+        let Some(&(first, at)) = edges.get(i).and_then(|es| {
+            es.iter().find(|&&(to, _)| {
+                to != hub
+                    && nodes.get(to).is_some_and(|n| !n.constant)
+                    && reached.get(to) == Some(&true)
+            })
+        }) else {
+            continue;
+        };
+        let mut path = vec![first];
+        let mut at_node = first;
+        while let Some(Some((to, _))) = next.get(at_node) {
+            path.push(*to);
+            at_node = *to;
+            if path.len() > nodes.len() {
+                break;
+            }
+        }
+        let name = |k: &usize| nodes.get(*k).map_or("?", |n| n.name.as_str()).to_string();
+        let target = path.last().map(name).unwrap_or_default();
+        let via: Vec<String> = path
+            .iter()
+            .take(path.len().saturating_sub(1).min(PATH_NAMES))
+            .map(|k| format!("calls `{}`, which ", name(k)))
+            .collect();
+        let more = if path.len().saturating_sub(1) > PATH_NAMES {
+            "…, which "
+        } else {
+            ""
+        };
+        let message = format!(
+            "the constant `{}` is evaluated at compile time, where no foreign code runs: its initializer {}{more}calls the foreign function `{target}`",
+            node.name,
+            via.concat(),
+        );
+        let span = env
+            .units
+            .get(node.unit)
+            .and_then(|u| u.ast())
+            .and_then(|ast| crate::lower::const_value(&ast, node.decl).map(|v| ast.span(v)))
+            .unwrap_or(node.at);
+        let mut d = Diagnostic::error("E0263", span, message);
+        d.related.push(Related {
+            span: at,
+            message: "the call that leads to foreign code".to_string(),
+        });
+        if let Some(v) = out.get_mut(node.unit) {
+            v.push(d);
+        }
+    }
 }
 
 /// The node of unit `u` whose declaration holds `span`. `nodes` is in

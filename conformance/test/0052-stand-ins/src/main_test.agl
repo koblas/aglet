@@ -1,0 +1,82 @@
+module app
+
+import std.bytes
+import std.testing
+import std.time
+
+fn double(size: Int) -> Int {
+  size * 2
+}
+
+fn triple(size: Int) -> Int {
+  size * 3
+}
+
+fn sleep_for(clock: Clock, ms: Int) -> Int {
+  clock.sleep(time.ms(ms)).or(())
+  return ms
+}
+
+fn append(out: mut Bytes; input: Bytes, level: Int32) -> Int {
+  out = bytes.concat([out, input])
+  return input.len()
+}
+
+fn test_a_stand_in_runs_in_place_of_the_call(t: Test) {
+  testing.stand_in(t.io, bound, with: double)
+  t.equal(padded(10), want: 21)
+}
+
+fn test_a_later_stand_in_replaces_the_earlier(t: Test) {
+  testing.stand_in(t.io, bound, with: double)
+  testing.stand_in(t.io, bound, with: triple)
+  t.equal(bound(10), want: 30)
+}
+
+fn test_a_function_literal_stands_in(t: Test) {
+  testing.stand_in(t.io, bound, with: fn(n: Int) -> Int { n + 100 })
+  t.equal(bound(1), want: 101)
+}
+
+fn test_a_stand_in_gets_the_capability(t: Test) {
+  testing.stand_in(t.io, wait_ms, with: sleep_for)
+  t.equal(waited(t.io), want: 5)
+  t.equal(t.io.elapsed(), want: time.ms(5))
+}
+
+fn test_a_mut_argument_comes_back(t: Test) {
+  testing.stand_in(t.io, compress_into, with: append)
+  t.equal(packed_twice("ab".to_bytes()), want: "abab".to_bytes())
+}
+
+fn test_a_task_calls_the_stand_in(t: Test) {
+  testing.stand_in(t.io, bound, with: double)
+  let n = t.io
+    .group(fn(g) {
+      let a = g.spawn(fn(io) { bound(3) })
+      let b = g.spawn(fn(io) { bound(4) })
+      return a.join() + b.join()
+    })
+  t.equal(n, want: 14)
+}
+
+fn test_a_stand_in_registered_in_a_task_is_seen_by_the_test(t: Test) {
+  t.io
+    .group(fn(g) {
+      let a = g.spawn(fn(io) { testing.stand_in(io, bound, with: triple) })
+      a.join()
+    })
+  t.equal(bound(2), want: 6)
+}
+
+fn overflowing(size: Int) -> Int {
+  size + 9223372036854775807
+}
+
+fn test_a_trap_in_a_stand_in_is_an_ordinary_trap(t: Test) {
+  testing.stand_in(t.io, bound, with: overflowing)
+  match t.io.isolate(fn(io) { bound(1) }) {
+    Ok(_) => t.fail("the overflow was not caught"),
+    Err(trap) => t.equal(trap.kind, want: Overflow),
+  }
+}

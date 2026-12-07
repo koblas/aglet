@@ -36,12 +36,28 @@ pub(crate) enum Stop {
     /// While `agl check` evaluates constants: the step budget ran out
     /// (E0262, not a trap).
     Unfinished,
+    /// While `agl check` evaluates constants: a call of the foreign
+    /// function named, which the static E0263 pass did not see (through a
+    /// function value).
+    ForeignConst(String),
     /// No task can run and no timer is pending: what each task waits for
     /// (DOC-SPEC 11, "Scheduling"; design 045).
     Deadlock(Vec<String>),
     /// The task was ended by its group, which is failing for another
     /// reason; never reported.
     Killed,
+    /// The test passed its step budget (decision TL-13): the budget, and
+    /// who was running, as the deadlock report names a task.
+    Steps {
+        budget: u64,
+        who: String,
+    },
+    /// A foreign call with no stand-in (decision SI-1): the text of the
+    /// failure.
+    NoStandIn(String),
+    /// A test API used against its rule, not a trap: a stand-in for what
+    /// is not foreign (SI-2), a task in a second world (TS-R1).
+    Misuse(String),
 }
 
 #[derive(Clone, Debug)]
@@ -124,6 +140,9 @@ pub(crate) struct Interp<'p> {
     pub(crate) task: Option<crate::sched::TaskCtx<'p>>,
     /// The deepest host stack this spawned task has touched (TK-13).
     pub(crate) stack_peak: usize,
+    /// How many constant initializers are being evaluated: a constant is a
+    /// compile-time value, so it never sees a test's stand-ins.
+    in_const: u32,
 }
 
 pub(crate) fn fail<T>(stop: Stop, loc: Loc) -> Eval<T> {
@@ -186,6 +205,7 @@ impl<'p> Interp<'p> {
             scope: 0,
             task: None,
             stack_peak: 0,
+            in_const: 0,
         }
     }
 
@@ -212,6 +232,7 @@ impl<'p> Interp<'p> {
             scope: start.scope,
             task: Some(start.ctx.clone()),
             stack_peak: 0,
+            in_const: 0,
         }
     }
 
@@ -238,6 +259,7 @@ impl<'p> Interp<'p> {
             scope: 0,
             task: None,
             stack_peak: 0,
+            in_const: 0,
         }
     }
 
@@ -263,6 +285,7 @@ impl<'p> Interp<'p> {
             scope: self.scope,
             task: None,
             stack_peak: self.stack_peak,
+            in_const: self.in_const,
         }
     }
 
@@ -274,6 +297,15 @@ impl<'p> Interp<'p> {
     /// evaluation, in [`Interp::eval`] and in work that recurses outside
     /// it (a sequence's cursor).
     pub(crate) fn enter(&mut self, loc: Loc) -> Eval<()> {
+        if self.task.is_some() {
+            // A test's steps are counted in the world the baton carries,
+            // so every task draws on one budget (decision TL-13).
+            let steps = &mut self.world.sched.steps;
+            *steps = steps.saturating_add(1);
+            if *steps > self.budget.limits.test_steps {
+                return self.out_of_steps(loc);
+            }
+        }
         self.budget.stacks = self.world.sched.stacks;
         match self.budget.step() {
             None => Ok(()),
@@ -287,6 +319,33 @@ impl<'p> Interp<'p> {
             ),
             Some(Exceeded::Heap) => self.out_of_memory(loc),
         }
+    }
+
+    /// The test passed its step budget: a stop, not a trap, naming the
+    /// task that was running.
+    #[inline(never)]
+    fn out_of_steps<T>(&self, loc: Loc) -> Eval<T> {
+        let id = self.task.as_ref().map_or(0, |t| t.id);
+        let who = match self
+            .world
+            .sched
+            .tasks
+            .get(id as usize)
+            .and_then(|t| t.spawned)
+        {
+            Some(at) => format!(
+                "task {id} (spawned at {})",
+                crate::position_text(self.prog, at)
+            ),
+            None => "the test".to_string(),
+        };
+        fail(
+            Stop::Steps {
+                budget: self.budget.limits.test_steps,
+                who,
+            },
+            loc,
+        )
     }
 
     /// DOC-SPEC 9's `OutOfMemory`: the heap passed its limit.
@@ -369,10 +428,16 @@ impl<'p> Interp<'p> {
     /// Runs test function `func` with a fresh stack, in a simulated world
     /// seeded with `seed` (its scheduler and its `Rand`, decision SD-2):
     /// its result, or why it stopped.
-    pub(crate) fn run_test(&mut self, func: FuncId, seed: u64) -> Result<Value, Failure> {
+    pub(crate) fn run_test(
+        &mut self,
+        func: FuncId,
+        seed: u64,
+        integration: bool,
+    ) -> Result<Value, Failure> {
         self.frames.clear();
         self.calls.clear();
         self.world = World::new(seed);
+        self.world.integration = integration;
         self.scope = 0;
         self.budget = Budget::start(self.budget.limits);
         self.reports.clear();
@@ -393,6 +458,86 @@ impl<'p> Interp<'p> {
                 stack: None,
             }),
         }
+    }
+
+    /// The body of foreign function `func` (DOC-SPEC 8, rule 5): calls
+    /// the stand-in the test registered with the frame's parameters, and
+    /// puts each `mut` parameter's final value back for the caller. With
+    /// none registered the test fails at the call, not as a trap
+    /// (decision SI-1).
+    #[inline(never)]
+    fn foreign(&mut self, func: FuncId) -> Eval<Value> {
+        let Some(f) = self.prog.funcs.get(func as usize) else {
+            return internal("an unknown function");
+        };
+        let at = self.here;
+        // A constant is evaluated at compile time, where no foreign code
+        // runs (E0263, decision SI-6).
+        if self.in_const > 0 && self.checking {
+            return fail(Stop::ForeignConst(f.name.clone()), at);
+        }
+        // Only a test's simulation runs stand-ins: a constant is a
+        // compile-time value with no test world (decision SI-6), and an
+        // integration test calls the real function, compiled (DOC-SPEC 8,
+        // rule 5; SI-5).
+        let why = if self.in_const > 0 {
+            Some("a foreign call in a constant")
+        } else if self.world.integration {
+            Some("a foreign call in an integration test")
+        } else {
+            None
+        };
+        if let Some(why) = why {
+            return fail(
+                Stop::Unsupported(format!(
+                    "not built yet in the bootstrap interpreter: {why} (foreign code)"
+                )),
+                at,
+            );
+        }
+        // The world of the first capability argument, else the test's
+        // (decision TS-R1).
+        let world = f
+            .params
+            .iter()
+            .find_map(
+                |p| match self.frames.last().and_then(|fr| fr.get(p.slot as usize)) {
+                    Some(Value::Cap(c)) => Some(c.world),
+                    _ => None,
+                },
+            )
+            .unwrap_or(0);
+        let was = self.world.switch(world);
+        let found = self.world.stand_ins.get(&func).cloned();
+        self.world.switch(was);
+        let Some(with) = found else {
+            return fail(
+                Stop::NoStandIn(format!(
+                    "no stand-in for foreign function `{}`: register one with `testing.stand_in`",
+                    f.name
+                )),
+                at,
+            );
+        };
+        let mut args = Vec::with_capacity(f.params.len());
+        let mut mut_at = Vec::new();
+        for (k, p) in f.params.iter().enumerate() {
+            args.push(self.take_slot(p.slot)?);
+            if p.mode == Mode::Mut {
+                mut_at.push(k);
+            }
+        }
+        if mut_at.is_empty() {
+            return self.call_value(&with, args, at);
+        }
+        let (v, mut finals) = self.call_value_out(&with, args, &mut_at, at)?;
+        for &k in &mut_at {
+            let out = finals.get_mut(k).and_then(Option::take);
+            if let (Some(p), Some(out)) = (f.params.get(k), out) {
+                self.set_slot(p.slot, out)?;
+            }
+        }
+        Ok(v)
     }
 
     // ---- frames ----
@@ -502,7 +647,7 @@ impl<'p> Interp<'p> {
                     "io" => CapKind::Io,
                     _ => return internal("an unknown capability accessor"),
                 };
-                Ok(Cap::of(kind, c.scope))
+                Ok(Cap::of_in(kind, c.scope, c.world))
             }
             Value::Data(d)
                 if field_index(self.prog, d, name).is_some()
@@ -708,10 +853,12 @@ impl<'p> Interp<'p> {
         if self.checking {
             self.budget.set_steps(0);
         }
+        self.in_const += 1;
         let r = match self.eval(&c.body) {
             Ok(v) | Err(Flow::Return(v) | Flow::Leave(v)) => Ok(v),
             Err(e) => Err(e),
         };
+        self.in_const -= 1;
         if self.checking {
             self.budget.set_steps(outer);
         }
@@ -747,6 +894,10 @@ impl<'p> Interp<'p> {
             Stop::Cycle(c) => crate::consts::FaultKind::Cycle { reads: *c },
             Stop::Unfinished => crate::consts::FaultKind::Unfinished {
                 budget: self.budget.limits.steps.unwrap_or_default(),
+            },
+            Stop::ForeignConst(name) => crate::consts::FaultKind::Foreign {
+                name: name.clone(),
+                at: f.loc,
             },
             Stop::Unsupported(what) if what.starts_with("internal error") => {
                 crate::consts::FaultKind::Internal(what.clone())
@@ -1021,6 +1172,7 @@ impl<'p> Interp<'p> {
                 self.test_op(*op, &vals, *loc)
             }
             Expr::Unsupported { what, loc } => fail(Stop::Unsupported(what.clone()), *loc),
+            Expr::Foreign { func, .. } => self.foreign(*func),
         }
     }
 
@@ -1415,7 +1567,30 @@ impl<'p> Interp<'p> {
             Some(v) if self.map_err == Some(op) => trace::of(prog, v).cloned(),
             _ => None,
         };
-        let out = f(self, owner, values, loc)?;
+        // A native acts on the world of its first capability (TS-R1); one
+        // that would start a task is refused there.
+        let world = values.iter().find_map(|v| match v {
+            Value::Cap(c) if c.world != 0 => Some(c.world),
+            _ => None,
+        });
+        let out = match world {
+            None => f(self, owner, values, loc)?,
+            Some(k) => {
+                let name = prog.std.get(op as usize).map_or("", |r| r.name.as_str());
+                if SPAWNS.contains(&(owner, name)) {
+                    return fail(
+                        Stop::Misuse(format!(
+                            "no task runs in a second simulated world: `{owner}.{name}` needs the test's `Io`"
+                        )),
+                        loc,
+                    );
+                }
+                let was = self.world.switch(k);
+                let out = f(self, owner, values, loc);
+                self.world.switch(was);
+                out?
+            }
+        };
         Ok(match receiver {
             Some(base) => trace::continue_from(prog, out, Some(&*base), site),
             None => trace::start_if_missing(prog, out, site),
@@ -1805,6 +1980,17 @@ impl<'p> Interp<'p> {
                     });
                 }
             }
+            TestOp::Simulated => {
+                // The seed's 64-bit two's complement, as `Seeded.from`.
+                let seed = match arg(0) {
+                    Value::Int(n, _) => i64::try_from(n)
+                        .map(|n| u64::from_ne_bytes(n.to_ne_bytes()))
+                        .unwrap_or_default(),
+                    _ => return internal("a seed that is no Int"),
+                };
+                let k = self.world.add_world(seed);
+                return Ok(Cap::of_in(CapKind::Io, 0, k));
+            }
             TestOp::Fail => {
                 let reason = match &arg(0) {
                     Value::Str(s) => s.str().to_string(),
@@ -1816,6 +2002,15 @@ impl<'p> Interp<'p> {
         Ok(Value::Unit)
     }
 }
+
+/// The std members that start tasks, which a second world refuses
+/// (DOC-SPEC 11: no task runs in it).
+const SPAWNS: &[(&str, &str)] = &[
+    ("Io", "group"),
+    ("task", "each"),
+    ("net", "serve"),
+    ("http", "serve"),
+];
 
 /// The `mut` arguments of a call: each one's position and place.
 type MutPlaces<'a> = Vec<(usize, &'a Place)>;
@@ -1980,6 +2175,7 @@ fn loc_of(e: &Expr) -> Option<Loc> {
         | Expr::ErrAt { loc, .. }
         | Expr::Test { loc, .. }
         | Expr::Unsupported { loc, .. }
+        | Expr::Foreign { loc, .. }
         | Expr::Todo(loc) => Some(*loc),
         _ => None,
     }

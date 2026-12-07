@@ -1,4 +1,5 @@
-//! E0261 and E0262, and E0260 for a cycle the static check does not
+//! E0261 and E0262, E0263 for a foreign call through a function value,
+//! and E0260 for a cycle the static check does not
 //! follow: what evaluating each constant's initializer finds (spec
 //! section 5, "Constants"; design 035).
 //!
@@ -89,6 +90,17 @@ fn diagnostic(
                     group_digits(budget)
                 ),
             ))
+        }
+        FaultKind::Foreign { name: callee, at } => {
+            let span = ast.span(const_value(&ast, decl.node)?);
+            let mut text = format!(
+                "the constant `{name}` is evaluated at compile time, where no foreign code runs: evaluating its initializer calls the foreign function `{callee}` through a function value"
+            );
+            if let Some(at) = at {
+                let file = prog.files.get(at.file as usize).map_or("?", String::as_str);
+                text.push_str(&format!(", at {file}:{}:{}", at.line, at.col));
+            }
+            Some(Diagnostic::error("E0263", span, text))
         }
         FaultKind::Internal(_) => None,
     }

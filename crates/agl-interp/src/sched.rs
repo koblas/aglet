@@ -204,6 +204,9 @@ pub(crate) struct Sched {
     /// The deepest host stack each live spawned task has touched, summed
     /// (TK-13).
     pub(crate) stacks: usize,
+    /// Evaluation steps the test has taken, across its tasks (decision
+    /// TL-13).
+    pub(crate) steps: u64,
     /// Seeded like `Rand`, a stream of its own (decision TK-2).
     rng: SplitMix64,
 }
@@ -219,6 +222,7 @@ impl Sched {
             timers: Vec::new(),
             ready: Vec::new(),
             stacks: 0,
+            steps: 0,
             rng: SplitMix64::new(seed),
         }
     }
@@ -658,6 +662,16 @@ impl<'p> Interp<'p> {
     /// [`Interp::yield_point`] with no wait, [`Interp::switch`] with one.
     /// Only a real wait is ever stored as [`TState::Blocked`].
     fn pause(&mut self, wait: Option<Wait>, scope: u32, loc: Loc) -> Eval<()> {
+        // The baton always carries the test's world in place: a second
+        // world's state goes back to its side first, and returns after
+        // (decision TS-R1).
+        let was = self.world.switch(0);
+        let r = self.pause_in(wait, scope, loc);
+        self.world.switch(was);
+        r
+    }
+
+    fn pause_in(&mut self, wait: Option<Wait>, scope: u32, loc: Loc) -> Eval<()> {
         if self.task.is_none() {
             return match wait {
                 None => Ok(()),

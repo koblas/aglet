@@ -1,0 +1,14 @@
+FAIL  app.test_a_spinning_test
+      src/main_test.agl:6:3: did not finish within 16000 evaluation steps
+        the test was running
+FAIL  app.test_a_spinning_task
+      src/main_test.agl:14:32: did not finish within 16000 evaluation steps
+        task 1 (spawned at src/main_test.agl:14:15) was running
+FAIL  app.test_the_budget_counts_every_task
+      src/main_test.agl:24:32: did not finish within 16000 evaluation steps
+        task 2 (spawned at src/main_test.agl:24:15) was running
+FAIL  app.test_a_spin_inside_isolate_is_not_caught
+      src/main_test.agl:32:33: did not finish within 16000 evaluation steps
+        the test was running
+
+4 tests: 0 passed, 4 failed

@@ -1,0 +1,15 @@
+module app.spec.live
+
+import std.testing
+import app
+
+fn double(size: Int) -> Int {
+  size * 2
+}
+
+// An integration test calls the real function, compiled (DOC-SPEC 8, rule
+// 5): a stand-in does not apply, and the interpreter cannot (SI-5).
+fn test_an_integration_test_calls_the_real_function(t: Test) {
+  testing.stand_in(t.io, app.bound, with: double)
+  t.equal(app.bound(3), want: 6)
+}

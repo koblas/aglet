@@ -1,0 +1,5 @@
+ok    app.test_a_long_loop_within_the_budget
+ok    app.test_another_test_starts_a_fresh_count
+ok    app.test_tasks_within_the_budget
+
+3 tests: 3 passed, 0 failed

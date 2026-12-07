@@ -136,6 +136,26 @@ pub(crate) enum Node {
     Dir { modified: i128 },
 }
 
+/// What a second world from `t.simulated(seed: n)` has of its own
+/// (DOC-SPEC 11; decision TS-R1): its file system, hosts and listeners,
+/// environment and platform, console, log, scripted programs,
+/// stand-ins and `Rand`. The clock, the scopes, the resources and the
+/// scheduler are the test's.
+#[derive(Debug, Default)]
+pub(crate) struct Side {
+    files: BTreeMap<String, Node>,
+    env: BTreeMap<String, String>,
+    platform: Option<Value>,
+    stdin: VecDeque<String>,
+    printed: Vec<String>,
+    log: Vec<String>,
+    programs: BTreeMap<String, Value>,
+    hosts: BTreeMap<String, Value>,
+    stand_ins: BTreeMap<u32, Value>,
+    rand: Option<SplitMix64>,
+    listeners: BTreeMap<(String, u16), Listening>,
+}
+
 #[derive(Debug)]
 pub(crate) struct World {
     /// Virtual nanoseconds since 1970 (the instant's representation).
@@ -155,6 +175,19 @@ pub(crate) struct World {
     /// The hosts `testing.host` scripted, by lower-case name, with their
     /// handlers (design 047).
     pub(crate) hosts: BTreeMap<String, Value>,
+    /// The stand-in `testing.stand_in` registered for each foreign
+    /// function, by its id (decisions SI-1 to SI-3).
+    pub(crate) stand_ins: BTreeMap<u32, Value>,
+    /// The second worlds `t.simulated` made, world `k` at `k - 1`; while
+    /// world `k` is [`World::current`], its state and the test's have
+    /// traded places (DOC-SPEC 11; decision TS-R1).
+    pub(crate) others: Vec<Side>,
+    /// The world whose state the per-world fields hold now: 0 for the
+    /// test's.
+    pub(crate) current: u32,
+    /// Whether the running test is an integration test, whose foreign
+    /// calls run compiled and so are not built here (decision SI-5).
+    pub(crate) integration: bool,
     pub(crate) rand: SplitMix64,
     /// The stream readers, writers and memory sources, connections and
     /// listeners made so far, by the index a `Value::Res` holds (designs
@@ -201,6 +234,10 @@ impl World {
             log: Vec::new(),
             programs: BTreeMap::new(),
             hosts: BTreeMap::new(),
+            stand_ins: BTreeMap::new(),
+            others: Vec::new(),
+            current: 0,
+            integration: false,
             rand: SplitMix64::new(seed),
             res: Vec::new(),
             live_res: Vec::new(),
@@ -224,11 +261,63 @@ impl World {
             log: Vec::new(),
             programs: BTreeMap::new(),
             hosts: BTreeMap::new(),
+            stand_ins: BTreeMap::new(),
+            others: Vec::new(),
+            current: 0,
+            integration: false,
             rand: SplitMix64::new(0),
             res: Vec::new(),
             live_res: Vec::new(),
             listeners: BTreeMap::new(),
             sched: crate::sched::Sched::new(0),
+        }
+    }
+
+    /// A new second world seeded with `seed` (`t.simulated`): its number.
+    pub(crate) fn add_world(&mut self, seed: u64) -> u32 {
+        let mut files = BTreeMap::new();
+        files.insert(String::new(), Node::Dir { modified: self.now });
+        self.others.push(Side {
+            files,
+            rand: Some(SplitMix64::new(seed)),
+            ..Side::default()
+        });
+        u32::try_from(self.others.len()).unwrap_or(u32::MAX)
+    }
+
+    /// Makes world `k`'s state the one the per-world fields hold, and
+    /// returns the world that held them, for the caller to switch back.
+    pub(crate) fn switch(&mut self, k: u32) -> u32 {
+        let was = self.current;
+        if was != k {
+            self.trade(was);
+            self.trade(k);
+            self.current = k;
+        }
+        was
+    }
+
+    /// Swaps the per-world fields with world `k`'s side; the test's world
+    /// has none.
+    fn trade(&mut self, k: u32) {
+        let Some(side) = (k as usize)
+            .checked_sub(1)
+            .and_then(|i| self.others.get_mut(i))
+        else {
+            return;
+        };
+        std::mem::swap(&mut self.files, &mut side.files);
+        std::mem::swap(&mut self.env, &mut side.env);
+        std::mem::swap(&mut self.platform, &mut side.platform);
+        std::mem::swap(&mut self.stdin, &mut side.stdin);
+        std::mem::swap(&mut self.printed, &mut side.printed);
+        std::mem::swap(&mut self.log, &mut side.log);
+        std::mem::swap(&mut self.programs, &mut side.programs);
+        std::mem::swap(&mut self.hosts, &mut side.hosts);
+        std::mem::swap(&mut self.stand_ins, &mut side.stand_ins);
+        std::mem::swap(&mut self.listeners, &mut side.listeners);
+        if let Some(r) = side.rand.as_mut() {
+            std::mem::swap(&mut self.rand, r);
         }
     }
 

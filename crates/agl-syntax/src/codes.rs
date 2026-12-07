@@ -329,6 +329,9 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0262", "unfinished-constant", false,
         "constant initializer does not finish",
         "A constant's initializer is evaluated at compile time, within a budget of 100,000,000 evaluation steps: each expression evaluated, and each item a sequence yields, is one step. An initializer that has not finished when the budget runs out has no value, and the program does not compile. Running out of the budget is not a trap.\n\nExample: `let spin: Int = forever()`, where `forever` loops with `for {}` and never breaks.\n\nFix: make the computation end, or compute the value at run time in a function.";
+    "E0263", "foreign-constant", false,
+        "constant initializer calls foreign code",
+        "A constant's initializer is evaluated at compile time, where no foreign code runs, so it must not reach a `foreign fn`, directly or through the bodies of the functions it calls. The check is static: a call on a branch evaluation would not take counts, and so does a call through an interface bound. A call through a function value is reported when evaluation meets it.\n\nExample: `let limit: Int = bound(3)`, where `foreign fn bound(size: Int) -> Int = \"ZSTD_compressBound\"`.\n\nFix: compute the value in a function and call it at run time, or write the constant's value out.";
     "E0310", "positional-same-type", false,
         "two positional parameters share a type",
         "Positional parameters are told apart by type, so two of them must not have the same declared type; a call could swap them unseen. The receiver does not count.\n\nExample: `fn span(start: Int, end: Int)`.\n\nFix: label one or both after `;`: `fn span(start: Int; end: Int)`, called `span(0, end: 9)`.";

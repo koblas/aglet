@@ -1,0 +1,46 @@
+module app
+
+foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
+
+// A function that calls foreign code runs at run time, not in a constant.
+pub fn padded(size: Int) -> Int {
+  bound(size) + 1
+}
+
+fn plain(size: Int) -> Int {
+  size * 2
+}
+
+// A constant that reaches no foreign function is fine (E0263).
+pub let limit: Int = plain(3)
+
+pub let doubled: Int = limit * 2
+
+pub interface Sized {
+  fn size(self) -> Int
+}
+
+pub type Box = { n: Int }
+
+impl Sized for Box {
+  fn size(self) -> Int {
+    self.n
+  }
+}
+
+fn measure<T: Sized>(x: T) -> Int {
+  x.size()
+}
+
+fn apply(f: fn(Int) -> Int) -> Int {
+  f(1)
+}
+
+// Naming a foreign function runs nothing (decision TL-6).
+pub let named: fn(Int) -> Int = bound
+
+// A call through a function value that is not foreign.
+pub let applied: Int = apply(plain)
+
+// An interface bound whose impls reach no foreign code.
+pub let measured: Int = measure(Box(4))

@@ -1,0 +1,34 @@
+module app
+
+// A test that never ends stops at the package's budget, the same step on
+// every host (decision TL-13).
+fn test_a_spinning_test(t: Test) {
+  spin()
+}
+
+// A spinning task holds the baton; the budget is the test's, across its
+// tasks, so the task is named.
+fn test_a_spinning_task(t: Test) {
+  t.io
+    .group(fn(g) {
+      let a = g.spawn(fn(io) { spin() })
+      a.join()
+    })
+}
+
+// Two tasks that each fit share one budget, which they pass together.
+fn test_the_budget_counts_every_task(t: Test) {
+  let n = t.io
+    .group(fn(g) {
+      let a = g.spawn(fn(io) { sum_to(1000) })
+      let b = g.spawn(fn(io) { sum_to(1000) })
+      return a.join() + b.join()
+    })
+  t.equal(n, want: 999000)
+}
+
+// The stop is not a trap: `isolate` does not catch it.
+fn test_a_spin_inside_isolate_is_not_caught(t: Test) {
+  let r = t.io.isolate(fn(io) { spin() })
+  t.equal(r, want: Ok(()))
+}

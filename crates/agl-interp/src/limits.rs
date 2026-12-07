@@ -25,6 +25,9 @@ pub struct Limits {
     /// time; past them it stops with [`Exceeded::Steps`], E0262, which is
     /// not a trap. `None` for tests, which run as long as they run.
     pub steps: Option<u64>,
+    /// Evaluation steps one test may take, counted across all its tasks;
+    /// past them it stops, not as a trap (decision TL-13).
+    pub test_steps: u64,
 }
 
 impl Limits {
@@ -34,6 +37,7 @@ impl Limits {
         stack: STACK_SIZE - (64 << 20),
         heap: 512 << 20,
         steps: None,
+        test_steps: TEST_STEPS,
     };
 
     /// The limits of compile-time evaluation: a test's, and the step
@@ -48,6 +52,11 @@ impl Limits {
 /// TL-7): each expression the interpreter evaluates, and each item a
 /// sequence yields, is one step.
 pub const COMPILE_TIME_STEPS: u64 = 100_000_000;
+
+/// A test's step budget (decision TL-13): far above the heaviest test of
+/// the conformance suite, about 37 million steps, and never wall time, so
+/// a test that spins stops at the same step on every host.
+pub const TEST_STEPS: u64 = 1_000_000_000;
 
 impl Default for Limits {
     fn default() -> Self {
@@ -211,6 +220,7 @@ mod tests {
         stack: 64 << 10,
         heap: 1 << 20,
         steps: Some(10),
+        test_steps: 10,
     };
 
     #[test]

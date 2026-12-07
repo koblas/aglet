@@ -98,6 +98,29 @@ pub(super) const ENTRIES: &[Entry] = &[
         i.world.programs.insert(name, handler);
         Ok(Value::Unit)
     }),
+    Entry(&["testing"], "stand_in", |i, _, a, loc| {
+        // Only a foreign function has a stand-in (decision SI-2); a later
+        // one replaces an earlier, for the rest of the test (SI-3).
+        let target = match arg(a, 1)? {
+            Value::Func(crate::value::Callable::Named(id))
+                if i.program()
+                    .funcs
+                    .get(*id as usize)
+                    .is_some_and(|f| matches!(f.body, agl_ir::Expr::Foreign { .. })) =>
+            {
+                *id
+            }
+            _ => {
+                return fail(
+                    Stop::Misuse("`testing.stand_in`: the target is not a foreign function".into()),
+                    loc,
+                );
+            }
+        };
+        let with = arg(a, 2)?.clone();
+        i.world.stand_ins.insert(target, with);
+        Ok(Value::Unit)
+    }),
     Entry(&["testing"], "env", |i, _, a, _| {
         let name = text(a, 1)?.str().to_string();
         let value = text(a, 2)?.str().to_string();
@@ -180,7 +203,11 @@ impl Interp<'_> {
     /// cancelled before the body returned, its value discarded (IMP-18).
     pub(crate) fn timed(&mut self, child: u32, body: &Value, loc: Loc) -> Eval<Value> {
         let v = self.in_scope(child, |i| {
-            i.call_value(body, vec![Cap::of(CapKind::Io, child)], loc)
+            i.call_value(
+                body,
+                vec![Cap::of_in(CapKind::Io, child, i.world.current)],
+                loc,
+            )
         })?;
         let timed = self.prog().prelude.timed;
         let out = self
@@ -218,7 +245,11 @@ impl Interp<'_> {
     /// (decision SM-11).
     fn isolate(&mut self, body: &Value, child: u32, loc: Loc) -> Eval<Value> {
         let ran = self.in_scope(child, |i| {
-            i.call_value(body, vec![Cap::of(CapKind::Io, child)], loc)
+            i.call_value(
+                body,
+                vec![Cap::of_in(CapKind::Io, child, i.world.current)],
+                loc,
+            )
         });
         match ran {
             Ok(v) => Ok(self.result(Ok(v))),

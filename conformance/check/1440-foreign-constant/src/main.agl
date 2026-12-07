@@ -1,0 +1,59 @@
+module app
+
+foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
+
+pub interface Sized {
+  fn size(self) -> Int
+}
+
+pub type Box = { n: Int }
+
+pub type Plain = { n: Int }
+
+impl Sized for Plain {
+  fn size(self) -> Int {
+    self.n
+  }
+}
+
+impl Sized for Box {
+  fn size(self) -> Int {
+    bound(self.n)
+  }
+}
+
+fn padded(size: Int) -> Int {
+  bound(size) + 1
+}
+
+fn twice(size: Int) -> Int {
+  padded(size) * 2
+}
+
+fn measure<T: Sized>(x: T) -> Int {
+  x.size()
+}
+
+// A direct call.
+pub let direct: Int = bound(3)
+
+// Through the bodies of the functions it calls.
+pub let nested: Int = twice(3)
+
+// On a branch evaluation would not take: the check is static.
+pub let unreached: Int = if false { bound(1) } else { 1 }
+
+// Through an interface bound.
+pub let measured: Int = measure(Box(4))
+
+// A call through an interface bound counts every impl of the member,
+// as for E0260: `Box.size` reaches foreign code, so this does too, though
+// `Plain.size` does not (decision SI-6).
+pub let only_plain: Int = measure(Plain(4))
+
+// A function literal's body is code written in the initializer: it
+// counts, like a branch evaluation would not take (decision SI-6).
+pub let held: fn(Int) -> Int = fn(n: Int) -> Int { bound(n) }
+
+// A constant that only reads one of those gets nothing of its own.
+pub let reader: Int = direct + 1

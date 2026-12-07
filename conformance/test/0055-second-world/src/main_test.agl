@@ -1,0 +1,109 @@
+module app
+
+import std.bytes
+import std.fs
+import std.http
+import std.net
+import std.testing
+import std.time
+
+fn one(clock: Clock) -> String { "one" }
+
+fn two(clock: Clock) -> String { "two" }
+
+fn v1() -> String { "1.0" }
+
+fn test_a_second_world_has_its_own_files(t: Test) -> Result<(), fs.Error | Cancelled> {
+  let other = t.simulated(seed: 1)
+  testing.file(other, "a", content: "other")
+  testing.file(t.io, "b", content: "test")
+  t.equal(other.fs.read_string("a")?, want: "other")
+  t.equal(other.fs.read_string("b"), want: Err(fs.NotFound("b")))
+  t.equal(t.io.fs.read_string("a"), want: Err(fs.NotFound("a")))
+  other.fs.write_string("c", content: "written")?
+  t.equal(other.fs.read_string("c")?, want: "written")
+  t.equal(t.io.fs.read_string("c"), want: Err(fs.NotFound("c")))
+  return Ok(())
+}
+
+fn test_a_writer_publishes_to_its_world(t: Test) -> Result<(), fs.Error | Cancelled> {
+  let other = t.simulated(seed: 1)
+  let w = other.fs.create("out")?
+  w.write("data".to_bytes()).or(())
+  w.finish().or(())
+  t.equal(other.fs.read_string("out")?, want: "data")
+  t.equal(t.io.fs.read_string("out"), want: Err(fs.NotFound("out")))
+  return Ok(())
+}
+
+// The seed is the world's own: `--explore` (this case's arguments) and
+// `--seed` change the test's world only (decision SD-2).
+fn test_its_rand_follows_its_own_seed(t: Test) {
+  let a = t.simulated(seed: 1)
+  let b = t.simulated(seed: 1)
+  let drawn = a.rand.bytes(4)
+  t.equal(drawn, want: b.rand.bytes(4))
+  t.equal(drawn, want: bytes.from_hex("c15c0289").or("".to_bytes()))
+}
+
+fn test_it_shares_the_clock(t: Test) {
+  let other = t.simulated(seed: 2)
+  other.clock.sleep(time.seconds(2)).or(())
+  t.equal(t.io.elapsed(), want: time.seconds(2))
+  t.equal(other.now(), want: t.io.now())
+}
+
+fn test_its_console_env_and_log_are_its_own(t: Test) {
+  let other = t.simulated(seed: 3)
+  testing.env(other, "MODE", value: "other")
+  t.equal(other.env.get("MODE"), want: Some("other"))
+  t.equal(t.io.env.get("MODE"), want: None)
+  other.console.print("to other").or(())
+  t.io.console.print("to test").or(())
+  t.equal(testing.printed(other), want: ["to other"])
+  t.equal(testing.printed(t.io), want: ["to test"])
+  other.log.info("logged")
+  t.equal(testing.log_lines(t.io), want: [])
+  t.equal(testing.log_lines(other).len(), want: 1)
+}
+
+fn test_its_hosts_are_its_own(t: Test) {
+  let other = t.simulated(seed: 4)
+  testing.host(other, "api.test", handler: hello)
+  t.equal(
+    http.get(other.net, "http://api.test/")
+      .map(fn(r) { r.status }),
+    want: Ok(200),
+  )
+  t.equal(
+    http.get(t.io.net, "http://api.test/")
+      .map(fn(r) { r.status }),
+    want: Err(http.Connect(net.Unreachable)),
+  )
+}
+
+fn test_a_scope_inside_it_stays_in_it(t: Test) {
+  let other = t.simulated(seed: 5)
+  testing.file(other, "a", content: "x")
+  let r = other.within(time.seconds(1), fn(io) { io.fs.read_string("a") })
+  t.equal(r, want: Finished(Ok("x")))
+}
+
+fn test_a_stand_in_belongs_to_its_world(t: Test) {
+  let other = t.simulated(seed: 6)
+  testing.stand_in(t.io, stamp, with: one)
+  testing.stand_in(other, stamp, with: two)
+  testing.stand_in(t.io, version, with: v1)
+  t.equal(stamped(t.io), want: "one")
+  t.equal(stamped(other), want: "two")
+  t.equal(version(), want: "1.0")
+}
+
+// With no capability argument the test's world decides, even inside a
+// scope of the second world.
+fn test_a_call_with_no_capability_uses_the_test_world(t: Test) {
+  let other = t.simulated(seed: 6)
+  testing.stand_in(t.io, version, with: v1)
+  testing.stand_in(other, version, with: fn() -> String { "2.0" })
+  t.equal(other.within(time.seconds(1), fn(io) { inner(io) }), want: Finished("1.0"))
+}

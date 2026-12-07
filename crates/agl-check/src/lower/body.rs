@@ -74,6 +74,9 @@ pub(super) fn function(cx: &Cx<'_>, f: u32, name: String, map: Vec<(ParamId, Ty)
     let mut b = Body::new(cx);
     b.map = map;
     let loc = b.loc(f);
+    // A foreign function has no body, so the walk binds no parameter: each
+    // gets a slot of its own, which its stand-in receives.
+    let foreign = cx.ast.kind(f) == Some(SyntaxKind::ForeignDecl);
     let mut params = Vec::new();
     let mut names = Vec::new();
     if let Some(list) = cx.ast.node_of(f, SyntaxKind::ParamList) {
@@ -92,6 +95,8 @@ pub(super) fn function(cx: &Cx<'_>, f: u32, name: String, map: Vec<(ParamId, Ty)
                 let s = b.fresh();
                 b.self_slot = Some(s);
                 s
+            } else if foreign {
+                b.fresh()
             } else {
                 b.binding(p)
             };
@@ -106,9 +111,13 @@ pub(super) fn function(cx: &Cx<'_>, f: u32, name: String, map: Vec<(ParamId, Ty)
             names.push((shown, slot));
         }
     }
-    let body = match cx.ast.node_of(f, SyntaxKind::Block) {
-        Some(blk) => b.expr(blk),
-        None => Expr::Unsupported {
+    let foreign = foreign
+        .then(|| cx.ids.funcs.get(&(cx.file as usize, f)).copied())
+        .flatten();
+    let body = match (cx.ast.node_of(f, SyntaxKind::Block), foreign) {
+        (Some(blk), _) => b.expr(blk),
+        (None, Some(func)) => Expr::Foreign { func, loc },
+        (None, None) => Expr::Unsupported {
             what: not_built("a function with no body", "foreign code"),
             loc,
         },
@@ -870,7 +879,7 @@ impl<'c, 'a> Body<'c, 'a> {
                     Some(&id) => Expr::Const(id),
                     None => self.unsupported(n, "internal error: an unknown constant".into()),
                 },
-                ItemKind::Fn => match self.func_of(it, n) {
+                ItemKind::Fn | ItemKind::Foreign => match self.func_of(it, n) {
                     Ok(f) => Expr::Func(f),
                     Err(why) => self.unsupported(n, why),
                 },
@@ -1533,6 +1542,7 @@ impl<'c, 'a> Body<'c, 'a> {
             "not_equal" => TestOp::NotEqual,
             "check" => TestOp::Check,
             "fail" => TestOp::Fail,
+            "simulated" => TestOp::Simulated,
             "forall" => return self.unsupported(n, not_built("`t.forall`", "step 6")),
             other => return self.unsupported(n, not_built(&format!("`t.{other}`"), "step 5")),
         };

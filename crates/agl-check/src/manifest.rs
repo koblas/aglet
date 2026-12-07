@@ -37,6 +37,7 @@ impl LimitSettings {
             calls: self.calls.unwrap_or(base.calls),
             heap: self.heap.unwrap_or(base.heap),
             stack: self.stack.map_or(base.stack, |s| s.min(base.stack)),
+            test_steps: self.steps.unwrap_or(base.test_steps),
             steps: match base.steps {
                 Some(_) => self.steps.or(base.steps),
                 None => None,
@@ -394,11 +395,20 @@ mod tests {
         assert_eq!(test.heap, 2 << 20);
         // The stack share never grows past the default.
         assert_eq!(test.stack, agl_interp::Limits::DEFAULT.stack);
-        assert_eq!(test.steps, None, "tests have no step budget");
+        assert_eq!(test.steps, None, "tests have no compile-time step budget");
         let compile = l.apply(agl_interp::Limits::COMPILE_TIME);
         assert_eq!(compile.steps, agl_interp::Limits::COMPILE_TIME.steps);
         let steps = limits_of("[bootstrap.limits]\nsteps = 5\n").expect("valid");
         assert_eq!(steps.apply(agl_interp::Limits::COMPILE_TIME).steps, Some(5));
+        assert_eq!(steps.apply(agl_interp::Limits::DEFAULT).test_steps, 5);
+        assert_eq!(
+            limits_of("[bootstrap.limits]\ncalls = 10\n")
+                .expect("valid")
+                .apply(agl_interp::Limits::DEFAULT)
+                .test_steps,
+            agl_interp::Limits::DEFAULT.test_steps,
+            "a test keeps the default budget unless `steps` is set"
+        );
         assert_eq!(limits_of("").expect("none"), LimitSettings::default());
     }
 

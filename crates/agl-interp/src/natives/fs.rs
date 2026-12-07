@@ -112,29 +112,30 @@ pub(super) fn publish_bytes(
 /// `write_bytes` checks, done at `create` (decision ST-2).
 fn creatable(i: &Interp<'_>, c: &Cap, p: &str) -> Result<String, Fault> {
     let at = writable(c, p)?;
-    match i.world.files.get(world::parent(&at)) {
-        Some(Node::Dir { .. }) if !at.is_empty() => {}
-        _ => return Err(not_found(p)),
-    }
-    if matches!(i.world.files.get(&at), Some(Node::Dir { .. })) {
-        return Err(failed("is a directory"));
-    }
+    writable_file(i, &at, p)?;
     Ok(at)
 }
 
 /// Puts `data` at canonical path `at`, which the caller wrote as `shown`:
 /// its parent must be a directory, and `at` must not be one.
 fn publish(i: &mut Interp<'_>, at: String, shown: &str, data: Arc<[u8]>) -> Result<(), Fault> {
-    match i.world.files.get(world::parent(&at)) {
-        Some(Node::Dir { .. }) if !at.is_empty() => {}
-        _ => return Err(not_found(shown)),
-    }
-    if matches!(i.world.files.get(&at), Some(Node::Dir { .. })) {
-        return Err(failed("is a directory"));
-    }
+    writable_file(i, &at, shown)?;
     let modified = i.world.now;
     i.world.files.insert(at, Node::File { data, modified });
     Ok(())
+}
+
+/// Whether a file may be written at canonical path `at`, written as
+/// `shown`: not over a directory (a view's root, the world's `/`
+/// included, is one: decision SM-9), and under one.
+fn writable_file(i: &Interp<'_>, at: &str, shown: &str) -> Result<(), Fault> {
+    if matches!(i.world.files.get(at), Some(Node::Dir { .. })) {
+        return Err(failed("is a directory"));
+    }
+    match i.world.files.get(world::parent(at)) {
+        Some(Node::Dir { .. }) => Ok(()),
+        _ => Err(not_found(shown)),
+    }
 }
 
 fn entry(i: &mut Interp<'_>, at: &str, node: &Node) -> Eval<Value> {
@@ -165,18 +166,16 @@ pub(super) const ENTRIES: &[Entry] = &[
     }),
     Entry(&["Fs"], "read_bytes", |i, _, a, _| {
         let p = text(a, 1)?.str().to_string();
-        run(i, a, 0, |i, c| {
-            Ok(Value::Bytes(Text::new(read(i, c, &p)?.to_vec())))
-        })
+        run(i, a, 0, |i, c| Ok(Value::Bytes(Text::of(read(i, c, &p)?))))
     }),
     Entry(&["Fs"], "write_string", |i, _, a, _| {
         let p = text(a, 1)?.str().to_string();
-        let data: Arc<[u8]> = Arc::from(text(a, 2)?.bytes());
+        let data = text(a, 2)?.to_shared();
         run(i, a, 0, |i, c| write(i, c, &p, data).map(|()| Value::Unit))
     }),
     Entry(&["Fs"], "write_bytes", |i, _, a, _| {
         let p = text(a, 1)?.str().to_string();
-        let data: Arc<[u8]> = Arc::from(bytes(a, 2)?.bytes());
+        let data = bytes(a, 2)?.to_shared();
         run(i, a, 0, |i, c| write(i, c, &p, data).map(|()| Value::Unit))
     }),
     Entry(&["Fs"], "list", |i, _, a, _| {
@@ -188,13 +187,7 @@ pub(super) const ENTRIES: &[Entry] = &[
                 Some(Node::File { .. }) => return Err(failed("not a directory")),
                 None => return Err(not_found(&p)),
             }
-            let kids: Vec<(String, Node)> = i
-                .world
-                .files
-                .iter()
-                .filter(|(k, _)| !k.is_empty() && world::parent(k) == at)
-                .map(|(k, n)| (k.clone(), n.clone()))
-                .collect();
+            let kids = children(&i.world.files, &at);
             let mut out = Vec::with_capacity(kids.len());
             for (k, n) in &kids {
                 out.push(entry(i, k, n)?);
@@ -280,8 +273,9 @@ pub(super) const ENTRIES: &[Entry] = &[
             let moved: Vec<String> = i
                 .world
                 .files
-                .keys()
-                .filter(|k| k.starts_with(&prefix))
+                .range(prefix.clone()..)
+                .map(|(k, _)| k)
+                .take_while(|k| k.starts_with(&prefix))
                 .cloned()
                 .collect();
             for k in moved {
@@ -325,6 +319,43 @@ pub(super) const ENTRIES: &[Entry] = &[
         })))
     }),
 ];
+
+/// The children of directory `at`, in name order, without visiting their
+/// subtrees: after each child the walk jumps to `prefix + child + "0"`,
+/// `0` being the byte after `/`, so a child's descendants (`child/…`) are
+/// skipped while a sibling such as `child-1` is not. It costs O(k log N)
+/// for k children.
+fn children(files: &std::collections::BTreeMap<String, Node>, at: &str) -> Vec<(String, Node)> {
+    use std::ops::Bound::{Excluded, Included};
+    let prefix = if at.is_empty() {
+        String::new()
+    } else {
+        format!("{at}/")
+    };
+    let mut out = Vec::new();
+    let mut from = Included(prefix.clone());
+    while let Some((k, n)) = files.range((from, std::ops::Bound::Unbounded)).next() {
+        let Some(rest) = k.strip_prefix(&prefix) else {
+            break;
+        };
+        if rest.is_empty() {
+            // The directory itself: only the root's prefix is empty.
+            from = Excluded(k.clone());
+            continue;
+        }
+        match rest.find('/') {
+            Some(cut) => {
+                let child = rest.get(..cut).unwrap_or_default();
+                from = Included(format!("{prefix}{child}0"));
+            }
+            None => {
+                out.push((k.clone(), n.clone()));
+                from = Excluded(k.clone());
+            }
+        }
+    }
+    out
+}
 
 fn has_children(i: &Interp<'_>, at: &str) -> bool {
     let prefix = format!("{at}/");

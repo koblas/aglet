@@ -1,0 +1,22 @@
+FAIL  app.test_a_wrong_timed
+      src/main_test.agl:9:3: t.equal: the values differ
+          got:  TimedOut
+          want: Finished(Ok(()))
+FAIL  app.test_a_wrong_trap
+      src/main_test.agl:14:3: t.equal: the values differ
+          got:  Err(Trap(kind: Overflow, message: "the result does not fit `Int`", location: "src/main.agl:4:3", trace: ["src/main.agl:4:3", "src/main_test.agl:13:33", "src/main_test.agl:13:11", "src/main_test.agl:12:1"]))
+          want: Ok(0)
+FAIL  app.test_a_wrong_variable
+      src/main_test.agl:18:3: t.equal: the values differ
+          got:  None
+          want: Some("/root")
+FAIL  app.test_a_wrong_float
+      src/main_test.agl:23:3: t.equal: the values differ
+          got:  0.5665615751722809
+          want: 0.5
+FAIL  app.test_a_wrong_bytes
+      src/main_test.agl:27:3: t.equal: the values differ
+          got:  bytes.from_hex("afcd1d")
+          want: bytes.from_hex("616263")
+
+5 tests: 0 passed, 5 failed

@@ -29,6 +29,9 @@ pub enum FaultKind {
     /// It did not finish within the compile-time step budget, `budget`
     /// steps: E0262.
     Unfinished { budget: u64 },
+    /// It called foreign function `name`, at `at`, by a path the static
+    /// check does not follow (a function value): E0263.
+    Foreign { name: String, at: Option<Loc> },
     /// A broken invariant of the toolchain.
     Internal(String),
 }

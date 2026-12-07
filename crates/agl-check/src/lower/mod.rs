@@ -289,6 +289,12 @@ fn collect(input: &Input<'_>, prog: &mut Program, ids: &mut Ids) -> Vec<Decl> {
                     }
                     decls.push(new_fn(prog, ids, unit, item, format!("{mpath}.{name}")));
                 }
+                // A binding to C: under simulation it runs a stand-in
+                // (DOC-SPEC 8, rule 5).
+                Some(SyntaxKind::ForeignDecl) if ast.has_keyword(item, agl_syntax::Keyword::Fn) => {
+                    let name = fn_name(&ast, item);
+                    decls.push(new_fn(prog, ids, unit, item, format!("{mpath}.{name}")));
+                }
                 Some(SyntaxKind::ConstDecl) => {
                     let name = fn_name(&ast, item);
                     let shown = name.clone();

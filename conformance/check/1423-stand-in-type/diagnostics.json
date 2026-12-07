@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `fn(Int) -> Int`, found `fn(String) -> Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 46,
+        "line": 11
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 39,
+        "line": 11
+      }
+    }
+  }
+]

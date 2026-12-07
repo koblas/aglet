@@ -1,0 +1,212 @@
+[
+  {
+    "code": "E0263",
+    "docs": "agl explain E0263",
+    "fixes": [],
+    "message": "the constant `direct` is evaluated at compile time, where no foreign code runs: its initializer calls the foreign function `bound`",
+    "related": [
+      {
+        "message": "the call that leads to foreign code",
+        "span": {
+          "end": {
+            "col": 28,
+            "line": 38
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 23,
+            "line": 38
+          }
+        }
+      }
+    ],
+    "rule": "foreign-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "E0263",
+    "docs": "agl explain E0263",
+    "fixes": [],
+    "message": "the constant `nested` is evaluated at compile time, where no foreign code runs: its initializer calls `twice`, which calls `padded`, which calls the foreign function `bound`",
+    "related": [
+      {
+        "message": "the call that leads to foreign code",
+        "span": {
+          "end": {
+            "col": 28,
+            "line": 41
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 23,
+            "line": 41
+          }
+        }
+      }
+    ],
+    "rule": "foreign-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "E0263",
+    "docs": "agl explain E0263",
+    "fixes": [],
+    "message": "the constant `unreached` is evaluated at compile time, where no foreign code runs: its initializer calls the foreign function `bound`",
+    "related": [
+      {
+        "message": "the call that leads to foreign code",
+        "span": {
+          "end": {
+            "col": 42,
+            "line": 44
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 37,
+            "line": 44
+          }
+        }
+      }
+    ],
+    "rule": "foreign-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 58,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "E0263",
+    "docs": "agl explain E0263",
+    "fixes": [],
+    "message": "the constant `measured` is evaluated at compile time, where no foreign code runs: its initializer calls `measure`, which calls `Box.size`, which calls the foreign function `bound`",
+    "related": [
+      {
+        "message": "the call that leads to foreign code",
+        "span": {
+          "end": {
+            "col": 32,
+            "line": 47
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 25,
+            "line": 47
+          }
+        }
+      }
+    ],
+    "rule": "foreign-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "E0263",
+    "docs": "agl explain E0263",
+    "fixes": [],
+    "message": "the constant `only_plain` is evaluated at compile time, where no foreign code runs: its initializer calls `measure`, which calls `Box.size`, which calls the foreign function `bound`",
+    "related": [
+      {
+        "message": "the call that leads to foreign code",
+        "span": {
+          "end": {
+            "col": 34,
+            "line": 52
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 27,
+            "line": 52
+          }
+        }
+      }
+    ],
+    "rule": "foreign-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 44,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 52
+      }
+    }
+  },
+  {
+    "code": "E0263",
+    "docs": "agl explain E0263",
+    "fixes": [],
+    "message": "the constant `held` is evaluated at compile time, where no foreign code runs: its initializer calls the foreign function `bound`",
+    "related": [
+      {
+        "message": "the call that leads to foreign code",
+        "span": {
+          "end": {
+            "col": 57,
+            "line": 56
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 52,
+            "line": 56
+          }
+        }
+      }
+    ],
+    "rule": "foreign-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 62,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 56
+      }
+    }
+  }
+]
