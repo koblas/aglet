@@ -81,6 +81,7 @@ imports, items, visibility, deprecation and local names:
 | E0163 | `{name}` in a plain literal where `name` is a binding: a missing `f` |
 | E0170 | A use of a deprecated function. The safe fix renames it to the replacement its `deprecated use` clause names, importing that module when the file does not yet |
 | E0171 | A `deprecated use` replacement that does not exist, is not visible where the deprecated function is, has another signature, or is itself deprecated |
+| E0194 | A `self` parameter outside a method's receiver: in a free function, or after another parameter |
 | E0195 | A root-module `pub fn main` not of the shape `pub fn main(io: Io, args: List<String>) -> Result<(), E>`, at the first part that differs |
 | E0196 | An item declared twice in one module, or named after a prelude name |
 | E0197 | A member of another module that is not `pub`, or the constructor of a `pub opaque` type |

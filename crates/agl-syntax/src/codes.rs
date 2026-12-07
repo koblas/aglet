@@ -269,6 +269,9 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0171", "invalid-replacement", false,
         "invalid replacement in a deprecated clause",
         "The replacement a `deprecated use` clause names must be a function with the same parameters (names, labels, modes and types) and the same result type, visible wherever the deprecated function is, and not itself deprecated.\n\nExample: `pub fn lookup(sku: Sku) -> Money deprecated use price_of` where `price_of` is not `pub`.\n\nFix: mark the replacement `pub`, or name a replacement that matches.";
+    "E0194", "self-outside-receiver", false,
+        "`self` outside a method's receiver",
+        "A receiver, `self`, `mut self` or `take self`, is only the first parameter of a function in an `impl` or an interface. Anywhere else, in a free function or after another parameter, `self` names no value. The root module's `pub fn main` reports E0195 instead.\n\nExample: `pub fn area(self) -> Int` at the top of a module; `fn scaled(by: Int, self) -> Point` in an `impl`.\n\nFix: give the value a name and a type, `pub fn area(shape: Shape) -> Int`, or move the function into the type's `impl` with `self` first, `fn scaled(self, by: Int) -> Point`.";
     "E0195", "main-shape", false,
         "entry point has the wrong shape",
         "The root module's `pub fn main` is the program's entry point, and the runtime calls it one way: `pub fn main(io: Io, args: List<String>) -> Result<(), E>`, where `E` implements `Show`. It takes no type parameters and no `self`; both parameters are positional, take no mode, and have exactly these types (their names are free); the result is a `Result` whose success type is `()`. Reported once, at the first part that differs.\n\nExample: `pub fn main(io: Io) -> Result<(), String>`, which lacks `args`.\n\nFix: `pub fn main(io: Io, args: List<String>) -> Result<(), String>`. A module that is a library has no `pub fn main`.";

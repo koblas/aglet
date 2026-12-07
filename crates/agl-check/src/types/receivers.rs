@@ -10,6 +10,10 @@
 //! a parameter `x: take T`, a function literal's `take x: T` and a function
 //! type's `fn(take T)` whose `T` holds no resource are E0502 at the `take`
 //! (design 055, decision MC-13). A type parameter is not judged here.
+//!
+//! A receiver is only the first parameter of a function in an `impl` or an
+//! interface: `self` anywhere else is E0194 at `self` (DOC-SPEC 4, ruling
+//! #434). The root module's `pub fn main` has E0195 for it instead.
 
 use super::env::{Env, IfaceMember};
 use super::ty::{Mode, Tri, Ty};
@@ -17,6 +21,7 @@ use agl_syntax::diag::Edit;
 use agl_syntax::{Applicability, Diagnostic, Keyword, Span, SyntaxKind, TokenKind, WalkEvent};
 
 pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
+    misplaced_self(env, unit, out);
     take_params(env, unit, out);
     let Some(ast) = env.ast(unit) else { return };
     let Some(root) = ast.tree().root() else {
@@ -255,4 +260,65 @@ fn take_not_resource(ast: &crate::syntax::Ast<'_>, take: u32, message: String) -
             replace: String::new(),
         }],
     )
+}
+
+/// E0194 at each `self` parameter that is not the first parameter of a
+/// function in an `impl` or an interface (ruling #434, decision SELF-2).
+/// Its type is `Unknown`, which reports nothing further. A `foreign fn`
+/// has E0901 for it instead.
+fn misplaced_self(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
+    let Some(ast) = env.ast(unit) else { return };
+    let mains = super::kinds::root_mains(env, unit);
+    // Each open node, so a parameter list's owner and its parent are known.
+    let mut open: Vec<u32> = Vec::new();
+    for ev in ast.tree().preorder() {
+        let n = match ev {
+            WalkEvent::Enter(n) => n,
+            WalkEvent::Leave(_) => {
+                open.pop();
+                continue;
+            }
+            WalkEvent::Token(_) => continue,
+        };
+        if ast.kind(n) == Some(SyntaxKind::ParamList)
+            && let Some(&owner) = open.last()
+            && !mains.contains(&owner)
+            // A foreign function's `self` is E0901's (decision SI-17).
+            && !ast.has_keyword(owner, Keyword::Foreign)
+        {
+            let method = matches!(
+                ast.kind(owner),
+                Some(SyntaxKind::FnDecl | SyntaxKind::FnSig)
+            ) && open.len() >= 2
+                && matches!(
+                    open.get(open.len() - 2).and_then(|&g| ast.kind(g)),
+                    Some(SyntaxKind::ImplDecl | SyntaxKind::InterfaceDecl)
+                );
+            let ps = ast
+                .nodes(n)
+                .filter(|&p| ast.kind(p) == Some(SyntaxKind::Param));
+            for (i, p) in ps.enumerate() {
+                if method && i == 0 {
+                    continue;
+                }
+                let Some(t) = ast.tokens(p).find(|&t| {
+                    ast.token(t)
+                        .is_some_and(|k| k.kind == TokenKind::Keyword(Keyword::SelfValue))
+                }) else {
+                    continue;
+                };
+                let message = if method {
+                    "`self` is a receiver only as a method's first parameter: move it first"
+                } else {
+                    "`self` is a receiver only in a method of an `impl` or an interface: give this parameter a name and a type"
+                };
+                out.push(Diagnostic::error(
+                    "E0194",
+                    ast.token_span(t),
+                    message.to_string(),
+                ));
+            }
+        }
+        open.push(n);
+    }
 }
