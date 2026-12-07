@@ -27,7 +27,7 @@ Your brief gives the commit the slice started from. Read
 - Crate boundaries hold: no file system or process access below `agl`, and no compiler logic in `main.rs`.
 - Duplicated logic that will drift, such as two places deciding the same rule.
 - Premature generality: traits with one implementation, configuration nobody sets, layers no slice needs yet.
-- A name that says the opposite of what the thing does, and a function doing two jobs that the next slice will have to split. Do not report style: naming taste, comment wording, ordering, or a shape you would have written differently. A reviewer asked for findings always finds some, and each one costs a fix or an issue.
+- A name that says the opposite of what the thing does, and a function doing two jobs that the next slice will have to split. Do not report style: naming taste, comment wording, ordering, or a shape you would have written differently. Each finding costs a fix or an issue.
 
 **Performance traps** (the loop must stay fast)
 - Quadratic work in input size: for example `chars().nth()` in a loop over a long line, repeated `String` rebuilding, or `Vec::remove(0)`.

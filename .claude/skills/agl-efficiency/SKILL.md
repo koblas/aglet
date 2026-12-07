@@ -36,11 +36,11 @@ Cost is the context a call carries times the number of calls. Almost everything 
 | Conflict events and files | Shared files that parallel sessions all edit | Append-only files with `merge=union`; not editing a shared table per slice |
 | Skills and subagents | Which process steps really run | Nothing by itself: a skill costs only when loaded |
 
-Things that looked like problems in the first review and were not: the size of the skills (24 KB in all), CI time (about 100 s), and issue reading and writing.
+Usually small, so measure before you spend time on them: the size of the skills, CI time, and issue reading and writing.
 
 ## 3. Check before you claim
 
-- **A share is not a saving.** "The baseline is 37% of reads" was true and still overstated what switching plugins off could save, because most of the baseline is fixed. State what part of a number the change can reach, and say when that part is unmeasured.
+- **A share is not a saving.** A large share can be mostly fixed cost. State what part of a number the change can reach, and say when that part is unmeasured.
 - **Look inside a big bucket** before you blame it. Sample ten commands of the kind (`rg` the transcripts) and read them.
 - **Squash merges hide what landed.** To ask whether a branch's work is on `main`, compare content (`git grep -F` for its added lines), not commit ids.
 - **A count over a boundary is split by record time**, so a session that runs across the boundary appears in both periods. Its first-call context is counted only in the period where it started.
@@ -50,7 +50,7 @@ Things that looked like problems in the first review and were not: the size of t
 
 Lead with the finding, then one table of before and after for the numbers that moved or should have. Then at most five changes, each with the number it targets, how much of that number it can reach, and the file it touches. Say which earlier changes worked, which did not, and which are still unproven.
 
-Changes to skills, scripts and CI go through the Direct lane of `agl-slice`, one PR each. Repo settings (branch protection, merge methods) and anything account-wide are the user's to approve first.
+Changes to skills, scripts and CI go through the Direct lane of `agl-slice`, one PR each. A rule added to a skill or an agent is written in the present tense with no numbers, dates or incidents; its evidence goes in `.claude/README.md`, which no session loads. Repo settings (branch protection, merge methods) and anything account-wide are the user's to approve first.
 
 ## 5. Record
 

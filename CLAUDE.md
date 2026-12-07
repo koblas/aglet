@@ -27,6 +27,8 @@ invoke `agl-slice`.
 | GitHub issues | Every open item, labelled `deferred` (put-off work), `ruling` (a spec question for the user) or `slice` (a planned slice), plus an area. A phase that defers work opens an issue; a PR that finishes one says `Fixes #n` in its body. `docs/open-items.md` only points there |
 | `docs/design/` | One design note per slice that needs one |
 
+Skills and agents hold rules only. Why each rule exists, with the measurements, is in `.claude/README.md`; read it before changing one.
+
 ## Hard rules
 
 - Never edit the spec doc unless asked. Stop and ask before anything that weakens an invariant.

@@ -3,7 +3,7 @@ name: handoff
 description: End the current aglet phase (a slice designed, a slice built, or a fix pass done). Brings the design note, docs/decisions.md, the GitHub issues for deferred work and rulings, and the README status up to date, commits, and prints the one-line prompt that starts the next phase in a fresh session. Trigger when the user says "hand off", "wrap up this phase" or "end the session", or invokes /handoff.
 ---
 
-Adapted from heph's `handoff` skill. The next session starts from the repo and its GitHub
+The next session starts from the repo and its GitHub
 issues, and nothing else. Anything that exists only in this conversation is lost, so write it
 down now, in the place the next session will read.
 
