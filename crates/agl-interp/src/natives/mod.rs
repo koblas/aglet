@@ -48,12 +48,18 @@ pub(crate) const INTS: &[&str] = &[
     "Int", "Int8", "Int16", "Int32", "UInt8", "UInt16", "UInt32", "UInt64",
 ];
 
+/// The natives that order through `Interp::order`; being here is the
+/// tag [`ordering_members`] reads.
+const ORDERED: &[&[Entry]] = &[coll::ORDERED, seq::ORDERED];
+
 const TABLES: &[&[Entry]] = &[
     num::ENTRIES,
     text::ENTRIES,
     coll::ENTRIES,
+    coll::ORDERED,
     opt::ENTRIES,
     seq::ENTRIES,
+    seq::ORDERED,
     time::ENTRIES,
     fs::ENTRIES,
     sys::ENTRIES,
@@ -76,6 +82,17 @@ pub(crate) fn lookup(owner: &str, name: &str) -> Option<Native> {
 /// Every `(owner, name)` the natives serve.
 pub fn members() -> Vec<(&'static str, &'static str)> {
     TABLES
+        .iter()
+        .flat_map(|t| t.iter())
+        .flat_map(|e| e.0.iter().map(|o| (*o, e.1)))
+        .collect()
+}
+
+/// Every `(owner, name)` whose native orders its items or keys through
+/// `Interp::order`, directly or through `order`'s `sort`, `search` and
+/// `dedup` (decision DI-F1).
+pub fn ordering_members() -> Vec<(&'static str, &'static str)> {
+    ORDERED
         .iter()
         .flat_map(|t| t.iter())
         .flat_map(|e| e.0.iter().map(|o| (*o, e.1)))

@@ -12,7 +12,7 @@ use crate::lower::{
     BoundLit, bound_literal, is_matching, plain_string, range_ends, refine_base, refinement_of_type,
 };
 use agl_syntax::diag::Related;
-use agl_syntax::{Diagnostic, Severity, Span, SyntaxKind};
+use agl_syntax::{Diagnostic, Severity, Span, SyntaxKind, WalkEvent};
 use std::collections::{HashMap, HashSet};
 
 /// What [`check`] finds, each refinement `TypeDecl` by unit and node.
@@ -62,15 +62,12 @@ pub(crate) fn check(env: &Env<'_>, extra: &mut [Vec<Diagnostic>]) -> Checked {
             .map(|d| d.span)
             .collect();
         errors.sort_by_key(|e| e.start);
-        let inside = |sp: Span| {
-            let from = errors.partition_point(|e| e.start < sp.start);
-            errors
-                .get(from..)
-                .unwrap_or_default()
+        let unknown = unknown_names(
+            &ast,
+            unit.diagnostics
                 .iter()
-                .take_while(|e| e.start <= sp.end)
-                .any(|e| e.end <= sp.end)
-        };
+                .chain(extra.get(u).into_iter().flatten()),
+        );
         let mut found = Vec::new();
         for decl in ast.nodes(root) {
             if ast.kind(decl) != Some(SyntaxKind::TypeDecl) {
@@ -91,7 +88,15 @@ pub(crate) fn check(env: &Env<'_>, extra: &mut [Vec<Diagnostic>]) -> Checked {
             let Some(range) = ast.node_of(def, SyntaxKind::Range) else {
                 continue;
             };
-            if inside(ast.span(range)) {
+            let sp = ast.span(range);
+            let from = errors.partition_point(|e| e.start < sp.start);
+            let inside = errors
+                .get(from..)
+                .unwrap_or_default()
+                .iter()
+                .take_while(|e| e.start <= sp.end)
+                .any(|e| e.end <= sp.end);
+            if inside || names_unknown(&ast, range, &unknown) {
                 bad.insert((u, decl));
                 continue;
             }
@@ -141,6 +146,31 @@ fn pattern(ast: &crate::syntax::Ast<'_>, def: u32) -> Result<(), Option<Diagnost
         Ok(_) => Ok(()),
         Err(e) => Err(Some(Diagnostic::error("E0702", span, e.message))),
     }
+}
+
+/// The names an earlier pass reported unknown (E0199) in a file. It
+/// reports each name once per file (decision N-17), so a later bound that
+/// reuses one holds no diagnostic of its own (decision IV-19d).
+fn unknown_names<'s, 'd>(
+    ast: &crate::syntax::Ast<'s>,
+    diags: impl Iterator<Item = &'d Diagnostic>,
+) -> HashSet<&'s str> {
+    diags
+        .filter(|d| d.code == "E0199" && d.message.starts_with("unknown name `"))
+        .filter_map(|d| ast.src.get(d.span.start as usize..d.span.end as usize))
+        .collect()
+}
+
+/// Whether a name of `range` (a `NameExpr`, not a member after a `.`)
+/// is in `unknown`.
+fn names_unknown(ast: &crate::syntax::Ast<'_>, range: u32, unknown: &HashSet<&str>) -> bool {
+    !unknown.is_empty()
+        && ast.tree().preorder_from(range).any(|ev| match ev {
+            WalkEvent::Enter(n) if ast.kind(n) == Some(SyntaxKind::NameExpr) => {
+                ast.tokens(n).any(|t| unknown.contains(ast.text(t)))
+            }
+            _ => false,
+        })
 }
 
 /// Every refinement `TypeDecl` of the package, by unit and node, in unit

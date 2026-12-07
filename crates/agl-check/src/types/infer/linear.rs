@@ -46,6 +46,9 @@ pub(super) struct Facts {
     pub(super) let_wilds: HashSet<u32>,
     /// Wildcards already reported E0500.
     wild_seen: HashSet<u32>,
+    /// Constructor patterns already reported E0500 for taking apart a
+    /// `requires` value.
+    taken_seen: HashSet<u32>,
     /// Spans of the bindings that have E0161.
     unused: HashSet<Span>,
     /// Spans of the owned bindings that must be finished.
@@ -199,6 +202,11 @@ struct Owned {
     /// name: E0500 and E0501 are reported once per binding.
     group: usize,
     whole: String,
+    /// When its type declares `requires` and it is held whole, the slots
+    /// of its resource fields (`i.w`): outside its own named methods it is
+    /// finished by one of them, not field by field, so giving one away
+    /// leaves the value held (decisions RS-12, RS-25).
+    fields: Vec<usize>,
 }
 
 /// How a value is used where it appears.
@@ -798,7 +806,14 @@ impl Flow<'_, '_, '_> {
         let mut ids = Vec::new();
         let group = self.slots.len();
         if fields.is_empty() {
-            ids.push(self.slots.len());
+            let i = self.slots.len();
+            ids.push(i);
+            let held = linear && whole_only && !self.w.env.foreign(&t);
+            let parts = if held {
+                self.resource_fields(&t)
+            } else {
+                Vec::new()
+            };
             self.slots.push(Owned {
                 key,
                 name: name.clone(),
@@ -807,8 +822,10 @@ impl Flow<'_, '_, '_> {
                 must,
                 quiet,
                 group,
-                whole: name,
+                whole: name.clone(),
+                fields: Vec::new(),
             });
+            self.whole_fields(i, key, None, parts, &mut ids);
         } else {
             self.split.insert(key);
             // Fields still to place, with their path; a nested record owned
@@ -861,6 +878,14 @@ impl Flow<'_, '_, '_> {
                 // A type that declares no `requires` has E0506 when a
                 // field must be finished: its fields are not reported again.
                 let must = must && may_must && self.w.env.holds_required(&ft) == Tri::Yes;
+                // A field whose type declares `requires` is held whole.
+                let finished_whole =
+                    self.w.env.requires_names(&ft).is_some() && !self.w.env.foreign(&ft);
+                let parts = if finished_whole {
+                    self.resource_fields(&ft)
+                } else {
+                    Vec::new()
+                };
                 self.slots.push(Owned {
                     key,
                     name: format!("{name}.{path}"),
@@ -870,7 +895,9 @@ impl Flow<'_, '_, '_> {
                     quiet,
                     group,
                     whole: name.clone(),
+                    fields: Vec::new(),
                 });
+                self.whole_fields(i, key, Some(&path), parts, &mut ids);
             }
         }
         for &i in &ids {
@@ -888,6 +915,45 @@ impl Flow<'_, '_, '_> {
             .into_iter()
             .filter(|(_, ft)| self.w.env.holds_linear(ft) == Tri::Yes)
             .collect()
+    }
+
+    /// Adds a slot for each of `fields`, the resource fields of slot `i`,
+    /// a value of binding `key` at field path `path` held whole: they track
+    /// a field given away while the value stays held (decision RS-25).
+    /// They are never finished themselves.
+    fn whole_fields(
+        &mut self,
+        i: usize,
+        key: usize,
+        path: Option<&str>,
+        fields: Vec<(String, Ty)>,
+        ids: &mut Vec<usize>,
+    ) {
+        let Some(o) = self.slots.get(i) else { return };
+        let (base, span, quiet, group, whole) =
+            (o.name.clone(), o.span, o.quiet, o.group, o.whole.clone());
+        let mut subs = Vec::new();
+        for (f, ft) in fields {
+            let at = self.slots.len();
+            let p = path.map_or_else(|| f.clone(), |p| format!("{p}.{f}"));
+            self.parts.insert((key, p), at);
+            self.slots.push(Owned {
+                key,
+                name: format!("{base}.{f}"),
+                span,
+                ty: ft,
+                must: false,
+                quiet,
+                group,
+                whole: whole.clone(),
+                fields: Vec::new(),
+            });
+            subs.push(at);
+        }
+        ids.extend(&subs);
+        if let Some(o) = self.slots.get_mut(i) {
+            o.fields = subs;
+        }
     }
 
     /// Whether a field of type `t` is owned by its own fields too: a
@@ -958,6 +1024,96 @@ impl Flow<'_, '_, '_> {
             )
         };
         self.w.error("E0500", self.w.ast.span(p), message);
+    }
+
+    /// E0500 at the first constructor pattern in `p`, outermost first,
+    /// that takes apart a value whose type declares `requires`, when the
+    /// value `v` that `p` matches is owned: outside its own named methods
+    /// that does not finish it, and the pattern consumes it, so it is
+    /// certain at once (decisions RS-12, RS-25). `p` itself is not judged
+    /// when it matches `self` in a named method of its own type. Returns
+    /// whether it reported: the arms of one `match` take one value apart,
+    /// so the first report is its one.
+    fn taken_apart(&mut self, v: u32, p: u32, st: &State) -> bool {
+        let ast = self.w.ast;
+        if !self.report || !self.owned_value(Some(v)) {
+            return false;
+        }
+        let place = given_place(ast, v);
+        let slot = place
+            .and_then(|e| self.place(e))
+            .and_then(|ids| ids.first().copied());
+        // A value already given away is E0501's; one with its own error
+        // reports nothing more.
+        if let Some(i) = slot {
+            let live = st
+                .as_ref()
+                .and_then(|s| s.get(i))
+                .is_some_and(|s| s.live && s.gone.is_none());
+            let Some(o) = self.slots.get(i) else {
+                return false;
+            };
+            if !live
+                || o.quiet
+                || self.reported.contains(&o.group)
+                || self.w.lin.capture_errs.contains(&o.key)
+            {
+                return false;
+            }
+        }
+        let own_self = place.is_some_and(|e| ast.has_keyword(e, Keyword::SelfValue))
+            && match self.w.lin.fns.get(&self.func) {
+                Some((Some((Mode::Take, t)), _)) => {
+                    let method = ast.lower(self.func).map(|k| ast.text(k));
+                    self.w
+                        .env
+                        .requires_names(&self.w.tab.resolve(t))
+                        .is_some_and(|ms| method.is_some_and(|m| ms.iter().any(|x| x == m)))
+                }
+                _ => false,
+            };
+        let mut work = vec![p];
+        let mut hit = None;
+        while let Some(q) = work.pop() {
+            let judged = q != p || !own_self;
+            if judged
+                && ast.kind(q) == Some(SyntaxKind::CtorPat)
+                && !self.w.lin.taken_seen.contains(&q)
+                && ast.node_of(q, SyntaxKind::SubPatList).is_some()
+                && let Some((_, c)) = self.w.pattern_ctor(q)
+                && let Some(ms) = self.w.env.requires_names(&c.owner)
+            {
+                hit = Some((q, c.owner, ms));
+                break;
+            }
+            let kids: Vec<u32> = ast
+                .nodes(q)
+                .filter(|&k| !ast.kind(k).is_some_and(SyntaxKind::is_type))
+                .collect();
+            work.extend(kids.into_iter().rev());
+        }
+        let Some((q, owner, ms)) = hit else {
+            return false;
+        };
+        self.w.lin.taken_seen.insert(q);
+        let tn = self.w.name_of(&owner);
+        let ms: Vec<String> = ms.iter().map(|m| format!("`{m}`")).collect();
+        let ms = ms.join(" or ");
+        let named = place.filter(|_| q == p).and_then(|e| self.place_name(e));
+        let message = match named {
+            Some(name) => format!(
+                "`{name}` (`{tn}`) is a `requires` value, so taking it apart with a pattern does not finish it: finish it whole with {ms}"
+            ),
+            None => format!(
+                "this pattern takes apart a value of type `{tn}`, which declares `requires`, and that does not finish it: finish it whole with {ms}"
+            ),
+        };
+        // The value it matches has this one error.
+        if let Some(o) = slot.and_then(|i| self.slots.get(i)) {
+            self.reported.insert(o.group);
+        }
+        self.w.error("E0500", ast.span(q), message);
+        true
     }
 
     /// Whether value `v` is owned here: an owned binding or field of
@@ -1044,7 +1200,37 @@ impl Flow<'_, '_, '_> {
             let Some(o) = held.first().and_then(|&i| self.slots.get(i)) else {
                 continue;
             };
-            let (message, still) = if let [one] = names.as_slice() {
+            // One value held whole whose field was given away (RS-25): the
+            // first such give-away, and the field. Several held names keep
+            // the binding's span and the list message.
+            let by_field = match held.as_slice() {
+                [_] => o.fields.iter().find_map(|&k| {
+                    let at = v.get(k)?.gone?;
+                    let f = self.slots.get(k)?.name.strip_prefix(&o.name)?;
+                    Some((at, f.trim_start_matches('.').to_string()))
+                }),
+                _ => None,
+            };
+            let (message, still) = if let [one] = names.as_slice()
+                && let Some((_, f)) = &by_field
+            {
+                let tn = self.w.name_of(&o.ty);
+                let ms: Vec<String> = self
+                    .w
+                    .env
+                    .requires_names(&o.ty)
+                    .unwrap_or_default()
+                    .iter()
+                    .map(|m| format!("`{m}`"))
+                    .collect();
+                (
+                    format!(
+                        "{one} (`{tn}`) is a `requires` value, so giving away its field `{f}` does not finish it: finish it whole with {}",
+                        ms.join(" or ")
+                    ),
+                    format!("{one} is still held when this path leaves"),
+                )
+            } else if let [one] = names.as_slice() {
                 let tn = self.w.name_of(&o.ty);
                 // A type that lists its finishing methods is told which.
                 let how = match self.w.env.requires_names(&o.ty) {
@@ -1081,7 +1267,8 @@ impl Flow<'_, '_, '_> {
                     format!("{list} are still held when this path leaves"),
                 )
             };
-            let mut d = Diagnostic::error("E0500", o.span, message);
+            let span = by_field.map_or(o.span, |(at, _)| at);
+            let mut d = Diagnostic::error("E0500", span, message);
             d.related.push(Related {
                 span: at,
                 message: still,
@@ -1131,7 +1318,18 @@ impl Flow<'_, '_, '_> {
         {
             self.reported.insert(o.group);
             let name = &self.place_name(at_node).unwrap_or_else(|| self.label(ids));
-            let message = if !self.exiting.is_empty() {
+            // A field of a value held whole was given away (RS-25): the
+            // value is used without it.
+            let field = ids
+                .iter()
+                .filter_map(|&j| self.slots.get(j))
+                .any(|w| w.fields.contains(&i))
+                .then(|| o.name.clone());
+            let message = if let Some(f) = &field {
+                format!(
+                    "`{f}` was given away, so `{name}` can no longer be used whole: a resource or task has one owner"
+                )
+            } else if !self.exiting.is_empty() {
                 format!(
                     "`{name}` was given away before this deferred call runs, when the block exits: a resource or task has one owner"
                 )
@@ -1141,6 +1339,7 @@ impl Flow<'_, '_, '_> {
                 )
             };
             let mut d = Diagnostic::error("E0501", span, message);
+            let name = field.as_ref().unwrap_or(name);
             let message = if at == span {
                 format!("`{name}` is given away here, on an earlier pass of the loop")
             } else {
@@ -1336,7 +1535,12 @@ impl Flow<'_, '_, '_> {
         }
         let path = names.join(".");
         match self.parts.get(&(key, path.clone())) {
-            Some(&i) => Some(vec![i]),
+            // A value held whole with its fields' slots.
+            Some(&i) => {
+                let mut ids = vec![i];
+                ids.extend(self.slots.get(i).into_iter().flat_map(|o| &o.fields));
+                Some(ids)
+            }
             None => self.groups.get(&(key, path)).cloned(),
         }
     }
@@ -1434,6 +1638,9 @@ impl Flow<'_, '_, '_> {
                     {
                         self.lend_pattern(p, k);
                     }
+                    if let Some(p) = pat {
+                        self.taken_apart(v, p, st);
+                    }
                     self.expr(v, st, if whole { Use::Move } else { Use::Unpack });
                 }
                 let value = kids
@@ -1497,6 +1704,9 @@ impl Flow<'_, '_, '_> {
         let pat = kids.first().copied();
         let value = kids.get(1).copied();
         if let Some(v) = value {
+            if let Some(p) = pat {
+                self.taken_apart(v, p, st);
+            }
             self.expr(v, st, Use::Unpack);
         }
         let owned = self.owned_value(value);
@@ -1675,6 +1885,15 @@ impl Flow<'_, '_, '_> {
         // The arms own what they bind, when the value is owned.
         let owned = self.owned_value(Some(scrut));
         let lent = self.lent_root(scrut);
+        for p in arms
+            .iter()
+            .filter(|&&arm| ast.kind(arm) == Some(SyntaxKind::MatchArm))
+            .filter_map(|&arm| ast.nodes(arm).next())
+        {
+            if self.taken_apart(scrut, p, st) {
+                break;
+            }
+        }
         self.expr(scrut, st, Use::Unpack);
         let mut out: State = None;
         let mut any = false;
@@ -1879,7 +2098,20 @@ impl Flow<'_, '_, '_> {
                             self.touch(&ids, Use::Read, b, st);
                         }
                     }
-                    None => work.push(Item::Expr(b, Use::Read)),
+                    None => match self.place(b) {
+                        // A plain field of a value held whole reads the value,
+                        // not its resource fields, one of which may be gone.
+                        Some(ids)
+                            if ids.len() > 1
+                                && ids
+                                    .first()
+                                    .and_then(|&i| self.slots.get(i))
+                                    .is_some_and(|o| !o.fields.is_empty()) =>
+                        {
+                            self.touch(ids.get(..1).unwrap_or_default(), Use::Read, b, st);
+                        }
+                        _ => work.push(Item::Expr(b, Use::Read)),
+                    },
                 }
             }
             SyntaxKind::ParenExpr | SyntaxKind::TryExpr => {

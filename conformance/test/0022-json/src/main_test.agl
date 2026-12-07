@@ -305,6 +305,14 @@ fn test_a_trap_round_trips(t: Test) {
   t.equal(trap.map(fn(x) { x.kind }), want: Ok(Overflow))
   t.equal(trap.map(fn(x) { x.trace }), want: Ok(["src/a.agl:1:2", "src/b.agl:3:4"]))
   t.equal(trap.map(fn(x) { json.encode(x) }), want: Ok(text))
+  let by_hand = Trap(
+    kind: Overflow,
+    message: "too big",
+    location: "src/a.agl:1:2",
+    trace: ["src/a.agl:1:2", "src/b.agl:3:4"],
+  )
+  t.equal(json.encode(by_hand), want: text)
+  t.equal(trap, want: Ok(by_hand))
   let caught = t.io.isolate(fn(inner) { 9223372036854775807 + Int.parse("1").or(0) })
   t.equal(caught.map_err(fn(e) { e.kind }), want: Err(Overflow))
   t.equal(json.decode<Result<Int, Trap>>(json.encode(caught)), want: Ok(caught))

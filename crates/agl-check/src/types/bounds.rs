@@ -146,6 +146,26 @@ impl<'a> Env<'a> {
         }
     }
 
+    /// Whether a type argument inferred at `t` from values of types `met`
+    /// fails a bound of `iface` only because of a set-aside operator
+    /// `impl` (decision OP-R2): each value is at a refinement of `t`'s
+    /// root where `iface` is poisoned. A generic call reads a refinement
+    /// at its root, where the poison is not seen.
+    pub(crate) fn poisoned_args(&self, met: &[Ty], t: &Ty, iface: &Def) -> bool {
+        let root = self.root(t);
+        let mut any = false;
+        for a in met {
+            if matches!(a, Ty::Never | Ty::Unknown | Ty::Var(_)) {
+                continue;
+            }
+            if !(self.poisoned(a, iface) && self.root(a) == root) {
+                return false;
+            }
+            any = true;
+        }
+        any
+    }
+
     /// An `impl` of `b`'s interface that fits `t` with `b`'s arguments,
     /// its own bounds judged against what its parameters stand for.
     fn by_impl(&self, t: &Ty, b: &Bound, q: &mut Query) -> Tri {

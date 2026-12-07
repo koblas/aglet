@@ -1,0 +1,10 @@
+FAIL  app.test_a_call_past_the_limit_traps
+      src/main.agl:74:15: trap OutOfMemory: more generic instances than the interpreter holds
+ok    app.test_isolate_catches_it
+FAIL  app.test_a_generic_function_value_past_the_limit_traps
+      src/main.agl:76:37: trap OutOfMemory: more generic instances than the interpreter holds
+FAIL  app.test_interface_dispatch_past_the_limit_traps
+      src/main.agl:80:20: trap OutOfMemory: more generic instances than the interpreter holds
+ok    app.test_a_call_that_needs_no_new_instance_runs
+
+5 tests: 2 passed, 3 failed

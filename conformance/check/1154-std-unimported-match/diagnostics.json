@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [],
+    "message": "match does not cover `Some(json.Null)`, `Some(json.Boolean(_))`, `Some(json.Number(_))` or 3 more",
+    "related": [],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [],
+    "message": "match does not cover `Some(Red)` or `Some(Green)`",
+    "related": [],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 15
+      }
+    }
+  }
+]

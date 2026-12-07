@@ -1,0 +1,8 @@
+module app.b
+
+import std.json
+import app.c
+
+pub fn opt() -> Option<json.Value> { todo }
+
+pub fn color() -> Option<c.Color> { todo }

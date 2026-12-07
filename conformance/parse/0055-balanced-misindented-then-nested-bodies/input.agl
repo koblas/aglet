@@ -1,0 +1,22 @@
+module m
+
+fn a(x: Int) -> Int {
+  if x > 0 {
+    return 1
+}
+  2
+}
+
+fn b(xs: List<Int>, c: Bool) -> Int {
+  if c {
+    let k = xs.map(fn(x) {
+      x + 1
+    })
+    let s = match k {
+      1 => 1,
+      _ => 2,
+    }
+    s
+  }
+  0
+}

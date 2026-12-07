@@ -1,0 +1,83 @@
+[
+  {
+    "code": "E0051",
+    "docs": "agl explain E0051",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "}",
+            "span": {
+              "end": {
+                "col": 23,
+                "line": 5
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 23,
+                "line": 5
+              }
+            }
+          }
+        ],
+        "title": "add `}`"
+      }
+    ],
+    "message": "`{` is never closed: expected `}` before `}`",
+    "related": [],
+    "rule": "unclosed-delimiter",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 8,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0018",
+    "docs": "agl explain E0018",
+    "fixes": [],
+    "message": "unexpected character `@`",
+    "related": [],
+    "rule": "unexpected-character",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 15,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0042",
+    "docs": "agl explain E0042",
+    "fixes": [],
+    "message": "there are no backtick strings; embed values with an `f` literal, as in `f\"total: {n}\"`",
+    "related": [],
+    "rule": "foreign-interpolation",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 18,
+        "line": 5
+      }
+    }
+  }
+]

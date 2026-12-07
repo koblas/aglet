@@ -1,0 +1,22 @@
+module app
+
+fn test_a_call_past_the_limit_traps(t: Test) {
+  t.equal(f0(1, Direct), want: 16384)
+}
+
+fn test_isolate_catches_it(t: Test) {
+  let r = t.io.isolate(fn(inner) { f0(1, Direct) })
+  t.equal(r.map_err(fn(e) { e.kind }), want: Err(OutOfMemory))
+}
+
+fn test_a_generic_function_value_past_the_limit_traps(t: Test) {
+  t.equal(f0(1, Value), want: 16384)
+}
+
+fn test_interface_dispatch_past_the_limit_traps(t: Test) {
+  t.equal(f0(1, Dispatch), want: 16384)
+}
+
+fn test_a_call_that_needs_no_new_instance_runs(t: Test) {
+  t.equal(f14(1), want: 1)
+}

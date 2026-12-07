@@ -4,9 +4,11 @@ module app
 // error is not judged either; the bad bound is the root cause.
 type Pct = Int in 0..=100
 
-// Each bad bound uses its own unknown name: E0199 is reported once per
-// name per file, so a reused one leaves later bounds unmarked (#361).
+// E0199 is reported once per unknown name per file; a bound that reuses
+// the name is bad all the same (#361).
 type Rec = Int in 0..Other
+
+type Again = Int in 1..Other
 
 type Pos = Int in 1..Missing
 
@@ -76,4 +78,43 @@ fn widen(n: Int) -> Int { n }
 
 fn called(r: Rec) -> Pct {
   widen(r)
+}
+
+fn reused(p: Again) -> Int {
+  100 / p
+}
+
+// A value that no fix to the bad bound brings into the site's range
+// has an error of its own: E0700 stays (#353).
+fn above(r: Rec) -> Pct {
+  r.min(5) + 1000
+}
+
+fn below(r: Low) -> Pct {
+  r.max(-5) - 1000
+}
+
+// One that some fix might bring in stays quiet.
+fn overlaps(r: Rec) -> Pct {
+  r.min(5) + 98
+}
+
+// A good bound whose member shares its name with a reported unknown
+// name is not bad: its uses are judged.
+type Octet = Int in 0..=Int8.max_value
+
+fn unknown_member() -> Int { max_value }
+
+fn octet(n: Int) -> Octet { n }
+
+// A bound outside its base (E0201) is bad with every end written: the
+// widened range is the base's.
+type Wide = Natural in -5..=500
+
+fn wide_above(r: Wide) -> Pct {
+  r + 1000
+}
+
+fn wide_overlaps(r: Wide) -> Pct {
+  r + 1
 }

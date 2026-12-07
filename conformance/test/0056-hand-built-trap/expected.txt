@@ -1,0 +1,4 @@
+ok    app.test_a_hand_built_trap
+ok    app.test_an_isolated_trap_has_typed_fields
+
+2 tests: 2 passed, 0 failed

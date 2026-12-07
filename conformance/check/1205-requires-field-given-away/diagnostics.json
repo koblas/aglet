@@ -1,0 +1,322 @@
+[
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`i.w` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`i.w` is given away here",
+        "span": {
+          "end": {
+            "col": 6,
+            "line": 21
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 21
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`i` (`Inner`) is a `requires` value, so giving away its field `w` does not finish it: finish it whole with `done`",
+    "related": [
+      {
+        "message": "`i` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 26,
+            "line": 30
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 30
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`i.w` was given away, so `i` can no longer be used whole: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`i.w` is given away here",
+        "span": {
+          "end": {
+            "col": 6,
+            "line": 36
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 36
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`c` (`Choice`) is a `requires` value, so taking it apart with a pattern does not finish it: finish it whole with `close`",
+    "related": [],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 56
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "this pattern takes apart a value of type `Inner`, which declares `requires`, and that does not finish it: finish it whole with `done`",
+    "related": [],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 73
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 73
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "this pattern takes apart a value of type `Inner`, which declares `requires`, and that does not finish it: finish it whole with `done`",
+    "related": [],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 79
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 79
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "this pattern takes apart a value of type `Inner`, which declares `requires`, and that does not finish it: finish it whole with `done`",
+    "related": [],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 85
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 85
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "this pattern takes apart a value of type `Inner`, which declares `requires`, and that does not finish it: finish it whole with `done`",
+    "related": [],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 91
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 91
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "this pattern takes apart a value of type `Inner`, which declares `requires`, and that does not finish it: finish it whole with `done`",
+    "related": [],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 103
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 103
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "this pattern takes apart a value of type `Inner`, which declares `requires`, and that does not finish it: finish it whole with `done`",
+    "related": [],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 109
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 109
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "this pattern takes apart a value of type `Inner`, which declares `requires`, and that does not finish it: finish it whole with `done`",
+    "related": [],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 115
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 115
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "this pattern takes apart a value of type `Sink`, which declares `requires`, and that does not finish it: finish it whole with `done`",
+    "related": [],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 134
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 134
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`self.a`, `self.b` must be finished on every path that leaves normally, and are not: finish each, or pass `self` on with `take`",
+    "related": [
+      {
+        "message": "`self.a`, `self.b` are still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 4,
+            "line": 145
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 145
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 143
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 143
+      }
+    }
+  }
+]

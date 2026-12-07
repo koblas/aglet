@@ -1,0 +1,11 @@
+module app
+
+import std.json
+
+fn test_a_codec_under_the_limit_runs(t: Test) {
+  t.equal(json.encode(Some([1])), want: "[1]")
+}
+
+fn test_codecs_past_the_limit_trap(t: Test) {
+  t.equal(f0(1) > 0, want: true)
+}

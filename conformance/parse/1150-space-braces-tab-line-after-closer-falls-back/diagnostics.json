@@ -1,0 +1,84 @@
+[
+  {
+    "code": "E0051",
+    "docs": "agl explain E0051",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "}",
+            "span": {
+              "end": {
+                "col": 2,
+                "line": 9
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 2,
+                "line": 9
+              }
+            }
+          }
+        ],
+        "title": "add `}`"
+      }
+    ],
+    "message": "`{` is never closed: expected `}` before the end of input",
+    "related": [],
+    "rule": "unclosed-delimiter",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 21,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "E0001",
+    "docs": "agl explain E0001",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "  ",
+            "span": {
+              "end": {
+                "col": 2,
+                "line": 8
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 1,
+                "line": 8
+              }
+            }
+          }
+        ],
+        "title": "replace tabs (two spaces in code and comments, `\\t` in strings)"
+      }
+    ],
+    "message": "tab in source",
+    "related": [],
+    "rule": "tab-or-carriage-return",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 2,
+        "line": 8
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 8
+      }
+    }
+  }
+]

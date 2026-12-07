@@ -1,0 +1,11 @@
+module app
+
+import std.json
+
+// E0200 names a std constructor as the file writes it (#312).
+fn wrong(v: json.Value) -> Int {
+  match v {
+    json.Error(_, _) => 1,
+    _ => 0,
+  }
+}

@@ -79,3 +79,42 @@ impl<T> Ord for NE<T> {
 // Only the rejected impl's interface is quiet: `Batch` has no `Add`, and
 // `Tag` no `nope`.
 fn others(a: Batch, x: Tag; b: Batch) -> String { f"{a + b}{x.nope()}" }
+
+// A generic call infers its parameter at the root, but the argument's
+// refinement holds the rejected impl: that is the root cause (#364).
+fn gadd<T: Add>(a: T; b: T) -> T {
+  a + b
+}
+
+fn summed(a: Tag; b: Tag) -> String {
+  gadd(a, b: b)
+}
+
+fn sorted(xs: List<Batch>) -> List<Batch> {
+  xs.sort_by(fn(b) { b })
+}
+
+// A plain `String` given to the same parameter fails the bound itself.
+fn mixed(s: String; t: Tag) -> String {
+  gadd(s, b: t)
+}
+
+// With no expected type the call's arguments are joined first: the
+// rejected impl is the root cause there too.
+fn bound_first(a: Tag; b: Tag) -> Int {
+  let s = gadd(a, b: b)
+  return s.len()
+}
+
+// A bound of another interface on the same parameter still counts.
+interface Marker {
+  fn mark(self) -> Int
+}
+
+fn both<T: Add + Marker>(a: T; b: T) -> T {
+  a + b
+}
+
+fn marked(a: Tag; b: Tag) -> String {
+  both(a, b: b)
+}

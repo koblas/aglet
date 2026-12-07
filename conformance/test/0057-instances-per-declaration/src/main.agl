@@ -1,0 +1,45 @@
+module app
+
+// A chain of generic functions with no cycle (DI-3 accepts it), each
+// calling the next at two types: the last one needs 512 instances, under
+// the interpreter's 8,192 per declaration (decision DI-F3), so it runs.
+// A plain run of many generic instances, well under every limit: it pins
+// no limit (`test/1014-past-instances-per-declaration` does).
+
+pub fn f0<T>(x: T) -> Int {
+  f1(Some(x)) + f1([x])
+}
+
+pub fn f1<T>(x: T) -> Int {
+  f2(Some(x)) + f2([x])
+}
+
+pub fn f2<T>(x: T) -> Int {
+  f3(Some(x)) + f3([x])
+}
+
+pub fn f3<T>(x: T) -> Int {
+  f4(Some(x)) + f4([x])
+}
+
+pub fn f4<T>(x: T) -> Int {
+  f5(Some(x)) + f5([x])
+}
+
+pub fn f5<T>(x: T) -> Int {
+  f6(Some(x)) + f6([x])
+}
+
+pub fn f6<T>(x: T) -> Int {
+  f7(Some(x)) + f7([x])
+}
+
+pub fn f7<T>(x: T) -> Int {
+  f8(Some(x)) + f8([x])
+}
+
+pub fn f8<T>(x: T) -> Int {
+  f9(Some(x)) + f9([x])
+}
+
+pub fn f9<T>(x: T) -> Int { 1 }

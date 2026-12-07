@@ -48,3 +48,21 @@ fn takes_io(x: Int, io: Io) -> Int { x }
 fn by_name(xs: List<Int>) -> List<Int> {
   xs.map(takes_io)
 }
+
+// Through a generic, the type argument's E0422 is the one root cause: the
+// lambda's call on it is not reported again (#312).
+fn gen<T>(o: T, f: fn(T) -> Bool) -> Bool {
+  f(o)
+}
+
+fn through(o: Option<fs.File>) -> Bool {
+  gen(o, fn(p) { p.is_some() })
+}
+
+// A literal parameter typed by the callee itself, not by the reported type
+// argument, is a cause of its own: both are reported.
+fn apply2<T>(o: T, f: fn(Option<fs.File>) -> Bool) -> Bool { true }
+
+fn written(o: Option<fs.File>) -> Bool {
+  apply2(o, fn(p) { p.is_some() })
+}

@@ -1,0 +1,60 @@
+module app
+
+// DOC-SPEC 10 rule 6: a type parameter used only inside a resource type's
+// arguments may take a resource.
+resource type Holder<T> = { item: T }
+
+impl<U> Holder<U> {
+  fn make(x: take U) -> Holder<U> {
+    Holder(x)
+  }
+}
+
+// `T` may be a resource, so it may be taken, and given to a parameter that
+// may take one (#300).
+fn passed<T>(h: take Holder<T>) -> Holder<T> {
+  let x = h.item
+  return Holder.make(take x)
+}
+
+resource type Wrap<S> = { s: S }
+
+// `Option` and a resource type may hold it in a body (decision SL-38).
+fn kept<S>(w: take Wrap<S>) -> Option<Wrap<S>> {
+  let o: Option<Wrap<S>> = Some(w)
+  return o
+}
+
+fn none<S>(w: Wrap<S>) -> Int {
+  let o: Option<S> = None
+  return match o {
+    Some(_) => 1,
+    None => 0,
+  }
+}
+
+impl<T> Holder<T> {
+  fn empty(self) -> Int {
+    let o: Option<T> = None
+    return match o {
+      Some(_) => 1,
+      None => 0,
+    }
+  }
+}
+
+// A tuple element and a `Result` may hold it too.
+fn paired<S>(w: take Wrap<S>) -> Wrap<S> {
+  let s = w.s
+  let p = (s, 1)
+  let (t, _) = p
+  return Wrap(t)
+}
+
+fn failed<S>(w: Wrap<S>) -> Int {
+  let r: Result<S, Int> = Err(1)
+  return match r {
+    Ok(_) => 1,
+    Err(n) => n,
+  }
+}

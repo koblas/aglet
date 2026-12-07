@@ -13,6 +13,8 @@
 use super::Walk;
 use super::capture::resource_head;
 use crate::types::ty::{Def, MAX_DEPTH, Ty};
+use agl_syntax::{SyntaxKind, WalkEvent};
+use std::collections::HashSet;
 
 /// A std method call on a prelude `Option` or `Result`, judged once the
 /// file's types are settled.
@@ -42,12 +44,25 @@ fn direct_resource(w: &Walk<'_, '_>, t: &Ty, depth: usize) -> bool {
 
 impl Walk<'_, '_> {
     /// E0422 at each method call on an `Option` or `Result` that holds a
-    /// resource.
+    /// resource. A call on a function literal's parameter whose type a
+    /// reported type argument gave it has that report (#312).
     pub(super) fn check_wrapped_calls(&mut self) {
-        for c in std::mem::take(&mut self.wrapped_calls) {
+        let calls = std::mem::take(&mut self.wrapped_calls);
+        if calls.is_empty() {
+            return;
+        }
+        let quiet = self.reported_lit_params();
+        for c in calls {
             let t = self.tab.resolve(&c.receiver);
             if !matches!(t, Ty::Named(Def::Prelude("Option" | "Result"), _))
                 || !direct_resource(self, &t, 0)
+            {
+                continue;
+            }
+            let recv = self.ast.nodes(c.callee).next();
+            if recv
+                .and_then(|r| self.res.locals.get(&r))
+                .is_some_and(|id| quiet.contains(id))
             {
                 continue;
             }
@@ -62,5 +77,67 @@ impl Walk<'_, '_> {
                 ),
             );
         }
+    }
+
+    /// The bindings of the function literal parameters passed to a call
+    /// whose type argument was reported, at a position the callee declares
+    /// as that type parameter: `p` in `gen(o, fn(p) { … })` with
+    /// `f: fn(T) -> Bool`, when `gen`'s `T` was. Only a package function's
+    /// signature is read; a std callee's call reports on its own.
+    fn reported_lit_params(&self) -> HashSet<usize> {
+        let mut out = HashSet::new();
+        if self.targ_reported.is_empty() {
+            return out;
+        }
+        let (ast, env) = (self.ast, self.env);
+        for ev in ast.tree().preorder() {
+            let WalkEvent::Enter(call) = ev else { continue };
+            if ast.kind(call) != Some(SyntaxKind::CallExpr) {
+                continue;
+            }
+            let Some(qs) = ast
+                .nodes(call)
+                .next()
+                .and_then(|c| self.targ_reported.get(&c))
+            else {
+                continue;
+            };
+            let args: Vec<u32> = ast
+                .node_of(call, SyntaxKind::ArgList)
+                .map(|l| ast.nodes(l).collect())
+                .unwrap_or_default();
+            for q in qs {
+                if env.ast(q.unit).and_then(|a| a.kind(q.owner)) != Some(SyntaxKind::FnDecl) {
+                    continue;
+                }
+                let sig = env.sig(q.unit, q.owner, None);
+                // Arguments meet parameters as the call typed them.
+                let mut positional = sig.params.iter().filter(|p| !p.labeled);
+                let mut labeled = sig.params.iter().filter(|p| p.labeled);
+                for &a in &args {
+                    let param = if super::arg_label(&ast, a).is_some() {
+                        labeled.next()
+                    } else {
+                        positional.next()
+                    };
+                    let Some(Ty::Fn(ps, _)) = param.map(|p| &p.ty) else {
+                        continue;
+                    };
+                    let lits = ast
+                        .nodes(a)
+                        .filter(|&k| ast.kind(k) == Some(SyntaxKind::Lambda))
+                        .filter_map(|l| ast.node_of(l, SyntaxKind::LamParamList))
+                        .flat_map(|l| ast.nodes(l));
+                    for (lp, (_, pt)) in lits.zip(ps) {
+                        if matches!(pt, Ty::Param(x) if x == q)
+                            && let Some(&id) = self.res.binds.get(&lp)
+                        {
+                            out.insert(id);
+                        }
+                    }
+                }
+            }
+        }
+        out
     }
 }

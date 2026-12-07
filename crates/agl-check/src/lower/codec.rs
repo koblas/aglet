@@ -7,7 +7,7 @@
 use super::body::Cx;
 use super::mono::{self, Target, not_built};
 use crate::std_lib;
-use crate::types::{Def, Prim, StdShape, Ty, prelude_ctor, subst};
+use crate::types::{Def, Prim, StdShape, Ty, prelude_ctor, subst, trap_fields};
 use agl_ir::{Codec, CodecId, FloatTy, IntTy, OrdBy, Refine, Shape, TypeArgs, TypeId};
 use agl_syntax::SyntaxKind;
 
@@ -20,14 +20,11 @@ pub(super) fn codec(cx: &Cx<'_>, t: &Ty) -> CodecId {
     if let Some(&id) = cx.mono.borrow().codec_ids.get(t) {
         return id;
     }
-    // A type that does not close grows past the bounds (decision JS-15).
+    // Past the bounds, the call traps `OutOfMemory` (decision DI-F3).
     let full = cx.mono.borrow().codecs.len() >= MAX_CODECS || mono::too_big(t);
     if full || !mono::concrete(t) {
         let why = if full {
-            not_built(
-                "a JSON codec of more types than the bootstrap holds",
-                "decision JS-15",
-            )
+            mono::too_many()
         } else {
             "internal error: a JSON codec of a type that is not concrete".into()
         };
@@ -174,19 +171,11 @@ fn prelude(cx: &Cx<'_>, name: &str, args: &[Ty]) -> Codec {
         },
         // DOC-SPEC 9 gives `Trap`'s body: a record, coded as any record is.
         "Trap" => match cx.ids.prelude.get("Trap") {
-            Some(&ty) => {
-                let text = Ty::Prim(Prim::String);
-                Codec::Record {
-                    ty,
-                    targs: 0,
-                    fields: vec![
-                        codec(cx, &Ty::prelude("TrapKind", Vec::new())),
-                        codec(cx, &text),
-                        codec(cx, &text),
-                        codec(cx, &Ty::prelude("List", vec![text.clone()])),
-                    ],
-                }
-            }
+            Some(&ty) => Codec::Record {
+                ty,
+                targs: 0,
+                fields: trap_fields().iter().map(|(_, t)| codec(cx, t)).collect(),
+            },
             None => unsupported("the prelude `Trap`"),
         },
         _ => {

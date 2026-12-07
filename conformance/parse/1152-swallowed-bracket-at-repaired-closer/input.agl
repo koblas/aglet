@@ -1,0 +1,8 @@
+module m
+
+fn f(xs: List<Int>) -> Int {
+  let k = xs.map(|x| {
+    [x, 1
+  let j = 3
+  j
+}

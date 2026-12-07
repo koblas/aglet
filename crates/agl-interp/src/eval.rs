@@ -1351,6 +1351,7 @@ impl<'p> Interp<'p> {
                 self.test_op(*op, &vals, *loc)
             }
             Expr::Unsupported { what, loc } => fail(Stop::Unsupported(what.clone()), *loc),
+            Expr::Trap { kind, message, loc } => trap(kind, message.clone(), *loc),
             Expr::Foreign { func, .. } => self.foreign(*func),
         }
     }
@@ -2141,6 +2142,8 @@ impl<'p> Interp<'p> {
             .chain(stack.iter().rev().copied())
             .map(|l| Value::string(&crate::position_text(self.prog, l)))
             .collect();
+        // DOC-SPEC 9's order, which lowering's `Trap` shape also follows
+        // (agl-check `trap_fields`; pinned by `test/0056-hand-built-trap`).
         let fields = vec![
             Value::data(pre.trap_kind, u32::try_from(k).ok(), Vec::new()),
             Value::string(message),
@@ -2415,6 +2418,7 @@ fn loc_of(e: &Expr) -> Option<Loc> {
         | Expr::ErrAt { loc, .. }
         | Expr::Test { loc, .. }
         | Expr::Unsupported { loc, .. }
+        | Expr::Trap { loc, .. }
         | Expr::Foreign { loc, .. }
         | Expr::Todo(loc) => Some(*loc),
         _ => None,

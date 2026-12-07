@@ -1,0 +1,12 @@
+FAIL  app.test_a_type_argument_past_the_size_limit_traps
+      src/main.agl:69:15: trap OutOfMemory: more generic instances than the interpreter holds
+FAIL  app.test_a_codec_past_the_size_limit_traps
+      src/main.agl:70:15: trap OutOfMemory: more generic instances than the interpreter holds
+FAIL  app.test_a_decode_past_the_size_limit_traps
+      src/main.agl:71:21: trap OutOfMemory: more generic instances than the interpreter holds
+FAIL  app.test_show_past_the_size_limit_traps
+      src/main.agl:75:17: trap OutOfMemory: more generic instances than the interpreter holds
+FAIL  app.test_an_operator_past_the_size_limit_traps
+      src/main.agl:76:20: trap OutOfMemory: more generic instances than the interpreter holds
+
+5 tests: 0 passed, 5 failed

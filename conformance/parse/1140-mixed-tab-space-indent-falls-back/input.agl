@@ -1,0 +1,8 @@
+module m
+
+fn f() {
+	if a {
+		if b {
+			x
+ }
+}

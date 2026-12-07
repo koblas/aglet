@@ -1,0 +1,21 @@
+module app
+
+fn test_a_type_argument_past_the_size_limit_traps(t: Test) {
+  t.equal(p0(1, Direct), want: 1)
+}
+
+fn test_a_codec_past_the_size_limit_traps(t: Test) {
+  t.equal(p0(1, Encode), want: 1)
+}
+
+fn test_a_decode_past_the_size_limit_traps(t: Test) {
+  t.equal(p0(1, Decode), want: 1)
+}
+
+fn test_show_past_the_size_limit_traps(t: Test) {
+  t.equal(p0(1, Shown), want: 1)
+}
+
+fn test_an_operator_past_the_size_limit_traps(t: Test) {
+  t.equal(p0(1, Added), want: 1)
+}

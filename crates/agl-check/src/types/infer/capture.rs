@@ -7,7 +7,7 @@
 use super::{Expect, Walk, has_type_params};
 use crate::std_lib::holds_capability;
 use crate::types::env::{Env, Scope, Sig};
-use crate::types::ty::{Def, MAX_DEPTH, ParamId, Tri, Ty, any_sub, find_param};
+use crate::types::ty::{Def, MAX_DEPTH, ParamId, Tri, Ty, any_sub, find_param, subst};
 use agl_syntax::diag::Related;
 use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind, WalkEvent};
 use std::collections::HashSet;
@@ -493,13 +493,22 @@ impl Walk<'_, '_> {
             .map(|t| self.ast.token_span(t))
             .unwrap_or_else(|| self.ast.span(stmt));
         if !second_class(&t) {
+            let tn = self.name_of(&t);
             if self.resource_value(&t) {
-                let tn = self.name_of(&t);
                 self.error(
                     "E0422",
                     span,
                     format!(
                         "`{tn}` holds a resource, which has one owner: it cannot be held in a `var`; bind it with `let`"
+                    ),
+                );
+            } else if let Some(p) = self.maybe_resource_value(&t) {
+                let why = self.may_hold(&t, &p);
+                self.error(
+                    "E0422",
+                    span,
+                    format!(
+                        "{why}; a resource has one owner, so it cannot be held in a `var`; bind it with `let`"
                     ),
                 );
             }
@@ -540,10 +549,77 @@ impl Walk<'_, '_> {
             && self.env.holds_resource(t) == Tri::Yes
     }
 
+    /// `t` with each type parameter that may stand for a resource in a
+    /// body put as one, and the first such parameter: a function's
+    /// parameter that its signature uses only inside resource types'
+    /// arguments, and that `Data` does not bound (DOC-SPEC 10 rule 6,
+    /// DOC-SPEC 6 "Checked at the definition"; decision SL-38). A resource
+    /// type's `impl` parameter already holds one (`Env::holds_resource`).
+    /// `None` when `t` has no such parameter.
+    fn as_resource(&self, t: &Ty) -> Option<(Ty, ParamId)> {
+        let env = self.env;
+        let may = |q: &ParamId| {
+            if let Some(&b) = self.may_resource.borrow().get(q) {
+                return b;
+            }
+            let b = env.ast(q.unit).and_then(|a| a.kind(q.owner)) == Some(SyntaxKind::FnDecl)
+                && !env.data_bounded(q)
+                && only_in_resources(env, &env.sig(q.unit, q.owner, None), q);
+            self.may_resource.borrow_mut().insert(q.clone(), b);
+            b
+        };
+        let p = find_param(t, 0, &may)?;
+        let resource = Ty::Named(Def::Std("fs", "File"), Vec::new());
+        let map = |q: &ParamId| may(q).then(|| resource.clone());
+        Some((subst(t, &map, 0), p))
+    }
+
+    /// Why type parameter `p`, for which [`Self::as_resource`] holds, may
+    /// be a resource.
+    fn may_be(&self, p: &ParamId) -> String {
+        let f = self
+            .env
+            .ast(p.unit)
+            .and_then(|a| a.lower(p.owner).map(|k| a.text(k).to_string()))
+            .unwrap_or_default();
+        format!(
+            "`{}` may be a resource, since every use of it in `{f}`'s signature sits inside a resource type's arguments",
+            p.name
+        )
+    }
+
+    /// Why a value of `t` may hold a resource, through parameter `p`.
+    fn may_hold(&self, t: &Ty, p: &ParamId) -> String {
+        let why = self.may_be(p);
+        if matches!(t, Ty::Param(q) if q == p) {
+            return why;
+        }
+        format!("`{}` may hold a resource: {why}", self.name_of(t))
+    }
+
+    /// The parameter that makes a value of `t` hold a resource in a body
+    /// when [`Self::resource_value`] does not say so already.
+    fn maybe_resource_value(&self, t: &Ty) -> Option<ParamId> {
+        if self.resource_value(t) {
+            return None;
+        }
+        let (r, p) = self.as_resource(t)?;
+        self.resource_value(&r).then_some(p)
+    }
+
+    /// Whether `t` gives a resource as a type argument, a type parameter
+    /// that may stand for one counted as one.
+    fn stores_maybe(&self, t: &Ty) -> bool {
+        stores_resource(self.env, t, 0)
+            || self
+                .as_resource(t)
+                .is_some_and(|(r, _)| stores_resource(self.env, &r, 0))
+    }
+
     /// Whether expectation `e` is a written type that gives a resource as
     /// a type argument, reported E0422 where it is written.
     fn reported_resource(&self, e: &Expect) -> bool {
-        matches!(e, Expect::Ty(t) if !has_var(t, 0) && stores_resource(self.env, &self.tab.resolve(t), 0))
+        matches!(e, Expect::Ty(t) if !has_var(t, 0) && self.stores_maybe(&self.tab.resolve(t)))
     }
 
     /// E0422 when field type `ty` of type declaration `decl`, which is not
@@ -661,21 +737,36 @@ impl Walk<'_, '_> {
         }
         if matches!(def, Def::Prelude(c) if HOLDS_RESOURCE.contains(c))
             || resource_head(self.env, def)
-            || !args
-                .iter()
-                .any(|a| !holds_second_class(a, 0) && self.env.holds_resource(a) == Tri::Yes)
         {
             return false;
         }
-        let tn = self.env.show_ty(self.unit, &t);
-        let message = if matches!(def, Def::Prelude(c) if COLLECTIONS.contains(c)) {
-            format!(
-                "`{tn}` is a collection of resources: a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of another resource type"
-            )
+        let holds = |a: &Ty| !holds_second_class(a, 0) && self.env.holds_resource(a) == Tri::Yes;
+        // A type parameter that may stand for a resource (SL-38).
+        let maybe = if args.iter().any(holds) {
+            None
         } else {
-            format!(
+            match self.as_resource(&t) {
+                Some((Ty::Named(_, r), p)) if r.iter().any(holds) => Some(p),
+                _ => return false,
+            }
+        };
+        let tn = self.env.show_ty(self.unit, &t);
+        let collection = matches!(def, Def::Prelude(c) if COLLECTIONS.contains(c));
+        let message = match (collection, maybe) {
+            (true, None) => format!(
+                "`{tn}` is a collection of resources: a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of another resource type"
+            ),
+            (false, None) => format!(
                 "`{tn}` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type"
-            )
+            ),
+            (true, Some(p)) => format!(
+                "`{tn}` may be a collection of resources: {}; a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of a resource type",
+                self.may_be(&p)
+            ),
+            (false, Some(p)) => format!(
+                "`{tn}` may give a resource as a type argument: {}; only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type",
+                self.may_be(&p)
+            ),
         };
         self.error("E0422", self.ast.span(n), message);
         true
@@ -691,7 +782,7 @@ impl Walk<'_, '_> {
         let mut vars = Vec::new();
         for p in params {
             let r = self.tab.resolve(p);
-            if self.stores(&r) || stores_resource(self.env, &r, 0) {
+            if self.stores(&r) || self.stores_maybe(&r) {
                 var_ids(p, &mut vars, 0);
             }
         }
@@ -728,6 +819,17 @@ impl Walk<'_, '_> {
                     self.ast.span(*e),
                     format!(
                         "`{tn}` holds a resource, which has one owner: it cannot be an element of a list; pass it on its own"
+                    ),
+                );
+                return;
+            }
+            if list && let Some(p) = self.maybe_resource_value(&t) {
+                let why = self.may_hold(&t, &p);
+                self.error(
+                    "E0422",
+                    self.ast.span(*e),
+                    format!(
+                        "{why}; a resource has one owner, so it cannot be an element of a list; pass it on its own"
                     ),
                 );
                 return;
@@ -922,12 +1024,18 @@ impl Walk<'_, '_> {
         param: &str,
         span: Span,
     ) -> bool {
-        if ["Some", "None", "Ok", "Err"].contains(&callee)
-            || holds_second_class(t, 0)
-            || self.env.holds_resource(t) != Tri::Yes
-        {
+        if ["Some", "None", "Ok", "Err"].contains(&callee) || holds_second_class(t, 0) {
             return false;
         }
+        // A type parameter that may stand for a resource (SL-38).
+        let maybe = if self.env.holds_resource(t) == Tri::Yes {
+            None
+        } else {
+            match self.as_resource(t) {
+                Some((r, p)) if self.env.holds_resource(&r) == Tri::Yes => Some(p),
+                _ => return false,
+            }
+        };
         if matches!(var, Ty::Var(v) if self.sc_vars.contains(v)) || self.sc_written.contains(&span)
         {
             return true;
@@ -939,11 +1047,15 @@ impl Walk<'_, '_> {
         } else {
             "write the function for the resource type itself"
         };
+        let holds = match maybe {
+            None => "which holds a resource".to_string(),
+            Some(p) => format!("and {}", self.may_hold(t, &p)),
+        };
         self.error(
             "E0422",
             span,
             format!(
-                "`{callee}`'s type argument `{param}` would be `{tn}`, which holds a resource: only `Option` and `Result` may hold one; {fix}"
+                "`{callee}`'s type argument `{param}` would be `{tn}`, {holds}: only `Option` and `Result` may hold one; {fix}"
             ),
         );
         true

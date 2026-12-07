@@ -330,6 +330,12 @@ fn recovery_reports_one_cause() {
             "module m\nfn f(x: Int) -> Int {\n  match x {\n    0 => 1\n    1 => 2\n    _ => 3\n  }\n}\n",
             &["E0053"],
         ),
+        // The E0053 stands for the missing `}` only while nothing was
+        // reported after it: an arm error between keeps the E0051.
+        (
+            "module m\nfn f(x: Int) -> Int {\n  let s = match x {\n    1 => 1\n    2 => )\n    3 => 3\n  let j = 3\n  j\n}\n",
+            &["E0051", "E0053", "E0050"],
+        ),
     ];
     let mut wrong = Vec::new();
     for (src, want) in cases {
@@ -640,10 +646,46 @@ fn a_balanced_file_marks_nothing_whatever_its_indentation() {
 
 #[test]
 fn the_indentation_pass_falls_back_to_the_plain_pass() {
-    // A tab in the indentation: the plain pass's outermost brace.
-    let tab = "fn f() {\n\tlet k = match x {\n\t\t_ => 1,\n\n\tk\n}\n";
-    assert_eq!(marked_lines(tab), [1]);
+    // Brace lines indented with tabs and with spaces: the plain pass's
+    // outermost brace.
+    let mixed = "fn f() {\n\tlet k = match x {\n\t\t_ => 1,\n\n  k\n  }\n";
+    assert_eq!(marked_lines(mixed), [1]);
     // A `}` mid-line pairs with the top, as the plain pass does.
     let mid = "fn f() {\n  let k = match x {\n    _ => 1,\n\n  k }\n";
     assert_eq!(marked_lines(mid), [1]);
+    // A line after a re-paired `}` indented in the other style, no deeper.
+    let other = "fn f() {\n\tif a {\n\t\tif b {\n\t\t\tx\n\t}\n y\n}\n";
+    assert_eq!(marked_lines(other), [1]);
+    // Without it, the same nest marks the innermost body.
+    let same = "fn f() {\n\tif a {\n\t\tif b {\n\t\t\tx\n\t}\n\ty\n}\n";
+    assert_eq!(marked_lines(same), [3]);
+}
+
+#[test]
+fn tab_indentation_is_compared_as_written() {
+    let tab = "fn f() {\n\tlet k = match x {\n\t\t_ => 1,\n\n\tk\n}\n";
+    assert_eq!(marked_lines(tab), [2]);
+}
+
+#[test]
+fn a_balanced_prefix_is_not_read_for_indentation() {
+    // `fn a`'s misindented `}` would pair `fn a`'s `{` and leave a `}` over.
+    let src = "fn a() {\n  if c {\n    1\n}\n  2\n}\n\nfn b() {\n  let k = match x {\n    _ => 1,\n\n  k\n}\n";
+    assert_eq!(marked_lines(src), [9]);
+}
+
+#[test]
+fn a_chain_of_repairings_marks_the_innermost_body() {
+    let src = "fn f() {\n  if c {\n    let k = g(fn(x) {\n      x\n  }\n  0\n}\n";
+    assert_eq!(marked_lines(src), [3]);
+    // Only the `}` that skipped open entries is re-paired for the parser.
+    let tokens = crate::lexer::lex(src).tokens;
+    let found = super::unmatched_braces(&tokens, &super::lines(src));
+    assert_eq!(found.repaired.len(), 1);
+    // The chain's last `}` pairs the top of the stack left of its `{`.
+    let refused = "fn f() {\n  if c {\n    let k = g(fn(x) {\n      x\n  })\n  }\n  0\n";
+    assert_eq!(marked_lines(refused), [1]);
+    // A mid-line `}` ending the chain is not held to its `{`'s width.
+    let mid = "fn f() {\n  let k = g(fn(x) {\n    h(fn(y) {\n      y\n  })\n  let j = 3\n  j}\n";
+    assert_eq!(marked_lines(mid), [3]);
 }

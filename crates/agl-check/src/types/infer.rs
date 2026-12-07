@@ -301,6 +301,10 @@ pub(crate) struct Walk<'e, 'a> {
     /// `Sub` or `Mul`, which a refinement does not implement: found from
     /// a value, they settle at its base (DOC-SPEC 12, decision IV-14).
     arith_vars: HashSet<u32>,
+    /// What each type variable met as an argument's whole type, before a
+    /// refinement is read at its root; kept only when an operator `impl`
+    /// was set aside, whose bounds it judges (decision OP-R2).
+    var_args: HashMap<u32, Vec<Ty>>,
     /// The `arith_vars` that `bind_var` added, in order, so a unification
     /// that is undone takes them back.
     arith_log: Vec<u32>,
@@ -331,6 +335,13 @@ pub(crate) struct Walk<'e, 'a> {
     div_sites: Vec<u32>,
     /// The std method calls on an `Option` or `Result` (STB-3).
     wrapped_calls: Vec<wrapped::WrappedCall>,
+    /// The callee nodes of calls whose type argument was reported, each
+    /// with the type parameters it was given for: a function literal's
+    /// parameter typed by one gets no second report (#312).
+    targ_reported: HashMap<u32, Vec<ParamId>>,
+    /// Whether a function's type parameter may stand for a resource in its
+    /// body (decision SL-38), by parameter.
+    may_resource: std::cell::RefCell<HashMap<ParamId, bool>>,
     /// The callee node of every call.
     called: HashSet<u32>,
 }
@@ -498,6 +509,7 @@ pub(crate) fn check_file(
         join_kids: HashSet::new(),
         join_leaves: HashMap::new(),
         arith_vars: HashSet::new(),
+        var_args: HashMap::new(),
         arith_log: Vec::new(),
         join_vars: HashSet::new(),
         arg_joins: HashMap::new(),
@@ -508,6 +520,8 @@ pub(crate) fn check_file(
         node_tys: Vec::new(),
         div_sites: Vec::new(),
         wrapped_calls: Vec::new(),
+        targ_reported: HashMap::new(),
+        may_resource: std::cell::RefCell::default(),
     };
     w.sc_written = w.written_second_class();
     // The earlier passes' errors, sorted, for a conversion's `quiet`.
@@ -3512,6 +3526,10 @@ impl Walk<'_, '_> {
             let Some(head) = head else {
                 continue;
             };
+            if !self.env.inert_ops.is_empty() {
+                let met = vals.iter().map(|(_, t)| t.clone());
+                self.var_args.entry(j.var).or_default().extend(met);
+            }
             let joined = if self.arith_vars.contains(&j.var) {
                 if vals.iter().any(|(n, _)| self.mismatched_at(*n)) {
                     Ty::Unknown
@@ -4305,6 +4323,7 @@ impl Walk<'_, '_> {
                 built_ty.as_ref(),
             ) {
                 seen.insert((span, p.clone()));
+                self.targ_reported.entry(node).or_default().push(p.clone());
                 continue;
             }
             let who = match owner_kind {
@@ -4329,6 +4348,9 @@ impl Walk<'_, '_> {
                 let b = b.subst(&map);
                 if self.env.implements_in(&t, &b, self.unit) == Tri::No {
                     seen.insert((span, p.clone()));
+                    if self.poisoned_use(&var, &t, &b) {
+                        continue;
+                    }
                     if owner_kind == Some(SyntaxKind::ImplDecl) {
                         let key = |r: &Ty| (self.tab.resolve(r), b.as_ty());
                         if recv.as_ref().is_some_and(|r| failed.contains(&key(r))) {
@@ -4354,6 +4376,17 @@ impl Walk<'_, '_> {
         } else {
             self.env.ast(p.unit).and_then(|a| a.kind(p.owner))
         }
+    }
+
+    /// Whether type variable `var`, settled at `t`, fails bound `b` only
+    /// because of a set-aside operator `impl` (decision OP-R2).
+    fn poisoned_use(&self, var: &Ty, t: &Ty, b: &Bound) -> bool {
+        let Ty::Var(x) = var else { return false };
+        let Some(met) = self.var_args.get(x) else {
+            return false;
+        };
+        let met: Vec<Ty> = met.iter().map(|a| self.tab.resolve(a)).collect();
+        self.env.poisoned_args(&met, t, &b.iface)
     }
 
     /// The settled type a bound use's variable stands for, when it is
@@ -5043,10 +5076,15 @@ impl Walk<'_, '_> {
                 heads.push(head.clone());
             }
             let (on, tn) = (self.name_of(&owner), self.name_of(&ty));
+            // The pattern's name as the file writes it (`json.Error`).
+            let written = match self.ast.qualifier(p) {
+                Some(q) => format!("{}.{name}", self.ast.text(q)),
+                None => name,
+            };
             self.error(
                 "E0200",
                 self.ast.span(p),
-                format!("the pattern `{name}` matches `{on}`, but the value has type `{tn}`"),
+                format!("the pattern `{written}` matches `{on}`, but the value has type `{tn}`"),
             );
             unknown(work, &self.ast);
             return;
@@ -5213,6 +5251,11 @@ impl Walk<'_, '_> {
     /// The top level, where `Never`, refinements and union members relax
     /// the match (DOC-SPEC 4, subtyping).
     fn unify_top(&mut self, a: &Ty, e: &Ty) -> bool {
+        if let Ty::Var(v) = e
+            && !self.env.inert_ops.is_empty()
+        {
+            self.var_args.entry(*v).or_default().push(a.clone());
+        }
         let a = self.tab.shallow(a);
         let e = self.tab.shallow(e);
         if matches!(a, Ty::Never) {

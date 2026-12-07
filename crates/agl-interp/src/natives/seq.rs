@@ -96,12 +96,6 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["Seq"], "to_list", |i, _, a, loc| {
         Ok(Value::list(all(i, a, loc)?))
     }),
-    Entry(&["Seq"], "to_set", |i, _, a, loc| {
-        let xs = all(i, a, loc)?;
-        // Stable, so of equal items the first stays (decision SE-3).
-        let xs = super::order::sort(i, xs, |x| x, loc)?;
-        Ok(Value::Set(Arc::new(super::order::dedup(i, xs, loc)?)))
-    }),
     Entry(&["Seq"], "fold", |i, _, a, loc| {
         let (mut acc, f) = (arg(a, 1)?.clone(), arg(a, 2)?.clone());
         let mut c = start(i, a, loc)?;
@@ -161,12 +155,6 @@ pub(super) const ENTRIES: &[Entry] = &[
         }
         Ok(Value::Bool(true))
     }),
-    Entry(&["Seq"], "min", |i, _, a, loc| {
-        extreme(i, a, Ordering::Less, loc)
-    }),
-    Entry(&["Seq"], "max", |i, _, a, loc| {
-        extreme(i, a, Ordering::Greater, loc)
-    }),
     Entry(&["Seq"], "split_first", |i, _, a, loc| {
         let mut c = start(i, a, loc)?;
         let Some(x) = i.next(&mut c, loc)? else {
@@ -174,6 +162,23 @@ pub(super) const ENTRIES: &[Entry] = &[
         };
         let rest = seq(SeqNode::Resume(Box::new(c)));
         Ok(i.option(Some(Value::Tuple(Arc::new(vec![x, rest])))))
+    }),
+];
+
+/// The members that order their items through `Interp::order`, as
+/// `coll::ORDERED`'s do.
+pub(super) const ORDERED: &[Entry] = &[
+    Entry(&["Seq"], "to_set", |i, _, a, loc| {
+        let xs = all(i, a, loc)?;
+        // Stable, so of equal items the first stays (decision SE-3).
+        let xs = super::order::sort(i, xs, |x| x, loc)?;
+        Ok(Value::Set(Arc::new(super::order::dedup(i, xs, loc)?)))
+    }),
+    Entry(&["Seq"], "min", |i, _, a, loc| {
+        extreme(i, a, Ordering::Less, loc)
+    }),
+    Entry(&["Seq"], "max", |i, _, a, loc| {
+        extreme(i, a, Ordering::Greater, loc)
     }),
 ];
 

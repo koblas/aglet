@@ -1,0 +1,85 @@
+module app
+
+// DOC-SPEC 10 rule 6 and DOC-SPEC 6: a type parameter that may take a
+// resource must not be put where a resource may not go inside the body,
+// judged at the definition (decision SL-38, #355).
+resource type Wrap<S> = { s: S }
+
+type Plain<T> = { t: T }
+
+fn listed<S>(w: Wrap<S>) -> Int {
+  let xs: List<S> = []
+  return xs.len()
+}
+
+fn varied<S>(w: Wrap<S>) -> Int {
+  var v: Option<S> = None
+  v = None
+  return match v {
+    Some(_) => 1,
+    None => 0,
+  }
+}
+
+fn plain<S>(w: Wrap<S>) -> Plain<S> { todo }
+
+fn plain_local<S>(w: Wrap<S>) -> Int {
+  let p: Plain<S> = todo
+  return match p {
+    Plain(_) => 0,
+  }
+}
+
+fn lambda<S>(w: Wrap<S>) -> Int {
+  let f = fn(x: List<S>) -> Int { x.len() }
+  return f([])
+}
+
+fn literal<S>(w: take Wrap<S>) -> Int {
+  let s = w.s
+  let xs = [s]
+  return xs.len()
+}
+
+impl<T> Wrap<T> {
+  fn many(self) -> Int {
+    let xs: List<T> = []
+    return xs.len()
+  }
+}
+
+// A call's type argument: `keep`'s `U` may not take a resource.
+fn keep<U>(x: take U) -> List<U> {
+  []
+}
+
+fn kept<S>(w: take Wrap<S>) -> Int {
+  let s = w.s
+  return keep(take s).len()
+}
+
+// An inferred `var`, with no type written.
+fn inferred_var<S>(w: take Wrap<S>) -> Wrap<S> {
+  var x = w.s
+  return Wrap(x)
+}
+
+// A method's own type parameter, in an `impl` of a type that is not a
+// resource.
+type Host = { n: Int }
+
+impl Host {
+  fn many<S>(self, w: Wrap<S>) -> Int {
+    let xs: List<S> = []
+    return xs.len()
+  }
+}
+
+// A constructor of a type that is not a resource, its argument inferred.
+fn built<S>(w: take Wrap<S>) -> Int {
+  let s = w.s
+  let p = Plain(s)
+  return match p {
+    Plain(_) => 0,
+  }
+}

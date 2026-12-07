@@ -762,6 +762,10 @@ fn missing_comma(p: &mut Parser<'_>, arms: Arms, comma: &mut Option<(usize, bool
                 Some(f) if *still => f.edits.push(edit),
                 _ => d.fixes.clear(),
             }
+            // This arm's fault is reported, in the merged E0053: hold what
+            // follows, as for the first arm.
+            p.comma_end = Some((*at, end));
+            p.holding = true;
         }
         return;
     }
@@ -779,6 +783,7 @@ fn missing_comma(p: &mut Parser<'_>, arms: Arms, comma: &mut Option<(usize, bool
     let at = p.diags.len();
     if p.report(d) {
         *comma = Some((at, fixable));
+        p.comma_end = Some((at, end));
     }
 }
 

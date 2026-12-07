@@ -1,0 +1,202 @@
+[
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`List<S>` may be a collection of resources: `S` may be a resource, since every use of it in `listed`'s signature sits inside a resource type's arguments; a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of a resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Option<S>` may hold a resource: `S` may be a resource, since every use of it in `varied`'s signature sits inside a resource type's arguments; a resource has one owner, so it cannot be held in a `var`; bind it with `let`",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Plain<S>` may give a resource as a type argument: `S` may be a resource, since every use of it in `plain_local`'s signature sits inside a resource type's arguments; only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`List<S>` may be a collection of resources: `S` may be a resource, since every use of it in `lambda`'s signature sits inside a resource type's arguments; a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of a resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`S` may be a resource, since every use of it in `literal`'s signature sits inside a resource type's arguments; a resource has one owner, so it cannot be an element of a list; pass it on its own",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`List<T>` is a collection of resources: a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of another resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`keep`'s type argument `U` would be `S`, and `S` may be a resource, since every use of it in `kept`'s signature sits inside a resource type's arguments: only `Option` and `Result` may hold one; write the function for the resource type itself",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 58
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 58
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`S` may be a resource, since every use of it in `inferred_var`'s signature sits inside a resource type's arguments; a resource has one owner, so it cannot be held in a `var`; bind it with `let`",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 63
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 63
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`List<S>` may be a collection of resources: `S` may be a resource, since every use of it in `many`'s signature sits inside a resource type's arguments; a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of a resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 73
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 73
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Plain`'s type argument `T` would be `S`, and `S` may be a resource, since every use of it in `built`'s signature sits inside a resource type's arguments: only `Option` and `Result` may hold one; declare a resource type that holds it",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 81
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 81
+      }
+    }
+  }
+]

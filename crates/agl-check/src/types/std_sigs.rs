@@ -1435,4 +1435,14 @@ mod tests {
             assert!(found, "{owner}.{name} has no type parameter `{param}`");
         }
     }
+
+    /// The natives the interpreter tags as ordering are exactly the
+    /// members `ORDERS` gives an order (decision DI-F1, #365).
+    #[test]
+    fn ordering_natives_are_listed() {
+        use std::collections::BTreeSet;
+        let tagged: BTreeSet<(&str, &str)> = agl_interp::ordering_members().into_iter().collect();
+        let listed: BTreeSet<(&str, &str)> = ORDERS.iter().map(|(o, n, _)| (*o, *n)).collect();
+        assert_eq!(tagged, listed);
+    }
 }

@@ -106,6 +106,9 @@ pub(crate) struct Parser<'t> {
     /// Where a recovery skip last reported a `{` it swallowed (note 328):
     /// a bracket region unclosed there lost its closer to the same skip.
     swallowed_at: Option<usize>,
+    /// The E0053 that missing arm commas last added to, by index in
+    /// `diags`, with the byte offset of that comma's spot.
+    comma_end: Option<(usize, usize)>,
 }
 
 /// A started node, not yet completed.
@@ -196,6 +199,7 @@ impl<'t> Parser<'t> {
             lines,
             unclosed_at: None,
             swallowed_at: None,
+            comma_end: None,
         }
     }
 
@@ -455,9 +459,21 @@ impl<'t> Parser<'t> {
             return;
         }
         let what = closer_text(close);
+        let held = self.holding;
         self.error(&format!("expected `{what}`"));
         if recover::skip_to_closer(self) {
             self.bump_as(false);
+        } else if let Some(o) = opener
+            && held
+            && self.at_repaired_closer()
+            && !self.text_error_between(o, self.cur.current_index())
+            && !self.closer_between(o, close, self.cur.current_index())
+        {
+            // The skip after an earlier error stopped at a `}` that ends an
+            // enclosing body, and swallowed no closer of this bracket: it
+            // is unclosed there too (note 347). An E0050 here would have
+            // named its closer already.
+            self.unclosed(o, close, false);
         }
     }
 
@@ -495,31 +511,42 @@ impl<'t> Parser<'t> {
         }
     }
 
-    /// E0051 for each `{` a skip from raw index `start` swallowed that has
-    /// no `}`, when the skip stopped at a `}` the indentation pass paired
-    /// differently (notes 067, 328): the swallowed `{` belongs to no region,
-    /// so no region will report it. Not held back, as at the end of input,
-    /// since the error that started the skip is not its cause; but the `{`
-    /// that error was reported at is its own, and a broken text literal
-    /// after the `{` may be what swallowed its `}`.
+    /// E0051 for each bracket a skip from raw index `start` swallowed that
+    /// has no closer, when the skip stopped at a `}` the indentation pass
+    /// paired differently (notes 067, 328, 347): the swallowed bracket
+    /// belongs to no region, so no region will report it.
     pub(crate) fn swallowed_unclosed(&mut self, nest: &[(TokenKind, usize)], start: usize) {
         let here = self.cur.current_index();
         let in_body = self.cur.region().is_some_and(|r| r.opener.is_some());
-        if self.repaired_partner(here).is_none() || !in_body || self.cur.is_stopped() {
+        if self.repaired_partner(here).is_none() || !in_body {
             return;
         }
-        for &(_, o) in nest {
-            if o == start
-                || self.unmatched_braces.open.binary_search(&o).is_err()
-                || self.text_error_between(o, here)
-            {
+        self.report_swallowed(nest, start);
+    }
+
+    /// E0051, without a fix, for each `nest` entry (closer, raw index of
+    /// the opener) of a skip from raw index `start`, before the current
+    /// token. Not held back, as at the end of input, since the error that
+    /// started the skip is not its cause; but a diagnostic reported at the
+    /// bracket the skip started at stands for it, and a broken text literal
+    /// after the opener may be what swallowed its closer.
+    pub(crate) fn report_swallowed(&mut self, nest: &[(TokenKind, usize)], start: usize) {
+        let here = self.cur.current_index();
+        if self.cur.is_stopped() {
+            return;
+        }
+        let at_start = self.span_at(start).start;
+        let start_reported = self.diags.iter().any(|d| d.span.start == at_start);
+        for &(close, o) in nest {
+            if o == start && start_reported || self.text_error_between(o, here) {
                 continue;
             }
             let found = self.found_text(here);
+            let (open_text, what) = (self.text_at(o), closer_text(close));
             self.diags.push(Diagnostic::error(
                 "E0051",
                 self.span_at(o),
-                format!("`{{` is never closed: expected `}}` before {found}"),
+                format!("`{open_text}` is never closed: expected `{what}` before {found}"),
             ));
             self.unclosed_at = Some(here);
             self.swallowed_at = Some(here);
@@ -640,15 +667,18 @@ impl<'t> Parser<'t> {
         false
     }
 
-    /// Whether the held diagnostic is an E0053 right after the last token:
-    /// the last arm before the body ends is missing its `,`, and the body
-    /// its `}`, at one spot. The E0053 stands for both; its fix brings the
-    /// E0051 back (note 328).
+    /// Whether the held diagnostic is an E0053 whose last missing `,` is
+    /// right after the last token: the last arm before the body ends is
+    /// missing its `,`, and the body its `}`, at one spot. The E0053 stands
+    /// for both; its fix brings the E0051 back (notes 328, 347).
     fn comma_held_at_end(&self) -> bool {
-        let end = self.last_tok.map(|t| self.span_at(t).end);
-        self.diags
-            .last()
-            .is_some_and(|d| d.code == "E0053" && Some(d.span.start) == end)
+        let end = self.last_tok.map(|t| self.span_at(t).end as usize);
+        let last = self.diags.len().checked_sub(1);
+        self.comma_end.is_some_and(|(d, at)| {
+            Some(d) == last
+                && self.diags.get(d).is_some_and(|x| x.code == "E0053")
+                && Some(at) == end
+        })
     }
 
     // ---- regions and recovery ----
@@ -1157,9 +1187,9 @@ fn linearize(events: &mut [Event]) -> Vec<BuildEvent> {
 pub(crate) struct Unpaired {
     /// The raw indices of the `{` tokens with no matching `}`, ascending.
     pub(crate) open: Vec<usize>,
-    /// Each `}` the indentation pass gave to an enclosing `{` rather than
-    /// to the innermost open one, with that `{`, by `}` ascending: a body
-    /// whose `{` is marked ends before one of these (note 067).
+    /// Each `}` whose indentation pairing skipped open `{` entries to pair
+    /// an enclosing one, with that `{`, by `}` ascending: a body whose `{`
+    /// is marked ends before one of these (notes 067, 347).
     pub(crate) repaired: Vec<(usize, usize)>,
 }
 
@@ -1168,12 +1198,18 @@ pub(crate) struct Unpaired {
 /// One stack pass over the braces, ignoring every other bracket, marks the
 /// outermost `{` left over. When it leaves some, a second pass pairs by
 /// indentation, so the body actually missing its `}` is the one marked
-/// (note 067). Its result is used only when no brace's line is indented
-/// with a tab and every `}` it pairs differently pairs a `{` the plain pass
-/// left over; otherwise the plain result stands. A balanced file is never
-/// read for indentation.
+/// (notes 067, 347). That pass reads only the braces after the last point
+/// where the plain stack was empty: a balanced prefix, like a balanced
+/// file, is never read for indentation. Widths are compared in bytes, so
+/// the plain result stands when those brace lines mix tab and space
+/// indentation, and also unless every `}` paired differently:
+/// - pairs some `{`, and the line after it does not go on the body;
+/// - pairs a `{` the plain pass left over, or the plain partner of a later
+///   `}` that also pairs differently (a chain of re-pairings);
+/// - when it pairs the top of the stack and starts its line, sits at its
+///   `{`'s width (a mid-line `}`'s indentation is never read).
 pub(crate) fn unmatched_braces(tokens: &[Token], lines: &[Line]) -> Unpaired {
-    let plain = pair_braces(tokens, |_| Indent::default());
+    let plain = pair_braces(tokens, 0, |_| Indent::default());
     let plain_only = Unpaired {
         open: plain.open.clone(),
         repaired: Vec::new(),
@@ -1181,19 +1217,27 @@ pub(crate) fn unmatched_braces(tokens: &[Token], lines: &[Line]) -> Unpaired {
     if plain.open.is_empty() {
         return plain_only;
     }
+    let from = plain.settled;
     let indent = |i: usize| {
         let at = tokens.get(i).map_or(0, |t| t.span.start as usize);
         indent_at(lines, at)
     };
-    let tabbed = tokens.iter().enumerate().any(|(i, t)| {
-        matches!(t.kind, TokenKind::Punct(Punct::LBrace | Punct::RBrace)) && indent(i).tab
-    });
-    if tabbed {
+    let brace_lines = || {
+        tokens
+            .iter()
+            .enumerate()
+            .skip(from)
+            .filter(|(_, t)| matches!(t.kind, TokenKind::Punct(Punct::LBrace | Punct::RBrace)))
+            .map(|(i, _)| indent(i))
+    };
+    let tab = brace_lines().any(|d| d.tab);
+    let space = brace_lines().any(|d| d.space);
+    if tab && space {
         return plain_only;
     }
-    // A line indented deeper than a re-paired `}` right after it says the
-    // body the `}` was given to goes on: the `}` is misindented, not the
-    // end of that body.
+    // A line indented deeper than a re-paired `}` right after it, or in
+    // the other style than the brace lines, says the body the `}` was
+    // given to goes on: the `}` is misindented, not the end of that body.
     let body_goes_on = |close: usize| {
         let width = indent(close).width;
         tokens
@@ -1208,34 +1252,53 @@ pub(crate) fn unmatched_braces(tokens: &[Token], lines: &[Line]) -> Unpaired {
             })
             .is_some_and(|(j, _)| {
                 let next = indent(j);
-                next.starts_line && next.width > width
+                let other_style = if tab { next.space } else { space && next.tab };
+                next.starts_line && (next.width > width || other_style)
             })
     };
-    let by_indent = pair_braces(tokens, indent);
-    let mut repaired = Vec::new();
-    for (&(close, was), &(_, now)) in plain.pairs.iter().zip(&by_indent.pairs) {
-        if was != now {
-            match now {
-                Some(o) if plain.open.binary_search(&o).is_ok() && !body_goes_on(close) => {
-                    repaired.push((close, o));
-                }
-                _ => return plain_only,
-            }
+    let by_indent = pair_braces(tokens, from, indent);
+    let read = plain.pairs.iter().filter(|p| p.close >= from);
+    let differs: Vec<(&Pair, &Pair)> = read
+        .zip(&by_indent.pairs)
+        .filter(|(was, now)| was.open != now.open)
+        .collect();
+    // Whether `{` `o` is the plain partner of a differing `}` after `after`.
+    let chained = |o: usize, after: usize| {
+        differs
+            .iter()
+            .any(|(was, _)| was.open == Some(o) && was.close > after)
+    };
+    for &(_, now) in &differs {
+        let Some(o) = now.open else {
+            return plain_only;
+        };
+        let partner_free = plain.open.binary_search(&o).is_ok() || chained(o, now.close);
+        let here = indent(now.close);
+        // A `}` that left entries over pairs a `{` at its own width.
+        let at_width = !here.starts_line || here.width == indent(o).width;
+        if !partner_free || !at_width || body_goes_on(now.close) {
+            return plain_only;
         }
     }
     Unpaired {
         open: by_indent.open,
-        repaired,
+        repaired: differs
+            .iter()
+            .filter(|(_, now)| now.drained)
+            .filter_map(|(_, now)| now.open.map(|o| (now.close, o)))
+            .collect(),
     }
 }
 
 /// The indentation of a line, as far as a token on it is concerned.
 #[derive(Clone, Copy, Default)]
 struct Indent {
-    /// The width of the line's leading spaces and tabs.
+    /// The width in bytes of the line's leading spaces and tabs.
     width: usize,
     /// Whether that leading whitespace holds a tab.
     tab: bool,
+    /// Whether that leading whitespace holds a space.
+    space: bool,
     /// Whether only that whitespace precedes the token.
     starts_line: bool,
 }
@@ -1265,12 +1328,13 @@ pub(crate) fn lines(src: &str) -> Vec<Line> {
     let mut start = 0;
     for text in src.split('\n') {
         let width = text.len() - text.trim_start_matches([' ', '\t']).len();
-        let tab = text.as_bytes().iter().take(width).any(|&b| b == b'\t');
+        let lead = text.as_bytes().iter().take(width);
         out.push(Line {
             start,
             indent: Indent {
                 width,
-                tab,
+                tab: lead.clone().any(|&b| b == b'\t'),
+                space: lead.clone().any(|&b| b == b' '),
                 starts_line: true,
             },
         });
@@ -1279,37 +1343,57 @@ pub(crate) fn lines(src: &str) -> Vec<Line> {
     out
 }
 
-/// One stack pass's result: each `}` with the `{` it pairs, in order, and
-/// the `{` left over, ascending.
-struct Pairing {
-    pairs: Vec<(usize, Option<usize>)>,
-    open: Vec<usize>,
+/// One `}` of a stack pass, with the `{` it pairs.
+struct Pair {
+    close: usize,
+    open: Option<usize>,
+    /// Whether open entries above that `{` were left over to pair it.
+    drained: bool,
 }
 
-/// One stack pass over the braces. A `}` that starts its line pairs with
-/// the nearest open `{` whose line is indented as its own is, when the top
-/// one's line is indented deeper: the entries above are left over. Any
-/// other `}` pairs with the top. With `Indent::default()` for every token
-/// this is the plain pass.
-fn pair_braces(tokens: &[Token], indent: impl Fn(usize) -> Indent) -> Pairing {
+/// One stack pass's result: each `}` with the `{` it pairs, in order, the
+/// `{` left over, ascending, and the raw index after the last `}` that
+/// emptied the stack (0 when none did).
+struct Pairing {
+    pairs: Vec<Pair>,
+    open: Vec<usize>,
+    settled: usize,
+}
+
+/// One stack pass over the braces from raw index `from`. A `}` that starts
+/// its line pairs with the nearest open `{` whose line is indented as its
+/// own is, when the top one's line is indented deeper: the entries above
+/// are left over. Any other `}` pairs with the top. With
+/// `Indent::default()` for every token this is the plain pass.
+fn pair_braces(tokens: &[Token], from: usize, indent: impl Fn(usize) -> Indent) -> Pairing {
     let mut open: Vec<(usize, usize)> = Vec::new();
     let mut out = Pairing {
         pairs: Vec::new(),
         open: Vec::new(),
+        settled: from,
     };
-    for (i, t) in tokens.iter().enumerate() {
+    for (i, t) in tokens.iter().enumerate().skip(from) {
         match t.kind {
             TokenKind::Punct(Punct::LBrace) => open.push((i, indent(i).width)),
             TokenKind::Punct(Punct::RBrace) => {
                 let here = indent(i);
                 let deeper = open.last().is_some_and(|&(_, top)| top > here.width);
+                let mut drained = false;
                 if here.starts_line
                     && deeper
                     && let Some(pos) = open.iter().rposition(|&(_, w)| w == here.width)
                 {
                     out.open.extend(open.drain(pos + 1..).map(|(o, _)| o));
+                    drained = true;
                 }
-                out.pairs.push((i, open.pop().map(|(o, _)| o)));
+                out.pairs.push(Pair {
+                    close: i,
+                    open: open.pop().map(|(o, _)| o),
+                    drained,
+                });
+                if open.is_empty() {
+                    out.settled = i + 1;
+                }
             }
             _ => {}
         }

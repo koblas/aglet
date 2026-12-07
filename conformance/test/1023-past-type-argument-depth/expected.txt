@@ -1,0 +1,4 @@
+FAIL  app.test_a_type_argument_past_the_depth_limit_traps
+      src/main.agl:1033:3: trap OutOfMemory: more generic instances than the interpreter holds
+
+1 test: 0 passed, 1 failed
