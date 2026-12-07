@@ -1,4 +1,4 @@
-//! The `agl fmt` and `agl check` commands, run as a process: exit codes,
+//! The `agl fmt`, `agl check` and `agl fix` commands, run as a process: exit codes,
 //! which files change, and what is printed (spec section 14).
 
 // reason: a test harness; a failed setup step should stop the test.
@@ -857,4 +857,56 @@ fn test_runaway_recursion_fails_cleanly() {
     let text = String::from_utf8_lossy(&o.stdout);
     assert!(text.contains("trap StackOverflow"), "{text}");
     assert!(text.contains("ok    app.test_after"), "{text}");
+}
+
+/// Runs `agl` with `args` in `at`, with no path argument.
+fn agl_in(args: &[&str], at: &Path) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_agl"))
+        .args(args)
+        .current_dir(at)
+        .output()
+        .expect("run agl")
+}
+
+#[test]
+fn fix_needs_a_package() {
+    let d = dir("fix_no_package");
+    std::fs::write(d.join("a.agl"), MESSY).unwrap();
+    let o = agl_in(&["fix"], &d);
+    assert_eq!(code(&o), 2, "{o:?}");
+    assert_eq!(read(&d.join("a.agl")), MESSY);
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(err.contains("not a package (no agl.toml)"), "{err}");
+}
+
+#[test]
+fn fix_reports_each_rewritten_file_in_json() {
+    let d = dir("fix_json");
+    std::fs::write(d.join("agl.toml"), "[package]\nname = \"app\"\n").unwrap();
+    std::fs::create_dir_all(d.join("src")).unwrap();
+    let f = d.join("src/main.agl");
+    std::fs::write(
+        &f,
+        "module app\n\nimport std.time\n\npub fn one() -> Int { 1 }\n",
+    )
+    .unwrap();
+    std::fs::create_dir_all(d.join("spec")).unwrap();
+    let g = d.join("spec/main.spec.agl");
+    std::fs::write(&g, "module app.spec\n\nimport std.time\n").unwrap();
+    let o = agl_in(&["--json", "fix"], &d);
+    assert_eq!(code(&o), 0, "{o:?}");
+    assert_eq!(read(&g), "module app.spec\n");
+    assert_eq!(read(&f), "module app\n\npub fn one() -> Int { 1 }\n");
+    let out = String::from_utf8_lossy(&o.stdout);
+    let lines: Vec<serde_json::Value> = out
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            serde_json::json!({ "file": "spec/main.spec.agl", "action": "fixed" }),
+            serde_json::json!({ "file": "src/main.agl", "action": "fixed" }),
+        ]
+    );
 }

@@ -1,0 +1,11 @@
+module app
+
+// The unused binding has a safe fix; the unreachable arm's removal is a
+// review fix.
+pub fn sign(n: Int) -> Int {
+  let _ = 1
+  return match n {
+    0 => 0,
+    _ => 1,
+  }
+}

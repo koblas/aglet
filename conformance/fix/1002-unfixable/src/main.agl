@@ -1,0 +1,8 @@
+module app
+
+import std.time
+
+// The unused import is fixed; the unknown name has no fix and remains.
+pub fn run() -> Int {
+  missing(1)
+}

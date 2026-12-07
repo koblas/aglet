@@ -1,0 +1,7 @@
+module app
+
+// E0052 offers two review fixes, `&&` and parentheses: they are
+// alternatives, and `agl fix --review` applies the first.
+pub fn inside(x: Int) -> Bool {
+  0 < x && x < 10
+}
