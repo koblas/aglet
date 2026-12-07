@@ -1,0 +1,69 @@
+module app
+
+fn test_a_map_insert_meets_a_trapping_cmp(t: Test) {
+  var m = hot_map(500)
+  m.insert(Hot(-1), 0)
+  t.equal(m.len(), want: 501)
+}
+
+fn test_a_map_remove_meets_a_trapping_cmp(t: Test) {
+  var m = hot_map(500)
+  t.equal(m.remove(Hot(-1)), want: None)
+}
+
+fn test_a_set_has_meets_a_trapping_cmp(t: Test) {
+  t.equal(hot_set(500).has(Hot(-1)), want: false)
+}
+
+fn test_a_set_insert_meets_a_trapping_cmp(t: Test) {
+  var s = hot_set(500)
+  s.insert(Hot(-1))
+  t.equal(s.len(), want: 501)
+}
+
+fn test_other_keys_still_work(t: Test) {
+  var m = hot_map(500)
+  m.insert(Hot(600), 600)
+  t.equal(m.remove(Hot(250)), want: Some(250))
+  t.equal(m.get(Hot(600)), want: Some(600))
+  t.equal(m.len(), want: 500)
+}
+
+fn test_a_map_get_meets_a_trapping_cmp(t: Test) {
+  t.equal(hot_map(500).get(Hot(-1)), want: None)
+}
+
+fn test_a_map_has_meets_a_trapping_cmp(t: Test) {
+  t.equal(hot_map(500).has(Hot(-1)), want: false)
+}
+
+fn test_a_set_remove_meets_a_trapping_cmp(t: Test) {
+  var s = hot_set(500)
+  s.remove(Hot(-1))
+  t.equal(s.len(), want: 500)
+}
+
+fn test_intersect_meets_a_trapping_cmp(t: Test) {
+  let probe = Set.from([Hot(-1)])
+  t.equal(probe.intersect(hot_set(500)).len(), want: 0)
+}
+
+fn test_minus_meets_a_trapping_cmp(t: Test) {
+  let probe = Set.from([Hot(-1)])
+  t.equal(probe.minus(hot_set(500)).len(), want: 1)
+}
+
+// The failure report cuts each value near 1000 bytes.
+fn test_a_long_map_in_a_failure_report(t: Test) {
+  let m = Map.from(
+    Seq.range(from: 0, to: 300)
+      .to_list()
+      .map(fn(i) { (i, i) }),
+  )
+  let other = Map.from(
+    Seq.range(from: 1, to: 301)
+      .to_list()
+      .map(fn(i) { (i, i) }),
+  )
+  t.equal(m, want: other)
+}

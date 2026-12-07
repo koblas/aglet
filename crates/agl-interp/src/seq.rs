@@ -11,6 +11,7 @@
 //! rather than the host stack.
 
 use crate::eval::{Eval, Interp, internal, trap};
+use crate::ordered::{Ordered, Pos};
 use crate::value::Value;
 use agl_ir::{IntTy, Loc};
 use std::sync::Arc;
@@ -184,9 +185,13 @@ pub(crate) enum Cursor {
         items: Arc<Vec<Value>>,
         at: usize,
     },
+    SetItems {
+        items: Arc<Ordered<Value>>,
+        at: Pos,
+    },
     Entries {
-        entries: Arc<Vec<(Value, Value)>>,
-        at: usize,
+        entries: Arc<Ordered<(Value, Value)>>,
+        at: Pos,
     },
     Map {
         src: Box<Cursor>,
@@ -258,6 +263,7 @@ impl Cursor {
                     work.push(step);
                 }
                 Cursor::Items { items, .. } => work.push(Value::List(items)),
+                Cursor::SetItems { items, .. } => work.push(Value::Set(items)),
                 Cursor::Entries { entries, .. } => work.push(Value::Map(entries)),
                 Cursor::Map { src, f }
                 | Cursor::Filter { src, f }
@@ -318,13 +324,17 @@ impl Interp<'_> {
                 step: step.clone(),
             },
             SeqNode::Items(v) => match v {
-                Value::List(xs) | Value::Set(xs) => Cursor::Items {
+                Value::List(xs) => Cursor::Items {
                     items: Arc::clone(xs),
                     at: 0,
                 },
+                Value::Set(xs) => Cursor::SetItems {
+                    items: Arc::clone(xs),
+                    at: Pos::START,
+                },
                 Value::Map(es) => Cursor::Entries {
                     entries: Arc::clone(es),
-                    at: 0,
+                    at: Pos::START,
                 },
                 _ => return internal("`seq()` of a value that is no collection"),
             },
@@ -447,11 +457,16 @@ impl Interp<'_> {
                 *at += 1;
                 Ok(v)
             }
+            Cursor::SetItems { items, at } => {
+                let v = items.at(*at).cloned();
+                *at = items.next_pos(*at);
+                Ok(v)
+            }
             Cursor::Entries { entries, at } => {
                 let v = entries
-                    .get(*at)
+                    .at(*at)
                     .map(|(k, v)| Value::Tuple(Arc::new(vec![k.clone(), v.clone()])));
-                *at += 1;
+                *at = entries.next_pos(*at);
                 Ok(v)
             }
             Cursor::Map { src, f } => {

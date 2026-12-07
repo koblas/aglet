@@ -1,0 +1,78 @@
+module app
+
+// Maps and sets large enough to span many of the runtime's chunks
+// (design 377): each result must match the one a single sorted run gives.
+
+/// Ordered by `rank` alone: two values with one rank are equal under
+/// `cmp` and differ in `tag`, so which one a `Map` or `Set` keeps shows.
+pub type Tagged = { rank: Int, tag: String }
+
+impl Ord for Tagged {
+  fn cmp(self, other: Tagged) -> Ordering {
+    self.rank.cmp(other.rank)
+  }
+}
+
+/// `0, 1, .., n - 1`.
+pub fn ascending(n: Int) -> List<Int> {
+  Seq.range(from: 0, to: n).to_list()
+}
+
+/// `n - 1, .., 1, 0`.
+pub fn descending(n: Int) -> List<Int> {
+  ascending(n).reverse()
+}
+
+/// `0 .. n - 1` in a scrambled order; `n` is a prime other than 37.
+pub fn scrambled(n: Positive) -> List<Int> {
+  ascending(n).map(fn(i) { i * 37 % n })
+}
+
+/// A map from each key to twice it, built by `insert` in the given order.
+pub fn doubled(keys: List<Int>) -> Map<Int, Int> {
+  var m: Map<Int, Int> = Map.from([])
+  for k in keys {
+    m.insert(k, k * 2)
+  }
+  return m
+}
+
+/// A set built by `insert` in the given order.
+pub fn set_of(items: List<Int>) -> Set<Int> {
+  var s: Set<Int> = Set.from([])
+  for x in items {
+    s.insert(x)
+  }
+  return s
+}
+
+/// Built-in order, except that looking for `Off(2)` traps when the stored
+/// value is above 250: a search of `0 .. 499` for 2 meets 250, 125, 62,
+/// 31, 15, 7, 3, 1 and 2 and nothing above 250, so it traps only if the pairs
+/// a search compares change (design 377).
+pub type Off = new Int
+
+impl Ord for Off {
+  fn cmp(self, other: Off) -> Ordering {
+    if other.value == 2 && self.value > 250 {
+      (self.value * 9223372036854775807).cmp(other.value)
+    } else {
+      self.value.cmp(other.value)
+    }
+  }
+}
+
+/// Built-in order, except that every stored value is equal to `Any(-1)`:
+/// a search for it stops at its first midpoint, so the entry `get` and
+/// `remove` find shows the search path (design 377).
+pub type Any = new Int
+
+impl Ord for Any {
+  fn cmp(self, other: Any) -> Ordering {
+    if other.value == -1 {
+      0.cmp(0)
+    } else {
+      self.value.cmp(other.value)
+    }
+  }
+}

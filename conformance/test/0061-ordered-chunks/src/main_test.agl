@@ -1,0 +1,287 @@
+module app
+
+import std.json
+import std.string
+
+fn test_descending_inserts_iterate_in_key_order(t: Test) {
+  let m = doubled(descending(500))
+  t.equal(m.len(), want: 500)
+  t.equal(m.keys(), want: ascending(500))
+  t.equal(m.values(), want: ascending(500).map(fn(k) { k * 2 }))
+  t.equal(m.get(0), want: Some(0))
+  t.equal(m.get(499), want: Some(998))
+  t.equal(m.get(500), want: None)
+  let s = set_of(descending(500))
+  t.equal(s.to_list(), want: ascending(500))
+  t.equal(s.has(250), want: true)
+}
+
+fn test_scrambled_inserts_iterate_in_key_order(t: Test) {
+  let m = doubled(scrambled(401))
+  t.equal(m.keys(), want: ascending(401))
+  t.equal(set_of(scrambled(401)).to_list(), want: ascending(401))
+}
+
+fn test_values_built_in_different_orders_are_equal(t: Test) {
+  t.equal(doubled(scrambled(401)), want: doubled(ascending(401)))
+  t.equal(doubled(descending(401)), want: Map.from(ascending(401).map(fn(k) { (k, k * 2) })))
+  t.equal(set_of(scrambled(401)), want: set_of(descending(401)))
+  t.equal(set_of(scrambled(401)), want: Set.from(ascending(401)))
+  var fewer = set_of(scrambled(401))
+  fewer.remove(200)
+  t.equal(fewer == set_of(ascending(401)), want: false)
+  t.equal(fewer.len(), want: 400)
+}
+
+fn test_removes_that_thin_and_empty_runs(t: Test) {
+  var m = doubled(ascending(600))
+  var s = set_of(ascending(600))
+  // Leave one key in three: every run thins out.
+  for k in ascending(600) {
+    if k % 3 != 0 {
+      t.equal(m.remove(k), want: Some(k * 2))
+      s.remove(k)
+    }
+  }
+  t.equal(m.remove(1), want: None)
+  t.equal(m.keys(), want: ascending(200).map(fn(i) { i * 3 }))
+  t.equal(s.to_list(), want: ascending(200).map(fn(i) { i * 3 }))
+  // Then remove a long stretch whole.
+  for k in ascending(600) {
+    if k >= 90 && k < 450 {
+      let _ = m.remove(k)
+      s.remove(k)
+    }
+  }
+  let left = ascending(200).map(fn(i) { i * 3 })
+    .filter(fn(k) { k < 90 || k >= 450 })
+  t.equal(m.keys(), want: left)
+  t.equal(s.to_list(), want: left)
+  t.equal(m.has(300), want: false)
+  t.equal(m.has(450), want: true)
+  // Put everything back, out of order.
+  for k in scrambled(601) {
+    if k < 600 {
+      m.insert(k, k * 2)
+      s.insert(k)
+    }
+  }
+  t.equal(m, want: doubled(ascending(600)))
+  t.equal(s, want: set_of(ascending(600)))
+}
+
+fn test_debug_text_is_in_key_order(t: Test) {
+  let pairs = ascending(151).map(fn(k) { f"({k}, {k * 2})" })
+  t.equal(
+    string.debug(doubled(scrambled(151))),
+    want: string.concat(["Map.from([", string.join(pairs, separator: ", "), "])"]),
+  )
+  let items = ascending(151).map(fn(k) { f"{k}" })
+  t.equal(
+    string.debug(set_of(scrambled(151))),
+    want: string.concat(["Set.from([", string.join(items, separator: ", "), "])"]),
+  )
+}
+
+fn test_json_is_in_key_order_and_reads_back(t: Test) {
+  let m = doubled(scrambled(151))
+  let pairs = ascending(151).map(fn(k) { f"[{k},{k * 2}]" })
+  let text = string.concat(["[", string.join(pairs, separator: ","), "]"])
+  t.equal(json.encode(m), want: text)
+  t.equal(json.decode<Map<Int, Int>>(text), want: Ok(m))
+  let s = set_of(scrambled(151))
+  let items = string.concat(
+    ["[", string.join(ascending(151).map(fn(k) { f"{k}" }), separator: ","), "]"],
+  )
+  t.equal(json.encode(s), want: items)
+  t.equal(json.decode<Set<Int>>(items), want: Ok(s))
+}
+
+fn test_for_and_seq_walk_in_key_order(t: Test) {
+  let m = doubled(scrambled(401))
+  var keys: List<Int> = []
+  var sum = 0
+  for (k, v) in m {
+    keys.push(k)
+    sum = sum + v
+  }
+  t.equal(keys, want: ascending(401))
+  t.equal(sum, want: 401 * 400)
+  t.equal(m.seq().to_list(), want: m.entries())
+  let s = set_of(scrambled(401))
+  var items: List<Int> = []
+  for x in s {
+    items.push(x)
+  }
+  t.equal(items, want: ascending(401))
+  t.equal(s.seq().to_list(), want: ascending(401))
+}
+
+fn test_set_algebra_across_runs(t: Test) {
+  let evens = set_of(scrambled(601).filter(fn(x) { x % 2 == 0 }))
+  let threes = set_of(scrambled(601).filter(fn(x) { x % 3 == 0 }))
+  t.equal(
+    evens.union(threes).to_list(),
+    want: ascending(601).filter(fn(x) { x % 2 == 0 || x % 3 == 0 }),
+  )
+  t.equal(evens.intersect(threes).to_list(), want: ascending(601).filter(fn(x) { x % 6 == 0 }))
+  t.equal(
+    evens.minus(threes).to_list(),
+    want: ascending(601).filter(fn(x) { x % 2 == 0 && x % 3 != 0 }),
+  )
+}
+
+// DOC-SPEC 13: an equal key already present stays and its value is
+// replaced; an equal item already present stays.
+fn test_an_equal_key_or_item_already_present_stays(t: Test) {
+  var m: Map<Tagged, Int> = Map.from([])
+  var s: Set<Tagged> = Set.from([])
+  for k in scrambled(401) {
+    m.insert(Tagged(rank: k, tag: "old"), 1)
+    s.insert(Tagged(rank: k, tag: "old"))
+  }
+  for k in descending(401) {
+    m.insert(Tagged(rank: k, tag: "new"), 2)
+    s.insert(Tagged(rank: k, tag: "new"))
+  }
+  t.equal(m.len(), want: 401)
+  t.equal(
+    m.keys()
+      .all(fn(k) { k.tag == "old" }),
+    want: true,
+  )
+  t.equal(
+    m.values()
+      .all(fn(v) { v == 2 }),
+    want: true,
+  )
+  t.equal(
+    m.keys()
+      .map(fn(k) { k.rank }),
+    want: ascending(401),
+  )
+  t.equal(
+    s.to_list()
+      .all(fn(x) { x.tag == "old" }),
+    want: true,
+  )
+  t.equal(
+    s.to_list()
+      .map(fn(x) { x.rank }),
+    want: ascending(401),
+  )
+}
+
+fn test_object_json_is_in_key_order_and_reads_back(t: Test) {
+  var m: Map<String, Int> = Map.from([])
+  for k in scrambled(101) {
+    m.insert(f"k{k + 100}", k)
+  }
+  let members = ascending(101).map(fn(k) { f"\"k{k + 100}\":{k}" })
+  let text = string.concat(["{", string.join(members, separator: ","), "}"])
+  t.equal(json.encode(m), want: text)
+  t.equal(json.decode<Map<String, Int>>(text), want: Ok(m))
+  var fields: Map<String, json.Value> = Map.from([])
+  for k in scrambled(101) {
+    fields.insert(f"k{k + 100}", json.Number(1.0))
+  }
+  let v = json.Object(fields)
+  let ones = ascending(101).map(fn(k) { f"\"k{k + 100}\":1.0" })
+  let object = string.concat(["{", string.join(ones, separator: ","), "}"])
+  t.equal(json.encode(v), want: object)
+  t.equal(json.decode<json.Value>(object), want: Ok(v))
+}
+
+fn test_for_over_a_value_it_owns_alone(t: Test) {
+  var keys: List<Int> = []
+  for (k, v) in doubled(scrambled(401)) {
+    t.equal(v, want: k * 2)
+    keys.push(k)
+  }
+  t.equal(keys, want: ascending(401))
+  var items: List<Int> = []
+  for x in set_of(scrambled(401)) {
+    items.push(x)
+  }
+  t.equal(items, want: ascending(401))
+}
+
+// DOC-SPEC 4: a `for` walks the value the collection had when it began.
+fn test_for_over_a_map_the_body_changes(t: Test) {
+  var m = doubled(scrambled(401))
+  var s = set_of(scrambled(401))
+  var keys: List<Int> = []
+  for (k, v) in m {
+    t.equal(v, want: k * 2)
+    keys.push(k)
+    let _ = m.remove(k)
+    m.insert(k + 1000, 0)
+  }
+  t.equal(keys, want: ascending(401))
+  t.equal(m.keys(), want: ascending(401).map(fn(k) { k + 1000 }))
+  var items: List<Int> = []
+  for x in s {
+    items.push(x)
+    s.remove(x)
+  }
+  t.equal(items, want: ascending(401))
+  t.equal(s.len(), want: 0)
+}
+
+fn test_seq_walks_twice_and_keeps_its_snapshot(t: Test) {
+  var m = doubled(scrambled(401))
+  let es = m.seq()
+  m.insert(-1, 0)
+  t.equal(es.to_list(), want: ascending(401).map(fn(k) { (k, k * 2) }))
+  t.equal(es.count(), want: 401)
+  var s = set_of(scrambled(401))
+  let xs = s.seq()
+  s.remove(7)
+  t.equal(xs.to_list(), want: ascending(401))
+  t.equal(xs.to_list(), want: ascending(401))
+}
+
+fn test_union_keeps_the_receivers_equal_item(t: Test) {
+  var old: Set<Tagged> = Set.from([])
+  var fresh: Set<Tagged> = Set.from([])
+  for k in scrambled(401) {
+    old.insert(Tagged(rank: k, tag: "old"))
+    if k % 2 == 0 {
+      fresh.insert(Tagged(rank: k, tag: "new"))
+    }
+  }
+  let u = old.union(fresh).to_list()
+  t.equal(u.all(fn(x) { x.tag == "old" }), want: true)
+  t.equal(u.map(fn(x) { x.rank }), want: ascending(401))
+}
+
+fn test_search_compares_the_pairs_it_did(t: Test) {
+  var m: Map<Off, Int> = Map.from([])
+  var s: Set<Off> = Set.from([])
+  for k in ascending(500) {
+    m.insert(Off(k), k)
+    s.insert(Off(k))
+  }
+  t.equal(m.has(Off(2)), want: true)
+  t.equal(m.get(Off(2)), want: Some(2))
+  t.equal(s.has(Off(2)), want: true)
+  t.equal(m.remove(Off(2)), want: Some(2))
+  s.remove(Off(2))
+  t.equal(s.len(), want: 499)
+}
+
+// Of 500 entries all equal to `Any(-1)`, the search meets index 250 first
+// however the map was built.
+fn test_an_all_equal_search_finds_the_first_midpoint(t: Test) {
+  var built: Map<Any, Int> = Map.from(ascending(500).map(fn(k) { (Any(k), k) }))
+  var inserted: Map<Any, Int> = Map.from([])
+  for k in descending(500) {
+    inserted.insert(Any(k), k)
+  }
+  t.equal(built.get(Any(-1)), want: Some(250))
+  t.equal(inserted.get(Any(-1)), want: Some(250))
+  t.equal(built.remove(Any(-1)), want: Some(250))
+  t.equal(inserted.remove(Any(-1)), want: Some(250))
+  t.equal(built.has(Any(250)), want: false)
+  t.equal(inserted.has(Any(250)), want: false)
+}

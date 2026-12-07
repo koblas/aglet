@@ -5,6 +5,7 @@
 //! gives a permutation of its input whatever `cmp` answers.
 
 use crate::eval::{Eval, Interp};
+use crate::ordered::Ordered;
 use crate::value::Value;
 use agl_ir::Loc;
 use std::cmp::Ordering;
@@ -51,28 +52,17 @@ pub(super) fn sort<T: Clone>(
 }
 
 /// Binary search of `xs`, sorted by `key`, for `k`: its index, or where
-/// it goes. `Ok(i)` has `i < xs.len()` and `Err(i)` has `i <= xs.len()`,
-/// so either is safe to `remove` or `insert` at.
+/// it goes ([`Ordered::find`], each step `cmp(stored, k)`). `Ok(i)` has
+/// `i < xs.len()` and `Err(i)` has `i <= xs.len()`, so either is safe to
+/// `remove_at` or `insert_at`.
 pub(super) fn search<T>(
     i: &mut Interp<'_>,
-    xs: &[T],
+    xs: &Ordered<T>,
     key: impl Fn(&T) -> &Value,
     k: &Value,
     loc: Loc,
 ) -> Eval<Result<usize, usize>> {
-    let (mut lo, mut hi) = (0, xs.len());
-    while lo < hi {
-        let mid = lo + (hi - lo) / 2;
-        let Some(x) = xs.get(mid) else {
-            break;
-        };
-        match i.order(key(x), k, loc)? {
-            Ordering::Less => lo = mid + 1,
-            Ordering::Greater => hi = mid,
-            Ordering::Equal => return Ok(Ok(mid)),
-        }
-    }
-    Ok(Err(lo))
+    xs.find(k, |x, k| i.order(key(x), k, loc))
 }
 
 /// The sorted `xs` with each run of items `cmp` calls equal cut to its

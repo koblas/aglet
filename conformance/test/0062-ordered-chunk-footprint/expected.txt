@@ -1,0 +1,6 @@
+ok    app.test_a_set_inserted_upward_fits
+ok    app.test_a_set_inserted_downward_fits
+ok    app.test_a_map_inserted_upward_fits
+ok    app.test_a_map_inserted_downward_fits
+
+4 tests: 4 passed, 0 failed

@@ -7,6 +7,7 @@
 
 use crate::limits::{Budget, Exceeded, Limits, show_bytes};
 use crate::natives::{self, Native};
+use crate::ordered::{Ordered, Pos};
 use crate::trace::{self, Site, SiteKind};
 use crate::value::{
     self, Callable, Cap, CapKind, Closure, Value, compare, data_name, equal, field_index,
@@ -1504,7 +1505,12 @@ impl<'p> Interp<'p> {
         // gives `(key, value)` in key order (DOC-SPEC 4).
         let collection = self.eval(items)?;
         match &collection {
-            Value::List(xs) | Value::Set(xs) => {
+            Value::List(xs) => {
+                let xs = Arc::clone(xs);
+                drop(collection);
+                self.for_items(pat, body, xs, |x| x, || Value::Unit)
+            }
+            Value::Set(xs) => {
                 let xs = Arc::clone(xs);
                 drop(collection);
                 self.for_items(pat, body, xs, |x| x, || Value::Unit)
@@ -1545,27 +1551,31 @@ impl<'p> Interp<'p> {
     /// taken out of it, and those already passed are cleared the first
     /// time it does; while another value shares it, an item is cloned,
     /// and that value keeps the items alive in any case.
-    fn for_items<T: Clone>(
+    fn for_items<B: Buf>(
         &mut self,
         pat: &Pat,
         body: &Expr,
-        mut buf: Arc<Vec<T>>,
-        item: impl Fn(T) -> Value,
-        blank: impl Fn() -> T,
+        mut buf: Arc<B>,
+        item: impl Fn(B::Item) -> Value,
+        blank: impl Fn() -> B::Item,
     ) -> Eval<()> {
-        let (mut next, mut cleared) = (0, 0);
-        while next < buf.len() {
+        let (mut next, mut cleared) = (B::START, B::START);
+        loop {
             let taken = match Arc::get_mut(&mut buf) {
                 Some(xs) => {
-                    for x in xs.get_mut(cleared..next).unwrap_or_default() {
+                    while cleared != next {
+                        let Some(x) = xs.slot_mut(cleared) else {
+                            break;
+                        };
                         *x = blank();
+                        cleared = xs.after(cleared);
                     }
-                    cleared = next + 1;
-                    xs.get_mut(next).map(|x| std::mem::replace(x, blank()))
+                    cleared = xs.after(next);
+                    xs.slot_mut(next).map(|x| std::mem::replace(x, blank()))
                 }
-                None => buf.get(next).cloned(),
+                None => buf.slot(next).cloned(),
             };
-            next += 1;
+            next = buf.after(next);
             let Some(taken) = taken else {
                 break;
             };
@@ -2430,6 +2440,50 @@ fn broken(
         format!("`{}` is false", clause.text)
     } else {
         format!("`{}` is false; {}", clause.text, parts.join(", "))
+    }
+}
+
+/// A buffer a `for` walks in place ([`Interp::for_items`]), by positions
+/// it cannot see into: a position stays valid while only the walk changes
+/// the buffer, and blanking an item changes no position.
+trait Buf {
+    type Item: Clone;
+    type At: Copy + PartialEq;
+    /// The first item's position.
+    const START: Self::At;
+    /// The position after `at`; past the last item it reads as nothing.
+    fn after(&self, at: Self::At) -> Self::At;
+    fn slot(&self, at: Self::At) -> Option<&Self::Item>;
+    fn slot_mut(&mut self, at: Self::At) -> Option<&mut Self::Item>;
+}
+
+impl<T: Clone> Buf for Vec<T> {
+    type Item = T;
+    type At = usize;
+    const START: usize = 0;
+    fn after(&self, at: usize) -> usize {
+        at.saturating_add(1)
+    }
+    fn slot(&self, at: usize) -> Option<&T> {
+        self.get(at)
+    }
+    fn slot_mut(&mut self, at: usize) -> Option<&mut T> {
+        self.get_mut(at)
+    }
+}
+
+impl<T: Clone> Buf for Ordered<T> {
+    type Item = T;
+    type At = Pos;
+    const START: Pos = Pos::START;
+    fn after(&self, at: Pos) -> Pos {
+        self.next_pos(at)
+    }
+    fn slot(&self, at: Pos) -> Option<&T> {
+        self.at(at)
+    }
+    fn slot_mut(&mut self, at: Pos) -> Option<&mut T> {
+        self.at_mut(at)
     }
 }
 

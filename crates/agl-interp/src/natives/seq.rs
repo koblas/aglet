@@ -172,7 +172,9 @@ pub(super) const ORDERED: &[Entry] = &[
         let xs = all(i, a, loc)?;
         // Stable, so of equal items the first stays (decision SE-3).
         let xs = super::order::sort(i, xs, |x| x, loc)?;
-        Ok(Value::Set(Arc::new(super::order::dedup(i, xs, loc)?)))
+        Ok(Value::Set(Arc::new(crate::ordered::Ordered::from_sorted(
+            super::order::dedup(i, xs, loc)?,
+        ))))
     }),
     Entry(&["Seq"], "min", |i, _, a, loc| {
         extreme(i, a, Ordering::Less, loc)

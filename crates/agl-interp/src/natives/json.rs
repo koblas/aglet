@@ -10,6 +10,7 @@ use super::text::{from_base64, to_base64};
 use super::{Entry, arg, text};
 use crate::eval::{Eval, Interp, Stop, fail, internal, refine_holds};
 use crate::jsontext::{self, Json};
+use crate::ordered::Ordered;
 use crate::value::{Text, Value, debug_within, float_text};
 use crate::world;
 use agl_ir::{Codec, CodecId, FloatTy, IntTy, Loc, OrdBy, Program, Shape};
@@ -168,7 +169,10 @@ fn encode(i: &Interp<'_>, c: CodecId, value: &Value, loc: Loc) -> Eval<String> {
             (Codec::Instant, Value::Instant(n)) => {
                 jsontext::write_str(&world::to_rfc3339(*n), &mut out);
             }
-            (Codec::List(x), Value::List(xs)) | (Codec::Set { item: x, .. }, Value::Set(xs)) => {
+            (Codec::List(x), Value::List(xs)) => {
+                array(&mut work, &mut out, xs.iter().map(|v| Piece::Value(v, *x)));
+            }
+            (Codec::Set { item: x, .. }, Value::Set(xs)) => {
                 array(&mut work, &mut out, xs.iter().map(|v| Piece::Value(v, *x)));
             }
             (Codec::Tuple(cs), Value::Tuple(xs)) if cs.len() == xs.len() => {
@@ -613,7 +617,9 @@ fn decode(i: &mut Interp<'_>, c: CodecId, json: &Json, loc: Loc) -> Eval<Decoded
             };
             let keyed: Vec<(usize, Value)> = xs.into_iter().enumerate().collect();
             match sorted(i, keyed, ord, |(_, v)| v, loc)? {
-                Ok(xs) => Value::Set(Arc::new(xs.into_iter().map(|(_, v)| v).collect())),
+                Ok(xs) => Value::Set(Arc::new(Ordered::from_sorted(
+                    xs.into_iter().map(|(_, v)| v).collect(),
+                ))),
                 Err(at) => {
                     return Ok(Err(
                         DecodeError::new("duplicate item".into()).at(Seg::Index(at))
@@ -822,9 +828,9 @@ fn map(
         (false, j) => return Ok(expected("an array of pairs", j)),
     }
     match sorted(i, es, ord, |(_, (k, _))| k, loc)? {
-        Ok(es) => Ok(Ok(Value::Map(Arc::new(
+        Ok(es) => Ok(Ok(Value::Map(Arc::new(Ordered::from_sorted(
             es.into_iter().map(|(_, e)| e).collect(),
-        )))),
+        ))))),
         // Two member names equal under the key's order: path of the later.
         Err(at) => {
             let seg = match j {
@@ -933,7 +939,10 @@ fn value_of(i: &mut Interp<'_>, json: &Json, loc: Loc) -> Eval<Decoded> {
                 .into_iter()
                 .map(|(k, v)| (Value::string(k), v))
                 .collect();
-            ("Object", vec![Value::Map(Arc::new(es))])
+            (
+                "Object",
+                vec![Value::Map(Arc::new(Ordered::from_sorted(es)))],
+            )
         }
     };
     let v = variant(name)?;

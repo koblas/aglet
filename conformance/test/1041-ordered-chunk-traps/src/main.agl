@@ -1,0 +1,34 @@
+module app
+
+// A `cmp` that traps only when the value looked for is `Hot(-1)`: a map or
+// set built without it works, and each search for it traps inside the
+// runtime's chunked search (design 377). `cmp` is called with the stored
+// value first, so the trap is on `other`.
+pub type Hot = new Int
+
+impl Ord for Hot {
+  fn cmp(self, other: Hot) -> Ordering {
+    if other.value == -1 {
+      (other.value * 9223372036854775807 * 2).cmp(self.value)
+    } else {
+      self.value.cmp(other.value)
+    }
+  }
+}
+
+/// `Hot(0) .. Hot(n - 1)`, each mapped to its number.
+pub fn hot_map(n: Int) -> Map<Hot, Int> {
+  Map.from(
+    Seq.range(from: 0, to: n)
+      .to_list()
+      .map(fn(i) { (Hot(i), i) }),
+  )
+}
+
+pub fn hot_set(n: Int) -> Set<Hot> {
+  Set.from(
+    Seq.range(from: 0, to: n)
+      .to_list()
+      .map(fn(i) { Hot(i) }),
+  )
+}

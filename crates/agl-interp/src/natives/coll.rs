@@ -5,6 +5,7 @@
 use super::order::{dedup, search, sort};
 use super::{Entry, arg, list, natural, receiver, size};
 use crate::eval::{Eval, Interp, internal};
+use crate::ordered::Ordered;
 use crate::value::{Value, equal};
 use agl_ir::Loc;
 use std::cmp::Ordering;
@@ -13,7 +14,8 @@ use std::sync::Arc;
 pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["List", "Map", "Set"], "len", |_, _, a, _| {
         Ok(Value::int(match arg(a, 0)? {
-            Value::List(xs) | Value::Set(xs) => xs.len(),
+            Value::List(xs) => xs.len(),
+            Value::Set(xs) => xs.len(),
             Value::Map(es) => es.len(),
             _ => return internal("`len` of a value that is no collection"),
         }))
@@ -150,7 +152,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         ))
     }),
     Entry(&["Set"], "to_list", |_, _, a, _| {
-        Ok(Value::list(set(a, 0)?.to_vec()))
+        Ok(Value::list(set(a, 0)?.iter().cloned().collect()))
     }),
     Entry(&["list"], "repeat", |i, _, a, loc| {
         let n = size(i, a, 1, std::mem::size_of::<Value>(), loc)?;
@@ -215,7 +217,7 @@ pub(super) const ORDERED: &[Entry] = &[
                 _ => out.push((k, v)),
             }
         }
-        Ok(Value::Map(Arc::new(out)))
+        Ok(Value::Map(Arc::new(Ordered::from_sorted(out))))
     }),
     Entry(&["Map"], "get", |i, _, a, loc| {
         let (es, k) = (entries(a)?, arg(a, 1)?);
@@ -237,7 +239,7 @@ pub(super) const ORDERED: &[Entry] = &[
     Entry(&["Map"], "remove", |i, _, a, loc| {
         let k = arg(a, 1)?.clone();
         let v = match search(i, entries(a)?, by_key, &k, loc)? {
-            Ok(at) => Some(map_mut(a)?.remove(at).1),
+            Ok(at) => map_mut(a)?.remove_at(at).map(|e| e.1),
             Err(_) => None,
         };
         Ok(i.option(v))
@@ -245,7 +247,9 @@ pub(super) const ORDERED: &[Entry] = &[
     Entry(&["Set"], "from", |i, _, a, loc| {
         let xs = sort(i, list(a, 0)?.to_vec(), itself, loc)?;
         // Of equal items the first stays (SR-13).
-        Ok(Value::Set(Arc::new(dedup(i, xs, loc)?)))
+        Ok(Value::Set(Arc::new(Ordered::from_sorted(dedup(
+            i, xs, loc,
+        )?))))
     }),
     Entry(&["Set"], "has", |i, _, a, loc| {
         let (xs, x) = (set(a, 0)?, arg(a, 1)?);
@@ -259,7 +263,7 @@ pub(super) const ORDERED: &[Entry] = &[
     Entry(&["Set"], "remove", |i, _, a, loc| {
         let x = arg(a, 1)?.clone();
         if let Ok(at) = search(i, set(a, 0)?, itself, &x, loc)? {
-            set_mut(a)?.remove(at);
+            set_mut(a)?.remove_at(at);
         }
         Ok(Value::Unit)
     }),
@@ -302,7 +306,7 @@ fn items_mut(a: &mut [Value]) -> Eval<&mut Vec<Value>> {
 }
 
 /// The entries of the `Map` receiver, to change.
-fn map_mut(a: &mut [Value]) -> Eval<&mut Vec<(Value, Value)>> {
+fn map_mut(a: &mut [Value]) -> Eval<&mut Ordered<(Value, Value)>> {
     match receiver(a)? {
         Value::Map(es) => Ok(owned(es)),
         _ => internal("a `Map` member of a value that is no Map"),
@@ -310,7 +314,7 @@ fn map_mut(a: &mut [Value]) -> Eval<&mut Vec<(Value, Value)>> {
 }
 
 /// The items of the `Set` receiver, to change.
-fn set_mut(a: &mut [Value]) -> Eval<&mut Vec<Value>> {
+fn set_mut(a: &mut [Value]) -> Eval<&mut Ordered<Value>> {
     match receiver(a)? {
         Value::Set(xs) => Ok(owned(xs)),
         _ => internal("a `Set` member of a value that is no Set"),
@@ -368,14 +372,14 @@ fn sort_by(i: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value
     Ok(Value::list(keyed.into_iter().map(|(_, x)| x).collect()))
 }
 
-fn entries(a: &[Value]) -> Eval<&Arc<Vec<(Value, Value)>>> {
+fn entries(a: &[Value]) -> Eval<&Ordered<(Value, Value)>> {
     match arg(a, 0)? {
         Value::Map(es) => Ok(es),
         _ => internal("a `Map` member of a value that is no Map"),
     }
 }
 
-fn set(a: &[Value], i: usize) -> Eval<&Arc<Vec<Value>>> {
+fn set(a: &[Value], i: usize) -> Eval<&Ordered<Value>> {
     match arg(a, i)? {
         Value::Set(xs) => Ok(xs),
         _ => internal("a `Set` member of a value that is no Set"),
@@ -390,9 +394,10 @@ fn itself(v: &Value) -> &Value {
     v
 }
 
+/// Of an equal key the stored one stays and takes `v` (DOC-SPEC 13).
 fn map_insert(
     i: &mut Interp<'_>,
-    es: &mut Vec<(Value, Value)>,
+    es: &mut Ordered<(Value, Value)>,
     k: Value,
     v: Value,
     loc: Loc,
@@ -403,14 +408,15 @@ fn map_insert(
                 e.1 = v;
             }
         }
-        Err(at) => es.insert(at, (k, v)),
+        Err(at) => es.insert_at(at, (k, v)),
     }
     Ok(())
 }
 
-fn set_insert(i: &mut Interp<'_>, xs: &mut Vec<Value>, x: Value, loc: Loc) -> Eval<()> {
+/// Of an equal item the stored one stays.
+fn set_insert(i: &mut Interp<'_>, xs: &mut Ordered<Value>, x: Value, loc: Loc) -> Eval<()> {
     if let Err(at) = search(i, xs, itself, &x, loc)? {
-        xs.insert(at, x);
+        xs.insert_at(at, x);
     }
     Ok(())
 }
@@ -436,7 +442,7 @@ fn union(i: &mut Interp<'_>, a: &[Value], loc: Loc) -> Eval<Value> {
         };
         out.extend(next.cloned());
     }
-    Ok(Value::Set(Arc::new(out)))
+    Ok(Value::Set(Arc::new(Ordered::from_sorted(out))))
 }
 
 /// The items of the receiver that are (`keep`) or are not in the other.
@@ -448,5 +454,5 @@ fn set_filter(i: &mut Interp<'_>, a: &[Value], keep: bool, loc: Loc) -> Eval<Val
             out.push(x.clone());
         }
     }
-    Ok(Value::Set(Arc::new(out)))
+    Ok(Value::Set(Arc::new(Ordered::from_sorted(out))))
 }

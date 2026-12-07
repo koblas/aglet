@@ -13,6 +13,7 @@ mod eval;
 mod jsontext;
 mod limits;
 mod natives;
+mod ordered;
 mod probe;
 mod sched;
 mod select;
@@ -96,6 +97,14 @@ pub fn work_probe() -> (usize, usize) {
 #[doc(hidden)]
 pub fn queue_probe() -> usize {
     probe::queue_copies()
+}
+
+/// The items and chunk headers `Map` and `Set` inserts and removes moved,
+/// counted so far in this process: for the test that pins their cost
+/// (#377), not for callers.
+#[doc(hidden)]
+pub fn shift_probe() -> usize {
+    probe::shifts()
 }
 
 /// A source position: a package-relative path, and a line and column

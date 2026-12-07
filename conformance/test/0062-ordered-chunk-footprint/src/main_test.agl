@@ -1,0 +1,25 @@
+module app
+
+fn test_a_set_inserted_upward_fits(t: Test) {
+  let s = set_up(50000)
+  t.equal(s.len(), want: 50000)
+  t.equal(s.has(49999), want: true)
+}
+
+fn test_a_set_inserted_downward_fits(t: Test) {
+  let s = set_down(50000)
+  t.equal(s.len(), want: 50000)
+  t.equal(s.has(0), want: true)
+}
+
+fn test_a_map_inserted_upward_fits(t: Test) {
+  let m = map_up(25000)
+  t.equal(m.len(), want: 25000)
+  t.equal(m.get(24999), want: Some(24999))
+}
+
+fn test_a_map_inserted_downward_fits(t: Test) {
+  let m = map_down(25000)
+  t.equal(m.len(), want: 25000)
+  t.equal(m.get(0), want: Some(0))
+}
