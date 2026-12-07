@@ -1,0 +1,16 @@
+module app
+
+// A constant whose initializer folds through `abs` to a value outside
+// its type (decision TL-11g): the constant's E0261 is the root cause,
+// so the bound that reads it is quiet and its use is not judged.
+
+let c8: Int8 = Int8.min_value.abs()
+
+type FromBad = Int8 in 0..=c8
+
+fn from_bad() -> FromBad { 1 }
+
+// Through a method too: the bound is quiet, and so is its use.
+type M = Int8 in 0..=c8.min(5)
+
+fn m() -> M { 1 }

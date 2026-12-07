@@ -1,0 +1,73 @@
+module app
+
+// A bound folds through `min`, `max`, `abs` and `clamp` on folded
+// integer operands (DOC-SPEC 12, decision TL-11g, #420). Each value
+// below is proved to fit, with no E0700.
+
+let cap: Int = 50
+
+let lower: Int = 50.min(60)
+
+type Least = Int in 0..=50.min(60)
+
+type Most = Int in 0..=cap.max(10)
+
+type Magnitude = Int in 0..= (-cap).abs()
+
+type Clamped = Int in 0..=cap.clamp(low: 0, high: 10)
+
+type ClampedHigh = Int in 0..=cap.clamp(low: 60, high: 100)
+
+type Narrow = Int8 in 0..=Int8.max_value.min(100)
+
+type FromConstant = Int in lower..=lower
+
+type Short = String len 0..=cap.min(3)
+
+// Neither form folds, so neither is proved, but each is typed and
+// well-typed: with no use, nothing is reported (decision SR-G2b).
+fn lim() -> Int { 5 }
+
+type Called = Int in 0..=lim()
+
+type Ratio = Float in 0.0..=1.0.min(2.0)
+
+fn least() -> Least { 50 }
+
+fn most() -> Most { 50 }
+
+fn magnitude() -> Magnitude { 50 }
+
+fn clamped() -> Clamped { 10 }
+
+fn clamped_high() -> ClampedHigh { 60 }
+
+fn narrow() -> Narrow { 100 }
+
+fn from_constant() -> FromConstant { 50 }
+
+fn short() -> Short { "abc" }
+
+// `clamp` with `low > high` is `max(low, min(x, high))`, as the native
+// computes it: 60.
+type Crossed = Int in 0..=cap.clamp(low: 60, high: 10)
+
+fn crossed() -> Crossed { 60 }
+
+// A bound is typed at its base's root: `lim()` is an `Int`, which a
+// `Pct` base accepts.
+type Pct = Int in 0..=100
+
+type Within = Pct in 0..=lim()
+
+// A constant of a user type is not folded, its own `min` included: the
+// bound is typed, and `m.min(3)` is an `Int` (decision SR-G2b).
+type Meter = { v: Int }
+
+impl Meter {
+  fn min(self, other: Int) -> Int { other }
+}
+
+let m: Meter = Meter(3)
+
+type R = Int in 0..=m.min(3)

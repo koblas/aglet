@@ -1,0 +1,176 @@
+module app
+
+import std.json
+
+// A chain of generics declared callee-last, each passing its parameter
+// on, reaches the decode at its end (decision TL-11e, TL-11i, #430):
+// the constant reaching the head of the chain is E0260.
+
+type Capped = Int in 0..=cap
+
+type Box = { c: Capped }
+
+let cap: Int = g0<Box>()
+
+fn g0<T: Json>() -> Int {
+  g1<T>()
+}
+
+fn g1<T: Json>() -> Int {
+  g2<T>()
+}
+
+fn g2<T: Json>() -> Int {
+  g3<T>()
+}
+
+fn g3<T: Json>() -> Int {
+  g4<T>()
+}
+
+fn g4<T: Json>() -> Int {
+  g5<T>()
+}
+
+fn g5<T: Json>() -> Int {
+  g6<T>()
+}
+
+fn g6<T: Json>() -> Int {
+  g7<T>()
+}
+
+fn g7<T: Json>() -> Int {
+  g8<T>()
+}
+
+fn g8<T: Json>() -> Int {
+  g9<T>()
+}
+
+fn g9<T: Json>() -> Int {
+  g10<T>()
+}
+
+fn g10<T: Json>() -> Int {
+  g11<T>()
+}
+
+fn g11<T: Json>() -> Int {
+  g12<T>()
+}
+
+fn g12<T: Json>() -> Int {
+  g13<T>()
+}
+
+fn g13<T: Json>() -> Int {
+  g14<T>()
+}
+
+fn g14<T: Json>() -> Int {
+  g15<T>()
+}
+
+fn g15<T: Json>() -> Int {
+  g16<T>()
+}
+
+fn g16<T: Json>() -> Int {
+  g17<T>()
+}
+
+fn g17<T: Json>() -> Int {
+  g18<T>()
+}
+
+fn g18<T: Json>() -> Int {
+  g19<T>()
+}
+
+fn g19<T: Json>() -> Int {
+  g20<T>()
+}
+
+fn g20<T: Json>() -> Int {
+  g21<T>()
+}
+
+fn g21<T: Json>() -> Int {
+  g22<T>()
+}
+
+fn g22<T: Json>() -> Int {
+  g23<T>()
+}
+
+fn g23<T: Json>() -> Int {
+  g24<T>()
+}
+
+fn g24<T: Json>() -> Int {
+  g25<T>()
+}
+
+fn g25<T: Json>() -> Int {
+  g26<T>()
+}
+
+fn g26<T: Json>() -> Int {
+  g27<T>()
+}
+
+fn g27<T: Json>() -> Int {
+  g28<T>()
+}
+
+fn g28<T: Json>() -> Int {
+  g29<T>()
+}
+
+fn g29<T: Json>() -> Int {
+  g30<T>()
+}
+
+fn g30<T: Json>() -> Int {
+  g31<T>()
+}
+
+fn g31<T: Json>() -> Int {
+  g32<T>()
+}
+
+fn g32<T: Json>() -> Int {
+  g33<T>()
+}
+
+fn g33<T: Json>() -> Int {
+  g34<T>()
+}
+
+fn g34<T: Json>() -> Int {
+  g35<T>()
+}
+
+fn g35<T: Json>() -> Int {
+  g36<T>()
+}
+
+fn g36<T: Json>() -> Int {
+  g37<T>()
+}
+
+fn g37<T: Json>() -> Int {
+  g38<T>()
+}
+
+fn g38<T: Json>() -> Int {
+  g39<T>()
+}
+
+fn g39<T: Json>() -> Int {
+  match json.decode<T>("{\"c\":1}") {
+    Ok(_) => 1,
+    Err(_) => 0,
+  }
+}

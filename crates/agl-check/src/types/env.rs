@@ -92,7 +92,14 @@ pub(crate) struct Env<'a> {
     /// Each refinement `TypeDecl` on a cycle of bases (E0254): its chain
     /// has no root.
     pub(crate) cyclic: std::collections::HashSet<(usize, u32)>,
+    /// The member mistakes already reported in each unit's refinement
+    /// bounds, so its body does not report one again (N-17).
+    pub(crate) bound_members: std::cell::RefCell<std::collections::HashMap<usize, MemberSeen>>,
 }
+
+/// Member diagnostics already reported in one file: (type, member,
+/// message).
+pub(crate) type MemberSeen = std::collections::HashSet<(String, String, String)>;
 
 /// What an `impl I for T` applies to.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -1324,6 +1331,15 @@ impl<'a> Env<'a> {
         let it = self.table(module)?.types.get(name)?;
         let ast = self.ast(it.unit)?;
         (ast.kind(it.node) == Some(SyntaxKind::TypeDecl)).then_some((it.unit, it.node))
+    }
+
+    /// The member mistakes `unit`'s refinement bounds reported, handed
+    /// to the walk of its body (N-17).
+    pub(crate) fn take_bound_members(&self, unit: usize) -> MemberSeen {
+        self.bound_members
+            .borrow_mut()
+            .remove(&unit)
+            .unwrap_or_default()
     }
 
     pub(crate) fn decl_scope(&self, unit: usize, decl: u32) -> Scope {

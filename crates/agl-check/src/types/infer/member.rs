@@ -1528,6 +1528,8 @@ impl Walk<'_, '_> {
             .insert((head, member.to_string(), msg.clone()))
         {
             self.error(code, span, msg);
+        } else {
+            self.member_repeats.push(span);
         }
     }
 }

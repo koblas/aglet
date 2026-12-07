@@ -1,0 +1,107 @@
+[
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `cap` needs its own value: its initializer checks a value against `Capped`, which reads `cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 27,
+            "line": 37
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 37
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `via_cap` needs its own value: its initializer calls `via`, which checks a value against `ViaCapped`, which reads `via_cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 44
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 20,
+            "line": 44
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `taken_cap` needs its own value: its initializer calls `through`, which checks a value against `TakenCapped`, which reads `taken_cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 29,
+            "line": 56
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 22,
+            "line": 56
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 56
+      }
+    }
+  }
+]

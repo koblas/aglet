@@ -1,0 +1,101 @@
+module app
+
+// A bound that is neither a literal nor folds is typed at its base's
+// root (decision SR-G2b, #421): an error there is reported at the bound,
+// the declaration is bad (IV-19), and its uses report nothing.
+
+// Bounds are typed before bodies: the one E0199 for `Int.gone` is at
+// the bound of `Gone` below, and this body is quiet (N-17).
+fn early() -> Int {
+  Int.gone
+}
+
+type NoMember = Int in 0..=Int.nope
+
+fn no_member() -> NoMember { 1 }
+
+type OtherPrim = Int in 0..=Natural.max_value
+
+fn other_prim() -> OtherPrim { 1 }
+
+fn text() -> String { "a" }
+
+type Texty = Int in 0..=text()
+
+fn texty() -> Texty { 1 }
+
+// Reported with no use too.
+type Unused = Int in 0..=text()
+
+// A well-typed bound that does not fold stays unproved (IV-9): E0700
+// at the use.
+fn lim() -> Int { 5 }
+
+type Called = Int in 0..=lim()
+
+fn called() -> Called { 1 }
+
+// A `len` bound is typed at `Int`.
+type TextLen = String len 0..=text()
+
+fn text_len() -> TextLen { "a" }
+
+// A value computed from a value of a bad type is quiet (IV-19b), and so
+// is any value at a type whose own chain is bad (IV-19c).
+fn next(r: Texty) -> Texty {
+  r + 1
+}
+
+fn below() -> Texty {
+  -5
+}
+
+// One E0199 per name per file (N-17), a bound and a body alike.
+fn nope() -> Int {
+  Int.nope
+}
+
+// A refined value inside a bound is judged: E0700 at `200`, the
+// declaration bad, its uses quiet.
+type Pct = Int in 0..=100
+
+fn g(x: Pct) -> Int { x }
+
+type Judged = Int in 0..=g(200)
+
+fn judged() -> Judged { 1 }
+
+// Each end is reported: E0710 and E0200.
+type BothEnds = Int in 1 / 0..=text()
+
+fn both_ends() -> BothEnds { 1 }
+
+// E0010 does not make a declaration bad: its use is still judged.
+type Converted = Int in 0..=Int(5)
+
+fn converted() -> Converted { 9 }
+
+// Typed and well-typed, a `Float` method bound does not fold (IV-9).
+type Ratio = Float in 0.0..=1.0.min(2.0)
+
+fn ratio() -> Ratio { 0.5 }
+
+type Gone = Int in 0..=Int.gone
+
+fn gone() -> Gone { 1 }
+
+// The same member mistake again: its E0199 is already out, and the
+// declaration is bad all the same (N-17, IV-19d).
+type NoMember2 = Int in 0..=Int.nope
+
+fn no_member2() -> NoMember2 { 1 }
+
+// A value inside a bound at a type whose own bound is bad, declared
+// later, is quiet: only the E0200 at `text()`.
+fn g2(x: Bad2) -> Int { x }
+
+type Bad2 = Int in 0..=text()
+
+type J2 = Int in 0..=g2(5)
+
+fn j2() -> J2 { 1 }

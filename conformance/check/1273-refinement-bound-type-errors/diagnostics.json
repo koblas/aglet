@@ -1,0 +1,378 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Int` has no associated function or constant `nope`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Natural` has no associated function or constant `max_value`: a refinement's type path reaches only `of` and its own items, and `Int.max_value` is its base's",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 46,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 37,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [],
+    "message": "`Called` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 39
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Pct.of(200)",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 64
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 28,
+                "line": 64
+              }
+            }
+          }
+        ],
+        "title": "check it with `Pct.of`, which returns an `Option<Pct>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "200.clamp(low: 0, high: 100)",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 64
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 28,
+                "line": 64
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Pct`"
+      }
+    ],
+    "message": "`Pct` takes 0..=100, but this value is 200",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 64
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 64
+      }
+    }
+  },
+  {
+    "code": "E0710",
+    "docs": "agl explain E0710",
+    "fixes": [],
+    "message": "this divisor is zero, so the bound has no value",
+    "related": [],
+    "rule": "divisor-may-be-zero",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 69
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 69
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 69
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 69
+      }
+    }
+  },
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 33,
+                "line": 74
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 29,
+                "line": 74
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 35,
+                "line": 74
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 34,
+                "line": 74
+              }
+            }
+          }
+        ],
+        "title": "remove the conversion to `Int`"
+      }
+    ],
+    "message": "this value is already `Int`, so `Int(…)` converts nothing",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 74
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 74
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [],
+    "message": "`Converted` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 76
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 76
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [],
+    "message": "`Ratio` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 81
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 81
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Int` has no associated function or constant `gone`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 83
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 83
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 97
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 97
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [],
+    "message": "`J2` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 101
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 101
+      }
+    }
+  }
+]

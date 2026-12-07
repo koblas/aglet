@@ -1,0 +1,283 @@
+[
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Least.of(51)",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 12
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 22,
+                "line": 12
+              }
+            }
+          }
+        ],
+        "title": "check it with `Least.of`, which returns an `Option<Least>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "51.clamp(low: 0, high: 50)",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 12
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 22,
+                "line": 12
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Least`"
+      }
+    ],
+    "message": "`Least` takes 0..=50, but this value is 51",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0201",
+    "docs": "agl explain E0201",
+    "fixes": [],
+    "message": "this range holds no value, so no value has this type",
+    "related": [],
+    "rule": "literal-out-of-range",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0201",
+    "docs": "agl explain E0201",
+    "fixes": [],
+    "message": "`200` lies outside `Int8`",
+    "related": [],
+    "rule": "literal-out-of-range",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "a bound of a refinement of `Int` is an integer, and this literal is of type `Float`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0710",
+    "docs": "agl explain E0710",
+    "fixes": [],
+    "message": "this divisor is zero, so the bound has no value",
+    "related": [],
+    "rule": "divisor-may-be-zero",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 37,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "E0201",
+    "docs": "agl explain E0201",
+    "fixes": [],
+    "message": "this bound lies past every integer type",
+    "related": [],
+    "rule": "literal-out-of-range",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 85,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "E0201",
+    "docs": "agl explain E0201",
+    "fixes": [],
+    "message": "`128` lies outside `Int8`",
+    "related": [],
+    "rule": "literal-out-of-range",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 48,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 39
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this call does not match `clamp(; low: Int, high: Int)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 54,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 36,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this call does not match `min(Int)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 45,
+        "line": 48
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 35,
+        "line": 48
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this call does not match `clamp(; low: Int, high: Int)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 46,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 39,
+        "line": 52
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found a float literal",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "E0710",
+    "docs": "agl explain E0710",
+    "fixes": [],
+    "message": "this divisor is zero, so the bound has no value",
+    "related": [],
+    "rule": "divisor-may-be-zero",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 73
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 40,
+        "line": 73
+      }
+    }
+  }
+]
