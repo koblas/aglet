@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Plain.wrap`'s type argument `V` would be `stream.Reader<fs.File>`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Plain.wrap`'s type argument `V` would be `S`, and `S` may be a resource, since every use of it in `maybe`'s signature sits inside a resource type's arguments: only `Option` and `Result` may hold one; write the function for the resource type itself",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 24
+      }
+    }
+  }
+]

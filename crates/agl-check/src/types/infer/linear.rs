@@ -51,6 +51,14 @@ pub(super) struct Facts {
     taken_seen: HashSet<u32>,
     /// Spans of the bindings that have E0161.
     unused: HashSet<Span>,
+    /// Spans of the values that have E0330: the temporaries under one
+    /// (`make()?` in `make()?.w`) have that report (decision RS-25b).
+    unused_values: HashSet<Span>,
+    /// Calls, `?`s and tuple literals whose value must be finished, with
+    /// their type: dropped unbound, each is E0500 (decision RS-25b).
+    temps: HashMap<u32, Ty>,
+    /// Those already reported, or under an E0330 value.
+    temp_seen: HashSet<u32>,
     /// Spans of the owned bindings that must be finished.
     owned: HashSet<Span>,
     /// The type of each name and field expression (for E0503).
@@ -302,6 +310,30 @@ impl Walk<'_, '_> {
             .filter(|d| d.code == "E0161")
             .map(|d| d.span)
             .collect();
+        self.lin.unused_values = self
+            .out
+            .iter()
+            .filter(|d| d.code == "E0330")
+            .map(|d| d.span)
+            .collect();
+        let ast = self.ast;
+        let temps: HashMap<u32, Ty> = self
+            .node_tys
+            .iter()
+            .filter(|(n, _)| {
+                matches!(
+                    ast.kind(*n),
+                    Some(SyntaxKind::CallExpr | SyntaxKind::TryExpr | SyntaxKind::TupleExpr)
+                )
+            })
+            .filter_map(|(n, t)| {
+                let t = self.tab.resolve(t);
+                ((self.env.holds_required(&t) == Tri::Yes && !self.env.misplaced_required(&t, 0))
+                    || self.maybe_holds(&t) == Some(true))
+                .then_some((*n, t))
+            })
+            .collect();
+        self.lin.temps = temps;
         let mut bodies: Vec<u32> = Vec::new();
         for ev in self.ast.tree().preorder() {
             if let WalkEvent::Enter(n) = ev
@@ -393,7 +425,7 @@ impl Flow<'_, '_, '_> {
                 continue;
             }
             let t = self.w.tab.resolve(&t);
-            if self.w.env.holds_linear(&t) == Tri::Yes {
+            if self.w.holds_or_may(&t, false) {
                 out.push((id, n, t));
             }
         }
@@ -519,7 +551,7 @@ impl Flow<'_, '_, '_> {
                         .unwrap_or_default()
                 };
                 self.captured.insert(id);
-                self.own(id, name, ast.span(u), t, &mut st);
+                self.own_value(id, name, ast.span(u), t, &mut st);
             }
         }
         self.block(body, &mut st, if valued { Use::Move } else { Use::Read });
@@ -579,7 +611,7 @@ impl Flow<'_, '_, '_> {
             .map(|t| self.w.tab.resolve(t))
             .unwrap_or(Ty::Unknown);
         let stored = super::capture::stores_resource(self.w.env, &t, 0);
-        if !stored && self.w.env.holds_resource(&t) != Tri::Yes {
+        if !stored && !self.w.holds_or_may(&t, true) {
             return;
         }
         let (name, span) = match self.w.ast.lower(b) {
@@ -592,7 +624,23 @@ impl Flow<'_, '_, '_> {
             self.w.lin.owned.insert(span);
             return;
         }
-        self.own(id, name, span, t, st);
+        self.own_value(id, name, span, t, st);
+    }
+
+    /// [`Self::own`], where a value of a type parameter that may stand
+    /// for a resource is owned as one, to finish when its parameter sits
+    /// in a type that declares `requires` (decision SL-38b).
+    fn own_value(&mut self, key: usize, name: String, span: Span, t: Ty, st: &mut State) {
+        let must = self.w.maybe_holds(&t) == Some(true);
+        self.own(key, name, span, t, st);
+        if must {
+            self.w.lin.owned.insert(span);
+            for &i in self.by_bind.get(&key).into_iter().flatten() {
+                if let Some(o) = self.slots.get_mut(i) {
+                    o.must = true;
+                }
+            }
+        }
     }
 
     /// Records parameter `p`, given without `take`, as lent when its type
@@ -609,8 +657,8 @@ impl Flow<'_, '_, '_> {
             .map(|t| self.w.tab.resolve(t))
             .unwrap_or(Ty::Unknown);
         // A task is lent too: only its owner joins or cancels it (decision
-        // RS-19).
-        if self.w.env.holds_resource(&t) != Tri::Yes {
+        // RS-19). One that may be a resource is lent as one (SL-38b).
+        if !self.w.holds_or_may(&t, true) {
             return;
         }
         let Some(tok) = ast.lower(p) else { return };
@@ -714,7 +762,7 @@ impl Flow<'_, '_, '_> {
         let Some(t) = self.w.lin.place_tys.get(&e).map(|t| self.w.tab.resolve(t)) else {
             return false;
         };
-        if self.w.env.holds_resource(&t) != Tri::Yes {
+        if !self.w.holds_or_may(&t, true) {
             return false;
         }
         if !self.report || !self.lent_seen.insert(k) {
@@ -1026,6 +1074,70 @@ impl Flow<'_, '_, '_> {
         self.w.error("E0500", self.w.ast.span(p), message);
     }
 
+    /// E0500 when `v`, through parentheses, is a call, a `?` or a tuple
+    /// literal whose value must be finished, read where it stands and so
+    /// dropped at the end of its statement unbound (spec section 10, rule
+    /// 4; decision RS-25b): a read receiver, a read argument or the base
+    /// of a field read. A value of a type parameter that may stand for one
+    /// to finish counts (SL-38b). Once per value. Beside an E0422 at the
+    /// call, it is a second cause (STB-3).
+    fn drop_temp(&mut self, v: u32) {
+        let ast = self.w.ast;
+        let mut v = v;
+        while ast.kind(v) == Some(SyntaxKind::ParenExpr) {
+            match ast.nodes(v).next() {
+                Some(k) => v = k,
+                None => return,
+            }
+        }
+        let Some(t) = self.w.lin.temps.get(&v) else {
+            return;
+        };
+        if !self.report || !self.w.lin.temp_seen.insert(v) {
+            return;
+        }
+        let tn = self.w.name_of(t);
+        let (what, how) = match t {
+            Ty::Named(Def::Prelude("Option" | "Result"), _) | Ty::Tuple(_) => {
+                ("holds a value that ", "finish what it holds, ".to_string())
+            }
+            // A type parameter's value has no method here.
+            Ty::Param(_) => ("", String::new()),
+            _ => {
+                let ms: Vec<String> = (self.w.env.requires_names(t).unwrap_or_default().iter())
+                    .map(|m| format!("`{m}`"))
+                    .collect();
+                ("", format!("finish it with {}, ", ms.join(" or ")))
+            }
+        };
+        self.w.error(
+            "E0500",
+            ast.span(v),
+            format!(
+                "this `{tn}` {what}must be finished, and is dropped unfinished at the end of its statement: bind it with `let`, then {how}return it, or pass it on with `take`"
+            ),
+        );
+    }
+
+    /// Marks the temporaries under value `e`, which has E0330, through
+    /// field reads, `?` and parentheses: that report is theirs.
+    fn quiet_unused(&mut self, e: u32) {
+        let ast = self.w.ast;
+        let mut v = e;
+        loop {
+            self.w.lin.temp_seen.insert(v);
+            match ast.kind(v) {
+                Some(SyntaxKind::FieldExpr | SyntaxKind::TryExpr | SyntaxKind::ParenExpr) => {
+                    match ast.nodes(v).next() {
+                        Some(k) => v = k,
+                        None => return,
+                    }
+                }
+                _ => return,
+            }
+        }
+    }
+
     /// E0500 at the first constructor pattern in `p`, outermost first,
     /// that takes apart a value whose type declares `requires`, when the
     /// value `v` that `p` matches is owned: outside its own named methods
@@ -1241,6 +1353,10 @@ impl Flow<'_, '_, '_> {
                     }
                     _ if matches!(o.ty, Ty::Tuple(_)) => {
                         "take it apart with `let` and finish each element, return it, or pass it on with `take`".to_string()
+                    }
+                    // A type parameter's value has no method here (SL-38b).
+                    _ if matches!(o.ty, Ty::Param(_)) => {
+                        "return it, or pass it on with `take`".to_string()
                     }
                     Some(ms) if !ms.is_empty() => {
                         let ms: Vec<String> = ms.iter().map(|m| format!("`{m}`")).collect();
@@ -2025,6 +2141,9 @@ impl Flow<'_, '_, '_> {
                     {
                         self.lose(&ids, st);
                     } else {
+                        if self.w.lin.known_calls.contains(&call) {
+                            self.drop_temp(v);
+                        }
                         work.push(Item::Expr(v, Use::Read));
                     }
                 }
@@ -2050,6 +2169,9 @@ impl Flow<'_, '_, '_> {
             return;
         }
         let span = ast.span(e);
+        if self.w.lin.unused_values.contains(&span) {
+            self.quiet_unused(e);
+        }
         match kind {
             SyntaxKind::NameExpr | SyntaxKind::FieldExpr if let Some(ids) = self.place(e) => {
                 // A use beside a give-away in the same call has its E0410.
@@ -2110,7 +2232,10 @@ impl Flow<'_, '_, '_> {
                         {
                             self.touch(ids.get(..1).unwrap_or_default(), Use::Read, b, st);
                         }
-                        _ => work.push(Item::Expr(b, Use::Read)),
+                        _ => {
+                            self.drop_temp(b);
+                            work.push(Item::Expr(b, Use::Read));
+                        }
                     },
                 }
             }
@@ -2278,6 +2403,11 @@ impl Flow<'_, '_, '_> {
         {
             self.lose(&ids, st);
         } else {
+            // A temporary a `take self` method is given is finished or
+            // given away by it.
+            if self.w.lin.known_receivers.contains(&r) && !self.w.take_receivers.contains(&r) {
+                self.drop_temp(r);
+            }
             work.push(Item::Expr(r, Use::Read));
         }
     }

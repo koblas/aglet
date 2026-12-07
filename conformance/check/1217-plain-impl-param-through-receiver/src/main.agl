@@ -1,0 +1,16 @@
+module app
+
+import std.fs
+
+// DOC-SPEC 10 rule 6: a non-resource type's `impl` parameter called
+// through a receiver is decided by the receiver's type, whose E0422 is
+// where it is written; the call adds none (#386, decision SL-38c).
+type Plain<V> = { v: Int }
+
+impl<V> Plain<V> {
+  fn keep(self, x: take V) -> Int { 0 }
+}
+
+fn held(p: Plain<fs.File>, f: take fs.File) -> Int {
+  p.keep(take f)
+}

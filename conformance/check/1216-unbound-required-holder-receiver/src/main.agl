@@ -1,0 +1,25 @@
+module app
+
+// DOC-SPEC 10 rule 4 and section 6: an unbound `Option` that holds a
+// `requires` value keeps its E0500 beside the E0422 of a method called on
+// it, or of the call whose type argument it is: two causes, as for a bound
+// one (#390, decisions RS-25b and STB-3).
+resource type Outer requires close = { id: Int }
+
+impl Outer {
+  fn close(take self) -> Int {
+    self.id
+  }
+}
+
+fn make() -> Option<Outer> { todo }
+
+fn present() -> Bool {
+  make().is_some()
+}
+
+fn same<T>(x: T) -> Int { 0 }
+
+fn given() -> Int {
+  same(make())
+}

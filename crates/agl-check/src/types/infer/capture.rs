@@ -300,6 +300,26 @@ pub(super) fn only_in_resources(env: &Env, sig: &Sig, p: &ParamId) -> bool {
             .is_none_or(|(_, t)| walk(env, t, p, false, 0))
 }
 
+/// Whether type parameter `p` sits, somewhere in its function's signature,
+/// inside the arguments of a resource type that declares `requires`: a
+/// value of it is then one to finish (DOC-SPEC 10 rule 6; decision SL-38b).
+fn in_required_head(env: &Env, p: &ParamId) -> bool {
+    let sig = env.sig(p.unit, p.owner, None);
+    let is = |q: &ParamId| q == p;
+    let head = |t: &Ty, _: usize| {
+        matches!(t, Ty::Named(d, a)
+            if resource_head(env, d)
+                && env.requires_names(t).is_some()
+                && a.iter().any(|x| mentions(x, &is, 0)))
+    };
+    sig.params
+        .iter()
+        .map(|x| &x.ty)
+        .chain(std::iter::once(&sig.result))
+        .chain(sig.receiver.as_ref().map(|(_, t)| t))
+        .any(|t| any_sub(t, 0, &head))
+}
+
 /// The interface that `impl` parameter `p` is given to as a type
 /// argument, if any: in the `impl` header's interface, or in a bound of one
 /// of `params`, the `impl`'s own and the called member's (decision GN-27b).
@@ -557,21 +577,63 @@ impl Walk<'_, '_> {
     /// type's `impl` parameter already holds one (`Env::holds_resource`).
     /// `None` when `t` has no such parameter.
     fn as_resource(&self, t: &Ty) -> Option<(Ty, ParamId)> {
-        let env = self.env;
-        let may = |q: &ParamId| {
-            if let Some(&b) = self.may_resource.borrow().get(q) {
-                return b;
-            }
-            let b = env.ast(q.unit).and_then(|a| a.kind(q.owner)) == Some(SyntaxKind::FnDecl)
-                && !env.data_bounded(q)
-                && only_in_resources(env, &env.sig(q.unit, q.owner, None), q);
-            self.may_resource.borrow_mut().insert(q.clone(), b);
-            b
-        };
+        let may = |q: &ParamId| self.may_be_resource(q);
         let p = find_param(t, 0, &may)?;
         let resource = Ty::Named(Def::Std("fs", "File"), Vec::new());
         let map = |q: &ParamId| may(q).then(|| resource.clone());
         Some((subst(t, &map, 0), p))
+    }
+
+    /// Whether function type parameter `q` may stand for a resource in its
+    /// body, as [`Self::as_resource`] reads it.
+    fn may_be_resource(&self, q: &ParamId) -> bool {
+        let env = self.env;
+        if let Some(&b) = self.may_resource.borrow().get(q) {
+            return b;
+        }
+        let b = env.ast(q.unit).and_then(|a| a.kind(q.owner)) == Some(SyntaxKind::FnDecl)
+            && !env.data_bounded(q)
+            && only_in_resources(env, &env.sig(q.unit, q.owner, None), q);
+        self.may_resource.borrow_mut().insert(q.clone(), b);
+        b
+    }
+
+    /// Whether a value of `t`, which [`Env::holds_resource`] leaves
+    /// unknown, holds a resource once each type parameter that may stand
+    /// for one is one: the caller may pass one, so it is never copied (DOC-SPEC
+    /// 10 rules 1 and 6; decision SL-38b). `Some(must)`, where `must` says
+    /// one such parameter sits, in its function's signature, inside a
+    /// resource type that declares `requires`: such a value is one to
+    /// finish. `None` for any other type, and for one that stores a
+    /// resource (E0422's where it is written).
+    pub(super) fn maybe_holds(&self, t: &Ty) -> Option<bool> {
+        let env = self.env;
+        if env.holds_resource(t) != Tri::Unknown {
+            return None;
+        }
+        let (r, _) = self.as_resource(t)?;
+        if env.holds_linear(&r) != Tri::Yes
+            || stores_resource(env, &r, 0)
+            || holds_second_class(&r, 0)
+        {
+            return None;
+        }
+        let must = find_param(t, 0, &|q| {
+            self.may_be_resource(q) && in_required_head(env, q)
+        })
+        .is_some();
+        Some(must)
+    }
+
+    /// Whether a value of `t` is, or may be, a resource: `Env::holds_resource`
+    /// (`Env::holds_linear` without `tasks`), or [`Self::maybe_holds`].
+    pub(super) fn holds_or_may(&self, t: &Ty, tasks: bool) -> bool {
+        let holds = if tasks {
+            self.env.holds_resource(t)
+        } else {
+            self.env.holds_linear(t)
+        };
+        holds == Tri::Yes || self.maybe_holds(t).is_some()
     }
 
     /// Why type parameter `p`, for which [`Self::as_resource`] holds, may
@@ -910,7 +972,9 @@ impl Walk<'_, '_> {
     /// decided by the receiver's type, which is reported where written.
     /// A resource may stand for a parameter whose every use in the
     /// signature is a resource type's argument, which is that type's field
-    /// (decision SL-29): `count_lines<S: stream.Source>` over a file.
+    /// (decision SL-29): `count_lines<S: stream.Source>` over a file. A
+    /// non-resource type's `impl` parameter, called with no receiver
+    /// (`Plain.wrap(take r)`), is judged as a function's is (SL-38c).
     #[expect(
         clippy::too_many_arguments,
         reason = "one call site, each argument distinct"
@@ -919,16 +983,20 @@ impl Walk<'_, '_> {
         &mut self,
         var: &Ty,
         t: &Ty,
-        owner_kind: Option<SyntaxKind>,
+        (owner_kind, received): (Option<SyntaxKind>, bool),
         wrapped: bool,
         callee: &str,
-        param: &str,
+        param: &ParamId,
         span: Span,
         built: Option<&Ty>,
     ) -> bool {
         if owner_kind == Some(SyntaxKind::ImplDecl) {
-            return self.head_arg(t, span, built);
+            if received || wrapped || second_class(t) || !self.plain_impl_param(param) {
+                return self.head_arg(t, span, built);
+            }
+            return self.type_arg_resource(var, t, callee, &param.name, span);
         }
+        let param: &str = &param.name;
         if !second_class(t) {
             if wrapped {
                 return self.head_arg(t, span, built);
@@ -953,6 +1021,19 @@ impl Walk<'_, '_> {
             ),
         );
         true
+    }
+
+    /// Whether `p` is a parameter of a package `impl` whose type is not a
+    /// resource type: only a resource type's argument is its field
+    /// (DOC-SPEC 10 rule 6).
+    fn plain_impl_param(&self, p: &ParamId) -> bool {
+        let env = self.env;
+        !env.std.is_header_param(p)
+            && env.ast(p.unit).and_then(|a| a.kind(p.owner)) == Some(SyntaxKind::ImplDecl)
+            && matches!(
+                env.impl_scope(p.unit, p.owner).self_ty,
+                Some(Ty::Named(ref d @ Def::Pkg { .. }, _)) if !resource_head(env, d)
+            )
     }
 
     /// E0440 at each closure whose result is second-class: a closure
@@ -1042,7 +1123,7 @@ impl Walk<'_, '_> {
         }
         let tn = self.name_of(t);
         // A constructor of a generic type (`Box(h)`) builds a value of it.
-        let fix = if callee.starts_with(|c: char| c.is_ascii_uppercase()) {
+        let fix = if callee.starts_with(|c: char| c.is_ascii_uppercase()) && !callee.contains('.') {
             "declare a resource type that holds it"
         } else {
             "write the function for the resource type itself"
@@ -1131,12 +1212,12 @@ impl Walk<'_, '_> {
     }
 
     fn report_capture(&mut self, n: u32, t: &Ty, id: usize, lambda: u32) {
+        // A value of a type parameter that may stand for a resource is
+        // captured as one (decision SL-38b).
+        let resource = |w: &Self, t: &Ty| !holds_second_class(t, 0) && w.holds_or_may(t, true);
         {
             let t = self.tab.resolve(t);
-            if !second_class(&t)
-                && !holds_second_class(&t, 0)
-                && self.env.holds_resource(&t) == Tri::Yes
-            {
+            if !second_class(&t) && resource(self, &t) {
                 match self.scoped_path(lambda) {
                     Tri::Yes => return,
                     Tri::Unknown => {
@@ -1178,15 +1259,20 @@ impl Walk<'_, '_> {
                     what(&t)
                 ),
             )
-        } else if !holds_second_class(&t, 0) && self.env.holds_resource(&t) == Tri::Yes {
+        } else if resource(self, &t) {
             let name = name();
             let tn = self.name_of(&t);
+            let what = match self.as_resource(&t) {
+                Some((_, p)) if self.env.holds_resource(&t) != Tri::Yes => format!(
+                    "`{name}` (`{tn}`), which is never copied: {};",
+                    self.may_hold(&t, &p)
+                ),
+                _ => format!("`{name}`, a resource (`{tn}`), which is never copied:"),
+            };
             Diagnostic::error(
                 "E0421",
                 self.ast.span(n),
-                format!(
-                    "this closure captures `{name}`, a resource (`{tn}`), which is never copied: pass it to the closure as a parameter"
-                ),
+                format!("this closure captures {what} pass it to the closure as a parameter"),
             )
         } else {
             return;

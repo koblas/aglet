@@ -1,0 +1,25 @@
+module app
+
+import std.fs
+
+// DOC-SPEC 10 rule 6: only a resource type's `impl` parameters may take a
+// resource; a non-resource type's is judged as a function's (#386,
+// decision SL-38c): E0422 at the callee.
+type Plain<V> = { v: Int }
+
+impl<V> Plain<V> {
+  fn wrap(x: take V) -> Int { 0 }
+}
+
+fn file(files: Fs) -> Result<Int, fs.Error | Cancelled> {
+  let r = files.open("a")?
+  return Ok(Plain.wrap(take r))
+}
+
+resource type Wrap<S> = { s: S }
+
+// A type parameter that may take a resource (decision SL-38).
+fn maybe<S>(w: take Wrap<S>) -> Int {
+  let s = w.s
+  return Plain.wrap(take s)
+}

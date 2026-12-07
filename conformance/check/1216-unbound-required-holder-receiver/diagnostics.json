@@ -1,0 +1,82 @@
+[
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "this `Option<Outer>` holds a value that must be finished, and is dropped unfinished at the end of its statement: bind it with `let`, then finish what it holds, return it, or pass it on with `take`",
+    "related": [],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Option<Outer>` holds a resource, which can only be matched or propagated with `?`, so `is_some` cannot be called on it: take the resource out with `match`",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`same`'s type argument `T` would be `Option<Outer>`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "this `Option<Outer>` holds a value that must be finished, and is dropped unfinished at the end of its statement: bind it with `let`, then finish what it holds, return it, or pass it on with `take`",
+    "related": [],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 24
+      }
+    }
+  }
+]

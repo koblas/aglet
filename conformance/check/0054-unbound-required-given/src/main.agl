@@ -1,0 +1,36 @@
+module app
+
+import std.fs
+
+// DOC-SPEC 10 rule 4: a `requires` value that is never bound may be
+// finished by a `take self` method, returned or given away (#390, decision
+// RS-25b).
+resource type Outer requires close = { id: Int }
+
+impl Outer {
+  fn close(take self) -> Int {
+    self.id
+  }
+}
+
+fn make(files: Fs) -> Result<Outer, fs.Error | Cancelled> { todo }
+
+fn consume(o: take Outer) -> Int {
+  o.close()
+}
+
+fn finished(files: Fs) -> Result<Int, fs.Error | Cancelled> {
+  Ok(make(files)?.close())
+}
+
+fn returned(files: Fs) -> Result<Outer, fs.Error | Cancelled> {
+  Ok(make(files)?)
+}
+
+fn tail(files: Fs) -> Result<Outer, fs.Error | Cancelled> {
+  Ok(make(files)?)
+}
+
+fn given(files: Fs) -> Result<Int, fs.Error | Cancelled> {
+  Ok(consume(take make(files)?))
+}
