@@ -1,0 +1,7 @@
+ok    app.test_a_literal_argument
+ok    app.test_a_narrowed_argument
+ok    app.test_a_refined_argument
+ok    app.test_one_clause_of_two_proved
+ok    app.test_a_receiver_call
+
+5 tests: 5 passed, 0 failed

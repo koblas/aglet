@@ -81,6 +81,23 @@ impl Iv {
         Iv::new(lo, hi)
     }
 
+    /// [`Iv::corners`] with an operation that may fail: `None` when it
+    /// fails at a corner, or either side is empty.
+    fn checked_corners(self, o: Iv, f: impl Fn(i128, i128) -> Option<i128>) -> Option<Iv> {
+        if self.is_empty() || o.is_empty() {
+            return None;
+        }
+        let cs = [
+            f(self.lo, o.lo)?,
+            f(self.lo, o.hi)?,
+            f(self.hi, o.lo)?,
+            f(self.hi, o.hi)?,
+        ];
+        let lo = cs.iter().copied().min()?;
+        let hi = cs.iter().copied().max()?;
+        Some(Iv::new(lo, hi))
+    }
+
     fn add(self, o: Iv) -> Iv {
         self.corners(o, i128::saturating_add)
     }
@@ -253,13 +270,33 @@ struct Memos {
 
 const NO_PARENT: u32 = u32::MAX;
 
-/// A call to a package function that has a `requires` clause (design
-/// 286): the call, the callee, and the argument expression of each
-/// parameter by name, `self` for a receiver.
+/// A call to a function that has a `requires` clause (designs 286, 436):
+/// the call, the callee, and the argument expression of each parameter by
+/// name, `self` for a receiver.
 pub(super) struct ReqSite {
     pub(super) call: u32,
-    pub(super) item: Item,
+    pub(super) callee: Callee,
     pub(super) args: Vec<(String, u32)>,
+}
+
+/// The callee of a [`ReqSite`].
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Callee {
+    /// A package function, summarised from its own syntax.
+    Fn(Item),
+    /// A std function of `STD_REQUIRES`, by the name a message shows
+    /// (`Seeded.int`): its clause is hand-summarised (decision RQ-8).
+    Std(&'static str),
+}
+
+impl Callee {
+    /// What the summary memo keys on.
+    fn key(self) -> (usize, u32, &'static str) {
+        match self {
+            Callee::Fn(it) => (it.unit, it.node, ""),
+            Callee::Std(name) => (usize::MAX, u32::MAX, name),
+        }
+    }
 }
 
 /// An integer term of a `requires` clause over the callee's parameters,
@@ -1446,7 +1483,16 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
     /// argument typed `Unknown`, or with a diagnostic of the kinds
     /// [`Prover::sites`] defers to (or E0710) inside an argument, is not
     /// judged: that diagnostic is the root cause.
-    pub(super) fn requires(&mut self, sites: &[ReqSite], out: &mut Vec<Diagnostic>) {
+    ///
+    /// Returns, for each judged call to a package function that proves a
+    /// clause ([`decide`]), the call and one entry per `requires` clause
+    /// of its callee in declaration order: whether the call proves it, so
+    /// its run-time check is dropped (decisions RQ-6, RQ-7).
+    pub(super) fn requires(
+        &mut self,
+        sites: &[ReqSite],
+        out: &mut Vec<Diagnostic>,
+    ) -> Vec<(u32, Box<[bool]>)> {
         let causes: BTreeSet<(u32, u32)> = out
             .iter()
             .chain(self.w.out.iter())
@@ -1457,7 +1503,8 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             })
             .map(|d| (d.span.start, d.span.end))
             .collect();
-        let mut summaries: HashMap<(usize, u32), Option<Summary>> = HashMap::new();
+        let mut summaries: HashMap<(usize, u32, &str), Option<Summary>> = HashMap::new();
+        let mut proofs = Vec::new();
         for site in sites {
             let skip = site
                 .args
@@ -1467,8 +1514,11 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                 continue;
             }
             let summary = summaries
-                .entry((site.item.unit, site.item.node))
-                .or_insert_with(|| self.w.summary(&site.item));
+                .entry(site.callee.key())
+                .or_insert_with(|| match site.callee {
+                    Callee::Fn(it) => self.w.summary(&it),
+                    Callee::Std(name) => Some(std_summary(name)),
+                });
             let Some(summary) = summary else { continue };
             let mut args: Vec<Option<Iv>> = Vec::with_capacity(summary.params.len());
             let mut tainted: Vec<bool> = Vec::with_capacity(summary.params.len());
@@ -1478,6 +1528,8 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                 args.push(v);
                 tainted.push(t);
             }
+            let mut proved = Vec::with_capacity(summary.clauses.len());
+            let mut reported = false;
             for (text, read, clause) in &summary.clauses {
                 // An empty interval is dead code: anything holds there
                 // (decision RQ-5). A tainted one has its bound's error as
@@ -1486,7 +1538,8 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                     tainted.get(i).copied().unwrap_or(false)
                         || args.get(i).copied().flatten().is_some_and(Iv::is_empty)
                 });
-                if !skip && truth(clause, &args) == Truth::False {
+                proved.push(!skip && decide(clause, &args) == Some(true));
+                if !skip && !reported && truth(clause, &args) == Truth::False {
                     out.push(e0701(
                         self.w.ast.span(site.call),
                         summary,
@@ -1494,11 +1547,101 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                         read,
                         &args,
                     ));
-                    break;
+                    reported = true;
                 }
             }
+            // A std call is never elided: the native checks its own
+            // condition (decision RQ-8).
+            if matches!(site.callee, Callee::Fn(_)) && proved.contains(&true) {
+                proofs.push((site.call, proved.into_boxed_slice()));
+            }
         }
+        proofs
     }
+}
+
+/// The summary of std function `name` of `STD_REQUIRES`: DOC-SPEC 13
+/// gives each `requires low <= high` over its labelled `low` and `high`,
+/// after the receiver (decision RQ-8).
+fn std_summary(name: &str) -> Summary {
+    let int = Prim::Int.int_range().map(|(lo, hi)| Iv::new(lo, hi));
+    Summary {
+        name: name.to_string(),
+        params: vec![
+            ("self".to_string(), None),
+            ("low".to_string(), int),
+            ("high".to_string(), int),
+        ],
+        clauses: vec![(
+            "requires low <= high".to_string(),
+            vec![1, 2],
+            Clause::Cmp(
+                Punct::Le,
+                Term::Param(1),
+                Term::Param(2),
+                int.unwrap_or(ALL),
+            ),
+        )],
+    }
+}
+
+/// What clause `c` is, decided strictly, when parameter `i` holds the
+/// values `args[i]` (decision RQ-6): `Some(b)` only when it is `b` at
+/// every value and evaluates without a trap, each side of `&&` and `||`
+/// included (no Kleene shortcut, since the left side runs first).
+/// `Some(true)` implies [`truth`] is `True`, never the reverse.
+fn decide(c: &Clause, args: &[Option<Iv>]) -> Option<bool> {
+    match c {
+        Clause::Bool(b) => Some(*b),
+        Clause::Cmp(op, l, r, root) => {
+            match cmp(*op, strict(l, args, *root)?, strict(r, args, *root)?) {
+                Truth::True => Some(true),
+                Truth::False => Some(false),
+                Truth::Unknown => None,
+            }
+        }
+        Clause::Not(x) => decide(x, args).map(|b| !b),
+        Clause::And(x, y) => {
+            let (x, y) = (decide(x, args)?, decide(y, args)?);
+            Some(x && y)
+        }
+        Clause::Or(x, y) => {
+            let (x, y) = (decide(x, args)?, decide(y, args)?);
+            Some(x || y)
+        }
+        Clause::Unknown => None,
+    }
+}
+
+/// The values term `t` takes when parameter `i` holds `args[i]`, when no
+/// operation of it can trap: every result lies wholly inside the root
+/// range `root` (no meet cuts it), and no divisor holds zero. `None`
+/// otherwise, and for a parameter with no interval or an empty one.
+fn strict(t: &Term, args: &[Option<Iv>], root: Iv) -> Option<Iv> {
+    let v = match t {
+        Term::Point(v) => Iv::point(*v),
+        Term::Param(i) => args.get(*i).copied().flatten()?,
+        Term::Neg(a) => strict(a, args, root)?.neg(),
+        Term::Bin(op, a, b) => {
+            let (a, b) = (strict(a, args, root)?, strict(b, args, root)?);
+            match op {
+                Punct::Plus => a.checked_corners(b, i128::checked_add)?,
+                Punct::Minus => a.checked_corners(b, i128::checked_sub)?,
+                Punct::Star => a.checked_corners(b, i128::checked_mul)?,
+                Punct::Slash | Punct::Percent if b.holds(0) => return None,
+                Punct::Slash => a.checked_corners(b, i128::checked_div)?,
+                Punct::Percent => a.rem(b)?,
+                _ => return None,
+            }
+        }
+        Term::Abs(a) => strict(a, args, root)?.abs(),
+        Term::Min(a, b) => strict(a, args, root)?.min(strict(b, args, root)?),
+        Term::Max(a, b) => strict(a, args, root)?.max(strict(b, args, root)?),
+        Term::Clamp(x, low, high) => {
+            strict(low, args, root)?.max(strict(x, args, root)?.min(strict(high, args, root)?))
+        }
+    };
+    (!v.is_empty() && v.within(root)).then_some(v)
 }
 
 /// E0701 at call `span`, which makes clause `text` of `summary`'s callee
@@ -2014,7 +2157,7 @@ impl Walk<'_, '_> {
             ast.kind(c) == Some(SyntaxKind::Clause) && ast.has_keyword(c, Keyword::Requires)
         });
         if has {
-            self.req_callees.insert(n, (*it, receiver));
+            self.req_callees.insert(n, (Callee::Fn(*it), receiver));
         }
     }
 
@@ -2190,7 +2333,7 @@ impl Walk<'_, '_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Clause, Iv, Punct, Term, Truth, cmp, eval, fit, truth};
+    use super::{Clause, Iv, Punct, Term, Truth, cmp, decide, eval, fit, strict, truth};
 
     #[test]
     fn fit_keeps_only_a_value_wholly_outside_the_root() {
@@ -2294,6 +2437,39 @@ mod tests {
         assert_eq!(eval(&Term::Param(2), &args, INT8), None);
     }
 
+    #[test]
+    fn a_proof_holds_only_where_nothing_can_trap() {
+        let ge = |t: Term| Clause::Cmp(Punct::Ge, t, Term::Point(0), INT8);
+        let some = [Some(iv(0, 127))];
+        // `n * 2 >= 0` reads true for `0..=127`, met with `Int8`, yet
+        // overflows: not proved (RQ-6).
+        let twice = || Term::Bin(Punct::Star, param(0), point(2));
+        assert_eq!(truth(&ge(twice()), &some), Truth::True);
+        assert_eq!(decide(&ge(twice()), &some), None);
+        // Kleene `Unknown || True` is true; the left side runs first.
+        let either = Clause::Or(Box::new(ge(twice())), Box::new(ge(Term::Param(0))));
+        assert_eq!(truth(&either, &some), Truth::True);
+        assert_eq!(decide(&either, &some), None);
+        // `abs` and `-` of a range holding `Int8.min_value`, and its
+        // quotient by `-1`.
+        let all = [Some(INT8)];
+        assert_eq!(strict(&Term::Abs(param(0)), &all, INT8), None);
+        assert_eq!(strict(&Term::Neg(param(0)), &all, INT8), None);
+        let by_minus_one = Term::Bin(Punct::Slash, param(0), point(-1));
+        assert_eq!(strict(&by_minus_one, &all, INT8), None);
+        // Inside the root, the same terms are proved.
+        let small = [Some(iv(0, 63))];
+        assert_eq!(decide(&ge(twice()), &small), Some(true));
+        assert_eq!(
+            decide(&ge(Term::Abs(param(0))), &[Some(iv(-127, 5))]),
+            Some(true)
+        );
+        // A divisor that holds zero, and a parameter with no interval.
+        let quotient = Term::Bin(Punct::Slash, point(10), param(0));
+        assert_eq!(strict(&quotient, &[Some(iv(0, 1))], INT8), None);
+        assert_eq!(decide(&ge(Term::Param(0)), &[None]), None);
+    }
+
     /// The E0701 count of a package whose `f` has clause `clause` and is
     /// called as `f(-1)`.
     fn e0701s(clause: &str) -> usize {
@@ -2354,5 +2530,119 @@ mod tests {
         assert_eq!(truth(&Clause::Or(false_(), false_()), &args), Truth::False);
         assert_eq!(truth(&Clause::Not(false_()), &args), Truth::True);
         assert_eq!(truth(&Clause::Not(unknown()), &args), Truth::Unknown);
+    }
+
+    /// Term `k` of the grid, over parameters 0 and 1.
+    fn grid_term(k: usize) -> Term {
+        let ops = [
+            Punct::Plus,
+            Punct::Minus,
+            Punct::Star,
+            Punct::Slash,
+            Punct::Percent,
+        ];
+        match k {
+            0 => Term::Param(0),
+            1 => Term::Param(1),
+            2 => Term::Point(0),
+            3 => Term::Point(2),
+            4 => Term::Point(-1),
+            5..=9 => Term::Bin(ops[k - 5], param(0), param(1)),
+            10..=14 => Term::Bin(ops[k - 10], param(0), point(-1)),
+            15..=19 => Term::Bin(ops[k - 15], param(0), point(2)),
+            20 => Term::Abs(param(0)),
+            21 => Term::Neg(param(0)),
+            22 => Term::Abs(Box::new(Term::Bin(Punct::Minus, param(0), param(1)))),
+            23 => Term::Min(param(0), param(1)),
+            24 => Term::Max(param(0), param(1)),
+            _ => Term::Clamp(param(0), point(-1), point(2)),
+        }
+    }
+    const TERMS: usize = 26;
+    const CMPS: [Punct; 6] = [
+        Punct::Lt,
+        Punct::Le,
+        Punct::Gt,
+        Punct::Ge,
+        Punct::EqEq,
+        Punct::NotEq,
+    ];
+
+    /// The argument intervals of the grid at root `r`: its corners and
+    /// small ranges about zero, and no interval.
+    fn grid_values(r: Iv) -> Vec<Option<Iv>> {
+        let mut vs: Vec<Option<Iv>> = [
+            iv(r.lo, r.lo),
+            iv(r.hi, r.hi),
+            iv(-1, -1),
+            iv(0, 0),
+            iv(1, 1),
+            r,
+            iv(r.lo, -1),
+            iv(0, r.hi),
+            iv(-5, 5),
+            iv(1, 10),
+            iv(r.hi - 27, r.hi),
+            iv(r.lo, r.lo + 28),
+        ]
+        .into_iter()
+        .map(Some)
+        .collect();
+        vs.push(None);
+        vs
+    }
+
+    /// Checks `decide(c) == Some(b)` implies `truth(c)` is `b` at every
+    /// pair of grid arguments; the count of pairs decided.
+    fn agrees(c: &Clause, values: &[Option<Iv>], what: &str) -> usize {
+        let mut decided = 0;
+        for &a in values {
+            for &b in values {
+                let args = [a, b];
+                let Some(d) = decide(c, &args) else { continue };
+                let want = if d { Truth::True } else { Truth::False };
+                assert_eq!(truth(c, &args), want, "{what} at {args:?}");
+                decided += 1;
+            }
+        }
+        decided
+    }
+
+    #[test]
+    fn a_decided_clause_has_the_judges_truth() {
+        let int64 = iv(i128::from(i64::MIN), i128::from(i64::MAX));
+        let mut decided = 0;
+        for root in [INT8, int64] {
+            let values = grid_values(root);
+            let cmp = |op: Punct, l: usize, r: Term| Clause::Cmp(op, grid_term(l), r, root);
+            for op in CMPS {
+                for l in 0..TERMS {
+                    for r in 0..TERMS {
+                        let c = Clause::Cmp(op, grid_term(l), grid_term(r), root);
+                        decided += agrees(&c, &values, &format!("{op:?} {l} {r}"));
+                    }
+                }
+            }
+            // Each term against zero and against parameter 1, then those
+            // under `!`, `&&` and `||`.
+            let base = |i: usize| {
+                if i < TERMS {
+                    cmp(Punct::Ge, i, Term::Point(0))
+                } else {
+                    cmp(Punct::Lt, i - TERMS, Term::Param(1))
+                }
+            };
+            for i in 0..2 * TERMS {
+                let not = Clause::Not(Box::new(base(i)));
+                decided += agrees(&not, &values, &format!("!{i}"));
+                for j in 0..2 * TERMS {
+                    let and = Clause::And(Box::new(base(i)), Box::new(base(j)));
+                    decided += agrees(&and, &values, &format!("{i} && {j}"));
+                    let or = Clause::Or(Box::new(base(i)), Box::new(base(j)));
+                    decided += agrees(&or, &values, &format!("{i} || {j}"));
+                }
+            }
+        }
+        assert!(decided > 0, "the grid decides some clause");
     }
 }

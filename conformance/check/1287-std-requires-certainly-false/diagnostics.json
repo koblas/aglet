@@ -1,0 +1,162 @@
+[
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires low <= high` of `Seeded.int` false: `low` is 10 and `high` is 1 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires low <= high` of `Secure.int` false: `low` is 6 and `high` is 1 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires low <= high` of `Seeded.int` false: `low` is 6.. and `high` is 5 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires low <= high` of `Seeded.int` false: `low` is -1 and `high` is -5 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "E0201",
+    "docs": "agl explain E0201",
+    "fixes": [],
+    "message": "this literal is out of range for `Int`, which holds -9223372036854775808 to 9223372036854775807",
+    "related": [],
+    "rule": "literal-out-of-range",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 44,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `nope`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "E0201",
+    "docs": "agl explain E0201",
+    "fixes": [],
+    "message": "this literal is not a value of `Int`",
+    "related": [],
+    "rule": "literal-out-of-range",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 43,
+        "line": 48
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 48
+      }
+    }
+  },
+  {
+    "code": "E0701",
+    "docs": "agl explain E0701",
+    "fixes": [],
+    "message": "this call makes `requires low <= high` of `Seeded.int` false: `low` is 3 and `high` is 2 here; guard the call, or pass a value the clause allows",
+    "related": [],
+    "rule": "requires-certainly-false",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 8
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 11,
+        "line": 8
+      }
+    }
+  }
+]

@@ -1,0 +1,33 @@
+module app
+
+fn test_an_unknown_argument_traps(t: Test) {
+  t.equal(unknown_argument(), want: 1)
+}
+
+fn test_a_function_value_traps(t: Test) {
+  t.equal(through_a_value(), want: 3)
+}
+
+fn test_an_unproved_second_clause_traps(t: Test) {
+  t.equal(second_clause(50), want: 51)
+}
+
+fn test_a_clause_that_may_overflow_traps(t: Test) {
+  t.equal(may_overflow(Int.max_value), want: Int.max_value)
+}
+
+fn test_a_generic_callee_traps(t: Test) {
+  t.equal(generic(-1), want: None)
+}
+
+fn test_a_kleene_or_that_may_overflow_traps(t: Test) {
+  t.equal(kleene(Int.max_value), want: Int.max_value)
+}
+
+fn test_abs_of_the_minimum_traps(t: Test) {
+  t.equal(abs_of_min(Int8.min_value), want: Int8.min_value)
+}
+
+fn test_the_minimum_over_minus_one_traps(t: Test) {
+  t.equal(divide_min(Int.min_value), want: Int.min_value)
+}

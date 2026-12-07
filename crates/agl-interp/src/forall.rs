@@ -1383,7 +1383,7 @@ impl Interp<'_> {
             Ok(None) => {}
             Err(e) => return trapped(e),
         }
-        match self.call_out(ct.func, xs.to_vec(), ct.loc) {
+        match self.call_out(ct.func, xs.to_vec(), ct.loc, &[]) {
             Ok(_) => Ok(Call::Passed),
             Err(e) => trapped(e),
         }

@@ -79,6 +79,16 @@ const METHOD_IDIOMS: &[(&str, &str, &str)] = &[
 /// contract, so a call can trap with `Contract` (design 026).
 const STD_CONTRACTS: &[&str] = &["rand.Secure.int", "rand.Seeded.int"];
 
+/// The std functions whose DOC-SPEC 13 signature carries a `requires`,
+/// judged for E0701 like a package function (decision RQ-8): each by its
+/// `STD_CONTRACTS` name and the name a message shows. Each declares
+/// `requires low <= high` over its labelled `low` and `high`, which
+/// `interval::std_summary` reads.
+const STD_REQUIRES: &[(&str, &str)] = &[
+    ("rand.Secure.int", "Secure.int"),
+    ("rand.Seeded.int", "Seeded.int"),
+];
+
 /// The most types one `json.decode` walk visits for its refinements.
 const DECODE_WALK_LIMIT: usize = 4096;
 
@@ -410,6 +420,13 @@ impl Walk<'_, '_> {
             self.facts.mut_receivers.insert(n);
             self.mut_receiver(n, member);
             self.mut_self_call(n, sig, member);
+        }
+        if self.is_callee(n) {
+            let key = format!("{}.{member}", self.head_name(bt));
+            if let Some(&(_, name)) = STD_REQUIRES.iter().find(|(k, _)| *k == key) {
+                self.req_callees
+                    .insert(n, (super::interval::Callee::Std(name), true));
+            }
         }
         if let Some(owner) = Owner::of(&self.env.root(&self.tab.resolve(bt))) {
             // A literal written as the argument of these may use a
@@ -2649,5 +2666,22 @@ fn mentions_id(t: &Ty, id: &ParamId, depth: usize) -> bool {
             ps.iter().any(|(_, a)| mentions_id(a, id, depth + 1)) || mentions_id(r, id, depth + 1)
         }
         _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{STD_CONTRACTS, STD_REQUIRES};
+
+    #[test]
+    fn std_requires_names_the_std_contracts() {
+        let mut judged: Vec<&str> = STD_REQUIRES.iter().map(|(k, _)| *k).collect();
+        let mut contracts = STD_CONTRACTS.to_vec();
+        judged.sort_unstable();
+        contracts.sort_unstable();
+        assert_eq!(judged, contracts);
+        for (key, shown) in STD_REQUIRES {
+            assert!(key.ends_with(shown), "{key} shows as {shown}");
+        }
     }
 }

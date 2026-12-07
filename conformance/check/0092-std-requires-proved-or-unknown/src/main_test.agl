@@ -1,0 +1,9 @@
+module app
+
+import std.rand
+
+// A call in a test file is judged like any other.
+fn test_a_std_call(t: Test) {
+  var g = rand.Seeded.from(1)
+  t.equal(g.int(low: 3, high: 3), want: 3)
+}

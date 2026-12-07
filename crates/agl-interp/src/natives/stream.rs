@@ -333,7 +333,7 @@ fn call_package(
     let mut args = Vec::with_capacity(rest.len() + 1);
     args.push(std::mem::take(value));
     args.extend(rest);
-    let (got, finals) = i.call_out(func, args, loc)?;
+    let (got, finals) = i.call_out(func, args, loc, &[])?;
     let mut finals = finals.into_iter();
     if let Some(Some(me)) = finals.next() {
         *value = me;
