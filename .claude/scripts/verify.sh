@@ -43,10 +43,11 @@ step fmt cargo fmt --all || failed=1
 if [ -n "$unformatted" ]; then
 	echo "fmt: reformatted $(echo "$unformatted" | wc -l | tr -d ' ') file(s); commit them: $(echo "$unformatted" | tr '\n' ' ')"
 fi
-step clippy cargo clippy --workspace --all-targets -- -D warnings || failed=1
+# --locked, as in CI: a Cargo.lock that is out of date fails here, not on the PR.
+step clippy cargo clippy --workspace --all-targets --locked -- -D warnings || failed=1
 # nextest runs each test in its own process, in parallel. It does not run
 # doctests; the workspace has none.
-step test cargo nextest run --workspace --no-fail-fast || failed=1
+step test cargo nextest run --workspace --locked --no-fail-fast || failed=1
 
 if [ -f "$dir/test.log" ]; then
 	grep -E '^ +Summary ' "$dir/test.log" | tail -1 | sed 's/^ *Summary \[[^]]*\] */tests: /'
