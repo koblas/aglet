@@ -1,0 +1,99 @@
+module app
+
+// Each literal below matches its type's pattern, so DOC-SPEC 12 proves it
+// statically. Every construct of the pattern subset appears once.
+
+type Sku = String matching "[A-Z]-[0-9]{3}"
+
+type Word = String matching "[a-z]+"
+
+type Maybe = String matching "ab?c"
+
+type Star = String matching "x*"
+
+type Either = String matching "cat|dog"
+
+type Grouped = String matching "(ab)+c"
+
+type Range = String matching "a{2,4}"
+
+type Exact = String matching "z{3}"
+
+type NotDigit = String matching "[^0-9]+"
+
+type Any = String matching "a.c"
+
+type Dot = String matching "[0-9]+\\.[0-9]+"
+
+type Meta = String matching "\\.\\(\\)\\[\\]\\{\\}\\|\\*\\+\\?\\^\\$\\\\-"
+
+type Dash = String matching "[\\-a]+"
+
+// Inside a class only `\ ] [ - ^` are escaped; the rest stand for themselves.
+type InClass = String matching "[\\]\\[\\^\\\\a.*|()$+?{}]+"
+
+type DashLast = String matching "[a\\-]+"
+
+type Thousand = String matching "a{1000}"
+
+type Two = String matching "[a-c][x-z]"
+
+type Zero = String matching "ba{0}"
+
+type ZeroOrOne = String matching "a{0,1}"
+
+type ThreeThree = String matching "a{3,3}"
+
+// A range between two escaped characters: `[` to `]` holds `\`.
+type Brackets = String matching "[\\[-\\]]"
+
+// A block literal is a plain literal here.
+type Block = String matching """
+    [a-z]+"""
+
+type Empty = String matching ""
+
+type Greek = String matching "[α-ω]+"
+
+// A refinement of a `matching` refinement: both patterns hold.
+type ShortSku = Sku len 5..=5
+
+type Item = { sku: Sku }
+
+fn takes(s: Sku) -> String { s }
+
+fn ret() -> Sku { "B-200" }
+
+fn all() -> Int {
+  let _: Sku = "A-123"
+  let _ = takes("Z-999")
+  let _ = Item("Q-001")
+  let _: Word = "hello"
+  let _: Maybe = "ac"
+  let _: Maybe = "abc"
+  let _: Star = ""
+  let _: Star = "xxx"
+  let _: Either = "dog"
+  let _: Grouped = "ababc"
+  let _: Range = "aaa"
+  let _: Exact = "zzz"
+  let _: NotDigit = "a b\n"
+  let _: Any = "a\nc"
+  let _: Dot = "3.14"
+  let _: Meta = ".()[]{}|*+?^$\\-"
+  let _: Dash = "-a-"
+  let _: Empty = ""
+  let _: InClass = "][^\\a.*|()$+?{}"
+  let _: DashLast = "a-a"
+  let _: Two = "by"
+  let _: Zero = "b"
+  let _: ZeroOrOne = ""
+  let _: ThreeThree = "aaa"
+  let _: Brackets = "\\"
+  let _: Block = "abc"
+  let _: Word = """
+      word"""
+  let _: Greek = "λογος"
+  let _: ShortSku = "C-300"
+  return 0
+}

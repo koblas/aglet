@@ -1,0 +1,54 @@
+module app
+
+// A literal the pattern does not match is E0700 at the literal; a value
+// that is not a literal is E0700 too, with the `.of` fix (DOC-SPEC 12).
+
+type Sku = String matching "[A-Z]-[0-9]{3}"
+
+type Either = String matching "cat|dog"
+
+type Range = String matching "a{2,4}"
+
+type NotDigit = String matching "[^0-9]+"
+
+type Any = String matching "a.c"
+
+type Grouped = String matching "(ab)+"
+
+type Empty = String matching ""
+
+type ShortSku = Sku len 5..=5
+
+type Lower = String matching "[a-z]+"
+
+type Both = Sku matching "A.*"
+
+// `matching` over a root DOC-SPEC 12 does not list has no check (IV-8i).
+type IntPattern = Int matching "a"
+
+fn takes(s: Sku) -> String { s }
+
+fn ret() -> Sku { "b-200" }
+
+fn sites(s: String) -> Int {
+  // Whole-text match: a prefix or a suffix is not enough.
+  let _: Sku = "A-1234"
+  let _ = takes("xA-123")
+  let _: Either = "cow"
+  let _: Range = "a"
+  let _: Range = "aaaaa"
+  let _: NotDigit = "ab1"
+  let _: Any = "ac"
+  let _: Grouped = "aba"
+  let _: Empty = " "
+  let _: Lower = """
+      has space"""
+  // Not a literal.
+  let _: Sku = s
+  // The inner pattern fails, though the length fits.
+  let _: ShortSku = "c-300"
+  // The outer pattern fails, though the inner one holds.
+  let _: Both = "B-123"
+  let _: IntPattern = 1
+  return 0
+}

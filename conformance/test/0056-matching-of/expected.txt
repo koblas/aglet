@@ -1,0 +1,10 @@
+ok    app.test_a_matching_sku
+ok    app.test_a_sku_that_does_not_match
+ok    app.test_alternation_and_option
+ok    app.test_a_counted_repeat
+ok    app.test_a_negated_class
+ok    app.test_scalars_not_bytes
+ok    app.test_a_len_over_a_pattern
+ok    app.test_two_patterns_in_a_chain
+
+8 tests: 8 passed, 0 failed

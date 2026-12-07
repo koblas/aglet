@@ -166,8 +166,9 @@ enum Level {
         high_inclusive: bool,
     },
     Len(Option<i128>, Option<i128>),
-    /// A `matching` pattern: nothing is proved yet (IV-8, #278).
-    Matching,
+    /// A `matching` check: a string literal is proved by running it
+    /// (design 278).
+    Matching(agl_ir::Refine),
     /// A form with no check: a `len` or `Float` bound that is not a
     /// literal, or a range over a type DOC-SPEC 12 does not list (IV-9).
     Unchecked,
@@ -194,7 +195,12 @@ enum Fail {
     Literal {
         literal: bool,
     },
-    Matching,
+    /// A string literal that pattern `source`, of level `owner`, does not
+    /// match.
+    Pattern {
+        owner: Ty,
+        source: String,
+    },
 }
 
 /// An interval, and whether it is tainted: computed from a value whose
@@ -330,9 +336,6 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                 let Some(rd) = ast.node_of(decl, SyntaxKind::RefineDef) else {
                     return Level::Unknown;
                 };
-                if ast.tokens(rd).any(|t| ast.text(t) == "matching") {
-                    return Level::Matching;
-                }
                 let int_root = matches!(self.w.env.root(t), Ty::Prim(p) if p.is_int());
                 if ast.has_keyword(rd, Keyword::In) && int_root {
                     return Level::Int(self.int_level(t));
@@ -993,7 +996,20 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                     }
                     None => Some(Fail::Literal { literal: false }),
                 },
-                Level::Matching => Some(Fail::Matching),
+                Level::Matching(check) => match self.str_literal(leaf) {
+                    Some(text) if !check.length_fits(text.chars().count()) => {
+                        Some(Fail::Literal { literal: true })
+                    }
+                    Some(text) => check
+                        .patterns()
+                        .iter()
+                        .find(|p| !p.is_match(&text))
+                        .map(|p| Fail::Pattern {
+                            owner: self.pattern_owner(level, p.source()),
+                            source: p.source().to_string(),
+                        }),
+                    None => Some(Fail::Literal { literal: false }),
+                },
             };
             if let Some(f) = fail {
                 return Some((level.clone(), f));
@@ -1023,6 +1039,42 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                 text.replace('_', "").parse().ok()
             }
             _ => None,
+        }
+    }
+
+    /// The level of `level`'s refinement chain whose own pattern is
+    /// `source`; `level` when none is found.
+    fn pattern_owner(&self, level: &Ty, source: &str) -> Ty {
+        let env = self.w.env;
+        let own = |t: &Ty| {
+            let Ty::Named(Def::Pkg { module, name }, _) = t else {
+                return false;
+            };
+            let Some((unit, decl)) = env.type_decl(*module, name) else {
+                return false;
+            };
+            let Some(ast) = env.ast(unit) else {
+                return false;
+            };
+            ast.node_of(decl, SyntaxKind::RefineDef)
+                .filter(|&rd| crate::lower::is_matching(&ast, rd))
+                .and_then(|rd| ast.node_of(rd, SyntaxKind::StringLit))
+                .and_then(|lit| crate::lower::plain_string(&ast, lit))
+                .is_some_and(|text| text == source)
+        };
+        self.w
+            .refinement_chain(level)
+            .into_iter()
+            .find(own)
+            .unwrap_or_else(|| level.clone())
+    }
+
+    /// The decoded text of a string literal without placeholders, possibly
+    /// parenthesised (IV-10, design 278).
+    fn str_literal(&self, n: u32) -> Option<String> {
+        match self.kind(n)? {
+            SyntaxKind::ParenExpr => self.str_literal(self.w.ast.nodes(n).next()?),
+            _ => crate::lower::plain_string(&self.w.ast, n),
         }
     }
 
@@ -1172,12 +1224,10 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             Fail::Literal { literal: false } => {
                 format!("only a literal is proved to fit `{name}`, and this value is not one")
             }
-            Fail::Matching => {
-                fixes.clear();
-                format!(
-                    "`{name}`'s pattern is not checked yet, so no value is proved to fit it, a literal included (#278)"
-                )
-            }
+            Fail::Pattern { owner, source } => format!(
+                "this literal does not match `{}`'s pattern {source:?}",
+                w.name_of(&owner)
+            ),
         };
         let mut d = Diagnostic::error("E0700", span, message);
         d.fixes = fixes;
@@ -1247,6 +1297,7 @@ fn other_level(r: agl_ir::Refine) -> Level {
             high_inclusive,
         },
         agl_ir::Refine::Len { low, high } => Level::Len(low, high),
+        r @ agl_ir::Refine::Matching { .. } => Level::Matching(r),
     }
 }
 

@@ -493,7 +493,7 @@ impl StdSigs {
 
     /// The check of std refinement `module.name`, when it is built.
     pub(crate) fn refinement_check(&self, module: &str, name: &str) -> Option<agl_ir::Refine> {
-        self.refines.get(&std_type(module, name)?).copied()
+        self.refines.get(&std_type(module, name)?).cloned()
     }
 
     /// The typed fields of std type `module.name`, when it has a body.

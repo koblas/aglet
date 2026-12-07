@@ -1190,7 +1190,7 @@ impl<'p> Interp<'p> {
             },
             Expr::RefineOf { check, value } => {
                 let v = self.eval(value)?;
-                let ok = refine_holds(*check, &v);
+                let ok = refine_holds(check, &v);
                 Ok(self.option(ok.then_some(v)))
             }
             Expr::Construct {
@@ -2289,6 +2289,33 @@ pub(crate) fn unproved(name: &str, check: Refine, v: &Value) -> Stop {
                 format!("the value's length is {n}"),
             )
         }
+        (
+            Refine::Matching {
+                patterns,
+                low,
+                high,
+            },
+            _,
+        ) => {
+            let mut shown: Vec<String> = patterns
+                .iter()
+                .map(|p| format!("matching {:?}", p.source()))
+                .collect();
+            if low.is_some() || high.is_some() {
+                shown.push(format!(
+                    "a length of {}",
+                    bounds(
+                        low.map(|l| l.to_string()),
+                        high.map(|h| h.to_string()),
+                        true
+                    )
+                ));
+            }
+            (
+                format!("is {}", shown.join(" and ")),
+                "the value is not".into(),
+            )
+        }
         _ => ("has a range".into(), "the value is of another kind".into()),
     };
     Stop::Unsupported(format!(
@@ -2299,14 +2326,15 @@ pub(crate) fn unproved(name: &str, check: Refine, v: &Value) -> Stop {
 /// Whether `v` lies in refinement `r` (DOC-SPEC 12). A float is placed
 /// by DOC-SPEC 4's total order: NaN sorts last, so it lies in a range
 /// with no upper bound and in no other, and `-0.0` equals `0.0`.
-pub(crate) fn refine_holds(r: Refine, v: &Value) -> bool {
+pub(crate) fn refine_holds(r: &Refine, v: &Value) -> bool {
     let within = |n: i128, low: Option<i128>, high: Option<i128>| {
         low.is_none_or(|l| n >= l) && high.is_none_or(|h| n <= h)
     };
     match (r, v) {
-        (Refine::Int { low, high }, Value::Int(n, _)) => within(*n, low, high),
+        (Refine::Matching { .. }, Value::Str(t)) => r.holds_str(t.str()).unwrap_or(false),
+        (&Refine::Int { low, high }, Value::Int(n, _)) => within(*n, low, high),
         (
-            Refine::Float {
+            &Refine::Float {
                 low,
                 high,
                 high_inclusive,
@@ -2323,14 +2351,14 @@ pub(crate) fn refine_holds(r: Refine, v: &Value) -> bool {
                     }
                 })
         }
-        (Refine::Len { low, high }, v) => {
+        (Refine::Len { .. }, v) => {
             let n = match v {
                 Value::Str(t) => t.str().chars().count(),
                 Value::Bytes(t) => t.bytes().len(),
                 Value::List(xs) => xs.len(),
                 _ => return false,
             };
-            within(i128::try_from(n).unwrap_or(i128::MAX), low, high)
+            r.length_fits(n)
         }
         _ => false,
     }

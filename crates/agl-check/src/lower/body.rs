@@ -1477,7 +1477,7 @@ impl<'c, 'a> Body<'c, 'a> {
     /// What `.of` of refinement `r` checks, when it is built.
     fn refine_check(&self, r: RefineOf) -> Option<ir::Refine> {
         match r {
-            RefineOf::Pkg { unit, decl } => self.cx.ids.refines.get(&(unit, decl)).copied(),
+            RefineOf::Pkg { unit, decl } => self.cx.ids.refines.get(&(unit, decl)).cloned(),
             RefineOf::Prelude(name) => codec::prelude_refine(name),
         }
     }
@@ -2246,10 +2246,7 @@ fn io_not_built(owner: &str, name: &str) -> String {
 }
 
 fn refine_not_built() -> String {
-    not_built(
-        "`.of` on a `matching` refinement or one whose bounds are not literals",
-        "step 6",
-    )
+    not_built("`.of` on a refinement with no check", "step 6")
 }
 
 /// The value at place `p`.

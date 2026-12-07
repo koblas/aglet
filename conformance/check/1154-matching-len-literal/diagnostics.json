@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Short.of(\"abcd\")",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 12
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 12
+              }
+            }
+          }
+        ],
+        "title": "check it with `Short.of`, which returns an `Option<Short>`"
+      }
+    ],
+    "message": "this literal does not fit `Short`",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 12
+      }
+    }
+  }
+]

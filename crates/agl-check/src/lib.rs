@@ -263,6 +263,7 @@ fn names(
         bound_memo: Default::default(),
         wraps_memo: Default::default(),
         holds_memo: Default::default(),
+        refine_memo: Default::default(),
         lacks_memo: Default::default(),
         json_home: Default::default(),
         api,

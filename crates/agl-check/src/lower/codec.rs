@@ -305,10 +305,10 @@ fn package(cx: &Cx<'_>, module: usize, name: &str, args: &[Ty], t: &Ty) -> Codec
             return unsupported("a refinement with no base");
         };
         return match cx.ids.refines.get(&(unit, decl)) {
-            Some(&check) => Codec::Refine {
+            Some(check) => Codec::Refine {
                 name: name.to_string(),
                 base: codec(cx, &base),
-                check,
+                check: check.clone(),
             },
             None => Codec::Unsupported(not_built(
                 &format!("decoding the refinement `{name}`, whose check does not run yet"),
