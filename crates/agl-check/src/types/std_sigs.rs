@@ -1306,6 +1306,7 @@ mod tests {
                 match &b.shape {
                     agl_ir::Shape::Record(f) => declared.push((b.name.clone(), f.len())),
                     agl_ir::Shape::Newtype => declared.push((b.name.clone(), 1)),
+                    agl_ir::Shape::Foreign { .. } => {}
                     agl_ir::Shape::Sum(vs) => {
                         declared.extend(vs.iter().map(|v| (v.name.clone(), v.fields.len())));
                     }

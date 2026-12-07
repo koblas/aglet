@@ -1,0 +1,437 @@
+module app
+
+import std.task
+import std.testing
+import std.time
+
+fn make_a(io: Io) -> A {
+  testing.handle(io)
+}
+
+fn make_b(io: Io) -> B {
+  testing.handle<B>(io)
+}
+
+// Lending a value is a use of its binding, which keeps it to the scope's end.
+fn keep_a(v: A) {}
+
+fn keep_b(v: B) {}
+
+fn keep_pair(v: Pair) {}
+
+fn keep_swapped(v: Swapped) {}
+
+fn keep_some(v: Option<B>) {}
+
+fn quiet_a(s: take A) {}
+
+fn quiet_b(s: take B) -> Int { 0 }
+
+// The destructors that trap: which trap a test sees says which ran first.
+fn todo_a(s: take A) {
+  todo()
+}
+
+fn overflow_b(s: take B) -> Int {
+  9223372036854775807 + 1
+}
+
+fn opens(io: Io) -> Option<A> {
+  Some(testing.handle(io))
+}
+
+fn seven(s: A) -> Int { 7 }
+
+fn five(s: take A) -> Int { 5 }
+
+fn same(s: take A) -> Option<A> {
+  Some(s)
+}
+
+fn quiet(t: Test) {
+  testing.stand_in(t.io, free_a, with: quiet_a)
+  testing.stand_in(t.io, free_b, with: quiet_b)
+  testing.stand_in(t.io, size, with: seven)
+}
+
+fn trapping(t: Test) {
+  testing.stand_in(t.io, free_a, with: todo_a)
+  testing.stand_in(t.io, free_b, with: overflow_b)
+  testing.stand_in(t.io, size, with: seven)
+}
+
+fn kind_of(r: Result<Int, Trap>) -> Result<Int, TrapKind> {
+  r.map_err(fn(e) { e.kind })
+}
+
+fn test_a_stand_in_returns_a_handle(t: Test) {
+  quiet(t)
+  testing.stand_in(t.io, open_a, with: opens)
+  t.equal(measure(t.io), want: 8)
+}
+
+fn test_a_handle_the_test_made_is_lent(t: Test) {
+  quiet(t)
+  let a = make_a(t.io)
+  t.equal(handed(a), want: 7)
+  t.equal(handed(a), want: 7)
+}
+
+// The destructor runs at the scope's end, before the next statement.
+fn test_the_release_runs_at_the_end_of_the_scope(t: Test) {
+  trapping(t)
+  let r = t.io
+    .isolate(fn(io) {
+      let n = handed(make_a(io))
+      io.log.info("after")
+      return n
+    })
+  t.equal(kind_of(r), want: Err(Todo))
+  t.equal(testing.log_lines(t.io), want: [])
+}
+
+fn test_the_newest_binding_goes_first(t: Test) {
+  trapping(t)
+  let ab = t.io
+    .isolate(fn(io) {
+      let a = make_a(io)
+      let b = make_b(io)
+      keep_a(a)
+      keep_b(b)
+      return 1
+    })
+  t.equal(kind_of(ab), want: Err(Overflow))
+  let ba = t.io
+    .isolate(fn(io) {
+      let b = make_b(io)
+      let a = make_a(io)
+      keep_a(a)
+      keep_b(b)
+      return 1
+    })
+  t.equal(kind_of(ba), want: Err(Todo))
+}
+
+fn test_a_copy_is_the_newest_binding(t: Test) {
+  trapping(t)
+  let r = t.io
+    .isolate(fn(io) {
+      let a = make_a(io)
+      let b = make_b(io)
+      let c = a
+      keep_b(b)
+      keep_a(c)
+      return 1
+    })
+  t.equal(kind_of(r), want: Err(Todo))
+}
+
+fn test_the_last_field_goes_first(t: Test) {
+  trapping(t)
+  let xy = t.io
+    .isolate(fn(io) {
+      let y = make_b(io)
+      let x = make_a(io)
+      let p = Pair(x: x, y: y)
+      keep_pair(p)
+      return 1
+    })
+  t.equal(kind_of(xy), want: Err(Overflow))
+  let yx = t.io
+    .isolate(fn(io) {
+      let y = make_a(io)
+      let x = make_b(io)
+      let p = Swapped(x: x, y: y)
+      keep_swapped(p)
+      return 1
+    })
+  t.equal(kind_of(yx), want: Err(Todo))
+}
+
+fn test_in_an_option(t: Test) {
+  trapping(t)
+  let some = t.io
+    .isolate(fn(io) {
+      let o = Some(make_b(io))
+      keep_some(o)
+      return 1
+    })
+  t.equal(kind_of(some), want: Err(Overflow))
+}
+
+fn test_every_exit_releases(t: Test) {
+  trapping(t)
+  t.equal(kind_of(t.io.isolate(fn(io) { early(take make_a(io), stop: true) })), want: Err(Todo))
+  testing.stand_in(t.io, open_a, with: opens)
+  t.equal(kind_of(t.io.isolate(fn(io) { in_a_loop(io) })), want: Err(Todo))
+  t.equal(
+    kind_of(t.io.isolate(fn(io) { propagates(take make_a(io), fail: true).or(0) })),
+    want: Err(Todo),
+  )
+}
+
+fn test_cancellation_releases(t: Test) {
+  trapping(t)
+  let r = t.io
+    .isolate(fn(io) {
+      match io.within(time.ms(1), fn(inner) { sleeps(inner, take make_a(inner)) }) {
+        Finished(_) => 1,
+        TimedOut => 0,
+      }
+    })
+  t.equal(kind_of(r), want: Err(Todo))
+}
+
+// On a path that already traps, the first trap stands.
+fn test_a_trap_exit_keeps_its_own_trap(t: Test) {
+  trapping(t)
+  t.equal(kind_of(t.io.isolate(fn(io) { overflows(take make_a(io), n: 1) })), want: Err(Overflow))
+}
+
+// A stand-in is the C function: what it takes is C's, and runs no destructor.
+fn test_a_taken_handle_is_given_away(t: Test) {
+  trapping(t)
+  testing.stand_in(t.io, consume, with: five)
+  t.equal(kind_of(t.io.isolate(fn(io) { given_away(take make_a(io)) })), want: Ok(5))
+}
+
+fn test_a_handle_a_stand_in_returns_is_live_again(t: Test) {
+  trapping(t)
+  testing.stand_in(t.io, reset, with: same)
+  t.equal(kind_of(t.io.isolate(fn(io) { reset_then_end(take make_a(io)) })), want: Err(Todo))
+}
+
+fn test_a_task_releases_its_handle(t: Test) {
+  quiet(t)
+  testing.stand_in(t.io, open_a, with: opens)
+  let n = t.io
+    .group(fn(g) {
+      let x = g.spawn(fn(io) { measure(io) })
+      return x.join()
+    })
+  t.equal(n, want: 8)
+}
+
+// The destructor's stand-in is the test's, wherever the handle was made.
+fn test_a_handle_of_a_second_world(t: Test) {
+  quiet(t)
+  let other = t.simulated(seed: 1)
+  t.equal(handed(make_a(other)), want: 7)
+}
+
+// A binding with no capability is stood in for with the test's `Io` first
+// (ruling #349).
+fn test_a_capability_free_binding_gets_the_test_io(t: Test) {
+  quiet(t)
+  testing.stand_in(t.io, new_a, with: fn(io: Io) -> Option<A> { Some(testing.handle(io)) })
+  t.equal(fresh(), want: 7)
+}
+
+fn ticking(io: Io) -> Int {
+  io.log.info("tick")
+  return 3
+}
+
+fn test_a_plain_binding_gets_the_test_io(t: Test) {
+  testing.stand_in(t.io, ticks, with: ticking)
+  t.equal(count(), want: 3)
+  t.equal(testing.log_lines(t.io), want: ["{\"level\":\"info\",\"message\":\"tick\"}"])
+}
+
+fn logged_free_a(io: Io, s: take A) {
+  io.log.info("free a")
+}
+
+fn logged_free_b(io: Io, s: take B) -> Int {
+  io.log.info("free b")
+  return 0
+}
+
+fn holds_both(io: Io) {
+  let a = make_a(io)
+  let b = make_b(io)
+  keep_a(a)
+  keep_b(b)
+}
+
+// The destructors log: newest binding first, and before what runs after
+// the scope.
+fn test_a_destructor_stand_in_gets_the_test_io(t: Test) {
+  testing.stand_in(t.io, free_a, with: logged_free_a)
+  testing.stand_in(t.io, free_b, with: logged_free_b)
+  holds_both(t.io)
+  t.io.log.info("after")
+  t.equal(
+    testing.log_lines(t.io),
+    want: [
+      "{\"level\":\"info\",\"message\":\"free b\"}",
+      "{\"level\":\"info\",\"message\":\"free a\"}",
+      "{\"level\":\"info\",\"message\":\"after\"}",
+    ],
+  )
+}
+
+// The test's `Io` is the test world's, though the code runs in another.
+fn test_a_destructor_logs_in_the_test_world(t: Test) {
+  testing.stand_in(t.io, free_a, with: logged_free_a)
+  testing.stand_in(t.io, size, with: seven)
+  let other = t.simulated(seed: 1)
+  t.equal(other.isolate(fn(io) { handed(make_a(io)) }), want: Ok(7))
+  t.equal(testing.log_lines(t.io), want: ["{\"level\":\"info\",\"message\":\"free a\"}"])
+  t.equal(testing.log_lines(other), want: [])
+}
+
+fn keep_c(v: C) {}
+
+fn logged_drop_c(io: Io, s: C) {
+  io.log.info("drop c")
+}
+
+fn logged_free_c(io: Io, s: take C) {
+  io.log.info("free c")
+}
+
+// The first declared destructor binding is the abandon action, though it
+// lends and the second takes.
+fn test_the_first_destructor_binding_is_the_abandon_action(t: Test) {
+  testing.stand_in(t.io, drop_c, with: logged_drop_c)
+  testing.stand_in(t.io, free_c, with: logged_free_c)
+  keep_c(testing.handle(t.io))
+  t.equal(testing.log_lines(t.io), want: ["{\"level\":\"info\",\"message\":\"drop c\"}"])
+}
+
+// A std function whose first parameter is an `Io` stands in for a binding
+// with none.
+fn test_a_std_function_stands_in(t: Test) {
+  testing.stand_in(t.io, setenv, with: testing.env)
+  set_k()
+  t.equal(t.io.env.get("K"), want: Some("V"))
+}
+
+fn test_a_leading_io_stand_in_for_a_binding_with_an_fs(t: Test) {
+  testing.stand_in(t.io, reads, with: fn(io: Io, fs: Fs) -> Int { 3 })
+  t.equal(read_with(t.io.fs), want: 3)
+}
+
+// The destructor's stand-in runs once, at the explicit call.
+fn test_an_explicit_destructor_call_runs_once(t: Test) {
+  testing.stand_in(t.io, free_a, with: logged_free_a)
+  explicit(take make_a(t.io))
+  t.equal(testing.log_lines(t.io), want: ["{\"level\":\"info\",\"message\":\"free a\"}"])
+}
+
+fn opens_logged(io: Io) -> Option<A> {
+  let more = testing.log_lines(io).len() < 6
+  io.log.info("open")
+  if more {
+    return Some(testing.handle(io))
+  }
+  return None
+}
+
+fn line(m: String) -> String { f"\{\"level\":\"info\",\"message\":\"{m}\"\}" }
+
+fn passes(t: Test) {
+  testing.stand_in(t.io, free_a, with: logged_free_a)
+  testing.stand_in(t.io, size, with: seven)
+  testing.stand_in(t.io, open_a, with: opens_logged)
+}
+
+fn test_a_while_let_releases_each_pass(t: Test) {
+  passes(t)
+  t.equal(drain(t.io), want: 14)
+  t.equal(
+    testing.log_lines(t.io),
+    want: [
+      line("open"),
+      line("body"),
+      line("free a"),
+      line("open"),
+      line("body"),
+      line("free a"),
+      line("open"),
+    ],
+  )
+}
+
+fn test_a_guard_let_in_a_for_body_releases_each_pass(t: Test) {
+  passes(t)
+  t.equal(firsts(t.io), want: 14)
+  t.equal(
+    testing.log_lines(t.io),
+    want: [line("open"), line("body"), line("free a"), line("open"), line("body"), line("free a")],
+  )
+}
+
+fn test_a_for_body_releases_each_pass(t: Test) {
+  passes(t)
+  t.equal(each(t.io, [1, 2]), want: 17)
+  t.equal(
+    testing.log_lines(t.io),
+    want: [line("open"), line("body"), line("free a"), line("open"), line("body"), line("free a")],
+  )
+}
+
+fn mark(io: Io) -> Int {
+  io.log.info("next")
+  return 0
+}
+
+// A channel holds no resource (E0422): what a select arm's body binds is
+// released when the arm ends, before what follows in the same statement.
+fn test_a_select_arm_releases_what_it_bound(t: Test) -> Result<(), task.Closed | Cancelled> {
+  passes(t)
+  let (tx, rx) = task.channel<Int>(t.io, capacity: 1)
+  tx.send(t.io, 1)?
+  tx.close(t.io)
+  let n = select {
+      m = rx.recv(t.io) => match open_a(t.io) {
+        Some(a) => size(a) + m.or(0),
+        None => 0,
+      },
+    }? +
+    mark(t.io)
+  t.equal(n, want: 8)
+  t.equal(testing.log_lines(t.io), want: [line("open"), line("free a"), line("next")])
+  return Ok(())
+}
+
+fn sleepy_free(io: Io, s: take A) {
+  match io.clock.sleep(time.seconds(1)) {
+    Ok(_) => io.log.info("slept"),
+    Err(_) => io.log.info("cancelled"),
+  }
+}
+
+// A destructor stand-in's `Io` is of the scope that releases the value:
+// past its deadline, its sleep is cancelled and the clock stays (ruling
+// #368(b)).
+fn test_a_destructor_runs_in_the_releasing_scope(t: Test) {
+  testing.stand_in(t.io, free_a, with: sleepy_free)
+  let start = t.io.clock.now()
+  let r = t.io
+    .within(time.ms(1), fn(inner) {
+      let a = make_a(inner)
+      keep_a(a)
+      return inner.clock.sleep(time.seconds(1))
+    })
+  t.equal(r, want: TimedOut)
+  t.equal(testing.log_lines(t.io), want: [line("cancelled")])
+  t.equal(t.io.clock.now().since(start), want: time.ms(1))
+}
+
+// A trap in one abandon action leaves the others to run.
+fn test_the_other_releases_run_after_a_trap(t: Test) {
+  testing.stand_in(t.io, free_a, with: todo_a)
+  testing.stand_in(t.io, free_b, with: logged_free_b)
+  let r = t.io
+    .isolate(fn(io) {
+      let b = make_b(io)
+      let a = make_a(io)
+      keep_a(a)
+      keep_b(b)
+      return 1
+    })
+  t.equal(kind_of(r), want: Err(Todo))
+  t.equal(testing.log_lines(t.io), want: ["{\"level\":\"info\",\"message\":\"free b\"}"])
+}

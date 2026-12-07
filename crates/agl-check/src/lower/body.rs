@@ -138,6 +138,32 @@ pub(super) fn function(cx: &Cx<'_>, f: u32, name: String, map: Vec<(ParamId, Ty)
     }
 }
 
+/// The text of string literal `n` with no interpolation; `None` for one
+/// with any.
+pub(super) fn plain_text(ast: &Ast<'_>, n: u32) -> Option<String> {
+    if ast.node_of(n, SyntaxKind::Interp).is_some() {
+        return None;
+    }
+    let mut s = String::new();
+    for t in ast.tokens(n) {
+        let tok = ast.token(t)?;
+        match tok.kind {
+            TokenKind::StrStart(_) | TokenKind::StrEnd => {}
+            TokenKind::StrPart => match &tok.value {
+                Some(v) => s.push_str(v),
+                None => s.push_str(ast.text(t)),
+            },
+            _ => return None,
+        }
+    }
+    Some(s)
+}
+
+/// The C symbol a `foreign` declaration `n` binds.
+pub(super) fn foreign_symbol(ast: &Ast<'_>, n: u32) -> Option<String> {
+    plain_text(ast, ast.node_of(n, SyntaxKind::StringLit)?)
+}
+
 /// The reason a body with a binding the name walk did not record cannot
 /// run: its reads and writes would go to a slot no name shares.
 fn lost_binding() -> String {
@@ -807,10 +833,55 @@ impl<'c, 'a> Body<'c, 'a> {
 
     /// The index of std member `name` of `owner` in `Program::std`.
     fn std_op(&self, owner: &str, name: &str) -> u32 {
-        let r = ir::StdRef {
+        self.std_ref(ir::StdRef {
             owner: owner.to_string(),
             name: name.to_string(),
+            made: None,
+            leading_io: false,
+        })
+    }
+
+    /// [`Body::std_op`] of the member called or named at `callee`: with
+    /// what it makes for `testing.handle`, and for `testing.stand_in`
+    /// whether the checker took its replacement in the leading-`Io` form.
+    fn std_op_at(&self, callee: u32, owner: &str, name: &str) -> u32 {
+        let testing = owner == "testing";
+        self.std_ref(ir::StdRef {
+            owner: owner.to_string(),
+            name: name.to_string(),
+            made: (testing && name == "handle").then(|| self.made(callee)),
+            leading_io: testing
+                && name == "stand_in"
+                && self.facts().is_some_and(|f| f.leading_io.contains(&callee)),
+        })
+    }
+
+    /// What `testing.handle` at callee `callee` makes, by its type argument
+    /// `R`: a foreign resource type of the program, or anything else, which
+    /// fails the test that calls it (decision SH-1).
+    fn made(&self, callee: u32) -> ir::Made {
+        let t = self
+            .facts()
+            .and_then(|f| f.targs.get(&callee))
+            .and_then(|ps| ps.iter().find(|(p, _)| &*p.name == "R"))
+            .map(|(_, t)| self.ty(t));
+        let Some(t) = t else {
+            return ir::Made::Not("_".into());
         };
+        if let Ty::Named(Def::Pkg { module, name }, _) = &t
+            && let Some(&id) = self.cx.ids.types.get(&(*module, name.to_string()))
+            && matches!(
+                self.cx.prog_types.get(id as usize).map(|i| &i.shape),
+                Some(Shape::Foreign { .. })
+            )
+        {
+            return ir::Made::Foreign(id);
+        }
+        ir::Made::Not(self.cx.env.show_ty(self.cx.file as usize, &t))
+    }
+
+    /// The index of `r` in `Program::std`, added when new.
+    fn std_ref(&self, r: ir::StdRef) -> u32 {
         let mut all = self.cx.std.borrow_mut();
         let at = match all.iter().position(|x| *x == r) {
             Some(i) => i,
@@ -823,22 +894,7 @@ impl<'c, 'a> Body<'c, 'a> {
     }
 
     fn plain_text(&self, n: u32) -> Option<String> {
-        if self.ast().node_of(n, SyntaxKind::Interp).is_some() {
-            return None;
-        }
-        let mut s = String::new();
-        for t in self.ast().tokens(n) {
-            let tok = self.ast().token(t)?;
-            match tok.kind {
-                TokenKind::StrStart(_) | TokenKind::StrEnd => {}
-                TokenKind::StrPart => match &tok.value {
-                    Some(v) => s.push_str(v),
-                    None => s.push_str(self.ast().text(t)),
-                },
-                _ => return None,
-            }
-        }
-        Some(s)
+        plain_text(self.ast(), n)
     }
 
     fn name(&mut self, n: u32) -> Expr {
@@ -969,7 +1025,7 @@ impl<'c, 'a> Body<'c, 'a> {
                 Err(why) => return self.unsupported(n, why),
             };
             return Expr::StdFunc {
-                op: self.std_op(s.owner, &s.name),
+                op: self.std_op_at(n, s.owner, &s.name),
                 ord,
                 codec,
                 stream,
@@ -1335,7 +1391,7 @@ impl<'c, 'a> Body<'c, 'a> {
             Err(e) => return e,
         }
         Expr::Std {
-            op: self.std_op(owner, name),
+            op: self.std_op_at(callee, owner, name),
             args: out,
             loc: self.loc(n),
             ord,

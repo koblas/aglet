@@ -1,0 +1,30 @@
+ok    app.test_a_stand_in_returns_a_handle
+ok    app.test_a_handle_the_test_made_is_lent
+ok    app.test_the_release_runs_at_the_end_of_the_scope
+ok    app.test_the_newest_binding_goes_first
+ok    app.test_a_copy_is_the_newest_binding
+ok    app.test_the_last_field_goes_first
+ok    app.test_in_an_option
+ok    app.test_every_exit_releases
+ok    app.test_cancellation_releases
+ok    app.test_a_trap_exit_keeps_its_own_trap
+ok    app.test_a_taken_handle_is_given_away
+ok    app.test_a_handle_a_stand_in_returns_is_live_again
+ok    app.test_a_task_releases_its_handle
+ok    app.test_a_handle_of_a_second_world
+ok    app.test_a_capability_free_binding_gets_the_test_io
+ok    app.test_a_plain_binding_gets_the_test_io
+ok    app.test_a_destructor_stand_in_gets_the_test_io
+ok    app.test_a_destructor_logs_in_the_test_world
+ok    app.test_the_first_destructor_binding_is_the_abandon_action
+ok    app.test_a_std_function_stands_in
+ok    app.test_a_leading_io_stand_in_for_a_binding_with_an_fs
+ok    app.test_an_explicit_destructor_call_runs_once
+ok    app.test_a_while_let_releases_each_pass
+ok    app.test_a_guard_let_in_a_for_body_releases_each_pass
+ok    app.test_a_for_body_releases_each_pass
+ok    app.test_a_select_arm_releases_what_it_bound
+ok    app.test_a_destructor_runs_in_the_releasing_scope
+ok    app.test_the_other_releases_run_after_a_trap
+
+28 tests: 28 passed, 0 failed

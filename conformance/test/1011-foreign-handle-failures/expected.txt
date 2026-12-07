@@ -1,0 +1,17 @@
+FAIL  app.test_a_handle_of_int
+      src/main_test.agl:21:16: `testing.handle`: `Int` is not a foreign resource type
+FAIL  app.test_a_handle_of_a_std_resource
+      src/main_test.agl:26:20: `testing.handle`: `fs.File` is not a foreign resource type
+FAIL  app.test_a_handle_of_a_package_resource
+      src/main_test.agl:31:18: `testing.handle`: `Plain` is not a foreign resource type
+FAIL  app.test_no_destructor_stand_in
+      src/main_test.agl:36:14: no stand-in for `free_a`, the abandon action of `A`: bind it with a `foreign fn` and register one with `testing.stand_in`
+FAIL  app.test_a_destructor_trap_ends_the_scope
+      src/main_test.agl:15:3: trap Todo: reached `todo`
+FAIL  app.test_a_destructor_does_not_outlive_its_test
+      src/main_test.agl:47:14: no stand-in for `free_a`, the abandon action of `A`: bind it with a `foreign fn` and register one with `testing.stand_in`
+ok    app.test_registers_one
+FAIL  app.test_a_stand_in_for_the_second_destructor_binding
+      src/main_test.agl:63:14: no stand-in for `free_c`, the abandon action of `C`: bind it with a `foreign fn` and register one with `testing.stand_in`
+
+8 tests: 1 passed, 7 failed

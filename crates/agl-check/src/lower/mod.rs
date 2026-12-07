@@ -87,6 +87,7 @@ pub(crate) fn program(input: &Input<'_>) -> (Program, Vec<ConstDecl>) {
     prelude_types(&mut prog, &mut ids);
     std_types(&mut prog, &mut ids);
     let decls = collect(input, &mut prog, &mut ids);
+    destructors(input, &mut prog, &ids, &decls);
     let std_refs = RefCell::new(Vec::new());
     let lambdas = RefCell::new(Vec::new());
     let mono = RefCell::new(mono::Mono::new(
@@ -295,6 +296,24 @@ fn collect(input: &Input<'_>, prog: &mut Program, ids: &mut Ids) -> Vec<Decl> {
                     let name = fn_name(&ast, item);
                     decls.push(new_fn(prog, ids, unit, item, format!("{mpath}.{name}")));
                 }
+                // A foreign resource type: its destructors are found once
+                // every function has its id.
+                Some(SyntaxKind::ForeignDecl)
+                    if ast.has_keyword(item, agl_syntax::Keyword::Resource) =>
+                {
+                    let (Some(name), Some(symbol)) = (
+                        ast.upper(item).map(|t| ast.text(t).to_string()),
+                        body::foreign_symbol(&ast, item),
+                    ) else {
+                        continue;
+                    };
+                    let shape = Shape::Foreign {
+                        symbol,
+                        destructor: None,
+                    };
+                    let id = push_type(prog, name.clone(), shape);
+                    ids.types.insert((module, name), id);
+                }
                 Some(SyntaxKind::ConstDecl) => {
                     let name = fn_name(&ast, item);
                     let shown = name.clone();
@@ -333,6 +352,48 @@ fn collect(input: &Input<'_>, prog: &mut Program, ids: &mut Ids) -> Vec<Decl> {
         }
     }
     decls
+}
+
+/// Fills each foreign resource type's destructor (decision SH-2): the
+/// first declared `foreign fn` bound to its symbol whose one parameter has
+/// that type. Lowering is per package, so it is the type's package's.
+fn destructors(input: &Input<'_>, prog: &mut Program, ids: &Ids, decls: &[Decl]) {
+    for d in decls {
+        let DeclKind::Fn(func) = d.kind else {
+            continue;
+        };
+        let Some(ast) = input.units.get(d.unit).and_then(Unit::ast) else {
+            continue;
+        };
+        if ast.kind(d.node) != Some(SyntaxKind::ForeignDecl) {
+            continue;
+        }
+        let Some(bound) = body::foreign_symbol(&ast, d.node) else {
+            continue;
+        };
+        let sig = input.env.sig(d.unit, d.node, None);
+        let [param] = &sig.params[..] else {
+            continue;
+        };
+        let Ty::Named(Def::Pkg { module, name }, _) = &param.ty else {
+            continue;
+        };
+        let Some(&ty) = ids.types.get(&(*module, name.to_string())) else {
+            continue;
+        };
+        if let Some(TypeInfo {
+            shape:
+                Shape::Foreign {
+                    symbol,
+                    destructor: destructor @ None,
+                },
+            ..
+        }) = prog.types.get_mut(ty as usize)
+            && *symbol == bound
+        {
+            *destructor = Some(func);
+        }
+    }
 }
 
 fn new_fn(prog: &mut Program, ids: &mut Ids, unit: usize, node: u32, name: String) -> Decl {

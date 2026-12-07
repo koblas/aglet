@@ -620,7 +620,7 @@ fn named_shape(cx: &Cx<'_>, e: &Ty) -> Shaped {
                 Some(Shape::Record(_) | Shape::Newtype) => {
                     Shaped::Fields(env.fields(e).unwrap_or_default())
                 }
-                None => Shaped::Opaque,
+                Some(Shape::Foreign { .. }) | None => Shaped::Opaque,
             }
         }
         Ty::Named(Def::Std(m, n), _) => match env.std.shape(m, n).cloned() {

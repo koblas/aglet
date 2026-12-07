@@ -167,6 +167,23 @@ pub struct Lambda {
 pub struct StdRef {
     pub owner: String,
     pub name: String,
+    /// What a `testing.handle` call makes, from its type argument `R`
+    /// (design 275); `None` for every other member.
+    pub made: Option<Made>,
+    /// A `testing.stand_in` call whose replacement the checker accepted
+    /// in the form that takes the test's `Io` before the target's
+    /// parameters (ruling #349).
+    pub leading_io: bool,
+}
+
+/// What `testing.handle<R>` makes (design 275).
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Made {
+    /// A value of the program's foreign resource type.
+    Foreign(TypeId),
+    /// `R` is not a foreign resource type: the call fails the test
+    /// (decision SH-1). The type as written, for the report.
+    Not(String),
 }
 
 /// Where the prelude's sums are in [`Program::types`].
@@ -212,6 +229,16 @@ pub enum Shape {
     /// One field, `value`.
     Newtype,
     Sum(Vec<Variant>),
+    /// A `foreign resource type` (DOC-SPEC 8): its value is a handle, and
+    /// its abandon action is C function `symbol`.
+    Foreign {
+        symbol: String,
+        /// The first declared `foreign fn` of the package bound to
+        /// `symbol` whose one parameter has this type, lent or `take`: the
+        /// stand-in registered for it is the abandon action under
+        /// simulation (decision SH-2).
+        destructor: Option<FuncId>,
+    },
 }
 
 #[derive(Clone, Debug)]

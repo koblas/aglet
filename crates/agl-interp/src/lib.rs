@@ -71,6 +71,14 @@ impl FailureKind {
     }
 }
 
+/// The heap bytes one return trace holds, and those every live trace holds
+/// now (decision TR-8): for the test that checks them against the
+/// allocator (`tests/trace_cost.rs`, decision TR-10), not for callers.
+#[doc(hidden)]
+pub fn trace_probe() -> (usize, usize) {
+    (trace::COST, trace::live_bytes())
+}
+
 /// A source position: a package-relative path, and a line and column
 /// counted from 1.
 #[derive(Clone, Debug, PartialEq, Eq)]

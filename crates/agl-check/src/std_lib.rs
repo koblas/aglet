@@ -212,6 +212,7 @@ pub(crate) const MODULES: &[StdModule] = &[
             "log_lines",
             "printed",
             "stand_in",
+            "handle",
             "platform",
         ],
         types: &[],

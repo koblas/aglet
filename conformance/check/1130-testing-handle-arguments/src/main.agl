@@ -1,0 +1,14 @@
+module app
+
+import std.testing
+
+pub foreign resource type A = "free_a"
+
+foreign fn free_a(s: take A) = "free_a"
+
+foreign fn opens(io: Io) -> Int = "opens"
+
+// `std.testing` scripts the simulated `Io`: only test files use it.
+pub fn forged(io: Io) -> A {
+  testing.handle(io)
+}

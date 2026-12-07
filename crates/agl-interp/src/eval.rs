@@ -143,6 +143,9 @@ pub(crate) struct Interp<'p> {
     /// How many constant initializers are being evaluated: a constant is a
     /// compile-time value, so it never sees a test's stand-ins.
     in_const: u32,
+    /// The running native's reference: what `testing.handle` makes and
+    /// the form a `testing.stand_in` replacement takes (design 275).
+    std_ref: Option<&'p agl_ir::StdRef>,
 }
 
 pub(crate) fn fail<T>(stop: Stop, loc: Loc) -> Eval<T> {
@@ -206,6 +209,7 @@ impl<'p> Interp<'p> {
             task: None,
             stack_peak: 0,
             in_const: 0,
+            std_ref: None,
         }
     }
 
@@ -233,6 +237,7 @@ impl<'p> Interp<'p> {
             task: Some(start.ctx.clone()),
             stack_peak: 0,
             in_const: 0,
+            std_ref: None,
         }
     }
 
@@ -260,6 +265,7 @@ impl<'p> Interp<'p> {
             task: None,
             stack_peak: 0,
             in_const: 0,
+            std_ref: None,
         }
     }
 
@@ -286,6 +292,7 @@ impl<'p> Interp<'p> {
             task: None,
             stack_peak: self.stack_peak,
             in_const: self.in_const,
+            std_ref: None,
         }
     }
 
@@ -510,7 +517,7 @@ impl<'p> Interp<'p> {
         let was = self.world.switch(world);
         let found = self.world.stand_ins.get(&func).cloned();
         self.world.switch(was);
-        let Some(with) = found else {
+        let Some(stand_in) = found else {
             return fail(
                 Stop::NoStandIn(format!(
                     "no stand-in for foreign function `{}`: register one with `testing.stand_in`",
@@ -519,25 +526,196 @@ impl<'p> Interp<'p> {
                 at,
             );
         };
-        let mut args = Vec::with_capacity(f.params.len());
+        // A leading-`Io` stand-in gets the test's (ruling #349).
+        let shift = usize::from(stand_in.io);
+        let mut args = Vec::with_capacity(f.params.len() + shift);
+        if stand_in.io {
+            args.push(Cap::of(CapKind::Io, 0));
+        }
         let mut mut_at = Vec::new();
         for (k, p) in f.params.iter().enumerate() {
-            args.push(self.take_slot(p.slot)?);
+            let v = self.take_slot(p.slot)?;
+            // The stand-in is C: a foreign resource it takes is its own,
+            // and its abandon action is C's to run (decision SH-4).
+            if p.mode == Mode::Take
+                && let Value::Res(h) = &v
+                && self.world.foreign_ty(h.0).is_some()
+            {
+                self.world.give_away(h.0);
+            }
+            args.push(v);
             if p.mode == Mode::Mut {
-                mut_at.push(k);
+                mut_at.push(k + shift);
             }
         }
-        if mut_at.is_empty() {
-            return self.call_value(&with, args, at);
+        // The test's `Io` acts on the test's world, whichever world the
+        // caller's code runs in.
+        let was = stand_in.io.then(|| self.world.switch(0));
+        let out = if mut_at.is_empty() {
+            self.call_value(&stand_in.with, args, at)
+                .map(|v| (v, Vec::new()))
+        } else {
+            self.call_value_out(&stand_in.with, args, &mut_at, at)
+        };
+        if let Some(was) = was {
+            self.world.switch(was);
         }
-        let (v, mut finals) = self.call_value_out(&with, args, &mut_at, at)?;
+        let (v, mut finals) = out?;
         for &k in &mut_at {
             let out = finals.get_mut(k).and_then(Option::take);
-            if let (Some(p), Some(out)) = (f.params.get(k), out) {
+            if let (Some(p), Some(out)) = (f.params.get(k - shift), out) {
                 self.set_slot(p.slot, out)?;
             }
         }
+        // A foreign resource C gives back is the program's again.
+        if self.world.given > 0 {
+            let mut back = Vec::new();
+            self.foreign_in(&v, false, &mut back);
+            for id in back {
+                self.world.revive(id);
+            }
+        }
         Ok(v)
+    }
+
+    /// What the running `testing.handle` makes.
+    pub(crate) fn made(&self) -> Option<&'p agl_ir::Made> {
+        self.std_ref.and_then(|r| r.made.as_ref())
+    }
+
+    /// Whether the running `testing.stand_in`'s replacement takes the
+    /// test's `Io` first, as the checker accepted it (ruling #349).
+    pub(crate) fn leading_io(&self) -> bool {
+        self.std_ref.is_some_and(|r| r.leading_io)
+    }
+
+    // ---- foreign resources under simulation (design 275) ----
+
+    /// The foreign slots `v` holds a handle of, in field order: records,
+    /// sums, tuples and lists, `Option` and `Result` among them. With
+    /// `sole`, only the handles `v` alone holds, under parts `v` alone
+    /// holds: what dropping `v` can release.
+    fn foreign_in(&self, v: &Value, sole: bool, out: &mut Vec<u32>) {
+        let mut stack = vec![v];
+        while let Some(v) = stack.pop() {
+            match v {
+                Value::Res(h)
+                    if (!sole || Arc::strong_count(h) == 1)
+                        && self.world.foreign_ty(h.0).is_some() =>
+                {
+                    out.push(h.0);
+                }
+                Value::Data(d) if !sole || Arc::strong_count(d) == 1 => {
+                    stack.extend(d.fields.iter().rev());
+                }
+                Value::Tuple(xs) | Value::List(xs) if !sole || Arc::strong_count(xs) == 1 => {
+                    stack.extend(xs.iter().rev());
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// `out`, after the abandon action of every live foreign slot no
+    /// handle holds, newest first (decision SH-3): a frame was popped or a
+    /// statement ended. Looks only when a foreign handle was dropped since
+    /// it last looked.
+    #[inline]
+    fn after_pop<T>(&mut self, out: Eval<T>) -> Eval<T> {
+        if self.world.live_foreign.is_empty() || !self.world.foreign_dropped() {
+            out
+        } else {
+            self.abandon_dead(out)
+        }
+    }
+
+    #[inline(never)]
+    fn abandon_dead<T>(&mut self, mut out: Eval<T>) -> Eval<T> {
+        while let Some(id) = self.world.dead_foreign() {
+            let r = self.abandon(id);
+            out = merge(out, r);
+        }
+        // An abandon action may itself have dropped handles.
+        self.world.foreign_dropped();
+        out
+    }
+
+    /// Clears the slots `pats` bind, newest binding first. A foreign
+    /// resource a binding's value held that nothing else holds is then
+    /// abandoned, its last field first (decision SH-3).
+    #[inline(never)]
+    fn release_eager(&mut self, pats: &[&Pat]) -> Eval<()> {
+        let mut slots = Vec::new();
+        for p in pats {
+            bound_slots(p, &mut slots);
+        }
+        let mut out = Ok(());
+        for s in slots.into_iter().rev() {
+            let Some(v) = self
+                .frames
+                .last_mut()
+                .and_then(|f| f.get_mut(s as usize))
+                .map(std::mem::take)
+            else {
+                continue;
+            };
+            let mut held = Vec::new();
+            self.foreign_in(&v, true, &mut held);
+            drop(v);
+            for id in held.into_iter().rev() {
+                if self.world.foreign_dead(id) {
+                    let r = self.abandon(id);
+                    out = merge(out, r);
+                }
+            }
+        }
+        out
+    }
+
+    /// The abandon action of foreign slot `id` under simulation (decision
+    /// SH-2): the stand-in the test registered for a destructor binding
+    /// of its type, called with a value naming the released slot; with
+    /// none, the test fails. Looked up in the test's world, whichever
+    /// world made the value (SH-8).
+    fn abandon(&mut self, id: u32) -> Eval<()> {
+        let Some((ty, made)) = self.world.release_foreign(id) else {
+            return Ok(());
+        };
+        let Some(info) = self.prog.types.get(ty as usize) else {
+            return internal("a foreign resource of an unknown type");
+        };
+        let Shape::Foreign { symbol, destructor } = &info.shape else {
+            return internal("a foreign resource of a type that is not foreign");
+        };
+        let was = self.world.switch(0);
+        let found = destructor.and_then(|d| self.world.stand_ins.get(&d).cloned());
+        self.world.switch(was);
+        let at = self.here;
+        // Reported where the value was made: where its scope ends has no
+        // place in the IR.
+        let Some(stand_in) = found else {
+            return fail(
+                Stop::NoStandIn(format!(
+                    "no stand-in for `{symbol}`, the abandon action of `{}`: bind it with a `foreign fn` and register one with `testing.stand_in`",
+                    info.name
+                )),
+                made,
+            );
+        };
+        let mut args = Vec::with_capacity(2);
+        // Its `Io` is of the scope that releases the value, with that
+        // scope's deadline and cancellation, acting on the test's world
+        // (ruling #368(b)).
+        if stand_in.io {
+            args.push(Cap::of(CapKind::Io, self.scope));
+        }
+        // A name for the released slot: not a handle, so its drop does
+        // not count as one.
+        args.push(Value::Res(Arc::new(value::ResId(id, value::Kind::Std))));
+        let was = self.world.switch(0);
+        let out = self.call_value(&stand_in.with, args, at).map(drop);
+        self.world.switch(was);
+        out
     }
 
     // ---- frames ----
@@ -748,9 +926,8 @@ impl<'p> Interp<'p> {
             Some(c) => i.contracted(&f.body, c, loc),
             None => i.body(&f.body),
         });
-        let v = result?;
         // Most callees have no `mut` parameter: nothing to collect.
-        let finals = if f.params.iter().any(|p| p.mode == Mode::Mut) {
+        let finals = if result.is_ok() && f.params.iter().any(|p| p.mode == Mode::Mut) {
             f.params
                 .iter()
                 .map(|p| {
@@ -762,6 +939,8 @@ impl<'p> Interp<'p> {
         } else {
             Vec::new()
         };
+        drop(frame);
+        let v = self.after_pop(result)?;
         Ok((v, finals))
     }
 
@@ -1095,12 +1274,12 @@ impl<'p> Interp<'p> {
                         // the arm's `take` (NS-9).
                         drop(v);
                         let out = self.eval(body);
-                        self.release(p);
-                        return out;
+                        let released = self.release(p);
+                        return merge(out, released);
                     }
                     // A failed match may have bound part of the pattern.
-                    self.release(p);
-                    hit?;
+                    let released = self.release(p);
+                    merge(hit, released)?;
                 }
                 fail(
                     Stop::Unsupported("internal error: no arm matched".into()),
@@ -1217,8 +1396,8 @@ impl<'p> Interp<'p> {
             }
             Stmt::WhileSome { pat, value, body } => {
                 let out = self.while_some(pat, value, body);
-                self.release(pat);
-                out
+                let released = self.release(pat);
+                merge(out, released)
             }
             Stmt::ForRange {
                 pat,
@@ -1243,8 +1422,8 @@ impl<'p> Interp<'p> {
             }
             Stmt::ForEach { pat, items, body } => {
                 let out = self.for_each(pat, items, body);
-                self.release(pat);
-                out
+                let released = self.release(pat);
+                merge(out, released)
             }
             Stmt::Guard {
                 pat,
@@ -1298,8 +1477,8 @@ impl<'p> Interp<'p> {
     /// `Err` is the function's result.
     fn block(&mut self, stmts: &[Stmt], tail: Option<&Expr>) -> Eval<Value> {
         let out = self.block_deferring(stmts, tail);
-        self.release_lets(stmts);
-        out
+        let released = self.release_lets(stmts);
+        merge(out, released)
     }
 
     fn block_deferring<'e>(&mut self, stmts: &'e [Stmt], tail: Option<&Expr>) -> Eval<Value> {
@@ -1337,7 +1516,7 @@ impl<'p> Interp<'p> {
                 while let Some(item) = self.next(&mut c, loc)? {
                     self.bind(pat, &item)?;
                     drop(item);
-                    if !self.loop_body(body)? {
+                    if !self.pass(pat, body)? {
                         break;
                     }
                 }
@@ -1350,7 +1529,7 @@ impl<'p> Interp<'p> {
         for item in items {
             self.bind(pat, &item)?;
             drop(item);
-            if !self.loop_body(body)? {
+            if !self.pass(pat, body)? {
                 break;
             }
         }
@@ -1368,32 +1547,42 @@ impl<'p> Interp<'p> {
             // The pattern holds what the body needs; the value must not
             // keep a resource alive past the body's `take` (NS-9).
             drop((v, inner));
-            if !self.loop_body(body)? {
+            if !self.pass(pat, body)? {
                 return Ok(());
             }
         }
     }
 
-    /// Resets the slots `p` bound, at the end of their scope (TK-10).
-    pub(crate) fn release(&mut self, p: &Pat) {
+    /// Resets the slots `p` bound, at the end of their scope (TK-10); a
+    /// foreign resource released there runs its abandon action now.
+    pub(crate) fn release(&mut self, p: &Pat) -> Eval<()> {
+        if !self.world.live_foreign.is_empty() {
+            return self.release_eager(&[p]);
+        }
         if let Some(frame) = self.frames.last_mut() {
             clear_bound(p, frame);
         }
+        Ok(())
     }
 
     /// Releases what the block's `let`s and `guard`s bound, at the end of their scope
     /// (DOC-SPEC 10 rule 1): a channel closes when its last `Sender` is
     /// released, so the release must not wait for the function's end
-    /// (design 045, decision TK-10).
-    fn release_lets(&mut self, stmts: &[Stmt]) {
-        let Some(frame) = self.frames.last_mut() else {
-            return;
-        };
-        for s in stmts {
-            if let Stmt::Let(p, _) | Stmt::Guard { pat: p, .. } = s {
-                clear_bound(p, frame);
-            }
+    /// (design 045, decision TK-10). A foreign resource released there
+    /// runs its abandon action now, newest binding first.
+    fn release_lets(&mut self, stmts: &[Stmt]) -> Eval<()> {
+        let bound = stmts.iter().filter_map(|s| match s {
+            Stmt::Let(p, _) | Stmt::Guard { pat: p, .. } => Some(p),
+            _ => None,
+        });
+        if !self.world.live_foreign.is_empty() {
+            let pats: Vec<&Pat> = bound.collect();
+            return self.release_eager(&pats);
         }
+        if let Some(frame) = self.frames.last_mut() {
+            bound.for_each(|p| clear_bound(p, frame));
+        }
+        Ok(())
     }
 
     /// A block's statements and tail, gathering what they defer.
@@ -1406,13 +1595,27 @@ impl<'p> Interp<'p> {
         for s in stmts {
             match s {
                 Stmt::Defer(call) => deferred.push(call),
-                other => self.stmt(other)?,
+                other => {
+                    self.stmt(other)?;
+                    // A temporary foreign resource ends with its statement.
+                    self.after_pop(Ok(()))?;
+                }
             }
         }
         match tail {
             Some(t) => self.eval(t),
             None => Ok(Value::Unit),
         }
+    }
+
+    /// One pass of a loop whose pattern `pat` binds the item: the body,
+    /// then the pattern's release, as its scope is the body (TK-10), so a
+    /// foreign resource the pass bound runs its abandon action before the
+    /// next pass begins (design 275).
+    fn pass(&mut self, pat: &Pat, body: &Expr) -> Eval<bool> {
+        let out = self.loop_body(body);
+        let released = self.release(pat);
+        merge(out, released)
     }
 
     /// Runs a loop body: `false` when it breaks. A jump that acts on a loop
@@ -1573,6 +1776,7 @@ impl<'p> Interp<'p> {
             Value::Cap(c) if c.world != 0 => Some(c.world),
             _ => None,
         });
+        self.std_ref = prog.std.get(op as usize);
         let out = match world {
             None => f(self, owner, values, loc)?,
             Some(k) => {
@@ -1716,13 +1920,16 @@ impl<'p> Interp<'p> {
                 self.check_calls(loc)?;
                 let frame = closure_frame(c, l)?;
                 let (result, mut frame) = self.framed(frame, loc, |i| i.closure_body(l, args));
-                let v = result?;
                 let mut finals = vec![None; l.params.len()];
-                for (i, slot) in slots {
-                    if let Some(out) = finals.get_mut(i) {
-                        *out = frame.get_mut(slot as usize).map(std::mem::take);
+                if result.is_ok() {
+                    for (i, slot) in slots {
+                        if let Some(out) = finals.get_mut(i) {
+                            *out = frame.get_mut(slot as usize).map(std::mem::take);
+                        }
                     }
                 }
+                drop(frame);
+                let v = self.after_pop(result)?;
                 Ok((v, finals))
             }
             _ => internal("a `mut` call of a value that is neither a function nor a closure"),
@@ -1762,7 +1969,9 @@ impl<'p> Interp<'p> {
         };
         self.check_calls(loc)?;
         let frame = closure_frame(c, l)?;
-        self.framed(frame, loc, |i| i.closure_body(l, args)).0
+        let (result, frame) = self.framed(frame, loc, |i| i.closure_body(l, args));
+        drop(frame);
+        self.after_pop(result)
     }
 
     /// Runs `run` in `frame`, called at `loc`: its result and the frame
@@ -2290,6 +2499,38 @@ fn binary(op: BinOp, a: Value, b: Value, loc: Loc) -> Eval<Value> {
         // Lowering sends a package `add`, `sub` or `mul` through a call
         // (design 034).
         _ => internal("an operator on values of the wrong type"),
+    }
+}
+
+/// `out` after an abandon action that gave `released` (decision SH-5): a
+/// failure stands; else the action's failure replaces the result, a
+/// `return`'s or `break`'s too.
+pub(crate) fn merge<T>(out: Eval<T>, released: Eval<()>) -> Eval<T> {
+    match (out, released) {
+        (out @ Err(Flow::Fail(_)), _) => out,
+        (_, Err(e)) => Err(e),
+        (out, Ok(())) => out,
+    }
+}
+
+/// Every slot pattern `p` binds, in binding order.
+fn bound_slots(p: &Pat, out: &mut Vec<u32>) {
+    match p {
+        Pat::Bind(s) => out.push(*s),
+        Pat::Tuple(ps) => ps.iter().for_each(|p| bound_slots(p, out)),
+        Pat::Is { pat, .. } => bound_slots(pat, out),
+        Pat::Traced { slot, pat } => {
+            out.push(*slot);
+            bound_slots(pat, out);
+        }
+        Pat::Ctor { fields, .. } => fields.iter().for_each(|(_, p)| bound_slots(p, out)),
+        Pat::Wild
+        | Pat::Int(_)
+        | Pat::Str(_)
+        | Pat::Bool(_)
+        | Pat::Range { .. }
+        | Pat::Unit
+        | Pat::Unsupported { .. } => {}
     }
 }
 

@@ -1,0 +1,171 @@
+module app
+
+import std.time
+
+// Two foreign resource types with bindings for their C destructors, so a
+// test can stand in for each (DOC-SPEC 8, rule 5; decision SH-2).
+pub foreign resource type A = "free_a"
+
+pub foreign resource type B = "free_b"
+
+foreign fn free_a(s: take A) = "free_a"
+
+// A destructor binding may have a result; the abandon action drops it.
+foreign fn free_b(s: take B) -> Int = "free_b"
+
+foreign fn open_a(io: Io) -> Option<A> = "open_a"
+
+foreign fn size(s: A) -> Int = "size_a"
+
+foreign fn consume(s: take A) -> Int = "consume_a"
+
+foreign fn reset(s: take A) -> Option<A> = "reset_a"
+
+// Bindings with no capability: a stand-in may take the test's `Io` first.
+foreign fn new_a() -> Option<A> = "new_a"
+
+foreign fn ticks() -> Int = "ticks"
+
+// Two destructor bindings: the first declared, here a lending one, is the
+// abandon action (design 275).
+pub foreign resource type C = "free_c"
+
+foreign fn drop_c(s: C) = "free_c"
+
+foreign fn free_c(s: take C) = "free_c"
+
+// Bindings whose stand-ins take the test's `Io` first: a std function,
+// and a lambda for a binding that takes another capability (ruling #349).
+foreign fn setenv(name: String; value: String) = "setenv"
+
+foreign fn reads(fs: Fs) -> Int = "reads"
+
+pub resource type Pair = { x: A, y: B }
+
+pub resource type Swapped = { x: B, y: A }
+
+pub fn measure(io: Io) -> Int {
+  match open_a(io) {
+    Some(a) => size(a) + 1,
+    None => 0,
+  }
+}
+
+pub fn fresh() -> Int {
+  match new_a() {
+    Some(a) => size(a),
+    None => 0,
+  }
+}
+
+pub fn count() -> Int {
+  ticks()
+}
+
+pub fn handed(a: A) -> Int {
+  size(a)
+}
+
+pub fn set_k() {
+  setenv("K", value: "V")
+}
+
+pub fn read_with(fs: Fs) -> Int {
+  reads(fs)
+}
+
+// An explicit call of the destructor binding gives the value away.
+pub fn explicit(a: take A) {
+  free_a(take a)
+}
+
+// A loop's pattern is released at the end of each pass, before the next
+// one begins.
+pub fn drain(io: Io) -> Int {
+  var n = 0
+  while let Some(a) = open_a(io) {
+    io.log.info("body")
+    n = n + size(a)
+  }
+  return n
+}
+
+pub fn firsts(io: Io) -> Int {
+  var n = 0
+  for _ in 0..2 {
+    guard let Some(a) = open_a(io) else {
+      return n
+    }
+    io.log.info("body")
+    n = n + size(a)
+  }
+  return n
+}
+
+// A collection holds no resource (E0422): a `for` over one releases what
+// its body bound, each pass.
+pub fn each(io: Io, ks: List<Int>) -> Int {
+  var n = 0
+  for k in ks {
+    let a = open_a(io)
+    io.log.info("body")
+    n = n +
+      k +
+      match a {
+        Some(x) => size(x),
+        None => 0,
+      }
+  }
+  return n
+}
+
+pub fn given_away(a: take A) -> Int {
+  consume(take a)
+}
+
+pub fn reset_then_end(a: take A) -> Int {
+  match reset(take a) {
+    Some(b) => size(b),
+    None => 0,
+  }
+}
+
+pub fn early(a: take A; stop: Bool) -> Int {
+  if stop {
+    return 1
+  }
+  return 2
+}
+
+pub fn in_a_loop(io: Io) -> Int {
+  var n = 0
+  for {
+    n = match open_a(io) {
+      Some(a) => size(a),
+      None => 0,
+    }
+    break
+  }
+  return n
+}
+
+pub fn propagates(a: take A; fail: Bool) -> Result<Int, String> {
+  let n = checked(fail: fail)?
+  return Ok(n)
+}
+
+fn checked(; fail: Bool) -> Result<Int, String> {
+  if fail {
+    return Err("failed")
+  }
+  return Ok(1)
+}
+
+pub fn overflows(a: take A; n: Int) -> Int {
+  n + 9223372036854775807
+}
+
+pub fn sleeps(io: Io, a: take A) -> Result<Int, Cancelled> {
+  io.clock.sleep(time.seconds(1))?
+  return Ok(size(a))
+}
