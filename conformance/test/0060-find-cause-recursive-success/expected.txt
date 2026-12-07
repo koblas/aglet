@@ -1,0 +1,4 @@
+ok    app.test_two_types
+ok    app.test_three_types
+
+2 tests: 2 passed, 0 failed

@@ -29,6 +29,7 @@ use super::ty::any_sub;
 use super::{Def, Env, Facts, MAX_DEPTH, Ty, fit};
 use crate::Unit;
 use agl_syntax::{Diagnostic, Span, SyntaxKind};
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
 /// A type parameter: its unit, owner and index.
@@ -232,6 +233,7 @@ impl Graph {
 }
 
 /// What a symbolic search found.
+#[derive(Clone)]
 enum Outcome {
     /// A cycle: the `give` edges of its path, as (node, index).
     Found(Vec<(usize, usize)>),
@@ -245,13 +247,92 @@ enum Outcome {
 /// bound call into an impl (no edge).
 type Step = Option<(usize, usize)>;
 
-/// How deep a term of the symbolic search may nest, and how many states
-/// one start node may visit; past either the search gives up, and
-/// lowering's instance limits stay the backstop (decision DI-3).
-const TERM_DEPTH: usize = 16;
-const STATES: usize = 4096;
+/// How deep a term of the symbolic search may nest, and how much work the
+/// searches of one set may do all together: the parts of the terms of the
+/// states they visit. Past either a search gives up, and lowering's
+/// instance limits stay the backstop (decision DI-3d).
+#[derive(Clone, Copy)]
+struct Limits {
+    depth: usize,
+    work: usize,
+}
+
+/// The least limits of any search: 4,096 states at the least depth.
+const FLOOR: Limits = Limits {
+    depth: 16,
+    work: 4096 * 16,
+};
+/// The deepest term any search follows, under [`put`]'s own cap.
+const MAX_TERM_DEPTH: usize = 60;
+/// States the searches of a set may visit per node of the set and level
+/// of depth, each costing the parts of a term that deep.
+const STATES_PER_NODE: usize = 64;
+/// The most work the searches of one set do, all together: a term part
+/// costs some 100 bytes, so this bounds a set's search near 100 MB.
+const MAX_WORK: usize = 1 << 20;
+
+/// What every symbolic search reads: which nodes are an `impl`'s
+/// parameters, each node's strongly connected set of the extended graph,
+/// and each node's limits, from that set.
+struct Search {
+    imp: Vec<bool>,
+    comp: Vec<usize>,
+    limits: Vec<Limits>,
+    /// The work each set of the extended graph has left: every search
+    /// from its nodes, `judged`'s and `symbolic`'s, draws on one budget.
+    left: RefCell<HashMap<usize, usize>>,
+    /// Each search's outcome, by start node and method.
+    ran: RefCell<HashMap<(usize, Option<Body>), Outcome>>,
+}
+
+/// The work one search may still do: its own share, which a state no
+/// deeper than [`FLOOR`]'s depth draws on first, so every search may visit
+/// the [`OWN_STATES`] the least limits once gave each, and its set's shared
+/// budget.
+struct Budget<'b> {
+    /// States, and the parts of their terms.
+    own: &'b mut (usize, usize),
+    left: &'b mut usize,
+}
+
+/// The states each search may visit within the least depth, whatever its
+/// set has left, and the parts of their terms (32 a state).
+const OWN_STATES: usize = 4096;
+const OWN_PARTS: usize = OWN_STATES * 32;
 
 impl Graph {
+    /// Each node's search limits, from its strongly connected set `comp`
+    /// of the extended graph (design 348). A bound call binds an impl's
+    /// parameters to parts of the term, so only a `give` edge deepens it,
+    /// by at most its type's depth: a path that takes each edge of the set
+    /// once stays within one more than their sum.
+    fn limits(&self, comp: &[usize]) -> Vec<Limits> {
+        let mut sets: HashMap<usize, (usize, usize)> = HashMap::new();
+        for c in comp {
+            sets.entry(*c).or_default().0 += 1;
+        }
+        for (from, es) in self.edges.iter().enumerate() {
+            let Some(c) = comp.get(from) else { continue };
+            for e in es.iter().filter(|e| comp.get(e.to) == Some(c)) {
+                if let Some((_, depth)) = sets.get_mut(c) {
+                    *depth = depth.saturating_add(term_depth(&e.ty, 0));
+                }
+            }
+        }
+        comp.iter()
+            .map(|c| {
+                let (size, sum) = sets.get(c).copied().unwrap_or_default();
+                let depth = sum.saturating_add(1).clamp(FLOOR.depth, MAX_TERM_DEPTH);
+                let work = STATES_PER_NODE
+                    .saturating_mul(size)
+                    .saturating_mul(depth)
+                    .saturating_mul(depth)
+                    .clamp(FLOOR.work, MAX_WORK);
+                Limits { depth, work }
+            })
+            .collect()
+    }
+
     /// The extended graph's edges: the `give` edges, and from each node
     /// with a bound call, one to every parameter of each package `impl`
     /// of that interface (which impl runs is not known here).
@@ -286,15 +367,13 @@ impl Graph {
     /// Cycles that close through a bound call on a bare parameter (#145):
     /// for each strongly connected set of the extended graph that holds a
     /// bound call, a symbolic search from each of its nodes outside
-    /// `done`, the sets already reported. Each cycle found gives one E0251, at its first growing
-    /// edge; cycles that share it are one cause.
-    fn symbolic(&mut self, env: &Env<'_>, done: &HashSet<usize>) -> Vec<&Edge> {
-        let shape = self.extended(env);
-        let comp = components(&shape);
-        let imp = self.impl_nodes(env);
+    /// `done`, the sets already reported. Each cycle found gives one
+    /// E0251, at its first growing edge; cycles that share it are one
+    /// cause. A search a limit cuts short reports nothing (DI-3d).
+    fn symbolic(&self, env: &Env<'_>, s: &Search, done: &HashSet<usize>) -> Vec<&Edge> {
         let mut sets: Vec<Vec<usize>> = Vec::new();
         let mut index: HashMap<usize, usize> = HashMap::new();
-        for (n, c) in comp.iter().enumerate() {
+        for (n, c) in s.comp.iter().enumerate() {
             let i = *index.entry(*c).or_insert_with(|| {
                 sets.push(Vec::new());
                 sets.len() - 1
@@ -317,8 +396,8 @@ impl Graph {
             starts.sort_by_key(|n| self.keys.get(*n).copied());
             let mut paths = Vec::new();
             for &n in &starts {
-                for c in self.starts(&imp, n) {
-                    if let Outcome::Found(p) = self.search(env, &imp, n, c) {
+                for c in self.starts(&s.imp, n) {
+                    if let Outcome::Found(p) = self.search(env, s, n, c) {
                         paths.push(p);
                     }
                 }
@@ -341,8 +420,40 @@ impl Graph {
     /// the `give` edges of a path back to `start`, in the same method, at
     /// a term that holds `X` and is not `X`: every step depends only on
     /// the term's structure, so the path repeats at a larger type each
-    /// round.
-    fn search(&self, env: &Env<'_>, imp: &[bool], start: usize, ctx: Option<Body>) -> Outcome {
+    /// round. Its limits are those of `start`'s set, whose state budget
+    /// it draws on; each search runs once.
+    fn search(&self, env: &Env<'_>, s: &Search, start: usize, ctx: Option<Body>) -> Outcome {
+        if let Some(o) = s.ran.borrow().get(&(start, ctx)) {
+            return o.clone();
+        }
+        let limits = s.limits.get(start).copied().unwrap_or(FLOOR);
+        let set = s.comp.get(start).copied();
+        let mut left = set
+            .and_then(|c| s.left.borrow().get(&c).copied())
+            .unwrap_or(limits.work);
+        let mut own = (OWN_STATES, OWN_PARTS);
+        let budget = Budget {
+            own: &mut own,
+            left: &mut left,
+        };
+        let out = self.walk(env, &s.imp, start, ctx, limits.depth, budget);
+        if let Some(c) = set {
+            s.left.borrow_mut().insert(c, left);
+        }
+        s.ran.borrow_mut().insert((start, ctx), out.clone());
+        out
+    }
+
+    /// [`Graph::search`] at term depth `depth`, within `budget`.
+    fn walk(
+        &self,
+        env: &Env<'_>,
+        imp: &[bool],
+        start: usize,
+        ctx: Option<Body>,
+        depth: usize,
+        budget: Budget<'_>,
+    ) -> Outcome {
         let root = root_ty();
         let mut seen: HashSet<(usize, Ty, Option<Body>)> = HashSet::new();
         // Each state: node, term, method, and the state it came from with
@@ -371,11 +482,28 @@ impl Graph {
                     }
                     return Outcome::Found(path);
                 }
-                if any_sub(&t, 0, &|_, d| d > TERM_DEPTH) || states.len() >= STATES {
+                if any_sub(&t, 0, &|_, d| d > depth) {
+                    cut = true;
+                    continue;
+                }
+                let (own_states, own_parts) = *budget.own;
+                let shallow = own_states > 0 && !any_sub(&t, 0, &|_, d| d > FLOOR.depth);
+                let pay = if shallow {
+                    own_parts.max(*budget.left)
+                } else {
+                    *budget.left
+                };
+                let cost = term_size(&t, pay);
+                if cost > pay {
                     cut = true;
                     continue;
                 }
                 if seen.insert((to, t.clone(), to_ctx)) {
+                    if shallow && cost <= own_parts {
+                        *budget.own = (own_states - 1, own_parts - cost);
+                    } else {
+                        *budget.left = budget.left.saturating_sub(cost);
+                    }
                     states.push((to, t, to_ctx, Some((here, step))));
                 }
             }
@@ -451,25 +579,76 @@ impl Graph {
     /// The plain graph joins an `impl`'s methods at its parameters, so a
     /// set that holds one is checked by the search (design 068: `b` at
     /// `Wrap<T>` calling `a` at `Wrap<Wrap<T>>`, which calls nothing, is no
-    /// cycle). `None`: refuted, every state visited and none closes one.
-    /// `Some(Some(edge))`: the search found one, reported at the first
-    /// growing use on its path. `Some(None)`: kept at the plain graph's
-    /// edge, a set with no `impl` parameter or a search a limit cut short.
-    fn judged(&self, env: &Env<'_>, imp: &[bool], set: &[usize]) -> Option<Option<(usize, usize)>> {
-        if !set.iter().any(|&n| imp.get(n).copied().unwrap_or(false)) {
+    /// cycle). `None`: no cycle found, every state visited or a limit cut
+    /// the search short. `Some(Some(edge))`: a cycle, reported at `edge`.
+    /// `Some(None)`: kept at the plain graph's edge, a set with no `impl`
+    /// parameter.
+    ///
+    /// A cycle the search finds is reported at the first growing use on
+    /// its path. When a limit cuts the search short, a set that closes only
+    /// through an `impl`'s parameters is not reported, being one the checker
+    /// could not finish judging (DOC-SPEC 6, ruling #399); a growing cycle
+    /// that stays one with those parameters left out is reported as the
+    /// plain graph reports it ([`Graph::direct`]).
+    fn judged(&self, env: &Env<'_>, s: &Search, set: &[usize]) -> Option<Option<(usize, usize)>> {
+        if !set.iter().any(|&n| s.imp.get(n).copied().unwrap_or(false)) {
             return Some(None);
         }
         let mut cut = false;
         for &n in set {
-            for ctx in self.starts(imp, n) {
-                match self.search(env, imp, n, ctx) {
+            for ctx in self.starts(&s.imp, n) {
+                match self.search(env, s, n, ctx) {
                     Outcome::Found(path) => return Some(self.first_growing(&path)),
                     Outcome::Truncated => cut = true,
                     Outcome::Exhausted => {}
                 }
             }
         }
-        cut.then_some(None)
+        cut.then(|| self.direct(&s.imp, set)).flatten().map(Some)
+    }
+
+    /// The first growing edge, in report order, of a cycle of `set` once
+    /// each `impl`'s parameter is split by method, as the search follows
+    /// it: a node per method whose uses leave it, and one (`None`) with
+    /// every use. Split so, the plain graph's edges are exact (a bound call
+    /// on a bare parameter is no edge of it), so a growing cycle there is
+    /// one, whatever the depth.
+    fn direct(&self, imp: &[bool], set: &[usize]) -> Option<(usize, usize)> {
+        let within: HashSet<usize> = set.iter().copied().collect();
+        let is_imp = |n: usize| imp.get(n).copied().unwrap_or(false);
+        let mut ids: HashMap<(usize, Option<Body>), usize> = HashMap::new();
+        let mut id = |k: (usize, Option<Body>)| {
+            let n = ids.len();
+            *ids.entry(k).or_insert(n)
+        };
+        // Each edge of the split graph: its ends, and the plain edge.
+        let mut split: Vec<(usize, usize, usize, usize)> = Vec::new();
+        for &from in set {
+            for (i, e) in self.edges.get(from).into_iter().flatten().enumerate() {
+                if !within.contains(&e.to) {
+                    continue;
+                }
+                let to = id((e.to, e.ctx.into.filter(|_| is_imp(e.to))));
+                split.push((id((from, None)), to, from, i));
+                if is_imp(from) && e.ctx.body.is_some() {
+                    split.push((id((from, e.ctx.body)), to, from, i));
+                }
+            }
+        }
+        let mut shape: Vec<Vec<(usize, ())>> = vec![Vec::new(); ids.len()];
+        for &(a, b, _, _) in &split {
+            if let Some(v) = shape.get_mut(a) {
+                v.push((b, ()));
+            }
+        }
+        let comp = components(&shape);
+        split
+            .into_iter()
+            .filter(|&(a, b, _, _)| comp.get(a) == comp.get(b))
+            .filter_map(|(_, _, f, i)| Some((f, i, self.edges.get(f)?.get(i)?)))
+            .filter(|(_, _, e)| e.grows)
+            .min_by(|a, b| order(a.2).cmp(&order(b.2)))
+            .map(|(f, i, _)| (f, i))
     }
 
     /// The first growing `give` edge of `path`, in report order.
@@ -534,6 +713,44 @@ fn put(t: &Ty, k: Key, term: &Ty, depth: usize) -> Ty {
         ),
         Ty::Unknown | Ty::Never | Ty::Unit | Ty::Prim(_) | Ty::Var(_) => t.clone(),
     }
+}
+
+/// How deep the deepest part of `t` nests, `t` itself at `depth`; past
+/// [`MAX_DEPTH`] it answers the depth reached.
+fn term_depth(t: &Ty, depth: usize) -> usize {
+    if depth > MAX_DEPTH {
+        return depth;
+    }
+    let deepest = |xs: &mut dyn Iterator<Item = &Ty>| {
+        xs.map(|x| term_depth(x, depth + 1)).max().unwrap_or(depth)
+    };
+    match t {
+        Ty::Named(_, xs) | Ty::Tuple(xs) | Ty::Union(xs) => deepest(&mut xs.iter()),
+        Ty::Fn(xs, r) => deepest(&mut xs.iter().map(|(_, x)| x).chain(std::iter::once(&**r))),
+        Ty::Param(_) | Ty::Unknown | Ty::Never | Ty::Unit | Ty::Prim(_) | Ty::Var(_) => depth,
+    }
+}
+
+/// How many parts `t` has, itself included, counting no further once past
+/// `cap`.
+fn term_size(t: &Ty, cap: usize) -> usize {
+    let mut n = 0;
+    let mut work = vec![t];
+    while let Some(t) = work.pop() {
+        n += 1;
+        if n > cap {
+            break;
+        }
+        match t {
+            Ty::Named(_, xs) | Ty::Tuple(xs) | Ty::Union(xs) => work.extend(xs),
+            Ty::Fn(xs, r) => {
+                work.extend(xs.iter().map(|(_, x)| x));
+                work.push(r);
+            }
+            Ty::Param(_) | Ty::Unknown | Ty::Never | Ty::Unit | Ty::Prim(_) | Ty::Var(_) => {}
+        }
+    }
+    n
 }
 
 /// An edge's place in the report order: unit, span, then parameter, so
@@ -889,8 +1106,17 @@ pub(crate) fn check(
             }
         }
     }
+    // The extended graph adds nodes: it comes first, so every node has its
+    // limits.
+    let ext = components(&g.extended(env));
+    let s = Search {
+        imp: g.impl_nodes(env),
+        limits: g.limits(&ext),
+        comp: ext,
+        left: RefCell::default(),
+        ran: RefCell::default(),
+    };
     let comp = components(&g.shape());
-    let imp = g.impl_nodes(env);
     // Each set the plain graph reports, judged; one it reports is not
     // searched again.
     let mut grown: HashSet<usize> = HashSet::new();
@@ -901,7 +1127,7 @@ pub(crate) fn check(
         let set: Vec<usize> = (0..comp.len())
             .filter(|n| comp.get(*n) == Some(&c))
             .collect();
-        match g.judged(env, &imp, &set) {
+        match g.judged(env, &s, &set) {
             None => continue,
             Some(Some(edge)) => at.push(edge),
             Some(None) => plain.push(e),
@@ -914,7 +1140,7 @@ pub(crate) fn check(
         .map(|e| (e.unit, e.at, e.param.clone(), e.given.clone()))
         .collect();
     report.extend(
-        g.symbolic(env, &grown)
+        g.symbolic(env, &s, &grown)
             .into_iter()
             .map(|e| (e.unit, e.at, e.param.clone(), e.given.clone())),
     );

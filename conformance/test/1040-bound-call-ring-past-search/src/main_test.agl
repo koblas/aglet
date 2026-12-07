@@ -1,0 +1,5 @@
+module app
+
+fn test_ring_traps(t: Test) {
+  t.equal(far(S0(1)), want: "never")
+}

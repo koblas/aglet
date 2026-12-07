@@ -1,0 +1,29 @@
+module app
+
+pub interface Two {
+  fn a(self) -> Int
+
+  fn b(self) -> Int
+}
+
+pub type Twin<T> = { inner: T }
+
+/// `b` at `Twin<T>` calls `a` at `Twin<T>` wrapped 64 deep, past the
+/// cycle search's depth limit of 60, and `a` calls nothing. The search is
+/// cut before it can judge the set, and a set the checker could not
+/// finish judging is no E0251 (DOC-SPEC 6 rev 507, ruling #399).
+impl<T: Two> Two for Twin<T> {
+  fn a(self) -> Int { 0 }
+
+  fn b(self) -> Int {
+    let w1 = Twin(Twin(Twin(Twin(Twin(Twin(Twin(Twin(self))))))))
+    let w2 = Twin(Twin(Twin(Twin(Twin(Twin(Twin(Twin(w1))))))))
+    let w3 = Twin(Twin(Twin(Twin(Twin(Twin(Twin(Twin(w2))))))))
+    let w4 = Twin(Twin(Twin(Twin(Twin(Twin(Twin(Twin(w3))))))))
+    let w5 = Twin(Twin(Twin(Twin(Twin(Twin(Twin(Twin(w4))))))))
+    let w6 = Twin(Twin(Twin(Twin(Twin(Twin(Twin(Twin(w5))))))))
+    let w7 = Twin(Twin(Twin(Twin(Twin(Twin(Twin(Twin(w6))))))))
+    let w8 = Twin(Twin(Twin(Twin(Twin(Twin(Twin(Twin(w7))))))))
+    return w8.a()
+  }
+}

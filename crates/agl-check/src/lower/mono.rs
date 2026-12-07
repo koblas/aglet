@@ -58,6 +58,13 @@ pub(super) struct Mono {
     /// [`cause_fn`]'s answers: a traversal that could not be built is an
     /// error for every caller, each at its own site.
     causes: HashMap<(Ty, Ty), Result<FuncId, String>>,
+    /// The traversals being built, outermost first, each with the lowest
+    /// index on this stack it refers to (its low-link).
+    building: Vec<((Ty, Ty), usize)>,
+    /// Finished traversals that refer to one still being built, each with
+    /// the stack index of the oldest it waits on: they fail if that one
+    /// does.
+    provisional: Vec<((Ty, Ty), usize)>,
     /// [`resolve`]'s answers, by interface, member and `Self`.
     resolved: HashMap<(Def, String, Ty), Target>,
     /// `Program::codecs`, and each concrete type's codec (design 038).
@@ -90,6 +97,51 @@ impl Mono {
         let at = id.saturating_sub(self.base) as usize;
         if let Some(slot) = self.funcs.get_mut(at) {
             *slot = f;
+        }
+    }
+
+    /// A cached traversal `key` was handed out: if it is still being
+    /// built, or waits on one that is, the traversal being built now waits
+    /// on that one too.
+    fn wait_on(&mut self, key: &(Ty, Ty)) {
+        let on = self
+            .building
+            .iter()
+            .position(|(k, _)| k == key)
+            .or_else(|| {
+                self.provisional
+                    .iter()
+                    .find(|(k, _)| k == key)
+                    .map(|&(_, on)| on)
+            });
+        if let (Some(on), Some((_, low))) = (on, self.building.last_mut()) {
+            *low = (*low).min(on);
+        }
+    }
+
+    /// Ends the traversal at stack index `at`, the innermost, which
+    /// `failed` or was built. A failed one fails every traversal that
+    /// waits on it; one that waits on an older one stays provisional with
+    /// those waiting on it; any other is final, and so are they.
+    fn finish(&mut self, at: usize, failed: Option<&String>) {
+        let Some((key, low)) = self.building.drain(at..).next() else {
+            return;
+        };
+        let (waiting, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.provisional)
+            .into_iter()
+            .partition(|&(_, on)| on >= at);
+        self.provisional = rest;
+        if let Some(why) = failed {
+            for (k, _) in waiting.into_iter().chain(std::iter::once((key, low))) {
+                self.causes.insert(k, Err(why.clone()));
+            }
+        } else if low < at {
+            self.provisional
+                .extend(waiting.into_iter().map(|(k, _)| (k, low)));
+            self.provisional.push((key, low));
+            if let Some((_, outer)) = self.building.last_mut() {
+                *outer = (*outer).min(low);
+            }
         }
     }
 }
@@ -451,7 +503,8 @@ pub(super) fn member_key(cx: &Cx<'_>, t: &Ty) -> Option<(TypeId, TypeArgs)> {
 /// (DOC-SPEC 9): a fixed traversal from the declared type, made once per
 /// pair, so a recursive type gives a recursive function. When a part of
 /// the traversal cannot be built (past a limit, say), the whole of it is
-/// the error, so the call of `find_cause` fails at its own site.
+/// the error, and so is every traversal that leads into it: the call of
+/// `find_cause` fails at its own site.
 pub(super) fn cause_fn(cx: &Cx<'_>, e: &Ty, want: &Ty) -> Result<FuncId, String> {
     if too_big(e) || too_big(want) {
         return Err(too_many());
@@ -460,32 +513,44 @@ pub(super) fn cause_fn(cx: &Cx<'_>, e: &Ty, want: &Ty) -> Result<FuncId, String>
         return Err("internal error: `find_cause` on a type not known here".into());
     }
     let key = (e.clone(), want.clone());
-    if let Some(found) = cx.mono.borrow().causes.get(&key) {
-        return found.clone();
+    {
+        let mut m = cx.mono.borrow_mut();
+        if let Some(found) = m.causes.get(&key).cloned() {
+            if found.is_ok() {
+                m.wait_on(&key);
+            }
+            return found;
+        }
     }
     let name = format!(
         "find_cause<{}> in {}",
         cx.env.show_ty(0, want),
         cx.env.show_ty(0, e)
     );
-    let id = {
+    let (id, at) = {
         let mut m = cx.mono.borrow_mut();
         let id = m.alloc(placeholder(name.clone()))?;
         m.causes.insert(key.clone(), Ok(id));
-        id
+        let at = m.building.len();
+        m.building.push((key, at));
+        (id, at)
     };
     let mut slots = 1;
-    // A failed body is reached only through a traversal made while this
-    // one was being built, which refers to it before it failed: that call
-    // has no site of its own here.
-    let (body, failed) = match cause_body(cx, e, want, &mut slots) {
-        Ok(b) => (b, None),
+    let built = cause_body(cx, e, want, &mut slots);
+    let mut m = cx.mono.borrow_mut();
+    // A failed body is never run: every traversal that refers to it fails
+    // with it (`Mono::finish`).
+    let (body, failed) = match built {
+        Ok(b) => {
+            m.finish(at, None);
+            (b, None)
+        }
         Err(why) => {
-            cx.mono.borrow_mut().causes.insert(key, Err(why.clone()));
+            m.finish(at, Some(&why));
             (fail(why.clone(), Loc::default()), Some(why))
         }
     };
-    cx.mono.borrow_mut().set(
+    m.set(
         id,
         ir::Func {
             name,

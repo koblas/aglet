@@ -1,0 +1,58 @@
+module app
+
+// `find_cause` through types that refer to each other (#395). The search
+// of `E1` builds `E2`'s, which refers back to `E1`'s still being built:
+// it waits on `E1`'s and is kept once that one is built. The search of
+// `A` builds `B`'s, then `C`'s, which refers back to `B`'s; `B`'s then
+// refers back to `A`'s, so `C`'s waits on `A`'s with it. Every search is
+// built, and a later search of `E2`, `B` or `C` uses the one made.
+
+pub type Want = { s: String }
+
+pub type E1 =
+  | L1
+  | B1(inner: E2)
+
+pub type E2 =
+  | L2
+  | B2(inner: E1)
+  | Hit(inner: Want)
+
+pub type A =
+  | La
+  | Xa(inner: B)
+
+pub type B =
+  | Lb
+  | Yb(inner: C)
+  | Zb(inner: A)
+
+pub type C =
+  | Lc
+  | Wc(inner: B)
+  | Hc(inner: Want)
+
+pub fn in_e1(e: E1) -> Option<String> {
+  e.find_cause<Want>()
+    .map(fn(w) { w.s })
+}
+
+pub fn in_a(e: A) -> Option<String> {
+  e.find_cause<Want>()
+    .map(fn(w) { w.s })
+}
+
+pub fn in_e2(e: E2) -> Option<String> {
+  e.find_cause<Want>()
+    .map(fn(w) { w.s })
+}
+
+pub fn in_b(e: B) -> Option<String> {
+  e.find_cause<Want>()
+    .map(fn(w) { w.s })
+}
+
+pub fn in_c(e: C) -> Option<String> {
+  e.find_cause<Want>()
+    .map(fn(w) { w.s })
+}
