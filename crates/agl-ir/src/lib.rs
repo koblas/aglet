@@ -274,7 +274,8 @@ pub struct Func {
     /// Set when calling the function cannot run yet: the call fails the
     /// test with this text.
     pub unsupported: Option<String>,
-    /// Its `requires` and `ensures` clauses, checked at every call.
+    /// Its `requires` and `ensures` clauses, checked at every call but a
+    /// `requires` clause the call proves ([`Expr::Call`]'s `proved`).
     pub contract: Option<Box<Contract>>,
 }
 
@@ -474,6 +475,10 @@ pub enum Expr {
         func: FuncId,
         args: Vec<Arg>,
         loc: Loc,
+        /// Which `requires` clauses of `func`'s contract this call proves,
+        /// one entry per clause: each one proved is not checked (design
+        /// 436). Empty, as for every call but a direct one, when none is.
+        proved: Box<[bool]>,
     },
     /// A call of a std member, receiver first, or a std constant (no
     /// arguments); `op` indexes [`Program::std`]. `ord` is the order the

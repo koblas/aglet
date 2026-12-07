@@ -349,7 +349,12 @@ impl<'c, 'a> Body<'c, 'a> {
             Arg::Mut(p) => place_expr(p),
         };
         match target {
-            Target::Func(func) => Expr::Call { func, args, loc },
+            Target::Func(func) => Expr::Call {
+                func,
+                args,
+                loc,
+                proved: Box::default(),
+            },
             Target::Fail(what) => mono::fail(what, loc),
             Target::Builtin(b) => {
                 let mut it = args.into_iter().map(value);
@@ -1381,6 +1386,10 @@ impl<'c, 'a> Body<'c, 'a> {
             func,
             args: out,
             loc,
+            proved: facts
+                .and_then(|f| f.proved.get(&n))
+                .cloned()
+                .unwrap_or_default(),
         }
     }
 
@@ -1399,6 +1408,7 @@ impl<'c, 'a> Body<'c, 'a> {
             func,
             args: vec![Arg::Value(self.expr(recv))],
             loc: self.loc(n),
+            proved: Box::default(),
         }
     }
 

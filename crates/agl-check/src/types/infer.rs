@@ -350,9 +350,9 @@ pub(crate) struct Walk<'e, 'a> {
     node_tys: Vec<(u32, Ty)>,
     /// Each `/` and `%`: its divisor is judged after the file (E0710).
     div_sites: Vec<u32>,
-    /// The package functions with a `requires` clause found as callees,
-    /// by callee node, and whether the call passes a receiver (design 286).
-    req_callees: HashMap<u32, (crate::items::Item, bool)>,
+    /// The functions with a `requires` clause found as callees, by callee
+    /// node, and whether the call passes a receiver (designs 286, 436).
+    req_callees: HashMap<u32, (interval::Callee, bool)>,
     /// Each call to one: its `requires` clauses are judged after the file
     /// (E0701).
     req_sites: Vec<interval::ReqSite>,
@@ -736,6 +736,10 @@ pub(crate) struct Facts {
     /// a method's callee, an associated function, a std module's function
     /// or constant. The owner is its `impl` header's type, or its module.
     pub(crate) std: HashMap<u32, StdFact>,
+    /// Each call to a package function that proves a `requires` clause of
+    /// its callee: one entry per `requires` clause, in declaration order,
+    /// whether the call proves it, so its check is dropped (design 436).
+    pub(crate) proved: HashMap<u32, Box<[bool]>>,
     /// Each `old(e)` call of an `ensures` clause, and each `result` there
     /// that names the result (DOC-SPEC 12; OL-2): lowering reads these.
     pub(crate) old_calls: HashSet<u32>,
@@ -3468,14 +3472,14 @@ impl Walk<'_, '_> {
         let conversion = self.conversions.contains_key(&call_node);
         let req_callee = self.req_callees.remove(&callee_node);
         if self.shape_fits(&callee, &args) {
-            let mut req = req_callee.map(|(item, recv)| {
+            let mut req = req_callee.map(|(callee, recv)| {
                 let receiver = recv
                     .then(|| self.ast.nodes(callee_node).next())
                     .flatten()
                     .map(|r| ("self".to_string(), r));
                 interval::ReqSite {
                     call: call_node,
-                    item,
+                    callee,
                     args: receiver.into_iter().collect(),
                 }
             });
@@ -5751,7 +5755,8 @@ impl Walk<'_, '_> {
             let mut prover = interval::Prover::new(self);
             prover.sites(&proofs, &mut found);
             prover.divisors(&self.div_sites, &mut found);
-            prover.requires(&self.req_sites, &mut found);
+            let proved = prover.requires(&self.req_sites, &mut found);
+            self.facts.proved.extend(proved);
         }
         self.out.append(&mut found);
         self.opaque_mut_args();

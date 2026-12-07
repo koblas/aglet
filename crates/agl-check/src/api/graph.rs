@@ -9,8 +9,9 @@
 //! the types it is given, or, on a type parameter or an undecided type,
 //! every package impl of it (design 069). A function that owns a foreign
 //! resource may abandon it, which runs its C symbol. The std adds no trap of its
-//! own but where its signature has a contract, and no contract is proved
-//! statically, so every `requires` and `ensures` can trap. A dependency is
+//! own but where its signature has a contract. Every `requires` and
+//! `ensures` is taken to trap, though a call may drop a `requires` it
+//! proves (design 436; precision is #458). A dependency is
 //! not checked here, so using one, or dispatching on a value that may be of
 //! a dependency's type (a type parameter or an untyped value), can raise
 //! anything, and reaches foreign code when the manifest grants any

@@ -1,0 +1,52 @@
+module app
+
+import std.rand
+
+// `Seeded.int` and `Secure.int` declare `requires low <= high`
+// (DOC-SPEC 13, std.rand). A call whose arguments make it true, or
+// leave it unknown, is not an E0701 (decisions RQ-1, RQ-8).
+fn ordered(seed: Int) -> Int {
+  var g = rand.Seeded.from(seed)
+  return g.int(low: 1, high: 10)
+}
+
+fn equal_bounds(seed: Int) -> Int {
+  var g = rand.Seeded.from(seed)
+  return g.int(low: 7, high: 7)
+}
+
+fn negative_bounds(seed: Int) -> Int {
+  var g = rand.Seeded.from(seed)
+  return g.int(low: -10, high: -1)
+}
+
+// The guard narrows `a` and `b`.
+fn narrowed(seed: Int; a: Int, b: Int) -> Int {
+  var g = rand.Seeded.from(seed)
+  if a <= b {
+    return g.int(low: a, high: b)
+  }
+  return 0
+}
+
+// Nothing is known of `a` and `b`: checked at run time.
+fn unknown(seed: Int; a: Int, b: Int) -> Int {
+  var g = rand.Seeded.from(seed)
+  return g.int(low: a, high: b)
+}
+
+fn secure(io: Io) -> Int {
+  let s = rand.Secure.from(io.rand)
+  return s.int(low: 1, high: 6)
+}
+
+fn secure_unknown(io: Io, low: Int) -> Int {
+  let s = rand.Secure.from(io.rand)
+  return s.int(low: low, high: 6)
+}
+
+// A call inside a lambda is judged like any other.
+fn in_lambda(io: Io) -> Int {
+  let roll = fn(s: rand.Secure) { s.int(low: 1, high: 6) }
+  return roll(rand.Secure.from(io.rand))
+}

@@ -1,0 +1,55 @@
+module app
+
+// Each call below makes its callee's `requires` clauses true at every
+// value its arguments allow, so the run-time check of those clauses is
+// dropped (DOC-SPEC 12; decisions RQ-6, RQ-7). The calls still run and
+// give the same results.
+fn positive(n: Int) -> Int
+  requires n > 0
+{
+  n * 10
+}
+
+fn in_range(n: Int) -> Int
+  requires n >= 0 && n <= 100
+  requires n != 50
+{
+  n + 1
+}
+
+type Score = Int in 0..=100
+
+impl Score {
+  fn above(self, floor: Int) -> Bool
+    requires self >= 0
+  {
+    self > floor
+  }
+}
+
+fn literal() -> Int {
+  positive(3)
+}
+
+fn narrowed(n: Int) -> Int {
+  if n > 0 {
+    return positive(n)
+  }
+  return 0
+}
+
+fn refined(n: Positive) -> Int {
+  positive(n)
+}
+
+// The first clause is proved, the second is not: only it is checked.
+fn half_proved(n: Int) -> Int {
+  if n >= 0 && n <= 100 {
+    return in_range(n)
+  }
+  return 0
+}
+
+fn receiver(s: Score) -> Bool {
+  s.above(10)
+}

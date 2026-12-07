@@ -1,0 +1,53 @@
+module app
+
+import std.rand
+
+// `Seeded.int` and `Secure.int` declare `requires low <= high`
+// (DOC-SPEC 13, std.rand): arguments that make it false at every value
+// are E0701, one per call (decisions RQ-1, RQ-4, RQ-8).
+fn reversed(seed: Int) -> Int {
+  var g = rand.Seeded.from(seed)
+  return g.int(low: 10, high: 1)
+}
+
+fn secure_reversed(io: Io) -> Int {
+  let s = rand.Secure.from(io.rand)
+  return s.int(low: 6, high: 1)
+}
+
+// The else branch knows `a > 5`.
+fn narrowed_else(seed: Int; a: Int) -> Int {
+  var g = rand.Seeded.from(seed)
+  if a <= 5 {
+    return 0
+  } else {
+    return g.int(low: a, high: 5)
+  }
+}
+
+fn negative(seed: Int) -> Int {
+  var g = rand.Seeded.from(seed)
+  return g.int(low: -1, high: -5)
+}
+
+// An argument with its own error is that error alone: one E0201, no
+// E0701.
+fn literal_out_of_range(seed: Int) -> Int {
+  var g = rand.Seeded.from(seed)
+  return g.int(low: 99999999999999999999999, high: 1)
+}
+
+// An argument that does not resolve is its E0199 alone, no E0701.
+fn unresolved(seed: Int) -> Int {
+  var g = rand.Seeded.from(seed)
+  return g.int(low: nope, high: 1)
+}
+
+// A bound with an error taints the argument's interval: its error
+// alone, no E0701 (decision IV-19b).
+type Low = Int in -99999999999999999999999..=-1
+
+fn tainted(seed: Int; l: Low) -> Int {
+  var g = rand.Seeded.from(seed)
+  return g.int(low: 0, high: l)
+}
