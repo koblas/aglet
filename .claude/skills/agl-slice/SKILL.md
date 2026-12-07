@@ -36,10 +36,10 @@ A slice is one step, or a part of one step, of the DOC-SPEC 15 build order (1 le
 2. **Design note.** A slice that adds a module, a data structure, a public API between crates, or a choice the spec leaves open gets `docs/design/NNN-<slug>.md`, from the template in `docs/design/README.md`. Keep it to a page: what is in scope, the data types, how errors recover, the spec gaps and the choice made for each, and the conformance cases planned. A slice with none of these skips the note and says so in one line.
 3. **Design review.** Spawn `spec-reviewer` on the note (`mode: design`). Fix every BLOCKER and MAJOR before you write code. This step is the cheap one. A wrong design found after implementation costs about ten times as much.
 4. **Conformance first.** Write the cases in the layout DOC-SPEC 15 gives (`conformance/<kind>/XNNN-name/`, decision C-4): at least one accepting and one rejecting case per rule and per error code. Do not bless the expected files yet; the slice is red now.
-5. **Implement.** Follow `rust-compiler`. Use the narrow loop while working (`cargo test -p <crate> <filter>`). Do not run the full gate after every edit. To see whether the code compiles, run `cargo clippy -p <crate> --all-targets -- -D warnings` instead of `cargo build`: it costs the same and finds the lints the gate would otherwise fail on. Change files with the Edit tool and read them with Read or `rg`; a `python3` or `sed -i` rewrite through Bash costs more and can miss without saying so.
-6. **Bless and read.** Run `UPDATE_EXPECT=1 cargo test --test conformance`, then read every new or changed expected file as a reviewer would. A blessed cascade, a wrong span or an unfixable fix is a bug, not a baseline.
-7. **Verify.** Run `.claude/scripts/verify.sh` once and report its `rc=` lines. Every line must be `rc=0`. The script applies `cargo fmt` itself and names the files it rewrote; commit them, and do not run `cargo fmt` as a step of your own first.
-8. **Code review.** Spawn `spec-reviewer` (`mode: diff`) and `rust-reviewer` in parallel on the diff since the slice started. Do one fix pass over their BLOCKER and MAJOR findings, then re-run `verify.sh`. For each MINOR, either fix it or defer it to a `deferred` issue (see *Tracking work in issues*) and list it in the commit body. At most two rounds: a second runs only if the fix pass changed the design or a ruling changed the code, covers only the fix commits, and reports only BLOCKER and MAJOR. Anything still open after round two is a `deferred` issue, or goes to the user if it is a BLOCKER.
+5. **Implement, in a subagent.** Commit the note and the red cases (`wip: cases`), then spawn `slice-builder` with the brief under *Handing off the build*. It writes the Rust, blesses the expected files, runs the gate and commits. Do not run the edit-and-test loop in this session: each of its calls would re-send the whole design conversation, and it is where most of a slice's calls are. While it runs, do nothing that touches the working tree. Build here only when the change is a few lines in one file. If it reports `blocked`, settle the question (the note, a decision, a ruling issue), then `SendMessage` the same builder; do not spawn a second one.
+6. **Read what was blessed.** The builder blessed with `UPDATE_EXPECT=1 cargo test --test conformance`. Read every new or changed expected file as a reviewer would, from `git diff <base>..HEAD -- conformance`, and check the report's "changed outside the slice" and "departures from the note" lines against the diff. A blessed cascade, a wrong span or an unfixable fix is a bug, not a baseline: send it back to the builder.
+7. **Verify.** Run `.claude/scripts/verify.sh` once yourself and report its `rc=` lines; the builder's report is a claim, not the gate. Every line must be `rc=0`. The script applies `cargo fmt` itself and names the files it rewrote; commit them, and do not run `cargo fmt` as a step of your own first.
+8. **Code review.** Spawn `spec-reviewer` (`mode: diff`) and `rust-reviewer` in parallel on the diff since the slice started. Do one fix pass over their BLOCKER and MAJOR findings: `SendMessage` the findings to the same `slice-builder`, which still holds the code in context, then re-run `verify.sh`. For each MINOR, either fix it or defer it to a `deferred` issue (see *Tracking work in issues*) and list it in the commit body. At most two rounds: a second runs only if the fix pass changed the design or a ruling changed the code, covers only the fix commits, and reports only BLOCKER and MAJOR. Anything still open after round two is a `deferred` issue, or goes to the user if it is a BLOCKER.
 9. **Record and commit.**
    - Record each choice the spec left open in `docs/decisions.md`, with the case that pins it. These are candidates for DOC-SPEC 16; do not write them into the spec doc.
    - Record each choice by adding rows or a section; do not rewrite or reorder what is there. `.gitattributes` merges the file by union, so two slices that both append never conflict.
@@ -58,6 +58,25 @@ Open work lives in GitHub issues on `koblas/aglet`, not in a file. `docs/open-it
 - Check for a duplicate before you open an issue, with one search: `gh issue list --state open --search "<code or id>" --json number,title,labels --jq '.[] | "\(.number) \([.labels[].name] | join(",")) \(.title)"'`.
 - The labels are fixed, so do not run `gh label list`. Kinds: `deferred`, `ruling`, `slice`. Areas: `lexer`, `parser`, `fmt`, `check`, `interp`, `cli`, `conformance`, `examples`, `perf`.
 - Read an issue once, as `gh issue view <n> --json title,body,labels --jq '.title, .body'`. Add `comments` to the fields only when a ruling was given in a comment.
+
+## Handing off the build
+
+The builder knows nothing of this conversation. Its brief is the whole hand-off:
+
+```
+Slice: <name> (#<issue>)
+Note: docs/design/NNN-<slug>.md (reviewed at <short sha>)
+Base: <short sha of the wip: cases commit>
+Spec: DOC-SPEC <sections>, cache ~/.cache/agl-spec/<tab>@rev<N>.md; pitfalls IMP-<n>
+Cases, all red now: <conformance paths>
+Codes owned: <E-codes, with the rule each one enforces in a phrase>
+Where it goes: <crates and modules, from the note>
+Decided already: <choices from the note and decisions.md the code must follow>
+Out of scope: <what a later slice does>
+```
+
+Do not paste the note or the spec into the brief; the builder reads the files. What comes
+back is a report of at most 400 words with a commit to check.
 
 ## Running reviews
 
@@ -115,6 +134,7 @@ A BLOCKER is fixed before commit, or overruled with a stated reason the user agr
 **Models.** The models are set in the agents' frontmatter:
 - `spec-reviewer` runs on Opus, because tracing rules across a large spec is the deep work.
 - `rust-reviewer` runs on Sonnet.
+- `slice-builder` runs on Opus: a wrong implementation costs a review round, which costs more than the model.
 
 Give any ad-hoc subagent the cheapest model that fits:
 - `model: "haiku"` for locating code, listing callers or summarising a file.

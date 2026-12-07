@@ -13,12 +13,13 @@ invoke `agl-slice`.
 
 | Piece | What it is |
 | --- | --- |
-| `agl-slice` skill | Two lanes. **Direct** covers tooling, refactors and known-fix bugs. **Slice** covers spec behaviour and runs: orient, design note, design review, conformance cases first, implement, verify, code review (two rounds at most), one fix pass, record, commit, one PR against `main`. One session per slice |
+| `agl-slice` skill | Two lanes. **Direct** covers tooling, refactors and known-fix bugs. **Slice** covers spec behaviour and runs: orient, design note, design review, conformance cases first, implement (in `slice-builder`), verify, code review (two rounds at most), one fix pass, record, commit, one PR against `main`. One session per slice |
 | `agl-spec` skill | Reading the spec doc, and what to do when it is silent or wrong |
 | `rust-compiler` skill | Crate layout, the front-end contract, diagnostics, tests, blessing |
 | `handoff` skill | Ends a phase: brings the note, decisions and issues up to date, commits, and prints the next session's prompt |
 | `spec-reviewer` agent (Opus) | Design review of `docs/design/*.md`, then the diff checked against the spec, the invariants and conformance coverage |
 | `rust-reviewer` agent (Sonnet) | Implementation quality: panics, recovery, boundaries, simplicity, tests |
+| `slice-builder` agent (Opus) | Implements a slice from its reviewed note and red cases in its own context, blesses, runs the gate, commits; also applies the fix pass |
 | `.claude/scripts/verify.sh` | The gate: fmt (applied, so commit what it rewrites), clippy with `-D warnings`, tests. Prints `rc=` per step |
 | `docs/decisions.md` | Choices the spec left open, each pinned by a case. These are candidates for DOC-SPEC 16 |
 | GitHub issues | Every open item, labelled `deferred` (put-off work), `ruling` (a spec question for the user) or `slice` (a planned slice), plus an area. A phase that defers work opens an issue; a PR that finishes one says `Fixes #n` in its body. `docs/open-items.md` only points there |
