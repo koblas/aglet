@@ -1,0 +1,22 @@
+module app
+
+// The safe fix of E0170 renames the member token inside an interpolation
+// placeholder and inside a closure typed from the expected function type.
+
+type Box = { width: Int }
+
+impl Box {
+  fn size(self) -> Int
+    deprecated use Box.area
+  { 0 }
+
+  fn area(self) -> Int {
+    self.width
+  }
+}
+
+fn shown(b: Box) -> String { f"{b.size()}" }
+
+fn mapped(xs: List<Box>) -> List<Int> {
+  xs.map(fn(x) { x.size() })
+}
