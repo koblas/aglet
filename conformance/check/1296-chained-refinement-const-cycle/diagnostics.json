@@ -1,0 +1,37 @@
+[
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `list_cap` needs its own value: its initializer checks a value against `ListCapped`, which reads `list_cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 24,
+            "line": 40
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 21,
+            "line": 40
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 40
+      }
+    }
+  }
+]

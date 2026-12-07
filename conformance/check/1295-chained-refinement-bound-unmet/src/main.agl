@@ -1,0 +1,38 @@
+module app
+
+interface Named {
+  fn name(self) -> String
+}
+
+fn g<T: Named>(x: T) -> String {
+  x.name()
+}
+
+type Word = String matching "[a-z]+"
+
+type LongWord = Word len 3..=8
+
+type L3 = LongWord len 4..=8
+
+// No level of the chain, nor `String`, implements `Named`.
+fn use_it(w: L3) -> String {
+  g(w)
+}
+
+// An interface whose member returns `Self` is not a refinement's, at any
+// depth, though `Word` implements it.
+interface Mk {
+  fn dup(self) -> Self
+}
+
+impl Mk for Word {
+  fn dup(self) -> Word { self }
+}
+
+fn h<T: Mk>(x: T) -> T {
+  x.dup()
+}
+
+fn u3(w: L3) -> L3 {
+  h(w)
+}

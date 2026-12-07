@@ -1,0 +1,24 @@
+module app
+
+// The impl of `Word` is found from two and three levels down.
+fn test_two_levels(t: Test) {
+  let w: LongWord = "abcd"
+  t.equal(g(w), want: "word abcd")
+}
+
+fn test_three_levels(t: Test) {
+  let w: L3 = "abcde"
+  t.equal(g(w), want: "word abcde")
+}
+
+fn test_direct(t: Test) {
+  let w: L3 = "abcde"
+  t.equal(w.name(), want: "word abcde")
+}
+
+fn test_forced_middle(t: Test) {
+  let w: T3 = "abcde"
+  t.equal(Named.name(w), want: "mid abcde")
+  t.equal(Titled.name(w), want: "title abcde")
+  t.equal(g(w), want: "mid abcde")
+}

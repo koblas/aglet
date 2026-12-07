@@ -550,13 +550,10 @@ fn dispatched(
     let e = env.impl_for(t, iface)?;
     let it = e.methods.get(member)?;
     let k = index.get(&(it.unit, it.node)).copied()?;
-    let mut binds = Vec::new();
-    if fit_params(&e.target, e.node, t, &mut binds) {
-        return Some((k, binds));
-    }
-    binds.clear();
-    let base = env.refinement_base(t)?;
-    fit_params(&e.target, e.node, &base, &mut binds).then_some((k, binds))
+    env.levels(t).find_map(|level| {
+        let mut binds = Vec::new();
+        fit_params(&e.target, e.node, &level, &mut binds).then_some((k, binds))
+    })
 }
 
 /// The edges generic instances add (decision TL-11e). `P(f)`, the type

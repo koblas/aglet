@@ -1,0 +1,39 @@
+module app
+
+interface Named {
+  fn name(self) -> String
+}
+
+fn g<T: Named>(x: T) -> String {
+  x.name()
+}
+
+type Word = String matching "[a-z]+"
+
+impl Named for Word {
+  fn name(self) -> String { f"word {self}" }
+}
+
+type LongWord = Word len 3..=8
+
+type L3 = LongWord len 4..=8
+
+// Both of `MidTag`'s interfaces have `name`, so a call to it takes the
+// interface path; the impls sit on the middle level of the chain.
+interface Titled {
+  fn name(self) -> String
+}
+
+type Tag = String matching "[a-z]+"
+
+type MidTag = Tag len 3..=8
+
+type T3 = MidTag len 4..=8
+
+impl Named for MidTag {
+  fn name(self) -> String { f"mid {self}" }
+}
+
+impl Titled for MidTag {
+  fn name(self) -> String { f"title {self}" }
+}

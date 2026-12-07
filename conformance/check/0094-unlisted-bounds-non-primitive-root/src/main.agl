@@ -1,0 +1,14 @@
+module app
+
+// Bounds that are values of a non-primitive root: no diagnostic at the
+// declarations.
+type L1 = List<Int> in [1]..=[2]
+
+type O1 = Option<Int> in None..=Some(3)
+
+type Short = List<Int> len 0..=3
+
+type L2 = Short in [1]..=[1, 2]
+
+// A root that mentions a type parameter leaves its bounds unread (#477).
+type S<T> = List<T> in [1]..=["a"]

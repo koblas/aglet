@@ -1,0 +1,46 @@
+module app
+
+// `Word` has two `name` methods, so `w.name()` is E0220 and the interface
+// path is the call's only spelling. `Named.name(w)` and `Titled.name(w)`
+// find `Word`'s impls from two and three levels down, in a body and in a
+// constant's evaluation.
+interface Named {
+  fn name(self) -> String
+}
+
+interface Titled {
+  fn name(self) -> String
+}
+
+type Word = String matching "[a-z]+"
+
+impl Named for Word {
+  fn name(self) -> String { f"n {self}" }
+}
+
+impl Titled for Word {
+  fn name(self) -> String { f"t {self}" }
+}
+
+type LongWord = Word len 3..=8
+
+type L3 = LongWord len 4..=8
+
+fn p(w: L3) -> String {
+  Named.name(w)
+}
+
+fn q(w: LongWord) -> String {
+  Titled.name(w)
+}
+
+fn s(w: L3) -> String {
+  Titled.name(w)
+}
+
+let k: Int = r()
+
+fn r() -> Int {
+  let w: L3 = "abcde"
+  return Named.name(w).len()
+}

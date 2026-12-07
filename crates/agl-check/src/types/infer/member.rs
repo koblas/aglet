@@ -2297,7 +2297,8 @@ impl Walk<'_, '_> {
         let base = self.env.refinement_base(&r).unwrap_or_else(|| r.clone());
         let pkg = |t: &Ty, w: &Self| matches!(t, Ty::Named(Def::Pkg { .. }, _)) && w.env.closed(t);
         let complete = matches!(iface, Def::Pkg { .. }) || pkg(&base, self);
-        if complete && self.env.impl_for(&r, iface).is_none() {
+        // A chain on a cycle has its own E0254.
+        if complete && self.env.impl_for(&r, iface).is_none() && !self.env.meets_cycle(&r) {
             let rn = self.name_of(&r);
             let at = match (receiver, &first) {
                 (Some(_), Some((a, _))) => self.ast.span(*a),
@@ -2314,6 +2315,17 @@ impl Walk<'_, '_> {
             return Ty::Unknown;
         }
         self.iface_path_resource(&r, iface, self.ast.span(pc.callee));
+        // The call runs the impl of the receiver's nearest level that has
+        // one (decision IV-22b), which unifying `Self` with the parameter
+        // stripped: the fact records the receiver's own type.
+        if receiver.is_some()
+            && self.env.refinement_base(&r).is_some()
+            && !super::super::bounds::is_arithmetic(iface)
+            && self.env.impl_for(&r, iface).is_some()
+            && let Some(d) = self.facts.dispatch.get_mut(&pc.callee)
+        {
+            d.self_ty = r.clone();
+        }
         // A std type and a std interface (`stream.Source.fill(mut r, …)`):
         // its impl lines are its whole list (SL-21, SL-28), so the path is
         // a second spelling of `r.fill(…)` or names a type that is not one.
@@ -2416,10 +2428,13 @@ impl Walk<'_, '_> {
             return;
         };
         let (unit, owner) = (e.unit, e.node);
-        let mut binds = Vec::new();
-        if !crate::types::env::fit(&e.target, owner, r, 0, &mut binds) {
+        // The impl's parameters are bound at the level it was found for.
+        let Some(binds) = self.env.levels(r).find_map(|l| {
+            let mut binds = Vec::new();
+            crate::types::env::fit(&e.target, owner, &l, 0, &mut binds).then_some(binds)
+        }) else {
             return;
-        }
+        };
         let params: Vec<ParamId> = self
             .env
             .ast(unit)

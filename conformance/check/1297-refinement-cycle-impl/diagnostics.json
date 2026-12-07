@@ -1,0 +1,92 @@
+[
+  {
+    "code": "E0254",
+    "docs": "agl explain E0254",
+    "fixes": [],
+    "message": "the bases of `C2` lead back to it, so it has no root: it refines `C1`, which refines `C2`; a chain of refinement bases must end at a type that is not a refinement",
+    "related": [
+      {
+        "message": "`C1` refines `C2` here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 14
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 14
+          }
+        }
+      }
+    ],
+    "rule": "refinement-base-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0254",
+    "docs": "agl explain E0254",
+    "fixes": [],
+    "message": "the bases of `B` lead back to it, so it has no root: it refines `A`, which refines `B`; a chain of refinement bases must end at a type that is not a refinement",
+    "related": [
+      {
+        "message": "`A` refines `B` here",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 26
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 26
+          }
+        }
+      }
+    ],
+    "rule": "refinement-base-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0254",
+    "docs": "agl explain E0254",
+    "fixes": [],
+    "message": "`S` is its own base, so it has no root: a chain of refinement bases must end at a type that is not a refinement",
+    "related": [],
+    "rule": "refinement-base-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 48
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 48
+      }
+    }
+  }
+]

@@ -1,0 +1,9 @@
+module app
+
+type Word = String matching "[a-z]+"
+
+// `String` already implements `Show`: one E0231, though the package has a
+// test file.
+impl Show for Word {
+  fn show(self) -> String { "w" }
+}
