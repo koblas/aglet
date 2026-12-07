@@ -60,6 +60,7 @@ The dependency rule is that the arrows point toward syntax:
 - **Narrow loop while working**, for example `cargo nextest run -p agl-syntax lexer::` (or `cargo test`). Run the full `.claude/scripts/verify.sh` once, at the end.
 - **The edit loop is clippy, not `check`:** `cargo clippy -p <every crate you touched> --all-targets --keep-going -- -D warnings`. `check` hides lints until the gate runs, and without `--keep-going` a signature change reports one crate per round. (From heph.)
 - **Wrap anything that can hang in `timeout`**, for example `timeout 120 cargo test -p agl-syntax <name>`. A lexer or parser loop that makes no progress looks like a slow test until a timeout gives it an exit code.
-- **Before changing a signature,** run `rg -n '\.name\('` to find every caller, tests included. The caller list is the size of the change.
+- **Find code with the LSP tool first** (rust-analyzer, from the `rust-analyzer-lsp` plugin and devenv's toolchain): go to definition, find references, list a file's symbols. One call answers what a chain of `rg` and `sed -n` reads answers in five, and it does not miss a caller through a re-export or a trait. Fall back to `rg` for text that is not a symbol (an error code, a string, a comment), and when the tool reports no server.
+- **Before changing a signature,** find every caller, tests included: LSP references on the function, or `rg -n '\.name\('`. The caller list is the size of the change.
 - **No tests that only assert a value just set,** and no tests that assert something is absent after a refactor. Test behaviour.
 - **Never pipe a gate command** through `head`, `tail` or `grep` without `set -o pipefail`. A pipe masks the exit status.
