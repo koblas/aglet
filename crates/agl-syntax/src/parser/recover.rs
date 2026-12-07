@@ -39,6 +39,23 @@ fn skip_one(p: &mut Parser<'_>, nest: &mut Vec<(TokenKind, usize)>) {
     p.bump_quiet(super::continues(k));
 }
 
+/// At a `}` the indentation pass paired with a `{` the skip opened: the
+/// `}` closes that `{`, and the brackets opened since are unclosed there
+/// (note 347). True when it consumed the `}`; the skip's stop rules then
+/// apply as before, so a `)` after it goes to whoever opened the `(`.
+fn close_repaired(p: &mut Parser<'_>, nest: &mut Vec<(TokenKind, usize)>, start: usize) -> bool {
+    let Some(o) = p.repaired_partner(p.cur.current_index()) else {
+        return false;
+    };
+    let Some(pos) = nest.iter().rposition(|&(_, n)| n == o) else {
+        return false;
+    };
+    let above = nest.split_off(pos + 1);
+    p.report_swallowed(&above, start);
+    skip_one(p, nest);
+    true
+}
+
 /// The closer of the innermost bracket a skip opened.
 fn top(nest: &[(TokenKind, usize)]) -> Option<TokenKind> {
     nest.last().map(|&(c, _)| c)
@@ -81,6 +98,9 @@ fn skip(p: &mut Parser<'_>, arm: bool) {
     let mut nest = Vec::new();
     let mut first = true;
     loop {
+        if close_repaired(p, &mut nest, start) {
+            continue;
+        }
         let k = p.current();
         let stop = if first {
             k == TokenKind::Newline || p.at_any_closer()
@@ -123,9 +143,13 @@ pub(crate) fn skip_to_closer(p: &mut Parser<'_>) -> bool {
         if k == TokenKind::Eof {
             break false;
         }
-        // A `}` the indentation pass gave to an enclosing `{` ends the
-        // skip whatever is nested: the bodies opened since are unclosed
-        // (note 067).
+        // `nest` is empty until a token moved, so `moved` is already set.
+        if close_repaired(p, &mut nest, start) {
+            continue;
+        }
+        // A `}` the indentation pass gave to an enclosing `{` the skip did
+        // not open ends the skip whatever is nested: the bodies opened
+        // since are unclosed (note 067).
         if let Some(o) = p.repaired_partner(p.cur.current_index()) {
             break p.cur.region().and_then(|r| r.opener) == Some(o);
         }

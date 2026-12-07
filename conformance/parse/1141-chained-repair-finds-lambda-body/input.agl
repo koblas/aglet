@@ -1,0 +1,11 @@
+module m
+
+fn f(xs: List<Int>, c: Bool) -> Int {
+  if c {
+    let k = xs.map(|x| {
+      x + 1
+    let j = 3
+    j
+  }
+  0
+}

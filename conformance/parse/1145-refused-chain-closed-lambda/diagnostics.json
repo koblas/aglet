@@ -10,13 +10,13 @@
             "replace": "}",
             "span": {
               "end": {
-                "col": 2,
-                "line": 15
+                "col": 4,
+                "line": 9
               },
               "file": "input.agl",
               "start": {
-                "col": 2,
-                "line": 15
+                "col": 4,
+                "line": 9
               }
             }
           }
@@ -30,33 +30,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 22,
-        "line": 10
+        "col": 38,
+        "line": 3
       },
       "file": "input.agl",
       "start": {
-        "col": 21,
-        "line": 10
-      }
-    }
-  },
-  {
-    "code": "E0050",
-    "docs": "agl explain E0050",
-    "fixes": [],
-    "message": "expected `=>`, found `}`",
-    "related": [],
-    "rule": "unexpected-token",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 2,
-        "line": 15
-      },
-      "file": "input.agl",
-      "start": {
-        "col": 1,
-        "line": 15
+        "col": 37,
+        "line": 3
       }
     }
   }

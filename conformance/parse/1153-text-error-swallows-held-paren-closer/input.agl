@@ -1,0 +1,7 @@
+module m
+
+fn f(c: Bool) -> Int {
+  if c {
+    let k = h(@, `a)}`
+  0
+}

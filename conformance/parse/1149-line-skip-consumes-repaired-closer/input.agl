@@ -1,0 +1,9 @@
+module m
+
+fn f() {
+  let a = 1 2 g(fn(x) {
+    h(fn(y) {
+      y
+  })
+  0
+}
