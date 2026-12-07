@@ -1,6 +1,6 @@
 //! Foreign items (spec section 8, "Foreign functions"; design 313): the
-//! grant a package needs to declare them (E0900), and the types a foreign
-//! signature may hold (E0901).
+//! grant a package needs to declare them (E0900), the types a foreign
+//! signature may hold (E0901), and the C symbol each one names (E0902).
 
 use crate::api::CAPABILITIES;
 use crate::manifest::Manifest;
@@ -9,7 +9,7 @@ use crate::types::{Def, Env, Mode, Prim, Ty, plain, result_type};
 use agl_syntax::diag::Related;
 use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind, TokenKind};
 
-/// Reports E0900 and E0901 for every unit of the package into `out`,
+/// Reports E0900, E0901 and E0902 for every unit of the package into `out`,
 /// indexed like `env.units`.
 pub(crate) fn check(env: &Env<'_>, manifest: &Manifest, out: &mut [Vec<Diagnostic>]) {
     // A malformed `foreign` is its own E0999 (decision SI-16).
@@ -23,6 +23,7 @@ pub(crate) fn check(env: &Env<'_>, manifest: &Manifest, out: &mut [Vec<Diagnosti
             continue;
         };
         for f in foreign_items(&ast) {
+            symbol(&ast, f, o);
             if ast.has_keyword(f, Keyword::Fn) {
                 signature(env, unit, &ast, f, o);
             }
@@ -38,6 +39,51 @@ fn foreign_items(ast: &Ast<'_>) -> Vec<u32> {
     ast.nodes(root)
         .filter(|&n| ast.kind(n) == Some(SyntaxKind::ForeignDecl))
         .collect()
+}
+
+/// E0902 when the text after `=` of foreign item `f` is not a C
+/// identifier, `[A-Za-z_][A-Za-z0-9_]*` (spec section 8, rule 2). An `f`
+/// literal is E0910's, so it gets no E0902.
+fn symbol(ast: &Ast<'_>, f: u32, out: &mut Vec<Diagnostic>) {
+    let Some(lit) = ast.node_of(f, SyntaxKind::StringLit) else {
+        return;
+    };
+    if ast.str_form(lit).is_none_or(|form| form.embeds()) {
+        return;
+    }
+    let text: String = ast
+        .tokens(lit)
+        .filter_map(|t| ast.token(t))
+        .filter(|tok| tok.kind == TokenKind::StrPart)
+        .filter_map(|tok| tok.value.as_deref())
+        .collect();
+    if c_identifier(&text) {
+        return;
+    }
+    let what = match named(ast, f) {
+        Some((noun, name, _)) => format!("the C symbol of {noun} `{name}`"),
+        None => "the C symbol of a foreign item".to_string(),
+    };
+    let why = if text.is_empty() {
+        "it is empty".to_string()
+    } else {
+        format!("`{}` is not a C identifier", text.escape_debug())
+    };
+    out.push(Diagnostic::error(
+        "E0902",
+        ast.span(lit),
+        format!(
+            "{what} must be a C identifier, a letter or `_` followed by letters, digits or `_`, but {why}: write the name the C library exports"
+        ),
+    ));
+}
+
+/// Whether `s` matches `[A-Za-z_][A-Za-z0-9_]*`.
+fn c_identifier(s: &str) -> bool {
+    let mut cs = s.chars();
+    cs.next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && cs.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
 /// One foreign item's noun and name, and the span of its name.

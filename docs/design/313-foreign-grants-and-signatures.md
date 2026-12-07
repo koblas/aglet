@@ -1,7 +1,7 @@
 # 313: foreign grants and foreign signatures
 
 **Implements:** DOC-SPEC 8 ("Simulation and the real world" bullet 3, "Foreign functions" rules
-1 and 4, the signature table), DOC-SPEC 14 (manifest `[grants]`). **Issues:** #315 (SI-D1),
+1, 2 (ruled in #360, rev 500) and 4, the signature table), DOC-SPEC 14 (manifest `[grants]`). **Issues:** #315 (SI-D1),
 #313 (TS-D1). **Pitfalls:** INV-11 (no silent bypass of a guarantee). **Status:** built
 
 ## Scope
@@ -128,3 +128,4 @@ would gain an E0901; for `native` only, `Secret` is replaced by a new private
 - spec-reviewer (design): fix-then-ship — 5 MAJOR fixed in the note (`self`/`Self`, dependency types SI-15, `-> ()`, `[grants]` shape SI-16, case coverage); 3 MINOR fixed (1085, SI-4 note, rule 3 deferred to #350)
 - spec-reviewer (review, cfa124bc): fix-then-ship — 2 MAJOR fixed in 6dfc67da (result rows pinned in 1133; rule 2 symbol text recorded as SI-18, ruling #360), 2 MINOR fixed (modifier span, cases 1136/1137)
 - rust-reviewer (review, cfa124bc): fix-then-ship — 2 MAJOR fixed in 6dfc67da (#313 counter counts impl scans, red-checked against both mutations; Option results pinned), 2 MINOR fixed (partly unresolved types shown as written, manifest parsed once)
+- Ruling #360 (DOC-SPEC rev 500) added E0902, a C symbol that is not a C identifier; built after review, pinned by `check/0046-foreign-symbols` and `check/1138-foreign-symbol-not-identifier`

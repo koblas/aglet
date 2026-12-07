@@ -1,0 +1,16 @@
+module app
+
+// Each symbol below is E0902, at its string.
+pub foreign resource type Stream = ""
+
+pub foreign resource type Frame = "free frame"
+
+pub foreign fn empty() -> Int = ""
+
+pub foreign fn spaced() -> Int = "ZSTD compressBound"
+
+pub foreign fn digit() -> Int = "2fast"
+
+pub foreign fn dashed() -> Int = "free-it"
+
+pub foreign fn dotted() -> Int = "lib.call"

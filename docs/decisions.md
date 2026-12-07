@@ -857,7 +857,7 @@ Part 1 of #159: `testing.host`, `http.get`, `http.send`, `http.text`, `Net.only`
 | SI-15 | A dependency's type in a foreign signature | Not judged: the bootstrap checks one package and cannot see whether it is that dependency's foreign resource type; it resolves to an unknown type, which gets no E0901 | `check/0045-foreign-signature-types` (`config.Config`) |
 | SI-16 | `[grants]` not a table, or `foreign` not a list of strings | E0999 at the value, and no E0900 for the package: the root cause is the manifest | `check/1132-foreign-grants-malformed`, `manifest::tests::grants_are_read_strictly` |
 | SI-17 | `self`, `Self` and `-> ()` in a foreign signature | `self` and `Self` are E0901 (a foreign fn is top-level, neither is in the table). A written `-> ()` is no result: E0010 alone | `check/1133-foreign-signature-type`, `check/1134-foreign-unit-result` |
-| SI-18 | The C symbol text after `=` (DOC-SPEC 8 rule 2) | Not checked: any plain literal is accepted (an `f` literal is E0910); the spec names no code for a bad symbol. Ruling asked in #360 | none yet: no code to pin |
+| SI-18 | The C symbol text after `=` (DOC-SPEC 8 rule 2) | **Ruled, #360, DOC-SPEC rev 500:** a C identifier, `[A-Za-z_][A-Za-z0-9_]*`, in a `foreign fn` and a `foreign resource type` alike; empty or other text is E0902 at the string. Checked on the literal's value, so an escape counts as the character it makes. An `f` literal is a parse error (E0050) and gets no E0902 | `check/0046-foreign-symbols`, `check/1138-foreign-symbol-not-identifier` |
 
 ## `agl fix` (design 066, DOC-SPEC rev 489)
 
