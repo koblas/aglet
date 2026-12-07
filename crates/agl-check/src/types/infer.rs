@@ -32,6 +32,7 @@ pub(super) use capture::second_class;
 mod bound_types;
 pub(super) use bound_types::{Phase, type_bounds};
 mod convert;
+mod diag_index;
 mod exhaust;
 mod interval;
 mod join;
@@ -211,6 +212,9 @@ pub(crate) struct Walk<'e, 'a> {
     /// `BinExpr`s that got an operator error, or hold one: the rest of
     /// the chain says nothing more.
     op_errs: HashSet<u32>,
+    /// The E0200 and E0197 spans in `out`, for the checks that ask
+    /// whether one is out already (#472).
+    diag_ix: std::cell::RefCell<diag_index::DiagIndex>,
     /// Interface and type paths called as functions, by `CallExpr`,
     /// resolved once their arguments are typed (design 015).
     path_calls: HashMap<u32, member::PathCall>,
@@ -250,8 +254,8 @@ pub(crate) struct Walk<'e, 'a> {
     /// Type arguments inferred at a call or constructor, judged against
     /// their parameter's bounds once the file is typed (design 018).
     bound_uses: Vec<BoundUse>,
-    /// See [`Typed::self_eq`].
-    self_eq: HashSet<Def>,
+    /// See [`Typed::laws`]; each with its `LawDecl`.
+    laws: Vec<(Def, u32, super::LawInfo)>,
     /// Callees of calls whose explicit type argument got E0440: they get
     /// no second one (design 025).
     sc_written: Vec<Span>,
@@ -293,6 +297,9 @@ pub(crate) struct Walk<'e, 'a> {
     /// Callee nodes that name a std or prelude function or method, until
     /// an argument gives one a function value (decision TL-11k).
     std_callees: HashSet<u32>,
+    /// Callee nodes that name a dependency's function, until an argument
+    /// holds a function value (decision TL-11l).
+    dep_callees: HashSet<u32>,
     /// Every node naming a package function, with the function.
     /// A dependency member is `None`: unchecked, so anything.
     fn_sites: Vec<(u32, Option<crate::items::Item>)>,
@@ -385,6 +392,8 @@ pub(crate) struct Walk<'e, 'a> {
     /// The type of every expression node, for the interval proofs
     /// (design 058). Settled after the file.
     node_tys: Vec<(u32, Ty)>,
+    /// Each node's latest entry in `node_tys`, for a lookup by node.
+    node_ty_at: HashMap<u32, usize>,
     /// Each `/` and `%`: its divisor is judged after the file (E0710).
     div_sites: Vec<u32>,
     /// Each `+ - * /` and prefix `-`: whether its result fits is judged
@@ -548,7 +557,7 @@ pub(crate) fn check_file(
         mode_misses: w.mode_misses.keys().map(|&p| w.ast.span(p)).collect(),
         of_drops: w.of_drops,
         statements: w.statements,
-        self_eq: w.self_eq,
+        laws: w.laws.into_iter().map(|(d, _, l)| (d, l)).collect(),
         reach: w.reach,
     }
 }
@@ -604,6 +613,7 @@ impl<'e, 'a> Walk<'e, 'a> {
             str_ops: HashSet::new(),
             value_mismatch: None,
             op_errs: HashSet::new(),
+            diag_ix: std::cell::RefCell::default(),
             path_calls: HashMap::new(),
             conversions: HashMap::new(),
             late_conversions: Vec::new(),
@@ -617,7 +627,7 @@ impl<'e, 'a> Walk<'e, 'a> {
             forall_sites: Vec::new(),
             targ_sites: HashMap::new(),
             bound_uses: Vec::new(),
-            self_eq: HashSet::new(),
+            laws: Vec::new(),
             sc_written: Vec::new(),
             capture_seen: HashSet::new(),
             mut_receivers: HashSet::new(),
@@ -634,6 +644,7 @@ impl<'e, 'a> Walk<'e, 'a> {
             api_sites: Vec::new(),
             item_reached: HashSet::new(),
             std_callees: HashSet::new(),
+            dep_callees: HashSet::new(),
             fn_sites: Vec::new(),
             of_sites: Vec::new(),
             dispatch_sites: Vec::new(),
@@ -662,6 +673,7 @@ impl<'e, 'a> Walk<'e, 'a> {
             let_lambdas: HashMap::new(),
             lit_args: HashMap::new(),
             node_tys: Vec::new(),
+            node_ty_at: HashMap::new(),
             div_sites: Vec::new(),
             arith_sites: Vec::new(),
             req_callees: HashMap::new(),
@@ -744,9 +756,9 @@ pub(crate) struct Typed {
     pub(crate) of_drops: HashSet<u32>,
     /// Plain literals typed `sql.Statement` (design 014).
     pub(crate) statements: HashSet<u32>,
-    /// Interfaces whose laws compare `Self` with `==` or `!=`: every
-    /// implementing type must be `Data` (DOC-SPEC 6, decision GN-10).
-    pub(crate) self_eq: HashSet<Def>,
+    /// Each interface's laws in declaration order, for the impl side of
+    /// E0250 (DOC-SPEC 6 and 12, decisions GN-10, LT-2c).
+    pub(crate) laws: super::Laws,
     /// The package functions each body reaches (design 026).
     pub(crate) reach: Vec<(Span, Reach)>,
     /// What lowering reads (design 028).
@@ -822,8 +834,9 @@ pub(crate) struct Facts {
     /// Each `+ - * < <= > >=` expression: its operands' type, a
     /// refinement as its base.
     pub(crate) ops: HashMap<u32, Ty>,
-    /// Each `+ - * /` and prefix `-` expression: its operands' type, a
-    /// refinement as its base (design 437).
+    /// Each `/` and prefix `-` expression: its operands' type, a
+    /// refinement as its base (design 437). `+ - *` have theirs in `ops`
+    /// alone: [`Facts::arith_ty`] reads both.
     pub(crate) arith: HashMap<u32, Ty>,
     /// Each of those whose result the interval rules prove fits its
     /// integer type's range, so it runs no check (design 437).
@@ -841,6 +854,14 @@ pub(crate) struct Facts {
     /// Each scoped literal that takes resources from its surroundings: the
     /// bindings it takes (design 048).
     pub(crate) lambda_takes: HashMap<u32, Vec<usize>>,
+}
+
+impl Facts {
+    /// The operands' type of arithmetic expression `n` (`+ - * /`, prefix
+    /// `-`), a refinement as its base.
+    pub(crate) fn arith_ty(&self, n: u32) -> Option<&Ty> {
+        self.arith.get(&n).or_else(|| self.ops.get(&n))
+    }
 }
 
 /// A call resolved through an interface (design 034): which impl runs is
@@ -1545,6 +1566,16 @@ impl Walk<'_, '_> {
                 self.fns.push((n, FnCx::Fn(sig.result)));
             }
             SyntaxKind::LawDecl => {
+                let mut law = super::LawInfo {
+                    name: self
+                        .ast
+                        .lower(n)
+                        .map_or("", |t| self.ast.text(t))
+                        .to_string(),
+                    params: Vec::new(),
+                    self_eq: false,
+                    flagged: false,
+                };
                 if let Some(list) = self.ast.node_of(n, SyntaxKind::ParamList) {
                     for p in self.ast.nodes(list) {
                         let written = self
@@ -1556,11 +1587,27 @@ impl Walk<'_, '_> {
                             .unwrap_or(Ty::Unknown);
                         if let Some(c) = written {
                             self.law_param_data(c, &ty);
+                            let span = self.ast.span(c);
+                            law.flagged |= self
+                                .out
+                                .iter()
+                                .any(|d| span.start <= d.span.start && d.span.end <= span.end);
                         }
+                        let name = self.ast.lower(p).map_or("", |t| self.ast.text(t));
+                        law.params
+                            .push((name.to_string(), self.name_of(&ty), ty.clone()));
                         if let Some(&id) = self.res.binds.get(&p) {
                             self.bindings.insert(id, ty);
                         }
                     }
+                }
+                // The interface is `Self`'s one bound (decision GN-10).
+                let iface = match &self.scope.self_ty {
+                    Some(Ty::Param(s)) => self.env.bounds(s).into_iter().next(),
+                    _ => None,
+                };
+                if let Some(b) = iface {
+                    self.laws.push((b.iface, n, law));
                 }
                 self.fns.push((n, FnCx::Other));
             }
@@ -2098,6 +2145,7 @@ impl Walk<'_, '_> {
         if !is_expr(kind) {
             return ty;
         }
+        self.node_ty_at.insert(n, self.node_tys.len());
         self.node_tys.push((n, ty.clone()));
         self.record_site(n, kind, &f.kids, f.has_else);
         match expect {
@@ -2238,7 +2286,7 @@ impl Walk<'_, '_> {
     /// Whether value node `n` has an E0200 at its tail expression.
     fn mismatched_at(&self, n: u32) -> bool {
         let at = self.ast.span(self.tail_value(n));
-        self.out.iter().any(|d| d.code == "E0200" && d.span == at)
+        self.diag_ix.borrow_mut().e0200_at(self.out, at)
     }
 
     /// Whether node `n`, or a block, statement, parentheses or arm that
@@ -2306,9 +2354,7 @@ impl Walk<'_, '_> {
             let (at, t) = (*at, t);
             // A leaf an inner join reported is not reported again.
             let span = self.ast.span(at);
-            if self.inside_mismatch(at)
-                || self.out.iter().any(|d| d.code == "E0197" && d.span == span)
-            {
+            if self.inside_mismatch(at) || self.e0197_at(span) {
                 continue;
             }
             let lit = matches!(self.ast.kind(at), Some(SyntaxKind::Literal))
@@ -2885,8 +2931,9 @@ impl Walk<'_, '_> {
 
     /// An argument of a call whose callee has no signature may reach any
     /// package impl of the prelude interfaces. A std callee calls a
-    /// function value it is given; a lambda's body already counts for the
-    /// holder (decision TL-11k).
+    /// function value it is given; a dependency's, one held anywhere in an
+    /// argument; a lambda's body already counts for the holder (decisions
+    /// TL-11k, TL-11l).
     fn arg_reach(&mut self, n: u32, t: &Ty) {
         let call = self
             .frames
@@ -2907,18 +2954,69 @@ impl Walk<'_, '_> {
         if untyped {
             self.open_site(self.ast.span(n), t);
         }
-        let std_callee = callee.map(|(c, _)| c);
-        let mut e = self.ast.nodes(n).next();
-        while let Some(p) = e.filter(|&p| self.ast.kind(p) == Some(SyntaxKind::ParenExpr)) {
-            e = self.ast.nodes(p).next();
-        }
-        let lambda = e.is_some_and(|e| self.ast.kind(e) == Some(SyntaxKind::Lambda));
-        if !lambda
-            && matches!(self.tab.shallow(t), Ty::Fn(..))
-            && std_callee.is_some_and(|c| self.std_callees.remove(&c))
-        {
+        let Some(c) = callee.map(|(c, _)| c) else {
+            return;
+        };
+        let calls = if self.dep_callees.contains(&c) {
+            self.passes_fn_value(n) && self.dep_callees.remove(&c)
+        } else {
+            let mut e = self.ast.nodes(n).next();
+            while let Some(p) = e.filter(|&p| self.ast.kind(p) == Some(SyntaxKind::ParenExpr)) {
+                e = self.ast.nodes(p).next();
+            }
+            let lambda = e.is_some_and(|e| self.ast.kind(e) == Some(SyntaxKind::Lambda));
+            // Only the argument itself, by `shallow`; a dependency's rule
+            // resolves it and looks inside with `any_sub`
+            // ([`Self::passes_fn_value`]): keep the two aligned.
+            !lambda && matches!(self.tab.shallow(t), Ty::Fn(..)) && self.std_callees.remove(&c)
+        };
+        if calls {
             self.push_reach(self.ast.span(call_node), Reach::ValueCall);
         }
+    }
+
+    /// Whether argument `arg` of a dependency callee may hand it a package
+    /// function value: a list, tuple or constructor call counts for what
+    /// it holds, a lambda literal for nothing (its body counts for the
+    /// holder), and any other expression when its type holds a function
+    /// or a type parameter not bounded by `Data` (decision TL-11l).
+    fn passes_fn_value(&self, arg: u32) -> bool {
+        let holds = |x: &Ty, _| match x {
+            Ty::Fn(..) => true,
+            Ty::Param(p) => self.env.bounds_known(p) && !self.env.data_bounded(p),
+            _ => false,
+        };
+        let mut work: Vec<u32> = self.ast.nodes(arg).take(1).collect();
+        while let Some(e) = work.pop() {
+            match self.ast.kind(e) {
+                Some(SyntaxKind::Lambda) => {}
+                Some(SyntaxKind::ParenExpr | SyntaxKind::TupleExpr | SyntaxKind::ListExpr) => {
+                    work.extend(self.ast.nodes(e));
+                }
+                Some(SyntaxKind::CallExpr)
+                    if self
+                        .ast
+                        .nodes(e)
+                        .next()
+                        .is_some_and(|c| self.facts.ctors.contains_key(&c)) =>
+                {
+                    let lists = self
+                        .ast
+                        .nodes(e)
+                        .filter(|&l| self.ast.kind(l) == Some(SyntaxKind::ArgList));
+                    for l in lists {
+                        work.extend(self.ast.nodes(l).filter_map(|a| self.ast.nodes(a).next()));
+                    }
+                }
+                _ => {
+                    let t = (self.node_ty_at.get(&e)).and_then(|&i| self.node_tys.get(i));
+                    if t.is_some_and(|(_, t)| super::ty::any_sub(&self.tab.resolve(t), 0, &holds)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
     }
 
     /// Marks member or path `n` as a std or prelude callee when it is one.
@@ -3423,6 +3521,10 @@ impl Walk<'_, '_> {
                 if matches!(target, Target::Dependency) {
                     self.push_reach(self.ast.span(n), Reach::Dependency);
                     self.fn_sites.push((n, None));
+                    // A constructor runs nothing (decision TL-6).
+                    if !upper && self.is_callee(n) {
+                        self.dep_callees.insert(n);
+                    }
                 }
                 return Ty::Unknown;
             };
@@ -4251,8 +4353,10 @@ impl Walk<'_, '_> {
         if matches!(op, Punct::Slash | Punct::Percent) {
             self.div_sites.push(n);
         }
-        if matches!(op, Punct::Plus | Punct::Minus | Punct::Star | Punct::Slash) {
+        if matches!(op, Punct::Slash) {
             self.facts.arith.insert(n, t.clone());
+        }
+        if matches!(op, Punct::Plus | Punct::Minus | Punct::Star | Punct::Slash) {
             self.arith_sites.push(n);
         }
         // Both operands have one type, so a built-in one on either side
@@ -4421,9 +4525,16 @@ impl Walk<'_, '_> {
     fn data_operator(&mut self, span: Span, sym: &str, t: &Ty) {
         // `Self` in a law, bare or inside: its implementing types must be
         // `Data` instead (decision GN-10).
-        if let Some(p) = iface_self(t) {
-            self.self_eq
-                .extend(self.env.bounds(&p).into_iter().map(|b| b.iface));
+        if iface_self(t).is_some() {
+            let law = self
+                .fns
+                .iter()
+                .rev()
+                .map(|(n, _)| *n)
+                .find(|&n| self.ast.kind(n) == Some(SyntaxKind::LawDecl));
+            if let Some((_, _, l)) = self.laws.iter_mut().find(|(_, n, _)| Some(*n) == law) {
+                l.self_eq = true;
+            }
             return;
         }
         if self.env.lost_param(t) {
@@ -5042,9 +5153,12 @@ impl Walk<'_, '_> {
     /// the root cause.
     fn inside_mismatch(&self, n: u32) -> bool {
         let span = self.ast.span(n);
-        self.out
-            .iter()
-            .any(|d| d.code == "E0200" && d.span.start <= span.start && d.span.end >= span.end)
+        self.diag_ix.borrow_mut().e0200_over(self.out, span)
+    }
+
+    /// Whether an E0197 is out at `span`.
+    fn e0197_at(&self, span: Span) -> bool {
+        self.diag_ix.borrow_mut().e0197_at(self.out, span)
     }
 
     /// Whether the expression being typed is an operator operand, looking
@@ -6155,9 +6269,7 @@ impl Walk<'_, '_> {
                 })
                 .collect()
         };
-        self.out
-            .iter()
-            .any(|d| d.code == "E0197" && lits.contains(&d.span))
+        lits.iter().any(|&s| self.e0197_at(s))
     }
 
     /// E0197 at each `mut` argument, and each receiver of a `mut self`

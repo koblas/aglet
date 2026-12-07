@@ -1,0 +1,37 @@
+[
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `nested` needs its own value: its initializer calls `go`, which calls `deep`, which reads `nested`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 21,
+            "line": 17
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 19,
+            "line": 17
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 17
+      }
+    }
+  }
+]

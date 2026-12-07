@@ -81,8 +81,24 @@ fn use_halve(t: Tiny) -> Tiny {
   halved(t)
 }
 
-fn path_halve(t: Tiny) -> Tiny {
-  Halve.halve(t)
+// `Wee` has two `halve` methods, so the interface path is the call's one
+// spelling (SB-1b).
+type Wee = Int in 0..=2
+
+interface Shrink {
+  fn halve(self) -> Self
+}
+
+impl Halve for Wee {
+  fn halve(self) -> Wee { 0 }
+}
+
+impl Shrink for Wee {
+  fn halve(self) -> Wee { 0 }
+}
+
+fn path_halve(w: Wee) -> Wee {
+  Halve.halve(w)
 }
 
 fn method_halve(t: Tiny) -> Tiny {

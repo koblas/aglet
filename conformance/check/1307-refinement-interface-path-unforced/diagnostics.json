@@ -1,0 +1,593 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "w.name",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 28
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 28
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 28
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 28
+              }
+            }
+          }
+        ],
+        "title": "call `name` on its receiver"
+      }
+    ],
+    "message": "`name` is a method of `Word`: call it on its receiver, `x.name(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "w.name",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 32
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 32
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 32
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 32
+              }
+            }
+          }
+        ],
+        "title": "call `name` on its receiver"
+      }
+    ],
+    "message": "`name` is a method of `LongWord`: call it on its receiver, `x.name(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "w.name",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 36
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 36
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 36
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 36
+              }
+            }
+          }
+        ],
+        "title": "call `name` on its receiver"
+      }
+    ],
+    "message": "`name` is a method of `L3`: call it on its receiver, `x.name(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "w.name",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 40
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 40
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 40
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 40
+              }
+            }
+          }
+        ],
+        "title": "call `name` on its receiver"
+      }
+    ],
+    "message": "`name` is a method of `Few`: call it on its receiver, `x.name(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "w.label",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 52
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 52
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 52
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 52
+              }
+            }
+          }
+        ],
+        "title": "call `label` on its receiver"
+      }
+    ],
+    "message": "`label` is a method of `Few`: call it on its receiver, `x.label(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 52
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "s.count",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 66
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 66
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 66
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 66
+              }
+            }
+          }
+        ],
+        "title": "call `count` on its receiver"
+      }
+    ],
+    "message": "`count` is a method of `Small`: call it on its receiver, `x.count(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 66
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 66
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "w.add",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 84
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 84
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 84
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 84
+              }
+            }
+          }
+        ],
+        "title": "call `add` on its receiver"
+      }
+    ],
+    "message": "`add` is a method of `Few`: call it on its receiver, `x.add(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 84
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 84
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "w.add",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 88
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 88
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 88
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 88
+              }
+            }
+          }
+        ],
+        "title": "call `add` on its receiver"
+      }
+    ],
+    "message": "`add` is a method of `Word`: call it on its receiver, `x.add(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 88
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 88
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "w.grow",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 105
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 105
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 105
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 105
+              }
+            }
+          }
+        ],
+        "title": "call `grow` on its receiver"
+      }
+    ],
+    "message": "`grow` is a method of `Word`: call it on its receiver, `x.grow(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 105
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 105
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Word.make",
+            "span": {
+              "end": {
+                "col": 26,
+                "line": 119
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 119
+              }
+            }
+          }
+        ],
+        "title": "write `Word.make`"
+      }
+    ],
+    "message": "`Make.make` here is `Word.make`: write it through the type",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 119
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 119
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "w.name",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 136
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 136
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 136
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 136
+              }
+            }
+          }
+        ],
+        "title": "call `name` on its receiver"
+      }
+    ],
+    "message": "`name` is a method of `Shout`: call it on its receiver, `x.name(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 136
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 136
+      }
+    }
+  }
+]

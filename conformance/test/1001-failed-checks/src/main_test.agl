@@ -1,5 +1,7 @@
 module app
 
+import std.math
+
 fn test_records_differ(t: Test) {
   t.equal(Cart(items: [1, 2], owner: "ann"), want: Cart(items: [1], owner: "ann"))
 }
@@ -40,4 +42,16 @@ fn test_returns_err(t: Test) -> Result<(), String> {
 
 fn test_passes(t: Test) {
   t.equal(parse("1"), want: Ok(1))
+}
+
+// Floats and strings in a report take `string.debug`'s literal text.
+fn test_text_forms(t: Test) {
+  t.equal(math.nan, want: 0.0)
+  t.equal(-math.inf, want: math.inf)
+  t.equal(1.0e300, want: 1.0e-7)
+  t.equal(1.0e17, want: 12345.5)
+  t.equal("\u{1}\{x\}", want: "\t")
+  let tenth: Float32 = 0.1
+  t.equal(Float(tenth), want: 0.1)
+  t.equal(tenth, want: 0.25)
 }

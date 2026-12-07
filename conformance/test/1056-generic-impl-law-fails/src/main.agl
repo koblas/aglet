@@ -1,8 +1,7 @@
 module app
 
 // Pins design 466: a generic impl's law fails at the instance where it is
-// false, and only there; a laws-only generic impl is tested through a bound;
-// an instance with no generator fails as not built (ruling #475).
+// false, and only there; a laws-only generic impl is tested through a bound.
 pub type Small = Int in -1000..=1000
 
 pub type Nat = Int in 0..=1000
@@ -65,17 +64,6 @@ pub fn use_never() -> Int {
   need(W(1))
 }
 
-// No generator for `Holder<fn() -> Int>`: fails as not built.
-pub type Holder<T> = { item: T }
-
-impl<T> Sized for Holder<T> {
-  fn size(self) -> Int { 0 }
-}
-
-pub fn use_holder() -> Int {
-  Holder(fn() { 1 }).size()
-}
-
 // `Nest<Nest<Bool>>` is used through the bound of `need_count`; the impl's
 // own bound makes `Nest<Bool>` used too, and its law is false there only.
 pub interface Count {
@@ -102,20 +90,4 @@ fn need_count<T: Count>(x: T) -> Int { 1 }
 
 pub fn use_nest() -> Int {
   need_count(Nest(Nest(true)))
-}
-
-// A law parameter that is not `Data` through the interface's argument:
-// fails as not built.
-pub interface Zed<T> {
-  fn zed(self) -> Int
-
-  law zed_ok(a: Self, x: T) {
-    a.zed() >= 0
-  }
-}
-
-pub type Plain = { n: Small }
-
-impl Zed<fn() -> Int> for Plain {
-  fn zed(self) -> Int { 0 }
 }

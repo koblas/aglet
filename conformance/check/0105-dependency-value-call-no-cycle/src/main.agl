@@ -1,0 +1,57 @@
+module app
+
+import billing
+
+// A lambda literal's body counts for the constant itself, wherever it sits
+// in an argument; `double` reads no constant; a constructor runs nothing;
+// and an argument holding no function value hands the dependency nothing
+// to call: no call below closes a cycle (decisions TL-6, TL-11l).
+
+fn double(x: Int) -> Int {
+  x * 2
+}
+
+let base: Int = billing.apply(double)
+
+let limit: Int = billing.apply(fn(x) { x + base })
+
+fn step(x: Int) -> Int {
+  x + handler.size
+}
+
+let handler: billing.Handler = billing.Handler(step)
+
+fn reads_n(x: Int) -> Int {
+  x + n
+}
+
+let h: fn(Int) -> Int = reads_n
+
+let n: Int = billing.apply(1)
+
+fn reads(x: Int) -> Int {
+  x + total + wrapped + paired
+}
+
+fn taker() -> Int {
+  let g = reads
+  return g(1)
+}
+
+let total: Int = billing.apply([fn(x: Int) -> Int { x }])
+
+let wrapped: Int = billing.apply(Some(fn(x: Int) -> Int { x }))
+
+let paired: Int = billing.apply((1, fn(x: Int) -> Int { x }))
+
+fn reads_kept(x: Int) -> Int {
+  x + kept
+}
+
+let kept_fn: fn(Int) -> Int = reads_kept
+
+fn keep<D: Data>(d: D) -> Int {
+  billing.apply(d)
+}
+
+let kept: Int = keep(1)

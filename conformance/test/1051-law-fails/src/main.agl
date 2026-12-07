@@ -74,11 +74,3 @@ pub interface Named {
 impl Named for Count {
   fn label(self) -> Int { 0 }
 }
-
-// `Ord`'s laws are `law` blocks (DOC-SPEC 6), not operator-table prose: a
-// type with no generator fails both as not built, as a written law does.
-pub type Thunk = new fn() -> Int
-
-impl Ord for Thunk {
-  fn cmp(self, other: Thunk) -> Ordering { Less }
-}

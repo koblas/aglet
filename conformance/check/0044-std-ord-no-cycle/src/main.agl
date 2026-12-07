@@ -5,7 +5,7 @@ module app
 // (decision DI-3c).
 pub type W<T> = { v: T }
 
-impl<T: Ord> Ord for W<T> {
+impl<T: Ord + Data> Ord for W<T> {
   fn cmp(self, other: W<T>) -> Ordering {
     let xs: List<W<T>> = [self, other]
     let m: Map<W<T>, Int> = Map.from([(self, 1)])
@@ -25,7 +25,7 @@ pub fn srt<T: Ord>(xs: List<T>) -> List<T> {
 
 pub type S<T> = { v: T }
 
-impl<T: Ord> Ord for S<T> {
+impl<T: Ord + Data> Ord for S<T> {
   fn cmp(self, other: S<T>) -> Ordering {
     let ys = srt([self.v, other.v])
     if ys.len() > 2 {
@@ -40,7 +40,7 @@ pub type A<T> = { v: T }
 
 pub type B<T> = { v: T }
 
-impl<T: Ord> Ord for A<T> {
+impl<T: Ord + Data> Ord for A<T> {
   fn cmp(self, other: A<T>) -> Ordering {
     let xs: List<B<T>> = [B(self.v), B(other.v)]
     if xs.sort().len() > 2 {
@@ -50,7 +50,7 @@ impl<T: Ord> Ord for A<T> {
   }
 }
 
-impl<T: Ord> Ord for B<T> {
+impl<T: Ord + Data> Ord for B<T> {
   fn cmp(self, other: B<T>) -> Ordering {
     let xs: List<A<T>> = [A(self.v), A(other.v)]
     if xs.sort().len() > 2 {

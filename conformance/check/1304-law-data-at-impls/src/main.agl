@@ -1,0 +1,274 @@
+module app
+
+// Pins design 485 (decision LT-2c, DOC-SPEC 12): E0250 at an impl whose type,
+// put for `Self` and the interface's type arguments, makes a law parameter
+// not `Data`. One per impl, at its target type, naming the first such
+// parameter, laws in order and parameters in order.
+pub type Thunk = { f: fn() -> Int }
+
+pub interface Keep {
+  fn keep(self) -> Self
+
+  law keeps(a: Self) {
+    let _ = a.keep()
+    true
+  }
+}
+
+// `a: Self` is `Thunk`, which holds a function. The law compares nothing
+// with `==`, so only the parameter rule applies.
+impl Keep for Thunk {
+  fn keep(self) -> Thunk { self }
+}
+
+// A blanket impl without `T: Data` (decision GN-20 covers blanket impls).
+pub interface Tag {
+  fn tag(self) -> Int
+
+  law tagged(a: Self) {
+    a.tag() >= 0
+  }
+}
+
+impl<T> Tag for T {
+  fn tag(self) -> Int { 0 }
+}
+
+// Prelude `Ord`'s laws take `Self`: a newtype over a function, and a generic
+// impl without `T: Data`.
+pub type Fun = new fn() -> Int
+
+impl Ord for Fun {
+  fn cmp(self, other: Fun) -> Ordering { Less }
+}
+
+pub type W<T> = { v: T }
+
+impl<T: Ord> Ord for W<T> {
+  fn cmp(self, other: W<T>) -> Ordering {
+    self.v.cmp(other.v)
+  }
+}
+
+// The interface argument is put for `X`: `x` is a function here.
+pub interface Conv<X> {
+  fn conv(self, x: X) -> Int
+
+  law stable(x: X) {
+    let _ = x
+    true
+  }
+}
+
+pub type B = { n: Int }
+
+impl Conv<fn() -> Int> for B {
+  fn conv(self, x: fn() -> Int) -> Int {
+    x()
+  }
+}
+
+// A bare impl parameter as the interface argument.
+pub type D<T> = { v: T }
+
+impl<T> Conv<T> for D<T> {
+  fn conv(self, x: T) -> Int { 0 }
+}
+
+pub type C = { n: Int }
+
+// The first law, first parameter wins: `first.a`, not `second.b`.
+pub interface Order {
+  fn order(self) -> Int
+
+  law first(n: Int, a: Self) {
+    a.order() >= n || true
+  }
+
+  law second(b: Self) {
+    b.order() >= 0
+  }
+}
+
+impl Order for Thunk {
+  fn order(self) -> Int { 0 }
+}
+
+// A law already E0250 at its own parameter `g` gives nothing at the impl,
+// not even for its `==` on `Self` (decision GN-10)...
+pub interface Apply {
+  fn apply(self) -> Self
+
+  law with_fn(a: Self, g: fn(Int) -> Int) {
+    a.apply() == a
+  }
+}
+
+impl Apply for Thunk {
+  fn apply(self) -> Thunk { self }
+}
+
+// ...but a later clean law of the same interface still does: `second.b`.
+pub interface Pair {
+  fn pair(self) -> Int
+
+  law first(a: Self, g: fn(Int) -> Int) {
+    a.pair() == g(0)
+  }
+
+  law second(b: Self) {
+    b.pair() >= 0
+  }
+}
+
+impl Pair for Thunk {
+  fn pair(self) -> Int { 0 }
+}
+
+// The law both takes `Self` and compares it with `==` (decision GN-10): one
+// E0250 at the impl, not two.
+pub interface Same {
+  fn same(self) -> Self
+
+  law same_twice(a: Self) {
+    a.same() == a.same()
+  }
+}
+
+impl Same for Thunk {
+  fn same(self) -> Thunk { self }
+}
+
+// A law that compares `Self` with `==` but takes no `Self`: the GN-10
+// message alone.
+pub interface Built {
+  fn built(n: Int) -> Self
+
+  law built_same(n: Int) {
+    let a: Self = mk(n)
+    let b: Self = mk(n)
+    a == b
+  }
+}
+
+fn mk<T: Built>(n: Int) -> T {
+  T.built(n)
+}
+
+impl Built for Thunk {
+  fn built(n: Int) -> Thunk { todo }
+}
+
+// The impl header already has its own diagnostic: nothing more here.
+pub interface Need<X: Data> {
+  fn need(self, x: X) -> Int
+
+  law needs(x: X) {
+    let _ = x
+    true
+  }
+}
+
+impl Need<fn() -> Int> for B {
+  fn need(self, x: fn() -> Int) -> Int { 0 }
+}
+
+// The wrong number of interface arguments (E0200): nothing more here.
+impl Conv for C {
+  fn conv(self, x: Int) -> Int { 0 }
+}
+
+// A second impl of one interface for a type, a duplicate or one an earlier
+// blanket or generic impl covers, has its E0231 alone.
+impl Keep for Thunk {
+  fn keep(self) -> Thunk { self }
+}
+
+impl Tag for Thunk {
+  fn tag(self) -> Int { 1 }
+}
+
+impl Conv<fn() -> Int> for D<fn() -> Int> {
+  fn conv(self, x: fn() -> Int) -> Int { 0 }
+}
+
+// `make` in both `Mk1` and `Mk2` is E0220 at the first `impl Mk2`, and that
+// is its one report, though `Mk2`'s law takes a `Thunk`. The duplicate
+// `impl Mk2` after it has its E0231 alone.
+pub interface Mk1 {
+  fn make() -> Self
+}
+
+pub interface Mk2 {
+  fn make() -> Self
+
+  law made(a: Self) {
+    let _ = a
+    true
+  }
+}
+
+impl Mk1 for Thunk {
+  fn make() -> Thunk { todo }
+}
+
+impl Mk2 for Thunk {
+  fn make() -> Thunk { todo }
+}
+
+impl Mk2 for Thunk {
+  fn make() -> Thunk { todo }
+}
+
+// A bare union has its own report (decision UN-1): nothing more here.
+impl Order for Int | Thunk {
+  fn order(self) -> Int { 0 }
+}
+
+// An impl on a refinement has its E0231 alone, though the refinement holds
+// functions.
+pub type Funs = List<Fun> len 0..=3
+
+impl Ord for Funs {
+  fn cmp(self, other: Funs) -> Ordering { Less }
+}
+
+// A target that breaks its own type's bound has that report alone.
+pub type S<T: Show> = { v: T }
+
+impl Order for S<fn() -> Int> {
+  fn order(self) -> Int { 0 }
+}
+
+// Laws are walked in order, the `==` of each included: `built_first`
+// compares a built `Self` before `then_takes` takes one, so the message is
+// decision GN-10's.
+pub interface Early {
+  fn early(n: Int) -> Self
+
+  law built_first(n: Int) {
+    let a: Self = make_early(n)
+    a == a
+  }
+
+  law then_takes(b: Self) {
+    let _ = b
+    true
+  }
+}
+
+fn make_early<T: Early>(n: Int) -> T {
+  T.early(n)
+}
+
+impl Early for Thunk {
+  fn early(n: Int) -> Thunk { todo }
+}
+
+// Using a reported impl gives nothing more.
+pub fn uses(t: Thunk, f: Fun, w: W<Int>) -> Int {
+  let _ = t.keep()
+  let _ = f.cmp(f)
+  let _ = w.cmp(w)
+  return t.tag()
+}

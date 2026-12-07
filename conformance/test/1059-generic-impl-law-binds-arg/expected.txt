@@ -1,0 +1,6 @@
+ok    app.test_use_conv
+FAIL  app.Duo<Int, Bool>.Conv.never.law
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:18:24: law test: false for false after 0 shrinks
+
+2 tests: 1 passed, 1 failed

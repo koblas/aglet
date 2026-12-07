@@ -1,0 +1,70 @@
+module app
+
+// A law parameter nested past the depth the `Data` judgement walks: the
+// check lets it through at a `Data` impl, and the law's test is listed and
+// fails, since no generator reaches that deep.
+pub type Plain = { n: Int }
+
+pub interface Keep {
+  fn keep(self) -> Int
+
+  law l(
+    a: List<
+      List<
+        List<
+          List<
+            List<
+              List<
+                List<
+                  List<
+                    List<
+                      List<
+                        List<
+                          List<
+                            List<
+                              List<
+                                List<
+                                  List<
+                                    List<
+                                      List<
+                                        List<
+                                          List<
+                                            List<
+                                              List<
+                                                List<
+                                                  List<
+                                                    List<
+                                                      List<
+                                                        List<List<List<List<List<List<Self>>>>>>,
+                                                      >,
+                                                    >,
+                                                  >,
+                                                >,
+                                              >,
+                                            >,
+                                          >,
+                                        >,
+                                      >,
+                                    >,
+                                  >,
+                                >,
+                              >,
+                            >,
+                          >,
+                        >,
+                      >,
+                    >,
+                  >,
+                >,
+              >,
+            >,
+          >,
+        >,
+      >,
+    >,
+  ) { true }
+}
+
+impl Keep for Plain {
+  fn keep(self) -> Int { 0 }
+}

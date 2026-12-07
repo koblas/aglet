@@ -1,0 +1,5 @@
+FAIL  app.Plain.Keep.l.law
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:68:6: law test: `List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<List<Plain>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>` has no generator: a law runs with generated values
+
+1 test: 0 passed, 1 failed

@@ -389,13 +389,39 @@ pub(crate) struct Data {
 
 /// Dropping a value walks it with a worklist: a value nested a million
 /// deep would otherwise overflow the host stack in the default drop.
+/// A value that cannot hold another one returns at once, so the walk
+/// stays out of the many small drops a call-heavy loop makes.
 impl Drop for Value {
+    #[inline]
     fn drop(&mut self) {
-        let mut work = Vec::new();
-        take_children(self, &mut work);
-        while let Some(mut v) = work.pop() {
-            take_children(&mut v, &mut work);
+        if holds_values(self) {
+            drop_nested(self);
         }
+    }
+}
+
+/// Whether `v` is a variant [`take_children`] takes values from.
+fn holds_values(v: &Value) -> bool {
+    matches!(
+        v,
+        Value::Tuple(_)
+            | Value::List(_)
+            | Value::Set(_)
+            | Value::Map(_)
+            | Value::Data(_)
+            | Value::Func(Callable::Closure(_))
+            | Value::Seq(_)
+    )
+}
+
+/// The worklist walk, apart from [`Drop::drop`] so that its `Vec` adds
+/// nothing to the frame of a function the drop is inlined into.
+#[inline(never)]
+fn drop_nested(v: &mut Value) {
+    let mut work = Vec::new();
+    take_children(v, &mut work);
+    while let Some(mut v) = work.pop() {
+        take_children(&mut v, &mut work);
     }
 }
 
@@ -439,6 +465,7 @@ fn take_children(v: &mut Value, work: &mut Vec<Value>) {
                 node.take_values(work);
             }
         }
+        // A variant added above is added to `holds_values` too.
         _ => {}
     }
 }
@@ -1019,6 +1046,19 @@ mod tests {
             )])));
             v = Value::Set(Arc::new(Ordered::from_sorted(vec![v])));
         }
+        drop(v);
+    }
+
+    /// Each variant `holds_values` names drops a deep chain without
+    /// overflowing the host stack; Tuple, Map and Set are above.
+    #[test]
+    fn deep_lists_and_data_drop() {
+        let mut v = Value::Unit;
+        for _ in 0..1_000_000 {
+            v = Value::List(Arc::new(vec![v]));
+            v = Value::data(0, None, vec![v]);
+        }
+        assert!(holds_values(&v));
         drop(v);
     }
 

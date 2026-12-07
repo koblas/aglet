@@ -1,0 +1,19 @@
+module app
+
+// An owner type parameter a static call never mentions needs no deciding
+// (DOC-SPEC 6); lowering fills it with a placeholder (decision T-9f).
+
+pub type Foo<T> = { v: Int }
+
+impl<T> Foo<T> {
+  pub fn make() -> Int { 1 }
+
+  pub fn mk<U: Data>(u: U) -> U { u }
+}
+
+let k: Int = Foo.make()
+
+fn taken() -> Int {
+  let f = Foo.make
+  return f()
+}

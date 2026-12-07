@@ -1,0 +1,23 @@
+module app
+
+import billing
+
+// Only `Data` (or `Json`) rules out a function: a type parameter bounded
+// by `Show` may hold one, here inside `H`, so the dependency may run
+// `step`, which reads the constant that calls `via` (decision TL-11l).
+
+pub type H = { on: fn(Int) -> Int }
+
+impl Show for H {
+  fn show(self) -> String { "h" }
+}
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+fn via<F: Show>(f: F) -> Int {
+  billing.run(f)
+}
+
+let limit: Int = via(H(step))

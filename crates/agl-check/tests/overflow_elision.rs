@@ -196,3 +196,41 @@ fn demoted() {
     *overflow = Overflow::Checked;
     assert_eq!(checked(&program, limits, "test_p_sum"), 1);
 }
+
+/// Whether `x * 2`, after `fillers` statements and then the two guards
+/// that bound `x`, runs its range check.
+fn checked_after(fillers: usize) -> bool {
+    let mut src = String::from("module app\n\nfn noop() {}\n\nfn g(x: Int8) -> Int8 {\n");
+    for _ in 0..fillers {
+        src.push_str("  noop()\n");
+    }
+    src.push_str(
+        "  if x > 50 {\n    return 0\n  }\n  if x < -50 {\n    return 0\n  }\n  return x * 2\n}\n",
+    );
+    let pkg = PackageSource {
+        manifest: b"[package]\nname = \"app\"\n".to_vec(),
+        files: vec![("src/main.agl".into(), src.into_bytes())],
+    };
+    let (_, program) = lower_package(pkg);
+    let program = program.expect("the package checks");
+    let g = program
+        .funcs
+        .iter()
+        .find(|f| f.name == "app.g")
+        .expect("`g` is lowered");
+    // `x * 2` is the one operation that can be checked: `-50` is proved.
+    format!("{:?}", g.body).contains("overflow: Checked")
+}
+
+/// The proof looks at no more than `MAX_LOOK` earlier statements of a
+/// block (decision IV-12): with 1019 before them both guards are in
+/// reach, with 1020 the second is not. Pins the count `narrow` keeps
+/// when it reads a block's guards from its cache (#489).
+#[test]
+fn guards_past_the_look_limit_prove_nothing() {
+    on_big_stack(|| {
+        assert!(!checked_after(0), "the guards prove `x * 2` fits");
+        assert!(!checked_after(1019), "both guards are in reach");
+        assert!(checked_after(1020), "the second guard is out of reach");
+    });
+}

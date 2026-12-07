@@ -1,0 +1,17 @@
+module app
+
+import billing
+
+// A dependency call in a function body may run the function value it is
+// given: `go` gives `deep`, which reads the constant that calls `go`
+// (decisions TL-6, TL-11l).
+
+fn deep(x: Int) -> Int {
+  x + nested
+}
+
+fn go() -> Int {
+  billing.apply(deep)
+}
+
+let nested: Int = go()

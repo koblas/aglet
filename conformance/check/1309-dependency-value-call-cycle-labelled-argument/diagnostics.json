@@ -1,0 +1,37 @@
+[
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `labelled` needs its own value: its initializer calls `tag`, which reads `labelled`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 48,
+            "line": 12
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 21,
+            "line": 12
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 12
+      }
+    }
+  }
+]

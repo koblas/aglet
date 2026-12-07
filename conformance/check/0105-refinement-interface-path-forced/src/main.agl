@@ -1,0 +1,112 @@
+module app
+
+// The interface path on a refinement stays the call's spelling where
+// something forces it or where `x.m()` is not known to reach the same
+// function: the refinement's own `name` hides the interface's; `show` is a
+// prelude interface method its `String` root already has; its root lists
+// `len` itself; and a primitive such as `Int` is open (IP-4, STD-1).
+interface Named {
+  fn name(self) -> String
+}
+
+interface Pretty {
+  fn show(self) -> String
+}
+
+interface Lenny {
+  fn len(self) -> Int
+}
+
+type Word = String matching "[a-z]+"
+
+type LongWord = Word len 3..=8
+
+impl Named for Word {
+  fn name(self) -> String { f"n {self}" }
+}
+
+impl LongWord {
+  fn name(self) -> String { f"own {self}" }
+}
+
+impl Pretty for Word {
+  fn show(self) -> String { f"p {self}" }
+}
+
+impl Lenny for Word {
+  fn len(self) -> Int { 0 }
+}
+
+fn own(w: LongWord) -> String {
+  Named.name(w)
+}
+
+fn prelude_name(w: Word) -> String {
+  Pretty.show(w)
+}
+
+fn root_listed(w: LongWord) -> Int {
+  Lenny.len(w)
+}
+
+interface Counted {
+  fn count(self) -> Int
+}
+
+impl Counted for Int {
+  fn count(self) -> Int { self }
+}
+
+fn int_open(i: Int) -> Int {
+  Counted.count(i)
+}
+
+// An inherent `title` on `Word`, below the `LongWord` impl the path runs:
+// which one `w.title()` runs waits on ruling #503, so the path stays.
+interface Titled {
+  fn title(self) -> String
+}
+
+impl Word {
+  fn title(self) -> String { "inherent" }
+}
+
+impl Titled for LongWord {
+  fn title(self) -> String { "iface" }
+}
+
+fn inherent_below(w: LongWord) -> String {
+  Titled.title(w)
+}
+
+// `Named` on `Word`, `Tell` on `Short`: `w.name()` reaches `Tell`'s, so
+// `Named.name(w)` is the one spelling of the deeper impl.
+interface Tell {
+  fn name(self) -> String
+}
+
+type Short = Word len 1..=2
+
+impl Tell for Short {
+  fn name(self) -> String { "tell" }
+}
+
+fn other_level(w: Short) -> String {
+  Named.name(w)
+}
+
+// `Small.tag` cannot reach its root's associated function (DOC-SPEC 12),
+// so `Tag.tag(s)` is the call's one spelling (IP-6).
+interface Tag {
+  fn tag(x: Self) -> Int
+}
+
+impl Tag for Int {
+  fn tag(x: Int) -> Int { 1 }
+}
+
+type Tiny = Int in 0..=10
+
+fn assoc_root(s: Tiny) -> Int {
+  Tag.tag(s)
+}

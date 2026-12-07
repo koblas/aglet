@@ -67,7 +67,7 @@ pub fn go<G: Two>(x: G) -> Int {
 pub type Sum<T> = { v: T }
 
 /// `+` goes through `Add` alone, whose `add` calls nothing.
-impl<T: Ord + Add> Ord for Sum<T> {
+impl<T: Ord + Add + Data> Ord for Sum<T> {
   fn cmp(self, other: Sum<T>) -> Ordering {
     let s = Sum(self) + Sum(other)
     return s.v.v.cmp(other.v)

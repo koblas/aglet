@@ -13,11 +13,5 @@ FAIL  app.Count.Scale.idempotent.law
 FAIL  app.Count.Named.labelled.law
       seed 0: replay with `agl test --seed 0`
       src/main.agl:74:6: law test: no value of `Unmet` found
-FAIL  app.Thunk.Ord.antisymmetric.law
-      seed 0: replay with `agl test --seed 0`
-      src/main.agl:82:6: law test: `Thunk` has no generator: a law runs with generated values
-FAIL  app.Thunk.Ord.transitive.law
-      seed 0: replay with `agl test --seed 0`
-      src/main.agl:82:6: law test: `Thunk` has no generator: a law runs with generated values
 
-8 tests: 2 passed, 6 failed
+6 tests: 2 passed, 4 failed
