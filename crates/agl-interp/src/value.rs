@@ -3,6 +3,7 @@
 //! so a copy never sees a change made through another, and a value with
 //! one owner is updated in place (DOC-SPEC 15).
 
+use crate::ordered::Ordered;
 use crate::seq::SeqNode;
 use agl_ir::{CodecId, FloatTy, FuncId, IntTy, OrdBy, Program, Shape, Slot, TypeArgs, TypeId};
 use std::cmp::Ordering;
@@ -22,9 +23,9 @@ pub(crate) enum Value {
     Tuple(Arc<Vec<Value>>),
     List(Arc<Vec<Value>>),
     /// Entries sorted by key, no key twice.
-    Map(Arc<Vec<(Value, Value)>>),
+    Map(Arc<Ordered<(Value, Value)>>),
     /// Items sorted, none twice.
-    Set(Arc<Vec<Value>>),
+    Set(Arc<Ordered<Value>>),
     Data(Arc<Data>),
     Func(Callable),
     /// A lazy sequence: a node of the tree its adapters build (DOC-SPEC
@@ -402,14 +403,19 @@ impl Drop for Value {
 /// reference to them; a shared child is left for its last owner.
 fn take_children(v: &mut Value, work: &mut Vec<Value>) {
     match v {
-        Value::Tuple(items) | Value::List(items) | Value::Set(items) => {
+        Value::Tuple(items) | Value::List(items) => {
             if let Some(items) = Arc::get_mut(items) {
                 work.append(items);
             }
         }
+        Value::Set(items) => {
+            if let Some(items) = Arc::get_mut(items) {
+                work.extend(std::mem::take(items).into_items());
+            }
+        }
         Value::Map(entries) => {
             if let Some(entries) = Arc::get_mut(entries) {
-                for (k, v) in entries.drain(..) {
+                for (k, v) in std::mem::take(entries).into_items() {
                     work.push(k);
                     work.push(v);
                 }
@@ -527,9 +533,19 @@ pub(crate) fn equal(a: &Value, b: &Value) -> bool {
             (Value::Str(x), Value::Str(y)) | (Value::Bytes(x), Value::Bytes(y)) => {
                 x.bytes() == y.bytes()
             }
-            (Value::Tuple(x), Value::Tuple(y))
-            | (Value::List(x), Value::List(y))
-            | (Value::Set(x), Value::Set(y)) => {
+            (Value::Tuple(x), Value::Tuple(y)) | (Value::List(x), Value::List(y)) => {
+                if Arc::ptr_eq(x, y) {
+                    true
+                } else if x.len() == y.len() {
+                    work.extend(x.iter().zip(y.iter()));
+                    true
+                } else {
+                    false
+                }
+            }
+            // By the items in order: two sets built in different orders
+            // are cut into different chunks.
+            (Value::Set(x), Value::Set(y)) => {
                 if Arc::ptr_eq(x, y) {
                     true
                 } else if x.len() == y.len() {
@@ -997,8 +1013,11 @@ mod tests {
     fn deep_maps_and_sets_drop() {
         let mut v = Value::Unit;
         for _ in 0..1_000_000 {
-            v = Value::Map(Arc::new(vec![(Value::Int(1, IntTy::Int), v)]));
-            v = Value::Set(Arc::new(vec![v]));
+            v = Value::Map(Arc::new(Ordered::from_sorted(vec![(
+                Value::Int(1, IntTy::Int),
+                v,
+            )])));
+            v = Value::Set(Arc::new(Ordered::from_sorted(vec![v])));
         }
         drop(v);
     }

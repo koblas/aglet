@@ -1,0 +1,18 @@
+ok    app.test_descending_inserts_iterate_in_key_order
+ok    app.test_scrambled_inserts_iterate_in_key_order
+ok    app.test_values_built_in_different_orders_are_equal
+ok    app.test_removes_that_thin_and_empty_runs
+ok    app.test_debug_text_is_in_key_order
+ok    app.test_json_is_in_key_order_and_reads_back
+ok    app.test_for_and_seq_walk_in_key_order
+ok    app.test_set_algebra_across_runs
+ok    app.test_an_equal_key_or_item_already_present_stays
+ok    app.test_object_json_is_in_key_order_and_reads_back
+ok    app.test_for_over_a_value_it_owns_alone
+ok    app.test_for_over_a_map_the_body_changes
+ok    app.test_seq_walks_twice_and_keeps_its_snapshot
+ok    app.test_union_keeps_the_receivers_equal_item
+ok    app.test_search_compares_the_pairs_it_did
+ok    app.test_an_all_equal_search_finds_the_first_midpoint
+
+16 tests: 16 passed, 0 failed

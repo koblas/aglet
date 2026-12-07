@@ -1,0 +1,9 @@
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2027"
+
+# A small heap: a `Map` or `Set` built by a run of inserts in order fits it
+# whichever way the run goes (decision SR-F2).
+[bootstrap.limits]
+heap_mib = 4

@@ -1,14 +1,15 @@
 //! Interpreter work pinned by counts, not by time (#370): a `mut self`
 //! member changes a collection in place, a chain of `chain`s costs linear
 //! pulls (#123, #133), and `split_first` down a chain copies no queue per
-//! step (IN-G3). Its own test binary, so no other test's runs share the
+//! step (IN-G3), and a `Map` or `Set` insert moves a bounded run of items
+//! (#377). Its own test binary, so no other test's runs share the
 //! process-wide counts.
 
 // reason: a test reports a failure by panicking.
 #![allow(clippy::panic, clippy::expect_used)]
 
 use agl_check::PackageSource;
-use agl_interp::{STACK_SIZE, queue_probe, run_tests, work_probe};
+use agl_interp::{STACK_SIZE, queue_probe, run_tests, shift_probe, work_probe};
 
 const MANIFEST: &str = "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2027\"\n";
 
@@ -82,6 +83,63 @@ fn check() {
         big <= 8 * small.max(500) * 3 / 2,
         "500 links copy {small} queued sequences, 4,000 copy {big}"
     );
+
+    // A `Map` or `Set` insert or remove moves a bounded run of items, not
+    // every item after it (#377): under `2 * B` per change, where `B = 64`
+    // is a chunk's cap, however many items there are. Each run makes `n`
+    // changes: inserts at the front, inserts all over, or removes at the
+    // front of a value built in order (which moves nothing).
+    let n = 5_000;
+    let run = |ty: &str, body: &str| {
+        let kind = ty.split('<').next().unwrap_or(ty);
+        format!(
+            "module app\n\nfn test_run(t: Test) {{\n  var c: {ty} = {kind}.from([])\n  for i in Seq.range(from: 0, to: {n}) {{\n    {body}\n  }}\n  t.equal(c.len(), want: {n})\n}}\n"
+        )
+    };
+    let removes = |ty: &str, insert: &str, remove: &str| {
+        let kind = ty.split('<').next().unwrap_or(ty);
+        format!(
+            "module app\n\nfn test_run(t: Test) {{\n  var c: {ty} = {kind}.from([])\n  for i in Seq.range(from: 0, to: {n}) {{\n    c.insert({insert})\n  }}\n  for i in Seq.range(from: 0, to: {n}) {{\n    {remove}\n  }}\n  t.equal(c.len(), want: 0)\n}}\n"
+        )
+    };
+    // 7,919 is prime and 5,000 is not a multiple of it: a permutation.
+    let scrambled = "i * 7919 % 5000";
+    let moved = [
+        (
+            "Map front inserts",
+            run("Map<Int, Int>", "c.insert(0 - i, i)"),
+        ),
+        ("Set front inserts", run("Set<Int>", "c.insert(0 - i)")),
+        (
+            "Map scrambled inserts",
+            run("Map<Int, Int>", &format!("c.insert({scrambled}, i)")),
+        ),
+        (
+            "Set scrambled inserts",
+            run("Set<Int>", &format!("c.insert({scrambled})")),
+        ),
+        (
+            "Map front removes",
+            removes(
+                "Map<Int, Int>",
+                "i, i",
+                "t.equal(c.remove(i), want: Some(i))",
+            ),
+        ),
+        ("Set front removes", removes("Set<Int>", "i", "c.remove(i)")),
+    ]
+    .map(|(what, test)| (what, shifted(&test)));
+    assert!(
+        moved.iter().all(|&(_, m)| m < n * 2 * 64),
+        "items moved by {n} changes: {moved:?}"
+    );
+}
+
+/// The items `Map` and `Set` changes move in one passing run.
+fn shifted(test: &str) -> usize {
+    let before = shift_probe();
+    work(test);
+    shift_probe() - before
 }
 
 /// The sequences chain cursors copy into queues in one passing run.
