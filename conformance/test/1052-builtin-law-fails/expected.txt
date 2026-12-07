@@ -1,0 +1,27 @@
+ok    app.test_drop
+FAIL  app.Avg.Add.associative.law
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:10:6: law test: false for (Avg(0), Avg(0), Avg(2)) after 2 shrinks
+ok    app.Avg.Add.commutative.law
+ok    app.Left.Add.associative.law
+FAIL  app.Left.Add.commutative.law
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:19:6: law test: false for (Left(0), Left(-1)) after 4 shrinks
+FAIL  app.Diff.Mul.associative.law
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:26:6: law test: false for (Diff(0), Diff(0), Diff(-1)) after 12 shrinks
+FAIL  app.Liar.Ord.antisymmetric.law
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:35:6: law test: false for (Liar(0), Liar(0)) after 2 shrinks
+ok    app.Liar.Ord.transitive.law
+ok    app.Rps.Ord.antisymmetric.law
+FAIL  app.Rps.Ord.transitive.law
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:42:6: law test: false for (Rps(-166), Rps(0), Rps(4)) after 12 shrinks
+ok    app.Mask.Add.associative.law
+ok    app.Mask.Add.commutative.law
+FAIL  app.Mask.Sub.inverse.law
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:59:6: law test: false for (Mask(true), Mask(true)) after 0 shrinks
+
+13 tests: 7 passed, 6 failed

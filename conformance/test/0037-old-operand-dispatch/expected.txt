@@ -4,5 +4,9 @@ ok    app.test_old_inside_old
 ok    app.double.contract
 ok    app.raise.contract
 ok    app.triple.contract
+ok    app.Money.Add.associative.law
+ok    app.Money.Add.commutative.law
+ok    app.Money.Ord.antisymmetric.law
+ok    app.Money.Ord.transitive.law
 
-6 tests: 6 passed, 0 failed
+10 tests: 10 passed, 0 failed

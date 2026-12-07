@@ -6,7 +6,7 @@
 //! carries the tuple codec its arguments are generated from.
 
 use super::body::Cx;
-use super::{Ids, Input, codec, fn_name, impl_owner};
+use super::{Ids, Input, codec, fn_name, impl_iface, impl_owner};
 use crate::modules::FileKind;
 use crate::syntax::Ast;
 use crate::types::{Tri, Ty};
@@ -46,10 +46,7 @@ pub(super) fn contract_tests<'c>(
                     // methods of one name stay apart (TG-4).
                     let mut owner = impl_owner(&ast, item);
                     if ast.has_keyword(item, Keyword::For)
-                        && let Some(iface) = ast
-                            .nodes(item)
-                            .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
-                            .and_then(|t| ast.upper(t))
+                        && let Some(iface) = impl_iface(&ast, item)
                     {
                         owner = format!("{owner}.{}", ast.text(iface));
                     }
@@ -98,6 +95,8 @@ pub(super) fn contract_tests<'c>(
                     line: lc.line,
                     col: lc.col,
                 },
+                kind: ir::TestKind::Contract,
+                discard_overflow: false,
             });
         }
     }

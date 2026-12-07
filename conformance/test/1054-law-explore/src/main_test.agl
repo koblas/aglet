@@ -1,0 +1,6 @@
+module app
+
+// Left out by the filter `.law`.
+fn test_left_out(t: Test) {
+  t.equal(Count(1).size(), want: 1)
+}

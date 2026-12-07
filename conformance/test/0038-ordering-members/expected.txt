@@ -2,5 +2,7 @@ ok    app.test_list_members
 ok    app.test_seq_members
 ok    app.test_map_members
 ok    app.test_set_members
+ok    app.Rev.Ord.antisymmetric.law
+ok    app.Rev.Ord.transitive.law
 
-4 tests: 4 passed, 0 failed
+6 tests: 6 passed, 0 failed

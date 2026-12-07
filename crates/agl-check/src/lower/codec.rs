@@ -86,6 +86,50 @@ pub(super) fn unbuilt(cx: &Cx<'_>, root: CodecId) -> Option<String> {
     None
 }
 
+/// Whether a value of the codec at `root` may hold a float of either
+/// type, refined or not; a `json.Value` may, in a `Number`.
+pub(super) fn holds_float(cx: &Cx<'_>, root: CodecId) -> bool {
+    let m = cx.mono.borrow();
+    let mut seen = vec![false; m.codecs.len()];
+    let mut work = vec![root];
+    while let Some(id) = work.pop() {
+        match seen.get_mut(id as usize) {
+            Some(s) if !*s => *s = true,
+            _ => continue,
+        }
+        let Some(c) = m.codecs.get(id as usize) else {
+            continue;
+        };
+        match c {
+            Codec::Float(_) | Codec::Value => return true,
+            Codec::Unsupported(_)
+            | Codec::Unit
+            | Codec::Bool
+            | Codec::Int(_)
+            | Codec::Str
+            | Codec::Bytes
+            | Codec::Instant
+            | Codec::Duration => {}
+            Codec::List(c) | Codec::Set { item: c, .. } | Codec::Option { some: c, .. } => {
+                work.push(*c);
+            }
+            Codec::Newtype { inner: c, .. } | Codec::Refine { base: c, .. } => work.push(*c),
+            Codec::Map { key, value, .. } => work.extend([*key, *value]),
+            Codec::Tuple(cs) | Codec::Record { fields: cs, .. } | Codec::Union(cs) => {
+                work.extend(cs);
+            }
+            Codec::Sum { variants, .. } => work.extend(variants.iter().flatten()),
+        }
+    }
+    false
+}
+
+/// A codec that makes no value: drawing from it stops the test as not
+/// built, with `why`.
+pub(super) fn not_generated(cx: &Cx<'_>, why: String) -> CodecId {
+    push(cx, Codec::Unsupported(why))
+}
+
 fn push(cx: &Cx<'_>, c: Codec) -> CodecId {
     let mut m = cx.mono.borrow_mut();
     let id = u32::try_from(m.codecs.len()).unwrap_or(u32::MAX);

@@ -222,5 +222,7 @@ FAIL  app.test_a_duplicate_member_under_the_key_order
       src/main_test.agl:270:3: t.equal: the values differ
           got:  Err(Error(message: "duplicate key", path: "/b"))
           want: Ok(Map.from([]))
+ok    app.Loose.Ord.antisymmetric.law
+ok    app.Loose.Ord.transitive.law
 
-54 tests: 0 passed, 54 failed
+56 tests: 2 passed, 54 failed

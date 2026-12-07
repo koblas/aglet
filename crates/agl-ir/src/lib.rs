@@ -41,6 +41,9 @@ pub struct Program {
     /// The contract tests (DOC-SPEC 12; decision TG-1), by unit and then
     /// source order; the runner runs them after [`Program::tests`].
     pub contract_tests: Vec<ContractTest>,
+    /// The interface law tests (DOC-SPEC 12; design 438), by unit, then
+    /// `impl`, then law order; the runner runs them last.
+    pub law_tests: Vec<ContractTest>,
     /// The prelude types the interpreter builds itself.
     pub prelude: PreludeTypes,
     /// The std members the program calls, each once; [`Expr::Std`]
@@ -335,17 +338,31 @@ pub struct TestFn {
     pub integration: bool,
 }
 
-/// A function whose `ensures` the runner checks over generated arguments
-/// (DOC-SPEC 12, "Contracts"; design 427).
+/// A function the runner calls over generated arguments: a contract test,
+/// whose `ensures` it checks (DOC-SPEC 12, "Contracts"; design 427), or a
+/// law test, which must yield `true` (DOC-SPEC 6, 12; design 438).
 #[derive(Clone, Debug)]
 pub struct ContractTest {
-    /// `app.halve.contract`, `app.Meter.advance.contract`.
+    /// `app.halve.contract`, `app.Version.Ord.antisymmetric.law`.
     pub name: String,
     pub func: FuncId,
     /// The tuple codec of the parameters, the receiver first.
     pub args: CodecId,
-    /// The function's name.
+    /// The function's name; for a law, the interface in the `impl` header.
     pub loc: Loc,
+    pub kind: TestKind,
+    /// A law the operator table states in prose: a draw whose call traps
+    /// `Overflow` is discarded, not a failure (DOC-SPEC 6).
+    pub discard_overflow: bool,
+}
+
+/// What a [`ContractTest`] checks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TestKind {
+    /// No trap, `ensures` included.
+    Contract,
+    /// No trap, and the result is `true`.
+    Law,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

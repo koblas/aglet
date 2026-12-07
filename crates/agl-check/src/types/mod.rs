@@ -25,7 +25,9 @@ mod ty;
 
 #[cfg(test)]
 pub(crate) use env::LOOKUP_WORK;
-pub(crate) use env::{Env, STD_RESOURCES, TEST, fit, prelude_ctor, result_type, trap_fields};
+pub(crate) use env::{
+    Env, ImplEntry, STD_RESOURCES, TEST, fit, prelude_ctor, result_type, trap_fields,
+};
 pub(crate) use impls::{law_data, mismatched};
 pub(crate) use infer::{Dispatch, Facts, Reach, RefineOf};
 pub(crate) use std_sigs::{StdShape, StdSigs};

@@ -13,5 +13,7 @@ ok    app.test_union_members_with_a_conditional_impl
 ok    app.test_generic_inherent_methods
 ok    app.test_refinement_arguments_name_their_own_member
 ok    app.test_question_mark_widens_a_generic_error
+ok    app.Rank.Ord.antisymmetric.law
+ok    app.Rank.Ord.transitive.law
 
-15 tests: 15 passed, 0 failed
+17 tests: 17 passed, 0 failed

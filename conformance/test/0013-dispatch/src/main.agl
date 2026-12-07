@@ -12,23 +12,26 @@ pub interface Grow {
   fn grow(mut self)
 }
 
-pub type Money = { cents: Int, currency: String }
+// One currency, and arithmetic modulo 2^64, so the operator laws hold.
+pub type Usd = String matching "usd"
+
+pub type Money = { cents: Int, currency: Usd }
 
 impl Add for Money {
   fn add(self, other: Money) -> Money {
-    Money(cents: self.cents + other.cents, currency: self.currency)
+    Money(cents: self.cents.wrapping_add(other.cents), currency: self.currency)
   }
 }
 
 impl Sub for Money {
   fn sub(self, other: Money) -> Money {
-    Money(cents: self.cents - other.cents, currency: self.currency)
+    Money(cents: self.cents.wrapping_sub(other.cents), currency: self.currency)
   }
 }
 
 impl Mul for Money {
   fn mul(self, other: Money) -> Money {
-    Money(cents: self.cents * other.cents, currency: self.currency)
+    Money(cents: self.cents.wrapping_mul(other.cents), currency: self.currency)
   }
 }
 
@@ -67,13 +70,6 @@ pub type Pair<T> = { left: T, right: T }
 
 impl<T: Describe> Describe for Pair<T> {
   fn describe(self) -> String { f"({self.left.describe()}, {self.right.describe()})" }
-}
-
-/// A `cmp` that is not a total order: sorting by it must not crash.
-pub type Chaos = new Int
-
-impl Ord for Chaos {
-  fn cmp(self, other: Chaos) -> Ordering { Less }
 }
 
 pub type StockError =

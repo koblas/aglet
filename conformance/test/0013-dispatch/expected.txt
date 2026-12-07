@@ -8,5 +8,11 @@ ok    app.test_union_methods
 ok    app.test_is_patterns
 ok    app.test_find_cause_searches_depth_first
 ok    app.test_compiler_provided_methods
+ok    app.Money.Add.associative.law
+ok    app.Money.Add.commutative.law
+ok    app.Money.Sub.inverse.law
+ok    app.Money.Mul.associative.law
+ok    app.Money.Ord.antisymmetric.law
+ok    app.Money.Ord.transitive.law
 
-10 tests: 10 passed, 0 failed
+16 tests: 16 passed, 0 failed

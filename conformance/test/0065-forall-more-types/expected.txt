@@ -8,5 +8,7 @@ ok    app.test_forall_set_with_len
 ok    app.test_forall_map_with_len
 ok    app.test_forall_set_by_package_order
 ok    app.test_forall_map_by_package_order
+ok    app.Rev.Ord.antisymmetric.law
+ok    app.Rev.Ord.transitive.law
 
-10 tests: 10 passed, 0 failed
+12 tests: 12 passed, 0 failed

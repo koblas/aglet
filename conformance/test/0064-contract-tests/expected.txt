@@ -7,5 +7,6 @@ ok    app.answer.contract
 ok    app.Meter.reset.contract
 ok    app.Meter.Named.label.contract
 ok    app.Meter.Tagged.label.contract
+ok    app.Meter.Sized.never_negative.law
 
-9 tests: 9 passed, 0 failed
+10 tests: 10 passed, 0 failed

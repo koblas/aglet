@@ -118,7 +118,7 @@ impl Tagged for Meter {
   { 2 }
 }
 
-// A law is not run until #438: nothing in the output names it.
+// A law runs as a law test of each impl, after the contract tests.
 pub interface Sized {
   fn size(self) -> Int
 

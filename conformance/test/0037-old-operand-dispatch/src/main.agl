@@ -5,10 +5,10 @@ module app
 // from the built-in operator, so a clause holds only through it.
 pub type Money = new Int
 
-// Adds one cent more than it is given.
+// Adds one cent more than it is given, modulo 2^64 so its laws hold.
 impl Add for Money {
   fn add(self, other: Money) -> Money {
-    Money(self.value + other.value + 1)
+    Money(self.value.wrapping_add(other.value).wrapping_add(1))
   }
 }
 

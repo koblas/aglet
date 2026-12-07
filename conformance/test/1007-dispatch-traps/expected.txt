@@ -5,5 +5,19 @@ FAIL  app.test_a_trapping_cmp_from_a_map_key
 FAIL  app.test_overflow_in_a_user_add
       src/main.agl:16:9: trap Overflow: the result does not fit `Int`
 ok    app.test_an_inconsistent_cmp_gives_a_permutation
+FAIL  app.Hot.Ord.antisymmetric.law
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:8:6: trap Overflow: the result does not fit `Int`
+      src/main.agl:6:6: law test: failed for (Hot(0), Hot(-2)) after 63 shrinks
+FAIL  app.Hot.Ord.transitive.law
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:8:6: trap Overflow: the result does not fit `Int`
+      src/main.agl:6:6: law test: failed for (Hot(-2), Hot(0), Hot(0)) after 64 shrinks
+ok    app.Big.Add.associative.law
+ok    app.Big.Add.commutative.law
+FAIL  app.Chaos.Ord.antisymmetric.law
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:23:6: law test: false for (Chaos(0), Chaos(0)) after 2 shrinks
+ok    app.Chaos.Ord.transitive.law
 
-4 tests: 1 passed, 3 failed
+10 tests: 4 passed, 6 failed

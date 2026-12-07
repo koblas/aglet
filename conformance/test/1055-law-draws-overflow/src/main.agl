@@ -1,0 +1,18 @@
+module app
+
+// A prose law discards a draw whose call overflows (DOC-SPEC 6); when
+// fewer than 100 of its 1000 draws are left, the law test fails. Every sum
+// of two `Huge` values overflows `Int`.
+pub type Huge = Int in 4611686018427387904..=9223372036854775807
+
+pub type Mass = { n: Huge }
+
+impl Add for Mass {
+  fn add(self, other: Mass) -> Mass {
+    if self.n + other.n > 0 {
+      self
+    } else {
+      other
+    }
+  }
+}

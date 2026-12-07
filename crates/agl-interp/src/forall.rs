@@ -19,7 +19,9 @@ use crate::ordered::Ordered;
 use crate::value::{self, Text, Value};
 use crate::world::{SplitMix64, World};
 use agl_ir::pattern::{Draws, Pattern};
-use agl_ir::{Codec, CodecId, ContractTest, FloatTy, IntTy, Loc, OrdBy, Program, Refine, TypeId};
+use agl_ir::{
+    Codec, CodecId, ContractTest, FloatTy, IntTy, Loc, OrdBy, Program, Refine, TestKind, TypeId,
+};
 use std::cmp::Ordering;
 use std::sync::Arc;
 
@@ -1274,10 +1276,14 @@ impl Interp<'_> {
         }
     }
 
-    /// Contract test `ct` (design 427): up to [`DRAWS`] argument sets, the
-    /// first ones the edges and draw `d` at size `min(d, 99)`, until
-    /// [`RUNS`] satisfy `requires`; a function with no parameters is
-    /// called once, and a false `requires` there is E0830 too. The first set that traps is shrunk.
+    /// Contract or law test `ct` (designs 427, 438): up to [`DRAWS`]
+    /// argument sets, the first ones the edges and draw `d` at size
+    /// `min(d, 99)`, until [`RUNS`] satisfy `requires`; a function with no
+    /// parameters is called once, and a false `requires` there is E0830
+    /// too. A law has no `requires`, and fails when it yields `false` as
+    /// well as when it traps, except that a prose law discards a set that
+    /// traps `Overflow` as `requires` would. The first set that fails is
+    /// shrunk.
     pub(crate) fn contract(&mut self, ct: &ContractTest) -> Eval<Contracted> {
         let prog = self.program();
         let Some(f) = prog.funcs.get(ct.func as usize) else {
@@ -1288,8 +1294,13 @@ impl Interp<'_> {
             .as_ref()
             .map_or(&[][..], |c| c.requires.as_slice());
         let draws = if f.params.is_empty() { 1 } else { DRAWS };
+        let what = match ct.kind {
+            TestKind::Contract => "contract test",
+            TestKind::Law => "law test",
+        };
         let edges = edges_of(prog, ct.args);
         let mut discards = vec![0u64; clauses.len()];
+        let mut overflowed = 0u64;
         let mut accepted = 0u64;
         let mut found = None;
         for d in 0..draws {
@@ -1297,7 +1308,7 @@ impl Interp<'_> {
                 break;
             }
             let edge = usize::try_from(d).ok().and_then(|d| edges.get(d)).copied();
-            let (_, args) = self.draw(ct.args, d.min(RUNS - 1), edge, ct.loc, "contract test")?;
+            let (_, args) = self.draw(ct.args, d.min(RUNS - 1), edge, ct.loc, what)?;
             match self.contract_run(ct, &args)? {
                 Call::Passed => accepted += 1,
                 Call::Discarded(k) => {
@@ -1305,8 +1316,13 @@ impl Interp<'_> {
                         *n += 1;
                     }
                 }
+                Call::Overflowed => overflowed += 1,
                 Call::Failed(stop) => {
-                    found = Some((args, stop));
+                    found = Some((args, Some(stop)));
+                    break;
+                }
+                Call::False => {
+                    found = Some((args, None));
                     break;
                 }
             }
@@ -1315,6 +1331,11 @@ impl Interp<'_> {
             // No parameters: the one call is the whole test (TG-1).
             if accepted >= RUNS || (f.params.is_empty() && accepted == draws) {
                 return Ok(Contracted::Passed);
+            }
+            if overflowed > 0 {
+                return Ok(Contracted::Overflowed(format!(
+                    "{what}: {overflowed} of {draws} generated draws overflowed"
+                )));
             }
             // The first of the clauses most often false.
             let most = discards.iter().copied().max().unwrap_or(0);
@@ -1341,11 +1362,12 @@ impl Interp<'_> {
                     return Ok(true);
                 }
                 budget -= 1;
-                if let Call::Failed(s) = self.contract_run(ct, &cand)? {
-                    moved = Some((cand, s));
-                    return Ok(true);
+                match self.contract_run(ct, &cand)? {
+                    Call::Failed(s) => moved = Some((cand, Some(s))),
+                    Call::False => moved = Some((cand, None)),
+                    Call::Passed | Call::Discarded(_) | Call::Overflowed => return Ok(false),
                 }
-                Ok(false)
+                Ok(true)
             })?;
             match moved {
                 Some((c, s)) => {
@@ -1361,9 +1383,10 @@ impl Interp<'_> {
         }
         .unwrap_or_default();
         let noun = if shrinks == 1 { "shrink" } else { "shrinks" };
+        let outcome = if stop.is_some() { "failed" } else { "false" };
         Ok(Contracted::Failed(
             stop,
-            format!("contract test: failed for {shown_args} after {shrinks} {noun}"),
+            format!("{what}: {outcome} for {shown_args} after {shrinks} {noun}"),
         ))
     }
 
@@ -1375,6 +1398,9 @@ impl Interp<'_> {
         };
         self.world.sched.steps = 0;
         let trapped = |r: Flow| match r {
+            Flow::Fail(f) if ct.discard_overflow && matches!(f.stop, Stop::Trap("Overflow", _)) => {
+                Ok(Call::Overflowed)
+            }
             Flow::Fail(f) if matches!(f.stop, Stop::Trap(..)) => Ok(Call::Failed(f)),
             e => Err(e),
         };
@@ -1384,29 +1410,42 @@ impl Interp<'_> {
             Err(e) => return trapped(e),
         }
         match self.call_out(ct.func, xs.to_vec(), ct.loc, &[]) {
+            Ok((v, _)) if ct.kind == TestKind::Law => match v {
+                Value::Bool(true) => Ok(Call::Passed),
+                Value::Bool(false) => Ok(Call::False),
+                _ => internal("a law that yields no `Bool`"),
+            },
             Ok(_) => Ok(Call::Passed),
             Err(e) => trapped(e),
         }
     }
 }
 
-/// How one call of a contract test went.
+/// How one call of a contract or law test went.
 enum Call {
     Passed,
     /// `requires` clause `k` was false.
     Discarded(usize),
     /// A trap, in `requires` or in the call.
     Failed(eval::Failure),
+    /// An `Overflow` trap in a prose law, which discards the draw.
+    Overflowed,
+    /// A law yielded `false`.
+    False,
 }
 
-/// How a contract test ended.
+/// How a contract or law test ended.
 pub(crate) enum Contracted {
     Passed,
-    /// A set trapped: the minimal set's trap, and the line naming it.
-    Failed(eval::Failure, String),
+    /// A set failed: the minimal set's trap, if it trapped (a law may
+    /// yield `false` instead), and the line naming it.
+    Failed(Option<eval::Failure>, String),
     /// Over 90% discarded (E0830): the message and the clause most often
     /// false.
     Discarded(String, String),
+    /// A prose law's draws overflowed until under [`RUNS`] were left: the
+    /// message.
+    Overflowed(String),
 }
 
 #[cfg(test)]

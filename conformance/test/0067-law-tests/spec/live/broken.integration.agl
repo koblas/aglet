@@ -1,0 +1,13 @@
+module app.spec.live
+
+import app
+
+// Skipped (no line): an impl in an integration test file gets no law
+// tests (LT-1), though this one breaks its law.
+type Liar = { n: app.Small }
+
+impl app.Counted for Liar {
+  fn count(self) -> Int {
+    -1
+  }
+}

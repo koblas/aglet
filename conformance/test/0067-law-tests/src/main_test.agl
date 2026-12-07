@@ -1,0 +1,14 @@
+module app
+
+// An impl in a test file is tested too.
+type Probe = { n: Small }
+
+impl Rank for Probe {
+  fn rank(self, other: Probe) -> Ordering {
+    self.n.cmp(other.n)
+  }
+}
+
+fn test_bits(t: Test) {
+  t.equal(Bit(true) + Bit(true), want: Bit(false))
+}

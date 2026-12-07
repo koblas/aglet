@@ -1,0 +1,17 @@
+ok    app.test_bits
+ok    app.Version.Rank.antisymmetric.law
+ok    app.Version.Scale.idempotent.law
+ok    app.Bit.Add.associative.law
+ok    app.Bit.Add.commutative.law
+ok    app.Bit.Sub.inverse.law
+ok    app.Bit.Mul.associative.law
+ok    app.Bit.Ord.antisymmetric.law
+ok    app.Bit.Ord.transitive.law
+ok    app.Meters.Add.commutative.law
+ok    app.Tally.Add.associative.law
+ok    app.Tally.Add.commutative.law
+ok    app.List<Bool>.Counted.never_negative.law
+ok    app.List<Int>.Counted.never_negative.law
+ok    app.Probe.Rank.antisymmetric.law
+
+15 tests: 15 passed, 0 failed

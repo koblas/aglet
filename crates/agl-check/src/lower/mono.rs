@@ -93,6 +93,29 @@ impl Mono {
         Ok(id)
     }
 
+    /// A new function id for finished function `f`, a law test's (design
+    /// 438). Past [`MAX_INSTANCES`] the id is a function of `f`'s name and
+    /// parameters that traps `OutOfMemory` instead: never an id with no
+    /// function behind it. These are one per law per `impl`, so the source
+    /// bounds them, not the limit.
+    pub(super) fn add(&mut self, f: ir::Func) -> FuncId {
+        let f = if self.funcs.len() >= MAX_INSTANCES {
+            ir::Func {
+                body: fail(too_many(), f.loc),
+                unsupported: None,
+                contract: None,
+                ..f
+            }
+        } else {
+            f
+        };
+        let id = self
+            .base
+            .saturating_add(u32::try_from(self.funcs.len()).unwrap_or(u32::MAX));
+        self.funcs.push(f);
+        id
+    }
+
     pub(super) fn set(&mut self, id: FuncId, f: ir::Func) {
         let at = id.saturating_sub(self.base) as usize;
         if let Some(slot) = self.funcs.get_mut(at) {
@@ -795,5 +818,44 @@ mod tests {
         }
         let other = not_built("something", "#1");
         assert!(matches!(fail(other, loc), Expr::Unsupported { .. }));
+    }
+
+    /// Past the instance limit, a law test's function still exists, keeps
+    /// its name and parameters, and traps `OutOfMemory`.
+    #[test]
+    fn add_past_the_limit_traps() {
+        let mut m = Mono::new(7);
+        m.funcs = (0..MAX_INSTANCES)
+            .map(|i| placeholder(i.to_string()))
+            .collect();
+        let loc = Loc {
+            line: 4,
+            ..Loc::default()
+        };
+        let f = ir::Func {
+            name: "app.T.Add.commutative".into(),
+            loc,
+            params: vec![ir::Param {
+                slot: 0,
+                mode: ir::Mode::Read,
+            }],
+            slots: 1,
+            body: Expr::Unit,
+            unsupported: None,
+            contract: None,
+        };
+        let id = m.add(f);
+        let at = (id - m.base) as usize;
+        assert_eq!(at, MAX_INSTANCES);
+        let made = m.funcs.get(at).expect("a function behind the id");
+        assert_eq!(made.name, "app.T.Add.commutative");
+        assert_eq!(made.params.len(), 1);
+        assert!(matches!(
+            &made.body,
+            Expr::Trap {
+                kind: "OutOfMemory",
+                ..
+            }
+        ));
     }
 }
