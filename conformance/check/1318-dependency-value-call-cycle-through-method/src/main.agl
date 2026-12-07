@@ -1,0 +1,13 @@
+module app
+
+import billing
+
+// A method on a value a dependency returned is unchecked, so it may call
+// the function value it is given: `apply` may run `step`, which reads
+// `limit` (decisions TL-11l, TL-11m).
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+let limit: Int = billing.client().apply(step)

@@ -1,0 +1,16 @@
+module app
+
+import billing
+
+// A package function returning a dependency type hands back an unchecked
+// value (decisions TL-11l, TL-11m).
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+fn mk() -> billing.Client {
+  billing.client()
+}
+
+let limit: Int = mk().apply(step)

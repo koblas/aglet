@@ -1,0 +1,18 @@
+module app
+
+import billing
+
+// A record field of a dependency type holds an unchecked value
+// (decisions TL-11l, TL-11m).
+
+type W = { c: billing.Client }
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+fn run(w: W) -> Int {
+  w.c.apply(step)
+}
+
+let limit: Int = run(W(billing.client()))

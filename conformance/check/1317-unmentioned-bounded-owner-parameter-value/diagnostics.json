@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer type argument `T` of `Bar.get`: the signature never mentions it, so no call can decide it (a path takes no type arguments)",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer type arguments `T` and `U` of `Bar.pick`: the signature never mentions `T`, so no call can decide it; give the value a written type, as in an annotated `let`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 31
+      }
+    }
+  }
+]

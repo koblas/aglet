@@ -221,7 +221,7 @@ pub(crate) fn build(
                     taken.insert((it.unit, it.node));
                     vec![(it.unit, it.node)]
                 }
-                Reach::ValueCall => vec![VALUE_HUB],
+                Reach::ValueCall | Reach::OpenValueCall => vec![VALUE_HUB],
                 Reach::TakenDependency => {
                     own.entry(VALUE_HUB).or_default().join(&dependency);
                     continue;

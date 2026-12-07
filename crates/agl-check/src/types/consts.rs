@@ -92,12 +92,22 @@ pub(crate) fn check(env: &Env<'_>, reach: &[Vec<(Span, Reach)>], out: &mut [Vec<
                 .collect()
         })
         .collect();
+    // An error can leave a callee untyped, so a call through one counts
+    // only in a package with no error but one that changes no type: not
+    // canonical (E0010; decision TL-11m). Only diagnostics emitted before
+    // this pass are read.
+    let open = !env
+        .units
+        .iter()
+        .flat_map(|u| &u.diagnostics)
+        .chain(out.iter().flatten())
+        .any(|d| d.severity == agl_syntax::Severity::Error && d.code != "E0010");
     let index: HashMap<(usize, u32), usize> = nodes
         .iter()
         .enumerate()
         .map(|(i, c)| ((c.unit, c.decl), i))
         .collect();
-    let edges = edges(env, &nodes, &index, reach, &errors);
+    let edges = edges(env, &nodes, &index, reach, &errors, open);
     foreign_reach(env, &nodes, &edges, out);
     let comp = components(&edges);
     // How many nodes each set holds, so a cycle is found without a scan.
@@ -268,13 +278,15 @@ fn collect(env: &Env<'_>) -> Vec<Node> {
     nodes
 }
 
-/// Each node's edges, in source order.
+/// Each node's edges, in source order. `open`: whether a call through a
+/// callee with no signature counts (decision TL-11m).
 fn edges(
     env: &Env<'_>,
     nodes: &[Node],
     index: &HashMap<(usize, u32), usize>,
     reach: &[Vec<(Span, Reach)>],
     errors: &[Vec<Span>],
+    open: bool,
 ) -> Vec<Vec<Edge>> {
     let hub = nodes.len().saturating_sub(1);
     let mut edges: Vec<Vec<Edge>> = nodes.iter().map(|_| Vec::new()).collect();
@@ -322,6 +334,8 @@ fn edges(
                     continue;
                 }
                 Reach::ValueCall => vec![hub],
+                Reach::OpenValueCall if open => vec![hub],
+                Reach::OpenValueCall => continue,
                 // `R.of` reads `R`'s bounds; taken as a value, a call
                 // through a function value may run it (decision TL-6).
                 Reach::Refine { unit, decl, taken } => {

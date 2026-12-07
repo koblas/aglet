@@ -1,0 +1,14 @@
+module app
+
+import billing
+
+// A constant of a dependency type is as unchecked as the dependency
+// (decisions TL-11l, TL-11m).
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+let handler: billing.Handler = billing.Handler(1)
+
+let limit: Int = handler.apply(step)

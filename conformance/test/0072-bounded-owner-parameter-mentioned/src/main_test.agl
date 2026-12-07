@@ -1,0 +1,6 @@
+module app
+
+fn test_bounded_owner_parameters_decided_by_the_call(t: Test) {
+  t.equal(by_arg(), want: 7)
+  t.equal(by_receiver(), want: 8)
+}

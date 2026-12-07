@@ -1,0 +1,22 @@
+module app
+
+// Two bounded owner type parameters the signature never mentions: one
+// E0210 names both, with the remedy for them in the plural (decision
+// T-9g).
+
+pub type Pair<T, V> = { n: Int }
+
+impl<T: Data, V: Data> Pair<T, V> {
+  pub fn get() -> Int { 1 }
+
+  pub fn pick<U: Data>() -> Int { 1 }
+}
+
+fn use_it() -> Int {
+  Pair.get()
+}
+
+// The function's own parameter keeps its remedy beside the two unused.
+fn use_own() -> Int {
+  Pair.pick()
+}

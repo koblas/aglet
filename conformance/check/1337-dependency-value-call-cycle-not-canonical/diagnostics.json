@@ -1,0 +1,78 @@
+[
+  {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": " + ",
+            "span": {
+              "end": {
+                "col": 5,
+                "line": 10
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 4,
+                "line": 10
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 4,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `limit` needs its own value: its initializer calls `step`, which reads `limit`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 46,
+            "line": 13
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 18,
+            "line": 13
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 13
+      }
+    }
+  }
+]

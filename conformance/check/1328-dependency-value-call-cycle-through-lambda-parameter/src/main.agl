@@ -1,0 +1,12 @@
+module app
+
+import billing
+
+// A lambda parameter a dependency fills is as unchecked as the dependency
+// (decisions TL-11l, TL-11m).
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+let limit: Int = billing.each(fn(c) { c.apply(step) })

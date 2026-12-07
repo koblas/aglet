@@ -1,0 +1,22 @@
+module app
+
+import billing
+
+// An enum value whose payload holds a function value may hand it to the
+// dependency method it is given to, which may call it: `step` reads
+// `limit` (decisions TL-11l, TL-11m).
+
+type E =
+  | A(f: fn(Int) -> Int)
+  | B
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+fn run() -> Int {
+  let e = A(step)
+  return billing.client().apply(e)
+}
+
+let limit: Int = run()

@@ -1,0 +1,33 @@
+module app
+
+// A static function whose owner's bounded type parameter its signature
+// never mentions, taken as a value, leaves that type argument undecided
+// too: E0210 at the path (DOC-SPEC 6 "Type arguments"; decision T-9g).
+
+interface Make {
+  fn make() -> Int
+}
+
+pub type Bar<T> = { v: Int }
+
+impl<T: Make> Bar<T> {
+  pub fn get() -> Int {
+    T.make()
+  }
+
+  pub fn pick<U: Data>() -> Int {
+    T.make()
+  }
+}
+
+fn taken() -> Int {
+  let f = Bar.get
+  return f()
+}
+
+// A value path takes no type arguments, so the function's own one takes
+// an annotation instead.
+fn taken_own() -> Int {
+  let f: fn() -> Int = Bar.pick
+  return f()
+}

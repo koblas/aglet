@@ -1,0 +1,48 @@
+module app
+
+import billing
+
+// A dependency method, associated function or constructor given no
+// function value, or given a lambda (whose body counts for its holder),
+// or given a function that reads no constant, closes no cycle (decisions
+// TL-6, TL-11l, TL-11m).
+
+fn double(x: Int) -> Int {
+  x * 2
+}
+
+let a: Int = billing.client().apply(1)
+
+let b: Int = billing.client().apply(double)
+
+let c: Int = billing.Handler.make(fn(x) { x + a })
+
+let d: Int = billing.apply(billing.Handler(2))
+
+type H = { n: Int }
+
+fn reads(x: Int) -> Int {
+  x + a + c + d + e + f + j + m + p
+}
+
+fn run() -> Int {
+  let h = H(1)
+  let k = billing.client()
+  return billing.run(h) + k.apply(3)
+}
+
+let e: Int = run()
+
+let g: fn(Int) -> Int = reads
+
+type Box<T> = { v: T }
+
+let f: Int = billing.run(Box(1))
+
+type Node = { n: Int, next: Option<Node> }
+
+let j: Int = billing.run(Node(n: 1, next: None))
+
+let m: Int = billing.size(billing.client())
+
+let p: Int = billing.Mode.Fast(reads)

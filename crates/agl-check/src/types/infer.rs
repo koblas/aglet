@@ -304,6 +304,9 @@ pub(crate) struct Walk<'e, 'a> {
     /// Callee nodes that name a dependency's function, until an argument
     /// holds a function value (decision TL-11l).
     dep_callees: HashSet<u32>,
+    /// Callee nodes with no signature that already reach the function
+    /// values (decision TL-11m).
+    open_called: HashSet<u32>,
     /// Every node naming a package function, with the function.
     /// A dependency member is `None`: unchecked, so anything.
     fn_sites: Vec<(u32, Option<crate::items::Item>)>,
@@ -465,6 +468,12 @@ pub(crate) enum Reach {
     TakenDependency,
     /// A call through a function value.
     ValueCall,
+    /// A call whose callee has no signature, not a constructor, handed a
+    /// package function value as an argument or in its receiver: it may
+    /// call it. Since an error also leaves a
+    /// callee untyped, it counts only in a package with no error that can
+    /// (decision TL-11m).
+    OpenValueCall,
     /// Dispatch on a value whose type may be a dependency's (a type
     /// parameter or an untyped value), so it may run the dependency's code.
     Open,
@@ -512,6 +521,7 @@ impl Reach {
                 | Reach::Method { .. }
                 | Reach::Taken(_)
                 | Reach::ValueCall
+                | Reach::OpenValueCall
                 | Reach::DecodeParam(_)
                 | Reach::Instance { .. }
                 | Reach::BoundDispatch { .. }
@@ -653,6 +663,7 @@ impl<'e, 'a> Walk<'e, 'a> {
             item_reached: HashSet::new(),
             std_callees: HashSet::new(),
             dep_callees: HashSet::new(),
+            open_called: HashSet::new(),
             fn_sites: Vec::new(),
             of_sites: Vec::new(),
             dispatch_sites: Vec::new(),
@@ -2973,36 +2984,62 @@ impl Walk<'_, '_> {
         let Some(c) = callee.map(|(c, _)| c) else {
             return;
         };
-        let calls = if self.dep_callees.contains(&c) {
-            self.passes_fn_value(n) && self.dep_callees.remove(&c)
-        } else {
+        if self.dep_callees.contains(&c) {
+            self.open_call(c, call_node, self.ast.nodes(n).next());
+        } else if self.std_callees.contains(&c) {
             let mut e = self.ast.nodes(n).next();
             while let Some(p) = e.filter(|&p| self.ast.kind(p) == Some(SyntaxKind::ParenExpr)) {
                 e = self.ast.nodes(p).next();
             }
             let lambda = e.is_some_and(|e| self.ast.kind(e) == Some(SyntaxKind::Lambda));
             // Only the argument itself, by `shallow`; a dependency's rule
-            // resolves it and looks inside with `any_sub`
-            // ([`Self::passes_fn_value`]): keep the two aligned.
-            !lambda && matches!(self.tab.shallow(t), Ty::Fn(..)) && self.std_callees.remove(&c)
-        };
-        if calls {
-            self.push_reach(self.ast.span(call_node), Reach::ValueCall);
+            // resolves it and looks inside ([`Self::passes_fn_value`]):
+            // keep the two aligned.
+            if !lambda && matches!(self.tab.shallow(t), Ty::Fn(..)) && self.std_callees.remove(&c) {
+                self.push_reach(self.ast.span(call_node), Reach::ValueCall);
+            }
+        } else if untyped {
+            self.open_call(c, call_node, self.ast.nodes(n).next());
         }
     }
 
-    /// Whether argument `arg` of a dependency callee may hand it a package
-    /// function value: a list, tuple or constructor call counts for what
+    /// Call `call_node` of callee `c`, a dependency's or any other with no
+    /// signature (a method on a value a dependency gave, however it
+    /// flowed), handed expression `e` as an argument or receiver: it may
+    /// call a package function value `e` holds, unless it is a constructor.
+    /// Each call reaches once (decisions TL-6, TL-11l, TL-11m).
+    fn open_call(&mut self, c: u32, call_node: u32, e: Option<u32>) {
+        if self.open_called.contains(&c) || self.names_upper(c) {
+            return;
+        }
+        if e.is_some_and(|e| self.passes_fn_value(e)) {
+            self.open_called.insert(c);
+            let reach = if self.dep_callees.contains(&c) {
+                Reach::ValueCall
+            } else {
+                Reach::OpenValueCall
+            };
+            self.push_reach(self.ast.span(call_node), reach);
+        }
+    }
+
+    /// Whether callee `c`'s last name segment is upper-case: a constructor
+    /// when the callee has no signature (`billing.Handler`, decision TL-6).
+    fn names_upper(&self, c: u32) -> bool {
+        (self.ast.tokens(c).last())
+            .and_then(|t| self.ast.token(t))
+            .map(|k| k.kind)
+            == Some(TokenKind::Upper)
+    }
+
+    /// Whether expression `e`, an argument or receiver of a callee with no
+    /// signature, may hand it a package function value: a list, tuple or
+    /// constructor call (a package one, or a dependency's) counts for what
     /// it holds, a lambda literal for nothing (its body counts for the
-    /// holder), and any other expression when its type holds a function
-    /// or a type parameter not bounded by `Data` (decision TL-11l).
-    fn passes_fn_value(&self, arg: u32) -> bool {
-        let holds = |x: &Ty, _| match x {
-            Ty::Fn(..) => true,
-            Ty::Param(p) => self.env.bounds_known(p) && !self.env.data_bounded(p),
-            _ => false,
-        };
-        let mut work: Vec<u32> = self.ast.nodes(arg).take(1).collect();
+    /// holder), and any other expression when its type holds one
+    /// ([`Self::holds_fn_value`]; decisions TL-11l, TL-11m).
+    fn passes_fn_value(&self, e: u32) -> bool {
+        let mut work = vec![e];
         while let Some(e) = work.pop() {
             match self.ast.kind(e) {
                 Some(SyntaxKind::Lambda) => {}
@@ -3010,11 +3047,9 @@ impl Walk<'_, '_> {
                     work.extend(self.ast.nodes(e));
                 }
                 Some(SyntaxKind::CallExpr)
-                    if self
-                        .ast
-                        .nodes(e)
-                        .next()
-                        .is_some_and(|c| self.facts.ctors.contains_key(&c)) =>
+                    if self.ast.nodes(e).next().is_some_and(|c| {
+                        self.facts.ctors.contains_key(&c) || self.untyped_ctor(c)
+                    }) =>
                 {
                     let lists = self
                         .ast
@@ -3026,10 +3061,58 @@ impl Walk<'_, '_> {
                 }
                 _ => {
                     let t = (self.node_ty_at.get(&e)).and_then(|&i| self.node_tys.get(i));
-                    if t.is_some_and(|(_, t)| super::ty::any_sub(&self.tab.resolve(t), 0, &holds)) {
+                    let mut seen = HashSet::new();
+                    if t.is_some_and(|(_, t)| self.holds_fn_value(&self.tab.resolve(t), &mut seen))
+                    {
                         return true;
                     }
                 }
+            }
+        }
+        false
+    }
+
+    /// Whether callee `c` has no signature and is a constructor by its
+    /// name (`billing.Handler`): it runs nothing (decision TL-6).
+    fn untyped_ctor(&self, c: u32) -> bool {
+        let t = (self.node_ty_at.get(&c)).and_then(|&i| self.node_tys.get(i));
+        !self.item_reached.contains(&c)
+            && t.is_some_and(|(_, t)| matches!(self.tab.shallow(t), Ty::Unknown))
+            && self.names_upper(c)
+    }
+
+    /// Whether a value of resolved type `t` may hold a package function
+    /// value: a function, a type parameter not bounded by `Data`, or a
+    /// package record or enum whose fields or payloads, substituted with
+    /// its type arguments, hold one. A worklist, not recursion: each
+    /// package type is opened once per walk (`seen`), so a recursive type
+    /// or a long chain of types ends without a depth limit (decision
+    /// TL-11m).
+    fn holds_fn_value(&self, t: &Ty, seen: &mut HashSet<(usize, Rc<str>)>) -> bool {
+        let mut work: Vec<Ty> = vec![t.clone()];
+        while let Some(t) = work.pop() {
+            match &t {
+                Ty::Fn(..) => return true,
+                Ty::Param(p) => {
+                    if self.env.bounds_known(p) && !self.env.data_bounded(p) {
+                        return true;
+                    }
+                }
+                Ty::Tuple(a) | Ty::Union(a) => work.extend(a.iter().cloned()),
+                Ty::Named(def, args) => {
+                    work.extend(args.iter().cloned());
+                    let Def::Pkg { module, name } = def else {
+                        continue;
+                    };
+                    if !seen.insert((*module, Rc::clone(name))) {
+                        continue;
+                    }
+                    match self.env.fields(&t) {
+                        Some(fs) => work.extend(fs.into_iter().map(|(_, x)| x)),
+                        None => work.extend(self.env.payloads(&t).unwrap_or_default()),
+                    }
+                }
+                _ => {}
             }
         }
         false
@@ -3682,6 +3765,17 @@ impl Walk<'_, '_> {
         };
         if through_value && !self.item_reached.contains(&callee_node) {
             self.push_reach(self.ast.span(call_node), Reach::ValueCall);
+        }
+        // A method with no signature may call a function value its
+        // receiver holds, as one built by a dependency constructor
+        // (decisions TL-6, TL-11m).
+        if self.ast.kind(callee_node) == Some(SyntaxKind::FieldExpr)
+            && !self.item_reached.contains(&callee_node)
+            && !self.std_callees.contains(&callee_node)
+            && matches!(self.tab.shallow(&callee_ty), Ty::Unknown)
+        {
+            let receiver = self.ast.nodes(callee_node).next();
+            self.open_call(callee_node, call_node, receiver);
         }
         let callee = match self.callees.remove(&callee_node) {
             Some(c) => Some(c),

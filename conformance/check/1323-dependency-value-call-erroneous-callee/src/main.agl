@@ -1,0 +1,14 @@
+module app
+
+import billing
+
+// A callee that does not resolve is not a dependency: the error is
+// reported once, and no cycle is invented behind it (decision TL-11m).
+
+fn step(x: Int) -> Int {
+  x + limit
+}
+
+let limit: Int = missing.client().apply(step)
+
+let ok: Int = billing.apply(1)
