@@ -1,0 +1,36 @@
+module app
+
+type Pct = Int in 0..=100
+
+fn fifty() -> Pct { 50 }
+
+fn stop() -> Never { todo }
+
+fn apply<T>(x: T; f: fn(T) -> T, other: T) -> T {
+  f(other)
+}
+
+fn int(n: Int) -> Int { n }
+
+fn opts(xs: List<Option<Pct>>) -> Int {
+  xs.len()
+}
+
+// A first value that leaves a position open takes no part there beside
+// values that are not built at the join either: the name's type is the
+// join's (decision RC-8g).
+fn open_first_names(p: Option<Pct>) -> Int {
+  let a = [None, p]
+  let b = [None, None, p]
+  return opts(a) + opts(b)
+}
+
+// Bare arguments that are all `Never` settle nothing: the lambda typed
+// after them decides `T` (decision RC-8e).
+fn unsettled(n: Int) -> Int {
+  if n > 0 {
+    let a = apply(stop(), f: fn(x) { 5 }, other: stop())
+    return int(a)
+  }
+  return 0
+}

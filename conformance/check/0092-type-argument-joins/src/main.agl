@@ -271,3 +271,27 @@ fn open_errors() -> Int {
   let b = [r1(), Ok(1), Ok(2)]
   return losts(a) + losts(b)
 }
+
+// A first value that leaves a position open takes no part there either:
+// the later values join as if it were not there (decision RC-8g, #471).
+fn open_first() -> Int {
+  let a = [None, Some(fifty()), Some(big())]
+  let b = [Some(fifty()), None, Some(big())]
+  let d = [[], [fifty()], [big()]]
+  let e = [[fifty()], [], [big()]]
+  let f = [None, Some(500), Some(fifty())]
+  return opts(a) + opts(b) + ints(d) + ints(e) + opts(f)
+}
+
+fn three<T>(a: T; b: T, c: T) -> T { a }
+
+// Wherever the join is: a match's arms, a generic call's arguments.
+fn open_first_arms(n: Int) -> Int {
+  let a = match n {
+    0 => None,
+    1 => Some(fifty()),
+    _ => Some(big()),
+  }
+  let b = three(None, b: Some(fifty()), c: Some(big()))
+  return opt(a) + opt(b)
+}

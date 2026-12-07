@@ -1,0 +1,11 @@
+module app
+
+type Pct = Int in 0..=100
+
+// After a first value that leaves a position open, values that are not
+// built at the join fix it: no type is covariant, so a second fixed type
+// that differs is E0200 at it (decisions RC-8c, RC-8g).
+fn open_first_fixed(p: Option<Pct>, q: Option<Int>) -> Int {
+  let a = [None, p, q]
+  return a.len()
+}

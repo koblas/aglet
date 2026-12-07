@@ -268,6 +268,7 @@ impl Walk<'_, '_> {
             Some(slots) => self.walk_slots(&top, slots, 0, &mut made),
             None => top,
         };
+        let walked = self.open_positions(&walked, 0, &mut made);
         let out = match self.tab.resolve(&walked) {
             Ty::Named(Def::Prelude("Result"), mut a) if a.len() == 2 => {
                 if let Some(e) = a.get_mut(1) {
@@ -292,6 +293,35 @@ impl Walk<'_, '_> {
             return t.clone();
         }
         self.env.root(&r)
+    }
+
+    /// `t` with a fresh variable, added to `made`, at each position under
+    /// the top that the first value leaves open: an unbound variable that
+    /// is neither a join's nor a literal's, as `None`'s (decision RC-8g).
+    /// A function type is a leaf.
+    fn open_positions(&mut self, t: &Ty, depth: usize, made: &mut Vec<u32>) -> Ty {
+        if depth > MAX_DEPTH {
+            return t.clone();
+        }
+        let (head, args) = match self.tab.resolve(t) {
+            Ty::Named(d, a) => (Some(d), a),
+            Ty::Tuple(a) => (None, a),
+            _ => return t.clone(),
+        };
+        let mut out = Vec::new();
+        for a in &args {
+            let open = matches!(self.tab.shallow(a), Ty::Var(v)
+                if !self.join_vars.contains(&v) && !self.tab.is_literal(v));
+            out.push(if open {
+                self.join_var(made)
+            } else {
+                self.open_positions(a, depth + 1, made)
+            });
+        }
+        match head {
+            Some(d) => Ty::Named(d, out),
+            None => Ty::Tuple(out),
+        }
     }
 
     /// A fresh variable for a position of a later value, added to `made`.
@@ -608,9 +638,20 @@ impl Walk<'_, '_> {
     }
 
     /// The containers among `vals`, all of one type head, joined position
-    /// by position; `None` when none is a container or the heads differ.
+    /// by position; `None` when none is a container or leaves a position
+    /// open (`None` beside `Some(n)` as a name, decision RC-8g), or the
+    /// heads differ.
     fn join_containers(&mut self, vals: &[(u32, Ty)], depth: usize) -> Option<Ty> {
-        if !vals.iter().any(|(n, _)| self.parts(*n, 0).is_some()) {
+        let open = |t: &Ty| match t {
+            Ty::Named(_, a) | Ty::Tuple(a) => a
+                .iter()
+                .any(|x| matches!(self.tab.shallow(x), Ty::Var(v) if !self.tab.is_literal(v))),
+            _ => false,
+        };
+        if !vals
+            .iter()
+            .any(|(n, t)| self.parts(*n, 0).is_some() || open(t))
+        {
             return None;
         }
         let (head, arity) = match vals.first().map(|(_, t)| t)? {

@@ -1,0 +1,90 @@
+module app
+
+type Pct = Int in 0..=100
+
+fn fifty() -> Pct { 50 }
+
+fn big() -> Int { 150 }
+
+fn apply<T>(x: T; f: fn(T) -> T, other: T) -> T {
+  f(other)
+}
+
+// A lambda typed after the join is held to the settled type: its result
+// does not join, so `big()` must prove `Pct` (decision RC-8e).
+fn lambda_result() -> Int {
+  let _ = apply(fifty(), f: fn(x) { big() }, other: fifty())
+  return 0
+}
+
+// The `return` shows the join's type through its E0200.
+fn joined_type() -> String {
+  let v = apply(fifty(), f: fn(x) { x }, other: big())
+  return v
+}
+
+// A first value that leaves a position open takes no part there: the
+// later values meet each other (decision RC-8g, #471).
+fn open_first_mismatch() -> Int {
+  let _ = [None, Some(fifty()), Some("s")]
+  let _ = [None, Some("s"), Some(fifty())]
+  return 0
+}
+
+fn open_first_type() -> String {
+  let v = [None, Some(fifty()), Some(big())]
+  return v
+}
+
+fn apply2<T>(f: fn(T) -> T; x: T, other: T) -> T {
+  f(x)
+}
+
+fn chain<T, U>(x: T; f: fn(T) -> U, g: fn(U) -> U, y: T) -> U {
+  g(f(y))
+}
+
+fn m<T, U>(x: T; f: fn(T) -> U, u: List<U>) -> U {
+  f(x)
+}
+
+// Every unannotated lambda of the call is typed after the deferred one,
+// so `g` reads the `U` that `f` decides (decision RC-8e).
+fn lambda_chain_member() -> Int {
+  let _ = chain(fifty(), f: fn(a) { 5 }, g: fn(b) { b.foo }, y: fifty())
+  return 0
+}
+
+fn lambda_chain_result() -> String {
+  let v = chain(fifty(), f: fn(a) { "s" }, g: fn(b) { b.len() }, y: fifty())
+  return v
+}
+
+// A lambda in parentheses is deferred too: the join is `Int`, so `big()`
+// fits. The one diagnostic is the parentheses' E0010.
+fn lambda_in_parens() -> Int {
+  let v = apply(fifty(), f: (fn(x) { x }), other: big())
+  return v
+}
+
+// A deferred lambda written first decides nothing: `T` is the join of
+// the later arguments, `Pct`.
+fn lambda_first() -> Int {
+  let v = apply2(fn(x) { big() }, x: fifty(), other: fifty())
+  return v
+}
+
+// For a variable that is not joined, the first argument is the first in
+// typing order, so `u:` decides `U` before the deferred lambda. Current
+// behaviour, which #476 may revisit.
+fn other_variable() -> Int {
+  let v = m(1, f: fn(x) { big() }, u: [fifty()])
+  return v
+}
+
+// An unannotated lambda at a bare position is a value of the join, not
+// deferred: it meets the join's `Int`.
+fn bare_lambda() -> Int {
+  let _ = apply(fifty(), f: fn(x) { x + 1 }, other: fn(y) { y })
+  return 0
+}

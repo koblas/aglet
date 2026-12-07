@@ -346,6 +346,10 @@ pub(crate) struct Walk<'e, 'a> {
     join_vars: HashSet<u32>,
     /// The argument joins of each call's argument list, by list node.
     arg_joins: HashMap<u32, Vec<ArgJoin>>,
+    /// The deferred lambdas of each call's argument list, by list node:
+    /// typed after its other arguments, once its joins settle (decision
+    /// RC-8e).
+    arg_plans: HashMap<u32, Vec<u32>>,
     /// Each `take` whose type a call's type parameter decides: an argument
     /// at a generic `take T` parameter, or an untyped function literal
     /// parameter. Judged once settled (E0502, decision MC-14).
@@ -503,12 +507,8 @@ pub(crate) fn check_file(
     // A member mistake a bound of this file made is reported once (N-17).
     w.member_seen = env.take_bound_members(unit);
     let ast = w.ast;
-    for ev in ast.tree().preorder() {
-        match ev {
-            WalkEvent::Enter(n) => w.enter(n),
-            WalkEvent::Leave(n) => w.leave(n),
-            WalkEvent::Token(_) => {}
-        }
+    if let Some(root) = ast.tree().root() {
+        drive(&mut w, ast.tree(), root);
     }
     w.finish();
     Typed {
@@ -623,6 +623,7 @@ impl<'e, 'a> Walk<'e, 'a> {
             arith_log: Vec::new(),
             join_vars: HashSet::new(),
             arg_joins: HashMap::new(),
+            arg_plans: HashMap::new(),
             take_sites: Vec::new(),
             untyped_lits: Vec::new(),
             let_lambdas: HashMap::new(),
@@ -670,6 +671,8 @@ impl<'e, 'a> Walk<'e, 'a> {
         let judged = self.out.len();
         self.settle_refine_sites();
         self.settle_api_reach();
+        #[cfg(test)]
+        tests::record_nones(&self.tab);
         judged
     }
 }
@@ -1984,10 +1987,21 @@ impl Walk<'_, '_> {
                 if literal_false { Ty::Never } else { Ty::Unit }
             }
             SyntaxKind::ArgList => {
-                self.close_arg_joins(n, &f.kids);
-                self.close_call_site(n, &f.kids);
-                self.path_args(&f.kids);
-                self.conversion_args(&f.kids);
+                // Deferred lambdas were typed last (RC-8e); node numbers
+                // are in source order.
+                let sorted;
+                let kids: &[(u32, Ty)] = if f.kids.is_sorted_by_key(|(k, _)| *k) {
+                    &f.kids
+                } else {
+                    let mut k = f.kids.clone();
+                    k.sort_by_key(|(k, _)| *k);
+                    sorted = k;
+                    &sorted
+                };
+                self.close_arg_joins(n, kids);
+                self.close_call_site(n, kids);
+                self.path_args(kids);
+                self.conversion_args(kids);
                 Ty::Unit
             }
             SyntaxKind::Clause => {
@@ -3555,7 +3569,9 @@ impl Walk<'_, '_> {
     /// and the rest against its base, as a list's elements are. A variable
     /// that a parameter also holds inside another type (`List<T>`,
     /// `fn(T) -> T`) is not joined: that parameter fixes it exactly, since
-    /// no type is covariant (DOC-SPEC 4; decision RC-8b).
+    /// no type is covariant (DOC-SPEC 4; decision RC-8b). Unless that
+    /// parameter's argument is a deferred lambda: it is typed after the
+    /// rest, against the settled variable (decision RC-8e).
     fn open_arg_joins(
         &mut self,
         list: u32,
@@ -3563,6 +3579,8 @@ impl Walk<'_, '_> {
         args: &[u32],
         expects: &mut HashMap<u32, Ty>,
     ) {
+        let pairs = arg_params(&self.ast, &callee.params, args);
+        let mut deferred = Vec::new();
         let mut joins = Vec::new();
         for t in &callee.targs {
             // A literal's variable is already a value's type: an argument
@@ -3573,11 +3591,21 @@ impl Walk<'_, '_> {
             if self.tab.is_literal(var) {
                 continue;
             }
-            let only_bare = callee.params.iter().all(|p| {
+            let mut later = Vec::new();
+            let joinable = callee.params.iter().all(|p| {
                 let t = self.tab.resolve(&p.ty);
-                matches!(t, Ty::Var(x) if x == var) || !occurs(&self.tab, var, &t, 0)
+                if matches!(t, Ty::Var(x) if x == var) || !occurs(&self.tab, var, &t, 0) {
+                    return true;
+                }
+                match pairs.iter().find(|(_, q)| std::ptr::eq(*q, p)) {
+                    Some(&(a, _)) if self.deferred_lambda(a) => {
+                        later.push(a);
+                        true
+                    }
+                    _ => false,
+                }
             });
-            if !only_bare {
+            if !joinable {
                 continue;
             }
             let bare: Vec<u32> = args
@@ -3602,10 +3630,81 @@ impl Walk<'_, '_> {
                 first,
                 args: bare,
             });
+            deferred.extend(later);
+        }
+        // A lambda that reads a deferred lambda's result is typed after it,
+        // so once one is deferred every other is too, but a join's own
+        // value (RC-8e).
+        if !deferred.is_empty() {
+            let more: Vec<u32> = args
+                .iter()
+                .copied()
+                .filter(|a| !joins.iter().any(|j| j.args.contains(a)))
+                .filter(|&a| self.deferred_lambda(a))
+                .collect();
+            deferred.extend(more);
         }
         if !joins.is_empty() {
             self.arg_joins.insert(list, joins);
         }
+        if !deferred.is_empty() {
+            deferred.sort_unstable();
+            deferred.dedup();
+            self.arg_plans.insert(list, deferred);
+        }
+    }
+
+    /// Whether argument `a` is a deferred lambda: a lambda literal with a
+    /// parameter written without a type, in parentheses or not (decision
+    /// RC-8e).
+    fn deferred_lambda(&self, a: u32) -> bool {
+        let Some(mut x) = self.ast.nodes(a).last() else {
+            return false;
+        };
+        while self.ast.kind(x) == Some(SyntaxKind::ParenExpr) {
+            let Some(inner) = self.ast.nodes(x).last() else {
+                return false;
+            };
+            x = inner;
+        }
+        self.ast.kind(x) == Some(SyntaxKind::Lambda)
+            && self
+                .ast
+                .node_of(x, SyntaxKind::LamParamList)
+                .is_some_and(|l| {
+                    self.ast.nodes(l).any(|p| {
+                        !self
+                            .ast
+                            .nodes(p)
+                            .any(|c| self.ast.kind(c).is_some_and(SyntaxKind::is_type))
+                    })
+                })
+    }
+
+    /// The deferred lambdas of argument list `n`, which [`drive`] enters
+    /// after the list's other arguments, `None` when it has none.
+    fn later_args(&mut self, n: u32) -> Option<Vec<u32>> {
+        if self.arg_plans.is_empty() || self.ast.kind(n) != Some(SyntaxKind::ArgList) {
+            return None;
+        }
+        self.arg_plans.remove(&n)
+    }
+
+    /// Settles the argument joins of list `list` from the arguments typed
+    /// so far, before its deferred lambdas are entered (decision RC-8e).
+    fn settle_arg_joins(&mut self, list: u32) {
+        if self.skip.is_some() {
+            return;
+        }
+        let Some(kids) = self
+            .frames
+            .last()
+            .filter(|f| f.node == list)
+            .map(|f| f.kids.clone())
+        else {
+            return;
+        };
+        self.close_arg_joins(list, &kids);
     }
 
     /// What argument `arg`, whose expression `expr` is of kind `kind`, is
@@ -6026,6 +6125,51 @@ fn ordered(t: &Ty) -> bool {
     }
 }
 
+/// Walks the subtree of `tree` at `root` with `w` in preorder, with an
+/// explicit stack, except that an argument list's deferred lambdas are
+/// entered after its other arguments, once its joins settle (decision
+/// RC-8e). Typing order only: evaluation keeps source order (DOC-SPEC 6,
+/// Order).
+fn drive(w: &mut Walk<'_, '_>, tree: &agl_syntax::Tree, root: u32) {
+    enum Step {
+        Enter(u32),
+        Settle(u32),
+        Leave(u32),
+    }
+    if tree.node(root).is_none() {
+        return;
+    }
+    let mut stack = vec![Step::Enter(root)];
+    while let Some(step) = stack.pop() {
+        let n = match step {
+            Step::Enter(n) => n,
+            Step::Settle(n) => {
+                w.settle_arg_joins(n);
+                continue;
+            }
+            Step::Leave(n) => {
+                w.leave(n);
+                continue;
+            }
+        };
+        w.enter(n);
+        stack.push(Step::Leave(n));
+        // Pushed in reverse: the top of the stack is entered first.
+        let kids = tree.children(n).iter().rev().filter_map(|c| match c {
+            agl_syntax::Child::Node(k) => Some(*k),
+            agl_syntax::Child::Token(_) => None,
+        });
+        match w.later_args(n) {
+            Some(later) => {
+                stack.extend(later.iter().rev().map(|&k| Step::Enter(k)));
+                stack.push(Step::Settle(n));
+                stack.extend(kids.filter(|k| !later.contains(k)).map(Step::Enter));
+            }
+            None => stack.extend(kids.map(Step::Enter)),
+        }
+    }
+}
+
 fn parent_arg_expect(frames: &[Frame], arg: u32) -> Option<Ty> {
     frames
         .iter()
@@ -6054,5 +6198,48 @@ fn has_param(t: &Ty, depth: usize) -> bool {
         Ty::Named(_, a) | Ty::Tuple(a) | Ty::Union(a) => a.iter().any(|x| has_param(x, depth + 1)),
         Ty::Fn(ps, r) => ps.iter().any(|(_, x)| has_param(x, depth + 1)) || has_param(r, depth + 1),
         _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Origin, Prim, Table, Ty};
+    use std::cell::RefCell;
+
+    thread_local! {
+        /// The type of each `None`'s variable once the last file was typed.
+        static NONES: RefCell<Vec<Ty>> = const { RefCell::new(Vec::new()) };
+    }
+
+    /// Records the type each `None`'s variable of `tab` took.
+    pub(super) fn record_nones(tab: &Table) {
+        let tys: Vec<Ty> = (0..)
+            .map_while(|v| tab.origin(v).map(|o| (v, o)))
+            .filter(|(_, o)| *o == Origin::NoneValue)
+            .map(|(v, _)| tab.resolve(&Ty::Var(v)))
+            .collect();
+        NONES.with(|c| *c.borrow_mut() = tys);
+    }
+
+    /// Decision RC-8g, #471: a later value that leaves a position open
+    /// has its own variable there bound to the join's type, in a list, an
+    /// `if`, a `match` and a generic call's arguments alike.
+    #[test]
+    fn a_later_open_value_takes_the_join() {
+        let src = "module app\n\nfn same<T>(a: T; other: T) -> T { a }\n\npub fn f(x: Int; c: Bool) -> Int {\n  let a = [Some(x), None]\n  let b = same(Some(x), other: None)\n  let d = if c { Some(x) } else { None }\n  let e = match x {\n    0 => Some(x),\n    _ => None,\n  }\n  let g = [Some(Some(x)), Some(None)]\n  return a.len() + [b, d, e].len() + g.len()\n}\n";
+        let report = crate::check_package(crate::PackageSource {
+            manifest: b"[package]\nname = \"app\"\n".to_vec(),
+            files: vec![("src/main.agl".to_string(), src.as_bytes().to_vec())],
+        });
+        let diags: Vec<_> = report
+            .files
+            .iter()
+            .flat_map(|f| f.diagnostics.iter().map(|d| d.code))
+            .collect();
+        assert!(diags.is_empty(), "{diags:?}");
+        assert_eq!(
+            NONES.with(|c| c.borrow().clone()),
+            vec![Ty::Prim(Prim::Int); 5]
+        );
     }
 }

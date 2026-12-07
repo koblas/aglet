@@ -8,7 +8,7 @@ use crate::scope::Resolved;
 use crate::types::Env;
 use crate::types::refine_decl::Untyped;
 use crate::types::ty::Ty;
-use agl_syntax::{Diagnostic, Severity, Span, SyntaxKind, WalkEvent};
+use agl_syntax::{Diagnostic, Severity, Span, SyntaxKind};
 
 /// Which diagnostics a typing of the bounds keeps.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -57,13 +57,7 @@ pub(crate) fn type_bounds(
             errs_at: w.out.len(),
             ..Frame::default()
         });
-        for ev in ast.tree().preorder_from(b.node) {
-            match ev {
-                WalkEvent::Enter(n) => w.enter(n),
-                WalkEvent::Leave(n) => w.leave(n),
-                WalkEvent::Token(_) => {}
-            }
-        }
+        super::drive(&mut w, ast.tree(), b.node);
         w.frames.pop();
         w.default_lits();
         w.fns.pop();
