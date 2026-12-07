@@ -90,3 +90,7 @@ call to `made_box(…)`. One change: a `T.m` path to a method that takes `self` 
 - rust-reviewer (diff, 0b9e2fa): fix-then-ship. MAJORs fixed: MD-5 and the std arm pinned in
   170. MINORs fixed: the dead `Ok(_)` arm (MD-1 moved into `build`); the `HashSet` import. The
   f-string and untyped-closure misses are recorded as TY-2.
+- TY-2 (#49), 2026-12-07: already met on `main` (placeholders typed since #25, closure
+  parameters from the expected type since #299 and the std signatures). Pinned by
+  `check/0092-members-in-placeholders-and-closures`, `check/1287-members-in-placeholders-and-closures`
+  and `fix/0007-deprecated-call-in-placeholder`.

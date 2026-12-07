@@ -1,0 +1,361 @@
+[
+  {
+    "code": "E0170",
+    "docs": "agl explain E0170",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "area",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 25
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 8,
+                "line": 25
+              }
+            }
+          }
+        ],
+        "title": "rename the call to `area`"
+      }
+    ],
+    "message": "`Box.size` is deprecated: use `Box.area`",
+    "related": [],
+    "rule": "deprecated-use",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Box` has no field or method `gone`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0028",
+    "docs": "agl explain E0028",
+    "fixes": [],
+    "message": "there is no `.unwrap()`: use `match`, `?` or `.or(…)`",
+    "related": [],
+    "rule": "foreign-unwrap",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0040",
+    "docs": "agl explain E0040",
+    "fixes": [],
+    "message": "there is no `.iter()`: use `.seq()`",
+    "related": [],
+    "rule": "foreign-iterator",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 46,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 42,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0170",
+    "docs": "agl explain E0170",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "area",
+            "span": {
+              "end": {
+                "col": 32,
+                "line": 29
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 28,
+                "line": 29
+              }
+            }
+          }
+        ],
+        "title": "rename the call to `area`"
+      }
+    ],
+    "message": "`Box.size` is deprecated: use `Box.area`",
+    "related": [],
+    "rule": "deprecated-use",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Box` has no field or method `lost`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "E0028",
+    "docs": "agl explain E0028",
+    "fixes": [],
+    "message": "there is no `.unwrap()`: use `match`, `?` or `.or(…)`",
+    "related": [],
+    "rule": "foreign-unwrap",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "E0040",
+    "docs": "agl explain E0040",
+    "fixes": [],
+    "message": "there is no `.iter()`: use `.seq()`",
+    "related": [],
+    "rule": "foreign-iterator",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "E0400",
+    "docs": "agl explain E0400",
+    "fixes": [],
+    "message": "`x` cannot be assigned: `x` is a parameter without `mut`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`x` is bound here",
+        "span": {
+          "end": {
+            "col": 22,
+            "line": 33
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 21,
+            "line": 33
+          }
+        }
+      }
+    ],
+    "rule": "immutable-place",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "E0170",
+    "docs": "agl explain E0170",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "area",
+            "span": {
+              "end": {
+                "col": 43,
+                "line": 34
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 39,
+                "line": 34
+              }
+            }
+          }
+        ],
+        "title": "rename the call to `area`"
+      }
+    ],
+    "message": "`Box.size` is deprecated: use `Box.area`",
+    "related": [],
+    "rule": "deprecated-use",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 43,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 39,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Box` has no field or method `missing`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ": Box",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 43
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 43
+              }
+            }
+          }
+        ],
+        "title": "write its type `Box`"
+      }
+    ],
+    "message": "cannot infer the type of `x`: a function literal's parameter takes its type from the expected function type or has it written out, and this one has neither; write it after the name, as in `x: Int`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `Box` has no field or method `absent`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 44
+      }
+    }
+  }
+]

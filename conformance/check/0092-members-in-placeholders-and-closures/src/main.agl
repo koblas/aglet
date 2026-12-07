@@ -1,0 +1,26 @@
+module app
+
+// The accepting twin of check/1287: valid members inside interpolation
+// placeholders and inside closures typed from the expected function type.
+
+type Box = { width: Int }
+
+impl Box {
+  fn area(self) -> Int {
+    self.width
+  }
+}
+
+fn apply<T>(xs: List<T>, f: fn(T) -> Int) -> Int { 0 }
+
+fn shown(b: Box, o: Option<Int>, ys: List<Int>) -> String {
+  f"{b.area()} {b.width} {o.or(0)} {ys.len()}"
+}
+
+fn mapped(xs: List<Box>, opts: List<Option<Int>>) -> Int {
+  let a = xs.map(fn(x) { x.area() })
+  let b = opts.map(fn(o) { o.or(0) })
+  let d = xs.fold(0, fn(n, x) { n + x.width })
+  let e = apply(xs, fn(x) { x.area() })
+  return a.len() + b.len() + d + e
+}
