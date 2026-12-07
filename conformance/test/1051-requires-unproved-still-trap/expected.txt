@@ -1,0 +1,18 @@
+FAIL  app.test_an_unknown_argument_traps
+      src/main.agl:33:3: trap Contract: `requires n % 2 == 0` is false; n = 3
+FAIL  app.test_a_function_value_traps
+      src/main.agl:39:17: trap Contract: `requires n % 2 == 0` is false; n = 3
+FAIL  app.test_an_unproved_second_clause_traps
+      src/main.agl:45:12: trap Contract: `requires n != 50` is false; n = 50
+FAIL  app.test_a_clause_that_may_overflow_traps
+      src/main.agl:21:12: trap Overflow: the result does not fit `Int`
+FAIL  app.test_a_generic_callee_traps
+      src/main.agl:58:3: trap Contract: `requires at >= 0` is false; xs = [1, 2, 3], at = -1
+FAIL  app.test_a_kleene_or_that_may_overflow_traps
+      src/main.agl:64:12: trap Overflow: the result does not fit `Int`
+FAIL  app.test_abs_of_the_minimum_traps
+      src/main.agl:76:12: trap Overflow: the result does not fit `Int8`
+FAIL  app.test_the_minimum_over_minus_one_traps
+      src/main.agl:85:12: trap Overflow: the result does not fit `Int`
+
+8 tests: 0 passed, 8 failed

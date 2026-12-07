@@ -1,0 +1,22 @@
+module app
+
+// A refinement of a refinement (DOC-SPEC 12): its members are its
+// root's, through every level of the chain.
+pub type Word = String matching "[a-z]+"
+
+pub type LongWord = Word len 3..=8
+
+pub fn begins(w: Word) -> Bool {
+  w.starts_with("a")
+}
+
+pub fn size(w: LongWord) -> Int {
+  w.len()
+}
+
+// A method of a middle level of the chain.
+impl Word {
+  pub fn first(self) -> String {
+    self.slice(from: 0, to: 1)
+  }
+}

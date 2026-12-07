@@ -232,6 +232,9 @@ pub(crate) struct Walk<'e, 'a> {
     ambiguous: Option<(Def, Vec<Ty>)>,
     /// Path calls whose `Self` waits for the end of their statement.
     deferred_paths: Vec<(usize, u32, member::PathCall)>,
+    /// Each `t.forall` callee and its `T`, judged once the file is typed
+    /// (E0210 when nothing decided `T`).
+    forall_sites: Vec<(u32, Ty)>,
     /// Type arguments inferred at a call or constructor, judged against
     /// their parameter's bounds once the file is typed (design 018).
     bound_uses: Vec<BoundUse>,
@@ -347,9 +350,9 @@ pub(crate) struct Walk<'e, 'a> {
     node_tys: Vec<(u32, Ty)>,
     /// Each `/` and `%`: its divisor is judged after the file (E0710).
     div_sites: Vec<u32>,
-    /// The package functions with a `requires` clause found as callees,
-    /// by callee node, and whether the call passes a receiver (design 286).
-    req_callees: HashMap<u32, (crate::items::Item, bool)>,
+    /// The functions with a `requires` clause found as callees, by callee
+    /// node, and whether the call passes a receiver (designs 286, 436).
+    req_callees: HashMap<u32, (interval::Callee, bool)>,
     /// Each call to one: its `requires` clauses are judged after the file
     /// (E0701).
     req_sites: Vec<interval::ReqSite>,
@@ -566,6 +569,7 @@ impl<'e, 'a> Walk<'e, 'a> {
             err_fed: Vec::new(),
             ambiguous: None,
             deferred_paths: Vec::new(),
+            forall_sites: Vec::new(),
             bound_uses: Vec::new(),
             self_eq: HashSet::new(),
             sc_written: Vec::new(),
@@ -623,6 +627,7 @@ impl<'e, 'a> Walk<'e, 'a> {
     /// what needs the whole file typed. Returns how many diagnostics were
     /// out when the refinement sites began to be judged.
     fn finish(&mut self) -> usize {
+        self.undecided_foralls();
         self.check_bound_uses();
         self.check_wrapped_calls();
         self.report_take_sites();
@@ -731,6 +736,10 @@ pub(crate) struct Facts {
     /// a method's callee, an associated function, a std module's function
     /// or constant. The owner is its `impl` header's type, or its module.
     pub(crate) std: HashMap<u32, StdFact>,
+    /// Each call to a package function that proves a `requires` clause of
+    /// its callee: one entry per `requires` clause, in declaration order,
+    /// whether the call proves it, so its check is dropped (design 436).
+    pub(crate) proved: HashMap<u32, Box<[bool]>>,
     /// Each `old(e)` call of an `ensures` clause, and each `result` there
     /// that names the result (DOC-SPEC 12; OL-2): lowering reads these.
     pub(crate) old_calls: HashSet<u32>,
@@ -3463,26 +3472,18 @@ impl Walk<'_, '_> {
         let conversion = self.conversions.contains_key(&call_node);
         let req_callee = self.req_callees.remove(&callee_node);
         if self.shape_fits(&callee, &args) {
-            let mut req = req_callee.map(|(item, recv)| {
+            let mut req = req_callee.map(|(callee, recv)| {
                 let receiver = recv
                     .then(|| self.ast.nodes(callee_node).next())
                     .flatten()
                     .map(|r| ("self".to_string(), r));
                 interval::ReqSite {
                     call: call_node,
-                    item,
+                    callee,
                     args: receiver.into_iter().collect(),
                 }
             });
-            let mut positional = callee.params.iter().filter(|p| !p.labeled);
-            let mut labeled = callee.params.iter().filter(|p| p.labeled);
-            for &a in &args {
-                let p = if arg_label(&self.ast, a).is_some() {
-                    labeled.next()
-                } else {
-                    positional.next()
-                };
-                let Some(p) = p else { continue };
+            for (a, p) in arg_params(&self.ast, &callee.params, &args) {
                 if let (Some(r), Some(x)) = (req.as_mut(), self.ast.nodes(a).last()) {
                     r.args.push((p.name.clone(), x));
                 }
@@ -3554,6 +3555,7 @@ impl Walk<'_, '_> {
                 self.ast.span(list),
                 format!("this call does not match `{}{shape}`", callee.name),
             );
+            self.feed_failed_call(&callee);
         }
         self.open_arg_joins(list, &callee, &args, &mut expects);
         if let Some(f) = self.frames.last_mut() {
@@ -3812,11 +3814,50 @@ impl Walk<'_, '_> {
                 if self.out.len() > f.errs_at {
                     let r = self.tab.resolve(&c.result);
                     self.tab.free_vars(&r, &mut self.quiet_vars);
+                    self.feed_mismatched_args(f.node, c);
                 }
                 c.result.clone()
             }
             None => Ty::Unknown,
         }
+    }
+
+    /// Marks the variables of each parameter of `callee` whose argument in
+    /// call `call` has an E0200 at its value as fed by an error: what the
+    /// mismatch leaves open (`t.forall(1)`'s `T`) gets no E0210 (decision
+    /// T-9c). A variable only another parameter holds is not fed.
+    fn feed_mismatched_args(&mut self, call: u32, callee: &Callee) {
+        let Some(list) =
+            (self.ast.nodes(call)).find(|&k| self.ast.kind(k) == Some(SyntaxKind::ArgList))
+        else {
+            return;
+        };
+        let args: Vec<u32> = self.ast.nodes(list).collect();
+        let mut free = Vec::new();
+        for (a, p) in arg_params(&self.ast, &callee.params, &args) {
+            if self
+                .ast
+                .nodes(a)
+                .last()
+                .is_some_and(|x| self.mismatched_at(x))
+            {
+                let r = self.tab.resolve(&p.ty);
+                self.tab.free_vars(&r, &mut free);
+            }
+        }
+        self.err_fed.extend(free);
+    }
+
+    /// Marks every variable of `callee`'s signature as fed by an error: a
+    /// call whose shape does not fit it has its E0200, so what it leaves
+    /// open (`t.forall()`'s `T`) gets no E0210 (decision T-9c).
+    fn feed_failed_call(&mut self, callee: &Callee) {
+        let mut free = Vec::new();
+        for t in callee.params.iter().map(|p| &p.ty).chain([&callee.result]) {
+            let r = self.tab.resolve(t);
+            self.tab.free_vars(&r, &mut free);
+        }
+        self.err_fed.extend(free);
     }
 
     // ---- operators ----
@@ -5714,7 +5755,8 @@ impl Walk<'_, '_> {
             let mut prover = interval::Prover::new(self);
             prover.sites(&proofs, &mut found);
             prover.divisors(&self.div_sites, &mut found);
-            prover.requires(&self.req_sites, &mut found);
+            let proved = prover.requires(&self.req_sites, &mut found);
+            self.facts.proved.extend(proved);
         }
         self.out.append(&mut found);
         self.opaque_mut_args();
@@ -5936,6 +5978,23 @@ fn parse_int(text: &str) -> Option<u64> {
     } else {
         t.parse().ok()
     }
+}
+
+/// Each argument of `args` with the parameter of `params` it fills, for a
+/// call whose shape fits: positional ones in order, labeled ones in order.
+fn arg_params<'p>(ast: &Ast<'_>, params: &'p [Param], args: &[u32]) -> Vec<(u32, &'p Param)> {
+    let mut positional = params.iter().filter(|p| !p.labeled);
+    let mut labeled = params.iter().filter(|p| p.labeled);
+    args.iter()
+        .filter_map(|&a| {
+            let p = if arg_label(ast, a).is_some() {
+                labeled.next()
+            } else {
+                positional.next()
+            };
+            p.map(|p| (a, p))
+        })
+        .collect()
 }
 
 fn arg_label(ast: &Ast<'_>, a: u32) -> Option<String> {

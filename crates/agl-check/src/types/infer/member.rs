@@ -79,6 +79,16 @@ const METHOD_IDIOMS: &[(&str, &str, &str)] = &[
 /// contract, so a call can trap with `Contract` (design 026).
 const STD_CONTRACTS: &[&str] = &["rand.Secure.int", "rand.Seeded.int"];
 
+/// The std functions whose DOC-SPEC 13 signature carries a `requires`,
+/// judged for E0701 like a package function (decision RQ-8): each by its
+/// `STD_CONTRACTS` name and the name a message shows. Each declares
+/// `requires low <= high` over its labelled `low` and `high`, which
+/// `interval::std_summary` reads.
+const STD_REQUIRES: &[(&str, &str)] = &[
+    ("rand.Secure.int", "Secure.int"),
+    ("rand.Seeded.int", "Seeded.int"),
+];
+
 /// The most types one `json.decode` walk visits for its refinements.
 const DECODE_WALK_LIMIT: usize = 4096;
 
@@ -216,10 +226,15 @@ impl Walk<'_, '_> {
                     );
                 }
                 let name = format!("{}.{member}", self.head_name(bt));
-                if matches!(self.tab.shallow(bt), Ty::Named(Def::Prelude("Test"), _)) {
+                let test = matches!(self.tab.shallow(bt), Ty::Named(Def::Prelude("Test"), _));
+                if test {
                     self.facts.test_methods.insert(n, member.to_string());
                 }
-                self.sig_value(n, name, &sig, Some(bt))
+                let t = self.sig_value(n, name, &sig, Some(bt));
+                if test && member == "forall" {
+                    self.forall_site(n);
+                }
+                t
             }
             Found::Std(sig) => self.std_call(n, bt, member, &sig, span),
             Found::Nothing => {
@@ -410,6 +425,13 @@ impl Walk<'_, '_> {
             self.facts.mut_receivers.insert(n);
             self.mut_receiver(n, member);
             self.mut_self_call(n, sig, member);
+        }
+        if self.is_callee(n) {
+            let key = format!("{}.{member}", self.head_name(bt));
+            if let Some(&(_, name)) = STD_REQUIRES.iter().find(|(k, _)| *k == key) {
+                self.req_callees
+                    .insert(n, (super::interval::Callee::Std(name), true));
+            }
         }
         if let Some(owner) = Owner::of(&self.env.root(&self.tab.resolve(bt))) {
             // A literal written as the argument of these may use a
@@ -859,10 +881,9 @@ impl Walk<'_, '_> {
             self.std_unknown.insert(n);
             return;
         }
-        let base = lit
-            .clone()
-            .or_else(|| self.env.refinement_base(bt))
-            .unwrap_or_else(|| bt.clone());
+        // A refinement chain is judged at its root; a cyclic one (root
+        // `Unknown`) stays silent beside the cycle's E0254.
+        let base = lit.clone().unwrap_or_else(|| self.env.root(bt));
         let prelude = matches!(
             base,
             Ty::Named(Def::Prelude(_) | Def::Std(..), _) | Ty::Prim(_)
@@ -956,6 +977,52 @@ impl Walk<'_, '_> {
             format!("`{member}` is {noun} of type `{tn}`, not a method: write `{tn}.{member}`"),
         );
         Ty::Unknown
+    }
+
+    /// Records `t.forall` callee `n`'s `T`, for [`Walk::undecided_foralls`].
+    fn forall_site(&mut self, n: u32) {
+        let called = self
+            .frames
+            .last()
+            .is_some_and(|p| p.kind == Some(SyntaxKind::CallExpr) && p.node != n);
+        if !called {
+            return;
+        }
+        let t = self
+            .facts
+            .targs
+            .get(&n)
+            .and_then(|vs| vs.iter().find(|(p, _)| &*p.name == "T"))
+            .map(|(_, t)| t.clone());
+        if let Some(t) = t {
+            self.forall_sites.push((n, t));
+        }
+    }
+
+    /// E0210 at each `t.forall` whose `T` nothing decided, once the file
+    /// is typed and its literals defaulted (decision T-9c): the generator
+    /// needs `T` before the body runs. None when an error fed `T` (a call
+    /// that does not match), or an earlier E0210 bound `T`'s variables to
+    /// `Unknown` (a `let y = x`). `T` then becomes `Unknown`.
+    pub(super) fn undecided_foralls(&mut self) {
+        for (n, t) in std::mem::take(&mut self.forall_sites) {
+            let mut free = Vec::new();
+            self.tab.free_vars(&t, &mut free);
+            if free.is_empty() {
+                continue;
+            }
+            if !self.quiet(&free) {
+                self.error(
+                    "E0210",
+                    self.ast.span(n),
+                    "cannot infer the type `t.forall` generates: write it, as in `t.forall<Int>(…)`"
+                        .to_string(),
+                );
+            }
+            for v in free {
+                self.tab.bind(v, Ty::Unknown);
+            }
+        }
     }
 
     /// E0801 or E0821 for a call of method `it`, declared in a test file
@@ -2651,5 +2718,22 @@ fn mentions_id(t: &Ty, id: &ParamId, depth: usize) -> bool {
             ps.iter().any(|(_, a)| mentions_id(a, id, depth + 1)) || mentions_id(r, id, depth + 1)
         }
         _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{STD_CONTRACTS, STD_REQUIRES};
+
+    #[test]
+    fn std_requires_names_the_std_contracts() {
+        let mut judged: Vec<&str> = STD_REQUIRES.iter().map(|(k, _)| *k).collect();
+        let mut contracts = STD_CONTRACTS.to_vec();
+        judged.sort_unstable();
+        contracts.sort_unstable();
+        assert_eq!(judged, contracts);
+        for (key, shown) in STD_REQUIRES {
+            assert!(key.ends_with(shown), "{key} shows as {shown}");
+        }
     }
 }

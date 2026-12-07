@@ -260,6 +260,9 @@ impl TestResult {
 #[derive(Debug, Default)]
 pub struct TestRun {
     pub results: Vec<TestResult>,
+    /// How many `requires` clauses the run evaluated, outside spawned
+    /// tasks: a clause a call proves is not (design 436).
+    pub requires_checked: u64,
 }
 
 impl TestRun {
@@ -355,6 +358,8 @@ pub fn run_tests_in(
     // Constants are compile-time values (DOC-SPEC 5): evaluate them before
     // any test, so no test's limits pay for them, whichever runs first.
     interp.warm_constants();
+    // Only the tests' clauses are counted.
+    interp.requires_checked = 0;
     let mut run = TestRun::default();
     for t in &prog.tests {
         if opts.filter.is_some_and(|f| !t.name.contains(f)) || (t.integration && !opts.integration)
@@ -410,6 +415,7 @@ pub fn run_tests_in(
         done(&result);
         run.results.push(result);
     }
+    run.requires_checked = interp.requires_checked;
     run
 }
 

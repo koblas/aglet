@@ -38,9 +38,7 @@ fn test_forall_matching(t: Test) {
 // `len` bounds a `matching` base too.
 fn test_forall_matching_with_len(t: Test) {
   t.forall<LongWord>(fn(each, w) {
-    // A method call on a chained refinement is not lowered yet.
-    let s: String = w
-    each.check(that: s.len() >= 30 && s.len() <= 40, reason: "length out of range")
+    each.check(that: w.len() >= 30 && w.len() <= 40, reason: "length out of range")
   })
 }
 

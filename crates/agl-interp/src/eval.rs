@@ -153,6 +153,9 @@ pub(crate) struct Interp<'p> {
     /// The running native's reference: what `testing.handle` makes and
     /// the form a `testing.stand_in` replacement takes (design 275).
     std_ref: Option<&'p agl_ir::StdRef>,
+    /// How many `requires` clauses this interpreter has evaluated: one a
+    /// call proves is not (design 436). A spawned task counts its own.
+    pub(crate) requires_checked: u64,
 }
 
 pub(crate) fn fail<T>(stop: Stop, loc: Loc) -> Eval<T> {
@@ -217,6 +220,7 @@ impl<'p> Interp<'p> {
             stack_peak: 0,
             in_const: 0,
             std_ref: None,
+            requires_checked: 0,
         }
     }
 
@@ -245,6 +249,7 @@ impl<'p> Interp<'p> {
             stack_peak: 0,
             in_const: 0,
             std_ref: None,
+            requires_checked: 0,
         }
     }
 
@@ -273,6 +278,7 @@ impl<'p> Interp<'p> {
             stack_peak: 0,
             in_const: 0,
             std_ref: None,
+            requires_checked: 0,
         }
     }
 
@@ -300,6 +306,7 @@ impl<'p> Interp<'p> {
             stack_peak: self.stack_peak,
             in_const: self.in_const,
             std_ref: None,
+            requires_checked: self.requires_checked,
         }
     }
 
@@ -461,7 +468,7 @@ impl<'p> Interp<'p> {
             .get(func as usize)
             .map(|f| f.loc)
             .unwrap_or_default();
-        let r = crate::sched::run_as_test(self, |i| i.call(func, vec![Value::Test], &[], loc));
+        let r = crate::sched::run_as_test(self, |i| i.call(func, vec![Value::Test], &[], loc, &[]));
         match r {
             Ok(v) => Ok(v),
             Err(Flow::Fail(f)) => Err(f),
@@ -949,14 +956,18 @@ impl<'p> Interp<'p> {
         Ok((values, back))
     }
 
+    /// Calls `func`, skipping each `requires` clause `proved` marks
+    /// ([`Interp::contracted`]), and copies each `mut` argument out to its
+    /// place in `back`.
     fn call(
         &mut self,
         func: FuncId,
         args: Vec<Value>,
         back: &[(usize, &Place)],
         loc: Loc,
+        proved: &[bool],
     ) -> Eval<Value> {
-        let (v, mut finals) = self.call_out(func, args, loc)?;
+        let (v, mut finals) = self.call_out(func, args, loc, proved)?;
         // Copy-out: each `mut` argument gets the callee's final value.
         for &(i, place) in back {
             if let Some(out) = finals.get_mut(i).and_then(Option::take) {
@@ -969,12 +980,14 @@ impl<'p> Interp<'p> {
     /// Calls `func`: its result, and the final value of each `mut`
     /// parameter, by position (`None` for the others). A native that
     /// calls a package `mut self` method keeps the changed receiver
-    /// (design 044).
+    /// (design 044). `proved` is as for [`Interp::contracted`]; only a
+    /// direct call ([`Expr::Call`]) passes a non-empty one.
     pub(crate) fn call_out(
         &mut self,
         func: FuncId,
         args: Vec<Value>,
         loc: Loc,
+        proved: &[bool],
     ) -> Eval<(Value, Vec<Option<Value>>)> {
         let Some(f) = self.prog.funcs.get(func as usize) else {
             return internal("an unknown function");
@@ -990,7 +1003,7 @@ impl<'p> Interp<'p> {
             }
         }
         let (result, mut frame) = self.framed(frame, loc, |i| match &f.contract {
-            Some(c) => i.contracted(&f.body, c, loc),
+            Some(c) => i.contracted(&f.body, c, proved, loc),
             None => i.body(&f.body),
         });
         // Most callees have no `mut` parameter: nothing to collect.
@@ -1026,8 +1039,16 @@ impl<'p> Interp<'p> {
     /// `requires` in order, then each `old(e)` (all on entry, decision
     /// TL-8), the body, and each `ensures` with `result` bound. A false
     /// `requires` is the caller's fault and is reported at the call; a
-    /// false `ensures` at its clause.
-    fn contracted(&mut self, body: &Expr, c: &agl_ir::Contract, call: Loc) -> Eval<Value> {
+    /// false `ensures` at its clause. A `requires` clause `i` the call
+    /// proves, `proved[i]`, is skipped; a `proved` of another length than
+    /// the clauses skips none (design 436).
+    fn contracted(
+        &mut self,
+        body: &Expr,
+        c: &agl_ir::Contract,
+        proved: &[bool],
+        call: Loc,
+    ) -> Eval<Value> {
         let values: Vec<Value> = c
             .params
             .iter()
@@ -1036,7 +1057,12 @@ impl<'p> Interp<'p> {
         let shown = |prog: &Program, entry: &[Value]| -> Vec<String> {
             entry.iter().map(|v| value::debug(prog, v)).collect()
         };
-        for clause in &c.requires {
+        let aligned = proved.len() == c.requires.len();
+        for (i, clause) in c.requires.iter().enumerate() {
+            if aligned && proved.get(i) == Some(&true) {
+                continue;
+            }
+            self.requires_checked = self.requires_checked.saturating_add(1);
             if !self.truth(&clause.cond)? {
                 let text = broken(c, clause, &shown(self.prog, &values), None);
                 return trap("Contract", text, call);
@@ -1171,11 +1197,16 @@ impl<'p> Interp<'p> {
             Expr::Local(s) => self.slot(*s),
             Expr::Move(p) => self.take_place(p),
             Expr::Const(id) => self.constant(*id),
-            Expr::Call { func, args, loc } => {
+            Expr::Call {
+                func,
+                args,
+                loc,
+                proved,
+            } => {
                 self.here = *loc;
                 let (values, back) = self.call_args(args)?;
                 self.here = *loc;
-                self.call(*func, values, &back, *loc)
+                self.call(*func, values, &back, *loc, proved)
             }
             Expr::Std {
                 op,
@@ -1949,7 +1980,7 @@ impl<'p> Interp<'p> {
     /// Calls a function value with `args`.
     pub(crate) fn call_value(&mut self, f: &Value, args: Vec<Value>, loc: Loc) -> Eval<Value> {
         match f {
-            Value::Func(Callable::Named(id)) => self.call(*id, args, &[], loc),
+            Value::Func(Callable::Named(id)) => self.call(*id, args, &[], loc, &[]),
             Value::Func(Callable::Ctor { ty, targs, variant }) => {
                 let v = Value::built(*ty, *targs, *variant, args);
                 let site = Site {
@@ -2024,7 +2055,7 @@ impl<'p> Interp<'p> {
         loc: Loc,
     ) -> Eval<(Value, Vec<Option<Value>>)> {
         match f {
-            Value::Func(Callable::Named(id)) => self.call_out(*id, args, loc),
+            Value::Func(Callable::Named(id)) => self.call_out(*id, args, loc, &[]),
             Value::Func(Callable::Closure(c)) => {
                 let Some(l) = self.prog.lambdas.get(c.lambda as usize) else {
                     return internal("an unknown lambda");
@@ -2174,7 +2205,7 @@ impl<'p> Interp<'p> {
     pub(crate) fn order(&mut self, a: &Value, b: &Value, loc: Loc) -> Eval<Ordering> {
         match self.ord {
             Some(OrdBy::Func(f)) => {
-                let o = self.call(f, vec![a.clone(), b.clone()], &[], loc)?;
+                let o = self.call(f, vec![a.clone(), b.clone()], &[], loc, &[])?;
                 self.ordering_of(&o)
             }
             Some(OrdBy::Builtin) => match compare(a, b) {

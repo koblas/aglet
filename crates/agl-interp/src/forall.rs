@@ -1409,7 +1409,7 @@ impl Interp<'_> {
             Ok(None) => {}
             Err(e) => return trapped(e),
         }
-        match self.call_out(ct.func, xs.to_vec(), ct.loc) {
+        match self.call_out(ct.func, xs.to_vec(), ct.loc, &[]) {
             Ok((v, _)) if ct.kind == TestKind::Law => match v {
                 Value::Bool(true) => Ok(Call::Passed),
                 Value::Bool(false) => Ok(Call::False),

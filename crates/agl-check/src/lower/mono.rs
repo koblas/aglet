@@ -623,6 +623,7 @@ fn call(func: FuncId, arg: Expr) -> Expr {
         func,
         args: vec![ir::Arg::Value(arg)],
         loc: Loc::default(),
+        proved: Box::default(),
     }
 }
 

@@ -330,11 +330,10 @@ impl<'c, 'a> Body<'c, 'a> {
         let Some(t) = t else {
             return Err("internal error: no type for `t.forall`".into());
         };
+        // The checker reports an undecided `T` (E0210) and makes it
+        // `Unknown`, so checked input never reaches here.
         if !mono::concrete(&t) && !mono::too_big(&t) {
-            return Err(not_built(
-                "`t.forall` of a type the checker has not settled",
-                "#445",
-            ));
+            return Err("internal error: `t.forall` of a type the checker did not settle".into());
         }
         let id = codec::codec(self.cx, &t);
         match codec::unbuilt(self.cx, id) {
@@ -350,7 +349,12 @@ impl<'c, 'a> Body<'c, 'a> {
             Arg::Mut(p) => place_expr(p),
         };
         match target {
-            Target::Func(func) => Expr::Call { func, args, loc },
+            Target::Func(func) => Expr::Call {
+                func,
+                args,
+                loc,
+                proved: Box::default(),
+            },
             Target::Fail(what) => mono::fail(what, loc),
             Target::Builtin(b) => {
                 let mut it = args.into_iter().map(value);
@@ -1092,9 +1096,8 @@ impl<'c, 'a> Body<'c, 'a> {
             let issue = if m == "io" { "step 5" } else { "step 6" };
             return self.unsupported(n, not_built(&format!("`t.{m}`"), issue));
         }
-        // A member of a type the checker leaves open: a std record until
-        // #149, a refinement's type path (#263).
-        self.unsupported(n, not_built(&format!("`.{m}`"), "#149, #263"))
+        // A member the checker left untyped on a type open to members.
+        self.unsupported(n, open_member(&m))
     }
 
     fn member_name(&self, n: u32) -> String {
@@ -1349,11 +1352,9 @@ impl<'c, 'a> Body<'c, 'a> {
             return self.find_cause(n, callee, e, want);
         }
         let Some(it) = facts.and_then(|f| f.items.get(&callee)).copied() else {
-            // A member of a type the checker leaves open (#149, #263).
+            // A member the checker left untyped on a type open to members.
             let what = match self.ast().kind(callee) {
-                Some(SyntaxKind::FieldExpr) => {
-                    not_built(&format!("`.{}`", self.member_name(callee)), "#149, #263")
-                }
+                Some(SyntaxKind::FieldExpr) => open_member(&self.member_name(callee)),
                 _ => "internal error: a call of a name with no fact".into(),
             };
             return self.unsupported(callee, what);
@@ -1385,6 +1386,10 @@ impl<'c, 'a> Body<'c, 'a> {
             func,
             args: out,
             loc,
+            proved: facts
+                .and_then(|f| f.proved.get(&n))
+                .cloned()
+                .unwrap_or_default(),
         }
     }
 
@@ -1403,6 +1408,7 @@ impl<'c, 'a> Body<'c, 'a> {
             func,
             args: vec![Arg::Value(self.expr(recv))],
             loc: self.loc(n),
+            proved: Box::default(),
         }
     }
 
@@ -2347,6 +2353,14 @@ fn is_expr(k: SyntaxKind) -> bool {
             | SyntaxKind::BreakStmt
             | SyntaxKind::ContinueStmt
             | SyntaxKind::ErrorExpr
+    )
+}
+
+/// Why member `m` is not lowered: the checker left it untyped, on a
+/// type it does not close to members.
+fn open_member(m: &str) -> String {
+    format!(
+        "not built yet in the bootstrap interpreter: `.{m}`, a member the checker leaves untyped"
     )
 }
 

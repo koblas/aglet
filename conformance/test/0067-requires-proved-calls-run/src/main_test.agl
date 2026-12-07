@@ -1,0 +1,22 @@
+module app
+
+fn test_a_literal_argument(t: Test) {
+  t.equal(literal(), want: 30)
+}
+
+fn test_a_narrowed_argument(t: Test) {
+  t.equal(narrowed(4), want: 40)
+  t.equal(narrowed(-4), want: 0)
+}
+
+fn test_a_refined_argument(t: Test) {
+  t.equal(refined(2), want: 20)
+}
+
+fn test_one_clause_of_two_proved(t: Test) {
+  t.equal(half_proved(7), want: 8)
+}
+
+fn test_a_receiver_call(t: Test) {
+  t.equal(receiver(50), want: true)
+}
