@@ -1,7 +1,7 @@
 ---
 name: rust-reviewer
 description: Implementation-quality reviewer for the aglet bootstrap compiler's Rust code. Checks the code against the front-end contract (no panics on input, error recovery, one diagnostic per root cause), crate boundaries, simplicity, performance traps, and the quality of the tests and the blessed expected files. Read-only. Returns ranked findings, each with a concrete failure. Invoke at the agl-slice code review step, and on Direct-lane changes to Rust.
-tools: Read, Glob, Grep, Bash, LSP
+tools: Read, Glob, Grep, Bash
 model: sonnet
 effort: high
 color: magenta
@@ -34,7 +34,7 @@ Brief gives commit slice started from. Read `.claude/skills/rust-compiler/SKILL.
 - Bug fix comes with test that failed before fix.
 - No test depends on wall-clock time, network, or `HashMap` order.
 
-**Finding callers.** Diff changes signature or what function promises → check every caller: LSP `workspaceSymbol` with the name, then `incomingCalls` or `findReferences` at line it gives. `rg` for everything else. "No symbols found" on first call → still indexing; retry once.
+**Finding callers.** Diff changes signature or what function promises → check every caller: `rg -n '\bname\('` across `crates`.
 
 **Running inputs.** Write every adversarial input to `$TMPDIR` first, then run all in one Bash call (`for f in $TMPDIR/review-*/*.agl; do echo "== $f"; target/debug/agl check "$f"; done`), not one call per input. Each call re-sends whole context.
 

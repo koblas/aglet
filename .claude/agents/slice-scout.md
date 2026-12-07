@@ -1,7 +1,7 @@
 ---
 name: slice-scout
 description: Finds what a slice of the aglet compiler needs before it is designed, in a context of its own, so the reading does not fill the main session. Given the slice's issues and spec sections, it reads the spec cache, docs/decisions.md, earlier design notes, the code and the nearby conformance cases, and returns pointers and verbatim rule text in a fixed shape of at most 700 words. Read-only. It locates and quotes; it does not design, interpret the spec or propose changes. Invoke at agl-slice step 1.
-tools: Read, Glob, Grep, Bash, LSP
+tools: Read, Glob, Grep, Bash
 model: sonnet
 effort: medium
 color: yellow

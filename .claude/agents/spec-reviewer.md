@@ -1,7 +1,7 @@
 ---
 name: spec-reviewer
 description: Spec-fidelity reviewer for the aglet bootstrap compiler. In design mode it judges a docs/design note before any code exists. In diff mode it judges a slice's diff. Both modes check the work against the AGL spec (DOC-SPEC), the invariants INV-1 to INV-12, the IMP pitfalls, the coverage of the conformance suite, and the decisions log. Read-only. Returns ranked findings, each with a concrete failing input. Invoke at the design review and the code review steps of agl-slice.
-tools: Read, Glob, Grep, Bash, LSP
+tools: Read, Glob, Grep, Bash
 model: opus
 effort: high
 color: blue
