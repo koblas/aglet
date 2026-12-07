@@ -1,0 +1,7 @@
+ok    app.test_member_calls
+ok    app.test_of
+ok    app.test_bounds
+ok    app.test_codec
+ok    app.test_newtype_codec
+
+5 tests: 5 passed, 0 failed

@@ -2395,7 +2395,27 @@ impl Walk<'_, '_> {
         let prelude_name = PRELUDE_IFACE_METHODS
             .iter()
             .any(|(_, ms)| ms.contains(&member));
-        let closed = pkg(&r, self) || (matches!(r, Ty::Tuple(_) | Ty::Unit) && !prelude_name);
+        // A package refinement is closed through its known root (SB-1b),
+        // unless its root lists `member` itself (ruling #503) or has it
+        // from a prelude interface it may implement, whose built-in impls
+        // are not modelled. A chain on a cycle or past the cap has no
+        // root: its E0254 is the report.
+        let refined = matches!(r, Ty::Named(Def::Pkg { .. }, _))
+            && self.env.refinement_base(&r).is_some()
+            && {
+                let root = self.env.root(&r);
+                !matches!(root, Ty::Unknown)
+                    && self.env.std.member(&root, member).is_none()
+                    && !PRELUDE_IFACE_METHODS.iter().any(|(i, ms)| {
+                        ms.contains(&member)
+                            && self
+                                .env
+                                .implements(&root, &self.env.any_args(&Def::Prelude(i)))
+                                != Tri::No
+                    })
+            };
+        let closed =
+            pkg(&r, self) || (matches!(r, Ty::Tuple(_) | Ty::Unit) && !prelude_name) || refined;
         if !closed {
             return open(self);
         }
@@ -2418,6 +2438,21 @@ impl Walk<'_, '_> {
                 // (decision IP-6).
                 if receiver.is_none() && !self.reaches(&r, iface, member) {
                     return open(self);
+                }
+                // An inherent `member` on another level of a refinement's
+                // chain: which one `x.m()` runs waits on ruling #503, so the
+                // path is not known to be a second spelling. The levels up
+                // to this impl's have none, or the lookup would be `Own`.
+                if self.env.refinement_base(&r).is_some()
+                    && self
+                        .env
+                        .levels(&r)
+                        .any(|l| self.env.method(&l, member).is_some())
+                {
+                    return open(self);
+                }
+                if receiver.is_some() {
+                    self.quiet_receiver(&pc.args);
                 }
                 // The fix only where the rewritten call checks: an impl
                 // method cannot be deprecated (MD-1), so only the shape and
@@ -2664,6 +2699,15 @@ impl Walk<'_, '_> {
                 replace: format!("{shown}.{member}"),
             }],
         ))
+    }
+
+    /// A receiver path that is E0199 is its call's one report: the `mut`
+    /// receiver's write-back is not judged as well (E0700, E0197).
+    fn quiet_receiver(&mut self, args: &[(u32, Ty)]) {
+        let Some(x) = args.first().and_then(|(a, _)| self.ast.nodes(*a).next()) else {
+            return;
+        };
+        self.mut_arg_params.retain(|(y, _)| *y != x);
     }
 
     /// E0199 for a second spelling: each fix is its own rewrite, so one

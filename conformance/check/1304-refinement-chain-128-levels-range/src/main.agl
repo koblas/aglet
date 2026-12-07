@@ -1,0 +1,266 @@
+module app
+
+// A chain of 128 refinement levels is legal (DOC-SPEC 12): `T127` is the
+// 128th level and `Int` its root. An out-of-range literal is E0700 at
+// `T127` as at `T126`: the check reaches the root's bounds at both.
+type T0 = Int in 0..=1000
+
+type T1 = T0 in 0..=1000
+
+type T2 = T1 in 0..=1000
+
+type T3 = T2 in 0..=1000
+
+type T4 = T3 in 0..=1000
+
+type T5 = T4 in 0..=1000
+
+type T6 = T5 in 0..=1000
+
+type T7 = T6 in 0..=1000
+
+type T8 = T7 in 0..=1000
+
+type T9 = T8 in 0..=1000
+
+type T10 = T9 in 0..=1000
+
+type T11 = T10 in 0..=1000
+
+type T12 = T11 in 0..=1000
+
+type T13 = T12 in 0..=1000
+
+type T14 = T13 in 0..=1000
+
+type T15 = T14 in 0..=1000
+
+type T16 = T15 in 0..=1000
+
+type T17 = T16 in 0..=1000
+
+type T18 = T17 in 0..=1000
+
+type T19 = T18 in 0..=1000
+
+type T20 = T19 in 0..=1000
+
+type T21 = T20 in 0..=1000
+
+type T22 = T21 in 0..=1000
+
+type T23 = T22 in 0..=1000
+
+type T24 = T23 in 0..=1000
+
+type T25 = T24 in 0..=1000
+
+type T26 = T25 in 0..=1000
+
+type T27 = T26 in 0..=1000
+
+type T28 = T27 in 0..=1000
+
+type T29 = T28 in 0..=1000
+
+type T30 = T29 in 0..=1000
+
+type T31 = T30 in 0..=1000
+
+type T32 = T31 in 0..=1000
+
+type T33 = T32 in 0..=1000
+
+type T34 = T33 in 0..=1000
+
+type T35 = T34 in 0..=1000
+
+type T36 = T35 in 0..=1000
+
+type T37 = T36 in 0..=1000
+
+type T38 = T37 in 0..=1000
+
+type T39 = T38 in 0..=1000
+
+type T40 = T39 in 0..=1000
+
+type T41 = T40 in 0..=1000
+
+type T42 = T41 in 0..=1000
+
+type T43 = T42 in 0..=1000
+
+type T44 = T43 in 0..=1000
+
+type T45 = T44 in 0..=1000
+
+type T46 = T45 in 0..=1000
+
+type T47 = T46 in 0..=1000
+
+type T48 = T47 in 0..=1000
+
+type T49 = T48 in 0..=1000
+
+type T50 = T49 in 0..=1000
+
+type T51 = T50 in 0..=1000
+
+type T52 = T51 in 0..=1000
+
+type T53 = T52 in 0..=1000
+
+type T54 = T53 in 0..=1000
+
+type T55 = T54 in 0..=1000
+
+type T56 = T55 in 0..=1000
+
+type T57 = T56 in 0..=1000
+
+type T58 = T57 in 0..=1000
+
+type T59 = T58 in 0..=1000
+
+type T60 = T59 in 0..=1000
+
+type T61 = T60 in 0..=1000
+
+type T62 = T61 in 0..=1000
+
+type T63 = T62 in 0..=1000
+
+type T64 = T63 in 0..=1000
+
+type T65 = T64 in 0..=1000
+
+type T66 = T65 in 0..=1000
+
+type T67 = T66 in 0..=1000
+
+type T68 = T67 in 0..=1000
+
+type T69 = T68 in 0..=1000
+
+type T70 = T69 in 0..=1000
+
+type T71 = T70 in 0..=1000
+
+type T72 = T71 in 0..=1000
+
+type T73 = T72 in 0..=1000
+
+type T74 = T73 in 0..=1000
+
+type T75 = T74 in 0..=1000
+
+type T76 = T75 in 0..=1000
+
+type T77 = T76 in 0..=1000
+
+type T78 = T77 in 0..=1000
+
+type T79 = T78 in 0..=1000
+
+type T80 = T79 in 0..=1000
+
+type T81 = T80 in 0..=1000
+
+type T82 = T81 in 0..=1000
+
+type T83 = T82 in 0..=1000
+
+type T84 = T83 in 0..=1000
+
+type T85 = T84 in 0..=1000
+
+type T86 = T85 in 0..=1000
+
+type T87 = T86 in 0..=1000
+
+type T88 = T87 in 0..=1000
+
+type T89 = T88 in 0..=1000
+
+type T90 = T89 in 0..=1000
+
+type T91 = T90 in 0..=1000
+
+type T92 = T91 in 0..=1000
+
+type T93 = T92 in 0..=1000
+
+type T94 = T93 in 0..=1000
+
+type T95 = T94 in 0..=1000
+
+type T96 = T95 in 0..=1000
+
+type T97 = T96 in 0..=1000
+
+type T98 = T97 in 0..=1000
+
+type T99 = T98 in 0..=1000
+
+type T100 = T99 in 0..=1000
+
+type T101 = T100 in 0..=1000
+
+type T102 = T101 in 0..=1000
+
+type T103 = T102 in 0..=1000
+
+type T104 = T103 in 0..=1000
+
+type T105 = T104 in 0..=1000
+
+type T106 = T105 in 0..=1000
+
+type T107 = T106 in 0..=1000
+
+type T108 = T107 in 0..=1000
+
+type T109 = T108 in 0..=1000
+
+type T110 = T109 in 0..=1000
+
+type T111 = T110 in 0..=1000
+
+type T112 = T111 in 0..=1000
+
+type T113 = T112 in 0..=1000
+
+type T114 = T113 in 0..=1000
+
+type T115 = T114 in 0..=1000
+
+type T116 = T115 in 0..=1000
+
+type T117 = T116 in 0..=1000
+
+type T118 = T117 in 0..=1000
+
+type T119 = T118 in 0..=1000
+
+type T120 = T119 in 0..=1000
+
+type T121 = T120 in 0..=1000
+
+type T122 = T121 in 0..=1000
+
+type T123 = T122 in 0..=1000
+
+type T124 = T123 in 0..=1000
+
+type T125 = T124 in 0..=1000
+
+type T126 = T125 in 0..=1000
+
+type T127 = T126 in 0..=1000
+
+fn f() -> Int {
+  let a: T126 = 2000
+  let b: T127 = 2000
+  return a + b
+}

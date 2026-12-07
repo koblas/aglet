@@ -1,0 +1,35 @@
+module app
+
+import std.json
+
+fn test_member_calls(t: Test) {
+  let w: T127 = 21
+  t.equal(w.name(), want: "t0 21")
+  t.equal(w.twice(), want: 42)
+  t.equal(w.show(), want: "21")
+}
+
+fn test_of(t: Test) {
+  t.equal(T127.of(21), want: Some(21))
+  t.equal(T127.of(2000), want: None)
+}
+
+fn test_bounds(t: Test) {
+  let w: T127 = 21
+  t.equal(g(w), want: "t0 21")
+  t.equal(h(w), want: 42)
+}
+
+fn test_codec(t: Test) {
+  let w: T127 = 21
+  t.equal(json.encode(w), want: "21")
+  t.equal(json.decode<T127>("21"), want: Ok(w))
+  t.equal(json.decode<T127>("2000").is_ok(), want: false)
+}
+
+fn test_newtype_codec(t: Test) {
+  let w: T127 = 21
+  t.equal(json.encode(Boxed(w)), want: "21")
+  t.equal(json.decode<Boxed>("21"), want: Ok(Boxed(w)))
+  t.equal(json.decode<Boxed>("2000").is_ok(), want: false)
+}

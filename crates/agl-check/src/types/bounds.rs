@@ -83,7 +83,8 @@ impl<'a> Env<'a> {
             return self.is_json(t, self.json_home.get());
         }
         // Each level of `t`'s refinement chain, nearest first, as dispatch
-        // walks it (decision IV-22b): a level past `MAX_DEPTH` is not seen.
+        // walks it (decision IV-22b): a level past a legal chain's
+        // `MAX_DEPTH` refinements and its root is not seen.
         let mut last = t.clone();
         for (i, l) in self.levels(t).enumerate() {
             match self.implements_here(&l, b, q) {

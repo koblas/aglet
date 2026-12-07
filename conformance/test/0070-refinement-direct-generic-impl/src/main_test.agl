@@ -1,0 +1,11 @@
+module app
+
+fn test_one_level(t: Test) {
+  let w: Few = [1, 2, 3]
+  t.equal(w.name(), want: "list 3")
+}
+
+fn test_two_levels(t: Test) {
+  let w: Fewer = [1, 2]
+  t.equal(w.name(), want: "list 2")
+}

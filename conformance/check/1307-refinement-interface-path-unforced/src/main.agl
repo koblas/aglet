@@ -1,0 +1,137 @@
+module app
+
+// A refinement is closed through its root (SB-1), so `Named.name(w)` is
+// a second spelling of `w.name()` when nothing forces it: E0199 with the
+// fix, at one, two and three levels, over a `String`, a `List` and an
+// `Int` root, with the impl on the refinement or on its root.
+interface Named {
+  fn name(self) -> String
+}
+
+type Word = String matching "[a-z]+"
+
+impl Named for Word {
+  fn name(self) -> String { f"n {self}" }
+}
+
+type LongWord = Word len 3..=8
+
+type L3 = LongWord len 4..=8
+
+type Few = List<Int> len 0..=3
+
+impl Named for Few {
+  fn name(self) -> String { "few" }
+}
+
+fn one(w: Word) -> String {
+  Named.name(w)
+}
+
+fn two(w: LongWord) -> String {
+  Named.name(w)
+}
+
+fn three(w: L3) -> String {
+  Named.name(w)
+}
+
+fn few(w: Few) -> String {
+  Named.name(w)
+}
+
+interface Labeled {
+  fn label(self) -> String
+}
+
+impl<T> Labeled for List<T> {
+  fn label(self) -> String { "list" }
+}
+
+fn few_root(w: Few) -> String {
+  Labeled.label(w)
+}
+
+interface Counted {
+  fn count(self) -> Int
+}
+
+impl Counted for Int {
+  fn count(self) -> Int { self }
+}
+
+type Small = Int in 0..=10
+
+fn small_root(s: Small) -> Int {
+  Counted.count(s)
+}
+
+// `add` names a prelude method, but neither a `List` nor a `String` root
+// implements `Add`: `w.add(1)` reaches only `Plus`.
+interface Plus {
+  fn add(self, n: Int) -> Int
+}
+
+impl Plus for Few {
+  fn add(self, n: Int) -> Int { n }
+}
+
+impl Plus for Word {
+  fn add(self, n: Int) -> Int { n }
+}
+
+fn plus_list(w: Few) -> Int {
+  Plus.add(w, 1)
+}
+
+fn plus_string(w: Word) -> Int {
+  Plus.add(w, 2)
+}
+
+// A `mut self` path is E0199 alone: the receiver's write-back is not
+// judged as well.
+interface Grow {
+  fn grow(mut self)
+}
+
+impl Grow for Word {
+  fn grow(mut self) {
+    self = "a"
+  }
+}
+
+fn grown() -> Word {
+  var w: Word = "ab"
+  Grow.grow(mut w)
+  return w
+}
+
+// With no receiver, `Word.make` reaches the same impl.
+interface Make {
+  fn make() -> Self
+}
+
+impl Make for Word {
+  fn make() -> Word { "a" }
+}
+
+fn made() -> Word {
+  let w: Word = Make.make()
+  return w
+}
+
+// `Named` on `Word` and `Tell` on `Shout` both declare `name`, but
+// `w.name()` reaches the nearer, `Tell`'s: the path is its second spelling.
+interface Tell {
+  fn name(self) -> String
+}
+
+type Shout = Word len 1..=4
+
+impl Tell for Shout {
+  fn name(self) -> String { "tell" }
+}
+
+fn tell(w: Shout) -> String {
+  Tell.name(w)
+}

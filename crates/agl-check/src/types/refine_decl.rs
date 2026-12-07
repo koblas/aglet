@@ -45,8 +45,8 @@ pub(crate) struct Untyped {
 }
 
 /// How many levels deep a chain of refinement bases may be (DOC-SPEC
-/// 12): the depth at which [`Env::levels`] stops, so [`Env::meets_cycle`]
-/// sees a deeper chain as cut.
+/// 12): [`Env::levels`] gives that many refinements and then the root,
+/// and stops, so [`Env::meets_cycle`] sees a deeper chain as cut.
 pub(crate) const MAX_LEVELS: usize = super::MAX_DEPTH;
 
 /// A refinement `TypeDecl` by unit and node.
