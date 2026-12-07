@@ -1,0 +1,8 @@
+module m
+
+fn f(x: Int) -> Int {
+  let s = "a
+  if x > 0 {
+    let k = 1
+  0
+}

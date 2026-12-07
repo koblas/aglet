@@ -7,56 +7,56 @@
         "applicability": "review",
         "edits": [
           {
-            "replace": "}",
+            "replace": ")",
             "span": {
               "end": {
-                "col": 2,
-                "line": 7
+                "col": 14,
+                "line": 4
               },
               "file": "input.agl",
               "start": {
-                "col": 2,
-                "line": 7
+                "col": 14,
+                "line": 4
               }
             }
           }
         ],
-        "title": "add `}`"
+        "title": "add `)`"
       }
     ],
-    "message": "`{` is never closed: expected `}` before `fn`",
+    "message": "`(` is never closed: expected `)` before `}`",
     "related": [],
     "rule": "unclosed-delimiter",
     "severity": "error",
     "span": {
       "end": {
-        "col": 22,
-        "line": 3
+        "col": 13,
+        "line": 4
       },
       "file": "input.agl",
       "start": {
-        "col": 21,
-        "line": 3
+        "col": 12,
+        "line": 4
       }
     }
   },
   {
-    "code": "E0050",
-    "docs": "agl explain E0050",
+    "code": "E0018",
+    "docs": "agl explain E0018",
     "fixes": [],
-    "message": "expected `=>`, found `}`",
+    "message": "unexpected character `@`",
     "related": [],
-    "rule": "unexpected-token",
+    "rule": "unexpected-character",
     "severity": "error",
     "span": {
       "end": {
-        "col": 2,
-        "line": 7
+        "col": 14,
+        "line": 4
       },
       "file": "input.agl",
       "start": {
-        "col": 1,
-        "line": 7
+        "col": 13,
+        "line": 4
       }
     }
   }

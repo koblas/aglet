@@ -1,0 +1,9 @@
+module m
+
+fn f(x: Int) -> Int {
+  if x > 0 {
+    let k = g(@, |y| h(y
+    0
+  }
+  1
+}

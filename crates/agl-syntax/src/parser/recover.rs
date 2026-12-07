@@ -15,7 +15,7 @@ use crate::syntax_kind::SyntaxKind;
 use crate::token::{Punct, TokenKind};
 
 /// The closer that matches an opening bracket.
-fn matching(k: TokenKind) -> Option<TokenKind> {
+pub(crate) fn matching(k: TokenKind) -> Option<TokenKind> {
     match k {
         TokenKind::Punct(Punct::LParen) => Some(TokenKind::Punct(Punct::RParen)),
         TokenKind::Punct(Punct::LBracket) => Some(TokenKind::Punct(Punct::RBracket)),

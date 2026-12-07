@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0007",
+    "docs": "agl explain E0007",
+    "fixes": [],
+    "message": "a placeholder holds exactly one expression; bind anything larger to a name first",
+    "related": [],
+    "rule": "placeholder-not-simple",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 14,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0018",
+    "docs": "agl explain E0018",
+    "fixes": [],
+    "message": "unexpected character `@`",
+    "related": [],
+    "rule": "unexpected-character",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 17,
+        "line": 4
+      }
+    }
+  }
+]

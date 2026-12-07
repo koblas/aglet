@@ -1,0 +1,7 @@
+module m
+
+fn f(x: Int) -> Int {
+  if x > 0 {
+    let k = f"a{x
+  0
+}
