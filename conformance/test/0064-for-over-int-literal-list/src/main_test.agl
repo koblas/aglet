@@ -1,0 +1,37 @@
+module app
+
+// The loop variable of a `for` over a list literal of integer literals is
+// an `Int`: comparison and arithmetic on it dispatch through `Ord` and
+// `Add` at run time (#424).
+fn test_compare_in_loop(t: Test) {
+  for n in [63, 64] {
+    t.equal(n + 1 > n, want: true)
+  }
+}
+
+fn test_add_in_loop(t: Test) {
+  for n in [1, 2] {
+    t.equal(Seq.range(from: 0, to: n + 1).count(), want: n + 1)
+  }
+}
+
+fn test_float_literal_list(t: Test) {
+  var total = 0.0
+  for x in [1.5, 2.0] {
+    total = total + x
+  }
+  t.equal(total, want: 3.5)
+}
+
+fn test_nested_and_tuple_literal_lists(t: Test) {
+  var sum = 0
+  for row in [[1, 2], [3]] {
+    for n in row {
+      sum = sum + n
+    }
+  }
+  for (a, b) in [(4, 5)] {
+    sum = sum + a * b
+  }
+  t.equal(sum, want: 26)
+}

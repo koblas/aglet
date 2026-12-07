@@ -170,7 +170,7 @@ fn type_bounds(env: &Env<'_>, sc: &Scope, n: u32, out: &mut Vec<Diagnostic>) {
 /// The `pub fn main` declarations of `unit` when it is in the root module:
 /// the entry point (spec section 3). A `main` anywhere else, or one not
 /// `pub`, is an ordinary function (decision UN-18).
-fn root_mains(env: &Env<'_>, unit: usize) -> Vec<u32> {
+pub(super) fn root_mains(env: &Env<'_>, unit: usize) -> Vec<u32> {
     let Some(ast) = env.ast(unit) else {
         return Vec::new();
     };

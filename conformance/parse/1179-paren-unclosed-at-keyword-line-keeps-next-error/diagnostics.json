@@ -1,0 +1,63 @@
+[
+  {
+    "code": "E0051",
+    "docs": "agl explain E0051",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": ")",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 4
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 14,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "add `)`"
+      }
+    ],
+    "message": "`(` is never closed: expected `)` before `let`",
+    "related": [],
+    "rule": "unclosed-delimiter",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 12,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected an expression, found `,`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 14,
+        "line": 5
+      }
+    }
+  }
+]
