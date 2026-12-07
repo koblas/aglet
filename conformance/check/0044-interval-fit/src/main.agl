@@ -1,0 +1,42 @@
+module app
+
+// IV-21: a result is still met with its type's range where the two
+// overlap, since an operation that overflows traps.
+fn inc(n: Natural) -> Natural {
+  n + 1
+}
+
+type Small = Int8 in 0..=127
+
+fn double(n: Small) -> Small {
+  n + n
+}
+
+// A site with no refinement proves nothing: the addition traps at run time.
+fn wraps() -> Int8 {
+  100 + 100
+}
+
+// An empty interval from narrowing is dead code, and stays proved.
+type Pct = Int in 0..=100
+
+fn dead(n: Natural) -> Pct {
+  if n < 0 {
+    n
+  } else {
+    0
+  }
+}
+
+// A result wholly outside its type still feeds the expressions above it
+// with its interval over the mathematical integers.
+type Few = Int8 in 0..=10
+
+fn back() -> Few {
+  100 + 100 - 100 - 95
+}
+
+// A divisor met with its type's range, where the two overlap.
+fn split(a: Int8) -> Int8 {
+  a / (a + a - 100 - 99)
+}

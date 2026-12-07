@@ -79,6 +79,9 @@ pub(crate) struct Env<'a> {
     /// that error is the root cause, so the level proves and reports
     /// nothing (decision IV-19).
     pub(crate) bad_bounds: std::collections::HashSet<(usize, u32)>,
+    /// Each refinement `TypeDecl` on a cycle of bases (E0254): its chain
+    /// has no root.
+    pub(crate) cyclic: std::collections::HashSet<(usize, u32)>,
 }
 
 /// What an `impl I for T` applies to.
@@ -1366,10 +1369,19 @@ impl<'a> Env<'a> {
         }
     }
 
-    /// `t` with refinements stripped down to their base.
+    /// `t` with refinements stripped down to their base; `Unknown` for a
+    /// chain that meets a cycle of bases.
     pub(crate) fn root(&self, t: &Ty) -> Ty {
         let mut t = t.clone();
         for _ in 0..MAX_DEPTH {
+            if !self.cyclic.is_empty()
+                && let Ty::Named(Def::Pkg { module, name }, _) = &t
+                && self
+                    .type_decl(*module, name)
+                    .is_some_and(|k| self.cyclic.contains(&k))
+            {
+                return Ty::Unknown;
+            }
             match self.refinement_base(&t) {
                 Some(b) => t = b,
                 None => return t,

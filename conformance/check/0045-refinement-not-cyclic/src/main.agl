@@ -1,0 +1,21 @@
+module app
+
+// SR-G3: a refinement that names itself in a type argument is no base
+// cycle, nor is a chain of refinements that ends at a root.
+type L = List<L> len 0..=2
+
+type One = Int in 0..=100
+
+type Two = One in 0..=90
+
+type Three = Two in 0..=80
+
+type Four = Three in 0..=70
+
+type Five = Four in 0..=60
+
+fn five() -> Five { 50 }
+
+fn empty() -> L {
+  []
+}

@@ -1,0 +1,63 @@
+module app
+
+// IV-21: an integer expression whose interval lies wholly outside its
+// type keeps its interval over the mathematical integers, so it is not
+// proved by an empty one.
+type S = Int8 in 0..=10
+
+fn sum() -> S {
+  100 + 100
+}
+
+fn negated() -> S {
+  -(-128)
+}
+
+fn through_let() -> S {
+  let x: Int8 = 100 + 100
+  return x
+}
+
+fn branch(n: Int8) -> S {
+  if n > 0 {
+    1
+  } else {
+    100 + 100
+  }
+}
+
+// A divisor whose interval over the mathematical integers is zero alone.
+fn divide(a: Int8) -> Int8 {
+  a / (100 + 100 - 100 - 100)
+}
+
+// A value outside a refinement level is reported once, where it enters
+// the level, not again at each read.
+type Low = Int in 0..=10
+
+type Mid = Int in 0..=20
+
+fn once() -> Mid {
+  let y: Low = 50
+  return y
+}
+
+// A refined binding keeps only what fits it, so a value wholly outside
+// its root is reported where it is bound, not again where it is read.
+type T = Int8 in 0..=20
+
+fn bound_then_read() -> T {
+  let y: S = 100 + 100
+  return y
+}
+
+fn rebound() -> T {
+  let y: Int8 = 100 + 100
+  let z: S = y
+  return z
+}
+
+fn bound_then_added() -> T {
+  let y: S = -(-128)
+  return y + 0
+}

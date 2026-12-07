@@ -1,0 +1,510 @@
+[
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "S.of(100 + 100)",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 9
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 9
+              }
+            }
+          }
+        ],
+        "title": "check it with `S.of`, which returns an `Option<S>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "(100 + 100).clamp(low: 0, high: 10)",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 9
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 9
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `S`"
+      }
+    ],
+    "message": "`S` takes 0..=10, but this value is 200",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "S.of(-(-128))",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 13
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 13
+              }
+            }
+          }
+        ],
+        "title": "check it with `S.of`, which returns an `Option<S>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "(-(-128)).clamp(low: 0, high: 10)",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 13
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 13
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `S`"
+      }
+    ],
+    "message": "`S` takes 0..=10, but this value is 128",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "S.of(x)",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 18
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 18
+              }
+            }
+          }
+        ],
+        "title": "check it with `S.of`, which returns an `Option<S>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "x.clamp(low: 0, high: 10)",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 18
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 18
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `S`"
+      }
+    ],
+    "message": "`S` takes 0..=10, but this value is 200",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "S.of(100 + 100)",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 25
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 25
+              }
+            }
+          }
+        ],
+        "title": "check it with `S.of`, which returns an `Option<S>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "(100 + 100).clamp(low: 0, high: 10)",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 25
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 25
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `S`"
+      }
+    ],
+    "message": "`S` takes 0..=10, but this value is 200",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0710",
+    "docs": "agl explain E0710",
+    "fixes": [],
+    "message": "the divisor may be zero: it is always zero; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
+    "related": [],
+    "rule": "divisor-may-be-zero",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Low.of(50)",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 41
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 41
+              }
+            }
+          }
+        ],
+        "title": "check it with `Low.of`, which returns an `Option<Low>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "50.clamp(low: 0, high: 10)",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 41
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 41
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Low`"
+      }
+    ],
+    "message": "`Low` takes 0..=10, but this value is 50",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "S.of(100 + 100)",
+            "span": {
+              "end": {
+                "col": 23,
+                "line": 50
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 50
+              }
+            }
+          }
+        ],
+        "title": "check it with `S.of`, which returns an `Option<S>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "(100 + 100).clamp(low: 0, high: 10)",
+            "span": {
+              "end": {
+                "col": 23,
+                "line": 50
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 50
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `S`"
+      }
+    ],
+    "message": "`S` takes 0..=10, but this value is 200",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 50
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 50
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "S.of(y)",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 56
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 56
+              }
+            }
+          }
+        ],
+        "title": "check it with `S.of`, which returns an `Option<S>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "y.clamp(low: 0, high: 10)",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 56
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 56
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `S`"
+      }
+    ],
+    "message": "`S` takes 0..=10, but this value is 200",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 56
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "S.of(-(-128))",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 61
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 61
+              }
+            }
+          }
+        ],
+        "title": "check it with `S.of`, which returns an `Option<S>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "(-(-128)).clamp(low: 0, high: 10)",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 61
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 61
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `S`"
+      }
+    ],
+    "message": "`S` takes 0..=10, but this value is 128",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 61
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 61
+      }
+    }
+  }
+]
