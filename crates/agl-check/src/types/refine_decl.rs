@@ -3,7 +3,9 @@
 //! chain deeper than [`MAX_LEVELS`], once at each declaration past the
 //! limit whose base is within it, and a base larger than
 //! [`MAX_BASE_NODES`] in the declaration's own parameters, once at each
-//! declaration whose base's declaration is within that. Each bound
+//! declaration whose base's declaration is within that. A chain that,
+//! with each level's type arguments put in, never ends or passes
+//! [`MAX_LEVELS`] is E0254 once per cause too (design 498). Each bound
 //! is a value of the refinement's base type, so a literal of another type
 //! is E0200 and one outside the base's values is E0201 (decision SR-G2).
 //! A `matching` pattern outside the subset is E0702 (design 278). Runs
@@ -11,7 +13,7 @@
 //! whose range or pattern holds an error or whose chain has no root, so a
 //! use of one reports nothing more (decisions IV-19, SR-G4).
 
-use super::env::MAX_BASE_NODES;
+use super::env::{ChainEnd, MAX_BASE_NODES};
 use super::ty::any_sub;
 use super::{Def, Env, Prim, Ty};
 use crate::lower::{
@@ -27,9 +29,14 @@ pub(crate) struct Checked {
     /// Those whose range holds an error, or whose base chain has no root.
     pub(crate) bad: HashSet<(usize, u32)>,
     /// Those on a cycle of bases, deeper than [`MAX_LEVELS`], or too
-    /// large.
+    /// large, and those whose chain, with each level's type arguments put
+    /// in, never ends.
     pub(crate) cyclic: HashSet<(usize, u32)>,
-    /// Those whose base is too large ([`Env::base_too_large`]), or built
+    /// Those whose own walk, each level's type arguments put in, never
+    /// ends: members, lead-ins and those past the limit through an
+    /// argument (design 498).
+    pub(crate) endless: HashSet<(usize, u32)>,
+    /// Those whose base is too large ([`Env::chain`]), or built
     /// on one.
     pub(crate) too_large: HashSet<(usize, u32)>,
     /// The bounds neither a literal nor folded, left for the type pass
@@ -54,7 +61,7 @@ pub(crate) struct Untyped {
 /// How many levels deep a chain of refinement bases may be (DOC-SPEC
 /// 12): [`Env::levels`] gives that many refinements and then the root,
 /// and stops, so [`Env::meets_cycle`] sees a deeper chain as cut.
-pub(crate) const MAX_LEVELS: usize = super::MAX_DEPTH;
+pub(crate) const MAX_LEVELS: usize = agl_ir::MAX_REFINEMENT_LEVELS;
 
 /// A refinement `TypeDecl` by unit and node.
 #[derive(Clone, Copy)]
@@ -83,14 +90,23 @@ pub(crate) fn check(env: &Env<'_>, extra: &mut [Vec<Diagnostic>]) -> Checked {
     let (cycles, on_cycle) = cycles(&next);
     let depth = depths(&next, &below, &on_cycle);
     let deep = |i: usize| depth.get(i).is_some_and(|&d| d > MAX_LEVELS);
-    let large = sizes(env, &nodes, |i| {
-        on_cycle.get(i).copied().unwrap_or_default() || deep(i)
-    });
-    let big = |i: usize| large.get(i).copied().unwrap_or_default();
+    let graph = |i: usize| on_cycle.get(i).copied().unwrap_or_default() || deep(i);
+    let walked = walks(env, &nodes, graph);
+    let big = |i: usize| {
+        walked
+            .get(i)
+            .and_then(Option::as_ref)
+            .is_some_and(|w| w.end == ChainEnd::Large)
+    };
+    let caused: Vec<bool> = (0..nodes.len()).map(|i| graph(i) || big(i)).collect();
+    let through = through_args(&walked, &caused);
     let rootless: HashSet<(usize, u32)> = nodes
         .iter()
         .enumerate()
-        .filter(|&(i, _)| on_cycle.get(i).copied().unwrap_or_default() || deep(i) || big(i))
+        .filter(|&(i, _)| {
+            caused.get(i).copied().unwrap_or_default()
+                || through.rootless.get(i).copied().unwrap_or_default()
+        })
         .map(|(_, &k)| k)
         .collect();
     let mut bad = rootless.clone();
@@ -164,15 +180,46 @@ pub(crate) fn check(env: &Env<'_>, extra: &mut [Vec<Diagnostic>]) -> Checked {
         }
     }
     let mut cyclic = HashSet::new();
+    // Members of a cycle of bases, of the graph or through a type
+    // argument: their base is the cycle's, so E0254 is their only error.
+    let mut endless = HashSet::new();
     for cycle in &cycles {
         let members: Vec<(usize, u32)> = cycle
             .iter()
             .filter_map(|&i| nodes.get(i).copied())
             .collect();
         cyclic.extend(members.iter().copied());
-        if let Some(d) = base_cycle(env, &members)
+        endless.extend(members.iter().copied());
+        if let Some(d) = base_cycle(env, &members, false)
             && let Some((u, _)) = members.first()
             && let Some(out) = extra.get_mut(*u)
+        {
+            out.push(d);
+        }
+    }
+    // Members and lead-ins of a chain with no root through a type
+    // argument, each reported once at its cause (design 498).
+    for (i, &k) in nodes.iter().enumerate() {
+        if through.rootless.get(i).copied().unwrap_or_default() {
+            cyclic.insert(k);
+        }
+    }
+    for cycle in &through.cycles {
+        let members: Vec<(usize, u32)> = cycle
+            .iter()
+            .filter_map(|&i| nodes.get(i).copied())
+            .collect();
+        endless.extend(members.iter().copied());
+        if let Some(d) = base_cycle(env, &members, true)
+            && let Some((u, _)) = members.first()
+            && let Some(out) = extra.get_mut(*u)
+        {
+            out.push(d);
+        }
+    }
+    for &(u, decl) in through.deep.iter().filter_map(|&i| nodes.get(i)) {
+        if let Some(d) = too_deep_through(env, (u, decl))
+            && let Some(out) = extra.get_mut(u)
         {
             out.push(d);
         }
@@ -200,7 +247,13 @@ pub(crate) fn check(env: &Env<'_>, extra: &mut [Vec<Diagnostic>]) -> Checked {
         }
         cyclic.insert((u, decl));
         too_large.insert((u, decl));
-        if next.get(i).copied().flatten().is_some_and(big) {
+        // Those whose walk meets another declaration too large, directly
+        // or through an argument, are its cause's.
+        let built_on = walked
+            .get(i)
+            .and_then(Option::as_ref)
+            .is_some_and(|w| w.met.iter().any(|&j| j != i && big(j)));
+        if built_on {
             continue;
         }
         if let Some(d) = too_large_base(env, (u, decl))
@@ -212,38 +265,171 @@ pub(crate) fn check(env: &Env<'_>, extra: &mut [Vec<Diagnostic>]) -> Checked {
     Checked {
         bad,
         cyclic,
+        endless,
         too_large,
         untyped,
     }
 }
 
-/// Whether each of `nodes` has a base too large ([`Env::base_too_large`]),
-/// in its own parameters. Those `skip` names have no root, and are not.
-fn sizes(env: &Env<'_>, nodes: &[(usize, u32)], skip: impl Fn(usize) -> bool) -> Vec<bool> {
+/// One declaration's walk down its chain of bases ([`Env::chain`]).
+struct Walk {
+    /// The declarations met below it, in order, as indices of `nodes`.
+    met: Vec<usize>,
+    end: ChainEnd,
+}
+
+/// Each of `nodes`' own walk, in its own parameters with each level's
+/// arguments put in; none for those `graph` already finds rootless.
+/// A walk stops at one of those.
+fn walks(
+    env: &Env<'_>,
+    nodes: &[(usize, u32)],
+    graph: impl Fn(usize) -> bool,
+) -> Vec<Option<Walk>> {
+    let index: HashMap<(usize, u32), usize> =
+        nodes.iter().enumerate().map(|(i, &k)| (k, i)).collect();
     nodes
         .iter()
         .enumerate()
         .map(|(i, &(u, decl))| {
-            !skip(i)
-                && env.ast(u).is_some_and(|ast| {
-                    ast.node_of(decl, SyntaxKind::RefineDef)
-                        .and_then(|def| refine_base(&ast, def))
-                        .is_some_and(|base| {
-                            env.base_too_large(&env.lower(&env.decl_scope(u, decl), base))
-                        })
-                })
+            if graph(i) {
+                return None;
+            }
+            let ast = env.ast(u)?;
+            let base = refine_base(&ast, ast.node_of(decl, SyntaxKind::RefineDef)?)?;
+            let base = env.lower(&env.decl_scope(u, decl), base);
+            let (met, end) = env.chain((u, decl), &base, |k| {
+                index.get(&k).is_some_and(|&j| graph(j))
+            });
+            let met = met.iter().filter_map(|k| index.get(k).copied()).collect();
+            Some(Walk { met, end })
         })
         .collect()
 }
 
-/// E0254 for refinement `decl`, whose base is too large while its base's
-/// declaration's is not: at its base type.
+/// What [`through_args`] finds among the chains with no root that the
+/// graph of bases does not see.
+struct Through {
+    /// Each cycle, listed along its edges from the one that closes it;
+    /// a declaration whose chain meets itself is a cycle of one.
+    cycles: Vec<Vec<usize>>,
+    /// Those deeper than [`MAX_LEVELS`] by their own cause.
+    deep: Vec<usize>,
+    /// Whether each node's own walk never ends: members, those past the
+    /// limit, and those that lead into either.
+    rootless: Vec<bool>,
+}
+
+/// One cause per chain whose own walk never ends (design 498). Each such
+/// node's successor is the first other node on its walk with no root,
+/// either `caused` (reported by its own cause) or one whose walk never
+/// ends. A node led to a `caused` one is silent; a cycle of successors
+/// is one cause, at its closer; a node with no successor is a cause of
+/// its own; every other node leads into one of those.
+fn through_args(walks: &[Option<Walk>], caused: &[bool]) -> Through {
+    let walk = |i: usize| walks.get(i).and_then(Option::as_ref);
+    let endless = |i: usize| {
+        walk(i).is_some_and(|w| {
+            matches!(
+                w.end,
+                ChainEnd::Itself | ChainEnd::Stopped | ChainEnd::TooDeep
+            )
+        })
+    };
+    let mut next = vec![None; walks.len()];
+    let mut cycles_of_one = Vec::new();
+    let mut deep = Vec::new();
+    for i in (0..walks.len()).filter(|&i| endless(i)) {
+        let Some(w) = walk(i) else { continue };
+        let first = w
+            .met
+            .iter()
+            .copied()
+            .find(|&j| j != i && (endless(j) || caused.get(j).copied().unwrap_or_default()));
+        match (first, w.end) {
+            (Some(j), _) if endless(j) => {
+                if let Some(n) = next.get_mut(i) {
+                    *n = Some(j);
+                }
+            }
+            // A walk that stops met the declaration it stopped at.
+            (Some(_), _) => {}
+            (None, ChainEnd::Itself) => cycles_of_one.push(vec![i]),
+            (None, _) => deep.push(i),
+        }
+    }
+    let (mut cycles, _) = cycles(&next);
+    cycles.extend(cycles_of_one);
+    Through {
+        cycles,
+        deep,
+        rootless: (0..walks.len()).map(endless).collect(),
+    }
+}
+
+/// The most characters of a base an E0254 message quotes in full.
+const QUOTE_MAX: usize = 60;
+
+/// How many characters of a longer base an E0254 message keeps.
+const QUOTE_HEAD: usize = 20;
+
+/// Base type `written`, on one line, as an E0254 message quotes it: in
+/// full up to [`QUOTE_MAX`] characters, else cut after an opening
+/// bracket, comma or space within its first [`QUOTE_HEAD`], with `…` and
+/// the brackets left open closed: `W<W<…>>`.
+fn quoted(written: &str) -> String {
+    if written.chars().count() <= QUOTE_MAX {
+        return written.to_string();
+    }
+    let end = written
+        .char_indices()
+        .nth(QUOTE_HEAD)
+        .map_or(written.len(), |(at, _)| at);
+    let head = written.get(..end).unwrap_or_default();
+    let cut = head
+        .rfind(['<', '(', '[', '{', ',', ' '])
+        .map_or(end, |at| at + 1);
+    let head = head
+        .get(..cut)
+        .unwrap_or_default()
+        .trim_end_matches([',', ' ']);
+    let mut open = Vec::new();
+    let mut prev = None;
+    let mut out = String::new();
+    for c in head.chars() {
+        // A base written over several lines is one line with a space
+        // after each opening bracket: `W< W<` is quoted `W<W<`.
+        if c.is_whitespace() && matches!(prev, Some('<' | '(' | '[' | '{')) {
+            continue;
+        }
+        out.push(c);
+        match c {
+            '<' => open.push('>'),
+            '(' => open.push(')'),
+            '[' => open.push(']'),
+            '{' => open.push('}'),
+            // `->` closes nothing.
+            '>' if prev == Some('-') => {}
+            '>' | ')' | ']' | '}' => {
+                open.pop();
+            }
+            _ => {}
+        }
+        prev = Some(c);
+    }
+    out.push('…');
+    out.extend(open.iter().rev());
+    out
+}
+
+/// E0254 for refinement `decl`, whose base is too large while those its
+/// walk meets are not: at its base type.
 fn too_large_base(env: &Env<'_>, (u, decl): (usize, u32)) -> Option<Diagnostic> {
     let ast = env.ast(u)?;
     let name = ast.text(ast.upper(decl)?);
     let base = refine_base(&ast, ast.node_of(decl, SyntaxKind::RefineDef)?)?;
     let span = ast.span(base);
-    let written = ast.one_line(span);
+    let written = quoted(&ast.one_line(span));
     Some(Diagnostic::error(
         "E0254",
         span,
@@ -383,13 +569,29 @@ fn too_deep(env: &Env<'_>, (u, decl): (usize, u32), levels: usize) -> Option<Dia
     let name = ast.text(ast.upper(decl)?);
     let base = refine_base(&ast, ast.node_of(decl, SyntaxKind::RefineDef)?)?;
     let span = ast.span(base);
-    let written = ast.one_line(span);
+    let written = quoted(&ast.one_line(span));
     Some(Diagnostic::error(
         "E0254",
         span,
         format!(
             "`{name}` refines `{written}`, which is {} levels deep, so `{name}` is {levels}: a chain of refinement bases may be at most {MAX_LEVELS} levels deep",
             levels.saturating_sub(1)
+        ),
+    ))
+}
+
+/// E0254 for refinement `decl`, whose chain of bases, with each level's
+/// type arguments put in, is deeper than [`MAX_LEVELS`] by its own
+/// cause: at its base type.
+fn too_deep_through(env: &Env<'_>, (u, decl): (usize, u32)) -> Option<Diagnostic> {
+    let ast = env.ast(u)?;
+    let name = ast.text(ast.upper(decl)?);
+    let base = refine_base(&ast, ast.node_of(decl, SyntaxKind::RefineDef)?)?;
+    Some(Diagnostic::error(
+        "E0254",
+        ast.span(base),
+        format!(
+            "`{name}`'s chain of refinement bases, with each level's type arguments put in, is more than {MAX_LEVELS} levels deep: a chain of refinement bases may be at most {MAX_LEVELS} levels deep"
         ),
     ))
 }
@@ -451,38 +653,62 @@ fn cycles(next: &[Option<usize>]) -> (Vec<Vec<usize>>, Vec<bool>) {
 
 /// E0254 for the cycle `members`, listed along its edges from the one
 /// that closes it, at that one's base type, with each other member in its
-/// file as a related span.
-fn base_cycle(env: &Env<'_>, members: &[(usize, u32)]) -> Option<Diagnostic> {
+/// file as a related span and those in other files named with their
+/// file. `through` a type argument, each base is named as written.
+fn base_cycle(env: &Env<'_>, members: &[(usize, u32)], through: bool) -> Option<Diagnostic> {
     let &(unit, _) = members.first()?;
     let at = |(u, decl): (usize, u32)| {
         let ast = env.ast(u)?;
         let name = ast.text(ast.upper(decl)?).to_string();
         let base = refine_base(&ast, ast.node_of(decl, SyntaxKind::RefineDef)?)?;
-        Some((name, ast.span(base)))
+        let span = ast.span(base);
+        Some((name, span, quoted(&ast.one_line(span))))
     };
-    let named: Vec<(usize, String, Span)> = members
+    let named: Vec<(usize, String, Span, String)> = members
         .iter()
-        .map(|&m| at(m).map(|(n, s)| (m.0, n, s)))
+        .map(|&m| at(m).map(|(n, s, w)| (m.0, n, s, w)))
         .collect::<Option<_>>()?;
-    let (_, closer, span) = named.first()?;
-    let message = if let [_] = named.as_slice() {
+    let (_, closer, span, _) = named.first()?;
+    let file = |u: usize| {
+        if u == unit {
+            String::new()
+        } else {
+            env.units
+                .get(u)
+                .map_or(String::new(), |f| format!(" in {}", f.file.name()))
+        }
+    };
+    let message = if through {
+        let hops: Vec<String> = named
+            .iter()
+            .enumerate()
+            .map(|(i, (_, n, _, written))| {
+                let to = match named.get(i + 1) {
+                    Some((u, next, _, _)) => format!("leads to `{next}`{}", file(*u)),
+                    None => format!("leads back to `{closer}`"),
+                };
+                if i == 0 {
+                    format!(
+                        "`{n}` refines `{written}`, whose base, with its type arguments put in, {to}"
+                    )
+                } else {
+                    format!("which refines `{written}`, whose base {to}")
+                }
+            })
+            .collect();
+        format!(
+            "{}, so it has no root: a chain of refinement bases must end at a type that is not a refinement",
+            hops.join(", ")
+        )
+    } else if let [_] = named.as_slice() {
         format!(
             "`{closer}` is its own base, so it has no root: a chain of refinement bases must end at a type that is not a refinement"
         )
     } else {
-        let file = |u: usize| {
-            if u == unit {
-                String::new()
-            } else {
-                env.units
-                    .get(u)
-                    .map_or(String::new(), |f| format!(" in {}", f.file.name()))
-            }
-        };
         let rest: Vec<String> = named
             .iter()
             .skip(1)
-            .map(|(u, n, _)| format!("`{n}`{}", file(*u)))
+            .map(|(u, n, _, _)| format!("`{n}`{}", file(*u)))
             .collect();
         format!(
             "the bases of `{closer}` lead back to it, so it has no root: it refines {}, which refines `{closer}`; a chain of refinement bases must end at a type that is not a refinement",
@@ -491,11 +717,17 @@ fn base_cycle(env: &Env<'_>, members: &[(usize, u32)]) -> Option<Diagnostic> {
     };
     let mut d = Diagnostic::error("E0254", *span, message);
     let len = named.len();
-    for (i, (u, n, s)) in named.iter().enumerate().skip(1) {
+    for (i, (u, n, s, written)) in named.iter().enumerate().skip(1) {
         if *u != unit {
             continue;
         }
-        let base = named.get((i + 1) % len).map_or("", |(_, b, _)| b.as_str());
+        let base = if through {
+            written.as_str()
+        } else {
+            named
+                .get((i + 1) % len)
+                .map_or("", |(_, b, _, _)| b.as_str())
+        };
         d.related.push(Related {
             span: *s,
             message: format!("`{n}` refines `{base}` here"),
@@ -916,7 +1148,27 @@ fn int_within(
 
 #[cfg(test)]
 mod tests {
-    use super::{MAX_LEVELS, cycles, depths};
+    use super::{ChainEnd, MAX_LEVELS, QUOTE_MAX, Walk, cycles, depths, quoted, through_args};
+
+    #[test]
+    fn a_long_base_is_quoted_cut_with_its_brackets_closed() {
+        assert_eq!(quoted("W<List<T>>"), "W<List<T>>");
+        let nested = format!("{}M{}", "W<".repeat(40), ">".repeat(40));
+        assert_eq!(
+            quoted(&nested),
+            format!("{}…{}", "W<".repeat(10), ">".repeat(10))
+        );
+        let lines = format!("{}M{}", "W< ".repeat(40), ">".repeat(40));
+        assert_eq!(
+            quoted(&lines),
+            format!("{}…{}", "W<".repeat(7), ">".repeat(7))
+        );
+        // A function type's arrow closes nothing; a cut never splits a
+        // character that is more than one byte.
+        let arrow = format!("Pair<fn(Ä) -> Ä, {}>", "Ü".repeat(QUOTE_MAX));
+        assert_eq!(quoted(&arrow), "Pair<fn(Ä) -> Ä…>");
+        assert!(quoted(&"é".repeat(QUOTE_MAX + 1)).ends_with('…'));
+    }
 
     #[test]
     fn a_chain_counts_its_levels_from_the_root() {
@@ -954,5 +1206,60 @@ mod tests {
         let (b, _) = cycles(&[Some(2), Some(0), Some(1)]);
         assert_eq!(a, vec![vec![2, 0, 1]]);
         assert_eq!(b, vec![vec![2, 1, 0]]);
+    }
+
+    fn walk(met: &[usize], end: ChainEnd) -> Option<Walk> {
+        Some(Walk {
+            met: met.to_vec(),
+            end,
+        })
+    }
+
+    #[test]
+    fn lead_ins_are_silent_on_either_side_of_their_cycle() {
+        // 0 = W<1>, 1 = W<1>, 2 = 1, with 3 = W, rooted.
+        let walks = [
+            walk(&[3, 1, 3, 1], ChainEnd::TooDeep),
+            walk(&[3], ChainEnd::Itself),
+            walk(&[1, 3, 1], ChainEnd::TooDeep),
+            walk(&[], ChainEnd::Rooted),
+        ];
+        let t = through_args(&walks, &[false; 4]);
+        assert_eq!(t.cycles, vec![vec![1]]);
+        assert!(t.deep.is_empty());
+        assert_eq!(t.rootless, vec![true, true, true, false]);
+    }
+
+    #[test]
+    fn a_cycle_through_arguments_is_closed_by_its_last_member() {
+        // 0 = W<1>, 1 = W<0>; and a period past the limit: 2 meets 3
+        // before it runs out of levels, and 3 meets 2.
+        let walks = [
+            walk(&[4, 1, 4], ChainEnd::Itself),
+            walk(&[4, 0, 4], ChainEnd::Itself),
+            walk(&[4, 4, 3, 4], ChainEnd::TooDeep),
+            walk(&[4, 4, 2, 4], ChainEnd::TooDeep),
+            walk(&[], ChainEnd::Rooted),
+        ];
+        let t = through_args(&walks, &[false; 5]);
+        assert_eq!(t.cycles, vec![vec![1, 0], vec![3, 2]]);
+        assert!(t.deep.is_empty());
+    }
+
+    #[test]
+    fn too_deep_is_reported_at_its_own_cause_only() {
+        // 0 leads into 1, past the limit by itself; 2 leads into 3, whose
+        // cause the graph of bases reports.
+        let walks = [
+            walk(&[4, 1, 4], ChainEnd::TooDeep),
+            walk(&[4, 4], ChainEnd::TooDeep),
+            walk(&[4, 3], ChainEnd::Stopped),
+            None,
+            walk(&[], ChainEnd::Rooted),
+        ];
+        let t = through_args(&walks, &[false, false, false, true, false]);
+        assert!(t.cycles.is_empty());
+        assert_eq!(t.deep, vec![1]);
+        assert_eq!(t.rootless, vec![true, true, true, false, false]);
     }
 }

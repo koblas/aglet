@@ -20,7 +20,8 @@ use crate::value::{self, Text, Value};
 use crate::world::{SplitMix64, World};
 use agl_ir::pattern::{Draws, Pattern};
 use agl_ir::{
-    Codec, CodecId, ContractTest, FloatTy, IntTy, Loc, OrdBy, Program, Refine, TestKind, TypeId,
+    Codec, CodecId, ContractTest, FloatTy, IntTy, Loc, MAX_REFINEMENT_LEVELS, OrdBy, Program,
+    Refine, TestKind, TypeId,
 };
 use std::cmp::Ordering;
 use std::sync::Arc;
@@ -298,13 +299,20 @@ impl Gen<'_, '_> {
                 }
                 Value::built(*ty, *targs, u32::try_from(k).ok(), xs)
             }
-            Codec::Refine { name, base, check } => {
+            Codec::Refine { name, .. } => {
                 if let Some((pattern, within, checks)) = matching_chain(prog, c, b) {
                     return self.matched(name, &pattern, &within, &checks, s, edge);
                 }
-                let v = self.value(*base, s, edge, b.with(check), depth + 1)?;
-                if !refine_holds(check, &v) {
-                    return Err(GenError::Unmet(name.clone()));
+                // The levels are folded here, so a refinement does not
+                // count toward the value's depth.
+                let Some((root, within, levels)) = refine_chain(prog, c, b) else {
+                    return Err(no_value("a chain of refinements with no root"));
+                };
+                let v = self.value(root, s, edge, within, depth + 1)?;
+                // The deepest level's check first, as each level is built
+                // on the one below.
+                if let Some((name, _)) = levels.iter().rev().find(|(_, k)| !refine_holds(k, &v)) {
+                    return Err(GenError::Unmet((*name).to_string()));
                 }
                 v
             }
@@ -647,7 +655,7 @@ fn matching_chain(
     let mut first = None;
     let mut checks = Vec::new();
     let mut at = c;
-    for _ in 0..MAX_DEPTH {
+    for _ in 0..=MAX_REFINEMENT_LEVELS {
         match prog.codecs.get(at as usize)? {
             Codec::Refine { base, check, .. } => {
                 if let Refine::Matching { patterns, .. } = check
@@ -737,9 +745,36 @@ fn edges_of(prog: &Program, root: CodecId) -> &'static [Edge] {
     }
 }
 
+/// The levels of a chain of refinements, each by name and check.
+type Levels<'p> = Vec<(&'p str, &'p Refine)>;
+
+/// Refinement codec `c` and the refinements under it, folded: the first
+/// codec under them that is not one, the bounds every level pushes onto
+/// `b`, and each level's name and check, outermost first. `None` when
+/// the chain is deeper than [`MAX_REFINEMENT_LEVELS`].
+fn refine_chain(
+    prog: &Program,
+    c: CodecId,
+    mut b: Bounds,
+) -> Option<(CodecId, Bounds, Levels<'_>)> {
+    let mut levels = Vec::new();
+    let mut at = c;
+    for _ in 0..=MAX_REFINEMENT_LEVELS {
+        match prog.codecs.get(at as usize)? {
+            Codec::Refine { name, base, check } => {
+                b = b.with(check);
+                levels.push((name.as_str(), check));
+                at = *base;
+            }
+            _ => return Some((at, b, levels)),
+        }
+    }
+    None
+}
+
 /// The nominal type of codec `c`'s values, through refinements.
 fn codec_type(prog: &Program, mut c: CodecId) -> Option<(TypeId, agl_ir::TypeArgs)> {
-    for _ in 0..MAX_DEPTH {
+    for _ in 0..=MAX_REFINEMENT_LEVELS {
         match prog.codecs.get(c as usize)? {
             Codec::Refine { base, .. } => c = *base,
             Codec::Record { ty, targs, .. }
@@ -872,9 +907,14 @@ fn shrink_each(
             let make = |xs| Value::built(ty, targs, variant, xs);
             parts_each(prog, fields, &d.fields, depth, &make, f)
         }
-        (Codec::Refine { base, check, .. }, v) => {
-            shrink_each(prog, *base, v, b.with(check), depth + 1, &mut |y| {
-                if refine_holds(check, &y) {
+        (Codec::Refine { .. }, v) => {
+            // The levels are folded here, so a refinement does not count
+            // toward the value's depth.
+            let Some((root, within, levels)) = refine_chain(prog, c, b) else {
+                return Ok(false);
+            };
+            shrink_each(prog, root, v, within, depth + 1, &mut |y| {
+                if levels.iter().all(|(_, k)| refine_holds(k, &y)) {
                     f(y)
                 } else {
                     Ok(false)
@@ -1872,6 +1912,44 @@ mod tests {
             let got = gen_of(&prog).value(0, s, None, Bounds::default(), 0);
             assert!(matches!(got, Err(GenError::NotBuilt(_))));
         }
+    }
+
+    #[test]
+    fn a_refinement_chain_with_no_root_or_too_deep_is_not_built() {
+        let level = |base: usize| Codec::Refine {
+            name: "L".into(),
+            base: CodecId::try_from(base).unwrap_or_default(),
+            check: Refine::Len {
+                low: Some(1),
+                high: None,
+            },
+        };
+        // `n` levels over a `String`.
+        let over_str = |n: usize| {
+            let mut codecs: Vec<Codec> = (1..=n).map(level).collect();
+            codecs.push(Codec::Str);
+            Program {
+                codecs,
+                ..Program::default()
+            }
+        };
+        assert!(refine_chain(&over_str(MAX_REFINEMENT_LEVELS), 0, Bounds::default()).is_some());
+        // A level that is its own base, and 130 levels: two past the limit.
+        let looped = Program {
+            codecs: vec![level(0)],
+            ..Program::default()
+        };
+        let deep = over_str(MAX_REFINEMENT_LEVELS + 2);
+        for prog in [&looped, &deep] {
+            for s in 0..4 {
+                let got = gen_of(prog).value(0, s, None, Bounds::default(), 0);
+                assert!(matches!(got, Err(GenError::NotBuilt(_))));
+            }
+            assert!(all(prog, 0, &int(5)).is_empty());
+            assert!(matching_chain(prog, 0, Bounds::default()).is_none());
+            assert!(refine_chain(prog, 0, Bounds::default()).is_none());
+        }
+        assert_eq!(codec_type(&looped, 0), None);
     }
 
     #[test]

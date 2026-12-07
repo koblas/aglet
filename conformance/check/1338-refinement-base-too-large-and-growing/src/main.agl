@@ -1,0 +1,28 @@
+module app
+
+// Each level's base uses its parameter twice, as in
+// `check/1315-refinement-base-too-large`.
+type D0<T> = List<T> in ..
+
+type D1<T> = D0<(T, T)> in ..
+
+type D2<T> = D1<(T, T)> in ..
+
+type D3<T> = D2<(T, T)> in ..
+
+type D4<T> = D3<(T, T)> in ..
+
+type D5<T> = D4<(T, T)> in ..
+
+type D6<T> = D5<(T, T)> in ..
+
+type D7<T> = D6<(T, T)> in ..
+
+type D8<T> = D7<(T, T)> in ..
+
+type D9<T> = D8<(T, T)> in ..
+
+// Two causes of its own: its base, with each level's type arguments put
+// in, is too large (E0254), and it gives `T` of `R` the type `List<T>`
+// (E0251). Its chain ends, so the second is not the first's.
+type R<T> = D9<(T, Option<R<List<T>>>)> in ..

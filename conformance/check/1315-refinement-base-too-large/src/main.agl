@@ -30,7 +30,18 @@ type D11<T> = D10<(T, T)> in ..
 
 type D12<T> = D11<(T, T)> in ..
 
+// Built on `D10` through a type argument: silent, as `D11` is.
+type W<T> = T in ..
+
+type R = W<D10<Int>> in ..
+
+type R2 = W<W<D10<Int>>> in ..
+
 fn bad(x: D12<Int>) -> String { x }
+
+fn r(x: R) -> String { x }
+
+fn r2(x: R2) -> String { x }
 
 // A level within the limit is checked as ever: its own E0200.
 fn ok(x: D3<Int>) -> String { x }

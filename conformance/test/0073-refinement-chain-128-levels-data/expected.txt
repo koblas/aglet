@@ -1,0 +1,5 @@
+ok    app.test_map_key
+ok    app.Key.Ord.antisymmetric.law
+ok    app.Key.Ord.transitive.law
+
+3 tests: 3 passed, 0 failed

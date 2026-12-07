@@ -1,0 +1,6 @@
+module app
+
+// Shrinks to the smallest failing `I127`, 100.
+fn test_forall_shrinks_through_every_level(t: Test) {
+  t.forall<I127>(fn(each, n) { each.check(that: n < 100, reason: f"{n} is not below 100") })
+}

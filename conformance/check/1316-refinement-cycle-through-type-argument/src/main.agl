@@ -1,0 +1,651 @@
+module app
+
+// A chain of refinement bases that runs through a type argument and never
+// ends is a cycle (DOC-SPEC 12): E0254 once per cycle, at the base of the
+// member that closes it, and nothing at its uses or at those built on it.
+type W<T> = T in ..
+
+// A lead-in declared before its cycle: no E0254 of its own.
+type Z = W<X> in 1..=2
+
+// `X`, `W<X>`, `X`, ...: its own base once `W`'s argument is put in.
+type X = W<X> in 1..=2
+
+// A lead-in declared after it: no E0254 of its own.
+type L = X in 1..=2
+
+// `A`, `W<B>`, `B`, `W<A>`, `A`, ...: one E0254, at `B`, the later member.
+type A = W<B> in 1..=2
+
+type B = W<A> in 1..=2
+
+// `C` here, `D` in zz.agl: one E0254, at `D`, naming `C`.
+type C = W<D> in 1..=2
+
+// Generic: `V<T>`, `W<V<T>>`, `V<T>`, ...
+type V<T> = W<V<T>> in ..
+
+// Growing: `G<T>`, `W<G<List<T>>>`, `G<List<T>>`, ... never repeats a type,
+// but meets `G` again, so it never ends. E0254 alone, no E0251.
+type G<T> = W<G<List<T>>> in ..
+
+// A cycle whose period is 140 levels, past the 128-level limit: still one
+// cycle, one E0254 at `N`, the later member.
+type M = W<
+  W<
+    W<
+      W<
+        W<
+          W<
+            W<
+              W<
+                W<
+                  W<
+                    W<
+                      W<
+                        W<
+                          W<
+                            W<
+                              W<
+                                W<
+                                  W<
+                                    W<
+                                      W<
+                                        W<
+                                          W<
+                                            W<
+                                              W<
+                                                W<
+                                                  W<
+                                                    W<
+                                                      W<
+                                                        W<
+                                                          W<
+                                                            W<
+                                                              W<
+                                                                W<
+                                                                  W<
+                                                                    W<
+                                                                      W<
+                                                                        W<
+                                                                          W<
+                                                                            W<
+                                                                              W<
+                                                                                W<
+                                                                                  W<
+                                                                                    W<
+                                                                                      W<
+                                                                                        W<
+                                                                                          W<
+                                                                                            W<
+                                                                                              W<
+                                                                                                W<
+                                                                                                  W<
+                                                                                                    W<
+                                                                                                      W<
+                                                                                                        W<
+                                                                                                          W<
+                                                                                                            W<
+                                                                                                              W<
+                                                                                                                W<
+                                                                                                                  W<
+                                                                                                                    W<
+                                                                                                                      W<
+                                                                                                                        W<
+                                                                                                                          W<
+                                                                                                                            W<
+                                                                                                                              W<
+                                                                                                                                W<
+                                                                                                                                  W<
+                                                                                                                                    W<
+                                                                                                                                      W<
+                                                                                                                                        W<
+                                                                                                                                          W<
+                                                                                                                                            N,
+                                                                                                                                          >,
+                                                                                                                                        >,
+                                                                                                                                      >,
+                                                                                                                                    >,
+                                                                                                                                  >,
+                                                                                                                                >,
+                                                                                                                              >,
+                                                                                                                            >,
+                                                                                                                          >,
+                                                                                                                        >,
+                                                                                                                      >,
+                                                                                                                    >,
+                                                                                                                  >,
+                                                                                                                >,
+                                                                                                              >,
+                                                                                                            >,
+                                                                                                          >,
+                                                                                                        >,
+                                                                                                      >,
+                                                                                                    >,
+                                                                                                  >,
+                                                                                                >,
+                                                                                              >,
+                                                                                            >,
+                                                                                          >,
+                                                                                        >,
+                                                                                      >,
+                                                                                    >,
+                                                                                  >,
+                                                                                >,
+                                                                              >,
+                                                                            >,
+                                                                          >,
+                                                                        >,
+                                                                      >,
+                                                                    >,
+                                                                  >,
+                                                                >,
+                                                              >,
+                                                            >,
+                                                          >,
+                                                        >,
+                                                      >,
+                                                    >,
+                                                  >,
+                                                >,
+                                              >,
+                                            >,
+                                          >,
+                                        >,
+                                      >,
+                                    >,
+                                  >,
+                                >,
+                              >,
+                            >,
+                          >,
+                        >,
+                      >,
+                    >,
+                  >,
+                >,
+              >,
+            >,
+          >,
+        >,
+      >,
+    >,
+  >,
+> in 1..=2
+
+type N = W<
+  W<
+    W<
+      W<
+        W<
+          W<
+            W<
+              W<
+                W<
+                  W<
+                    W<
+                      W<
+                        W<
+                          W<
+                            W<
+                              W<
+                                W<
+                                  W<
+                                    W<
+                                      W<
+                                        W<
+                                          W<
+                                            W<
+                                              W<
+                                                W<
+                                                  W<
+                                                    W<
+                                                      W<
+                                                        W<
+                                                          W<
+                                                            W<
+                                                              W<
+                                                                W<
+                                                                  W<
+                                                                    W<
+                                                                      W<
+                                                                        W<
+                                                                          W<
+                                                                            W<
+                                                                              W<
+                                                                                W<
+                                                                                  W<
+                                                                                    W<
+                                                                                      W<
+                                                                                        W<
+                                                                                          W<
+                                                                                            W<
+                                                                                              W<
+                                                                                                W<
+                                                                                                  W<
+                                                                                                    W<
+                                                                                                      W<
+                                                                                                        W<
+                                                                                                          W<
+                                                                                                            W<
+                                                                                                              W<
+                                                                                                                W<
+                                                                                                                  W<
+                                                                                                                    W<
+                                                                                                                      W<
+                                                                                                                        W<
+                                                                                                                          W<
+                                                                                                                            W<
+                                                                                                                              W<
+                                                                                                                                W<
+                                                                                                                                  W<
+                                                                                                                                    W<
+                                                                                                                                      W<
+                                                                                                                                        W<
+                                                                                                                                          W<
+                                                                                                                                            M,
+                                                                                                                                          >,
+                                                                                                                                        >,
+                                                                                                                                      >,
+                                                                                                                                    >,
+                                                                                                                                  >,
+                                                                                                                                >,
+                                                                                                                              >,
+                                                                                                                            >,
+                                                                                                                          >,
+                                                                                                                        >,
+                                                                                                                      >,
+                                                                                                                    >,
+                                                                                                                  >,
+                                                                                                                >,
+                                                                                                              >,
+                                                                                                            >,
+                                                                                                          >,
+                                                                                                        >,
+                                                                                                      >,
+                                                                                                    >,
+                                                                                                  >,
+                                                                                                >,
+                                                                                              >,
+                                                                                            >,
+                                                                                          >,
+                                                                                        >,
+                                                                                      >,
+                                                                                    >,
+                                                                                  >,
+                                                                                >,
+                                                                              >,
+                                                                            >,
+                                                                          >,
+                                                                        >,
+                                                                      >,
+                                                                    >,
+                                                                  >,
+                                                                >,
+                                                              >,
+                                                            >,
+                                                          >,
+                                                        >,
+                                                      >,
+                                                    >,
+                                                  >,
+                                                >,
+                                              >,
+                                            >,
+                                          >,
+                                        >,
+                                      >,
+                                    >,
+                                  >,
+                                >,
+                              >,
+                            >,
+                          >,
+                        >,
+                      >,
+                    >,
+                  >,
+                >,
+              >,
+            >,
+          >,
+        >,
+      >,
+    >,
+  >,
+> in 1..=2
+
+// A cycle of bases with no type argument, and a lead-in into it.
+type P1 = P2 in 1..=2
+
+type P2 = P1 in 1..=2
+
+type Q = P1 in 1..=2
+
+// A cycle of the graph of bases that also grows: E0254 alone, no E0251.
+type P3<T> = P3<List<T>> in ..
+
+// Lead-ins that grow in a field-like argument keep an E0251 of their own,
+// by the graph of bases or through a type argument; no E0254.
+type Q1<T> = P3<Option<Q1<List<T>>>> in ..
+
+type Fst<F, S2> = F in ..
+
+type Q2<T> = Fst<X, Option<Q2<List<T>>>> in ..
+
+// Uses of rootless types report nothing, a `Map` key and a discard
+// (which ask whether the type holds a `Result`) included.
+fn f(x: X) -> String { x }
+
+fn g(z: Z) -> String { z }
+
+fn h(l: L) -> String { l }
+
+fn k(v: V<Int>) -> String { v }
+
+fn keyed(m: Map<X, Int>, a: A, z: Z, p: Map<P1, Int>, q: Q) -> Int {
+  let _ = a
+  let _ = z
+  let _ = q
+  let _ = p
+  return m.len()
+}
+
+fn far(m: M) -> String { m }
+
+// Out of range on a rooted `X` (E0700), and a divisor that may be zero
+// (E0710): silent on one with no root.
+fn seven() -> X { 7 }
+
+fn ratio(x: X) -> Int {
+  10 / (x - 1)
+}
+
+// Growing and meeting itself: `G2<T>`, `W<G2<(T, T)>>`, `G2<(T, T)>`, ...
+// is a cycle, not a base too large.
+type G2<T> = W<G2<(T, T)>> in ..
+
+// A cycle of one whose period is 140 levels: it runs past the 128-level
+// limit before it meets itself, so its E0254 says it is too deep
+// (decision SR-G2f).
+type S = W<
+  W<
+    W<
+      W<
+        W<
+          W<
+            W<
+              W<
+                W<
+                  W<
+                    W<
+                      W<
+                        W<
+                          W<
+                            W<
+                              W<
+                                W<
+                                  W<
+                                    W<
+                                      W<
+                                        W<
+                                          W<
+                                            W<
+                                              W<
+                                                W<
+                                                  W<
+                                                    W<
+                                                      W<
+                                                        W<
+                                                          W<
+                                                            W<
+                                                              W<
+                                                                W<
+                                                                  W<
+                                                                    W<
+                                                                      W<
+                                                                        W<
+                                                                          W<
+                                                                            W<
+                                                                              W<
+                                                                                W<
+                                                                                  W<
+                                                                                    W<
+                                                                                      W<
+                                                                                        W<
+                                                                                          W<
+                                                                                            W<
+                                                                                              W<
+                                                                                                W<
+                                                                                                  W<
+                                                                                                    W<
+                                                                                                      W<
+                                                                                                        W<
+                                                                                                          W<
+                                                                                                            W<
+                                                                                                              W<
+                                                                                                                W<
+                                                                                                                  W<
+                                                                                                                    W<
+                                                                                                                      W<
+                                                                                                                        W<
+                                                                                                                          W<
+                                                                                                                            W<
+                                                                                                                              W<
+                                                                                                                                W<
+                                                                                                                                  W<
+                                                                                                                                    W<
+                                                                                                                                      W<
+                                                                                                                                        W<
+                                                                                                                                          W<
+                                                                                                                                            W<
+                                                                                                                                              W<
+                                                                                                                                                W<
+                                                                                                                                                  W<
+                                                                                                                                                    W<
+                                                                                                                                                      W<
+                                                                                                                                                        W<
+                                                                                                                                                          W<
+                                                                                                                                                            W<
+                                                                                                                                                              W<
+                                                                                                                                                                W<
+                                                                                                                                                                  W<
+                                                                                                                                                                    W<
+                                                                                                                                                                      W<
+                                                                                                                                                                        W<
+                                                                                                                                                                          W<
+                                                                                                                                                                            W<
+                                                                                                                                                                              W<
+                                                                                                                                                                                W<
+                                                                                                                                                                                  W<
+                                                                                                                                                                                    W<
+                                                                                                                                                                                      W<
+                                                                                                                                                                                        W<
+                                                                                                                                                                                          W<
+                                                                                                                                                                                            W<
+                                                                                                                                                                                              W<
+                                                                                                                                                                                                W<
+                                                                                                                                                                                                  W<
+                                                                                                                                                                                                    W<
+                                                                                                                                                                                                      W<
+                                                                                                                                                                                                        W<
+                                                                                                                                                                                                          W<
+                                                                                                                                                                                                            W<
+                                                                                                                                                                                                              W<
+                                                                                                                                                                                                                W<
+                                                                                                                                                                                                                  W<
+                                                                                                                                                                                                                    W<
+                                                                                                                                                                                                                      W<
+                                                                                                                                                                                                                        W<
+                                                                                                                                                                                                                          W<
+                                                                                                                                                                                                                            W<
+                                                                                                                                                                                                                              W<
+                                                                                                                                                                                                                                W<
+                                                                                                                                                                                                                                  W<
+                                                                                                                                                                                                                                    W<
+                                                                                                                                                                                                                                      W<
+                                                                                                                                                                                                                                        W<
+                                                                                                                                                                                                                                          W<
+                                                                                                                                                                                                                                            W<
+                                                                                                                                                                                                                                              W<
+                                                                                                                                                                                                                                                W<
+                                                                                                                                                                                                                                                  W<
+                                                                                                                                                                                                                                                    W<
+                                                                                                                                                                                                                                                      W<
+                                                                                                                                                                                                                                                        W<
+                                                                                                                                                                                                                                                          W<
+                                                                                                                                                                                                                                                            W<
+                                                                                                                                                                                                                                                              W<
+                                                                                                                                                                                                                                                                W<
+                                                                                                                                                                                                                                                                  W<
+                                                                                                                                                                                                                                                                    W<
+                                                                                                                                                                                                                                                                      W<
+                                                                                                                                                                                                                                                                        W<
+                                                                                                                                                                                                                                                                          W<
+                                                                                                                                                                                                                                                                            W<
+                                                                                                                                                                                                                                                                              W<
+                                                                                                                                                                                                                                                                                W<
+                                                                                                                                                                                                                                                                                  W<
+                                                                                                                                                                                                                                                                                    W<
+                                                                                                                                                                                                                                                                                      W<
+                                                                                                                                                                                                                                                                                        S,
+                                                                                                                                                                                                                                                                                      >,
+                                                                                                                                                                                                                                                                                    >,
+                                                                                                                                                                                                                                                                                  >,
+                                                                                                                                                                                                                                                                                >,
+                                                                                                                                                                                                                                                                              >,
+                                                                                                                                                                                                                                                                            >,
+                                                                                                                                                                                                                                                                          >,
+                                                                                                                                                                                                                                                                        >,
+                                                                                                                                                                                                                                                                      >,
+                                                                                                                                                                                                                                                                    >,
+                                                                                                                                                                                                                                                                  >,
+                                                                                                                                                                                                                                                                >,
+                                                                                                                                                                                                                                                              >,
+                                                                                                                                                                                                                                                            >,
+                                                                                                                                                                                                                                                          >,
+                                                                                                                                                                                                                                                        >,
+                                                                                                                                                                                                                                                      >,
+                                                                                                                                                                                                                                                    >,
+                                                                                                                                                                                                                                                  >,
+                                                                                                                                                                                                                                                >,
+                                                                                                                                                                                                                                              >,
+                                                                                                                                                                                                                                            >,
+                                                                                                                                                                                                                                          >,
+                                                                                                                                                                                                                                        >,
+                                                                                                                                                                                                                                      >,
+                                                                                                                                                                                                                                    >,
+                                                                                                                                                                                                                                  >,
+                                                                                                                                                                                                                                >,
+                                                                                                                                                                                                                              >,
+                                                                                                                                                                                                                            >,
+                                                                                                                                                                                                                          >,
+                                                                                                                                                                                                                        >,
+                                                                                                                                                                                                                      >,
+                                                                                                                                                                                                                    >,
+                                                                                                                                                                                                                  >,
+                                                                                                                                                                                                                >,
+                                                                                                                                                                                                              >,
+                                                                                                                                                                                                            >,
+                                                                                                                                                                                                          >,
+                                                                                                                                                                                                        >,
+                                                                                                                                                                                                      >,
+                                                                                                                                                                                                    >,
+                                                                                                                                                                                                  >,
+                                                                                                                                                                                                >,
+                                                                                                                                                                                              >,
+                                                                                                                                                                                            >,
+                                                                                                                                                                                          >,
+                                                                                                                                                                                        >,
+                                                                                                                                                                                      >,
+                                                                                                                                                                                    >,
+                                                                                                                                                                                  >,
+                                                                                                                                                                                >,
+                                                                                                                                                                              >,
+                                                                                                                                                                            >,
+                                                                                                                                                                          >,
+                                                                                                                                                                        >,
+                                                                                                                                                                      >,
+                                                                                                                                                                    >,
+                                                                                                                                                                  >,
+                                                                                                                                                                >,
+                                                                                                                                                              >,
+                                                                                                                                                            >,
+                                                                                                                                                          >,
+                                                                                                                                                        >,
+                                                                                                                                                      >,
+                                                                                                                                                    >,
+                                                                                                                                                  >,
+                                                                                                                                                >,
+                                                                                                                                              >,
+                                                                                                                                            >,
+                                                                                                                                          >,
+                                                                                                                                        >,
+                                                                                                                                      >,
+                                                                                                                                    >,
+                                                                                                                                  >,
+                                                                                                                                >,
+                                                                                                                              >,
+                                                                                                                            >,
+                                                                                                                          >,
+                                                                                                                        >,
+                                                                                                                      >,
+                                                                                                                    >,
+                                                                                                                  >,
+                                                                                                                >,
+                                                                                                              >,
+                                                                                                            >,
+                                                                                                          >,
+                                                                                                        >,
+                                                                                                      >,
+                                                                                                    >,
+                                                                                                  >,
+                                                                                                >,
+                                                                                              >,
+                                                                                            >,
+                                                                                          >,
+                                                                                        >,
+                                                                                      >,
+                                                                                    >,
+                                                                                  >,
+                                                                                >,
+                                                                              >,
+                                                                            >,
+                                                                          >,
+                                                                        >,
+                                                                      >,
+                                                                    >,
+                                                                  >,
+                                                                >,
+                                                              >,
+                                                            >,
+                                                          >,
+                                                        >,
+                                                      >,
+                                                    >,
+                                                  >,
+                                                >,
+                                              >,
+                                            >,
+                                          >,
+                                        >,
+                                      >,
+                                    >,
+                                  >,
+                                >,
+                              >,
+                            >,
+                          >,
+                        >,
+                      >,
+                    >,
+                  >,
+                >,
+              >,
+            >,
+          >,
+        >,
+      >,
+    >,
+  >,
+> in 1..=2

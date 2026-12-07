@@ -1,0 +1,10 @@
+module app
+
+fn test_forall_meets_every_level(t: Test) {
+  t.forall<I127>(fn(each, n) {
+    each.equal(I127.of(n), want: Some(n))
+    each.equal(I1.of(n), want: Some(n))
+    each.equal(I0.of(n), want: Some(n))
+    each.check(that: n >= 10 && n <= 500, reason: f"{n} is outside 10..=500")
+  })
+}

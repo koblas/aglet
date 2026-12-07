@@ -14,6 +14,7 @@ use crate::items::{Item, ItemTable};
 use crate::modules::Package;
 use crate::std_lib;
 use crate::syntax::{Ast, BoundRef};
+use agl_ir::MAX_REFINEMENT_LEVELS;
 use agl_syntax::{Keyword, SyntaxKind, TokenKind};
 use std::rc::Rc;
 
@@ -24,6 +25,9 @@ thread_local! {
     /// [`Env::impls_for`] yield, and each [`Env::iface_member`] call
     /// counts one (#313).
     pub(crate) static LOOKUP_WORK: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Whether [`Env::holds`] ran out of refinement hops on this thread
+    /// (#511).
+    pub(crate) static HOPS_CAPPED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// Adds `n` to [`LOOKUP_WORK`] in a test build; nothing otherwise.
@@ -36,8 +40,23 @@ fn lookup_work(n: usize) {
 }
 
 /// The most nodes a refinement's substituted base may have
-/// in its declaration's own parameters ([`Env::base_too_large`]).
+/// in its declaration's own parameters ([`Env::chain`]).
 pub(crate) const MAX_BASE_NODES: usize = 1024;
+
+/// How a refinement declaration's chain of bases ends ([`Env::chain`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ChainEnd {
+    /// At a type that is not a refinement, a rigid parameter included.
+    Rooted,
+    /// At a base of more than [`MAX_BASE_NODES`] nodes.
+    Large,
+    /// At the declaration itself, at any arguments.
+    Itself,
+    /// At a declaration the walk was told to stop at.
+    Stopped,
+    /// Still a refinement past [`MAX_REFINEMENT_LEVELS`] levels.
+    TooDeep,
+}
 
 /// How many nodes `t` has.
 fn nodes(t: &Ty) -> usize {
@@ -118,6 +137,10 @@ pub(crate) struct Env<'a> {
     /// Each refinement `TypeDecl` on a cycle of bases (E0254): its chain
     /// has no root.
     pub(crate) cyclic: std::collections::HashSet<(usize, u32)>,
+    /// Each refinement `TypeDecl` whose own chain, each level's type
+    /// arguments put in, never ends (design 498): its base is not a field,
+    /// so it has no instantiation cycle of its own.
+    pub(crate) endless: std::collections::HashSet<(usize, u32)>,
     /// Each refinement `TypeDecl` whose chain of bases, its own
     /// parameters put in, passes [`MAX_BASE_NODES`] nodes (E0254), or is
     /// built on one: its base is `Unknown`.
@@ -1513,8 +1536,8 @@ impl<'a> Env<'a> {
     /// for a chain that meets a cycle of bases, or grows too large.
     pub(crate) fn root(&self, t: &Ty) -> Ty {
         let mut t = t.clone();
-        // `MAX_DEPTH` hops reach the root of a legal chain.
-        for _ in 0..=MAX_DEPTH {
+        // `MAX_REFINEMENT_LEVELS` hops reach the root of a legal chain.
+        for _ in 0..=MAX_REFINEMENT_LEVELS {
             if self.in_cycle(&t) {
                 return Ty::Unknown;
             }
@@ -1575,24 +1598,50 @@ impl<'a> Env<'a> {
         Some((!over_nodes(&applied, &mut left)).then_some(applied))
     }
 
-    /// Whether `base`, a refinement's base in its declaration's own
-    /// parameters, or a level of its chain with the arguments of the
-    /// level above put in, has more than [`MAX_BASE_NODES`] nodes. The
-    /// chain must not meet a cycle; at most [`MAX_DEPTH`] levels are seen.
-    pub(crate) fn base_too_large(&self, base: &Ty) -> bool {
+    /// The chain of refinement declaration `own`, whose base in its own
+    /// parameters is `base`: `own` is level 1, `base` level 2, and each
+    /// level below has the arguments of the level above put in, for at
+    /// most [`MAX_REFINEMENT_LEVELS`] + 1 levels (DOC-SPEC 12). Gives the package
+    /// declarations met below `own`, in order, and how the walk ended;
+    /// it stops at a declaration `stop` picks, which ends the list.
+    pub(crate) fn chain(
+        &self,
+        own: (usize, u32),
+        base: &Ty,
+        stop: impl Fn((usize, u32)) -> bool,
+    ) -> (Vec<(usize, u32)>, ChainEnd) {
+        let mut met = Vec::new();
         let mut left = MAX_BASE_NODES;
         if over_nodes(base, &mut left) {
-            return true;
+            return (met, ChainEnd::Large);
         }
         let mut t = base.clone();
-        for _ in 0..MAX_DEPTH {
+        // Levels 2 to `MAX_REFINEMENT_LEVELS + 1`; a level past those that
+        // is still a refinement is one too many.
+        for _ in 0..MAX_REFINEMENT_LEVELS {
+            let decl = match &t {
+                Ty::Named(Def::Pkg { module, name }, _) => self.type_decl(*module, name),
+                _ => None,
+            };
+            if decl == Some(own) {
+                return (met, ChainEnd::Itself);
+            }
+            if let Some(k) = decl
+                && stop(k)
+            {
+                met.push(k);
+                return (met, ChainEnd::Stopped);
+            }
             match self.applied_base(&t, MAX_BASE_NODES) {
-                None => return false,
-                Some(None) => return true,
-                Some(Some(b)) => t = b,
+                None => return (met, ChainEnd::Rooted),
+                Some(None) => return (met, ChainEnd::Large),
+                Some(Some(b)) => {
+                    met.extend(decl);
+                    t = b;
+                }
             }
         }
-        false
+        (met, ChainEnd::TooDeep)
     }
 
     /// Whether `t` is a package type on a cycle of refinement bases.
@@ -1616,15 +1665,16 @@ impl<'a> Env<'a> {
         if let Some(r) = self.holds_memo.borrow().get(&key) {
             return *r;
         }
-        let r = self.holds(t, leaf, &mut Walked::default(), 0);
+        let r = self.holds(t, leaf, &mut Walked::default(), 0, 0);
         self.holds_memo.borrow_mut().insert(key, r);
         r
     }
 
     /// Whether `t` is, or holds, what `leaf` asks for. A package type
     /// already on `path` adds nothing, so recursive types end; the walk
-    /// stops at the first `Yes`.
-    fn holds(&self, t: &Ty, leaf: Leaf, w: &mut Walked, depth: usize) -> Tri {
+    /// stops at the first `Yes`. `depth` counts nesting, `hops` the
+    /// refinement levels above `t` on its chain (DOC-SPEC 12).
+    fn holds(&self, t: &Ty, leaf: Leaf, w: &mut Walked, depth: usize, hops: usize) -> Tri {
         // Answers are kept per type, so the cap only bounds a generic type
         // that grows its own arguments.
         if depth > 32 {
@@ -1633,7 +1683,7 @@ impl<'a> Env<'a> {
         let any = |ts: &[Ty], w: &mut Walked| {
             let mut acc = Tri::No;
             for x in ts {
-                match self.holds(x, leaf, w, depth + 1) {
+                match self.holds(x, leaf, w, depth + 1, 0) {
                     Tri::Yes => return Tri::Yes,
                     Tri::Unknown => acc = Tri::Unknown,
                     Tri::No => {}
@@ -1777,8 +1827,15 @@ impl<'a> Env<'a> {
                     return *r;
                 }
                 // A refinement holds what its base holds (decision MC-12).
+                // A chain with no root, or past its levels, holds what is
+                // not known: its hops run out.
                 if let Some(base) = self.refinement_base(t) {
-                    return self.holds(&base, leaf, w, depth + 1);
+                    if hops >= MAX_REFINEMENT_LEVELS {
+                        #[cfg(test)]
+                        HOPS_CAPPED.with(|c| c.set(true));
+                        return Tri::Unknown;
+                    }
+                    return self.holds(&base, leaf, w, depth, hops + 1);
                 }
                 // An instance opened inside another of its own type is
                 // growth, and counts against that type's budget; past it the
@@ -1853,7 +1910,7 @@ impl<'a> Env<'a> {
         let any = |ts: &[Ty], w: &mut Walked| {
             let mut acc = Tri::No;
             for x in ts {
-                match self.holds(x, leaf, w, depth + 1) {
+                match self.holds(x, leaf, w, depth + 1, 0) {
                     Tri::Yes => return Tri::Yes,
                     Tri::Unknown => acc = Tri::Unknown,
                     Tri::No => {}
@@ -2371,7 +2428,7 @@ impl<'a> Env<'a> {
     /// The `impl iface for t` that applies to `t`, or to the nearest level
     /// of its refinement chain that has one (decision IV-22b); a blanket
     /// impl applies to every type (decision IP-5). A chain that meets a
-    /// cycle, or is deeper than `MAX_DEPTH`, has none past that point.
+    /// cycle, or is deeper than `MAX_REFINEMENT_LEVELS`, has none past that point.
     pub(crate) fn impl_for(&self, t: &Ty, iface: &Def) -> Option<&ImplEntry<'a>> {
         self.impl_here(t, iface).or_else(|| {
             self.levels(t)
@@ -2391,8 +2448,8 @@ impl<'a> Env<'a> {
     }
 
     /// Whether `t`'s refinement chain meets a cycle of bases, a level
-    /// that is its own base included, or is deeper than `MAX_DEPTH`
-    /// levels: either has its own E0254 (decision IV-9, DOC-SPEC 12).
+    /// that is its own base included, or is deeper than
+    /// `MAX_REFINEMENT_LEVELS` levels: either has its own E0254 (decision IV-9, DOC-SPEC 12).
     /// Exact before [`Env::cyclic`] is filled in, as impls are judged.
     pub(crate) fn meets_cycle(&self, t: &Ty) -> bool {
         let mut seen = std::collections::HashSet::new();
@@ -2406,15 +2463,18 @@ impl<'a> Env<'a> {
             }
             last = Some(l);
         }
-        // `levels` stops after `MAX_DEPTH` refinements and the root: a
-        // last item that still has a base is one refinement too many.
-        seen.len() == MAX_DEPTH + 1 && last.and_then(|l| self.refinement_base(&l)).is_some()
+        // `levels` stops after `MAX_REFINEMENT_LEVELS` refinements and the
+        // root: a last item that still has a base is one refinement too
+        // many.
+        seen.len() == MAX_REFINEMENT_LEVELS + 1
+            && last.and_then(|l| self.refinement_base(&l)).is_some()
     }
 
     /// `t`, then each base of its refinement chain in turn, nearest
     /// first. Stops after a level on a cycle of bases, after a level that
-    /// is its own base, and after `MAX_DEPTH + 1` items: a legal chain's
-    /// `MAX_DEPTH` refinements and its root (DOC-SPEC 12).
+    /// is its own base, and after `MAX_REFINEMENT_LEVELS + 1` items: a
+    /// legal chain's `MAX_REFINEMENT_LEVELS` refinements and its root
+    /// (DOC-SPEC 12).
     pub(crate) fn levels(&self, t: &Ty) -> impl Iterator<Item = Ty> {
         std::iter::successors(Some(t.clone()), |l| {
             if self.in_cycle(l) {
@@ -2422,7 +2482,7 @@ impl<'a> Env<'a> {
             }
             self.refinement_base(l).filter(|b| b != l)
         })
-        .take(MAX_DEPTH + 1)
+        .take(MAX_REFINEMENT_LEVELS + 1)
     }
 
     fn field(&self, t: &Ty, name: &str) -> Option<Ty> {

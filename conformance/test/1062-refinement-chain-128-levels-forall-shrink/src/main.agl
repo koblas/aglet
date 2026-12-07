@@ -1,0 +1,261 @@
+module app
+
+// A chain of 128 refinement levels over `Int` is legal (DOC-SPEC 12): a
+// failing `forall` over its last level `I127` shrinks through all 128
+// levels, past the 64-level value-nesting cap, and every value it tries
+// meets every level's check. `I1` narrows `I0`'s range to 10 to 500.
+type I0 = Int in 0..=1000
+
+type I1 = I0 in 10..=500
+
+type I2 = I1 in 10..=500
+
+type I3 = I2 in 10..=500
+
+type I4 = I3 in 10..=500
+
+type I5 = I4 in 10..=500
+
+type I6 = I5 in 10..=500
+
+type I7 = I6 in 10..=500
+
+type I8 = I7 in 10..=500
+
+type I9 = I8 in 10..=500
+
+type I10 = I9 in 10..=500
+
+type I11 = I10 in 10..=500
+
+type I12 = I11 in 10..=500
+
+type I13 = I12 in 10..=500
+
+type I14 = I13 in 10..=500
+
+type I15 = I14 in 10..=500
+
+type I16 = I15 in 10..=500
+
+type I17 = I16 in 10..=500
+
+type I18 = I17 in 10..=500
+
+type I19 = I18 in 10..=500
+
+type I20 = I19 in 10..=500
+
+type I21 = I20 in 10..=500
+
+type I22 = I21 in 10..=500
+
+type I23 = I22 in 10..=500
+
+type I24 = I23 in 10..=500
+
+type I25 = I24 in 10..=500
+
+type I26 = I25 in 10..=500
+
+type I27 = I26 in 10..=500
+
+type I28 = I27 in 10..=500
+
+type I29 = I28 in 10..=500
+
+type I30 = I29 in 10..=500
+
+type I31 = I30 in 10..=500
+
+type I32 = I31 in 10..=500
+
+type I33 = I32 in 10..=500
+
+type I34 = I33 in 10..=500
+
+type I35 = I34 in 10..=500
+
+type I36 = I35 in 10..=500
+
+type I37 = I36 in 10..=500
+
+type I38 = I37 in 10..=500
+
+type I39 = I38 in 10..=500
+
+type I40 = I39 in 10..=500
+
+type I41 = I40 in 10..=500
+
+type I42 = I41 in 10..=500
+
+type I43 = I42 in 10..=500
+
+type I44 = I43 in 10..=500
+
+type I45 = I44 in 10..=500
+
+type I46 = I45 in 10..=500
+
+type I47 = I46 in 10..=500
+
+type I48 = I47 in 10..=500
+
+type I49 = I48 in 10..=500
+
+type I50 = I49 in 10..=500
+
+type I51 = I50 in 10..=500
+
+type I52 = I51 in 10..=500
+
+type I53 = I52 in 10..=500
+
+type I54 = I53 in 10..=500
+
+type I55 = I54 in 10..=500
+
+type I56 = I55 in 10..=500
+
+type I57 = I56 in 10..=500
+
+type I58 = I57 in 10..=500
+
+type I59 = I58 in 10..=500
+
+type I60 = I59 in 10..=500
+
+type I61 = I60 in 10..=500
+
+type I62 = I61 in 10..=500
+
+type I63 = I62 in 10..=500
+
+type I64 = I63 in 10..=500
+
+type I65 = I64 in 10..=500
+
+type I66 = I65 in 10..=500
+
+type I67 = I66 in 10..=500
+
+type I68 = I67 in 10..=500
+
+type I69 = I68 in 10..=500
+
+type I70 = I69 in 10..=500
+
+type I71 = I70 in 10..=500
+
+type I72 = I71 in 10..=500
+
+type I73 = I72 in 10..=500
+
+type I74 = I73 in 10..=500
+
+type I75 = I74 in 10..=500
+
+type I76 = I75 in 10..=500
+
+type I77 = I76 in 10..=500
+
+type I78 = I77 in 10..=500
+
+type I79 = I78 in 10..=500
+
+type I80 = I79 in 10..=500
+
+type I81 = I80 in 10..=500
+
+type I82 = I81 in 10..=500
+
+type I83 = I82 in 10..=500
+
+type I84 = I83 in 10..=500
+
+type I85 = I84 in 10..=500
+
+type I86 = I85 in 10..=500
+
+type I87 = I86 in 10..=500
+
+type I88 = I87 in 10..=500
+
+type I89 = I88 in 10..=500
+
+type I90 = I89 in 10..=500
+
+type I91 = I90 in 10..=500
+
+type I92 = I91 in 10..=500
+
+type I93 = I92 in 10..=500
+
+type I94 = I93 in 10..=500
+
+type I95 = I94 in 10..=500
+
+type I96 = I95 in 10..=500
+
+type I97 = I96 in 10..=500
+
+type I98 = I97 in 10..=500
+
+type I99 = I98 in 10..=500
+
+type I100 = I99 in 10..=500
+
+type I101 = I100 in 10..=500
+
+type I102 = I101 in 10..=500
+
+type I103 = I102 in 10..=500
+
+type I104 = I103 in 10..=500
+
+type I105 = I104 in 10..=500
+
+type I106 = I105 in 10..=500
+
+type I107 = I106 in 10..=500
+
+type I108 = I107 in 10..=500
+
+type I109 = I108 in 10..=500
+
+type I110 = I109 in 10..=500
+
+type I111 = I110 in 10..=500
+
+type I112 = I111 in 10..=500
+
+type I113 = I112 in 10..=500
+
+type I114 = I113 in 10..=500
+
+type I115 = I114 in 10..=500
+
+type I116 = I115 in 10..=500
+
+type I117 = I116 in 10..=500
+
+type I118 = I117 in 10..=500
+
+type I119 = I118 in 10..=500
+
+type I120 = I119 in 10..=500
+
+type I121 = I120 in 10..=500
+
+type I122 = I121 in 10..=500
+
+type I123 = I122 in 10..=500
+
+type I124 = I123 in 10..=500
+
+type I125 = I124 in 10..=500
+
+type I126 = I125 in 10..=500
+
+type I127 = I126 in 10..=500

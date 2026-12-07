@@ -1,0 +1,7 @@
+module app
+
+fn test_map_key(t: Test) {
+  let k = Key("abc")
+  let m: Map<Key, Int> = Map.from([(k, 1)])
+  t.equal(m.get(k), want: Some(1))
+}
