@@ -1,0 +1,226 @@
+[
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Pct.of(gadd(a, b: b))",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 16
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 16
+              }
+            }
+          }
+        ],
+        "title": "check it with `Pct.of`, which returns an `Option<Pct>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "gadd(a, b: b).clamp(low: 0, high: 100)",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 16
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 16
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Pct`"
+      }
+    ],
+    "message": "`Pct` takes 0..=100, but this value may be any `Int`",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Tag` is a refinement of `String`, and an operand of an operator is always read at its base type, so an `impl` of `Add` on a refinement would never run; for an operator of its own, declare a newtype in its place, as in `type Tag = new String`",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Pct.of(count(t))",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 28
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 28
+              }
+            }
+          }
+        ],
+        "title": "check it with `Pct.of`, which returns an `Option<Pct>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "count(t).clamp(low: 0, high: 100)",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 28
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 28
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Pct`"
+      }
+    ],
+    "message": "`Pct` takes 0..=100, but this value may be any `Int`",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Tag.of(s)",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 36
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 36
+              }
+            }
+          }
+        ],
+        "title": "check it with `Tag.of`, which returns an `Option<Tag>`"
+      }
+    ],
+    "message": "only a literal is proved to fit `Tag`, and this value is not one",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Other.of(gadd(a, b: b))",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 42
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 42
+              }
+            }
+          }
+        ],
+        "title": "check it with `Other.of`, which returns an `Option<Other>`"
+      }
+    ],
+    "message": "only a literal is proved to fit `Other`, and this value is not one",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 42
+      }
+    }
+  }
+]

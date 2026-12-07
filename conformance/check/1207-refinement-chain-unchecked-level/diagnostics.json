@@ -1,0 +1,166 @@
+[
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Mid.of(\"a\")",
+            "span": {
+              "end": {
+                "col": 27,
+                "line": 14
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 24,
+                "line": 14
+              }
+            }
+          }
+        ],
+        "title": "check it with `Mid.of`, which returns an `Option<Mid>`"
+      }
+    ],
+    "message": "`Mid` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Mid.of(\"a\")",
+            "span": {
+              "end": {
+                "col": 26,
+                "line": 16
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 23,
+                "line": 16
+              }
+            }
+          }
+        ],
+        "title": "check it with `Mid.of`, which returns an `Option<Mid>`"
+      }
+    ],
+    "message": "`Mid` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "L.of(\"abcd\")",
+            "span": {
+              "end": {
+                "col": 28,
+                "line": 19
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 22,
+                "line": 19
+              }
+            }
+          }
+        ],
+        "title": "check it with `L.of`, which returns an `Option<L>`"
+      }
+    ],
+    "message": "this literal does not fit `L`",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Label.of(\"aa\")",
+            "span": {
+              "end": {
+                "col": 29,
+                "line": 28
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 25,
+                "line": 28
+              }
+            }
+          }
+        ],
+        "title": "check it with `Label.of`, which returns an `Option<Label>`"
+      }
+    ],
+    "message": "`Label` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 28
+      }
+    }
+  }
+]

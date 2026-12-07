@@ -1,0 +1,153 @@
+module app
+
+import app.limits
+
+// A bound that names a constant with a literal initializer is read as
+// that literal (decision TL-11b): a value outside it is E0700 naming the
+// range, and a bound that makes the range empty or outside its base is
+// E0201 at the declaration. A constant whose initializer is computed has
+// no known value, so nothing is proved through it (decision IV-9, TL-11c).
+
+let cap: Int = 100
+
+let floor: Int = -5
+
+let same_cap: Int = cap
+
+let most_len: Int = 3
+
+let top: Float = 1.0
+
+let computed: Int = 50 + 50
+
+type Capped = Int in 0..=cap
+
+type Signed = Int in floor..=-1
+
+type Chained = Int in 0..=same_cap
+
+type Exclusive = Int in 0..cap
+
+type Gate = { open: Bool }
+
+impl Gate {
+  let most: Int = 9
+}
+
+type ByImpl = Int in 0..=Gate.most
+
+type Short = String len 1..=most_len
+
+type Unit = Float in 0.0..=top
+
+type Low = Capped in 0..=10
+
+type Computed = Int in 0..=computed
+
+fn over() -> Capped { 101 }
+
+fn any(n: Int) -> Capped { n }
+
+fn below_floor() -> Signed {
+  -6
+}
+
+fn chained() -> Chained { 101 }
+
+fn exclusive() -> Exclusive { 100 }
+
+fn by_impl() -> ByImpl { 10 }
+
+fn long() -> Short { "abcd" }
+
+fn above() -> Unit { 1.5 }
+
+fn low() -> Low { 11 }
+
+fn computed_bound() -> Computed { 1 }
+
+// A cycle between constants has no value: E0260, and IV-9's E0700.
+let ping: Int = pong
+
+let pong: Int = ping
+
+type Cyclic = Int in 0..=ping
+
+fn cyclic() -> Cyclic { 1 }
+
+// Bounds checked at the declaration once folded: an empty range, a
+// negative length, and an end outside a folded base (E0201), with no
+// E0700 at their uses.
+let lo: Int = 10
+
+let hi: Int = 5
+
+let neg: Int = -1
+
+type Empty = Int in lo..=hi
+
+type NegLen = String len neg..=3
+
+type Wide = Capped in 0..=200
+
+fn empty() -> Empty { 7 }
+
+fn neg_len() -> NegLen { "a" }
+
+// A bad bound widens its level (IV-19c); a folded end still counts, so
+// `five..` lies wholly outside `Small`.
+let five: Int = 5
+
+type Bad = Int in five..=nope
+
+type Small = Int in 0..=3
+
+fn widened(r: Bad) -> Small {
+  r + 0
+}
+
+// A negated constant and a module-qualified one are not folded (IV-9,
+// TL-11c).
+type Negated = Int in -cap..=0
+
+fn negated() -> Negated {
+  -1
+}
+
+type Qualified = Int in 0..=limits.cap
+
+fn qualified() -> Qualified { 1 }
+
+// A constant whose literal does not fit its own type has that one error,
+// and the bound reading it adds none, nor its uses.
+let small: Int8 = 300
+
+type Small8 = Int8 in 0..=small
+
+let big: Int = 9223372036854775808
+
+type Big = Int in 0..=big
+
+let half: Int = 1.5
+
+type Half = Int in 0..=half
+
+fn half_of() -> Half { 1 }
+
+let whole: Float = 1
+
+type Whole = Float in 0.0..=whole
+
+fn whole_of() -> Whole { 1.5 }
+
+// Parentheses around a bound or a constant's literal fold too; they are
+// not canonical, which is one E0010 for the file.
+let seven: Int = (7)
+
+type Paren = Int in 0..=(cap)
+
+type Seven = Int in 0..=seven
+
+fn paren() -> Paren { 101 }
+
+fn seven_of() -> Seven { 8 }

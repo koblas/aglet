@@ -374,10 +374,13 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                             .split_whitespace()
                             .collect();
                         if text.ends_with("in..") {
-                            Level::Unknown
-                        } else {
-                            Level::Unchecked
+                            return Level::Unknown;
                         }
+                        // A level below with no check is named, not this
+                        // one: this level is judged on its own check
+                        // (decision IV-9b).
+                        crate::lower::own_check(self.w.env, unit, decl)
+                            .map_or(Level::Unchecked, other_level)
                     }
                 }
             }
@@ -989,6 +992,13 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
         if matches!(a, Ty::Never | Ty::Unknown) {
             return None;
         }
+        // A generic call whose bound use a set-aside operator `impl`
+        // excused returns its arguments' refinement (decision OP-R2c).
+        if let (Some(met), Some(top)) = (self.excused(leaf), chain.first())
+            && met.iter().all(|m| self.w.refinement_chain_has(m, top))
+        {
+            return None;
+        }
         // A level whose bound has an error makes that error the root
         // cause of every value at the type, and of every value of such a
         // type, whose range is not known either (IV-19), or computed from
@@ -1052,6 +1062,42 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             };
             if let Some(f) = fail {
                 return Some((level.clone(), f));
+            }
+        }
+        None
+    }
+
+    /// The refinements an excused generic call's result is read at
+    /// ([`Walk::excused_calls`]), when `leaf` is that call, through
+    /// parentheses and the initializers of `let` bindings with no type.
+    fn excused(&self, leaf: u32) -> Option<&[Ty]> {
+        let w = self.w;
+        let mut n = leaf;
+        for _ in 0..=crate::types::MAX_DEPTH {
+            match self.kind(n)? {
+                SyntaxKind::ParenExpr => n = w.ast.nodes(n).next()?,
+                SyntaxKind::CallExpr => {
+                    return w
+                        .excused_calls
+                        .get(&w.ast.nodes(n).next()?)
+                        .map(Vec::as_slice);
+                }
+                SyntaxKind::NameExpr => {
+                    let bn = *self.binds.get(w.res.locals.get(&n)?)?;
+                    let p = self.parent(bn)?;
+                    let typed = w
+                        .ast
+                        .nodes(p)
+                        .any(|c| self.kind(c).is_some_and(SyntaxKind::is_type));
+                    if self.kind(p) != Some(SyntaxKind::LetStmt)
+                        || self.kind(bn) != Some(SyntaxKind::BindPat)
+                        || typed
+                    {
+                        return None;
+                    }
+                    n = w.ast.nodes(p).last().filter(|&i| i != bn)?;
+                }
+                _ => return None,
             }
         }
         None
@@ -1481,13 +1527,14 @@ impl Walk<'_, '_> {
         }
         let range = ast.node_of(rd, SyntaxKind::Range)?;
         let (low, high, inclusive) = crate::lower::range_ends(&ast, range);
+        let bound = |n: u32| crate::lower::bound_int(self.env, unit, n);
         let lo = match low {
-            Some(n) => self.const_int(&ast, n)?,
+            Some(n) => bound(n)?,
             None => base_lo,
         };
         let hi = match high {
-            Some(n) if inclusive => self.const_int(&ast, n)?,
-            Some(n) => self.const_int(&ast, n)?.checked_sub(1)?,
+            Some(n) if inclusive => bound(n)?,
+            Some(n) => bound(n)?.checked_sub(1)?,
             None => base_hi,
         };
         Some((lo.max(base_lo), hi.min(base_hi)))
@@ -1510,9 +1557,10 @@ impl Walk<'_, '_> {
             let range = ast.node_of(rd, SyntaxKind::Range)?;
             let (low, high, inclusive) = crate::lower::range_ends(&ast, range);
             // `None` for an end that is written but does not evaluate.
-            let lo = low.map_or(Some(base_lo), |n| self.const_int(&ast, n));
+            let bound = |n: u32| crate::lower::bound_int(self.env, unit, n);
+            let lo = low.map_or(Some(base_lo), bound);
             let hi = high.map_or(Some(base_hi), |n| {
-                let v = self.const_int(&ast, n)?;
+                let v = bound(n)?;
                 if inclusive { Some(v) } else { v.checked_sub(1) }
             });
             Some((lo, hi))

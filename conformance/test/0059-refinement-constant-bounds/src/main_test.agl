@@ -1,0 +1,45 @@
+module app
+
+import std.json
+
+fn test_int_of(t: Test) {
+  t.check(that: Capped.of(100).is_some(), reason: "100 is in 0..=cap")
+  t.equal(Capped.of(101), want: None)
+  t.equal(Capped.of(-1), want: None)
+}
+
+fn test_negative_bound(t: Test) {
+  t.check(that: Signed.of(-5).is_some(), reason: "-5 is floor")
+  t.equal(Signed.of(-6), want: None)
+  t.equal(Signed.of(0), want: None)
+}
+
+fn test_len_of(t: Test) {
+  t.check(that: Short.of("abc").is_some(), reason: "3 is most_len")
+  t.equal(Short.of("abcd"), want: None)
+}
+
+fn test_float_of(t: Test) {
+  t.check(that: Unit.of(1.0).is_some(), reason: "1.0 is top")
+  t.equal(Unit.of(1.5), want: None)
+}
+
+fn test_exclusive_of(t: Test) {
+  t.check(that: Exclusive.of(99).is_some(), reason: "99 is below cap")
+  t.equal(Exclusive.of(100), want: None)
+}
+
+fn test_impl_constant_of(t: Test) {
+  t.check(that: ByImpl.of(9).is_some(), reason: "9 is Gate.most")
+  t.equal(ByImpl.of(10), want: None)
+}
+
+fn test_decode(t: Test) {
+  t.check(that: json.decode<Load>("{\"c\":100}").is_ok(), reason: "100 fits")
+  t.equal(
+    json.decode<Load>("{\"c\":101}")
+      .map(fn(x) { 0 })
+      .map_err(fn(e) { e.path }),
+    want: Err("/c"),
+  )
+}

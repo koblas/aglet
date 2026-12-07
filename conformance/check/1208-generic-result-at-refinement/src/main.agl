@@ -1,0 +1,43 @@
+module app
+
+// Controls for decision OP-R2c (#379): with no operator `impl` set aside
+// on the refinement, a generic call whose bound only the base meets
+// settles its parameter at the root, so its result read at the
+// refinement is E0700; and with one set aside, a callee whose return type
+// does not name the parameter keeps its E0700.
+
+type Pct = Int in 0..=100
+
+fn gadd<T: Add>(a: T; b: T) -> T {
+  a + b
+}
+
+fn summed(a: Pct; b: Pct) -> Pct {
+  gadd(a, b: b)
+}
+
+type Tag = String len 1..=10
+
+impl Add for Tag {
+  fn add(self, other: Tag) -> Tag { self }
+}
+
+fn count<T: Add>(a: T) -> Int { 500 }
+
+fn counted(t: Tag) -> Pct {
+  count(t)
+}
+
+// With one set aside, a `let` that names the base type reads the result
+// there, and a refinement the arguments' type does not refine is not
+// proved: E0700 stays.
+fn as_string(a: Tag; b: Tag) -> Tag {
+  let s: String = gadd(a, b: b)
+  return s
+}
+
+type Other = String len 1..=2
+
+fn wrong(a: Tag; b: Tag) -> Other {
+  gadd(a, b: b)
+}

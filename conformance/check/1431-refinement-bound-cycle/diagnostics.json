@@ -146,47 +146,6 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
-    "fixes": [
-      {
-        "applicability": "review",
-        "edits": [
-          {
-            "replace": "Fixed.of(5)",
-            "span": {
-              "end": {
-                "col": 21,
-                "line": 46
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 20,
-                "line": 46
-              }
-            }
-          }
-        ],
-        "title": "check it with `Fixed.of`, which returns an `Option<Fixed>`"
-      }
-    ],
-    "message": "`Fixed` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
-    "related": [],
-    "rule": "refinement-not-proved",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 21,
-        "line": 46
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 20,
-        "line": 46
-      }
-    }
-  },
-  {
     "code": "E0260",
     "docs": "agl explain E0260",
     "fixes": [],
@@ -197,12 +156,12 @@
         "span": {
           "end": {
             "col": 31,
-            "line": 53
+            "line": 54
           },
           "file": "src/main.agl",
           "start": {
             "col": 23,
-            "line": 53
+            "line": 54
           }
         }
       }
@@ -212,12 +171,12 @@
     "span": {
       "end": {
         "col": 15,
-        "line": 53
+        "line": 54
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 53
+        "line": 54
       }
     }
   },
@@ -232,12 +191,12 @@
         "span": {
           "end": {
             "col": 31,
-            "line": 66
+            "line": 67
           },
           "file": "src/main.agl",
           "start": {
             "col": 19,
-            "line": 66
+            "line": 67
           }
         }
       }
@@ -247,12 +206,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 66
+        "line": 67
       },
       "file": "src/main.agl",
       "start": {
         "col": 7,
-        "line": 66
+        "line": 67
       }
     }
   }

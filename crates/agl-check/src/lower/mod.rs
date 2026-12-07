@@ -493,11 +493,21 @@ fn refinement_uncached(env: &Env<'_>, unit: usize, decl: u32, depth: usize) -> O
     let def = ast.node_of(decl, SyntaxKind::RefineDef)?;
     let base_node = refine_base(&ast, def)?;
     let base = env.lower(&env.decl_scope(unit, decl), base_node);
-    let own = own_refinement(&ast, def, &env.root(&base))?;
+    let own = own_refinement(&ast, def, &env.root(&base), Some((env, unit)))?;
     if env.refinement_base(&base).is_none() {
         return Some(own);
     }
     meet(own, check_at(env, &base, depth + 1)?)
+}
+
+/// Refinement `decl` of `unit`'s own check alone, not met with what its
+/// base checks: how that level is proved when a level below has no check
+/// (decision IV-9b). `None` as for [`refinement`], on this level alone.
+pub(crate) fn own_check(env: &Env<'_>, unit: usize, decl: u32) -> Option<ir::Refine> {
+    let ast = env.ast(unit)?;
+    let def = ast.node_of(decl, SyntaxKind::RefineDef)?;
+    let base = env.lower(&env.decl_scope(unit, decl), refine_base(&ast, def)?);
+    own_refinement(&ast, def, &env.root(&base), Some((env, unit)))
 }
 
 /// What refinement type `t`'s `.of` checks; `None` when `t` is no
@@ -582,7 +592,117 @@ pub(crate) fn std_refinement(ast: &Ast<'_>, decl: u32) -> Option<ir::Refine> {
         return None;
     }
     let root = Prim::from_name(ast.text(ast.upper(base)?)).map_or(Ty::Unknown, Ty::Prim);
-    own_refinement(ast, def, &root)
+    own_refinement(ast, def, &root, None)
+}
+
+/// What a refinement bound folds to (decision TL-11b).
+enum Fold {
+    /// The number it stands for.
+    Value(Num),
+    /// A constant it passes through holds a literal that does not fit
+    /// the constant's declared type: that error is the root cause.
+    Misfit,
+    /// No known value (IV-9, TL-11c): a computed initializer, a name that
+    /// is no constant, or a cycle of constants (E0260's).
+    Unknown,
+}
+
+/// Folds bound `n` of a refinement declared in `unit` (decision TL-11b):
+/// a literal, possibly negated, through parentheses, as [`number`] reads
+/// it with `float`; or, for a name of a package constant or a path
+/// `Type.name` to an `impl` constant, its initializer, read in the
+/// constant's own unit, through at most [`crate::types::MAX_DEPTH`]
+/// constants. A literal reached through constants is read by its own
+/// token and must fit each one's declared type's root, an integer within
+/// its range.
+fn bound_fold(env: &Env<'_>, unit: usize, n: u32, float: bool) -> Fold {
+    let (mut u, mut n) = (unit, n);
+    let mut roots: Vec<Ty> = Vec::new();
+    for _ in 0..=crate::types::MAX_DEPTH {
+        let Some(ast) = env.ast(u) else {
+            return Fold::Unknown;
+        };
+        while ast.kind(n) == Some(SyntaxKind::ParenExpr) {
+            match ast.nodes(n).next() {
+                Some(inner) => n = inner,
+                None => return Fold::Unknown,
+            }
+        }
+        let item = env
+            .module_of(u)
+            .and_then(|m| crate::types::consts::bound_item(env, &ast, m, n));
+        match item {
+            Some(it) if it.kind == crate::items::ItemKind::Const => {
+                roots.push(env.root(&env.const_type(it)));
+                match env.ast(it.unit).and_then(|a| const_value(&a, it.node)) {
+                    Some(v) => (u, n) = (it.unit, v),
+                    None => return Fold::Unknown,
+                }
+            }
+            _ if roots.is_empty() => {
+                return number(&ast, n, float).map_or(Fold::Unknown, Fold::Value);
+            }
+            _ => {
+                let v = match bound_literal(&ast, n) {
+                    None => return Fold::Unknown,
+                    Some(BoundLit::Int(v)) => Num::Int(v),
+                    Some(BoundLit::Float(v)) => Num::Float(v),
+                    Some(BoundLit::Huge(_) | BoundLit::Other(_)) => return Fold::Misfit,
+                };
+                let fits = |root: &Ty| match (root, v) {
+                    (Ty::Prim(p), Num::Int(v)) => {
+                        p.int_range().is_some_and(|(lo, hi)| (lo..=hi).contains(&v))
+                    }
+                    (Ty::Prim(p), Num::Float(_)) => p.is_float(),
+                    _ => false,
+                };
+                return if roots.iter().all(fits) {
+                    Fold::Value(v)
+                } else {
+                    Fold::Misfit
+                };
+            }
+        }
+    }
+    Fold::Unknown
+}
+
+/// Bound `n` of a refinement declared in `unit`, folded ([`bound_fold`]),
+/// when it has a value.
+fn bound_value(env: &Env<'_>, unit: usize, n: u32, float: bool) -> Option<Num> {
+    match bound_fold(env, unit, n, float) {
+        Fold::Value(v) => Some(v),
+        Fold::Misfit | Fold::Unknown => None,
+    }
+}
+
+/// Integer bound `n` of a refinement declared in `unit`, folded
+/// ([`bound_fold`]).
+pub(crate) fn bound_int(env: &Env<'_>, unit: usize, n: u32) -> Option<i128> {
+    bound_value(env, unit, n, false)?.int()
+}
+
+/// A bound that is not a literal, folded ([`bound_fold`]).
+pub(crate) enum Folded {
+    /// The literal it stands for.
+    Lit(BoundLit),
+    /// A constant it reads has an error of its own, the root cause: the
+    /// bound is bad, with no diagnostic of its own.
+    Misfit,
+    /// No known value (IV-9).
+    Unknown,
+}
+
+/// Bound `n` of a refinement declared in `unit` that is not a literal,
+/// folded through the constants it names ([`bound_fold`]); `float` for a
+/// `Float` base.
+pub(crate) fn folded_bound(env: &Env<'_>, unit: usize, n: u32, float: bool) -> Folded {
+    match bound_fold(env, unit, n, float) {
+        Fold::Value(Num::Int(v)) => Folded::Lit(BoundLit::Int(v)),
+        Fold::Value(Num::Float(v)) => Folded::Lit(BoundLit::Float(v)),
+        Fold::Misfit => Folded::Misfit,
+        Fold::Unknown => Folded::Unknown,
+    }
 }
 
 /// The low and high bound nodes of `Range` `range`, and whether it is
@@ -634,8 +754,19 @@ pub(crate) fn is_matching(ast: &Ast<'_>, def: u32) -> bool {
     ast.tokens(def).any(|t| ast.text(t) == "matching")
 }
 
-/// A level's own check, `RefineDef` `def` over root type `root`.
-fn own_refinement(ast: &Ast<'_>, def: u32, root: &Ty) -> Option<ir::Refine> {
+/// A level's own check, `RefineDef` `def` over root type `root`. With
+/// `consts`, the env and the declaring unit, a bound naming a constant is
+/// folded ([`bound_value`]); without, only a literal is read.
+fn own_refinement(
+    ast: &Ast<'_>,
+    def: u32,
+    root: &Ty,
+    consts: Option<(&Env<'_>, usize)>,
+) -> Option<ir::Refine> {
+    let bound = |n: u32, float: bool| match consts {
+        Some((env, unit)) => bound_value(env, unit, n, float),
+        None => number(ast, n, float),
+    };
     if is_matching(ast, def) {
         if !matches!(root, Ty::Prim(Prim::String)) {
             return None;
@@ -656,9 +787,13 @@ fn own_refinement(ast: &Ast<'_>, def: u32, root: &Ty) -> Option<ir::Refine> {
         Ty::Prim(p) => Some(*p),
         _ => None,
     };
+    // `len` on a number is a form DOC-SPEC 12 does not list (IV-9).
+    if len && prim.is_some_and(|p| !matches!(p, Prim::String | Prim::Bytes)) {
+        return None;
+    }
     if !len && prim.is_some_and(Prim::is_float) {
-        let low = low.map_or(Some(None), |n| number(ast, n, true).map(Some))?;
-        let high = high.map_or(Some(None), |n| number(ast, n, true).map(Some))?;
+        let low = low.map_or(Some(None), |n| bound(n, true).map(Some))?;
+        let high = high.map_or(Some(None), |n| bound(n, true).map(Some))?;
         return Some(ir::Refine::Float {
             low: low.map(Num::float),
             high: high.map(Num::float),
@@ -668,8 +803,8 @@ fn own_refinement(ast: &Ast<'_>, def: u32, root: &Ty) -> Option<ir::Refine> {
     if !len && !prim.is_some_and(Prim::is_int) {
         return None;
     }
-    let low = low.map_or(Some(None), |n| number(ast, n, false).map(Some))?;
-    let high = high.map_or(Some(None), |n| number(ast, n, false).map(Some))?;
+    let low = low.map_or(Some(None), |n| bound(n, false).map(Some))?;
+    let high = high.map_or(Some(None), |n| bound(n, false).map(Some))?;
     let low = low.and_then(Num::int);
     let high = match high.and_then(Num::int) {
         Some(h) if !inclusive => Some(h.checked_sub(1)?),

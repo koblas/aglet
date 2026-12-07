@@ -1,0 +1,33 @@
+module app
+
+// `R.of` and `json.decode` at a refinement whose bounds name constants
+// with literal initializers run, with those constants' values (decision
+// TL-11b, #305).
+
+let cap: Int = 100
+
+let floor: Int = -5
+
+let most_len: Int = 3
+
+let top: Float = 1.0
+
+type Capped = Int in 0..=cap
+
+type Signed = Int in floor..=-1
+
+type Short = String len 1..=most_len
+
+type Unit = Float in 0.0..=top
+
+type Exclusive = Int in 0..cap
+
+type Gate = { open: Bool }
+
+impl Gate {
+  let most: Int = 9
+}
+
+type ByImpl = Int in 0..=Gate.most
+
+type Load = { c: Capped }

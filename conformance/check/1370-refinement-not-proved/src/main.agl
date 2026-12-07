@@ -19,7 +19,8 @@ type Short = List<Int> len 0..=2
 
 type Sku = String matching "[A-Z]-[0-9]{3}"
 
-let cap: Int = 10
+// A computed initializer: no known value (IV-9; a literal one is TL-11b).
+let cap: Int = 5 + 5
 
 type Capped = Int in 0..=cap
 
@@ -285,14 +286,15 @@ fn through_twice(p: Pct) -> Pct {
 }
 
 // A `len` or `Float` bound that is not a literal, and a range over
-// `String`, prove nothing (IV-9).
-let most: Int = 3
+// `String`, prove nothing (IV-9). The constants are computed: a literal
+// one folds (TL-11b).
+let most: Int = 1 + 2
 
 type Label = String len 1..=most
 
 fn label(s: String) -> Label { s }
 
-let top_ratio: Float = 1.0
+let top_ratio: Float = 0.5 + 0.5
 
 type Share = Float in 0.0..=top_ratio
 

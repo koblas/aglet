@@ -79,6 +79,9 @@ const METHOD_IDIOMS: &[(&str, &str, &str)] = &[
 /// contract, so a call can trap with `Contract` (design 026).
 const STD_CONTRACTS: &[&str] = &["rand.Secure.int", "rand.Seeded.int"];
 
+/// The most types one `json.decode` walk visits for its refinements.
+const DECODE_WALK_LIMIT: usize = 4096;
+
 impl Walk<'_, '_> {
     /// The type of `base.member` for a value `base` of type `bt`.
     /// `std_origin`: `bt` is an `Unknown` that came from an unmodelled
@@ -1289,6 +1292,81 @@ impl Walk<'_, '_> {
             receiver: None,
         };
         Some(self.sig_value(n, format!("{ty}.of"), &sig, None))
+    }
+
+    /// Each `json.decode<T>` call checks every package refinement `T`
+    /// holds, through its fields, variants, bases and type arguments, as
+    /// `R.of` does (DOC-SPEC 13): it reaches each, so a constant read in
+    /// their bounds is E0260 when it reaches the call (decision TL-11d).
+    pub(super) fn decode_reach(&mut self) {
+        let mut calls: Vec<u32> = self
+            .facts
+            .std
+            .iter()
+            .filter(|(_, f)| f.owner == "json" && f.name == "decode" && !f.method)
+            .map(|(&n, _)| n)
+            .collect();
+        calls.sort_unstable();
+        for n in calls {
+            let Some(t) = self
+                .facts
+                .targs
+                .get(&n)
+                .and_then(|ps| ps.iter().find(|(p, _)| &*p.name == "T"))
+                .map(|(_, t)| self.tab.settle(t))
+            else {
+                continue;
+            };
+            let span = self.ast.span(n);
+            // A package type is walked once per declaration: its type
+            // arguments are walked on their own, and a type that nests
+            // itself at growing arguments (`B<List<T>>` in `B<T>`) would
+            // otherwise never end. `visited` is a backstop.
+            let mut seen: std::collections::HashSet<Ty> = std::collections::HashSet::new();
+            let mut decls: std::collections::HashSet<(usize, Rc<str>)> =
+                std::collections::HashSet::new();
+            let mut visited = 0usize;
+            let mut work = vec![(t, 0)];
+            while let Some((t, depth)) = work.pop() {
+                let fresh = match &t {
+                    Ty::Named(Def::Pkg { module, name }, _) => {
+                        decls.insert((*module, name.clone()))
+                    }
+                    _ => seen.insert(t.clone()),
+                };
+                if depth > crate::types::MAX_DEPTH || visited >= DECODE_WALK_LIMIT || !fresh {
+                    continue;
+                }
+                visited += 1;
+                let mut parts: Vec<Ty> = Vec::new();
+                match &t {
+                    Ty::Named(Def::Pkg { module, name }, args) => {
+                        if let Some(base) = self.env.refinement_base(&t) {
+                            if let Some((unit, decl)) = self.env.type_decl(*module, name) {
+                                let taken = false;
+                                self.reach
+                                    .push((span, super::Reach::Refine { unit, decl, taken }));
+                            }
+                            // A package refinement base is reached through
+                            // this refinement's own edge to it.
+                            let pkg = matches!(&base, Ty::Named(Def::Pkg { .. }, _))
+                                && self.env.refinement_base(&base).is_some();
+                            if !pkg {
+                                parts.push(base);
+                            }
+                        } else {
+                            let fields = self.env.fields(&t).into_iter().flatten();
+                            parts.extend(fields.map(|(_, ft)| ft));
+                            parts.extend(self.env.payloads(&t).into_iter().flatten());
+                        }
+                        parts.extend(args.iter().cloned());
+                    }
+                    Ty::Named(_, args) | Ty::Tuple(args) => parts.extend(args.iter().cloned()),
+                    _ => {}
+                }
+                work.extend(parts.into_iter().map(|p| (p, depth + 1)));
+            }
+        }
     }
 
     /// `T.Upper` for package type `ty` of module `m`: variants are

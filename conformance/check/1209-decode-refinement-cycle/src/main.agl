@@ -1,0 +1,88 @@
+module app
+
+import std.json
+
+// `json.decode` at a type checks its refinements (DOC-SPEC 13), so it
+// reads the constants in their bounds, as `R.of` does (decision TL-11):
+// a constant whose initializer decodes into such a type needs its own
+// value (E0260).
+
+type Capped = Int in 0..=cap
+
+type Box = { c: Capped }
+
+let cap: Int = via()
+
+fn via() -> Int {
+  match json.decode<Box>("{\"c\":1}") {
+    Ok(b) => b.c,
+    Err(_) => 0,
+  }
+}
+
+// Through a type argument, a variant's payload and a refinement's base,
+// each its own cycle.
+type InOption = Int in 0..=option_cap
+
+let option_cap: Int = via_option()
+
+fn via_option() -> Int {
+  match json.decode<Option<InOption>>("1") {
+    Ok(_) => 1,
+    Err(_) => 0,
+  }
+}
+
+type InList = Int in 0..=list_cap
+
+let list_cap: Int = via_list()
+
+fn via_list() -> Int {
+  match json.decode<List<InList>>("[1]") {
+    Ok(xs) => xs.len(),
+    Err(_) => 0,
+  }
+}
+
+type InVariant = Int in 0..=variant_cap
+
+type Shape =
+  | Boxed(c: InVariant)
+  | Empty
+
+let variant_cap: Int = via_variant()
+
+fn via_variant() -> Int {
+  match json.decode<Shape>("{}") {
+    Ok(_) => 1,
+    Err(_) => 0,
+  }
+}
+
+type InBase = Int in 0..=base_cap
+
+type Lower = InBase in 0..=10
+
+type HoldsLower = { l: Lower }
+
+let base_cap: Int = via_base()
+
+fn via_base() -> Int {
+  match json.decode<HoldsLower>("{\"l\":1}") {
+    Ok(_) => 1,
+    Err(_) => 0,
+  }
+}
+
+// A type that nests itself at ever larger arguments is walked once per
+// declaration: its one error is E0251, found promptly.
+type Capped2 = Int in 0..=5
+
+type Grows<T> = { a: Option<Grows<List<T>>>, b: Option<Grows<Option<T>>>, c: Capped2 }
+
+fn grows(s: String) -> Int {
+  match json.decode<Grows<Int>>(s) {
+    Ok(_) => 1,
+    Err(_) => 0,
+  }
+}

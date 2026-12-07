@@ -3,8 +3,9 @@ module app
 import app.units
 
 // IV-19: E0700 names the level whose bound is not a literal, not the
-// level written at the site.
-let floor: Int = 1
+// level written at the site. `floor` is computed, so its value is not
+// known (IV-19 applies); a literal one folds (TL-11b).
+let floor: Int = 0 + 1
 
 type Lo = Int in floor..9
 

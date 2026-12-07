@@ -1,0 +1,197 @@
+[
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `cap` needs its own value: its initializer calls `via`, which checks a value against `Capped`, which reads `cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 19,
+            "line": 14
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 14
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `option_cap` needs its own value: its initializer calls `via_option`, which checks a value against `InOption`, which reads `option_cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 33,
+            "line": 27
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 23,
+            "line": 27
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `list_cap` needs its own value: its initializer calls `via_list`, which checks a value against `InList`, which reads `list_cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 29,
+            "line": 38
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 21,
+            "line": 38
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `variant_cap` needs its own value: its initializer calls `via_variant`, which checks a value against `InVariant`, which reads `variant_cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 35,
+            "line": 53
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 24,
+            "line": 53
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 53
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `base_cap` needs its own value: its initializer calls `via_base`, which checks a value against `Lower`, which checks a value against `InBase`, which reads `base_cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 29,
+            "line": 68
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 21,
+            "line": 68
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 68
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 68
+      }
+    }
+  },
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this field gives `T` of `Grows` the type `List<T>`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 44,
+        "line": 81
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 81
+      }
+    }
+  }
+]
