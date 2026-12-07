@@ -22,6 +22,30 @@ pub(crate) struct Checked {
     pub(crate) bad: HashSet<(usize, u32)>,
     /// Those on a cycle of bases.
     pub(crate) cyclic: HashSet<(usize, u32)>,
+    /// The bounds neither a literal nor folded, left for the type pass
+    /// (decision SR-G2b).
+    pub(crate) untyped: Vec<Untyped>,
+}
+
+/// A refinement bound that is neither a literal nor folds, of a rooted
+/// declaration with no earlier error in its range: the type pass types
+/// it at `root` (decision SR-G2b).
+#[derive(Clone, Copy)]
+pub(crate) struct Untyped {
+    pub(crate) unit: usize,
+    /// The `TypeDecl`.
+    pub(crate) decl: u32,
+    /// The bound's expression.
+    pub(crate) node: u32,
+    /// The root its values have: `Int` for a `len` bound.
+    pub(crate) root: Prim,
+}
+
+/// A refinement `TypeDecl` by unit and node.
+#[derive(Clone, Copy)]
+struct Decl {
+    unit: usize,
+    decl: u32,
 }
 
 /// What a level's bounds measure.
@@ -48,6 +72,7 @@ pub(crate) fn check(env: &Env<'_>, extra: &mut [Vec<Diagnostic>]) -> Checked {
         .map(|(&k, _)| k)
         .collect();
     let mut bad = rootless.clone();
+    let mut untyped = Vec::new();
     for (u, unit) in env.units.iter().enumerate() {
         let Some(ast) = unit.ast() else { continue };
         let Some(root) = ast.tree().root() else {
@@ -106,7 +131,8 @@ pub(crate) fn check(env: &Env<'_>, extra: &mut [Vec<Diagnostic>]) -> Checked {
                 continue;
             }
             let before = found.len();
-            let misfit = bounds(env, &ast, u, decl, def, range, &mut found);
+            let at = Decl { unit: u, decl };
+            let misfit = bounds(env, &ast, at, def, range, &mut found, &mut untyped);
             if misfit || found.len() > before {
                 bad.insert((u, decl));
             }
@@ -129,7 +155,11 @@ pub(crate) fn check(env: &Env<'_>, extra: &mut [Vec<Diagnostic>]) -> Checked {
             out.push(d);
         }
     }
-    Checked { bad, cyclic }
+    Checked {
+        bad,
+        cyclic,
+        untyped,
+    }
 }
 
 /// Checks the pattern of `matching` refinement `def`: `Err` when the
@@ -400,15 +430,16 @@ fn empty_range(ast: &crate::syntax::Ast<'_>, range: u32) -> Diagnostic {
 /// Checks the bounds of `RefineDef` `def`, whose `Range` is `range`,
 /// against its base. Returns whether a bound reads a constant whose own
 /// initializer has the error ([`Folded::Misfit`]): the level is bad, with
-/// no diagnostic here.
+/// no diagnostic here. A bound that neither is a literal nor folds goes
+/// to `untyped`.
 fn bounds(
     env: &Env<'_>,
     ast: &crate::syntax::Ast<'_>,
-    unit: usize,
-    decl: u32,
+    Decl { unit, decl }: Decl,
     def: u32,
     range: u32,
     out: &mut Vec<Diagnostic>,
+    untyped: &mut Vec<Untyped>,
 ) -> bool {
     let Some(base_node) = refine_base(ast, def) else {
         return false;
@@ -452,7 +483,15 @@ fn bounds(
                     misfit = true;
                     continue;
                 }
-                Folded::Unknown => continue,
+                Folded::Unknown => {
+                    untyped.push(Untyped {
+                        unit,
+                        decl,
+                        node: n,
+                        root: want,
+                    });
+                    continue;
+                }
             },
         };
         match judge(kind, &lit, exclusive_high, below.as_ref(), base_name) {

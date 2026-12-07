@@ -430,29 +430,7 @@ fn instance_edges(
     if instances.is_empty() {
         return;
     }
-    // Monotone over finite sets: each round adds a parameter or stops.
-    loop {
-        let mut grown = false;
-        for inst in instances {
-            let adds: Vec<ParamId> = match decodes.get(inst.callee) {
-                Some(of_callee) => inst
-                    .args
-                    .iter()
-                    .filter(|a| of_callee.contains(&a.param))
-                    .flat_map(|a| a.params.iter().cloned())
-                    .collect(),
-                None => continue,
-            };
-            if let Some(own) = decodes.get_mut(inst.from) {
-                for p in adds {
-                    grown |= own.insert(p);
-                }
-            }
-        }
-        if !grown {
-            break;
-        }
-    }
+    grow_decodes(instances, &mut decodes);
     for inst in instances {
         let Some(of_callee) = decodes.get(inst.callee) else {
             continue;
@@ -466,6 +444,41 @@ fn instance_edges(
             taken.extend(tos);
         } else if let Some(es) = edges.get_mut(inst.from) {
             es.extend(tos.map(|to| (to, inst.span)));
+        }
+    }
+}
+
+/// Grows each `decodes[f]` to `P(f)` ([`instance_edges`]) with a
+/// worklist: an instance is revisited only when its callee's set grows,
+/// so the work is linear in the instances times the parameters each set
+/// gains, whatever order they come in (#430).
+fn grow_decodes(instances: &[Instance], decodes: &mut [HashSet<ParamId>]) {
+    let mut by_callee: HashMap<usize, Vec<usize>> = HashMap::new();
+    for (i, inst) in instances.iter().enumerate() {
+        by_callee.entry(inst.callee).or_default().push(i);
+    }
+    let mut queue: Vec<usize> = (0..instances.len()).collect();
+    while let Some(i) = queue.pop() {
+        let Some(inst) = instances.get(i) else {
+            continue;
+        };
+        let adds: Vec<ParamId> = match decodes.get(inst.callee) {
+            Some(of_callee) => inst
+                .args
+                .iter()
+                .filter(|a| of_callee.contains(&a.param))
+                .flat_map(|a| a.params.iter().cloned())
+                .collect(),
+            None => continue,
+        };
+        let mut grown = false;
+        if let Some(own) = decodes.get_mut(inst.from) {
+            for p in adds {
+                grown |= own.insert(p);
+            }
+        }
+        if grown && let Some(users) = by_callee.get(&inst.from) {
+            queue.extend(users.iter().copied());
         }
     }
 }
@@ -863,6 +876,123 @@ mod tests {
         assert!(c[0] == c[1] && c[1] == c[2] && c[2] == c[3]);
         assert_ne!(c[4], c[0]);
         assert_ne!(c[5], c[4]);
+    }
+
+    fn param(i: usize) -> ParamId {
+        ParamId {
+            unit: 0,
+            owner: u32::try_from(i).unwrap(),
+            index: 0,
+            name: std::rc::Rc::from("T"),
+        }
+    }
+
+    /// The round-by-round fixpoint the worklist replaces.
+    fn rounds(instances: &[Instance], decodes: &mut [HashSet<ParamId>]) {
+        loop {
+            let mut grown = false;
+            for inst in instances {
+                let adds: Vec<ParamId> = inst
+                    .args
+                    .iter()
+                    .filter(|a| decodes[inst.callee].contains(&a.param))
+                    .flat_map(|a| a.params.iter().cloned())
+                    .collect();
+                for p in adds {
+                    grown |= decodes[inst.from].insert(p);
+                }
+            }
+            if !grown {
+                break;
+            }
+        }
+    }
+
+    /// An instance in `from` of `callee`, whose parameter `callee`'s
+    /// argument is `from`'s own parameter.
+    fn passes(from: usize, callee: usize) -> Instance {
+        Instance {
+            from,
+            callee,
+            span: Span::default(),
+            taken: false,
+            args: vec![InstanceArg {
+                param: param(callee),
+                refines: Vec::new(),
+                params: vec![param(from)],
+            }],
+        }
+    }
+
+    /// Asserts the worklist grows `decodes` as the old loop does, and
+    /// returns what it grew.
+    fn same_as_rounds(
+        instances: &[Instance],
+        decodes: &[HashSet<ParamId>],
+    ) -> Vec<HashSet<ParamId>> {
+        let mut oracle = decodes.to_vec();
+        rounds(instances, &mut oracle);
+        let mut grown = decodes.to_vec();
+        grow_decodes(instances, &mut grown);
+        assert_eq!(grown, oracle);
+        grown
+    }
+
+    #[test]
+    fn the_worklist_closes_a_cycle_and_a_diamond_as_the_rounds_did() {
+        // 0 -> 1 -> 2 -> 0, and 2 decodes: every member does.
+        let cycle = [passes(0, 1), passes(1, 2), passes(2, 0)];
+        let mut decodes = vec![HashSet::new(); 3];
+        decodes[2].insert(param(2));
+        let grown = same_as_rounds(&cycle, &decodes);
+        assert!((0..3).all(|i| grown[i].contains(&param(i))));
+        // 0 -> 1 -> 3 and 0 -> 2 -> 3, listed caller-first, 3 decodes;
+        // 4 -> 0 is listed before them all.
+        let diamond = [
+            passes(4, 0),
+            passes(0, 1),
+            passes(0, 2),
+            passes(1, 3),
+            passes(2, 3),
+        ];
+        let mut decodes = vec![HashSet::new(); 5];
+        decodes[3].insert(param(3));
+        let grown = same_as_rounds(&diamond, &decodes);
+        assert!((0..5).all(|i| grown[i].contains(&param(i))));
+    }
+
+    #[test]
+    fn the_worklist_reaches_the_same_edges_on_a_chain_in_worst_order() {
+        // `f_i` calls `f_{i+1}` with its own parameter; only the last
+        // decodes. Listed caller-first, each round of the old loop moved
+        // the fact one step.
+        let n = 2_000;
+        let instances: Vec<Instance> = (0..n - 1)
+            .map(|i| Instance {
+                from: i,
+                callee: i + 1,
+                span: Span::default(),
+                taken: false,
+                args: vec![InstanceArg {
+                    param: param(i + 1),
+                    refines: vec![(0, u32::try_from(i).unwrap())],
+                    params: vec![param(i)],
+                }],
+            })
+            .collect();
+        let mut decodes: Vec<HashSet<ParamId>> = vec![HashSet::new(); n];
+        decodes[n - 1].insert(param(n - 1));
+        same_as_rounds(&instances, &decodes);
+        let index: HashMap<(usize, u32), usize> = (0..n)
+            .map(|i| ((0, u32::try_from(i).unwrap()), i))
+            .collect();
+        let mut edges = vec![Vec::new(); n];
+        let mut taken = Vec::new();
+        instance_edges(&instances, decodes, &index, &mut edges, &mut taken);
+        for (i, es) in edges.iter().enumerate().take(n - 1) {
+            assert_eq!(es, &vec![(i, Span::default())]);
+        }
+        assert!(edges[n - 1].is_empty() && taken.is_empty());
     }
 
     #[test]

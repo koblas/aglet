@@ -1,0 +1,39 @@
+module app
+
+import std.json
+
+// A method of a generic impl that decodes the impl's parameter reaches
+// the refinements of the receiver's type argument (decision TL-11h,
+// #422). None of these bounds reads a constant that reaches the call,
+// so there is no cycle.
+
+type Holder<T> = { item: Option<T> }
+
+impl<T: Json> Holder<T> {
+  fn load(hint: Option<T>) -> Int {
+    match json.decode<T>("null") {
+      Ok(_) => 1,
+      Err(_) => 0,
+    }
+  }
+
+  fn count(self) -> Int {
+    let none: Option<T> = None
+    return Holder.load(none)
+  }
+}
+
+let cap: Int = 10
+
+type Capped = Int in 0..=cap
+
+type Box = { c: Capped }
+
+fn no_box() -> Option<Box> { None }
+
+let loaded: Int = Holder.load(no_box())
+
+fn counted() -> Int {
+  let h: Holder<Box> = Holder(None)
+  return h.count()
+}

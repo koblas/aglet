@@ -1,0 +1,75 @@
+module app
+
+// Bounds folded through `min`, `max`, `abs` and `clamp` (decision
+// TL-11g, #420) are checked like literal bounds, and their type errors
+// are reported at the bound, once, with no E0700 at the uses.
+
+let cap: Int = 50
+
+type Least = Int in 0..=cap.min(60)
+
+// A value outside a method range: E0700 naming the range.
+fn over() -> Least { 51 }
+
+// E0201: an empty range, and an end past the base.
+type Empty = Int in cap..=cap.min(10)
+
+fn empty() -> Empty { 1 }
+
+type PastBase = Int8 in 0..=100.max(200)
+
+fn past_base() -> PastBase { 1 }
+
+// E0200 at a leaf of another type (INV-8).
+type FloatArg = Int in 0..=5.min(1.5)
+
+fn float_arg() -> FloatArg { 1 }
+
+// E0710 at a zero divisor inside an argument.
+type ByZero = Int in 0..=10.min(5 / 0)
+
+fn by_zero() -> ByZero { 1 }
+
+// E0201 at the bound: an argument past the `i128` a bound is computed in.
+type Overflowing = Int in 0..=cap.max(Int.max_value * Int.max_value * Int.max_value)
+
+fn overflowing() -> Overflowing { 1 }
+
+// E0201: `abs` past the base.
+type AbsPast = Int8 in 0..=Int8.min_value.abs()
+
+fn abs_past() -> AbsPast { 1 }
+
+// A call not in the std shape does not fold; typed, it is E0200.
+type Swapped = Int in 0..=cap.clamp(high: 10, low: 0)
+
+fn swapped() -> Swapped { 1 }
+
+type Labelled = Int in 0..=cap.min(other: 3)
+
+fn labelled() -> Labelled { 1 }
+
+type Positional = Int in 0..=cap.clamp(0, 10)
+
+fn positional() -> Positional { 1 }
+
+// A user type's `min` is typed, not folded: E0200 at `1.5` only.
+type Meter = { v: Int }
+
+impl Meter {
+  fn min(self, other: Int) -> Int { other }
+}
+
+let m: Meter = Meter(3)
+
+type S = Int in 0..=m.min(1.5)
+
+fn s() -> S { 1 }
+
+// A type error in the bound wins over a constant with an error of its
+// own: E0710 only.
+let d8: Int8 = Int8.min_value.abs()
+
+type BadFirst = Int8 in 0..=d8.min(1 / 0)
+
+fn bad_first() -> BadFirst { 1 }

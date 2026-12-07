@@ -29,6 +29,8 @@ mod member;
 pub(in crate::types) use member::{decode_refines, listed, self_only_receiver};
 pub(in crate::types) mod capture;
 pub(super) use capture::second_class;
+mod bound_types;
+pub(super) use bound_types::{Phase, type_bounds};
 mod convert;
 mod exhaust;
 mod interval;
@@ -175,6 +177,9 @@ pub(crate) struct Walk<'e, 'a> {
     ensures: usize,
     /// Member diagnostics already reported: (type, member, message).
     member_seen: std::collections::HashSet<(String, String, String)>,
+    /// Where a member mistake already reported in the file was made
+    /// again, its diagnostic left out (N-17).
+    member_repeats: Vec<Span>,
     /// Member nodes whose `Unknown` type came from the prelude or std
     /// (decision MB-6).
     std_unknown: std::collections::HashSet<u32>,
@@ -451,103 +456,12 @@ pub(crate) fn check_file(
     res: &Resolved,
     out: &mut Vec<Diagnostic>,
 ) -> Typed {
-    let (Some(ast), Some(module)) = (env.ast(unit), env.module_of(unit)) else {
+    let Some(mut w) = Walk::new(env, unit, res, out) else {
         return Typed::default();
     };
-    let mut w = Walk {
-        env,
-        ast,
-        unit,
-        module,
-        res,
-        out,
-        tab: Table::default(),
-        frames: Vec::new(),
-        lambdas: Vec::new(),
-        arm: None,
-        bindings: HashMap::new(),
-        scope: Scope {
-            unit,
-            ..Scope::default()
-        },
-        saved_scopes: Vec::new(),
-        fns: Vec::new(),
-        lits: Vec::new(),
-        lit_errs: Vec::new(),
-        callees: HashMap::new(),
-        skip: None,
-        pending_args: None,
-        stand_in_withs: HashMap::new(),
-        values: HashMap::new(),
-        ensures: 0,
-        member_seen: std::collections::HashSet::new(),
-        std_unknown: std::collections::HashSet::new(),
-        std_bindings: std::collections::HashSet::new(),
-        stray_names: Vec::new(),
-        dead_patterns: Vec::new(),
-        mode_misses: HashMap::new(),
-        of_drops: HashSet::new(),
-        of_calls: res.of_fixes.iter().map(|&(_, c)| c).collect(),
-        statements: HashSet::new(),
-        str_ops: HashSet::new(),
-        value_mismatch: None,
-        op_errs: HashSet::new(),
-        path_calls: HashMap::new(),
-        conversions: HashMap::new(),
-        late_conversions: Vec::new(),
-        untyped_params: HashSet::new(),
-        earlier_errs: Vec::new(),
-        quiet_vars: Vec::new(),
-        err_fed: Vec::new(),
-        ambiguous: None,
-        deferred_paths: Vec::new(),
-        bound_uses: Vec::new(),
-        self_eq: HashSet::new(),
-        sc_written: Vec::new(),
-        capture_seen: HashSet::new(),
-        mut_receivers: HashSet::new(),
-        take_receivers: HashSet::new(),
-        change_sites: Default::default(),
-        ctor_gives: HashMap::new(),
-        reported_roots: HashMap::new(),
-        name_sites: Default::default(),
-        closures: Vec::new(),
-        sc_vars: HashSet::new(),
-        closure_vars: HashSet::new(),
-        lin: linear::Facts::default(),
-        reach: Vec::new(),
-        api_sites: Vec::new(),
-        item_reached: HashSet::new(),
-        fn_sites: Vec::new(),
-        of_sites: Vec::new(),
-        called: HashSet::new(),
-        facts: Facts::default(),
-        placeholders: Vec::new(),
-        refine_sites: Vec::new(),
-        mut_arg_params: Vec::new(),
-        mut_self_calls: Vec::new(),
-        join_kids: HashSet::new(),
-        join_leaves: HashMap::new(),
-        arith_vars: HashSet::new(),
-        var_args: HashMap::new(),
-        excused_calls: HashMap::new(),
-        arith_log: Vec::new(),
-        join_vars: HashSet::new(),
-        arg_joins: HashMap::new(),
-        take_sites: Vec::new(),
-        untyped_lits: Vec::new(),
-        let_lambdas: HashMap::new(),
-        lit_args: HashMap::new(),
-        node_tys: Vec::new(),
-        div_sites: Vec::new(),
-        wrapped_calls: Vec::new(),
-        targ_reported: HashMap::new(),
-        may_resource: std::cell::RefCell::default(),
-    };
-    w.sc_written = w.written_second_class();
-    // The earlier passes' errors, sorted, for a conversion's `quiet`.
-    w.earlier_errs = w.out.iter().map(|d| d.span).collect();
-    w.earlier_errs.sort_by_key(|s| (s.start, s.end));
+    // A member mistake a bound of this file made is reported once (N-17).
+    w.member_seen = env.take_bound_members(unit);
+    let ast = w.ast;
     for ev in ast.tree().preorder() {
         match ev {
             WalkEvent::Enter(n) => w.enter(n),
@@ -555,28 +469,7 @@ pub(crate) fn check_file(
             WalkEvent::Token(_) => {}
         }
     }
-    w.check_bound_uses();
-    w.check_wrapped_calls();
-    w.report_take_sites();
-    w.report_untyped_lits();
-    w.closure_results();
-    w.late_conversions();
-    w.linearity();
-    w.taken_functions();
-    let lits = std::mem::take(&mut w.facts.lits);
-    w.facts.lits = lits
-        .into_iter()
-        .map(|(n, t)| (n, w.tab.settle(&t)))
-        .collect();
-    for (n, t) in std::mem::take(&mut w.placeholders) {
-        let t = w.tab.settle(&t);
-        let name = w.name_of(&w.env.root(&t));
-        w.facts.show_names.insert(n, name);
-        w.facts.show_tys.insert(n, t);
-    }
-    w.settle_dispatch_facts();
-    w.settle_refine_sites();
-    w.settle_api_reach();
+    w.finish();
     Typed {
         facts: w.facts,
         values: w.values,
@@ -587,6 +480,147 @@ pub(crate) fn check_file(
         statements: w.statements,
         self_eq: w.self_eq,
         reach: w.reach,
+    }
+}
+
+impl<'e, 'a> Walk<'e, 'a> {
+    /// A walk of `unit` reporting into `out`, before any node is entered.
+    /// `None` when the unit has no syntax tree or module.
+    fn new(
+        env: &'e Env<'a>,
+        unit: usize,
+        res: &'e Resolved,
+        out: &'e mut Vec<Diagnostic>,
+    ) -> Option<Self> {
+        let (Some(ast), Some(module)) = (env.ast(unit), env.module_of(unit)) else {
+            return None;
+        };
+        let mut w = Walk {
+            env,
+            ast,
+            unit,
+            module,
+            res,
+            out,
+            tab: Table::default(),
+            frames: Vec::new(),
+            lambdas: Vec::new(),
+            arm: None,
+            bindings: HashMap::new(),
+            scope: Scope {
+                unit,
+                ..Scope::default()
+            },
+            saved_scopes: Vec::new(),
+            fns: Vec::new(),
+            lits: Vec::new(),
+            lit_errs: Vec::new(),
+            callees: HashMap::new(),
+            skip: None,
+            pending_args: None,
+            stand_in_withs: HashMap::new(),
+            values: HashMap::new(),
+            ensures: 0,
+            member_seen: std::collections::HashSet::new(),
+            member_repeats: Vec::new(),
+            std_unknown: std::collections::HashSet::new(),
+            std_bindings: std::collections::HashSet::new(),
+            stray_names: Vec::new(),
+            dead_patterns: Vec::new(),
+            mode_misses: HashMap::new(),
+            of_drops: HashSet::new(),
+            of_calls: res.of_fixes.iter().map(|&(_, c)| c).collect(),
+            statements: HashSet::new(),
+            str_ops: HashSet::new(),
+            value_mismatch: None,
+            op_errs: HashSet::new(),
+            path_calls: HashMap::new(),
+            conversions: HashMap::new(),
+            late_conversions: Vec::new(),
+            untyped_params: HashSet::new(),
+            earlier_errs: Vec::new(),
+            quiet_vars: Vec::new(),
+            err_fed: Vec::new(),
+            ambiguous: None,
+            deferred_paths: Vec::new(),
+            bound_uses: Vec::new(),
+            self_eq: HashSet::new(),
+            sc_written: Vec::new(),
+            capture_seen: HashSet::new(),
+            mut_receivers: HashSet::new(),
+            take_receivers: HashSet::new(),
+            change_sites: Default::default(),
+            ctor_gives: HashMap::new(),
+            reported_roots: HashMap::new(),
+            name_sites: Default::default(),
+            closures: Vec::new(),
+            sc_vars: HashSet::new(),
+            closure_vars: HashSet::new(),
+            lin: linear::Facts::default(),
+            reach: Vec::new(),
+            api_sites: Vec::new(),
+            item_reached: HashSet::new(),
+            fn_sites: Vec::new(),
+            of_sites: Vec::new(),
+            called: HashSet::new(),
+            facts: Facts::default(),
+            placeholders: Vec::new(),
+            refine_sites: Vec::new(),
+            mut_arg_params: Vec::new(),
+            mut_self_calls: Vec::new(),
+            join_kids: HashSet::new(),
+            join_leaves: HashMap::new(),
+            arith_vars: HashSet::new(),
+            var_args: HashMap::new(),
+            excused_calls: HashMap::new(),
+            arith_log: Vec::new(),
+            join_vars: HashSet::new(),
+            arg_joins: HashMap::new(),
+            take_sites: Vec::new(),
+            untyped_lits: Vec::new(),
+            let_lambdas: HashMap::new(),
+            lit_args: HashMap::new(),
+            node_tys: Vec::new(),
+            div_sites: Vec::new(),
+            wrapped_calls: Vec::new(),
+            targ_reported: HashMap::new(),
+            may_resource: std::cell::RefCell::default(),
+        };
+        w.sc_written = w.written_second_class();
+        // The earlier passes' errors, sorted, for a conversion's `quiet`.
+        w.earlier_errs = w.out.iter().map(|d| d.span).collect();
+        w.earlier_errs.sort_by_key(|s| (s.start, s.end));
+        Some(w)
+    }
+
+    /// The steps after the walk: settles what it left open and reports
+    /// what needs the whole file typed. Returns how many diagnostics were
+    /// out when the refinement sites began to be judged.
+    fn finish(&mut self) -> usize {
+        self.check_bound_uses();
+        self.check_wrapped_calls();
+        self.report_take_sites();
+        self.report_untyped_lits();
+        self.closure_results();
+        self.late_conversions();
+        self.linearity();
+        self.taken_functions();
+        let lits = std::mem::take(&mut self.facts.lits);
+        self.facts.lits = lits
+            .into_iter()
+            .map(|(n, t)| (n, self.tab.settle(&t)))
+            .collect();
+        for (n, t) in std::mem::take(&mut self.placeholders) {
+            let t = self.tab.settle(&t);
+            let name = self.name_of(&self.env.root(&t));
+            self.facts.show_names.insert(n, name);
+            self.facts.show_tys.insert(n, t);
+        }
+        self.settle_dispatch_facts();
+        let judged = self.out.len();
+        self.settle_refine_sites();
+        self.settle_api_reach();
+        judged
     }
 }
 
