@@ -52,6 +52,6 @@ BLOCKER|MAJOR|MINOR  <file:line or note section>  <rule: DOC-SPEC n / INV-n / IM
 
 - BLOCKER: breaks an invariant, or panics on input.
 - MAJOR: violates a spec rule, leaves a rule or code untested, or makes a choice without recording it.
-- MINOR: everything else worth fixing.
+- MINOR: a fidelity gap with no wrong result today (a rule covered by one case where two would pin it, a record that names the wrong section). At most three, the costliest first. Do not report wording or style; none is a normal result.
 
 End with one line: `verdict: ship | fix-then-ship | rethink`. Report no praise and no restatement of the diff. Leave out findings you could not tie to a rule or to a failing input.
