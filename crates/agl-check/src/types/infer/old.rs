@@ -81,6 +81,7 @@ impl Walk<'_, '_> {
         let from = from.min(self.out.len());
         let tail = self.out.split_off(from);
         self.out.extend(tail.into_iter().filter(|d| d.span != span));
+        self.diag_ix.borrow_mut().reset();
     }
 
     /// Whether call `n` names `old` with no local or item of that name.

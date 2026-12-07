@@ -568,8 +568,7 @@ impl Walk<'_, '_> {
     fn fixed_base_e0197(&mut self, at: u32, o: &Ty, base: &Ty) {
         let at = self.tail_value(at);
         let span = self.ast.span(at);
-        if self.inside_mismatch(at) || self.out.iter().any(|d| d.code == "E0197" && d.span == span)
-        {
+        if self.inside_mismatch(at) || self.e0197_at(span) {
             return;
         }
         let (on, bn) = (self.name_of(o), self.name_of(base));

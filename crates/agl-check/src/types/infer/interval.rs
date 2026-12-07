@@ -16,6 +16,7 @@ use crate::syntax::Ast;
 use agl_syntax::diag::{Edit, Fix};
 use agl_syntax::{Applicability, Span};
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::rc::Rc;
 
 /// Deeper nesting than this, other than an operator chain, gets its type's
 /// range (decision IV-12): sound, and the walk cannot overflow the stack.
@@ -261,6 +262,16 @@ pub(super) struct Prover<'w, 'e, 'a> {
     /// its result over the mathematical integers, before it is met with
     /// its type's range (design 437).
     raw: HashMap<u32, Iv>,
+    /// [`Prover::block_guards`] per block.
+    guards: HashMap<u32, Rc<Guards>>,
+}
+
+/// A block's statements by position, and the condition of each of them
+/// that is a [`Prover::never_guard`], in order with its position (#489).
+#[derive(Default)]
+struct Guards {
+    pos: HashMap<u32, usize>,
+    conds: Vec<(usize, u32)>,
 }
 
 /// The memos that depend on [`Prover::widen`]; [`Prover::swap_mode`]
@@ -389,6 +400,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             widen: false,
             other: Memos::default(),
             raw: HashMap::new(),
+            guards: HashMap::new(),
         }
     }
 
@@ -972,21 +984,40 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                     }
                 }
                 Some(SyntaxKind::Block) => {
-                    for s in w.ast.nodes(p).take_while(|&s| s != child) {
-                        look += 1;
-                        if look > MAX_LOOK {
-                            break;
-                        }
-                        if let Some(cond) = self.never_guard(s) {
-                            self.cond(cond, false, id, &mut facts, &mut taint);
-                        }
+                    // Each statement before `child` counts against
+                    // `MAX_LOOK`; only the guards among them give facts.
+                    let g = self.block_guards(p);
+                    let at = g.pos.get(&child).copied().unwrap_or(g.pos.len());
+                    let reach = at.min(MAX_LOOK.saturating_sub(look));
+                    for &(_, cond) in g.conds.iter().take_while(|&&(i, _)| i < reach) {
+                        self.cond(cond, false, id, &mut facts, &mut taint);
                     }
+                    look += at;
                 }
                 _ => {}
             }
             child = p;
         }
         (apply(base, &facts), taint)
+    }
+
+    /// Block `b`'s [`Guards`], worked out once: `narrow` asks for them at
+    /// each use of a local, and a long block would otherwise be read
+    /// statement by statement every time.
+    fn block_guards(&mut self, b: u32) -> Rc<Guards> {
+        if let Some(g) = self.guards.get(&b) {
+            return Rc::clone(g);
+        }
+        let mut g = Guards::default();
+        for (i, s) in self.w.ast.nodes(b).enumerate() {
+            g.pos.insert(s, i);
+            if let Some(cond) = self.never_guard(s) {
+                g.conds.push((i, cond));
+            }
+        }
+        let g = Rc::new(g);
+        self.guards.insert(b, Rc::clone(&g));
+        g
     }
 
     /// The condition of statement `s` when it is an `if` whose block has
