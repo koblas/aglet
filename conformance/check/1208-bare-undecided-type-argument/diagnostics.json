@@ -1,0 +1,122 @@
+[
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer the type of this value: nothing decides it; write the type argument, as in `f<Int>(…)`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `nope`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer the type of this value: nothing decides it; write the type argument, as in `f<Int>(…)`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [],
+    "message": "the value of this `List<_>` expression is never used",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer the type of this value: nothing decides it; write the type argument, as in `f<Int>(…)`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 8
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 3,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [],
+    "message": "this `Result<_, json.Error>` is never used; handle it with `?` or `match`, or return it",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 13
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 3,
+        "line": 13
+      }
+    }
+  }
+]

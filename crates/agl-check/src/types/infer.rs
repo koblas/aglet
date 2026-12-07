@@ -2375,7 +2375,23 @@ impl Walk<'_, '_> {
         }
         let mut t = self.tab.resolve(t);
         if let Ty::Var(v) = t {
-            t = self.tab.literal_default(v).unwrap_or(Ty::Unknown);
+            t = match self.tab.literal_default(v) {
+                Some(d) => d,
+                // A generic call's result that is a bare `T` nothing decides:
+                // E0210, as `let _ =` gives it, unless an error left it open
+                // (SH-11b).
+                None => {
+                    if !self.quiet(&[v]) {
+                        self.error(
+                            "E0210",
+                            self.ast.span(n),
+                            "cannot infer the type of this value: nothing decides it; write the type argument, as in `f<Int>(…)`".to_string(),
+                        );
+                    }
+                    self.tab.bind(v, Ty::Unknown);
+                    Ty::Unknown
+                }
+            };
         }
         match t {
             Ty::Unit | Ty::Unknown | Ty::Var(_) | Ty::Never => t,
@@ -4824,11 +4840,14 @@ impl Walk<'_, '_> {
     // ---- bindings ----
 
     /// Whether every variable of `free` was left open by a call that has
-    /// its diagnostic already (SL-12).
+    /// its diagnostic already (SL-12), or by an argument with an error
+    /// (DI-5b): `id(nope)` gives the E0199 alone (SH-11).
     fn quiet(&self, free: &[u32]) -> bool {
         let root = |v: u32| self.tab.resolve(&Ty::Var(v));
-        let quiet: Vec<Ty> = self.quiet_vars.iter().map(|&q| root(q)).collect();
-        free.iter().all(|&v| quiet.contains(&root(v)))
+        free.iter().all(|&v| {
+            let r = root(v);
+            (self.quiet_vars.iter().chain(&self.err_fed)).any(|&q| root(q) == r)
+        })
     }
 
     fn binding(&mut self, f: &Frame) {

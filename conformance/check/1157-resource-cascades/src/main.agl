@@ -15,7 +15,8 @@ fn consume(h: take Handle) -> Int {
   h.close()
 }
 
-// An unused resource binding is E0161 alone.
+// An unused resource binding is E0161 alone, with no fix: `let _ =`
+// would drop it (FX-5).
 fn unused() -> Int {
   let g = make()
   return 0
@@ -99,8 +100,8 @@ type W<T> =
   | Wrap(value: T)
   | Nothing
 
-// An unused binding of a type that is E0422's keeps a review fix: `_`
-// would drop the resource.
+// An unused binding of a type that is E0422's gets no fix: `let _ =`
+// would drop the resource (FX-5).
 fn wrapped_unused(h: take Handle) -> Int {
   let w: W<Handle> = Wrap(h)
   return 0
