@@ -3,22 +3,20 @@ name: handoff
 description: End the current aglet phase (a slice designed, a slice built, or a fix pass done). Brings the design note, docs/decisions.md, the GitHub issues for deferred work and rulings, and the README status up to date, commits, and prints the one-line prompt that starts the next phase in a fresh session. Trigger when the user says "hand off", "wrap up this phase" or "end the session", or invokes /handoff.
 ---
 
-The next session starts from the repo and its GitHub
-issues, and nothing else. Anything that exists only in this conversation is lost, so write it
-down now, in the place the next session will read.
+Next session starts from repo + its GitHub issues only. Anything only in this conversation lost — write it down now, where next session reads.
 
 ## 1. Which phase is ending
 
 | Phase | Where the hand-off lives |
 | --- | --- |
 | Slice designed (note reviewed, no code yet) | `docs/design/NNN-*.md`, status `reviewed` |
-| Slice built (verified, reviewed, committed, PR open) | The design note (status `built`), `docs/decisions.md`, and the README status table only when a whole area changed state (`agl-slice` step 9) |
-| Fix pass done | The design note's `## Review` section: each finding fixed (with its sha) or deferred (with its reason and issue) |
+| Slice built (verified, reviewed, committed, PR open) | Design note (status `built`), `docs/decisions.md`, README status table only when whole area changed state (`agl-slice` step 9) |
+| Fix pass done | Design note's `## Review` section: each finding fixed (with sha) or deferred (with reason + issue) |
 
 ## 2. Make the record complete
 
-- **Design note.** Its scope is correct, and its conformance plan names every case. Spec gaps are each resolved, with a row in `docs/decisions.md`. `## Review` holds one verdict line per reviewer per round (see `agl-slice` → *Running reviews*).
-- **Deferred work gets an issue.** Each deferred finding has a number in the note and a reason; a finding dropped without a reason gets reported again. Open one GitHub issue per deferred item, and write its `#n` next to the item in the note. Work with no design note (a Direct-lane change) records its deferred findings in the issue alone, never only in a commit body.
+- **Design note.** Scope correct; conformance plan names every case. Each spec gap resolved, with row in `docs/decisions.md`. `## Review` holds one verdict line per reviewer per round (see `agl-slice` → *Running reviews*).
+- **Deferred work gets an issue.** Each deferred finding has number in note + reason; finding dropped without reason gets reported again. Open one GitHub issue per deferred item, write its `#n` next to item in note. Work with no design note (Direct-lane change) records deferred findings in issue alone, never only in commit body.
 
   ```
   gh issue create --title "<ID>: <short summary>" --label deferred --label <area> --body-file <file>
@@ -42,7 +40,7 @@ down now, in the place the next session will read.
 
 ## 4. Commit, then print the next step
 
-Commit with a Conventional Commit message. End with exactly one line the user can paste into a new session:
+Commit with Conventional Commit message. End with exactly one line user can paste into new session:
 
 ```
 Implement docs/design/NNN-<slug>.md (spec cache: ~/.cache/agl-spec/language-specification@rev<N>.md)
@@ -50,4 +48,4 @@ Run the fix pass in docs/design/NNN-<slug>.md, findings <list>
 Design the next slice: DOC-SPEC 15 step <n>, <topic> (#<slice issue>)
 ```
 
-Do not keep working past the phase boundary in this session.
+Don't keep working past phase boundary this session.
