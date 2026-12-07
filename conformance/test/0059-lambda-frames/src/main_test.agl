@@ -27,4 +27,5 @@ fn test_more_shapes(t: Test) {
   t.equal(Box(3).scaled([1, 2]), want: [3, 6])
   t.equal(codes([Ok(1), Err(Missing(2)), Err(Denied(3))]), want: [1, 12, 30])
   t.equal(upto(4), want: [4, 5])
+  t.equal(top(3), want: 3)
 }

@@ -1,0 +1,6 @@
+module app
+
+// Only the unknown name is reported, not the `take` or the shape it spoils.
+pub fn main(io: take Nope, args: List<String>) -> Result<(), String> {
+  Ok(())
+}

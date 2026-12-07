@@ -1,0 +1,11 @@
+module app
+
+// `result` read in an `ensures` lambda is a capture: a capability cannot be
+// captured.
+fn ticks(c: Clock) -> Int { 1 }
+
+fn clock_of(io: Io) -> Clock
+  ensures [1].all(fn(x) { ticks(result) >= x })
+{
+  io.clock
+}

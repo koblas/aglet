@@ -1,0 +1,6 @@
+module app
+
+// `main` is a function, not a method: it takes no `self`.
+pub fn main(self, io: Io, args: List<String>) -> Result<(), String> {
+  Ok(())
+}

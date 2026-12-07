@@ -1152,9 +1152,11 @@ impl Walk<'_, '_> {
         self.report_capture(n, t, id, lambda);
     }
 
-    /// E0441 or E0421 when `self` is used inside a closure of its method:
-    /// the outermost closure captures it.
-    pub(super) fn check_self_capture(&mut self, n: u32, t: &Ty) {
+    /// E0441 or E0421 when a name bound outside every closure, `self` in
+    /// a method ([`SELF_ID`]) or `result` in an `ensures` clause
+    /// ([`RESULT_ID`], spec section 12), is used inside one: the outermost
+    /// closure captures it.
+    pub(super) fn check_outer_capture(&mut self, n: u32, t: &Ty, id: usize) {
         let Some(lambda) = self
             .lambdas
             .first()
@@ -1163,7 +1165,7 @@ impl Walk<'_, '_> {
         else {
             return;
         };
-        self.report_capture(n, t, SELF_ID, lambda);
+        self.report_capture(n, t, id, lambda);
     }
 
     /// Whether every closure from `outer` (the outermost one that
@@ -1228,15 +1230,14 @@ impl Walk<'_, '_> {
                 }
             }
         }
-        let name = || {
-            if id == SELF_ID {
-                "self".to_string()
-            } else {
-                self.ast
-                    .lower(n)
-                    .map(|x| self.ast.text(x).to_string())
-                    .unwrap_or_default()
-            }
+        let name = || match id {
+            SELF_ID => "self".to_string(),
+            RESULT_ID => "result".to_string(),
+            _ => self
+                .ast
+                .lower(n)
+                .map(|x| self.ast.text(x).to_string())
+                .unwrap_or_default(),
         };
         if self.capture_seen.contains(&(id, lambda)) {
             return;
@@ -1837,7 +1838,11 @@ impl Pass {
 }
 
 /// The binding id that stands for `self` in `capture_seen`.
-const SELF_ID: usize = usize::MAX;
+pub(super) const SELF_ID: usize = usize::MAX;
+
+/// The binding id that stands for an `ensures` clause's `result` in
+/// `capture_seen`.
+pub(super) const RESULT_ID: usize = usize::MAX - 1;
 
 /// A place changed inside a call: passed `mut` or `take`, or assigned.
 #[derive(Debug)]

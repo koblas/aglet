@@ -6,9 +6,10 @@
 //! bounds, E0240 otherwise (E0250 for `Data`, GN-3).
 
 use super::env::{Env, Scope};
-use super::ty::{Bound, Def, ParamId, Tri, Ty};
+use super::ty::{Bound, Def, ParamId, Prim, Tri, Ty, has_unknown};
 use crate::std_lib;
-use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind};
+use crate::syntax::Ast;
+use agl_syntax::{Child, Diagnostic, Keyword, Punct, Span, SyntaxKind, TokenKind};
 use std::collections::HashSet;
 
 pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
@@ -16,6 +17,7 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
     let Some(root) = ast.tree().root() else {
         return;
     };
+    main_shape(env, unit, out);
     main_show(env, unit, out);
     let mut sc = Scope {
         unit,
@@ -165,30 +167,180 @@ fn type_bounds(env: &Env<'_>, sc: &Scope, n: u32, out: &mut Vec<Diagnostic>) {
     }
 }
 
-/// E0240 when the error type `E` of the root module's `pub fn main`
-/// does not implement `Show`, naming the member that fails when `E` is a
-/// union (spec section 3; decisions EX-4, UN-9).
-fn main_show(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
-    let Some(ast) = env.ast(unit) else { return };
+/// The `pub fn main` declarations of `unit` when it is in the root module:
+/// the entry point (spec section 3). A `main` anywhere else, or one not
+/// `pub`, is an ordinary function (decision UN-18).
+fn root_mains(env: &Env<'_>, unit: usize) -> Vec<u32> {
+    let Some(ast) = env.ast(unit) else {
+        return Vec::new();
+    };
     let root_module = env
         .module_of(unit)
         .and_then(|m| env.pkg.modules.get(m))
         .is_some_and(|m| !m.path.contains('.'));
     let Some(root) = ast.tree().root().filter(|_| root_module) else {
-        return;
+        return Vec::new();
     };
-    let sc = Scope {
+    ast.nodes(root)
+        .filter(|&f| {
+            ast.kind(f) == Some(SyntaxKind::FnDecl)
+                && ast.has_keyword(f, Keyword::Pub)
+                && ast.lower(f).map(|t| ast.text(t)) == Some("main")
+        })
+        .collect()
+}
+
+/// The scope of a top-level declaration's signature in `unit`: no type
+/// parameters and no `Self`.
+fn root_scope(unit: usize) -> Scope {
+    Scope {
         unit,
         tparams: Vec::new(),
         self_ty: None,
-    };
-    for f in ast.nodes(root) {
-        if ast.kind(f) != Some(SyntaxKind::FnDecl)
-            || !ast.has_keyword(f, Keyword::Pub)
-            || ast.lower(f).map(|t| ast.text(t)) != Some("main")
-        {
-            continue;
+    }
+}
+
+/// E0200 at the first piece of the root module's `pub fn main` that
+/// differs from `pub fn main(io: Io, args: List<String>) -> Result<(), E>`,
+/// in source order (spec section 3; decision UN-17). A piece whose type
+/// holds an `Unknown` has its own diagnostic and counts as matching.
+fn main_shape(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
+    let Some(ast) = env.ast(unit) else { return };
+    let sc = root_scope(unit);
+    for f in root_mains(env, unit) {
+        if let Some((span, what)) = main_misfit(env, &ast, &sc, f) {
+            out.push(Diagnostic::error(
+                "E0200",
+                span,
+                format!(
+                    "`main` must be `pub fn main(io: Io, args: List<String>) -> Result<(), E>`; {what}"
+                ),
+            ));
         }
+    }
+}
+
+/// Where `main` declaration `f` first differs from the entry point's
+/// shape, and how.
+fn main_misfit(env: &Env<'_>, ast: &Ast<'_>, sc: &Scope, f: u32) -> Option<(Span, String)> {
+    let show = |t: &Ty| env.show_ty(sc.unit, t);
+    let name = ast
+        .lower(f)
+        .map(|t| ast.token_span(t))
+        .unwrap_or_else(|| ast.span(f));
+    if let Some(tp) = ast.node_of(f, SyntaxKind::TypeParams) {
+        return Some((
+            ast.span(tp),
+            "it takes no type parameters, as the runtime cannot choose a type argument".to_string(),
+        ));
+    }
+    let want = [
+        ("io", Ty::prelude("Io", Vec::new())),
+        ("args", Ty::prelude("List", vec![Ty::Prim(Prim::String)])),
+    ];
+    let mut taken = 0;
+    if let Some(list) = ast.node_of(f, SyntaxKind::ParamList) {
+        let mut labeled = false;
+        for c in ast.children(list) {
+            let p = match *c {
+                Child::Token(t) => {
+                    labeled |= ast
+                        .token(t)
+                        .is_some_and(|k| k.kind == TokenKind::Punct(Punct::Semi));
+                    continue;
+                }
+                Child::Node(p) if ast.kind(p) == Some(SyntaxKind::Param) => p,
+                Child::Node(_) => continue,
+            };
+            if ast.has_keyword(p, Keyword::SelfValue) {
+                return Some((ast.span(p), "it takes no `self`".to_string()));
+            }
+            let pname = ast.lower(p).map(|t| ast.text(t)).unwrap_or("_");
+            let Some((_, want_ty)) = want.get(taken) else {
+                return Some((
+                    ast.span(p),
+                    format!("`{pname}` is a third parameter, and `main` takes two"),
+                ));
+            };
+            taken += 1;
+            if labeled {
+                return Some((
+                    ast.span(p),
+                    format!("`{pname}` is labeled, and both of `main`'s parameters are positional"),
+                ));
+            }
+            let tn = ast
+                .nodes(p)
+                .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type));
+            let t = tn.map_or(Ty::Unknown, |tn| env.lower(sc, tn));
+            if ast.has_keyword(p, Keyword::Mut) {
+                return Some((
+                    ast.span(p),
+                    format!("`{pname}` is `mut`, and `main`'s parameters take no mode"),
+                ));
+            }
+            // `take` on a type that is not a resource is E0502's, and on an
+            // unknown type that type's error's: the type is still checked.
+            if ast.has_keyword(p, Keyword::Take)
+                && env.holds_resource(&t) != Tri::No
+                && !has_unknown(&t, 0)
+            {
+                return Some((
+                    ast.span(p),
+                    format!("`{pname}` is `take`, and `main`'s parameters take no mode"),
+                ));
+            }
+            let Some(tn) = tn else {
+                continue;
+            };
+            if !has_unknown(&t, 0) && t != *want_ty {
+                return Some((
+                    ast.span(tn),
+                    format!("`{pname}` is `{}`, not `{}`", show(&t), show(want_ty)),
+                ));
+            }
+        }
+    }
+    if let Some((missing, ty)) = want.get(taken) {
+        return Some((
+            name,
+            format!("it has no parameter `{missing}: {}`", show(ty)),
+        ));
+    }
+    let Some(result) = ast
+        .nodes(f)
+        .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+        .last()
+    else {
+        return Some((name, "it has no result type".to_string()));
+    };
+    match env.lower(sc, result) {
+        Ty::Named(Def::Prelude("Result"), args) => {
+            let ok = args.first()?;
+            if has_unknown(ok, 0) || *ok == Ty::Unit {
+                return None;
+            }
+            let at = ast
+                .type_args(result)
+                .first()
+                .map_or_else(|| ast.span(result), |&a| ast.span(a));
+            Some((at, format!("its success type is `{}`, not `()`", show(ok))))
+        }
+        t if has_unknown(&t, 0) => None,
+        t => Some((
+            ast.span(result),
+            format!("its result is `{}`, not a `Result`", show(&t)),
+        )),
+    }
+}
+
+/// E0240 when the error type `E` of the root module's `pub fn main`
+/// does not implement `Show`, naming the member that fails when `E` is a
+/// union (spec section 3; decisions EX-4, UN-9).
+fn main_show(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
+    let Some(ast) = env.ast(unit) else { return };
+    let sc = root_scope(unit);
+    for f in root_mains(env, unit) {
         let Some(result) = ast
             .nodes(f)
             .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))

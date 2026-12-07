@@ -1,0 +1,6 @@
+module app
+
+// `args` is missing.
+pub fn main(io: Io) -> Result<(), String> {
+  Ok(())
+}

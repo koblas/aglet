@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`main` must be `pub fn main(io: Io, args: List<String>) -> Result<(), E>`; it has no result type",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 4
+      }
+    }
+  }
+]

@@ -1,0 +1,4 @@
+module app
+
+// `main` must return `Result<(), E>`.
+pub fn main(io: Io, args: List<String>) {}

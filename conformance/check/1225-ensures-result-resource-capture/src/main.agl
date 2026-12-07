@@ -1,0 +1,30 @@
+module app
+
+// `result` read in an `ensures` lambda is a capture: a resource cannot be captured.
+pub foreign resource type Handle = "handle"
+
+impl Handle {
+  fn size(self) -> Int { 0 }
+}
+
+foreign fn open_h() -> Handle = "open_h"
+
+pub fn make() -> Handle
+  ensures [1].all(fn(x) { result.size() >= x })
+{
+  open_h()
+}
+
+// Read twice in one lambda, `result` is captured once: one E0421.
+pub fn twice() -> Handle
+  ensures [1].all(fn(x) { result.size() >= x && result.size() < 9 })
+{
+  open_h()
+}
+
+// Two sibling lambdas each capture `result`: one E0421 each.
+pub fn siblings() -> Handle
+  ensures [1].all(fn(x) { result.size() >= x }) && [2].all(fn(y) { result.size() >= y })
+{
+  open_h()
+}

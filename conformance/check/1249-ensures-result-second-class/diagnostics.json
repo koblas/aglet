@@ -1,0 +1,37 @@
+[
+  {
+    "code": "E0441",
+    "docs": "agl explain E0441",
+    "fixes": [],
+    "message": "this closure captures `result`, a capability (`Clock`): a closure that needs it takes it as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 21,
+            "line": 8
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 19,
+            "line": 8
+          }
+        }
+      }
+    ],
+    "rule": "second-class-captured",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 8
+      }
+    }
+  }
+]

@@ -1,0 +1,10 @@
+module app
+
+// A root module with no `pub fn main` is a library; a private `main` is an ordinary function.
+fn main(io: Io, args: List<String>) -> Result<(), String> {
+  Ok(())
+}
+
+pub fn start(io: Io) -> Result<(), String> {
+  main(io, [])
+}

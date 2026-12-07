@@ -1,0 +1,6 @@
+module app
+
+// Only the unknown names are reported, not the shape they spoil.
+pub fn main(io: Io, args: List<Nope>) -> Result<Gone, String> {
+  Ok(())
+}

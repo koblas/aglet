@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0502",
+    "docs": "agl explain E0502",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 32,
+                "line": 5
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 27,
+                "line": 5
+              }
+            }
+          }
+        ],
+        "title": "write it without `take`"
+      }
+    ],
+    "message": "`List<String>` is not a resource type or a task, so `args` cannot be taken: write it without `take`",
+    "related": [],
+    "rule": "take-not-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 5
+      }
+    }
+  }
+]

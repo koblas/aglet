@@ -1,0 +1,6 @@
+module app
+
+// `args` must be `List<String>`.
+pub fn main(io: Io, args: List<Int>) -> Result<(), String> {
+  Ok(())
+}

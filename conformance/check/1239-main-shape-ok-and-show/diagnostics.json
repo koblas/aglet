@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`main` must be `pub fn main(io: Io, args: List<String>) -> Result<(), E>`; its success type is `Int`, not `()`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 54,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 51,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`Plain` does not implement `Show`, and `main`'s error type must: the runtime shows the error it returns; write `impl Show for Plain`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 61,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 56,
+        "line": 6
+      }
+    }
+  }
+]

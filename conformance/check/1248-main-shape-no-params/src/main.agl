@@ -1,0 +1,6 @@
+module app
+
+// `main` takes `io` and `args`.
+pub fn main() -> Result<(), String> {
+  Ok(())
+}

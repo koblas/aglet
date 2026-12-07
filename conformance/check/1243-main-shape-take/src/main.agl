@@ -1,0 +1,7 @@
+module app
+
+// `take` on a value that is not a resource is its own error (E0502), so the
+// shape of `main` adds nothing.
+pub fn main(io: Io, args: take List<String>) -> Result<(), String> {
+  Ok(())
+}

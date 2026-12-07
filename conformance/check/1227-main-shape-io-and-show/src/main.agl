@@ -1,0 +1,8 @@
+module app
+
+// Two root causes: the first parameter is not `Io`, and `Plain` lacks `Show`.
+pub type Plain = | Plain
+
+pub fn main(io: Int, args: List<String>) -> Result<(), Plain> {
+  Ok(())
+}

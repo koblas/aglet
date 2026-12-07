@@ -1,0 +1,6 @@
+module app
+
+// Both parameters of `main` are positional.
+pub fn main(io: Io; args: List<String>) -> Result<(), String> {
+  Ok(())
+}
