@@ -153,10 +153,11 @@ impl Walk<'_, '_> {
         for l in lambdas {
             self.bound_values(l, &mut defs);
         }
+        let mut memo = HashMap::new();
         let copies: Vec<usize> = defs
             .keys()
             .copied()
-            .filter(|&id| self.copies_of(id, &out, &defs))
+            .filter(|&id| self.copies_of(id, &out, &defs, &mut memo))
             .collect();
         out.extend(copies);
         out
@@ -215,29 +216,52 @@ impl Walk<'_, '_> {
 
     /// Whether binding `id` holds, whole, the value of one in `quiet`:
     /// through names, parentheses and the tuple positions it was taken
-    /// from.
-    fn copies_of(&self, id: usize, quiet: &HashSet<usize>, defs: &HashMap<usize, Src>) -> bool {
+    /// from. `memo` keeps the answer for every binding and tuple path a
+    /// walk passed, so each is followed once however long the chain of
+    /// copies (#411).
+    fn copies_of(
+        &self,
+        id: usize,
+        quiet: &HashSet<usize>,
+        defs: &HashMap<usize, Src>,
+        memo: &mut HashMap<(usize, Vec<usize>), bool>,
+    ) -> bool {
         let ast = self.ast;
         let (mut base, mut path) = (Base::Bind(id), Vec::new());
-        // Each step follows a binding to an earlier one or goes into a
-        // tuple literal, so a chain ends; the bound is for safety.
-        for _ in 0..MAX_COPY_STEPS {
+        // The binding states this walk passed. A binding only copies an
+        // earlier one and a tuple step goes into a smaller literal, so a
+        // walk ends; the check for a state seen twice only guards that.
+        // A path longer than tuples nest (E0059) can never be taken apart
+        // again, so it ends the walk: tuple patterns chained on an
+        // ill-typed value cannot grow it without bound.
+        let mut passed: HashSet<(usize, Vec<usize>)> = HashSet::new();
+        let found = 'walk: loop {
             match base {
                 Base::Bind(b) => {
+                    let state = (b, path.clone());
+                    if let Some(&known) = memo.get(&state) {
+                        break known;
+                    }
+                    if !passed.insert(state) {
+                        break false;
+                    }
                     if path.is_empty() && quiet.contains(&b) {
-                        return true;
+                        break true;
                     }
                     let Some((from, at)) = defs.get(&b) else {
-                        return false;
+                        break false;
                     };
                     base = *from;
                     path = at.iter().chain(&path).copied().collect();
+                    if path.len() > MAX_DEPTH {
+                        break false;
+                    }
                 }
                 Base::Expr(mut e) => {
                     while ast.kind(e) == Some(SyntaxKind::ParenExpr) {
                         match ast.nodes(e).next() {
                             Some(k) => e = k,
-                            None => return false,
+                            None => break 'walk false,
                         }
                     }
                     if let Some(&b) = self.res.locals.get(&e) {
@@ -249,17 +273,17 @@ impl Walk<'_, '_> {
                         base = Base::Expr(k);
                         path = rest.to_vec();
                     } else {
-                        return false;
+                        break false;
                     }
                 }
             }
+        };
+        for state in passed {
+            memo.insert(state, found);
         }
-        false
+        found
     }
 }
-
-/// The most steps [`Walk::copies_of`] follows.
-const MAX_COPY_STEPS: usize = 256;
 
 /// Where a binding's value comes from: an expression or another binding.
 #[derive(Clone, Copy)]

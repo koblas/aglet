@@ -1,0 +1,44 @@
+module app
+
+import std.fs
+
+// A resource given away or finished inside a string interpolation is
+// tracked there (DOC-SPEC 10 rules 1 and 4, #408).
+resource type Outer requires close = { id: Int }
+
+impl Outer {
+  fn close(take self) -> Int {
+    self.id
+  }
+}
+
+fn make(files: Fs) -> Result<Outer, fs.Error | Cancelled> { todo }
+
+fn peek(o: Outer) -> Int { 0 }
+
+fn consume(o: take Outer) -> Int {
+  o.close()
+}
+
+fn finished(files: Fs) -> Result<String, fs.Error | Cancelled> {
+  let o = make(files)?
+  return Ok(f"{o.close()}")
+}
+
+fn given(files: Fs) -> Result<String, fs.Error | Cancelled> {
+  Ok(f"{consume(take make(files)?)}")
+}
+
+fn lent_then_finished(files: Fs) -> Result<String, fs.Error | Cancelled> {
+  let o = make(files)?
+  let s = f"{peek(o)}"
+  return Ok(f"{s}{o.close()}")
+}
+
+// `${…}` in a plain literal is text, not a placeholder (DOC-SPEC 2,
+// "String literals"): nothing in it is evaluated, so `o` is still held.
+fn plain_dollar(files: Fs) -> Result<Int, fs.Error | Cancelled> {
+  let o = make(files)?
+  let s = "${consume(take o)}"
+  return Ok(o.close() + s.len())
+}
