@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0004",
+    "docs": "agl explain E0004",
+    "fixes": [],
+    "message": "unknown escape `\\d`; escapes are \\n \\t \\r \\\\ \\\" \\{ \\} \\u{HEX}",
+    "related": [],
+    "rule": "unknown-escape",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 6
+      }
+    }
+  }
+]

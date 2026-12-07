@@ -1,0 +1,14 @@
+module app
+
+// A `len` refinement over a `matching` one: a literal the pattern matches
+// but whose length lies outside the range does not fit (DOC-SPEC 12).
+
+type Word = String matching "[a-z]+"
+
+type Short = Word len 1..=3
+
+fn sites() -> Int {
+  let _: Short = "abc"
+  let _: Short = "abcd"
+  return 0
+}

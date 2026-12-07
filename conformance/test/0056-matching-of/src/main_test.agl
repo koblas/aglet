@@ -1,0 +1,48 @@
+module app
+
+fn test_a_matching_sku(t: Test) {
+  t.equal(sku_of("A-123").is_some(), want: true)
+}
+
+fn test_a_sku_that_does_not_match(t: Test) {
+  t.equal(sku_of("A-12").is_some(), want: false)
+  t.equal(sku_of("a-123").is_some(), want: false)
+  t.equal(sku_of("A-1234").is_some(), want: false)
+  t.equal(sku_of("").is_some(), want: false)
+}
+
+fn test_alternation_and_option(t: Test) {
+  t.equal(pet_or("dogs"), want: "dogs")
+  t.equal(pet_or("cat"), want: "cat")
+  t.equal(pet_or("cow"), want: "cat")
+}
+
+fn test_a_counted_repeat(t: Test) {
+  t.equal(Hex.of("ab").is_some(), want: true)
+  t.equal(Hex.of("abcd").is_some(), want: true)
+  t.equal(Hex.of("a").is_some(), want: false)
+  t.equal(Hex.of("abcde").is_some(), want: false)
+  t.equal(Hex.of("zz").is_some(), want: false)
+}
+
+fn test_a_negated_class(t: Test) {
+  t.equal(Plain.of("one").is_some(), want: true)
+  t.equal(Plain.of("one two").is_some(), want: false)
+}
+
+fn test_scalars_not_bytes(t: Test) {
+  t.equal(Greek.of("λόγος").is_some(), want: false)
+  t.equal(Greek.of("λογοσ").is_some(), want: true)
+  t.equal(Dot.of("aλc").is_some(), want: true)
+}
+
+fn test_a_len_over_a_pattern(t: Test) {
+  let k = sku_of("A-123").or("B-200")
+  t.equal(short_of(k).is_some(), want: true)
+}
+
+fn test_two_patterns_in_a_chain(t: Test) {
+  t.equal(ace_of("A-123").is_some(), want: true)
+  t.equal(ace_of("B-123").is_some(), want: false)
+  t.equal(ace_of("A-12").is_some(), want: false)
+}

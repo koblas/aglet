@@ -2,12 +2,15 @@
 //! cycle of bases is E0254, once per cycle (decision SR-G3b). Each bound
 //! is a value of the refinement's base type, so a literal of another type
 //! is E0200 and one outside the base's values is E0201 (decision SR-G2).
-//! Runs for every file before the type pass, and returns the declarations
-//! whose range holds an error or whose chain has no root, so a use of one
-//! reports nothing more (decisions IV-19, SR-G4).
+//! A `matching` pattern outside the subset is E0702 (design 278). Runs
+//! for every file before the type pass, and returns the declarations
+//! whose range or pattern holds an error or whose chain has no root, so a
+//! use of one reports nothing more (decisions IV-19, SR-G4).
 
 use super::{Def, Env, Prim, Ty};
-use crate::lower::{BoundLit, bound_literal, range_ends, refine_base, refinement_of_type};
+use crate::lower::{
+    BoundLit, bound_literal, is_matching, plain_string, range_ends, refine_base, refinement_of_type,
+};
 use agl_syntax::diag::Related;
 use agl_syntax::{Diagnostic, Severity, Span, SyntaxKind, WalkEvent};
 use std::collections::{HashMap, HashSet};
@@ -73,6 +76,15 @@ pub(crate) fn check(env: &Env<'_>, extra: &mut [Vec<Diagnostic>]) -> Checked {
             let Some(def) = ast.node_of(decl, SyntaxKind::RefineDef) else {
                 continue;
             };
+            if is_matching(&ast, def) {
+                // A pattern needs no base, so it is checked on a rootless
+                // chain too.
+                if let Err(d) = pattern(&ast, def) {
+                    bad.insert((u, decl));
+                    found.extend(d);
+                }
+                continue;
+            }
             let Some(range) = ast.node_of(def, SyntaxKind::Range) else {
                 continue;
             };
@@ -117,6 +129,23 @@ pub(crate) fn check(env: &Env<'_>, extra: &mut [Vec<Diagnostic>]) -> Checked {
         }
     }
     Checked { bad, cyclic }
+}
+
+/// Checks the pattern of `matching` refinement `def`: `Err` when the
+/// declaration is bad, with E0702 at the literal for a pattern outside
+/// the subset (design 278).
+fn pattern(ast: &crate::syntax::Ast<'_>, def: u32) -> Result<(), Option<Diagnostic>> {
+    // A lexer or parser error inside the literal (E0004, an `f` literal's
+    // E0050) stops this pass for the whole package (decision N-1).
+    let Some(lit) = ast.node_of(def, SyntaxKind::StringLit) else {
+        return Err(None);
+    };
+    let span = ast.span(lit);
+    let text = plain_string(ast, lit).ok_or(None)?;
+    match agl_ir::pattern::Pattern::parse(&text) {
+        Ok(_) => Ok(()),
+        Err(e) => Err(Some(Diagnostic::error("E0702", span, e.message))),
+    }
 }
 
 /// The names an earlier pass reported unknown (E0199) in a file. It
@@ -408,7 +437,7 @@ fn bounds(
             named(env, ast, unit, n, kind, base_name, out);
             continue;
         };
-        match judge(kind, &lit, exclusive_high, below, base_name) {
+        match judge(kind, &lit, exclusive_high, below.as_ref(), base_name) {
             Some((code, message)) => out.push(Diagnostic::error(code, ast.span(n), message)),
             None => {
                 if let Some(slot) = ends.get_mut(i) {
@@ -478,7 +507,7 @@ fn judge(
     kind: Kind,
     lit: &BoundLit,
     exclusive_high: bool,
-    below: Option<agl_ir::Refine>,
+    below: Option<&agl_ir::Refine>,
     base: &str,
 ) -> Option<(&'static str, String)> {
     let wrong = |what: &str, want: &str, hint: String| {
@@ -525,7 +554,7 @@ fn judge(
         }
         (Kind::Int(_) | Kind::Len, BoundLit::Other(t)) => wrong(t, "an integer", String::new()),
         (Kind::Float, &BoundLit::Float(v)) => {
-            let Some(agl_ir::Refine::Float {
+            let Some(&agl_ir::Refine::Float {
                 low,
                 high,
                 high_inclusive,
@@ -573,11 +602,13 @@ fn written_float(v: f64, exclusive_high: bool) -> String {
 fn int_within(
     v: i128,
     exclusive_high: bool,
-    below: Option<agl_ir::Refine>,
+    below: Option<&agl_ir::Refine>,
     base: &str,
 ) -> Option<(&'static str, String)> {
-    let (low, high) = match below? {
-        agl_ir::Refine::Int { low, high } | agl_ir::Refine::Len { low, high } => (low, high),
+    let (low, high) = match *below? {
+        agl_ir::Refine::Int { low, high }
+        | agl_ir::Refine::Len { low, high }
+        | agl_ir::Refine::Matching { low, high, .. } => (low, high),
         agl_ir::Refine::Float { .. } => return None,
     };
     let last = if exclusive_high { v - 1 } else { v };

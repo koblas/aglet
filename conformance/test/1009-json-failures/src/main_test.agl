@@ -175,9 +175,11 @@ fn test_a_string_key_out_of_its_refinement(t: Test) {
   t.equal(json.decode<Map<Code, Int>>("{\"abcd\":1}"), want: Ok(Map.from([])))
 }
 
-// A refinement whose check does not run yet has no codec (step 6).
+// A `matching` refinement runs its pattern when decoded: the first
+// string matches, the second does not and fails to decode.
 fn test_a_matching_refinement(t: Test) {
   t.equal(json.decode<Sku>("\"A-100\"").is_ok(), want: true)
+  t.equal(json.decode<Sku>("\"a-100\""), want: Ok("A-100"))
 }
 
 // JS-6: a lone surrogate escape and a leading byte order mark are refused.

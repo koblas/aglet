@@ -55,8 +55,8 @@ struct Ids {
     /// Std constructors by (module, name): the type and the variant.
     std_ctors: HashMap<(&'static str, String), (TypeId, Option<u32>)>,
     /// What each package refinement's `.of` checks, by (unit, `TypeDecl`
-    /// node); absent when it is not built (`matching`, a bound that is not
-    /// a literal, a refined refinement).
+    /// node); absent when it is not built (a bound that is not a literal,
+    /// a level below with no check).
     refines: HashMap<(usize, u32), ir::Refine>,
 }
 
@@ -463,15 +463,29 @@ fn impl_owner(ast: &Ast<'_>, n: u32) -> String {
 }
 
 /// What refinement `decl` of `unit`'s `.of` checks: an `in` range on an
-/// integer or float type, or a `len` range, with literal bounds, met with
-/// what its base checks when the base is itself a refinement of the same
-/// kind (decision SR-G). `None` when a bound is not a literal, the form
-/// is one DOC-SPEC 12 does not list, or a level below has no check.
+/// integer or float type, or a `len` range, with literal bounds, or a
+/// `matching` pattern on `String`, met with what its base checks when the
+/// base is itself a refinement (decision SR-G, design 278). `None` when a
+/// bound is not a literal, a pattern is outside the subset, the form is
+/// one DOC-SPEC 12 does not list, or a level below has no check.
 pub(crate) fn refinement(env: &Env<'_>, unit: usize, decl: u32) -> Option<ir::Refine> {
     refinement_at(env, unit, decl, 0)
 }
 
+/// [`refinement`] at chain depth `depth`, memoised. A `None` found below
+/// the top may only be the depth cap, so only the top's is kept.
 fn refinement_at(env: &Env<'_>, unit: usize, decl: u32, depth: usize) -> Option<ir::Refine> {
+    if let Some(r) = env.refine_memo.borrow().get(&(unit, decl)) {
+        return r.clone();
+    }
+    let r = refinement_uncached(env, unit, decl, depth);
+    if r.is_some() || depth == 0 {
+        env.refine_memo.borrow_mut().insert((unit, decl), r.clone());
+    }
+    r
+}
+
+fn refinement_uncached(env: &Env<'_>, unit: usize, decl: u32, depth: usize) -> Option<ir::Refine> {
     if depth > crate::types::MAX_DEPTH {
         return None;
     }
@@ -595,8 +609,46 @@ pub(crate) fn refine_base(ast: &Ast<'_>, def: u32) -> Option<u32> {
         .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
 }
 
+/// The decoded text of `StringLit` `n`, plain or block; `None` for one
+/// with a placeholder.
+pub(crate) fn plain_string(ast: &Ast<'_>, n: u32) -> Option<String> {
+    if ast.kind(n)? != SyntaxKind::StringLit || ast.node_of(n, SyntaxKind::Interp).is_some() {
+        return None;
+    }
+    let mut text = String::new();
+    for t in ast.tokens(n) {
+        let tok = ast.token(t)?;
+        match tok.kind {
+            TokenKind::StrStart(_) | TokenKind::StrEnd => {}
+            TokenKind::StrPart => {
+                text.push_str(tok.value.as_deref().unwrap_or_else(|| ast.text(t)))
+            }
+            _ => return None,
+        }
+    }
+    Some(text)
+}
+
+/// Whether `RefineDef` `def` is a `matching` refinement.
+pub(crate) fn is_matching(ast: &Ast<'_>, def: u32) -> bool {
+    ast.tokens(def).any(|t| ast.text(t) == "matching")
+}
+
 /// A level's own check, `RefineDef` `def` over root type `root`.
 fn own_refinement(ast: &Ast<'_>, def: u32, root: &Ty) -> Option<ir::Refine> {
+    if is_matching(ast, def) {
+        if !matches!(root, Ty::Prim(Prim::String)) {
+            return None;
+        }
+        // A pattern outside the subset is E0702 at the declaration.
+        let text = plain_string(ast, ast.node_of(def, SyntaxKind::StringLit)?)?;
+        let pattern = ir::pattern::Pattern::parse(&text).ok()?;
+        return Some(ir::Refine::Matching {
+            patterns: vec![std::sync::Arc::new(pattern)],
+            low: None,
+            high: None,
+        });
+    }
     let range = ast.node_of(def, SyntaxKind::Range)?;
     let (low, high, inclusive) = range_ends(ast, range);
     let len = ast.tokens(def).any(|t| ast.text(t) == "len");
@@ -631,7 +683,9 @@ fn own_refinement(ast: &Ast<'_>, def: u32, root: &Ty) -> Option<ir::Refine> {
 }
 
 /// Both checks at once, when they are of one kind: the higher low bound
-/// and the lower high bound (decision SR-G).
+/// and the lower high bound (decision SR-G). A `matching` check met with
+/// another, or with a `len` range, keeps every pattern and meets the
+/// lengths (design 278).
 fn meet(a: ir::Refine, b: ir::Refine) -> Option<ir::Refine> {
     fn lower<T: PartialOrd>(x: Option<T>, y: Option<T>) -> Option<T> {
         match (x, y) {
@@ -658,6 +712,45 @@ fn meet(a: ir::Refine, b: ir::Refine) -> Option<ir::Refine> {
                 high: lower(high, h),
             })
         }
+        (
+            ir::Refine::Matching {
+                mut patterns,
+                low,
+                high,
+            },
+            ir::Refine::Matching {
+                patterns: more,
+                low: l,
+                high: h,
+            },
+        ) => {
+            patterns.extend(more);
+            Some(ir::Refine::Matching {
+                patterns,
+                low: higher(low, l),
+                high: lower(high, h),
+            })
+        }
+        (
+            ir::Refine::Matching {
+                patterns,
+                low,
+                high,
+            },
+            ir::Refine::Len { low: l, high: h },
+        )
+        | (
+            ir::Refine::Len { low: l, high: h },
+            ir::Refine::Matching {
+                patterns,
+                low,
+                high,
+            },
+        ) => Some(ir::Refine::Matching {
+            patterns,
+            low: higher(low, l),
+            high: lower(high, h),
+        }),
         (
             ir::Refine::Float {
                 low,

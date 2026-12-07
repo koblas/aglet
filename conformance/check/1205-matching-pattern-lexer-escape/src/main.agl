@@ -1,0 +1,11 @@
+module app
+
+// An escape the lexer rejects inside a pattern is E0004 alone: with a
+// syntax error in the package the later passes do not run (decision N-1),
+// so no E0702 follows and the use reports nothing.
+type Lexed = String matching "\d+"
+
+fn uses() -> Int {
+  let _: Lexed = "12"
+  return 0
+}

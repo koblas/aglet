@@ -10,6 +10,10 @@
 //! value. Whatever the lowering does not handle yet is an
 //! [`Expr::Unsupported`] node, which fails the test that reaches it.
 
+pub mod pattern;
+
+use std::sync::Arc;
+
 /// Index of a function in [`Program::funcs`].
 pub type FuncId = u32;
 /// Index of a constant in [`Program::consts`].
@@ -651,7 +655,7 @@ pub enum OrdBy {
 
 /// What a refinement's `.of` checks (DOC-SPEC 12). Every bound is
 /// inclusive; `None` is no bound.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Refine {
     /// An integer range.
     Int {
@@ -670,6 +674,42 @@ pub enum Refine {
         low: Option<i128>,
         high: Option<i128>,
     },
+    /// A `String` that every pattern matches whole, with a length in
+    /// scalars within `low..=high` (design 278).
+    Matching {
+        patterns: Vec<Arc<pattern::Pattern>>,
+        low: Option<i128>,
+        high: Option<i128>,
+    },
+}
+
+impl Refine {
+    /// Whether length `n` lies in a [`Refine::Len`] or
+    /// [`Refine::Matching`] check's length range; false for other forms.
+    pub fn length_fits(&self, n: usize) -> bool {
+        let (Refine::Len { low, high } | Refine::Matching { low, high, .. }) = self else {
+            return false;
+        };
+        let n = i128::try_from(n).unwrap_or(i128::MAX);
+        low.is_none_or(|l| n >= l) && high.is_none_or(|h| n <= h)
+    }
+
+    /// The patterns of a [`Refine::Matching`] check; none for other forms.
+    pub fn patterns(&self) -> &[Arc<pattern::Pattern>] {
+        match self {
+            Refine::Matching { patterns, .. } => patterns,
+            _ => &[],
+        }
+    }
+
+    /// Whether text `s` lies in a [`Refine::Matching`] check; `None` for
+    /// any other form. The length is checked before any pattern runs.
+    pub fn holds_str(&self, s: &str) -> Option<bool> {
+        if !matches!(self, Refine::Matching { .. }) {
+            return None;
+        }
+        Some(self.length_fits(s.chars().count()) && self.patterns().iter().all(|p| p.is_match(s)))
+    }
 }
 
 #[derive(Clone, Debug)]

@@ -1,0 +1,617 @@
+[
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Sku.of(\"b-200\")",
+            "span": {
+              "end": {
+                "col": 26,
+                "line": 31
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 31
+              }
+            }
+          }
+        ],
+        "title": "check it with `Sku.of`, which returns an `Option<Sku>`"
+      }
+    ],
+    "message": "this literal does not match `Sku`'s pattern \"[A-Z]-[0-9]{3}\"",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Sku.of(\"A-1234\")",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 35
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 35
+              }
+            }
+          }
+        ],
+        "title": "check it with `Sku.of`, which returns an `Option<Sku>`"
+      }
+    ],
+    "message": "this literal does not match `Sku`'s pattern \"[A-Z]-[0-9]{3}\"",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Sku.of(\"xA-123\")",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 36
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 36
+              }
+            }
+          }
+        ],
+        "title": "check it with `Sku.of`, which returns an `Option<Sku>`"
+      }
+    ],
+    "message": "this literal does not match `Sku`'s pattern \"[A-Z]-[0-9]{3}\"",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Either.of(\"cow\")",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 37
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 37
+              }
+            }
+          }
+        ],
+        "title": "check it with `Either.of`, which returns an `Option<Either>`"
+      }
+    ],
+    "message": "this literal does not match `Either`'s pattern \"cat|dog\"",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Range.of(\"a\")",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 38
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 38
+              }
+            }
+          }
+        ],
+        "title": "check it with `Range.of`, which returns an `Option<Range>`"
+      }
+    ],
+    "message": "this literal does not match `Range`'s pattern \"a{2,4}\"",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Range.of(\"aaaaa\")",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 39
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 39
+              }
+            }
+          }
+        ],
+        "title": "check it with `Range.of`, which returns an `Option<Range>`"
+      }
+    ],
+    "message": "this literal does not match `Range`'s pattern \"a{2,4}\"",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 39
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "NotDigit.of(\"ab1\")",
+            "span": {
+              "end": {
+                "col": 26,
+                "line": 40
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 21,
+                "line": 40
+              }
+            }
+          }
+        ],
+        "title": "check it with `NotDigit.of`, which returns an `Option<NotDigit>`"
+      }
+    ],
+    "message": "this literal does not match `NotDigit`'s pattern \"[^0-9]+\"",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Any.of(\"ac\")",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 41
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 41
+              }
+            }
+          }
+        ],
+        "title": "check it with `Any.of`, which returns an `Option<Any>`"
+      }
+    ],
+    "message": "this literal does not match `Any`'s pattern \"a.c\"",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Grouped.of(\"aba\")",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 42
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 20,
+                "line": 42
+              }
+            }
+          }
+        ],
+        "title": "check it with `Grouped.of`, which returns an `Option<Grouped>`"
+      }
+    ],
+    "message": "this literal does not match `Grouped`'s pattern \"(ab)+\"",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Empty.of(\" \")",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 43
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 43
+              }
+            }
+          }
+        ],
+        "title": "check it with `Empty.of`, which returns an `Option<Empty>`"
+      }
+    ],
+    "message": "this literal does not match `Empty`'s pattern \"\"",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Lower.of(\"\"\"\n      has space\"\"\")",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 45
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 44
+              }
+            }
+          }
+        ],
+        "title": "check it with `Lower.of`, which returns an `Option<Lower>`"
+      }
+    ],
+    "message": "this literal does not match `Lower`'s pattern \"[a-z]+\"",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Sku.of(s)",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 47
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 47
+              }
+            }
+          }
+        ],
+        "title": "check it with `Sku.of`, which returns an `Option<Sku>`"
+      }
+    ],
+    "message": "only a literal is proved to fit `Sku`, and this value is not one",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "ShortSku.of(\"c-300\")",
+            "span": {
+              "end": {
+                "col": 28,
+                "line": 49
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 21,
+                "line": 49
+              }
+            }
+          }
+        ],
+        "title": "check it with `ShortSku.of`, which returns an `Option<ShortSku>`"
+      }
+    ],
+    "message": "this literal does not match `Sku`'s pattern \"[A-Z]-[0-9]{3}\"",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 49
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 49
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Both.of(\"B-123\")",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 51
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 51
+              }
+            }
+          }
+        ],
+        "title": "check it with `Both.of`, which returns an `Option<Both>`"
+      }
+    ],
+    "message": "this literal does not match `Both`'s pattern \"A.*\"",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "IntPattern.of(1)",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 52
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 23,
+                "line": 52
+              }
+            }
+          }
+        ],
+        "title": "check it with `IntPattern.of`, which returns an `Option<IntPattern>`"
+      }
+    ],
+    "message": "`IntPattern` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 52
+      }
+    }
+  }
+]

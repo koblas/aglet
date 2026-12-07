@@ -663,8 +663,7 @@ fn decode(i: &mut Interp<'_>, c: CodecId, json: &Json, loc: Loc) -> Eval<Decoded
             }
         }
         (Codec::Refine { name, base, check }, j) => {
-            let (base, check) = (*base, *check);
-            let v = match decode(i, base, j, loc)? {
+            let v = match decode(i, *base, j, loc)? {
                 Ok(v) => v,
                 Err(e) => return Ok(Err(e)),
             };

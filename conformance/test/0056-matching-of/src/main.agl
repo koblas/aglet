@@ -1,0 +1,39 @@
+module app
+
+// `R.of` on a `matching` refinement checks the whole text against the
+// pattern at run time (DOC-SPEC 12).
+
+pub type Sku = String matching "[A-Z]-[0-9]{3}"
+
+pub type Pet = String matching "(cat|dog)s?"
+
+pub type Hex = String matching "[0-9a-f]{2,4}"
+
+pub type Plain = String matching "[^ ]+"
+
+pub type Greek = String matching "[α-ω]+"
+
+pub type Dot = String matching "a.c"
+
+pub fn sku_of(s: String) -> Option<Sku> {
+  Sku.of(s)
+}
+
+pub fn pet_or(s: String) -> Pet {
+  Pet.of(s).or("cat")
+}
+
+pub type Short = Sku len 5..=5
+
+pub type Ace = Sku matching "A.*"
+
+pub fn short_of(k: Sku) -> Option<Short> {
+  Short.of(k)
+}
+
+pub fn ace_of(s: String) -> Option<Ace> {
+  match Sku.of(s) {
+    Some(k) => Ace.of(k),
+    None => None,
+  }
+}

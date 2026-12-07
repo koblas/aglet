@@ -241,7 +241,7 @@ fn long_name() -> Name { "abcd" }
 
 fn short(xs: List<Int>) -> Short { xs }
 
-fn sku() -> Sku { "A-123" }
+fn sku() -> Sku { "A-12" }
 
 fn capped() -> Capped { 1 }
 

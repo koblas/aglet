@@ -1,0 +1,1002 @@
+[
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`\\1` is outside the `matching` subset: there are no backreferences, so that matching takes linear time",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`\\d` is outside the `matching` subset: there are no shorthand classes; write `[0-9]`",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`\\w` is outside the `matching` subset: there are no shorthand classes; write `[a-zA-Z0-9_]`",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`\\b` is outside the `matching` subset: outside a class, `\\` escapes only one of `\\ . [ ] ( ) | * + ? { } ^ $`",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`\\-` is outside the `matching` subset: outside a class `-` is an ordinary character; write `-`",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 42,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 35,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`\\` is outside the `matching` subset: a pattern cannot end in a lone `\\`; write `\\\\` for a backslash",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`[]` is outside the `matching` subset: a class must hold at least one character",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 35,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`[^]` is outside the `matching` subset: a class must hold at least one character",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 42,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 37,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`z-a` is outside the `matching` subset: the range runs backwards; write its lower end first",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 45,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 38,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`[` is outside the `matching` subset: this class is not closed; add `]`, or write `\\[` for the character",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`[` is outside the `matching` subset: a class cannot hold `[`, so there are no named classes such as `[:digit:]`; write `\\[` for the character",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 43,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`-` is outside the `matching` subset: in a class `-` stands only between two characters, as in `a-z`; write `\\-` for the character",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`^` is outside the `matching` subset: `^` negates a class only in its first place; write `\\^` for the character",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`\\.` is outside the `matching` subset: inside a class only `\\ ] [ - ^` are escaped; write `.` as itself",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`-` is outside the `matching` subset: in a class `-` stands only between two characters, as in `a-z`; write `\\-` for the character",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`\\` is outside the `matching` subset: a pattern cannot end in a lone `\\`; write `\\\\` for a backslash",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 45,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 39,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`(?=` is outside the `matching` subset: there is no lookahead, so that matching takes linear time",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`(?!` is outside the `matching` subset: there is no lookahead, so that matching takes linear time",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 45
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`(?<=` is outside the `matching` subset: there is no lookbehind, so that matching takes linear time",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`(?<!` is outside the `matching` subset: there is no lookbehind, so that matching takes linear time",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 43,
+        "line": 49
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 49
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`(?:` is outside the `matching` subset: every group is plain and captures nothing; write `( )`",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 44,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 35,
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`(?` is outside the `matching` subset: there are no group flags or other `(?` forms",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 53
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`()` is outside the `matching` subset: a group must hold something",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 55
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 35,
+        "line": 55
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`(` is outside the `matching` subset: this group is not closed; add `)`, or write `\\(` for the character",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 57
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 57
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`)` is outside the `matching` subset: it closes no group; write `\\)` for the character",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 59
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 59
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`|` is outside the `matching` subset: each side of `|` must hold something; write `a?` for an optional `a`",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 62
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 35,
+        "line": 62
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`|` is outside the `matching` subset: each side of `|` must hold something; write `a?` for an optional `a`",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 64
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 64
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`*?` is outside the `matching` subset: a quantifier cannot follow another, so there are no lazy or possessive forms",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 67
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 67
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`++` is outside the `matching` subset: a quantifier cannot follow another, so there are no lazy or possessive forms",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 69
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 35,
+        "line": 69
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`{2}*` is outside the `matching` subset: a quantifier cannot follow another, so there are no lazy or possessive forms",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 71
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 71
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`*` is outside the `matching` subset: a quantifier must follow something to repeat; write it with a `\\` before it for the character",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 73
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 73
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`{3,1}` is outside the `matching` subset: the count runs backwards; write the smaller number first",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 75
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 75
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`{2,}` is outside the `matching` subset: a count needs both ends; for no upper end write the copies then `*`, as in `a{2}a*`",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 77
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 77
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`{,2}` is outside the `matching` subset: a count needs both ends; write `{0,n}`",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 79
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 79
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`{x}` is outside the `matching` subset: a count is `{m}` or `{m,n}` in decimal digits with no spaces; write `\\{` for the character",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 81
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 81
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`{` is outside the `matching` subset: this count is not closed; write `{m}` or `{m,n}`, or `\\{` for the character",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 83
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 83
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`{01}` is outside the `matching` subset: a count is written without leading zeros",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 43,
+        "line": 85
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 36,
+        "line": 85
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`{0,05}` is outside the `matching` subset: a count is written without leading zeros",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 49,
+        "line": 87
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 40,
+        "line": 87
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`{99999999999}` is outside the `matching` subset: it makes the pattern too large, over 10000 atoms with each repetition counted at its upper bound",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 50,
+        "line": 89
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 89
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`}` is outside the `matching` subset: it closes nothing; write it with a `\\` before it for the character",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 91
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 35,
+        "line": 91
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`]` is outside the `matching` subset: it closes nothing; write it with a `\\` before it for the character",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 93
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 37,
+        "line": 93
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`^` is outside the `matching` subset: a pattern already matches the whole text; write `\\^` for the character",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 96
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 96
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`$` is outside the `matching` subset: a pattern already matches the whole text; write `\\$` for the character",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 98
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 98
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`{1000}` is outside the `matching` subset: it makes the pattern too large, over 10000 atoms with each repetition counted at its upper bound",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 46,
+        "line": 101
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 101
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "this pattern is too large: it holds more than 10000 atoms, counting each repetition at its upper bound",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 50,
+        "line": 103
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 103
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "this pattern is too large: it holds more than 10000 atoms, counting each repetition at its upper bound",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 52,
+        "line": 105
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 36,
+        "line": 105
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`{0,1}` is outside the `matching` subset: each repetition has one spelling; write `?`",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 108
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 108
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`{1,1}` is outside the `matching` subset: each repetition has one spelling; write the atom itself",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 110
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 110
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`{3,3}` is outside the `matching` subset: each repetition has one spelling; write `{3}`",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 42,
+        "line": 112
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 112
+      }
+    }
+  },
+  {
+    "code": "E0702",
+    "docs": "agl explain E0702",
+    "fixes": [],
+    "message": "`^` is outside the `matching` subset: a pattern already matches the whole text; write `\\^` for the character",
+    "related": [],
+    "rule": "matching-pattern-outside-subset",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 115
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 115
+      }
+    }
+  }
+]

@@ -2463,14 +2463,35 @@
   {
     "code": "E0700",
     "docs": "agl explain E0700",
-    "fixes": [],
-    "message": "`Sku`'s pattern is not checked yet, so no value is proved to fit it, a literal included (#278)",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Sku.of(\"A-12\")",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 244
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 244
+              }
+            }
+          }
+        ],
+        "title": "check it with `Sku.of`, which returns an `Option<Sku>`"
+      }
+    ],
+    "message": "this literal does not match `Sku`'s pattern \"[A-Z]-[0-9]{3}\"",
     "related": [],
     "rule": "refinement-not-proved",
     "severity": "error",
     "span": {
       "end": {
-        "col": 26,
+        "col": 25,
         "line": 244
       },
       "file": "src/main.agl",

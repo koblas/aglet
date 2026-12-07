@@ -78,6 +78,10 @@ pub(crate) struct Env<'a> {
     pub(crate) holds_memo: std::cell::RefCell<std::collections::HashMap<(Leaf, Ty), Tri>>,
     /// [`Env::refinement_lacks`]'s answers.
     pub(crate) lacks_memo: std::cell::RefCell<std::collections::HashMap<Def, bool>>,
+    /// [`crate::lower::refinement`]'s answers by unit and `TypeDecl`, so
+    /// a `matching` pattern is parsed and compiled once per package.
+    pub(crate) refine_memo:
+        std::cell::RefCell<std::collections::HashMap<(usize, u32), Option<agl_ir::Refine>>>,
     /// The pure std and prelude signatures (design 027).
     pub(crate) std: super::std_sigs::StdSigs,
     /// Each refinement `TypeDecl`, by unit and node, whose range holds an
