@@ -1,0 +1,28 @@
+module app
+
+fn parse(s: String) -> Result<Int, String> {
+  Ok(s.len())
+}
+
+// A `Result`: E0161 with no fix, since `let _ =` is E0331 (FX-5).
+pub fn result() -> Int {
+  let r = parse("a")
+  return 2
+}
+
+pub fn result_var() -> Int {
+  var v = parse("b")
+  return 2
+}
+
+// A plain value keeps the safe fix (N-15).
+pub fn plain() -> Int {
+  let n = 3
+  return 2
+}
+
+// Undecided whether it is a `Result`: the review fix (N-15).
+pub fn generic<T>(x: T) -> Int {
+  let y = x
+  return 2
+}

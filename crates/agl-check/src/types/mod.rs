@@ -84,15 +84,21 @@ fn check_unit(
     requires::check_file(env, unit, out);
     test_impls::check_file(env, unit, out);
     let typed = infer::check_file(env, unit, res, out);
+    // A value that is surely a `Result`, resource or task keeps E0161 with
+    // no fix: `let _ =` on it is E0331 (decision FX-5).
     for &(index, value) in &res.wholes {
-        let safe = typed
-            .values
-            .get(&value)
-            .is_some_and(|t| env.risky(t) == Tri::No);
-        if safe && let Some(d) = out.get_mut(index) {
-            for f in &mut d.fixes {
-                f.applicability = Applicability::Safe;
+        let risky = typed.values.get(&value).map(|t| env.risky(t));
+        let Some(d) = out.get_mut(index) else {
+            continue;
+        };
+        match risky {
+            Some(Tri::No) => {
+                for f in &mut d.fixes {
+                    f.applicability = Applicability::Safe;
+                }
             }
+            Some(Tri::Yes) => d.fixes.clear(),
+            _ => {}
         }
     }
     // Design 013: `Pct(3)` where no `Option` fits keeps its E0199 but not

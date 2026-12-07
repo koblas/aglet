@@ -1,0 +1,2 @@
+src/main.agl:10:7-10:8: error[E0161] `r` is never used (unused-binding)
+  docs: agl explain E0161

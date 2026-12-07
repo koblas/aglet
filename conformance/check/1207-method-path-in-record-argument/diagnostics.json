@@ -1,0 +1,132 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "(-3).abs",
+            "span": {
+              "end": {
+                "col": 46,
+                "line": 8
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 39,
+                "line": 8
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 49,
+                "line": 8
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 47,
+                "line": 8
+              }
+            }
+          }
+        ],
+        "title": "call `abs` on its receiver"
+      }
+    ],
+    "message": "`abs` is a method of `Int`: call it on its receiver, `x.abs(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 46,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 43,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "this call does not match `Bag(; items: List<Int>, n: Int)`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "(-4).abs",
+            "span": {
+              "end": {
+                "col": 36,
+                "line": 15
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 29,
+                "line": 15
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 39,
+                "line": 15
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 37,
+                "line": 15
+              }
+            }
+          }
+        ],
+        "title": "call `abs` on its receiver"
+      }
+    ],
+    "message": "`abs` is a method of `Int`: call it on its receiver, `x.abs(…)`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 15
+      }
+    }
+  }
+]

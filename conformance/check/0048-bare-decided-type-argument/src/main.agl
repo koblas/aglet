@@ -1,0 +1,14 @@
+module app
+
+fn run_it<T>(f: fn() -> T) -> T {
+  f()
+}
+
+fn ignore<T>(x: T) {}
+
+// Bare generic calls whose type argument the arguments decide (SH-11).
+pub fn bare(c: Clock) {
+  run_it(fn() {})
+  ignore(3)
+  ignore<String>("s")
+}

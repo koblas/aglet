@@ -1,0 +1,17 @@
+module app
+
+type Bag<T> = { items: List<T>, n: Int }
+
+// The `self` method through its type is E0199 (MB-8) and its argument
+// stays quiet: the labelled call gives nothing more.
+pub fn labelled() -> Int {
+  let b: Bag<Int> = Bag(items: [], n: Int.abs(-3))
+  return b.n
+}
+
+// Positional arguments to a two-field record are a second root cause:
+// E0200 at the call, and the E0199 inside it (MB-8b).
+pub fn positional() -> Int {
+  let b: Bag<Int> = Bag([], Int.abs(-4))
+  return b.n
+}

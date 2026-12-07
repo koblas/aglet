@@ -1,0 +1,14 @@
+module app
+
+import std.json
+import std.testing
+
+// `testing.handle`'s type argument decided by nothing: E0210 (SH-11).
+fn test_bare_handle(t: Test) {
+  testing.handle(t.io)
+}
+
+// A discarded `Result` is E0330 alone.
+fn test_bare_decode(t: Test) {
+  json.decode("1")
+}

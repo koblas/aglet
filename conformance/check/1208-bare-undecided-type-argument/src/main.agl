@@ -1,0 +1,44 @@
+module app
+
+fn pick<T>(n: Int) -> T {
+  pick(n)
+}
+
+fn id<T>(a: T) -> T { a }
+
+fn same<A>(a: A; with: A) -> A { a }
+
+fn mk<T>() -> List<T> {
+  []
+}
+
+// A bare call whose type argument nothing decides: E0210, as for
+// `let _ = pick(1)` (SH-11).
+pub fn bare() {
+  pick(1)
+}
+
+// An argument with an error feeds `T`: its E0199 alone.
+pub fn fed() {
+  id(nope)
+}
+
+// Nested: the inner call's error feeds the outer `T` too.
+pub fn nested() {
+  id(id(nope))
+}
+
+// `pick`'s `T` joins `A`, which the erroring argument feeds: its E0199 alone.
+pub fn joined() {
+  same(nope, with: pick(1))
+}
+
+// Two undecided calls joined: one E0210.
+pub fn both_open() {
+  same(pick(1), with: pick(2))
+}
+
+// A discarded `List<_>` is E0330 alone, as a discarded `Result<_, E>` is.
+pub fn in_a_type() {
+  mk()
+}
