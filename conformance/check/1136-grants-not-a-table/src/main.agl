@@ -1,4 +1,4 @@
 module app
 
-// `grants` is not a table: E0999 in the manifest, and no E0900 here.
+// `grants` is not a table: E0940 in the manifest, and no E0900 here.
 pub foreign fn tick() -> Int = "tick"

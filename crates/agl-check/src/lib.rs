@@ -65,6 +65,21 @@ pub struct Report {
     /// The limits the package's tests run under: the defaults, with its
     /// `[bootstrap.limits]` (decision TL-9).
     pub limits: agl_interp::Limits,
+    /// The package's `[foreign]` build table (spec section 8 rule 3), for
+    /// the build to compile and link. Empty when the manifest is unreadable
+    /// or the table is malformed.
+    pub foreign_build: ForeignBuild,
+}
+
+/// A package's `[foreign]` table: the C sources to compile and the
+/// libraries to link, each in written order (design 350). Every source is
+/// a package-relative path of plain-name segments joined by `/`, and every
+/// library one plain name, `[A-Za-z0-9_][A-Za-z0-9_.+-]*`; neither list
+/// repeats an entry.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ForeignBuild {
+    pub sources: Vec<String>,
+    pub link: Vec<String>,
 }
 
 /// One loaded source file.
@@ -206,6 +221,7 @@ fn run(src: PackageSource, want: Want) -> (Report, Vec<api::ApiFile>, Option<agl
     let mut rewrites = vec![Vec::new(); units.len()];
     if let Some(manifest) = &manifest {
         report.limits = manifest.limits.apply(agl_interp::Limits::DEFAULT);
+        report.foreign_build = manifest.foreign_build.clone();
     }
     if let (Some(manifest), false) = (&manifest, broken) {
         (files, program) = names(
@@ -403,6 +419,24 @@ mod tests {
         pub(super) static API_ONLY: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
     }
 
+    /// Design 350: the report hands the `[foreign]` table on for the build.
+    #[test]
+    fn report_carries_the_foreign_build_table() {
+        let manifest =
+            b"[package]\nname = \"app\"\n\n[foreign]\nsources = [\"c/a.c\"]\nlink = [\"z\"]\n";
+        let report = check_package(PackageSource {
+            manifest: manifest.to_vec(),
+            files: vec![("src/main.agl".to_string(), b"module app\n".to_vec())],
+        });
+        assert_eq!(
+            report.foreign_build,
+            ForeignBuild {
+                sources: vec!["c/a.c".into()],
+                link: vec!["z".into()],
+            }
+        );
+    }
+
     /// Design 069 (#88): only `agl api` records the reach sites only it
     /// reads, every kind of them.
     #[test]
@@ -515,7 +549,7 @@ mod tests {
     }
 
     #[test]
-    fn odd_manifests_give_one_e0999() {
+    fn odd_manifests_give_one_e0940() {
         for m in [
             &b""[..],
             b"[package",

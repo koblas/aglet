@@ -1,0 +1,25 @@
+module app
+
+pub type Point = { x: Int, y: Int }
+
+// `self`, `mut self` and `take self` are receivers only as the first
+// parameter of a function in an `impl` or an interface (DOC-SPEC 4).
+impl Point {
+  pub fn shifted(self, by: Int) -> Point {
+    Point(x: self.x + by, y: self.y)
+  }
+}
+
+pub interface Sized {
+  fn size(self) -> Int
+}
+
+impl Sized for Point {
+  fn size(self) -> Int {
+    self.x * self.y
+  }
+}
+
+pub fn area(p: Point) -> Int {
+  p.shifted(1).size()
+}

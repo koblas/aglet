@@ -5067,6 +5067,10 @@ impl Walk<'_, '_> {
         let Some((iter, t)) = f.kids.first().cloned() else {
             return Ty::Unknown;
         };
+        // The iterable ends here, as a `let` value does: its literals take
+        // their default type before the element is bound, or `settle`
+        // would leave an element such as `[63, 64]`'s unknown (#424).
+        self.default_lits();
         let t = self.tab.resolve(&t);
         match self.tab.shallow(&t) {
             Ty::Named(Def::Prelude("List" | "Set" | "Seq"), a) => {

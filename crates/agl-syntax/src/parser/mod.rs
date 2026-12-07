@@ -108,6 +108,11 @@ pub(crate) struct Parser<'t> {
     /// not resume diagnostics there (that line was read in the wrong
     /// region); and a second body unclosed there reports its own E0051.
     unclosed_at: Option<usize>,
+    /// Whether the last region reported unclosed at `unclosed_at` was a
+    /// bracket that ended before a keyword line: that line starts a new
+    /// statement in the enclosing region, read in the right region, so
+    /// `release` resumes diagnostics there (#418).
+    unclosed_before_keyword_line: bool,
     /// Where a recovery skip last reported a `{` it swallowed (note 328):
     /// a bracket region unclosed there lost its closer to the same skip.
     swallowed_at: Option<usize>,
@@ -207,6 +212,7 @@ impl<'t> Parser<'t> {
             unmatched_braces: unmatched_braces(tokens, &lines),
             lines,
             unclosed_at: None,
+            unclosed_before_keyword_line: false,
             swallowed_at: None,
             swallowed_closers: Vec::new(),
             comma_end: None,
@@ -598,6 +604,7 @@ impl<'t> Parser<'t> {
                 format!("`{open_text}` is never closed: expected `{what}` before {found}"),
             ));
             self.unclosed_at = Some(here);
+            self.unclosed_before_keyword_line = false;
             if self.swallowed_at != Some(here) {
                 self.swallowed_closers.clear();
             }
@@ -611,15 +618,13 @@ impl<'t> Parser<'t> {
     /// that ends two bodies, each missing its own `}` (note 053).
     fn unclosed(&mut self, opener: usize, close: TokenKind, at_eof: bool, own: bool) {
         let here = self.cur.current_index();
+        let bracket = self
+            .cur
+            .region()
+            .is_some_and(|r| r.mode == Mode::Insensitive);
         // A skip that swallowed a `{` with no `}` may have swallowed this
         // bracket's closer too: then the `{`'s E0051 is the cause.
-        if self.swallowed_at == Some(here)
-            && self
-                .cur
-                .region()
-                .is_some_and(|r| r.mode == Mode::Insensitive)
-            && self.closer_between(opener, close, here)
-        {
+        if self.swallowed_at == Some(here) && bracket && self.closer_between(opener, close, here) {
             return;
         }
         // At a `}` the indentation pass gave to an enclosing `{`, every body
@@ -637,6 +642,7 @@ impl<'t> Parser<'t> {
                     && self.at_region_break())
             && !self.text_error_between(opener, here);
         self.unclosed_at = Some(here);
+        self.unclosed_before_keyword_line = bracket && self.at_region_break();
         let what = closer_text(close);
         let open_text = self.text_at(opener);
         let found = self.found_text(self.cur.current_index());
@@ -1124,8 +1130,9 @@ impl<'t> Parser<'t> {
     pub(crate) fn release(&mut self) {
         let here = self.cur.current_index();
         // The line where a region was reported unclosed is read in the
-        // wrong region, so its errors are that E0051's (note 053).
-        self.release_pending = self.unclosed_at != Some(here);
+        // wrong region, so its errors are that E0051's (note 053); unless
+        // that region was a bracket ended by this keyword line (#418).
+        self.release_pending = self.unclosed_at != Some(here) || self.unclosed_before_keyword_line;
         self.stmt_start = here;
     }
 

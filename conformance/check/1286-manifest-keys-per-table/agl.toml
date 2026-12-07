@@ -1,0 +1,19 @@
+protect = ["agl.toml"]
+
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2027"
+nmae = "x"
+
+[dependencies]
+billing = { git = "https://example.com/billing.git" }
+ledger = { rev = "4f2a9c1" }
+mixed = { path = "../mixed", git = "https://example.com/mixed.git", rev = "4f2a9c1" }
+extra = { path = "../extra", branch = "main" }
+utils.path = "../utils"
+utils.rev = "4f2a9c1"
+
+[grants]
+foreign = ["app"]
+other = 1

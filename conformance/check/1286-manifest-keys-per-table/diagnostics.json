@@ -1,0 +1,162 @@
+[
+  {
+    "code": "E0940",
+    "docs": "agl explain E0940",
+    "fixes": [],
+    "message": "`protect` must be a table: `[protect]` then `paths = [\"spec/**\"]`",
+    "related": [],
+    "rule": "bad-manifest",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 1
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 11,
+        "line": 1
+      }
+    }
+  },
+  {
+    "code": "E0940",
+    "docs": "agl explain E0940",
+    "fixes": [],
+    "message": "`[package]` has no key `nmae`: it takes `name`, `version` and `edition`",
+    "related": [],
+    "rule": "bad-manifest",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 5,
+        "line": 7
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 1,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0940",
+    "docs": "agl explain E0940",
+    "fixes": [],
+    "message": "`git` needs a `rev`: a dependency is `billing = { path = \"../billing\" }` or `billing = { git = \"https://…\", rev = \"<revision>\" }`",
+    "related": [],
+    "rule": "bad-manifest",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 10
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 13,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0940",
+    "docs": "agl explain E0940",
+    "fixes": [],
+    "message": "`rev` needs a `git`: a dependency is `ledger = { path = \"../ledger\" }` or `ledger = { git = \"https://…\", rev = \"<revision>\" }`",
+    "related": [],
+    "rule": "bad-manifest",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 11
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 12,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "E0940",
+    "docs": "agl explain E0940",
+    "fixes": [],
+    "message": "a path dependency takes no `git`: a dependency is `mixed = { path = \"../mixed\" }` or `mixed = { git = \"https://…\", rev = \"<revision>\" }`",
+    "related": [],
+    "rule": "bad-manifest",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 12
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 30,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0940",
+    "docs": "agl explain E0940",
+    "fixes": [],
+    "message": "`[dependencies.extra]` has no key `branch`: it takes `path`, or `git` and `rev`",
+    "related": [],
+    "rule": "bad-manifest",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 13
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 30,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0940",
+    "docs": "agl explain E0940",
+    "fixes": [],
+    "message": "a path dependency takes no `rev`: a dependency is `utils = { path = \"../utils\" }` or `utils = { git = \"https://…\", rev = \"<revision>\" }`",
+    "related": [],
+    "rule": "bad-manifest",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 15
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 7,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "E0940",
+    "docs": "agl explain E0940",
+    "fixes": [],
+    "message": "`[grants]` has no key `other`: it takes only `foreign`",
+    "related": [],
+    "rule": "bad-manifest",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 19
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 1,
+        "line": 19
+      }
+    }
+  }
+]

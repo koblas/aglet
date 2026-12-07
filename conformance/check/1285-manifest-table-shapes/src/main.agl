@@ -1,0 +1,4 @@
+module app
+
+// Four tables of the wrong shape: one E0940 each, at the value or key.
+pub fn level() -> Int { 3 }

@@ -269,6 +269,9 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0171", "invalid-replacement", false,
         "invalid replacement in a deprecated clause",
         "The replacement a `deprecated use` clause names must be a function with the same parameters (names, labels, modes and types) and the same result type, visible wherever the deprecated function is, and not itself deprecated.\n\nExample: `pub fn lookup(sku: Sku) -> Money deprecated use price_of` where `price_of` is not `pub`.\n\nFix: mark the replacement `pub`, or name a replacement that matches.";
+    "E0194", "self-outside-receiver", false,
+        "`self` outside a method's receiver",
+        "A receiver, `self`, `mut self` or `take self`, is only the first parameter of a function in an `impl` or an interface. Anywhere else, in a free function or after another parameter, `self` names no value. The root module's `pub fn main` reports E0195 instead.\n\nExample: `pub fn area(self) -> Int` at the top of a module; `fn scaled(by: Int, self) -> Point` in an `impl`.\n\nFix: give the value a name and a type, `pub fn area(shape: Shape) -> Int`, or move the function into the type's `impl` with `self` first, `fn scaled(self, by: Int) -> Point`.";
     "E0195", "main-shape", false,
         "entry point has the wrong shape",
         "The root module's `pub fn main` is the program's entry point, and the runtime calls it one way: `pub fn main(io: Io, args: List<String>) -> Result<(), E>`, where `E` implements `Show`. It takes no type parameters and no `self`; both parameters are positional, take no mode, and have exactly these types (their names are free); the result is a `Result` whose success type is `()`. Reported once, at the first part that differs.\n\nExample: `pub fn main(io: Io) -> Result<(), String>`, which lacks `args`.\n\nFix: `pub fn main(io: Io, args: List<String>) -> Result<(), String>`. A module that is a library has no `pub fn main`.";
@@ -461,9 +464,9 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0930", "api-stale", false,
         "api.agli stale, missing or not in a module",
         "Each module under `src/` has a committed `api.agli`, written by `agl api`: every `pub` item without its body, with its contracts and its derived `reaches`, `traps` and `foreign` lines. `agl api --check` writes nothing and reports a file that differs from what `agl api` would write, a module that has none, and one left in a directory that is no longer a module. The file is a protected path, so a change to the public interface is visible in review.\n\nExample: a function gained a parameter, or a function it calls gained an `assert`, and `api.agli` was not regenerated.\n\nFix: run `agl api`, then review and commit the change.";
-    "E0999", "bad-manifest", true,
-        "`agl.toml` cannot be read",
-        "A package has an `agl.toml` with a `[package]` table whose `name` is a module name: `[a-z_][a-z0-9_]*`, not a reserved word.\n\nExample: an `agl.toml` with no `name`, or `name = \"my-service\"`.\n\nFix: `[package]` then `name = \"my_service\"`.";
+    "E0940", "bad-manifest", false,
+        "agl.toml has the wrong shape",
+        "A package's `agl.toml` is TOML with these top-level tables, each optional but the first: `[package]`, whose `name` is a module name (`[a-z_][a-z0-9_]*`, not a reserved word, not `std`) and whose `version` and `edition` are strings; `[dependencies]`, one handle per package, each `{ path = \"…\" }` or `{ git = \"…\", rev = \"…\" }`; `[grants]`, whose `foreign` is a list of package names; `[protect]`, whose `paths` is a list of strings; `[foreign]`, whose `sources` lists the package's C files as paths of plain names joined by `/` and whose `link` lists library names, each plain name `[A-Za-z0-9_][A-Za-z0-9_.+-]*` and listed once; and the toolchain's `[bootstrap.limits]`, whose `calls`, `heap_mib`, `stack_mib` and `steps` are positive integers. Text that is not TOML, a table or value of the wrong shape, and any other top-level table are errors, reported at that value or table name, so a misspelled table is never ignored.\n\nExample: `name = \"my-service\"`, `[grants]` then `foreign = \"app\"`, `[foreign]` then `link = [\"-lzstd\"]`, or a table named `[foriegn]`.\n\nFix: `name = \"my_service\"`, `foreign = [\"app\"]`, `link = [\"zstd\"]`, `[foreign]`: write the shape the message names.";
 }
 
 pub fn lookup(code: &str) -> Option<&'static CodeInfo> {

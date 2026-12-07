@@ -1,0 +1,12 @@
+[package]
+name = "app"
+version = 3
+
+[dependencies]
+billing = 3
+
+[protect]
+paths = 3
+
+[bootstrap.limts]
+steps = 5

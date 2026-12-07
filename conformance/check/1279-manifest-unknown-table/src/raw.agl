@@ -1,0 +1,4 @@
+module zstd
+
+// `[foriegn]` is not a table of agl.toml: E0940 at its name, naming `[foreign]`.
+pub fn level() -> Int { 3 }

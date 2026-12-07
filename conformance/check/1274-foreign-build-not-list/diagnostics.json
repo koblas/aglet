@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0940",
+    "docs": "agl explain E0940",
+    "fixes": [],
+    "message": "`[foreign] sources` must be a list of strings, as `sources = [\"c/shim.c\"]`",
+    "related": [],
+    "rule": "bad-manifest",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 10
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 11,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0940",
+    "docs": "agl explain E0940",
+    "fixes": [],
+    "message": "`[foreign] link` must be a list of strings, as `link = [\"zstd\"]`",
+    "related": [],
+    "rule": "bad-manifest",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 11
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 17,
+        "line": 11
+      }
+    }
+  }
+]
