@@ -38,7 +38,7 @@ Out of scope: lazy instantiation (no help: in a doubling chain every instance ru
 
 ## Spec gaps
 
-- **DI-F3** (new row, supersedes DI-F2; ruling #374): DOC-SPEC 6 does not say what a program needing more generic copies than the implementation holds gets. Reading: the instance table is heap; past the bootstrap's caps the call traps `OutOfMemory` (DOC-SPEC 9: "a configured heap limit is passed"), as the scheduler's task limit does. It is runtime, never in `traps`, and no check-time error comes from an instantiated body.
+- **DI-F3** (new row, supersedes DI-F2; ruling #374, now DOC-SPEC 6 rev 505): DOC-SPEC 6 did not say what a program needing more generic copies than the implementation holds gets; the user ruled for this reading: the instance table is heap; past the bootstrap's caps the call traps `OutOfMemory` (DOC-SPEC 9: "a configured heap limit is passed"), as the scheduler's task limit does. It is runtime, never in `traps`, and no check-time error comes from an instantiated body.
 - **JS-D3** (new row): the prelude `Trap` constructor takes its four fields by label, typed as DOC-SPEC 9's `pub type Trap` declares them.
 
 **Stale rows.** DI-3 (caps and not-built node), JS-15 ("DI-3's size bound"), JS-17 (hand-built Trap does not lower) and DI-F1 (#365 deferred) each get a trailing "superseded by DI-F3 / JS-D3 / design 274" note; the rows are not rewritten.
