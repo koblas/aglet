@@ -1,0 +1,148 @@
+module app
+
+// Pins design 466: a generic impl is law-tested at each instance the package
+// uses (DOC-SPEC 12, decisions LT-1, LT-4), and a spec-file impl is tested.
+pub type Small = Int in -1000..=1000
+
+pub type Pair<T> = { a: T, b: T }
+
+pub interface Keep {
+  fn keep(self) -> Self
+
+  law idempotent(a: Self) {
+    a.keep().keep() == a.keep()
+  }
+}
+
+// Used at `Pair<Int>` and `Pair<Bool>`: one test each, named by instance.
+impl<T: Data> Keep for Pair<T> {
+  fn keep(self) -> Pair<T> { self }
+}
+
+// A laws-only interface: `W<Int>` is used only through the bound of `need`.
+pub interface Mark {
+  law reflexive(a: Self) {
+    a == a
+  }
+}
+
+pub type W<T> = { item: T }
+
+impl<T: Data> Mark for W<T> {}
+
+fn need<T: Mark>(x: T) -> Int { 1 }
+
+pub fn use_mark() -> Int {
+  need(W(1))
+}
+
+// Never used at any instance: no test.
+pub interface Idle {
+  fn idle(self) -> Self
+
+  law idle_same(a: Self) {
+    a.idle() == a
+  }
+}
+
+pub type Spare<T> = { item: T }
+
+impl<T: Data> Idle for Spare<T> {
+  fn idle(self) -> Spare<T> { self }
+}
+
+// `Bag<Int>` is reached only from a law body: no test.
+pub interface Depth {
+  fn depth(self) -> Int
+
+  law depth_ok(a: Self) {
+    a.depth() >= 0
+  }
+}
+
+pub type Bag<T> = { item: T }
+
+impl<T: Data> Depth for Bag<T> {
+  fn depth(self) -> Int { 1 }
+}
+
+pub interface Probe {
+  fn probe(self) -> Int
+
+  law probe_ok(a: Self) {
+    Bag(1).depth() >= 0 && a.probe() == a.probe()
+  }
+}
+
+pub type Plain = { n: Small }
+
+impl Probe for Plain {
+  fn probe(self) -> Int { 0 }
+}
+
+// `impl<T: Add> Add for V<T>`: tested at `V<Int>` and `V<Float>`; the
+// associative law is skipped at `V<Float>` (decisions LT-3, LT-6).
+pub type V<T> = { x: T }
+
+impl<T: Add> Add for V<T> {
+  fn add(self, other: V<T>) -> V<T> {
+    V(self.x + other.x)
+  }
+}
+
+// `Nest<Nest<Int>>` is used through the bound of `need_grow`; the impl's own
+// bound makes `Nest<Int>` used too: both tested.
+pub interface Grow {
+  fn grow(self) -> Int
+
+  law grows(a: Self) {
+    a.grow() >= 0
+  }
+}
+
+pub type Nest<T> = { item: T }
+
+impl<T: Grow + Data> Grow for Nest<T> {
+  fn grow(self) -> Int {
+    self.item.grow() + 1
+  }
+}
+
+impl Grow for Int {
+  fn grow(self) -> Int { 0 }
+}
+
+fn need_grow<T: Grow>(x: T) -> Int { 1 }
+
+pub fn use_grow() -> Int {
+  need_grow(Nest(Nest(1)))
+}
+
+// A generic interface implemented by an impl with two type parameters:
+// tested at `Duo<Int, Bool>` and `Duo<Float, String>`.
+pub interface Conv<X> {
+  fn conv(self, x: X) -> Int
+
+  law stable(a: Self, x: X) {
+    a.conv(x) == a.conv(x)
+  }
+}
+
+pub type Duo<T, U> = { a: T, b: U }
+
+impl<T: Data, U: Data> Conv<U> for Duo<T, U> {
+  fn conv(self, x: U) -> Int { 1 }
+}
+
+pub fn use_conv() -> Int {
+  Duo(a: 1, b: true).conv(false) + Duo(a: 1.5, b: "s").conv("t")
+}
+
+// For the spec file's impl.
+pub interface Counted {
+  fn count(self) -> Int
+
+  law never_negative(a: Self) {
+    a.count() >= 0
+  }
+}

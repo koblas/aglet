@@ -1,0 +1,34 @@
+module app
+
+// A method called on a union value runs that method of every package
+// impl of the interface: it is a call, not a member named as a value, so
+// the cycle through `Crate.size` is found (decisions TL-6, TL-11k).
+
+interface Sized {
+  fn size(self) -> Int
+}
+
+type Crate = { n: Int }
+
+type Bag = { n: Int }
+
+impl Sized for Crate {
+  fn size(self) -> Int {
+    stacked + self.n
+  }
+}
+
+impl Sized for Bag {
+  fn size(self) -> Int {
+    self.n
+  }
+}
+
+fn measure(r: Result<Int, Crate | Bag>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(x) => x.size(),
+  }
+}
+
+let stacked: Int = measure(Err(Crate(1)))

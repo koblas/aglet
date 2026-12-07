@@ -1,0 +1,37 @@
+[
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `cap` needs its own value: its initializer calls `up`, which calls `hold`, which checks a value against `Capped`, which reads `cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 31
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 31
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 31
+      }
+    }
+  }
+]

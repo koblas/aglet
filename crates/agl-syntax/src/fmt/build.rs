@@ -1580,7 +1580,8 @@ fn space_between(prev: Prev, next: Prev) -> bool {
                 ));
         }
         T::Punct(Punct::DotDot | Punct::DotDotEq) => {
-            return matches!(prev.kind, T::Keyword(_) | T::Punct(Punct::Comma));
+            return matches!(prev.kind, T::Keyword(_)) && !ends_operand(prev)
+                || prev.kind == p(Punct::Comma);
         }
         _ => {}
     }

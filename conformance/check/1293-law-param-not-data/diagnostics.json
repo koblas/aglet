@@ -1,0 +1,122 @@
+[
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "a law's parameters are generated, so each must be `Data`, and `fn(Int) -> Int` is not: it is or holds a function, a `Seq`, a resource or a handle",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "a law's parameters are generated, so each must be `Data`, and `Io` is not: it is a capability",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "a law's parameters are generated, so each must be `Data`, and `Seq<Int>` is not: it is or holds a function, a `Seq`, a resource or a handle",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "a law's parameters are generated, so each must be `Data`, and `fn(T) -> T` is not: it is or holds a function, a `Seq`, a resource or a handle",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "E0800",
+    "docs": "agl explain E0800",
+    "fixes": [],
+    "message": "`Test` exists only in test files: a test, or a helper that checks something, belongs in a `_test.agl` file beside this one",
+    "related": [],
+    "rule": "test-outside-test-file",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 56
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `Nope`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 69
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 69
+      }
+    }
+  }
+]

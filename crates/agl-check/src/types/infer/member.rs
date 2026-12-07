@@ -217,6 +217,7 @@ impl Walk<'_, '_> {
             Found::Prelude(sig) => {
                 let at = self.ast.span(n);
                 self.method_site(at, member, bt);
+                self.std_callee(n);
                 // The real `Io` is for integration test files only.
                 if member == "system" && !self.env.pkg.is_integration(self.unit) {
                     self.error(
@@ -405,6 +406,7 @@ impl Walk<'_, '_> {
     fn std_call(&mut self, n: u32, bt: &Ty, member: &str, sig: &Sig, span: Span) -> Ty {
         let at = self.ast.span(n);
         self.method_site(at, member, bt);
+        self.std_callee(n);
         if sig.receiver.is_none() {
             let tn = self.head_name(&self.env.root(bt));
             self.member_error(
@@ -902,6 +904,9 @@ impl Walk<'_, '_> {
         {
             // Each site is its own mistake, as in the parser.
             self.error(code, span, (*msg).to_string());
+            // The mistake is the root cause: no E0210 for what the
+            // receiver leaves open (decision T-9d).
+            self.tab.free_vars(bt, &mut self.quiet_vars);
         } else if let Ty::Param(p) = bt {
             // A type parameter has only what its bounds declare (GN-4).
             if !self.env.bounds_known(p) {
@@ -937,6 +942,7 @@ impl Walk<'_, '_> {
                 format!("type `{tn}` has no field or method `{member}`")
             };
             self.member_error(bt, member, "E0199", span, msg);
+            self.tab.free_vars(bt, &mut self.quiet_vars);
         }
     }
 
@@ -1241,7 +1247,9 @@ impl Walk<'_, '_> {
         let sig = self.env.item_sig(&it);
         if sig.receiver.is_none() {
             self.note_requires(n, &it, false);
-            return self.sig_value(n, format!("{ty}.{member}"), &sig, None);
+            let t = self.sig_value(n, format!("{ty}.{member}"), &sig, None);
+            self.static_site(n, &sig, Some((it.unit, it.node)));
+            return t;
         }
         // One spelling for a method call (decision MB-8). Called, the
         // fix waits for the receiver's type.
@@ -1723,6 +1731,7 @@ impl Walk<'_, '_> {
         }
         self.dispatch_fact(n, d, member, &self_ty, false);
         self.facts.targs.insert(n, vars.clone());
+        self.targ_site(n, &format!("{iname}.{member}"), Vec::new(), Vec::new());
         let mut params: Vec<Param> = Vec::new();
         if let Some((mode, rt)) = &sig.receiver {
             params.push(Param {
@@ -1840,7 +1849,20 @@ impl Walk<'_, '_> {
                 self.path_error(t, &pc.member, pc.span, msg, fix.map(|e| (label, e)));
                 Ty::Unknown
             }
-            PathKind::Iface { .. } => self.resolve_iface(call, pc),
+            PathKind::Iface { .. } => {
+                // A path call with a diagnostic leaves its type arguments
+                // open without a second one (decision T-9d).
+                let (before, callee) = (self.out.len(), pc.callee);
+                let t = self.resolve_iface(call, pc);
+                if self.out.len() > before
+                    && let Some(vs) = self.facts.targs.get(&callee)
+                {
+                    for (_, v) in vs {
+                        self.tab.free_vars(v, &mut self.quiet_vars);
+                    }
+                }
+                t
+            }
         }
     }
 
@@ -1925,9 +1947,12 @@ impl Walk<'_, '_> {
             return Ty::Unknown;
         };
         let tn = self.head_name(&t);
+        self.std_callee(n);
         if sig.receiver.is_none() {
             self.std_fact(n, owner.name(), member);
-            return self.sig_value(n, format!("{tn}.{member}"), &sig, None);
+            let t = self.sig_value(n, format!("{tn}.{member}"), &sig, None);
+            self.static_site(n, &sig, None);
+            return t;
         }
         if self.is_callee(n)
             && let Some(call) = self.frames.last().map(|f| f.node)
@@ -2093,7 +2118,7 @@ impl Walk<'_, '_> {
             return Ty::Unknown;
         };
         let member = pc.member.as_str();
-        self.reaches_method(call, iface, member);
+        self.calls_method(call, iface, member);
         let iname = self.env.def_name(self.unit, iface);
         // A method's `Self` is its receiver's own type: unifying it with
         // the parameter may have stripped a refinement.
@@ -2209,6 +2234,10 @@ impl Walk<'_, '_> {
                     ));
                     return t;
                 }
+                // This E0210, or the written list's error, is the root
+                // cause: no second E0210 where the receiver came from
+                // (decisions GN-11b, T-9d).
+                self.tab.free_vars(&r, &mut self.quiet_vars);
                 // A written list is the root (decision GN-11b).
                 if pc.list.is_some() {
                     return Ty::Unknown;
@@ -2297,7 +2326,8 @@ impl Walk<'_, '_> {
         let base = self.env.refinement_base(&r).unwrap_or_else(|| r.clone());
         let pkg = |t: &Ty, w: &Self| matches!(t, Ty::Named(Def::Pkg { .. }, _)) && w.env.closed(t);
         let complete = matches!(iface, Def::Pkg { .. }) || pkg(&base, self);
-        if complete && self.env.impl_for(&r, iface).is_none() {
+        // A chain on a cycle has its own E0254.
+        if complete && self.env.impl_for(&r, iface).is_none() && !self.env.meets_cycle(&r) {
             let rn = self.name_of(&r);
             let at = match (receiver, &first) {
                 (Some(_), Some((a, _))) => self.ast.span(*a),
@@ -2314,6 +2344,17 @@ impl Walk<'_, '_> {
             return Ty::Unknown;
         }
         self.iface_path_resource(&r, iface, self.ast.span(pc.callee));
+        // The call runs the impl of the receiver's nearest level that has
+        // one (decision IV-22b), which unifying `Self` with the parameter
+        // stripped: the fact records the receiver's own type.
+        if receiver.is_some()
+            && self.env.refinement_base(&r).is_some()
+            && !super::super::bounds::is_arithmetic(iface)
+            && self.env.impl_for(&r, iface).is_some()
+            && let Some(d) = self.facts.dispatch.get_mut(&pc.callee)
+        {
+            d.self_ty = r.clone();
+        }
         // A std type and a std interface (`stream.Source.fill(mut r, …)`):
         // its impl lines are its whole list (SL-21, SL-28), so the path is
         // a second spelling of `r.fill(…)` or names a type that is not one.
@@ -2416,10 +2457,13 @@ impl Walk<'_, '_> {
             return;
         };
         let (unit, owner) = (e.unit, e.node);
-        let mut binds = Vec::new();
-        if !crate::types::env::fit(&e.target, owner, r, 0, &mut binds) {
+        // The impl's parameters are bound at the level it was found for.
+        let Some(binds) = self.env.levels(r).find_map(|l| {
+            let mut binds = Vec::new();
+            crate::types::env::fit(&e.target, owner, &l, 0, &mut binds).then_some(binds)
+        }) else {
             return;
-        }
+        };
         let params: Vec<ParamId> = self
             .env
             .ast(unit)

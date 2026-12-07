@@ -1,0 +1,7 @@
+module app
+
+pub fn needs(n: Int) -> Int
+  requires n > 0
+  traps Contract
+
+pub fn proved() -> Int

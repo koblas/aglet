@@ -56,7 +56,7 @@ pub fn through_operator(a: Rank; than: Rank) -> Bool
   traps Assertion
 
 pub fn through_value(xs: List<Int>) -> List<Int>
-  traps Assertion
+  traps Assertion, Contract, Todo
 
 pub fn unfinished() -> Int
   traps Todo

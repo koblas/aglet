@@ -26,7 +26,7 @@ fn count(pairs: List<(Int, Int)>) -> Int {
   for (k, v) in pairs {
     last = k + v
   }
-  guard let Ok(n) = json.decode("4") else _ {
+  guard let Ok(n) = json.decode<Int>("4") else _ {
     return a
   }
   let total = pairs.map(fn((k, v)) { k + v })

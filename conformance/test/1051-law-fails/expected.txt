@@ -10,17 +10,14 @@ FAIL  app.Wide.Sized.never_negative.law
 FAIL  app.Count.Scale.idempotent.law
       seed 0: replay with `agl test --seed 0`
       src/main.agl:55:6: law test: false for (Count(0), -1) after 4 shrinks
-FAIL  app.Count.Apply.steady.law
-      seed 0: replay with `agl test --seed 0`
-      src/main.agl:70:6: law test: `fn(Int) -> Int` has no generator: a law runs with generated values
 FAIL  app.Count.Named.labelled.law
       seed 0: replay with `agl test --seed 0`
-      src/main.agl:87:6: law test: no value of `Unmet` found
+      src/main.agl:74:6: law test: no value of `Unmet` found
 FAIL  app.Thunk.Ord.antisymmetric.law
       seed 0: replay with `agl test --seed 0`
-      src/main.agl:95:6: law test: `Thunk` has no generator: a law runs with generated values
+      src/main.agl:82:6: law test: `Thunk` has no generator: a law runs with generated values
 FAIL  app.Thunk.Ord.transitive.law
       seed 0: replay with `agl test --seed 0`
-      src/main.agl:95:6: law test: `Thunk` has no generator: a law runs with generated values
+      src/main.agl:82:6: law test: `Thunk` has no generator: a law runs with generated values
 
-9 tests: 2 passed, 7 failed
+8 tests: 2 passed, 6 failed

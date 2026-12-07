@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer type argument `E` of `f`: write it, as in `f<…>(…)`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 12
+      }
+    }
+  }
+]

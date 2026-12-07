@@ -267,11 +267,12 @@ impl<'c, 'a> Body<'c, 'a> {
         let Some(t) = t else {
             return Err(format!("internal error: no type for the order of `{name}`"));
         };
-        // An item type the checker left open (`Seq.empty().min()`): no
-        // package `cmp` can be meant, and the built-in order fails on a
-        // value it does not know rather than guess.
+        // The checker reports an undecided item type (E0210, decision
+        // T-9d), so checked input never reaches here.
         if mono::undecided(&t) {
-            return Ok(Some(OrdBy::Builtin));
+            return Err(format!(
+                "internal error: the order of `{name}` at a type the checker did not settle"
+            ));
         }
         match mono::resolve(self.cx, &Def::Prelude("Ord"), "cmp", &t) {
             Target::Func(f) => Ok(Some(OrdBy::Func(f))),
@@ -310,10 +311,10 @@ impl<'c, 'a> Body<'c, 'a> {
                     None => Ok(Some(id)),
                 }
             }
-            // A std constructor's type is not settled yet (SL-19).
-            Some(t) if mono::undecided(&t) => Err(not_built(
-                &format!("`{owner}.{name}` of a type the checker has not settled"),
-                "#149",
+            // The checker reports an undecided `T` (E0210, decision T-9d),
+            // so checked input never reaches here.
+            Some(t) if mono::undecided(&t) => Err(format!(
+                "internal error: `{owner}.{name}` of a type the checker did not settle"
             )),
             _ => Err(format!("internal error: no type for the codec of `{name}`")),
         }

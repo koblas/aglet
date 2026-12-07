@@ -41,6 +41,7 @@ mod pattern;
 mod reach;
 mod select;
 mod stand_in;
+mod undecided;
 mod wrapped;
 
 /// What a node's parent expects of it.
@@ -224,8 +225,13 @@ pub(crate) struct Walk<'e, 'a> {
     /// The spans of the diagnostics the earlier passes reported, sorted by
     /// start: an error inside a conversion silences its judgment.
     earlier_errs: Vec<Span>,
-    /// Variables a call that reported a diagnostic left undecided (SL-12).
+    /// Variables whose diagnostic is already reported: an E0210, E0330 or
+    /// other error that is their root cause.
     quiet_vars: Vec<u32>,
+    /// Variables the result of a call that reported a diagnostic, its
+    /// arguments' included, left undecided (SL-12): quiet for a `let`,
+    /// not for the call's own E0210 (decisions DI-5b, T-9d).
+    call_quiet: Vec<u32>,
     /// Open variables of a callee's parameter whose argument has an error
     /// (decision DI-5b): a member they leave open gets no E0210.
     err_fed: Vec<u32>,
@@ -238,6 +244,9 @@ pub(crate) struct Walk<'e, 'a> {
     /// Each `t.forall` callee and its `T`, judged once the file is typed
     /// (E0210 when nothing decided `T`).
     forall_sites: Vec<(u32, Ty)>,
+    /// Each generic call site of `facts.targs`, for E0210 when one of its
+    /// type arguments is undecided (decision T-9d).
+    targ_sites: HashMap<u32, undecided::Site>,
     /// Type arguments inferred at a call or constructor, judged against
     /// their parameter's bounds once the file is typed (design 018).
     bound_uses: Vec<BoundUse>,
@@ -281,6 +290,9 @@ pub(crate) struct Walk<'e, 'a> {
     api_sites: Vec<(Span, reach::Site)>,
     /// Callee nodes that name a package function or constant.
     item_reached: HashSet<u32>,
+    /// Callee nodes that name a std or prelude function or method, until
+    /// an argument gives one a function value (decision TL-11k).
+    std_callees: HashSet<u32>,
     /// Every node naming a package function, with the function.
     /// A dependency member is `None`: unchecked, so anything.
     fn_sites: Vec<(u32, Option<crate::items::Item>)>,
@@ -292,6 +304,12 @@ pub(crate) struct Walk<'e, 'a> {
     /// member (decision TL-11j). Settled once the walk knows which nodes
     /// are called.
     dispatch_sites: Vec<(u32, ParamId, Def, String)>,
+    /// Every member access that reaches `member` of every package impl
+    /// of an interface: the access node, the interface, the member, and
+    /// whether the node is a call by construction. Settled, like
+    /// `dispatch_sites`, once the walk knows which nodes are called
+    /// (decision TL-11k).
+    method_sites: Vec<(u32, Def, String, bool)>,
     /// What lowering reads (design 028).
     facts: Facts,
     /// Each `f` literal placeholder and its type, for `facts.show_tys`.
@@ -393,7 +411,14 @@ pub(crate) struct Walk<'e, 'a> {
 pub(crate) enum Reach {
     /// A function or constant of the package.
     Item(crate::items::Item),
-    Method(Def, String),
+    /// `member` of every package impl of `iface`; `taken` when named as a
+    /// value rather than called (`H.make`): only a call through a
+    /// function value may run it (decisions TL-6, TL-11k).
+    Method {
+        iface: Def,
+        member: String,
+        taken: bool,
+    },
     /// A member of a dependency: unchecked, so anything.
     Dependency,
     /// A std function whose DOC-SPEC 13 signature has a contract.
@@ -425,11 +450,7 @@ pub(crate) enum Reach {
     /// `R.of` of package refinement `R`, by its declaration's unit and
     /// node: it reads the constants in `R`'s bounds (decision TL-11).
     /// `taken` when named as a value rather than called.
-    Refine {
-        unit: usize,
-        decl: u32,
-        taken: bool,
-    },
+    Refine { unit: usize, decl: u32, taken: bool },
     /// A `json.decode` whose type holds type parameter `p` of the holder:
     /// each instance decodes `p`'s argument (decision TL-11e).
     DecodeParam(ParamId),
@@ -452,6 +473,11 @@ pub(crate) enum Reach {
         member: String,
         taken: bool,
     },
+    /// A call that proves every `requires` clause of its callee, package
+    /// function `Some(it)` or a std function, at its callee's `Item` or
+    /// `StdContract` span: it passes on no `Contract` for them (decision
+    /// API-6).
+    Proved(Option<crate::items::Item>),
 }
 
 impl Reach {
@@ -462,7 +488,7 @@ impl Reach {
         !matches!(
             self,
             Reach::Item(_)
-                | Reach::Method(..)
+                | Reach::Method { .. }
                 | Reach::Taken(_)
                 | Reach::ValueCall
                 | Reach::DecodeParam(_)
@@ -584,10 +610,12 @@ impl<'e, 'a> Walk<'e, 'a> {
             untyped_params: HashSet::new(),
             earlier_errs: Vec::new(),
             quiet_vars: Vec::new(),
+            call_quiet: Vec::new(),
             err_fed: Vec::new(),
             ambiguous: None,
             deferred_paths: Vec::new(),
             forall_sites: Vec::new(),
+            targ_sites: HashMap::new(),
             bound_uses: Vec::new(),
             self_eq: HashSet::new(),
             sc_written: Vec::new(),
@@ -605,9 +633,11 @@ impl<'e, 'a> Walk<'e, 'a> {
             reach: Vec::new(),
             api_sites: Vec::new(),
             item_reached: HashSet::new(),
+            std_callees: HashSet::new(),
             fn_sites: Vec::new(),
             of_sites: Vec::new(),
             dispatch_sites: Vec::new(),
+            method_sites: Vec::new(),
             called: HashSet::new(),
             facts: Facts::default(),
             placeholders: Vec::new(),
@@ -657,6 +687,7 @@ impl<'e, 'a> Walk<'e, 'a> {
         self.report_untyped_lits();
         self.closure_results();
         self.late_conversions();
+        self.undecided_calls();
         self.linearity();
         self.taken_functions();
         let lits = std::mem::take(&mut self.facts.lits);
@@ -933,6 +964,9 @@ impl Walk<'_, '_> {
         if self.ambiguous_member(span, expected, found) {
             return;
         }
+        // The E0200 is the root cause: no E0210 for what the value found
+        // leaves open, as `xs.map(None)`'s `T` (decision T-9d).
+        self.tab.free_vars(found, &mut self.quiet_vars);
         let (e, f) = (self.name_of(expected), self.name_of(found));
         let found = match self.tab.shallow(found) {
             Ty::Var(v) if self.tab.origin(v) == Some(Origin::IntLit) => {
@@ -970,6 +1004,9 @@ impl Walk<'_, '_> {
         if super::ty::has_unknown(&found, 0) || free.iter().any(|&v| fed.contains(&root(v))) {
             return true;
         }
+        // This E0210 is the root cause: the calls that left `found` open
+        // say nothing more (decision T-9d).
+        self.quiet_vars.extend(free);
         let names: Vec<String> = fits.iter().map(|f| self.name_of(f)).collect();
         let hn = self.env.def_name(self.unit, &head);
         let first = names.first().cloned().unwrap_or_default();
@@ -1509,12 +1546,16 @@ impl Walk<'_, '_> {
             SyntaxKind::LawDecl => {
                 if let Some(list) = self.ast.node_of(n, SyntaxKind::ParamList) {
                     for p in self.ast.nodes(list) {
-                        let ty = self
+                        let written = self
                             .ast
                             .nodes(p)
-                            .find(|&c| self.ast.kind(c).is_some_and(SyntaxKind::is_type))
+                            .find(|&c| self.ast.kind(c).is_some_and(SyntaxKind::is_type));
+                        let ty = written
                             .map(|c| self.env.lower(&self.scope, c))
                             .unwrap_or(Ty::Unknown);
+                        if let Some(c) = written {
+                            self.law_param_data(c, &ty);
+                        }
                         if let Some(&id) = self.res.binds.get(&p) {
                             self.bindings.insert(id, ty);
                         }
@@ -2340,6 +2381,8 @@ impl Walk<'_, '_> {
         else {
             return;
         };
+        // No E0210 for what the tail leaves open (decision T-9d).
+        self.tab.free_vars(t, &mut self.quiet_vars);
         self.error(
             "E0112",
             self.ast.token_span(at),
@@ -2525,6 +2568,9 @@ impl Walk<'_, '_> {
                 Ty::Unit
             }
             other => {
+                // The E0330 is the root cause: no E0210 for what it leaves
+                // open (decision T-9d).
+                self.tab.free_vars(&other, &mut self.quiet_vars);
                 let tn = self.name_of(&other);
                 let span = self.ast.span(n);
                 let risky = self.env.risky(&other);
@@ -2718,6 +2764,14 @@ impl Walk<'_, '_> {
             };
             self.push_reach(self.ast.span(n), site);
         }
+        for (n, iface, member, call) in std::mem::take(&mut self.method_sites) {
+            let site = Reach::Method {
+                iface,
+                member,
+                taken: !call && !self.called.contains(&n),
+            };
+            self.push_reach(self.ast.span(n), site);
+        }
         self.decode_reach();
         self.instance_reach();
     }
@@ -2809,7 +2863,9 @@ impl Walk<'_, '_> {
     }
 
     /// An argument of a call whose callee has no signature may reach any
-    /// package impl of the prelude interfaces.
+    /// package impl of the prelude interfaces. A std callee calls a
+    /// function value it is given; a lambda's body already counts for the
+    /// holder (decision TL-11k).
     fn arg_reach(&mut self, n: u32, t: &Ty) {
         let call = self
             .frames
@@ -2819,14 +2875,35 @@ impl Walk<'_, '_> {
         let Some(call) = call.filter(|f| f.kind == Some(SyntaxKind::CallExpr)) else {
             return;
         };
+        let call_node = call.node;
+        let callee = call.kids.first().cloned();
         // A callee with a signature calls package code only through its
         // bounds (recorded with them) or a function value; one with no
         // signature may call anything.
-        let untyped = call.kids.first().is_some_and(|(c, ct)| {
+        let untyped = callee.as_ref().is_some_and(|(c, ct)| {
             !self.item_reached.contains(c) && matches!(self.tab.shallow(ct), Ty::Unknown)
         });
         if untyped {
             self.open_site(self.ast.span(n), t);
+        }
+        let std_callee = callee.map(|(c, _)| c);
+        let mut e = self.ast.nodes(n).next();
+        while let Some(p) = e.filter(|&p| self.ast.kind(p) == Some(SyntaxKind::ParenExpr)) {
+            e = self.ast.nodes(p).next();
+        }
+        let lambda = e.is_some_and(|e| self.ast.kind(e) == Some(SyntaxKind::Lambda));
+        if !lambda
+            && matches!(self.tab.shallow(t), Ty::Fn(..))
+            && std_callee.is_some_and(|c| self.std_callees.remove(&c))
+        {
+            self.push_reach(self.ast.span(call_node), Reach::ValueCall);
+        }
+    }
+
+    /// Marks member or path `n` as a std or prelude callee when it is one.
+    pub(super) fn std_callee(&mut self, n: u32) {
+        if self.is_callee(n) {
+            self.std_callees.insert(n);
         }
     }
 
@@ -2849,11 +2926,21 @@ impl Walk<'_, '_> {
         }
     }
 
-    /// Records that the body holding node `n` reaches `member` of every
-    /// package impl of `iface`.
+    /// Records that the body holding member access `n` reaches `member`
+    /// of every package impl of `iface`: by a call, or, named as a value,
+    /// through a call through a function value. Whether `n` is called is
+    /// known only at the end of the walk ([`Self::taken_functions`]).
     fn reaches_method(&mut self, n: u32, iface: &Def, member: &str) {
-        let span = self.ast.span(n);
-        self.push_reach(span, Reach::Method(iface.clone(), member.to_string()));
+        let site = (n, iface.clone(), member.to_string(), false);
+        self.method_sites.push(site);
+    }
+
+    /// Records that the body holding call `call` (`I.m(…)`) calls `member`
+    /// of every package impl of `iface`: the call node, never named as a
+    /// value.
+    fn calls_method(&mut self, call: u32, iface: &Def, member: &str) {
+        let site = (call, iface.clone(), member.to_string(), true);
+        self.method_sites.push(site);
     }
 
     /// Settles the types of design 034's facts once the file is walked.
@@ -2955,7 +3042,12 @@ impl Walk<'_, '_> {
             .collect();
         if let (Some(recv), Some((_, rt))) = (receiver, &sig.receiver) {
             let rt = subst(rt, &map, 0);
-            self.try_unify(recv, &rt);
+            // A refinement's base decides a method of the base it reaches
+            // (decision T-9d).
+            if !self.try_unify(recv, &rt) {
+                let base = self.env.root_applied(&self.tab.resolve(recv));
+                self.try_unify(&base, &rt);
+            }
         }
         let own: Vec<Ty> = vars
             .iter()
@@ -2983,6 +3075,7 @@ impl Walk<'_, '_> {
         } else {
             own.clone()
         });
+        self.sig_site(n, &name, sig, from_receiver);
         if self.is_callee(n) {
             self.callees.insert(
                 n,
@@ -3020,6 +3113,10 @@ impl Walk<'_, '_> {
         let owner = subst(&c.owner, &map, 0);
         let built = resource.then_some(&owner);
         self.record_bound_uses(n, name, &vars, &|_| resource, (None, built));
+        // `Box` of `Box.make(…)` names the type, not a value.
+        if c.fields.is_empty() || !self.is_member_base(n) {
+            self.targ_site(n, name, Vec::new(), Vec::new());
+        }
         // Lowering builds a std constructor from its `std_ctors` fact.
         if !matches!(c.owner, Ty::Named(Def::Std(..), _)) {
             self.facts.ctors.insert(n, c.owner.clone());
@@ -3029,6 +3126,11 @@ impl Walk<'_, '_> {
         }
         let labeled = c.fields.len() > 1;
         if labeled && !self.is_callee(n) && !self.is_member_base(n) {
+            // The E0199 is the root cause: no E0210 for its type's
+            // arguments (decision T-9d).
+            for (_, v) in &vars {
+                self.tab.free_vars(v, &mut self.quiet_vars);
+            }
             self.ctor_not_value(n, &c);
             return Ty::Unknown;
         }
@@ -3274,6 +3376,7 @@ impl Walk<'_, '_> {
                         && let Some(sig) = self.env.std.function(sm.name, &member).map(Rc::clone)
                     {
                         self.std_fact(n, sm.name, &member);
+                        self.std_callee(n);
                         return self.sig_value(n, format!("{}.{member}", sm.name), &sig, None);
                     }
                     if !upper && let Some(t) = self.env.std.constant(sm.name, &member) {
@@ -3360,6 +3463,22 @@ impl Walk<'_, '_> {
         if let Some(r) = self.prelude_refinement_path(base) {
             if member == "of" {
                 self.facts.refine_of.insert(n, RefineOf::Prelude(r));
+                // `Natural.of(value: Int) -> Option<Natural>`, as a
+                // package refinement's `.of` (DOC-SPEC 12).
+                let t = Ty::prelude(r, Vec::new());
+                let sig = Sig {
+                    params: vec![Param {
+                        node: 0,
+                        name: "value".to_string(),
+                        labeled: false,
+                        mode: Mode::Read,
+                        ty: self.env.root(&t),
+                    }],
+                    result: Ty::prelude("Option", vec![t]),
+                    tparams: Vec::new(),
+                    receiver: None,
+                };
+                return self.sig_value(n, format!("{r}.of"), &sig, None);
             } else {
                 self.refinement_path_member(&Ty::prelude(r, Vec::new()), &member, span);
                 return Ty::Unknown;
@@ -3499,6 +3618,7 @@ impl Walk<'_, '_> {
                     .map(|r| ("self".to_string(), r));
                 interval::ReqSite {
                     call: call_node,
+                    at: callee_node,
                     callee,
                     args: receiver.into_iter().collect(),
                 }
@@ -3828,13 +3948,13 @@ impl Walk<'_, '_> {
         }
         match &f.callee {
             // A call that reported a diagnostic, its arguments' included:
-            // what its result leaves undecided gets no E0210 later
+            // what its result leaves undecided gets no E0210 at a `let`
             // (`let ys = xs.map(3)`, SL-12). The result keeps its variables,
             // so an annotation can still decide them.
             Some(c) => {
                 if self.out.len() > f.errs_at {
                     let r = self.tab.resolve(&c.result);
-                    self.tab.free_vars(&r, &mut self.quiet_vars);
+                    self.tab.free_vars(&r, &mut self.call_quiet);
                     self.feed_mismatched_args(f.node, c);
                 }
                 c.result.clone()
@@ -4003,6 +4123,13 @@ impl Walk<'_, '_> {
             Ty::Unknown => self.tab.shallow(&r),
             x => x,
         };
+        // An operand with an error decides nothing of the other one, which
+        // gets no E0210 (decision T-9d).
+        for (a, b) in [(&l, &r), (&r, &l)] {
+            if matches!(self.tab.walk(a), Ty::Unknown) {
+                self.tab.free_vars(b, &mut self.quiet_vars);
+            }
+        }
         if matches!(
             op,
             Punct::Lt
@@ -4147,6 +4274,39 @@ impl Walk<'_, '_> {
             format!("`{sym}` is not defined for `{tn}`: {fix}"),
         );
         false
+    }
+
+    /// E0250 at a law parameter's type `t`, written at node `n`, when no
+    /// `Self` or interface argument makes it `Data` (DOC-SPEC 6 and 12,
+    /// design 466): `Int` for each of them, then `is_data` is `No`. Not
+    /// when that type already has a diagnostic of its own (`Test` in a
+    /// shipped file, E0800; a name error; E0821): one root cause.
+    fn law_param_data(&mut self, n: u32, t: &Ty) {
+        let int = subst(t, &|_| Some(Ty::Prim(Prim::Int)), 0);
+        if self.env.is_data(&int) != Tri::No {
+            return;
+        }
+        let span = self.ast.span(n);
+        if self
+            .out
+            .iter()
+            .any(|d| span.start <= d.span.start && d.span.end <= span.end)
+        {
+            return;
+        }
+        let tn = self.name_of(t);
+        let why = if second_class(&int) {
+            format!("it is {}", capture::what(&int))
+        } else {
+            "it is or holds a function, a `Seq`, a resource or a handle".to_string()
+        };
+        self.error(
+            "E0250",
+            span,
+            format!(
+                "a law's parameters are generated, so each must be `Data`, and `{tn}` is not: {why}"
+            ),
+        );
     }
 
     /// E0250 when `==` or `!=` compares values of a type that is not
@@ -4592,6 +4752,11 @@ impl Walk<'_, '_> {
                     }
                     let d = super::kinds::unmet(self.env, self.unit, span, &t, &b, &who);
                     self.out.push(d);
+                    // The E0240 is the root cause: no E0210 for what the
+                    // bound's arguments leave open (decision T-9d).
+                    for a in &b.args {
+                        self.tab.free_vars(a, &mut self.quiet_vars);
+                    }
                     break;
                 }
             }
@@ -5077,11 +5242,22 @@ impl Walk<'_, '_> {
     /// its diagnostic already (SL-12), or by an argument with an error
     /// (DI-5b): `id(nope)` gives the E0199 alone (SH-11).
     fn quiet(&self, free: &[u32]) -> bool {
+        self.quiet_among(free, &[&self.quiet_vars, &self.err_fed, &self.call_quiet])
+    }
+
+    /// Whether every variable of `free` resolves to what a variable of
+    /// one of `sets` resolves to.
+    fn quiet_among(&self, free: &[u32], sets: &[&[u32]]) -> bool {
+        if free.is_empty() {
+            return true;
+        }
         let root = |v: u32| self.tab.resolve(&Ty::Var(v));
-        free.iter().all(|&v| {
-            let r = root(v);
-            (self.quiet_vars.iter().chain(&self.err_fed)).any(|&q| root(q) == r)
-        })
+        let roots: HashSet<Ty> = sets
+            .iter()
+            .flat_map(|s| s.iter())
+            .map(|&q| root(q))
+            .collect();
+        free.iter().all(|&v| roots.contains(&root(v)))
     }
 
     fn binding(&mut self, f: &Frame) {
@@ -5803,10 +5979,19 @@ impl Walk<'_, '_> {
             let mut prover = interval::Prover::new(self);
             prover.sites(&proofs, &mut found);
             prover.divisors(&self.div_sites, &mut found);
-            let proved = prover.requires(&self.req_sites, &mut found);
+            let (proved, all_proved) = prover.requires(&self.req_sites, &mut found);
             let fits = prover.fits(&self.arith_sites, &abs_callees);
             self.facts.proved.extend(proved);
             self.facts.fits.extend(fits);
+            if self.env.api {
+                for (at, callee) in all_proved {
+                    let item = match callee {
+                        interval::Callee::Fn(it) => Some(it),
+                        interval::Callee::Std(_) => None,
+                    };
+                    self.push_reach(self.ast.span(at), Reach::Proved(item));
+                }
+            }
         }
         self.out.append(&mut found);
         self.opaque_mut_args();

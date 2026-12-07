@@ -1,0 +1,5 @@
+module app
+
+pub fn mk<T>() -> List<T> {
+  []
+}

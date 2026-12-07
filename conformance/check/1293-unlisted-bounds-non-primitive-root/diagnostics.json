@@ -1,0 +1,157 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 38,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `List<Int>`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0254",
+    "docs": "agl explain E0254",
+    "fixes": [],
+    "message": "the bases of `C2` lead back to it, so it has no root: it refines `C1`, which refines `C2`; a chain of refinement bases must end at a type that is not a refinement",
+    "related": [
+      {
+        "message": "`C1` refines `C2` here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 20
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 20
+          }
+        }
+      }
+    ],
+    "rule": "refinement-base-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Option<Int>`, found an integer literal",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Option<Int>`, found an integer literal",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `N`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 30
+      }
+    }
+  }
+]

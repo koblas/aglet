@@ -3,8 +3,10 @@
 //! DOC-SPEC 12, "Every interface law runs against every implementation";
 //! design 438, decisions LT-1 to LT-6).
 //!
-//! Each non-generic `impl` declared in a shipped or unit-test file gets one
-//! test per law: a written law is lowered as an instance with `Self` and
+//! Each `impl` declared in a package file gets one test per law, a
+//! generic one at each instance the package uses (design 466); an
+//! integration file's run only under `--integration`. A written law is
+//! lowered as an instance with `Self` and
 //! the interface's parameters bound to the `impl`'s types; a law of a
 //! prelude interface is built here as a function. A law the operator
 //! table states in prose runs only when the implementing type is `Data`,
@@ -16,11 +18,11 @@
 use super::body::Cx;
 use super::mono::{self, Target};
 use super::{Ids, Input, codec, impl_iface};
-use crate::modules::FileKind;
 use crate::syntax::Ast;
-use crate::types::{Def, Env, ImplEntry, ParamId, Tri, Ty};
+use crate::types::{Def, Env, ImplEntry, ParamId, Tri, Ty, fit};
 use agl_ir::{self as ir, Arg, BinOp, Expr, FuncId, Loc, Overflow, Pat, UnOp};
 use agl_syntax::SyntaxKind;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 /// Enters every law of a package interface as a generic declaration: it
@@ -56,41 +58,175 @@ pub(super) fn register(input: &Input<'_>, ids: &mut Ids) {
     }
 }
 
-/// The package's law tests: by unit, then `impl` source order, then the
-/// interface's law order.
+/// A generic `impl` at an instance the package uses: the `impl` (unit,
+/// `ImplDecl` node) and what each of its type parameters stands for.
+pub(super) struct Used {
+    unit: usize,
+    node: u32,
+    pairs: Vec<(ParamId, Ty)>,
+}
+
+/// The instances of generic `impl`s that lowering the package's functions,
+/// constants and tests needed so far (design 466, LT-1): an instance of
+/// one of its methods (an interface member resolved through it makes
+/// one), and a bound it satisfies of a type parameter of an instance or of
+/// a used instance of a generic `impl`, followed to a fixed point. One per
+/// (`impl`, `Self`).
+pub(super) fn used_instances(input: &Input<'_>, made: &mono::Mono) -> Vec<Used> {
+    let env = input.env;
+    let generic = |e: &ImplEntry<'_>| tested(input, e) && is_generic(input, e);
+    if !env.impls.iter().any(&generic) {
+        return Vec::new();
+    }
+    let mut by_method: HashMap<(usize, u32), &ImplEntry<'_>> = HashMap::new();
+    for e in env.impls.iter().filter(|e| generic(e)) {
+        for it in e.methods.values() {
+            by_method.insert((it.unit, it.node), e);
+        }
+    }
+    let mut seen: HashSet<(usize, u32, Ty)> = HashSet::new();
+    let mut out: Vec<Used> = Vec::new();
+    let add = |e: &ImplEntry<'_>, t: &Ty, seen: &mut HashSet<_>, out: &mut Vec<Used>| {
+        let Some(pairs) = impl_pairs(env, e, t) else {
+            return;
+        };
+        let target = mono::apply(&pairs, &e.target);
+        if mono::concrete(&target) && seen.insert((e.unit, e.node, target)) {
+            out.push(Used {
+                unit: e.unit,
+                node: e.node,
+                pairs,
+            });
+        }
+    };
+    // The generic `impl`s each bound of `pairs` is met by, at its type.
+    let by_bound = |pairs: &[(ParamId, Ty)]| {
+        let mut found = Vec::new();
+        for (p, t) in pairs {
+            for b in env.bounds(p) {
+                if let Some(e) = env.impl_for(t, &b.iface).filter(|e| generic(e)) {
+                    found.push((e, t.clone()));
+                }
+            }
+        }
+        found
+    };
+    for m in made.made() {
+        if let Some(e) = by_method.get(&(m.unit, m.node)) {
+            add(e, &mono::apply(&m.pairs, &e.target), &mut seen, &mut out);
+        }
+        for (e, t) in by_bound(&m.pairs) {
+            add(e, &t, &mut seen, &mut out);
+        }
+    }
+    // A used instance's own bounds are used at its type arguments: each
+    // step's type is a part of one already seen and each (`impl`, `Self`)
+    // is added once, so this ends.
+    let mut next = 0;
+    while let Some(u) = out.get(next) {
+        for (e, t) in by_bound(&u.pairs) {
+            add(e, &t, &mut seen, &mut out);
+        }
+        next += 1;
+    }
+    out
+}
+
+/// What each of generic `impl` `e`'s type parameters stands for when its
+/// target is `t`.
+fn impl_pairs(env: &Env<'_>, e: &ImplEntry<'_>, t: &Ty) -> Option<Vec<(ParamId, Ty)>> {
+    let mut binds = Vec::new();
+    if !fit(&e.target, e.node, t, 0, &mut binds) {
+        return None;
+    }
+    let ast = env.ast(e.unit)?;
+    Env::tparam_names(&ast, e.node)
+        .into_iter()
+        .enumerate()
+        .map(|(index, n)| {
+            let id = ParamId {
+                unit: e.unit,
+                owner: e.node,
+                index,
+                name: Rc::from(n.as_str()),
+            };
+            let b = binds.iter().find(|(i, _)| *i == index)?;
+            Some((id, b.1.clone()))
+        })
+        .collect()
+}
+
+/// An `impl` at the `Self` its law tests run for.
+struct Subject<'e, 'a> {
+    e: &'e ImplEntry<'a>,
+    target: Ty,
+    /// The interface's type arguments at `target`.
+    iface_args: Vec<Ty>,
+    /// `target` shown, for the order of a generic `impl`'s instances.
+    shown: String,
+}
+
+/// The package's law tests (LT-4): by unit, then `impl` source order, a
+/// generic `impl`'s instances by `Self` shown, then the interface's law
+/// order. A generic `impl` is tested at each instance in `used`.
 pub(super) fn law_tests<'c>(
     input: &Input<'_>,
     cx_for: &dyn Fn(usize) -> Option<Cx<'c>>,
+    used: &[Used],
 ) -> Vec<ir::ContractTest> {
     let env = input.env;
-    let mut impls: Vec<(usize, u32, &ImplEntry<'_>)> = env
-        .impls
-        .iter()
-        .filter(|e| tested(input, e))
-        .filter_map(|e| {
-            let ast = env.ast(e.unit)?;
-            Some((e.unit, ast.span(e.node).start, e))
-        })
-        .collect();
-    impls.sort_by_key(|&(unit, at, _)| (unit, at));
+    let mut subjects: Vec<(usize, u32, Subject<'_, '_>)> = Vec::new();
+    for e in env.impls.iter().filter(|e| tested(input, e)) {
+        let Some(at) = env.ast(e.unit).map(|ast| ast.span(e.node).start) else {
+            continue;
+        };
+        if !is_generic(input, e) {
+            if mono::concrete(&e.target) {
+                let s = Subject {
+                    e,
+                    target: e.target.clone(),
+                    iface_args: e.iface_args.clone(),
+                    shown: String::new(),
+                };
+                subjects.push((e.unit, at, s));
+            }
+            continue;
+        }
+        for u in used.iter().filter(|u| (u.unit, u.node) == (e.unit, e.node)) {
+            let target = mono::apply(&u.pairs, &e.target);
+            let s = Subject {
+                e,
+                shown: env.show_ty(e.unit, &target),
+                target,
+                iface_args: e
+                    .iface_args
+                    .iter()
+                    .map(|a| mono::apply(&u.pairs, a))
+                    .collect(),
+            };
+            subjects.push((e.unit, at, s));
+        }
+    }
+    subjects.sort_by(|a, b| (a.0, a.1, &a.2.shown).cmp(&(b.0, b.1, &b.2.shown)));
     let mut out = Vec::new();
-    for (_, _, e) in impls {
+    for (_, _, s) in &subjects {
+        let (e, t) = (s.e, &s.target);
         let (Some(cx), Some(ast)) = (cx_for(e.unit), env.ast(e.unit)) else {
             continue;
         };
-        let Some(head) = Head::of(input, &ast, e) else {
+        let Some(head) = Head::of(input, &ast, s) else {
             continue;
         };
         match &e.iface {
             Some(Def::Pkg { module, name }) => {
-                out.extend(written(input, &cx, cx_for, &head, e, (*module, name)));
+                out.extend(written(input, &cx, cx_for, &head, s, (*module, name)));
             }
             Some(Def::Prelude(i)) => {
-                let data = env.is_data(&e.target) == Tri::Yes;
+                let data = env.is_data(t) == Tri::Yes;
                 // `+` and `*` are not associative on `Float` (operator
                 // table), nor on a type that holds one.
-                let float = data && codec::holds_float(&cx, codec::codec(&cx, &e.target));
-                for &law in builtin_laws(env, i, &e.target) {
+                let float = data && codec::holds_float(&cx, codec::codec(&cx, t));
+                for &law in builtin_laws(env, i, t) {
                     if float && law.associative() {
                         continue;
                     }
@@ -98,13 +234,13 @@ pub(super) fn law_tests<'c>(
                     // `Ord`'s are `law` blocks, so a type with no generator
                     // fails them as not built, as a written law (LT-2).
                     let args = if data {
-                        args(&cx, &e.target, law)
+                        args(&cx, t, law)
                     } else if law.written() {
-                        codec::not_generated(&cx, no_generator(env, e.unit, &e.target))
+                        codec::not_generated(&cx, no_generator(env, e.unit, t))
                     } else {
                         continue;
                     };
-                    let func = builtin(&cx, &head, law, &e.target);
+                    let func = builtin(&cx, &head, law, t);
                     out.push(head.test(law.name(), func, args, !law.written()));
                 }
             }
@@ -114,35 +250,73 @@ pub(super) fn law_tests<'c>(
     out
 }
 
-/// Whether `impl` entry `e` gets law tests (LT-1): declared in a shipped
-/// or unit-test file, not a doc example's, with no type parameters, and
-/// taking part in lookup.
+/// Whether `impl` entry `e` gets law tests (LT-1): declared in a package
+/// file, not a doc example's, and taking part in lookup. A generic one
+/// is tested at the instances the package uses.
 fn tested(input: &Input<'_>, e: &ImplEntry<'_>) -> bool {
-    let kind = input.pkg.kind.get(e.unit);
-    let file = matches!(kind, Some(FileKind::Shipped | FileKind::UnitTest))
+    input.pkg.kind.get(e.unit).is_some()
         && input
             .units
             .get(e.unit)
-            .is_some_and(|u| u.synthetic.is_none());
-    file && e.over_base.is_none()
+            .is_some_and(|u| u.synthetic.is_none())
+        && e.over_base.is_none()
         && !e.inert_op
-        && mono::concrete(&e.target)
-        && input
-            .env
-            .ast(e.unit)
-            .is_some_and(|ast| ast.node_of(e.node, SyntaxKind::TypeParams).is_none())
+}
+
+/// Whether `impl` entry `e` has type parameters.
+fn is_generic(input: &Input<'_>, e: &ImplEntry<'_>) -> bool {
+    input
+        .env
+        .ast(e.unit)
+        .is_some_and(|ast| ast.node_of(e.node, SyntaxKind::TypeParams).is_some())
+}
+
+/// Whether law tests at `Self = t` of an `impl` in `unit` run only under
+/// `agl test --integration`: the `impl` is in an integration test file,
+/// or `t` names a type declared in one (usable only there, E0821).
+fn integration_only(input: &Input<'_>, unit: usize, t: &Ty) -> bool {
+    if input.pkg.is_integration(unit) {
+        return true;
+    }
+    let mut work = vec![t];
+    while let Some(t) = work.pop() {
+        match t {
+            Ty::Named(d, args) => {
+                if let Def::Pkg { module, name } = d
+                    && let Some(it) = input
+                        .env
+                        .table(*module)
+                        .and_then(|tb| tb.types.get(&**name))
+                    && input.pkg.is_integration(it.unit)
+                {
+                    return true;
+                }
+                work.extend(args);
+            }
+            Ty::Tuple(ts) | Ty::Union(ts) => work.extend(ts),
+            Ty::Fn(ps, r) => {
+                work.extend(ps.iter().map(|(_, p)| p));
+                work.push(r);
+            }
+            _ => {}
+        }
+    }
+    false
 }
 
 /// What names and places an `impl`'s law tests.
 struct Head {
-    /// `app.Version.Ord`.
+    /// `app.Version.Ord`, or `app.Pair<Int>.Ord` at an instance.
     prefix: String,
     /// The interface name in the `impl` header.
     loc: Loc,
+    /// Runs only under `agl test --integration`.
+    integration: bool,
 }
 
 impl Head {
-    fn of(input: &Input<'_>, ast: &Ast<'_>, e: &ImplEntry<'_>) -> Option<Head> {
+    fn of(input: &Input<'_>, ast: &Ast<'_>, s: &Subject<'_, '_>) -> Option<Head> {
+        let e = s.e;
         let u = input.units.get(e.unit)?;
         let mpath = input
             .pkg
@@ -153,7 +327,7 @@ impl Head {
         let lc = u.file.line_col(ast.token_span(iface).start);
         // The whole type, so `impl Z for List<Int>` and `for List<Bool>`
         // name tests of their own.
-        let owner = input.env.show_ty(e.unit, &e.target);
+        let owner = input.env.show_ty(e.unit, &s.target);
         Some(Head {
             prefix: format!("{mpath}.{owner}.{}", ast.text(iface)),
             loc: Loc {
@@ -161,6 +335,7 @@ impl Head {
                 line: lc.line,
                 col: lc.col,
             },
+            integration: integration_only(input, e.unit, &s.target),
         })
     }
 
@@ -174,21 +349,22 @@ impl Head {
             loc: self.loc,
             kind: ir::TestKind::Law,
             discard_overflow: prose,
+            integration: self.integration,
         }
     }
 }
 
 /// The tests of the written laws of package interface `iface` (its module
-/// and name), for `impl` entry `e`.
+/// and name), for subject `s`.
 fn written<'c>(
     input: &Input<'_>,
     cx: &Cx<'_>,
     cx_for: &dyn Fn(usize) -> Option<Cx<'c>>,
     head: &Head,
-    e: &ImplEntry<'_>,
+    s: &Subject<'_, '_>,
     iface: (usize, &str),
 ) -> Vec<ir::ContractTest> {
-    let env = input.env;
+    let (env, e) = (input.env, s.e);
     let mut out = Vec::new();
     let Some(it) = env.table(iface.0).and_then(|tb| tb.types.get(iface.1)) else {
         return out;
@@ -206,7 +382,7 @@ fn written<'c>(
                 index,
                 name: Rc::from(n.as_str()),
             };
-            (id, e.iface_args.get(index).cloned().unwrap_or(Ty::Unknown))
+            (id, s.iface_args.get(index).cloned().unwrap_or(Ty::Unknown))
         })
         .collect();
     pairs.push((
@@ -216,7 +392,7 @@ fn written<'c>(
             index: usize::MAX,
             name: Rc::from("Self"),
         },
-        e.target.clone(),
+        s.target.clone(),
     ));
     for law in iast.nodes(it.node) {
         if iast.kind(law) != Some(SyntaxKind::LawDecl) {
