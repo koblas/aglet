@@ -281,6 +281,11 @@ pub(crate) struct Walk<'e, 'a> {
     /// Every `R.of` of a package refinement, with its declaration's unit
     /// and node.
     of_sites: Vec<(u32, usize, u32)>,
+    /// Every good call or naming of a member through a bound on a bare
+    /// type parameter: the node, the parameter, the interface and the
+    /// member (decision TL-11j). Settled once the walk knows which nodes
+    /// are called.
+    dispatch_sites: Vec<(u32, ParamId, Def, String)>,
     /// What lowering reads (design 028).
     facts: Facts,
     /// Each `f` literal placeholder and its type, for `facts.show_tys`.
@@ -415,6 +420,17 @@ pub(crate) enum Reach {
         targs: Vec<(ParamId, Ty)>,
         taken: bool,
     },
+    /// A call of `member` of `iface` through a bound on the holder's type
+    /// parameter `param`: each instance's argument for `param` picks the
+    /// impl it runs (decision TL-11j). `taken` when the member is named as
+    /// a value rather than called (`H.make`): only a call through a
+    /// function value may run it (decision TL-6).
+    BoundDispatch {
+        param: ParamId,
+        iface: Def,
+        member: String,
+        taken: bool,
+    },
 }
 
 impl Reach {
@@ -430,6 +446,7 @@ impl Reach {
                 | Reach::ValueCall
                 | Reach::DecodeParam(_)
                 | Reach::Instance { .. }
+                | Reach::BoundDispatch { .. }
         )
     }
 }
@@ -568,6 +585,7 @@ impl<'e, 'a> Walk<'e, 'a> {
             item_reached: HashSet::new(),
             fn_sites: Vec::new(),
             of_sites: Vec::new(),
+            dispatch_sites: Vec::new(),
             called: HashSet::new(),
             facts: Facts::default(),
             placeholders: Vec::new(),
@@ -2667,6 +2685,15 @@ impl Walk<'_, '_> {
             self.reach
                 .push((self.ast.span(n), Reach::Refine { unit, decl, taken }));
         }
+        for (n, param, iface, member) in std::mem::take(&mut self.dispatch_sites) {
+            let site = Reach::BoundDispatch {
+                param,
+                iface,
+                member,
+                taken: !self.called.contains(&n),
+            };
+            self.push_reach(self.ast.span(n), site);
+        }
         self.decode_reach();
         self.instance_reach();
     }
@@ -2784,6 +2811,18 @@ impl Walk<'_, '_> {
     fn reaches_bound(&mut self, n: u32, iface: &Def, member: &str) {
         self.reaches_method(n, iface, member);
         self.push_reach(self.ast.span(n), Reach::Open);
+    }
+
+    /// Records a good call at node `n` of `member` of `iface` through a
+    /// bound on receiver type `recv`: when it is a bare type parameter,
+    /// each instance of the holder picks the impl (decision TL-11j).
+    /// Whether `n` is called is known only at the end of the walk
+    /// ([`Self::taken_functions`]).
+    fn dispatches_on(&mut self, n: u32, recv: &Ty, iface: &Def, member: &str) {
+        if let Ty::Param(p) = self.tab.shallow(recv) {
+            let site = (n, p.clone(), iface.clone(), member.to_string());
+            self.dispatch_sites.push(site);
+        }
     }
 
     /// Records that the body holding node `n` reaches `member` of every

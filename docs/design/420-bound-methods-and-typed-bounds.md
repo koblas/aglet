@@ -77,7 +77,7 @@ Holder.load`), instantiates the impl's parameters as inference variables, which
 `instance_edges` then reach the decoded refinements. Checked on main at e3f9399c: each such site is
 E0260 today. The slice pins it with `0086` and `1274` and records TL-11h. Not covered: an impl
 method reached through an interface bound (`fn via<H: Loader>(h: H)`), whose dispatch edge carries
-no type arguments: deferred, #442.
+no type arguments: deferred, #442 (done in design 442).
 
 **Worklist (#430), `types/consts.rs`.** `instance_edges` indexes instances by callee; a queue
 starts with every instance; popping one adds its parameters to `decodes[from]`, and when that grows

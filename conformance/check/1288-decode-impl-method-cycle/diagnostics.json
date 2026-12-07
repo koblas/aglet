@@ -1,0 +1,72 @@
+[
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `cap` needs its own value: its initializer calls `via`, which calls `Plain.load`, which checks a value against `Capped`, which reads `cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 19,
+            "line": 35
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 35
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `gen_cap` needs its own value: its initializer checks a value against `GenCapped`, which reads `gen_cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 27,
+            "line": 59
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 20,
+            "line": 59
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 59
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 59
+      }
+    }
+  }
+]

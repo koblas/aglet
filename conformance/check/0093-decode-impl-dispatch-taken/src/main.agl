@@ -1,0 +1,101 @@
+module app
+
+import std.json
+
+// A generic function named as a value runs nothing until a call through
+// a function value: the impl method its bound call dispatches to is
+// reached only through such a call, so a constant whose function names
+// the instance and never calls a function value has no cycle (decisions
+// TL-6, TL-11j).
+
+interface Loader {
+  fn load(self) -> Int
+}
+
+type Holder<T> = { item: Option<T> }
+
+impl<T: Json> Loader for Holder<T> {
+  fn load(self) -> Int {
+    match json.decode<T>("null") {
+      Ok(_) => 1,
+      Err(_) => 0,
+    }
+  }
+}
+
+fn via<H: Loader>(h: H) -> Int {
+  h.load()
+}
+
+type TakenCapped = Int in 0..=taken_cap
+
+type TakenBox = { c: TakenCapped }
+
+let taken_cap: Int = named()
+
+fn named() -> Int {
+  let f: fn(Holder<TakenBox>) -> Int = via
+  return [f].len()
+}
+
+// The instance named as a value is at the caller's own parameter: the
+// bound call it lifts into the caller stays taken, so the caller's
+// instance at `Holder<LiftBox>` reaches `load` only through a call
+// through a function value.
+type LiftCapped = Int in 0..=lift_cap
+
+type LiftBox = { c: LiftCapped }
+
+fn no_lift_box() -> Option<LiftBox> { None }
+
+fn lift<U: Loader>(u: U) -> Int {
+  let f: fn(U) -> Int = via
+  return [f].len()
+}
+
+let lift_cap: Int = lift(Holder(no_lift_box()))
+
+// The same, one generic function further up.
+type UpCapped = Int in 0..=up_cap
+
+type UpBox = { c: UpCapped }
+
+fn no_up_box() -> Option<UpBox> { None }
+
+fn names_via<H: Loader>(h: H) -> Int {
+  let f: fn(H) -> Int = via
+  return [f].len()
+}
+
+fn up<H: Loader>(h: H) -> Int {
+  names_via(h)
+}
+
+let up_cap: Int = up(Holder(no_up_box()))
+
+// An associated function of the bound named as a value, never called.
+interface Maker {
+  fn make() -> Int
+}
+
+impl<T: Json> Maker for Holder<T> {
+  fn make() -> Int {
+    match json.decode<T>("null") {
+      Ok(_) => 1,
+      Err(_) => 0,
+    }
+  }
+}
+
+type MakeCapped = Int in 0..=make_cap
+
+type MakeBox = { c: MakeCapped }
+
+fn no_make_box() -> Option<MakeBox> { None }
+
+fn names_make<H: Maker>(h: H) -> Int {
+  let m: fn() -> Int = H.make
+  return [m].len()
+}
+
+let make_cap: Int = names_make(Holder(no_make_box()))
