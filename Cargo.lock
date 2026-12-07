@@ -8,6 +8,7 @@ version = "0.1.0"
 dependencies = [
  "agl-check",
  "agl-interp",
+ "agl-ir",
  "agl-syntax",
  "clap",
  "serde_json",

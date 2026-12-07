@@ -29,7 +29,7 @@ pub(crate) use env::{
     Env, ImplEntry, STD_RESOURCES, TEST, fit, prelude_ctor, result_type, trap_fields,
 };
 pub(crate) use impls::{law_data, mismatched};
-pub(crate) use infer::{Dispatch, Facts, Reach, RefineOf};
+pub(crate) use infer::{Dispatch, Facts, Reach, RefineOf, std_may_overflow};
 pub(crate) use std_sigs::{StdShape, StdSigs};
 pub(crate) use ty::{Def, Mode, ParamId, Ty, plain, subst};
 pub(crate) use ty::{MAX_DEPTH, Prim, Tri};

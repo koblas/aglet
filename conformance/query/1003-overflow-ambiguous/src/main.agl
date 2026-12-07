@@ -1,0 +1,17 @@
+module app
+
+type Cart = { n: Int }
+
+type Bag = { n: Int }
+
+impl Cart {
+  fn grow(self, by: Int) -> Int {
+    self.n + by
+  }
+}
+
+impl Bag {
+  fn grow(self, by: Int) -> Int {
+    self.n * by
+  }
+}

@@ -1,0 +1,13 @@
+module app
+
+fn forms(a: Int8, u: UInt8; v: UInt8, w: UInt64, f: Float, n: Int) -> Float
+  requires n + 1 > 0
+{
+  let x: Int8 = -128
+  let d = u - v
+  let m = w * w
+  let s = a.add(a)
+  let g = f * 2.0 + -f
+  let r = a % 3
+  return g + x.to_float() + d.to_float() + m.to_float() + s.to_float() + r.to_float()
+}

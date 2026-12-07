@@ -1,0 +1,7 @@
+module app
+
+fn bump(n: mut Int)
+  ensures n == old(n + 1)
+{
+  n = n + 1
+}

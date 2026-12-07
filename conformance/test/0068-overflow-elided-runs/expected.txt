@@ -1,0 +1,8 @@
+ok    app.test_elided_sum_at_its_edge
+ok    app.test_elided_division_at_min
+ok    app.test_elided_negation_at_its_edge
+ok    app.test_elided_abs_at_its_edge
+ok    app.test_elided_difference_at_its_edge
+ok    app.test_elided_product_at_its_edge
+
+6 tests: 6 passed, 0 failed

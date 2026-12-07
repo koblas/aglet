@@ -1,0 +1,9 @@
+module app
+
+fn twice<T: Add>(x: T) -> T {
+  x + x
+}
+
+fn use_both(a: Int, b: Int8) -> Int {
+  twice(a) + Int(twice(b))
+}

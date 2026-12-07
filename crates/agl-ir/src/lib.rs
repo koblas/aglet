@@ -11,6 +11,7 @@
 //! [`Expr::Unsupported`] node, which fails the test that reaches it.
 
 pub mod pattern;
+pub mod query;
 
 use std::sync::Arc;
 
@@ -434,6 +435,20 @@ pub enum BinOp {
     Ge,
 }
 
+/// Whether an operation checks that its integer result fits its type
+/// (DOC-SPEC 4, "Overflow"; design 437).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Overflow {
+    /// It cannot trap `Overflow`: a comparison, `%`, `!`, or an operand
+    /// that is not a built-in integer.
+    None,
+    /// An integer operation that keeps its range check.
+    Checked,
+    /// The interval rules (DOC-SPEC 12) prove its result lies in its
+    /// type's range: no check is run.
+    Proved,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UnOp {
     Neg,
@@ -510,6 +525,9 @@ pub enum Expr {
         /// The package stream its type argument is, for `Reader.over`,
         /// `Reader.sized` and `Writer.over` (design 044).
         stream: Option<StreamImpl>,
+        /// `Checked` for an integer member that can trap `Overflow`
+        /// (`abs`, `pow`, `gcd`, `lcm`); only `abs` may be `Proved`.
+        overflow: Overflow,
     },
     /// A named function used as a value.
     Func(FuncId),
@@ -529,6 +547,11 @@ pub enum Expr {
         /// `Writer.over` used as a value, chosen for its type argument
         /// (#201).
         stream: Option<StreamImpl>,
+        /// Where the member is named.
+        loc: Loc,
+        /// `Checked` for a member that can trap `Overflow` (`gcd`, `lcm`):
+        /// `agl query overflow` lists it where it is named (QY-3).
+        overflow: Overflow,
     },
     /// A lambda: evaluating it makes a closure holding its captures.
     Closure(LambdaId),
@@ -587,12 +610,17 @@ pub enum Expr {
         op: UnOp,
         expr: Box<Expr>,
         loc: Loc,
+        overflow: Overflow,
     },
+    /// `loc` is the expression's start, where a trap is reported; `op_at`
+    /// is the operator's, which `agl query overflow` prints (design 437).
     Binary {
         op: BinOp,
         lhs: Box<Expr>,
         rhs: Box<Expr>,
         loc: Loc,
+        op_at: Loc,
+        overflow: Overflow,
     },
     And(Box<Expr>, Box<Expr>),
     Or(Box<Expr>, Box<Expr>),

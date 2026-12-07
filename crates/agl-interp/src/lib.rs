@@ -263,6 +263,9 @@ pub struct TestRun {
     /// How many `requires` clauses the run evaluated, outside spawned
     /// tasks: a clause a call proves is not (design 436).
     pub requires_checked: u64,
+    /// How many integer range checks the run made, outside spawned tasks:
+    /// an operation proved to fit makes none (design 437).
+    pub overflow_checked: u64,
 }
 
 impl TestRun {
@@ -360,6 +363,7 @@ pub fn run_tests_in(
     interp.warm_constants();
     // Only the tests' clauses are counted.
     interp.requires_checked = 0;
+    interp.overflow_checked = 0;
     let mut run = TestRun::default();
     for t in &prog.tests {
         if opts.filter.is_some_and(|f| !t.name.contains(f)) || (t.integration && !opts.integration)
@@ -416,6 +420,7 @@ pub fn run_tests_in(
         run.results.push(result);
     }
     run.requires_checked = interp.requires_checked;
+    run.overflow_checked = interp.overflow_checked;
     run
 }
 

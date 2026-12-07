@@ -1,0 +1,2 @@
+src/main.agl:4:7-4:11: error[E0200] expected `Int`, found `Bool` (type-mismatch)
+  docs: agl explain E0200

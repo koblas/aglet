@@ -1,0 +1,58 @@
+module app
+
+import std.task
+
+// Each statement and expression form holds one kept `+` on a full-range
+// `Int`, one form a line; no condition bounds `k` from above.
+
+type Box = { n: Int }
+
+fn parse(n: Int) -> Result<Int, String> {
+  if n < 0 {
+    Err("negative")
+  } else {
+    Ok(n)
+  }
+}
+
+fn note(log: Log, n: Int) {
+  log.info(f"{n}")
+}
+
+fn forms(k: Int, xs: List<Int>, log: Log, io: Io) -> Result<Int, String> {
+  var t = 0
+  while t > k + 1 {
+    break
+  }
+  for i in 0..k + 2 {
+    t = i
+  }
+  for x in xs {
+    t = x + 3
+  }
+  while let Some(y) = xs.first() {
+    t = y + 4
+    break
+  }
+  guard let Ok(g) = parse(k + 5) else e {
+    return Err(e)
+  }
+  assert k + 6 > 0, "positive"
+  defer note(log, k + 7)
+  let m = match t {
+    0 => k + 8,
+    _ => 0,
+  }
+  let c = if t > 0 { k + 9 } else { 0 }
+  let v = parse(k + 10)?
+  let b = Box(k + 11)
+  let (p, q) = (k + 12, 0)
+  let l = [k + 13]
+  let s = f"{k + 14}"
+  let (_, rx) = task.channel<Int>(io, capacity: 1)
+  let z = select {
+    n = rx.recv(io) => n.or(k + 15),
+  }
+  log.info(f"{g} {m} {c} {b.n} {p} {q} {l.len()} {s} {z.or(0)}")
+  return Ok(v)
+}

@@ -1,0 +1,10 @@
+src/main.agl:9:11 gcd
+src/main.agl:10:11 lcm
+src/main.agl:11:11 pow
+src/main.agl:12:11 abs
+src/main.agl:14:11 lcm
+src/main.agl:15:12 +
+src/main.agl:15:16 +
+src/main.agl:15:20 +
+src/main.agl:15:29 +
+src/main.agl:15:38 +

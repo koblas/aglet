@@ -1,0 +1,4 @@
+{"col":13,"line":8,"op":"*","path":"src/main.agl"}
+{"col":11,"line":9,"op":"neg","path":"src/main.agl"}
+{"col":35,"line":10,"op":"+","path":"src/main.agl"}
+{"col":37,"line":10,"op":"pow","path":"src/main.agl"}

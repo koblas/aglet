@@ -1,0 +1,8 @@
+src/main.agl:9:17 +
+src/main.agl:10:13 *
+src/main.agl:12:11 neg
+src/main.agl:14:11 abs
+src/main.agl:16:11 pow
+src/main.agl:17:57 +
+src/main.agl:17:61 +
+src/main.agl:17:65 +

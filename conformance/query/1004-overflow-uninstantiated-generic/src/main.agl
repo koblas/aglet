@@ -1,0 +1,7 @@
+module app
+
+// A generic function with no caller has no instance, so no lowered body
+// to list (QY-2): a usage error.
+fn twice<T: Add>(x: T) -> T {
+  x + x
+}

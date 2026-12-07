@@ -1,0 +1,17 @@
+FAIL  app.test_kept_sum_traps
+      src/main_test.agl:8:3: trap Overflow: the result does not fit `Int8`
+ok    app.test_kept_sum_in_range
+FAIL  app.test_a_let_of_a_sum_is_not_its_refinement
+      src/main_test.agl:17:10: trap Overflow: the result does not fit `Int`
+FAIL  app.test_kept_division_traps_at_min
+      src/main_test.agl:21:3: trap Overflow: the result does not fit `Int8`
+FAIL  app.test_kept_product_traps
+      src/main_test.agl:25:3: trap Overflow: the result does not fit `Int8`
+FAIL  app.test_kept_negation_traps
+      src/main_test.agl:29:3: trap Overflow: the result does not fit `Int8`
+FAIL  app.test_kept_abs_traps
+      src/main_test.agl:33:3: trap Overflow: the result does not fit `Int8`
+FAIL  app.test_kept_unsigned_difference_traps
+      src/main_test.agl:65:3: trap Overflow: the result does not fit `UInt8`
+
+8 tests: 1 passed, 7 failed
