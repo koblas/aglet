@@ -12,7 +12,7 @@ use super::{Def, Diagnostic, Keyword, Punct, SyntaxKind, TokenKind, Ty, Walk, Wa
 use crate::items::ItemKind;
 use agl_syntax::diag::{Edit, Fix};
 use agl_syntax::{Applicability, Span};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 /// Deeper nesting than this, other than an operator chain, gets its type's
 /// range (decision IV-12): sound, and the walk cannot overflow the stack.
@@ -285,10 +285,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
         if let Some((lo, hi)) = self.w.refined_range(t, 0) {
             return Some(Iv::new(lo, hi));
         }
-        match self.w.env.root(t) {
-            Ty::Prim(p) => p.int_range().map(|(lo, hi)| Iv::new(lo, hi)),
-            _ => None,
-        }
+        self.w.root_range(t)
     }
 
     fn node_range(&self, n: u32) -> Option<Iv> {
@@ -321,7 +318,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                 if ast.has_keyword(rd, Keyword::In) && int_root {
                     return Level::Int(self.int_level(t));
                 }
-                match crate::lower::refinement(&ast, decl) {
+                match crate::lower::refinement(self.w.env, unit, decl) {
                     Some(r) => other_level(r),
                     None => {
                         // `in ..` bounds nothing; any other form with no
@@ -345,6 +342,17 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             }
             _ => Level::Unknown,
         }
+    }
+
+    /// Whether package refinement `t`'s bound has an error.
+    fn bad_level(&self, t: &Ty) -> bool {
+        let Ty::Named(Def::Pkg { module, name }, _) = t else {
+            return false;
+        };
+        self.w
+            .env
+            .type_decl(*module, name)
+            .is_some_and(|key| self.w.env.bad_bounds.contains(&key))
     }
 
     fn int_level(&self, t: &Ty) -> Option<Iv> {
@@ -378,11 +386,20 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             SyntaxKind::Literal => w.const_int(&w.ast, n).map(Iv::point),
             SyntaxKind::ParenExpr => self.iv(w.ast.nodes(n).next()?),
             SyntaxKind::PrefixExpr if self.op(n) == Some(Punct::Minus) => {
-                Some(self.iv(w.ast.nodes(n).next()?)?.neg())
+                let inner = w.ast.nodes(n).next()?;
+                // A negated literal is one value: its magnitude may lie
+                // outside the type (`-128` at `Int8`), so it is not met
+                // with the type's range first.
+                if let Some(v) = w.const_int(&w.ast, inner) {
+                    return Some(Iv::point(v).neg());
+                }
+                Some(self.iv(inner)?.neg())
             }
             SyntaxKind::BinExpr => self.chain(n),
             SyntaxKind::NameExpr => self.name(n),
             SyntaxKind::CallExpr => self.call(n),
+            // `T.min_value` and `T.max_value` are known points (IV-18).
+            SyntaxKind::FieldExpr => w.facts.int_consts.get(&n).map(|&(v, _)| Iv::point(v)),
             SyntaxKind::Block => {
                 let tail = self.tail(n)?;
                 self.iv(tail)
@@ -817,6 +834,19 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
         if matches!(a, Ty::Never | Ty::Unknown) {
             return None;
         }
+        // A level whose bound has an error makes that error the root
+        // cause of every value at the type, and of every value of such a
+        // type, whose range is not known either (IV-19).
+        if chain.iter().any(|t| self.bad_level(t))
+            || self.bad_level(&a)
+            || self
+                .w
+                .refinement_chain(&a)
+                .iter()
+                .any(|t| self.bad_level(t))
+        {
+            return None;
+        }
         for level in chain {
             if self.w.refinement_chain_has(&a, level) {
                 return None;
@@ -826,11 +856,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                 Level::Int(None) | Level::Unchecked => Some(Fail::NoRange),
                 Level::Int(Some(range)) => {
                     let got = self.iv(leaf);
-                    let root = match self.w.env.root(level) {
-                        Ty::Prim(p) => p.int_range().map(|(lo, hi)| Iv::new(lo, hi)),
-                        _ => None,
-                    }
-                    .unwrap_or(range);
+                    let root = self.w.root_range(level).unwrap_or(range);
                     (!got.is_some_and(|g| g.within(range))).then_some(Fail::Int {
                         range,
                         root,
@@ -928,31 +954,43 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
     /// E0700 at each value that sites `sites` pass on and no rule proves:
     /// one per value, none where E0200, E0201 or E0197 already stands.
     pub(super) fn sites(&mut self, sites: &[(u32, Vec<Ty>)], out: &mut Vec<Diagnostic>) {
+        // The spans of the diagnostics that explain a value inside them,
+        // sorted by start; each E0700 pushed below joins them, since it
+        // explains a value nested in its own.
+        let mut causes: BTreeSet<(u32, u32)> = out
+            .iter()
+            .chain(self.w.out.iter())
+            .filter(|d| {
+                // A name or type error inside the value is its root cause.
+                matches!(d.code, "E0197" | "E0700")
+                    || d.code.starts_with("E01")
+                    || d.code.starts_with("E02")
+            })
+            .map(|d| (d.span.start, d.span.end))
+            .collect();
         let mut seen: HashSet<u32> = HashSet::new();
         for (n, chain) in sites {
             for leaf in self.leaves(*n) {
-                if !seen.insert(leaf) || self.covered(leaf, out) {
+                if !seen.insert(leaf) || self.covered(leaf, &causes) {
                     continue;
                 }
                 if let Some((level, fail)) = self.judge(leaf, chain) {
-                    out.push(self.e0700(leaf, &level, fail));
+                    let d = self.e0700(leaf, &level, fail);
+                    causes.insert((d.span.start, d.span.end));
+                    out.push(d);
                 }
             }
         }
     }
 
-    /// Whether `leaf` already has a diagnostic that explains it.
-    fn covered(&self, leaf: u32, out: &[Diagnostic]) -> bool {
+    /// Whether `leaf` already has a diagnostic that explains it: one of
+    /// `causes` lies within it.
+    fn covered(&self, leaf: u32, causes: &BTreeSet<(u32, u32)>) -> bool {
         let span = self.w.ast.span(leaf);
         self.w.inside_mismatch(leaf)
-            || out.iter().chain(self.w.out.iter()).any(|d| {
-                // A name or type error inside the value is its root cause.
-                (matches!(d.code, "E0197" | "E0700")
-                    || d.code.starts_with("E01")
-                    || d.code.starts_with("E02"))
-                    && d.span.start >= span.start
-                    && d.span.end <= span.end
-            })
+            || causes
+                .range((span.start, 0)..=(span.end, u32::MAX))
+                .any(|&(_, end)| end <= span.end)
     }
 
     fn e0700(&mut self, leaf: u32, level: &Ty, fail: Fail) -> Diagnostic {
@@ -1052,14 +1090,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             if !d.holds(0) {
                 continue;
             }
-            let root = self
-                .ty(*r)
-                .and_then(|t| match w.env.root(t) {
-                    Ty::Prim(p) => p.int_range(),
-                    _ => None,
-                })
-                .map(|(lo, hi)| Iv::new(lo, hi))
-                .unwrap_or(d);
+            let root = self.ty(*r).and_then(|t| w.root_range(t)).unwrap_or(d);
             let known = if d == Iv::point(0) {
                 "it is always zero".to_string()
             } else if d.within(root) && d != root {
@@ -1178,8 +1209,10 @@ fn apply(base: Iv, facts: &[Fact]) -> Iv {
 
 impl Walk<'_, '_> {
     /// The values of an integer refinement: its declared range within its
-    /// base's (spec section 12), a std refinement's included. `None` for
-    /// any other type, or a bound that is not an integer literal.
+    /// base's (spec section 12), a std refinement's included. A base with
+    /// no known range stands in as its root's: each level is judged on
+    /// its own (decision IV-19). `None` for any other type, or a bound of
+    /// this level that is not an integer literal.
     pub(super) fn refined_range(&self, t: &Ty, depth: usize) -> Option<(i128, i128)> {
         if depth > 8 {
             return None;
@@ -1191,10 +1224,7 @@ impl Walk<'_, '_> {
             Ty::Named(Def::Prelude("Byte"), _) => return Some((0, 255)),
             Ty::Named(Def::Pkg { module, name }, _) => (*module, name),
             Ty::Named(Def::Std(m, n), _) => {
-                let base = match self.env.refinement_base(t)? {
-                    Ty::Prim(p) => p.int_range()?,
-                    b => self.refined_range(&b, depth + 1)?,
-                };
+                let base = self.base_range(t, depth)?;
                 return match self.env.std.refinement_check(m, n)? {
                     agl_ir::Refine::Int { low, high } => Some((
                         low.unwrap_or(base.0).max(base.0),
@@ -1206,10 +1236,7 @@ impl Walk<'_, '_> {
             Ty::Prim(p) => return p.int_range(),
             _ => return None,
         };
-        let (base_lo, base_hi) = match self.env.refinement_base(t)? {
-            Ty::Prim(p) => p.int_range()?,
-            b => self.refined_range(&b, depth + 1)?,
-        };
+        let (base_lo, base_hi) = self.base_range(t, depth)?;
         let (unit, decl) = self.env.type_decl(module, name)?;
         let ast = self.env.ast(unit)?;
         let rd = ast.node_of(decl, SyntaxKind::RefineDef)?;
@@ -1217,31 +1244,37 @@ impl Walk<'_, '_> {
             return None;
         }
         let range = ast.node_of(rd, SyntaxKind::Range)?;
-        let mut lo = base_lo;
-        let mut hi = base_hi;
-        let mut after_op = false;
-        let mut inclusive = false;
-        for &c in ast.tree().children(range) {
-            match c {
-                agl_syntax::Child::Token(tok) => match ast.token(tok).map(|k| k.kind) {
-                    Some(TokenKind::Punct(Punct::DotDot)) => after_op = true,
-                    Some(TokenKind::Punct(Punct::DotDotEq)) => {
-                        after_op = true;
-                        inclusive = true;
-                    }
-                    _ => {}
-                },
-                agl_syntax::Child::Node(n) => {
-                    let v = self.const_int(&ast, n)?;
-                    if after_op {
-                        hi = if inclusive { v } else { v - 1 };
-                    } else {
-                        lo = v;
-                    }
-                }
-            }
-        }
+        let (low, high, inclusive) = crate::lower::range_ends(&ast, range);
+        let lo = match low {
+            Some(n) => self.const_int(&ast, n)?,
+            None => base_lo,
+        };
+        let hi = match high {
+            Some(n) if inclusive => self.const_int(&ast, n)?,
+            Some(n) => self.const_int(&ast, n)?.checked_sub(1)?,
+            None => base_hi,
+        };
         Some((lo.max(base_lo), hi.min(base_hi)))
+    }
+
+    /// The range of refinement `t`'s base: its own when known, else its
+    /// root's.
+    fn base_range(&self, t: &Ty, depth: usize) -> Option<(i128, i128)> {
+        match self.env.refinement_base(t)? {
+            Ty::Prim(p) => p.int_range(),
+            b => self
+                .refined_range(&b, depth + 1)
+                .or_else(|| self.root_range(&b).map(|r| (r.lo, r.hi))),
+        }
+    }
+
+    /// The range of `t`'s root integer type; `None` when that is no
+    /// integer type.
+    pub(super) fn root_range(&self, t: &Ty) -> Option<Iv> {
+        match self.env.root(t) {
+            Ty::Prim(p) => p.int_range().map(|(lo, hi)| Iv::new(lo, hi)),
+            _ => None,
+        }
     }
 }
 

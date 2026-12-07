@@ -208,6 +208,8 @@ pub(crate) fn build(
                     own.entry(from).or_default().contract = true;
                     continue;
                 }
+                // `R.of` runs no package code.
+                Reach::Refine { .. } => continue,
             };
             edges.entry(from).or_default().extend(to);
         }

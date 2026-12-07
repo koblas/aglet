@@ -23,7 +23,7 @@
 //! foreign call through one when it meets it. A path through another
 //! constant is that constant's own E0263.
 
-use super::{Env, Reach};
+use super::{Def, Env, Reach, Ty};
 use crate::items::ItemKind;
 use agl_syntax::diag::Related;
 use agl_syntax::{Diagnostic, Span, SyntaxKind, WalkEvent};
@@ -45,6 +45,9 @@ struct Node {
     constant: bool,
     /// A `foreign fn`: no body, so no edges of its own.
     foreign: bool,
+    /// A refinement's `TypeDecl`: its `R.of` reads the constants in its
+    /// bounds and its base's (decision TL-11).
+    refine: bool,
 }
 
 /// An edge: the node reached, and the reference's span in the source's
@@ -69,6 +72,7 @@ pub(crate) fn check(env: &Env<'_>, reach: &[Vec<(Span, Reach)>], out: &mut [Vec<
         name: String::new(),
         constant: false,
         foreign: false,
+        refine: false,
     });
     // A reference whose site already has a diagnostic adds no edge: a call
     // the type pass rejected must not also close a cycle (one diagnostic
@@ -222,6 +226,23 @@ fn collect(env: &Env<'_>) -> Vec<Node> {
                 Some(SyntaxKind::ForeignDecl) if ast.has_keyword(n, agl_syntax::Keyword::Fn) => {
                     (false, true)
                 }
+                Some(SyntaxKind::TypeDecl) => {
+                    if ast.node_of(n, SyntaxKind::RefineDef).is_some()
+                        && let Some(t) = ast.upper(n)
+                    {
+                        nodes.push(Node {
+                            unit: u,
+                            decl: n,
+                            whole: ast.span(n),
+                            at: ast.token_span(t),
+                            name: ast.text(t).to_string(),
+                            constant: false,
+                            foreign: false,
+                            refine: true,
+                        });
+                    }
+                    continue;
+                }
                 _ => continue,
             };
             let (constant, foreign) = constant;
@@ -238,6 +259,7 @@ fn collect(env: &Env<'_>) -> Vec<Node> {
                 name,
                 constant,
                 foreign,
+                refine: false,
             });
         }
     }
@@ -255,6 +277,7 @@ fn edges(
     let hub = nodes.len().saturating_sub(1);
     let mut edges: Vec<Vec<Edge>> = nodes.iter().map(|_| Vec::new()).collect();
     let mut taken: Vec<usize> = Vec::new();
+    let mut taken_refines: Vec<usize> = Vec::new();
     for (u, sites) in reach.iter().enumerate() {
         let errs = errors.get(u).map(Vec::as_slice).unwrap_or_default();
         // A function named rather than called is recorded as an item and
@@ -290,6 +313,16 @@ fn edges(
                     continue;
                 }
                 Reach::ValueCall => vec![hub],
+                // `R.of` reads `R`'s bounds; taken as a value, a call
+                // through a function value may run it (decision TL-6).
+                Reach::Refine { unit, decl, taken } => {
+                    let to = index.get(&(*unit, *decl)).copied();
+                    if *taken {
+                        taken_refines.extend(to);
+                        continue;
+                    }
+                    to.into_iter().collect()
+                }
                 Reach::Method(iface, member) => crate::api::graph::methods_of(env, iface, member)
                     .iter()
                     .filter_map(|k| index.get(k).copied())
@@ -304,8 +337,10 @@ fn edges(
             }
         }
     }
+    taken.extend(taken_refines);
     taken.sort_unstable();
     taken.dedup();
+    refine_edges(env, nodes, index, &mut edges);
     if let Some(es) = edges.get_mut(hub) {
         es.extend(taken.into_iter().map(|to| (to, Span::default())));
     }
@@ -418,6 +453,77 @@ fn foreign_reach(env: &Env<'_>, nodes: &[Node], edges: &[Vec<Edge>], out: &mut [
     }
 }
 
+/// Each refinement node's edges: to each constant (`cap`, `Gate.most`)
+/// and function its bounds name, and to its base's
+/// node when the base is a package refinement.
+fn refine_edges(
+    env: &Env<'_>,
+    nodes: &[Node],
+    index: &HashMap<(usize, u32), usize>,
+    edges: &mut [Vec<Edge>],
+) {
+    for (i, node) in nodes.iter().enumerate().filter(|(_, n)| n.refine) {
+        let (Some(ast), Some(module)) = (env.ast(node.unit), env.module_of(node.unit)) else {
+            continue;
+        };
+        let Some(rd) = ast.node_of(node.decl, SyntaxKind::RefineDef) else {
+            continue;
+        };
+        let mut tos: Vec<Edge> = Vec::new();
+        let mut work: Vec<u32> = ast.nodes(rd).collect();
+        while let Some(n) = work.pop() {
+            work.extend(ast.nodes(n));
+            let found = match ast.kind(n) {
+                Some(SyntaxKind::NameExpr) => ast
+                    .lower(n)
+                    .and_then(|t| env.table(module)?.lower.get(ast.text(t))),
+                Some(SyntaxKind::FieldExpr) => bound_path(env, &ast, module, n),
+                _ => None,
+            };
+            // A constant read, or a function a call in the bound runs; a
+            // function named as a value is followed too, as running it.
+            if let Some(it) = found.filter(|it| matches!(it.kind, ItemKind::Const | ItemKind::Fn))
+                && let Some(&to) = index.get(&(it.unit, it.node))
+            {
+                tos.push((to, ast.span(n)));
+            }
+        }
+        // The base: `R.of` checks every level below too.
+        if let Some(b) = crate::lower::refine_base(&ast, rd) {
+            let t = env.lower(&env.decl_scope(node.unit, node.decl), b);
+            if let Ty::Named(Def::Pkg { module, name }, _) = &t
+                && env.refinement_base(&t).is_some()
+                && let Some(key) = env.type_decl(*module, name)
+                && let Some(&to) = index.get(&key)
+            {
+                tos.push((to, ast.span(b)));
+            }
+        }
+        if let Some(es) = edges.get_mut(i) {
+            es.extend(tos);
+        }
+    }
+}
+
+/// The item a path `Type.name` in a bound names: an `impl` member of a
+/// type of this module (`Gate.most`).
+fn bound_path<'a>(
+    env: &Env<'a>,
+    ast: &crate::syntax::Ast<'_>,
+    module: usize,
+    n: u32,
+) -> Option<&'a crate::items::Item> {
+    let q = ast
+        .nodes(n)
+        .next()
+        .filter(|&q| ast.kind(q) == Some(SyntaxKind::NameExpr))?;
+    let name = ast.text(ast.lower(n)?);
+    env.table(module)?
+        .methods
+        .get(ast.text(ast.upper(q)?))?
+        .get(name)
+}
+
 /// The node of unit `u` whose declaration holds `span`. `nodes` is in
 /// unit and source order, and declarations do not nest.
 fn holder(nodes: &[Node], u: usize, span: Span) -> Option<usize> {
@@ -495,6 +601,7 @@ fn report(
     let links: Vec<usize> = links.into_iter().filter(|&i| i != hub).collect();
     let step = |i: &usize| match nodes.get(*i) {
         Some(n) if n.constant => format!("reads `{}`", n.name),
+        Some(n) if n.refine => format!("checks a value against `{}`", n.name),
         Some(n) => format!("calls `{}`", n.name),
         None => "reads `?`".to_string(),
     };

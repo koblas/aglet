@@ -1,0 +1,135 @@
+module app
+
+import app.units
+
+// IV-19: E0700 names the level whose bound is not a literal, not the
+// level written at the site.
+let floor: Int = 1
+
+type Lo = Int in floor..9
+
+type Hi = Lo in 1..5
+
+fn hi() -> Hi { 3 }
+
+// The level written at the site is still judged first.
+fn hi_out() -> Hi { 7 }
+
+// A bound that already has an error proves nothing and reports nothing:
+// its E0199 is the root cause.
+type Rec = Int in 0..Other
+
+type SubRec = Rec in 0..=2
+
+fn rec() -> Rec { 3 }
+
+fn sub_rec() -> SubRec { 1 }
+
+// `T.min_value` and `T.max_value` are points (IV-18): each rule still
+// fails where the point says so.
+fn below_zero() -> Natural {
+  Int.min_value
+}
+
+fn zero_divisor(a: Int) -> Int {
+  a % Int.max_value.min(0)
+}
+
+// A bound is a value of the base (SR-G2): a literal of another type is
+// E0200, one outside the base's values E0201; no use reports more.
+type Text = Int in 0.."x"
+
+type Half = Int in 0..=1.5
+
+type Whole = Float in 0..=1
+
+type Tight = Int8 in 0..=300
+
+type Above = Pct in 200..=300
+
+type Over = Pct in 50..=200
+
+type Pct = Int in 0..=100
+
+type Neg = String len -1..=3
+
+fn text() -> Text { 1 }
+
+fn above() -> Above { 250 }
+
+fn over() -> Over { 60 }
+
+// The bad bound may sit in a file checked after its use.
+fn later() -> Late { 1 }
+
+// `len` on an integer is a form DOC-SPEC 12 does not list (IV-9).
+type Digits = Pct len 1..=200
+
+fn digits() -> Digits { 5 }
+
+// A std constant in a bound is not a literal (IV-9).
+type Byteish = Int in 0..=Int8.max_value
+
+fn byteish() -> Byteish { 3 }
+
+// `R.of` takes its base: an `Int` must be proved a `Pct` first (SR-G).
+type Small = Pct in 0..=10
+
+fn from_int(n: Int) -> Option<Small> {
+  Small.of(n)
+}
+
+// A literal too large for any integer type is still a literal (SR-G2).
+type Big = UInt64 in 0..=18446744073709551616
+
+type Endless = String len 0..99999999999999999999999
+
+// A `len` chain: the bound lies outside the base's lengths.
+type Code = String len 2..=5
+
+type Tiny = Code len 1..=3
+
+// The level blamed may sit in the middle of the chain (IV-19).
+type Base = Int in floor..=50
+
+type Mid = Base in 0..=20
+
+type Top = Mid in 0..=10
+
+fn top() -> Top { 5 }
+
+// A formatting error over the range hides nothing (SR-G2).
+type Spaced = Int8 in 0 ..  300
+
+// A range that holds no value (SR-G2).
+type Empty = Int in 5..=3
+
+type Point = Int8 in 100..100
+
+// An exclusive end is written as it is, and judged by its last value.
+type Past = Pct in 50..102
+
+// A constant bound of another type (SR-G2).
+let label: String = "x"
+
+type Named = Int in 0..=label
+
+// A value of a type whose bound has an error is not judged either (IV-19).
+fn from_rec(r: Rec) -> Pct { r }
+
+// A negated literal is one value (`-128` at `Int8`).
+type Above100 = Int8 in -100..
+
+fn floor8() -> Above100 {
+  -128
+}
+
+// Another module's opaque base: `R.of` takes it, not an `Int` (SR-G), and
+// its range is read for SR-G2.
+type Part = units.Hidden in 0..=50
+
+fn part_of_int(n: Int) -> Option<Part> {
+  Part.of(n)
+}
+
+type TooWide = units.Hidden in 0..=200

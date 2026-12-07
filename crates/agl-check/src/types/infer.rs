@@ -264,6 +264,9 @@ pub(crate) struct Walk<'e, 'a> {
     /// Every node naming a package function, with the function.
     /// A dependency member is `None`: unchecked, so anything.
     fn_sites: Vec<(u32, Option<crate::items::Item>)>,
+    /// Every `R.of` of a package refinement, with its declaration's unit
+    /// and node.
+    of_sites: Vec<(u32, usize, u32)>,
     /// What lowering reads (design 028).
     facts: Facts,
     /// Each `f` literal placeholder and its type, for `facts.show_tys`.
@@ -358,6 +361,14 @@ pub(crate) enum Reach {
     /// Dispatch on a value whose type may be a dependency's (a type
     /// parameter or an untyped value), so it may run the dependency's code.
     Open,
+    /// `R.of` of package refinement `R`, by its declaration's unit and
+    /// node: it reads the constants in `R`'s bounds (decision TL-11).
+    /// `taken` when named as a value rather than called.
+    Refine {
+        unit: usize,
+        decl: u32,
+        taken: bool,
+    },
 }
 
 impl Reach {
@@ -466,6 +477,7 @@ pub(crate) fn check_file(
         api_sites: Vec::new(),
         item_reached: HashSet::new(),
         fn_sites: Vec::new(),
+        of_sites: Vec::new(),
         called: HashSet::new(),
         facts: Facts::default(),
         placeholders: Vec::new(),
@@ -2487,7 +2499,7 @@ impl Walk<'_, '_> {
     }
 
     /// A function named other than as a callee is taken as a value, so a
-    /// call through any function value may run it.
+    /// call through any function value may run it; so is an `R.of`.
     fn taken_functions(&mut self) {
         for (n, it) in std::mem::take(&mut self.fn_sites) {
             if !self.called.contains(&n) {
@@ -2497,6 +2509,11 @@ impl Walk<'_, '_> {
                     None => self.push_reach(span, Reach::TakenDependency),
                 }
             }
+        }
+        for (n, unit, decl) in std::mem::take(&mut self.of_sites) {
+            let taken = !self.called.contains(&n);
+            self.reach
+                .push((self.ast.span(n), Reach::Refine { unit, decl, taken }));
         }
     }
 

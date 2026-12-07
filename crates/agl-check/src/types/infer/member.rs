@@ -1250,6 +1250,7 @@ impl Walk<'_, '_> {
         self.facts
             .refine_of
             .insert(n, super::RefineOf::Pkg { unit, decl });
+        self.of_sites.push((n, unit, decl));
         let sig = Sig {
             params: vec![Param {
                 node: 0,

@@ -16,6 +16,7 @@ mod infer;
 pub(crate) mod inst_cycle;
 mod kinds;
 mod receivers;
+pub(crate) mod refine_decl;
 mod requires;
 mod sig;
 pub(crate) mod std_sigs;

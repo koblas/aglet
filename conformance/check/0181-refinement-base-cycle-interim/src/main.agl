@@ -1,0 +1,14 @@
+module app
+
+// Two refinements that are each other's base have no root. DOC-SPEC has
+// no code for it (#304); until then: no E0260 among them, no panic, and
+// lowering stops at its depth cap.
+type A = B in 0..=1
+
+type B = A in 0..=1
+
+fn f() -> A { 0 }
+
+fn g(n: B) -> Option<A> {
+  A.of(n)
+}
