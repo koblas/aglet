@@ -1,0 +1,42 @@
+[
+  {
+    "code": "E0018",
+    "docs": "agl explain E0018",
+    "fixes": [],
+    "message": "unexpected character `@`",
+    "related": [],
+    "rule": "unexpected-character",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 15,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected an expression, found `}`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 7
+      }
+    }
+  }
+]

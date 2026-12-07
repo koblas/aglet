@@ -26,6 +26,7 @@ use crate::token::{Keyword, Punct, Token, TokenKind};
 use crate::tree::{BuildEvent, Tree, build};
 use cursor::Cursor;
 use std::borrow::Cow;
+use std::ops::Range;
 
 pub(crate) use cursor::continues;
 pub(crate) use exprs::{COMPARISON, binop};
@@ -69,6 +70,10 @@ pub(crate) struct Parser<'t> {
     /// Set after a diagnostic: further ones are held back (one diagnostic
     /// per root cause).
     holding: bool,
+    /// The raw index of the lexer error token that started the current
+    /// hold, while no parser diagnostic has been held back behind it
+    /// (note 404).
+    lex_hold: Option<usize>,
     /// A new item or statement started; the next successful bump clears
     /// `holding`.
     release_pending: bool,
@@ -187,6 +192,7 @@ impl<'t> Parser<'t> {
             diags: Vec::new(),
             depth: 0,
             holding: false,
+            lex_hold: None,
             release_pending: false,
             last_tok: None,
             stmt_start: 0,
@@ -319,15 +325,25 @@ impl<'t> Parser<'t> {
     pub(crate) fn bump_as(&mut self, cont: bool) {
         let i = self.cur.current_index();
         match self.cur.raw_kind(i) {
-            TokenKind::Error => self.holding = true,
+            TokenKind::Error => self.hold_lexical(i),
             TokenKind::Newline => {}
             _ if self.release_pending => {
                 self.holding = false;
+                self.lex_hold = None;
                 self.release_pending = false;
             }
             _ => {}
         }
         self.bump_quiet(cont);
+    }
+
+    /// Holds diagnostics back for the lexer error token at raw index `i`,
+    /// noting it as the hold's cause when nothing was held before.
+    fn hold_lexical(&mut self, i: usize) {
+        if !self.holding {
+            self.lex_hold = Some(i);
+        }
+        self.holding = true;
     }
 
     /// Bumps the current token without ending the holding back: recovery
@@ -341,7 +357,7 @@ impl<'t> Parser<'t> {
             TokenKind::Eof => return,
             TokenKind::Newline => {}
             TokenKind::Error => {
-                self.holding = true;
+                self.hold_lexical(i);
                 self.last_tok = Some(i);
             }
             _ => self.last_tok = Some(i),
@@ -458,10 +474,16 @@ impl<'t> Parser<'t> {
         let at_eof = self.at(TokenKind::Eof);
         if at_eof || self.at_enclosing_closer() || self.at_region_break() {
             if let Some(o) = opener {
-                // A keyword line is not a closer: a held error's bracket
-                // stays unreported there (note 328, 1136).
+                // A keyword line is not a closer for a held parser error:
+                // the bracket stays that error's there (note 328, 1136). A
+                // hold a lexer error started, with no parser error held behind
+                // it, leaves the bracket its own cause
+                // there too (note 404, 1166, 1176). Beside an inner
+                // bracket's E0051 here it has no fix, as at a closer (1164,
+                // 1174).
+                let lexical = self.lex_hold.is_some();
                 let own = self.holding
-                    && self.at_enclosing_closer()
+                    && (self.at_enclosing_closer() || lexical)
                     && self.held_bracket_unclosed(o, close);
                 self.unclosed(o, close, at_eof, own);
             }
@@ -978,6 +1000,9 @@ impl<'t> Parser<'t> {
     /// Reports `d` unless diagnostics are held back; then holds them back.
     pub(crate) fn report(&mut self, d: Diagnostic) -> bool {
         if self.holding || self.cur.is_stopped() {
+            // A parser error held back behind a lexer error: the hold has
+            // a parser error behind it now (note 404, 1177).
+            self.lex_hold = None;
             return false;
         }
         self.holding = true;
@@ -1020,6 +1045,9 @@ impl<'t> Parser<'t> {
         // statement or arm the indentation puts outside the body that ends
         // there: that body's E0051 is the cause (note 067).
         if self.holding || (self.at_repaired_closer() && self.stmt_outside_body()) {
+            // Held back behind a lexer error: the hold has a parser error
+            // behind it now (note 404, 1177).
+            self.lex_hold = None;
             return;
         }
         if k == TokenKind::Error || self.after_lone_cr(i) {
@@ -1105,6 +1133,7 @@ impl<'t> Parser<'t> {
     /// since an arm that fails on its first token consumes none.
     pub(crate) fn release_now(&mut self) {
         self.holding = false;
+        self.lex_hold = None;
         self.release_pending = false;
         self.stmt_start = self.cur.current_index();
     }
@@ -1294,7 +1323,8 @@ pub(crate) struct Unpaired {
 /// indentation, so the body actually missing its `}` is the one marked
 /// (notes 067, 347). That pass reads only the braces after the last point
 /// where the plain stack was empty: a balanced prefix, like a balanced
-/// file, is never read for indentation. Widths are compared in bytes, so
+/// file, is never read for indentation, and neither is a balanced tail
+/// (note 381) nor a balanced item between unclosed ones (note 404). Widths are compared in bytes, so
 /// the plain result stands when those brace lines mix tab and space
 /// indentation, and also unless every `}` paired differently:
 /// - pairs some `{`, and the line after it does not go on the body;
@@ -1303,7 +1333,7 @@ pub(crate) struct Unpaired {
 /// - when it pairs the top of the stack and starts its line, sits at its
 ///   `{`'s width (a mid-line `}`'s indentation is never read).
 pub(crate) fn unmatched_braces(tokens: &[Token], lines: &[Line]) -> Unpaired {
-    let plain = pair_braces(tokens, 0, |_| Indent::default());
+    let plain = pair_braces(tokens, 0, &[], |_| Indent::default());
     let plain_only = Unpaired {
         open: plain.open.clone(),
         repaired: Vec::new(),
@@ -1317,12 +1347,15 @@ pub(crate) fn unmatched_braces(tokens: &[Token], lines: &[Line]) -> Unpaired {
         indent_at(lines, at)
     };
     let to = balanced_tail(tokens, from, indent);
+    let kept = balanced_items(tokens, from, to, indent);
+    let is_kept = |i: usize| in_ranges(&kept, i);
     let brace_lines = || {
         tokens
             .iter()
             .enumerate()
             .take(to)
             .skip(from)
+            .filter(|&(i, _)| !is_kept(i))
             .filter(|(_, t)| matches!(t.kind, TokenKind::Punct(Punct::LBrace | Punct::RBrace)))
             .map(|(i, _)| indent(i))
     };
@@ -1352,8 +1385,11 @@ pub(crate) fn unmatched_braces(tokens: &[Token], lines: &[Line]) -> Unpaired {
                 next.starts_line && (next.width > width || other_style)
             })
     };
-    let by_indent = pair_braces(tokens.get(..to).unwrap_or(tokens), from, indent);
-    let read = plain.pairs.iter().filter(|p| p.close >= from);
+    let by_indent = pair_braces(tokens.get(..to).unwrap_or(tokens), from, &kept, indent);
+    let read = plain
+        .pairs
+        .iter()
+        .filter(|p| p.close >= from && !is_kept(p.close));
     let differs: Vec<(&Pair, &Pair)> = read
         .zip(&by_indent.pairs)
         .filter(|(was, now)| was.open != now.open)
@@ -1407,12 +1443,62 @@ fn balanced_tail(tokens: &[Token], from: usize, indent: impl Fn(usize) -> Indent
             TokenKind::Newline | TokenKind::Eof => continue,
             _ => {}
         }
-        let here = indent(i);
-        if depth == 0 && here.starts_line && here.width == 0 && starts_item(tokens, i) {
+        if depth == 0 && item_start_at(tokens, &indent, i) {
             tail = i;
         }
     }
     tail
+}
+
+/// The items between raw indices `from` and `to` that are brace-balanced
+/// on their own, each from an item keyword at column 1 up to the next one
+/// (or `to`). Their plain pairing is their own, so the indentation pass
+/// skips them (note 404): a balanced item between two unclosed ones is not
+/// read for indentation, as a balanced tail is not.
+fn balanced_items(
+    tokens: &[Token],
+    from: usize,
+    to: usize,
+    indent: impl Fn(usize) -> Indent,
+) -> Vec<Range<usize>> {
+    let starts: Vec<usize> = (from..to)
+        .filter(|&i| item_start_at(tokens, &indent, i))
+        .collect();
+    let ends = starts.iter().skip(1).copied().chain(std::iter::once(to));
+    starts
+        .iter()
+        .zip(ends)
+        .map(|(&s, e)| s..e)
+        .filter(|r| {
+            let mut depth = 0usize;
+            for t in tokens.get(r.clone()).unwrap_or_default() {
+                match t.kind {
+                    TokenKind::Punct(Punct::LBrace) => depth += 1,
+                    TokenKind::Punct(Punct::RBrace) => match depth.checked_sub(1) {
+                        Some(d) => depth = d,
+                        None => return false,
+                    },
+                    _ => {}
+                }
+            }
+            depth == 0
+        })
+        .collect()
+}
+
+/// Whether raw token `i` is an item keyword at column 1, where
+/// `balanced_tail` and `balanced_items` may start a piece of the file.
+fn item_start_at(tokens: &[Token], indent: &impl Fn(usize) -> Indent, i: usize) -> bool {
+    starts_item(tokens, i) && {
+        let here = indent(i);
+        here.starts_line && here.width == 0
+    }
+}
+
+/// Whether `i` lies in one of `ranges`, which are ascending and disjoint.
+fn in_ranges(ranges: &[Range<usize>], i: usize) -> bool {
+    let n = ranges.partition_point(|r| r.end <= i);
+    ranges.get(n).is_some_and(|r| r.contains(&i))
 }
 
 /// Whether keyword `k`, followed by a token of kind `next`, starts an
@@ -1515,9 +1601,15 @@ struct Pairing {
 /// One stack pass over the braces from raw index `from`. A `}` that starts
 /// its line pairs with the nearest open `{` whose line is indented as its
 /// own is, when the top one's line is indented deeper: the entries above
-/// are left over. Any other `}` pairs with the top. With
-/// `Indent::default()` for every token this is the plain pass.
-fn pair_braces(tokens: &[Token], from: usize, indent: impl Fn(usize) -> Indent) -> Pairing {
+/// are left over. Any other `}` pairs with the top. Braces in `skip`
+/// (ascending, disjoint ranges) are not read. With `Indent::default()` for
+/// every token and nothing skipped this is the plain pass.
+fn pair_braces(
+    tokens: &[Token],
+    from: usize,
+    skip: &[Range<usize>],
+    indent: impl Fn(usize) -> Indent,
+) -> Pairing {
     let mut open: Vec<(usize, usize)> = Vec::new();
     let mut out = Pairing {
         pairs: Vec::new(),
@@ -1525,6 +1617,9 @@ fn pair_braces(tokens: &[Token], from: usize, indent: impl Fn(usize) -> Indent) 
         settled: from,
     };
     for (i, t) in tokens.iter().enumerate().skip(from) {
+        if in_ranges(skip, i) {
+            continue;
+        }
         match t.kind {
             TokenKind::Punct(Punct::LBrace) => open.push((i, indent(i).width)),
             TokenKind::Punct(Punct::RBrace) => {

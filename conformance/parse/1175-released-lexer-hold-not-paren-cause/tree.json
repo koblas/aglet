@@ -1,0 +1,94 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower a",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower x",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower y"],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "lower f"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["ErrorExpr",
+                ["NameExpr", "lower x"],
+                "error @"
+              ]
+            ],
+            "punct ,",
+            ["Arg",
+              ["Lambda",
+                "keyword fn",
+                ["LamParamList",
+                  "punct (",
+                  ["LamParam",
+                    "lower z",
+                    "punct :",
+                    ["PathType", "upper Int"]
+                  ],
+                  "punct )"
+                ],
+                "punct ->",
+                ["PathType", "upper Int"],
+                ["Block",
+                  "punct {",
+                  "newline \n",
+                  ["LetStmt",
+                    "keyword let",
+                    ["BindPat", "lower q"],
+                    "punct =",
+                    ["Literal", "int 1"]
+                  ],
+                  "newline \n",
+                  ["ExprStmt",
+                    ["BinExpr",
+                      ["NameExpr", "lower q"],
+                      "punct +"
+                    ]
+                  ],
+                  "newline \n",
+                  "punct }"
+                ]
+              ]
+            ]
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower j"],
+        "punct =",
+        ["Literal", "int 3"]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["NameExpr", "lower j"]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

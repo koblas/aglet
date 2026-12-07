@@ -713,3 +713,24 @@ fn a_balanced_tail_is_read_only_from_an_item_keyword() {
     let tabs = format!("{head}fn b() {{\n\tif c {{\n\t\t1\n}}\n\t2\n}}\n");
     assert_eq!(marked_lines(&tabs), [2]);
 }
+
+#[test]
+fn a_balanced_item_between_unclosed_ones_is_not_read() {
+    // Two items each missing a match's `}`, with a balanced item between
+    // them whose `}` is misindented (note 404).
+    let open =
+        |name: &str| format!("fn {name}() {{\n  let k = match x {{\n    _ => 1,\n  k\n}}\n\n");
+    let mid = "fn b() {\n  if c {\n    1\n}\n  2\n}\n\n";
+    let src = format!("{}{mid}{}", open("a"), open("c"));
+    assert_eq!(marked_lines(&src), [2, 15]);
+    // Several balanced items between them, one with a tab-indented body:
+    // none is read, so none forces a fallback.
+    let tabs = "fn t() {\n\tif c {\n\t\t1\n}\n\t2\n}\n\n";
+    let src = format!("{}{mid}{tabs}{}", open("a"), open("c"));
+    assert_eq!(marked_lines(&src), [2, 22]);
+    // An item with a `}` too many is not balanced: it is still read, and
+    // the plain result stands, as before.
+    let extra = "fn b() {\n  1\n}\n}\n\n";
+    let src = format!("{}{extra}{}", open("a"), open("c"));
+    assert_eq!(marked_lines(&src), [13]);
+}

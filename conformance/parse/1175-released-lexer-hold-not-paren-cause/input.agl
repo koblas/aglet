@@ -1,0 +1,10 @@
+module m
+
+fn a(x: Int) -> Int {
+  let y = f(x @, fn(z: Int) -> Int {
+    let q = 1
+    q +
+  }
+  let j = 3
+  j
+}
