@@ -1,0 +1,26 @@
+module app
+
+// A refinement of a type a `for` loop cannot walk is still E0200: its
+// base is not a `List`, `Set`, `Seq` or `Map`. A refinement on a cycle of
+// bases has no root: its E0254 is the one report, no E0200.
+type Digit = Int in 0..=9
+
+fn walk(d: Digit) -> Int {
+  var n = 0
+  for _ in d {
+    n = n + 1
+  }
+  return n
+}
+
+type Ca = Cb len 0..=3
+
+type Cb = Ca len 0..=2
+
+fn cyclic(xs: Ca) -> Int {
+  var n = 0
+  for _ in xs {
+    n = n + 1
+  }
+  return n
+}

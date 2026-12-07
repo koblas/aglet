@@ -1,0 +1,64 @@
+module app
+
+// `Self` settles at the argument's own level and the call runs the impl of
+// the nearest level that has one (decisions IV-22b, IV-22h). Where that
+// level is a package type, its type path reaches the impl, so the interface
+// path is a second spelling: E0199 with the safe fix naming that level, as
+// for any type (IP-6). This holds on the argument's own level
+// (`own_level`), on a deeper one (`deeper_level`), and with several `Self`
+// arguments in either order.
+interface Tag {
+  fn tag(x: Self) -> Int
+}
+
+interface Mk {
+  fn mk(x: Self, y: Self) -> Int
+}
+
+type Word = String matching "[a-z]+"
+
+type LongWord = Word len 3..=8
+
+impl Tag for Word {
+  fn tag(x: Word) -> Int { 1 }
+}
+
+impl Mk for Word {
+  fn mk(x: Word, y: Word) -> Int { 2 }
+}
+
+fn own_level(w: Word) -> Int {
+  Tag.tag(w)
+}
+
+fn deeper_level(w: LongWord) -> Int {
+  Tag.tag(w)
+}
+
+fn two_selves(a: LongWord) -> Int {
+  Mk.mk(a, a)
+}
+
+fn refined_first(a: LongWord, b: Word) -> Int {
+  Mk.mk(a, b)
+}
+
+fn refined_second(a: LongWord, b: Word) -> Int {
+  Mk.mk(b, a)
+}
+
+// A nearer level's other interface with a function of the same name does
+// not hide that `Word.tag` reaches the impl `Tag.tag` runs.
+interface Other {
+  fn tag(x: Self) -> Int
+}
+
+type Tall = Word len 2..=8
+
+impl Other for Tall {
+  fn tag(x: Tall) -> Int { 3 }
+}
+
+fn nearer_other(w: Tall) -> Int {
+  Tag.tag(w)
+}

@@ -1,0 +1,57 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `Digit`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0254",
+    "docs": "agl explain E0254",
+    "fixes": [],
+    "message": "the bases of `Cb` lead back to it, so it has no root: it refines `Ca`, which refines `Cb`; a chain of refinement bases must end at a type that is not a refinement",
+    "related": [
+      {
+        "message": "`Ca` refines `Cb` here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 16
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 16
+          }
+        }
+      }
+    ],
+    "rule": "refinement-base-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 18
+      }
+    }
+  }
+]

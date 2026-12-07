@@ -1,0 +1,30 @@
+module app
+
+fn test_base_method(t: Test) {
+  let w: Word = "abc"
+  t.equal(w.len(), want: 3)
+  let l: LongWord = "abcd"
+  t.equal(l.len(), want: 4)
+}
+
+fn test_interface_path(t: Test) {
+  let w: Word = "abc"
+  t.equal(Lenny.len(w), want: 0)
+  let l: LongWord = "abcd"
+  t.equal(Lenny.len(l), want: 0)
+}
+
+fn test_bound(t: Test) {
+  let l: LongWord = "abcd"
+  t.equal(bounded(l), want: 0)
+}
+
+fn test_self_param(t: Test) {
+  let s: Tiny = 3
+  t.equal(Tag.tag(s), want: 10)
+}
+
+fn test_for_refined(t: Test) {
+  let xs: Few<Int> = [1, 2, 3]
+  t.equal(total(xs), want: 6)
+}

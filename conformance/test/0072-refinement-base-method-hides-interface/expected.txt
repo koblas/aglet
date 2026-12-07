@@ -1,0 +1,7 @@
+ok    app.test_base_method
+ok    app.test_interface_path
+ok    app.test_bound
+ok    app.test_self_param
+ok    app.test_for_refined
+
+5 tests: 5 passed, 0 failed

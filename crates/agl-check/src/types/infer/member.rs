@@ -184,7 +184,18 @@ impl Walk<'_, '_> {
                 if let Some(it) = &own {
                     self.private_member(bt, member, it, span);
                 }
-                let tn = self.head_name(bt);
+                // A refinement's inherent member may be a base's: name the
+                // level that declares it.
+                let owner = own
+                    .and_then(|it| {
+                        self.env.levels(bt).find(|l| {
+                            self.env
+                                .method(l, member)
+                                .is_some_and(|m| m.node == it.node)
+                        })
+                    })
+                    .unwrap_or_else(|| bt.clone());
+                let tn = self.head_name(&owner);
                 let msg = if own.is_some_and(|it| it.kind == ItemKind::Const) {
                     format!("`{member}` is a constant of type `{tn}`: write `{tn}.{member}`")
                 } else {
@@ -756,9 +767,15 @@ impl Walk<'_, '_> {
         if let IfaceMember::Fn(raw) = self.env.iface_member(iface, member)
             && !self_only_receiver(&raw)
         {
-            return Some(format!(
-                "`{iname}.{member}` takes `Self` beyond its receiver, so it cannot be called on a union: `match` on the union and call it on each member"
-            ));
+            return Some(if raw.receiver.is_some() {
+                format!(
+                    "`{iname}.{member}` takes `Self` beyond its receiver, so it cannot be called on a union: `match` on the union and call it on each member"
+                )
+            } else {
+                format!(
+                    "`{iname}.{member}` takes `Self` as a parameter, not as a receiver, so a union cannot be its `Self`: `match` on the union and pass each member to it"
+                )
+            });
         }
         let b = self.env.any_args(iface);
         let lacking = ms.iter().find(|m| self.env.implements(m, &b) == Tri::No)?;
@@ -2121,12 +2138,30 @@ impl Walk<'_, '_> {
         self.calls_method(call, iface, member);
         let iname = self.env.def_name(self.unit, iface);
         // A method's `Self` is its receiver's own type: unifying it with
-        // the parameter may have stripped a refinement.
-        let first = pc.args.first().cloned();
+        // the parameter may have stripped a refinement. With no receiver,
+        // the first argument at a plain `Self` parameter settles it the
+        // same way (decision IV-22h).
+        let selves: Vec<(u32, Ty)> = match receiver {
+            Some(_) => Vec::new(),
+            None if pc.shape_ok => params
+                .iter()
+                .zip(&pc.args)
+                .filter(|(p, _)| *p == self_ty)
+                .map(|(_, a)| a.clone())
+                .collect(),
+            None => Vec::new(),
+        };
+        let first = match receiver {
+            Some(_) => pc.args.first().cloned(),
+            None => selves.first().cloned(),
+        };
+        // A type that cannot be `Self` is reported at the value that
+        // settled it, or at the path when none did.
+        let at = self.ast.span(first.as_ref().map_or(pc.callee, |(a, _)| *a));
         let rt = match (receiver, &first) {
-            (Some(_), Some((_, t))) => t.clone(),
+            (_, Some((_, t))) => t.clone(),
             (Some(_), None) => Ty::Unknown,
-            (None, _) => self_ty.clone(),
+            (None, None) => self_ty.clone(),
         };
         let mut r = self.tab.resolve(&rt);
         if let Ty::Var(v) = self.tab.shallow(&r)
@@ -2146,10 +2181,6 @@ impl Walk<'_, '_> {
             }
             if self.env.implements(&r, &self.env.any_args(iface)) == Tri::No {
                 let rn = self.name_of(&r);
-                let at = match (receiver, &first) {
-                    (Some(_), Some((a, _))) => self.ast.span(*a),
-                    _ => self.ast.span(pc.callee),
-                };
                 self.error(
                     "E0240",
                     at,
@@ -2263,20 +2294,12 @@ impl Walk<'_, '_> {
                 return open(self);
             }
             if let Some(why) = self.union_lacks(&ms, iface, member) {
-                let at = match (receiver, &first) {
-                    (Some(_), Some((a, _))) => self.ast.span(*a),
-                    _ => self.ast.span(pc.callee),
-                };
                 self.error("E0351", at, why);
                 return Ty::Unknown;
             }
             // A signature that differs by member, however the call is
             // spelled (decision GN-28).
             if let Err(why) = self.union_args(&ms, &r, iface, member) {
-                let at = match (receiver, &first) {
-                    (Some(_), Some((a, _))) => self.ast.span(*a),
-                    _ => self.ast.span(pc.callee),
-                };
                 self.error("E0351", at, why);
                 return Ty::Unknown;
             }
@@ -2310,10 +2333,6 @@ impl Walk<'_, '_> {
             && self.env.implements(&r, &self.env.any_args(iface)) != Tri::Yes
         {
             let rn = self.name_of(&r);
-            let at = match (receiver, &first) {
-                (Some(_), Some((a, _))) => self.ast.span(*a),
-                _ => self.ast.span(pc.callee),
-            };
             self.error(
                 "E0240",
                 at,
@@ -2329,11 +2348,7 @@ impl Walk<'_, '_> {
         // A chain on a cycle has its own E0254.
         if complete && self.env.impl_for(&r, iface).is_none() && !self.env.meets_cycle(&r) {
             let rn = self.name_of(&r);
-            let at = match (receiver, &first) {
-                (Some(_), Some((a, _))) => self.ast.span(*a),
-                _ => self.ast.span(pc.callee),
-            };
-            let msg = if receiver.is_some() {
+            let msg = if first.is_some() {
                 format!("`{rn}` does not implement `{iname}`, so `{iname}.{member}` cannot take it")
             } else {
                 format!(
@@ -2344,10 +2359,10 @@ impl Walk<'_, '_> {
             return Ty::Unknown;
         }
         self.iface_path_resource(&r, iface, self.ast.span(pc.callee));
-        // The call runs the impl of the receiver's nearest level that has
-        // one (decision IV-22b), which unifying `Self` with the parameter
-        // stripped: the fact records the receiver's own type.
-        if receiver.is_some()
+        // The call runs the impl of the nearest level of the value that
+        // settles `Self` (decision IV-22b), which unifying `Self` with the
+        // parameter stripped: the fact records that value's own type.
+        if first.is_some()
             && self.env.refinement_base(&r).is_some()
             && !super::super::bounds::is_arithmetic(iface)
             && self.env.impl_for(&r, iface).is_some()
@@ -2355,14 +2370,30 @@ impl Walk<'_, '_> {
         {
             d.self_ty = r.clone();
         }
+        // The level of `r`'s chain whose impl the call runs (IV-22b).
+        let runs = self
+            .env
+            .levels(&r)
+            .find(|l| self.env.impl_here(l, iface).is_some());
+        // The other `Self` arguments enter that level, as a receiver's do,
+        // whatever their order (E0700).
+        if let Some(l) = &runs
+            && self.env.refinement_base(l).is_some()
+            && !super::super::bounds::is_arithmetic(iface)
+        {
+            for (a, t) in selves.iter().skip(1) {
+                let Some(x) = self.ast.nodes(*a).next() else {
+                    continue;
+                };
+                let lit = matches!(self.tab.shallow(t), Ty::Var(v) if self.tab.is_literal(v));
+                self.refine_sites
+                    .push((x, l.clone(), t.clone(), lit, false));
+            }
+        }
         // A std type and a std interface (`stream.Source.fill(mut r, …)`):
         // its impl lines are its whole list (SL-21, SL-28), so the path is
         // a second spelling of `r.fill(…)` or names a type that is not one.
         if matches!(iface, Def::Std(..)) && matches!(base, Ty::Named(Def::Std(..), _)) {
-            let at = match (receiver, &first) {
-                (Some(_), Some((a, _))) => self.ast.span(*a),
-                _ => self.ast.span(pc.callee),
-            };
             if self.env.implements(&r, &self.env.any_args(iface)) != Tri::Yes {
                 let rn = self.name_of(&r);
                 self.error(
@@ -2396,16 +2427,14 @@ impl Walk<'_, '_> {
             .iter()
             .any(|(_, ms)| ms.contains(&member));
         // A package refinement is closed through its known root (SB-1b),
-        // unless its root lists `member` itself (ruling #503) or has it
-        // from a prelude interface it may implement, whose built-in impls
-        // are not modelled. A chain on a cycle or past the cap has no
-        // root: its E0254 is the report.
+        // unless its root has `member` from a prelude interface it may
+        // implement, whose built-in impls are not modelled. A chain on a
+        // cycle or past the cap has no root: its E0254 is the report.
         let refined = matches!(r, Ty::Named(Def::Pkg { .. }, _))
             && self.env.refinement_base(&r).is_some()
             && {
                 let root = self.env.root(&r);
                 !matches!(root, Ty::Unknown)
-                    && self.env.std.member(&root, member).is_none()
                     && !PRELUDE_IFACE_METHODS.iter().any(|(i, ms)| {
                         ms.contains(&member)
                             && self
@@ -2419,8 +2448,14 @@ impl Walk<'_, '_> {
         if !closed {
             return open(self);
         }
-        let rn = self.head_name(&r);
-        match self.env.member(&r, member, true) {
+        // With no receiver, a refinement's `I.f` is judged at the level whose
+        // impl runs: a nearer level's other `f` does not stop `R.f` from
+        // reaching it (DOC-SPEC 5, IV-22h).
+        let judged = match (receiver, &runs) {
+            (None, Some(l)) if self.env.refinement_base(&r).is_some() => l.clone(),
+            _ => r.clone(),
+        };
+        match self.env.member(&judged, member, true) {
             Found::Ambiguous(ifs) if ifs.contains(&Some(iface.clone())) => {
                 if receiver.is_none() {
                     // The second `impl`'s E0220 (decision MB-9).
@@ -2435,22 +2470,14 @@ impl Walk<'_, '_> {
             } if d == *iface => {
                 // `I.f` is a second spelling only where `R.f` reaches the
                 // same impl; where it does not, `I.f` is the one spelling
-                // (decision IP-6).
+                // (decision IP-6). On a refinement `R` is the level whose
+                // impl runs: a package level's type path reaches it, an open
+                // root's does not (IP-4, IV-22h).
+                let r = judged;
                 if receiver.is_none() && !self.reaches(&r, iface, member) {
                     return open(self);
                 }
-                // An inherent `member` on another level of a refinement's
-                // chain: which one `x.m()` runs waits on ruling #503, so the
-                // path is not known to be a second spelling. The levels up
-                // to this impl's have none, or the lookup would be `Own`.
-                if self.env.refinement_base(&r).is_some()
-                    && self
-                        .env
-                        .levels(&r)
-                        .any(|l| self.env.method(&l, member).is_some())
-                {
-                    return open(self);
-                }
+                let rn = self.head_name(&r);
                 if receiver.is_some() {
                     self.quiet_receiver(&pc.args);
                 }
@@ -2554,7 +2581,22 @@ impl Walk<'_, '_> {
             self.try_unify(r, &rt);
         }
         let span = self.ast.span(call);
+        // With no receiver and a refinement `r`, `Self` was settled at the
+        // argument's own level, which unifying stripped, and the other `Self`
+        // arguments are checked at the level whose impl runs (E0700): the
+        // impl's parameter naming that level is not unified again (IV-22h).
+        let settled = match &pc.kind {
+            PathKind::Iface {
+                self_ty,
+                receiver: None,
+                ..
+            } if self.env.refinement_base(r).is_some() => Some(self_ty),
+            _ => None,
+        };
         for (ip, p) in params.iter().zip(&sig.params) {
+            if settled == Some(ip) {
+                continue;
+            }
             let pt = subst(&p.ty, &map, 0);
             if !self.try_unify(ip, &pt) {
                 self.mismatch(span, ip, &pt);
@@ -2660,16 +2702,21 @@ impl Walk<'_, '_> {
     }
 
     /// Whether `R.f`, which names the type without its arguments, reaches
-    /// the impl of `iface` that `I.f` reaches on `r`.
+    /// the impl of `iface` that `I.f` reaches on `r`. A refinement's type
+    /// path does not reach a base's impl, so for one the impl must be on
+    /// its own level.
     fn reaches(&self, r: &Ty, iface: &Def, member: &str) -> bool {
         let Ty::Named(d @ Def::Pkg { .. }, _) = r else {
             return false;
         };
         let head = Ty::Named(d.clone(), Vec::new());
-        matches!(
-            self.env.member(&head, member, true),
-            Found::Iface { iface: Some(e), .. } if e == *iface
-        )
+        let own_level =
+            self.env.refinement_base(&head).is_none() || self.env.impl_here(&head, iface).is_some();
+        own_level
+            && matches!(
+                self.env.member(&head, member, true),
+                Found::Iface { iface: Some(e), .. } if e == *iface
+            )
     }
 
     /// The fix of `I.f(…)` → `R.f(…)`, when this file can name `R`.

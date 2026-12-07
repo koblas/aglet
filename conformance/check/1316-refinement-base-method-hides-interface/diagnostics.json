@@ -1,0 +1,82 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `String`, found `Natural`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`title` is a method of `Word`, and a method is not a value: call it, `….title(…)`, or wrap the call in `fn(…) { … }`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "`limit` is a constant of type `Word`: write `Word.limit`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "E0220",
+    "docs": "agl explain E0220",
+    "fixes": [],
+    "message": "`go` is a method of both `Ga` and `Gb`: call it as `Ga.go(…)` to choose",
+    "related": [],
+    "rule": "ambiguous-method",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 69
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 69
+      }
+    }
+  }
+]

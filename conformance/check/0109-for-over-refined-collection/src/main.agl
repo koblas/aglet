@@ -1,0 +1,34 @@
+module app
+
+// A refined value is accepted wherever its base type is expected
+// (DOC-SPEC 12), a `for` loop's iterable included: plain, chained and
+// generic refinements of `List`.
+type Short = List<Int> len 0..=3
+
+type Shorter = Short len 0..=2
+
+type Few<T> = List<T> len 0..=3
+
+fn plain(xs: Short) -> Int {
+  var n = 0
+  for x in xs {
+    n = n + x
+  }
+  return n
+}
+
+fn chained(xs: Shorter) -> Int {
+  var n = 0
+  for x in xs {
+    n = n + x
+  }
+  return n
+}
+
+fn generic(xs: Few<Int>) -> Int {
+  var n = 0
+  for x in xs {
+    n = n + x
+  }
+  return n
+}

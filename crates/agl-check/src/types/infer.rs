@@ -5617,7 +5617,14 @@ impl Walk<'_, '_> {
         // would leave an element such as `[63, 64]`'s unknown (#424).
         self.default_lits();
         let t = self.tab.resolve(&t);
-        match self.tab.shallow(&t) {
+        // A refinement is walked as its root (DOC-SPEC 12); a chain with no
+        // root has its own E0254.
+        let written = self.tab.shallow(&t);
+        let walked = match self.env.refinement_base(&written) {
+            Some(_) => self.env.root(&written),
+            None => written.clone(),
+        };
+        match walked {
             Ty::Named(Def::Prelude("List" | "Set" | "Seq"), a) => {
                 self.tab.settle(&a.first().cloned().unwrap_or(Ty::Unknown))
             }
@@ -5626,8 +5633,8 @@ impl Walk<'_, '_> {
                 a.get(1).cloned().unwrap_or(Ty::Unknown),
             ])),
             Ty::Unknown | Ty::Var(_) => Ty::Unknown,
-            other => {
-                let tn = self.name_of(&other);
+            _ => {
+                let tn = self.name_of(&written);
                 self.error(
                     "E0200",
                     self.ast.span(iter),

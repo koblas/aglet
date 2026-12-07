@@ -1,0 +1,41 @@
+module app
+
+// `w.len()` runs the base's `String.len`; the hidden `Lenny.len` runs by
+// its interface path and through a bound (DOC-SPEC 5, ruling #503).
+interface Lenny {
+  fn len(self) -> Int
+}
+
+interface Tag {
+  fn tag(x: Self) -> Int
+}
+
+type Word = String matching "[a-z]+"
+
+type LongWord = Word len 3..=8
+
+impl Lenny for Word {
+  fn len(self) -> Int { 0 }
+}
+
+type Tiny = Int in 0..=10
+
+impl Tag for Int {
+  fn tag(x: Int) -> Int {
+    x + 7
+  }
+}
+
+fn bounded<T: Lenny>(x: T) -> Int {
+  x.len()
+}
+
+type Few<T> = List<T> len 0..=3
+
+fn total(xs: Few<Int>) -> Int {
+  var n = 0
+  for x in xs {
+    n = n + x
+  }
+  return n
+}

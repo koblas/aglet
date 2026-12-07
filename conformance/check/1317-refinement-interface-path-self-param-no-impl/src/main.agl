@@ -1,0 +1,35 @@
+module app
+
+// No level of `Word`'s chain implements `Tag` (its root `String` does not
+// either), so `Tag.tag(w)` is E0240. `Dbl.dbl(p)` settles `Self` at `Pct`,
+// a refinement, which does not take `Dbl` from its base `Int`: `dbl` hands
+// back `Self` (decision IV-14), so it is E0240 at the argument.
+interface Tag {
+  fn tag(x: Self) -> Int
+}
+
+type Word = String matching "[a-z]+"
+
+impl Tag for Int {
+  fn tag(x: Int) -> Int { x }
+}
+
+fn none(w: Word) -> Int {
+  Tag.tag(w)
+}
+
+interface Dbl {
+  fn dbl(x: Self) -> Self
+}
+
+impl Dbl for Int {
+  fn dbl(x: Int) -> Int {
+    x + x
+  }
+}
+
+type Pct = Int in 0..=100
+
+fn d(p: Pct) -> Int {
+  Dbl.dbl(p)
+}
