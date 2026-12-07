@@ -262,6 +262,7 @@ fn names(
         holds_memo: Default::default(),
         lacks_memo: Default::default(),
         json_home: Default::default(),
+        api,
         std: types::std_sigs::StdSigs::load(),
     };
     env.index_impls();
@@ -283,6 +284,24 @@ fn names(
             }
         }
     }
+    #[cfg(test)]
+    tests::API_ONLY.with(|c| {
+        let mut kinds: Vec<String> = reach
+            .iter()
+            .flatten()
+            .filter(|(_, r)| r.api_only())
+            .map(|(_, r)| {
+                format!("{r:?}")
+                    .split('(')
+                    .next()
+                    .unwrap_or_default()
+                    .to_string()
+            })
+            .collect();
+        kinds.sort();
+        kinds.dedup();
+        c.replace(kinds);
+    });
     for (slot, f) in rewrites.iter_mut().zip(facts.iter_mut()) {
         *slot = std::mem::take(&mut f.rewrites);
     }
@@ -332,6 +351,49 @@ mod tests {
     use super::*;
 
     const MANIFEST: &[u8] = b"[package]\nname = \"app\"\n";
+
+    thread_local! {
+        /// The kinds of api-only reach site the last run's type pass
+        /// recorded, sorted.
+        pub(super) static API_ONLY: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    /// Design 069 (#88): only `agl api` records the reach sites only it
+    /// reads, every kind of them.
+    #[test]
+    fn only_api_records_api_reach() {
+        let manifest = b"[package]\nname = \"app\"\n\n[dependencies]\nplain = { path = \"../plain\" }\n\n[grants]\nforeign = [\"app\"]\n";
+        let src = b"module app\n\nimport std.rand\nimport std.stream\nimport plain.text\n\npub foreign resource type Stream = \"free_stream\"\n\npub type Money = { cents: Int }\n\nimpl Ord for Money {\n  fn cmp(self, other: Money) -> Ordering {\n    self.cents.cmp(other.cents)\n  }\n}\n\npub fn less(a: Money; b: Money) -> Bool {\n  a < b\n}\n\npub fn ranked(xs: List<Money>) -> List<Money> {\n  xs.sort()\n}\n\npub fn least<T: Ord>(a: T; b: T) -> Bool {\n  a < b\n}\n\npub fn roll(r: Rand; low: Int, high: Int) -> Int {\n  rand.Secure.from(r).int(low: low, high: high)\n}\n\npub fn drop_it(s: take Stream) {}\n\npub fn eat(r: take stream.Reader<stream.Boxed>) {}\n\npub fn trimmed(s: String) -> String {\n  text.trim(s)\n}\n\npub fn trimmer() -> fn(String) -> String {\n  text.trim\n}\n";
+        let source = || PackageSource {
+            manifest: manifest.to_vec(),
+            files: vec![("src/main.agl".to_string(), src.to_vec())],
+        };
+        let report = check_package(source());
+        let diags: Vec<_> = report
+            .files
+            .iter()
+            .flat_map(|f| f.diagnostics.iter().map(|d| d.code))
+            .collect();
+        assert!(diags.is_empty(), "{diags:?}");
+        assert_eq!(API_ONLY.with(|c| c.borrow().clone()), Vec::<String>::new());
+        let (_, files) = api_package(source());
+        assert!(files.is_some());
+        // Every api-only kind is recorded under `agl api`, so each gate
+        // above is exercised.
+        assert_eq!(
+            API_ONLY.with(|c| c.borrow().clone()),
+            [
+                "Dependency",
+                "Dispatch",
+                "Foreign",
+                "Hub",
+                "MaybeForeign",
+                "Open",
+                "StdContract",
+                "TakenDependency",
+            ]
+        );
+    }
 
     fn codes(src: PackageSource) -> Vec<(String, &'static str)> {
         let report = check_package(src);

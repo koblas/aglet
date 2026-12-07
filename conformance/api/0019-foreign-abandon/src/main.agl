@@ -1,0 +1,57 @@
+module app
+
+import std.stream
+
+pub foreign resource type Stream = "ZSTD_freeCStream"
+
+pub resource type Holder = { stream: Stream, name: String }
+
+impl Holder {
+  // Owns `self`: dropping it abandons its stream, which calls C.
+  pub fn close(take self) {}
+}
+
+// Owned here and dropped at the end: its abandon action calls C.
+pub fn drop_it(s: take Stream) {}
+
+pub fn drop_maybe(s: take Option<Stream>) {}
+
+pub fn drop_holder(h: take Holder) {}
+
+// Lent: its owner abandons it, not this function.
+pub fn peek(s: Stream) -> Int { 0 }
+
+// A call that returns one: owned here from then on.
+pub fn run(make: fn() -> Stream) -> Int {
+  let s = make()
+  return peek(s)
+}
+
+impl stream.Source for Stream {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    Ok(None)
+  }
+}
+
+// A reader over a foreign source abandons its source with it (spec
+// section 10, rule 6).
+pub fn eat(r: take stream.Reader<Stream>) {}
+
+// A type parameter may be a foreign resource, which this package declares.
+pub fn eat_any<S: stream.Source>(r: take stream.Reader<S>) {}
+
+// A hidden source may be one too.
+pub fn eat_boxed(r: take stream.Reader<stream.Boxed>) {}
+
+// A reader over memory holds no foreign resource: no `foreign`.
+pub fn eat_memory(data: Bytes) -> Result<Option<Bytes>, stream.Error | Cancelled> {
+  let r = stream.Reader.over(take stream.memory(data))
+  return r.read(max: 10)
+}
+
+// A lambda's `take` parameter is owned by the function holding it.
+pub fn sink_maker() -> fn(take Stream) -> Int {
+  fn(take s: Stream) -> Int { 0 }
+}

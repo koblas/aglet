@@ -4,7 +4,7 @@
 8 (`reaches`, `foreign` line), 9 (trap kinds), 13 (api.agli notation), 14 (`agl api [--check]
 [--diff <rev>]`, "Interface files"), 15 build step 8 (the `agl api` part). **Pitfalls:** IMP-10.
 **Invariants:** INV-11 (bypasses visible through the traps line), INV-12 (`api.agli` protected).
-**Picks up:** #55; #41 (CHK-2: the `deprecated` line in `api.agli` only). **Status:** built (spec rev 297)
+**Picks up:** #55; #41 (CHK-2: the `deprecated` line in `api.agli` only). **Status:** built (spec rev 297); reach refined by design 069
 
 ## Scope
 
@@ -13,7 +13,7 @@
 cache (rest of step 8, later slices); `agl oracle-diff`; precise traps through dependency packages
 (over-approximated here; #84); `spec/` test modules, which DOC-SPEC 12 makes modules
 but whose items are never public API and whose files are already protected (API-3); `foreign` on
-a function that may abandon a foreign resource through `?` (#85, Phase 2).
+a function that may abandon a foreign resource (#85; built by design 069).
 
 ## Design
 

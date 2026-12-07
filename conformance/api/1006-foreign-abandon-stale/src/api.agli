@@ -1,0 +1,6 @@
+module app
+
+pub foreign resource type Stream = "ZSTD_freeCStream"
+
+pub fn drop_it(s: take Stream)
+  reaches Stream

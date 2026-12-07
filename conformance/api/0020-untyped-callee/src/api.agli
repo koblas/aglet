@@ -1,0 +1,23 @@
+module app
+
+pub type Money = { cents: Int }
+
+impl Ord for Money {
+  fn cmp(self, other: Money) -> Ordering
+    traps Assertion
+}
+
+impl Show for Money {
+  fn show(self) -> String
+    foreign
+}
+
+pub fn hand(m: Money) -> Int
+  traps Assertion, Contract, Todo
+  foreign
+
+pub fn keep<T>(x: take T)
+
+pub fn wrapped(m: Option<Money>) -> Int
+  traps Assertion, Contract, Todo
+  foreign

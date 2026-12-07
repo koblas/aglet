@@ -1,0 +1,50 @@
+module app
+
+pub resource type Holder = { stream: Stream, name: String }
+
+fn close(take self)
+  reaches Holder
+  foreign
+
+pub foreign resource type Stream = "ZSTD_freeCStream"
+
+impl stream.Source for Stream {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, Cancelled | stream.Error>
+    reaches Stream
+}
+
+pub fn drop_holder(h: take Holder)
+  reaches Holder
+  foreign
+
+pub fn drop_it(s: take Stream)
+  reaches Stream
+  foreign
+
+pub fn drop_maybe(s: take Option<Stream>)
+  reaches Stream
+  foreign
+
+pub fn eat(r: take stream.Reader<Stream>)
+  reaches Stream, stream.Reader
+  foreign
+
+pub fn eat_any<S: stream.Source>(r: take stream.Reader<S>)
+  reaches stream.Reader
+  foreign
+
+pub fn eat_boxed(r: take stream.Reader<stream.Boxed>)
+  reaches stream.Boxed, stream.Reader
+  foreign
+
+pub fn eat_memory(data: Bytes) -> Result<Option<Bytes>, Cancelled | stream.Error>
+
+pub fn peek(s: Stream) -> Int
+  reaches Stream
+
+pub fn run(make: fn() -> Stream) -> Int
+  foreign
+
+pub fn sink_maker() -> fn(take Stream) -> Int
+  foreign

@@ -1,0 +1,11 @@
+module app
+
+pub type Other = { n: Int }
+
+impl Ord for Other {
+  fn cmp(self, other: Other) -> Ordering
+    traps Assertion
+}
+
+pub fn deep(text: String) -> Bool
+  traps Assertion
