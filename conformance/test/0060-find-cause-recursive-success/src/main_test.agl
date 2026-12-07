@@ -1,0 +1,14 @@
+module app
+
+fn test_two_types(t: Test) {
+  t.equal(in_e1(B1(B2(B1(Hit(Want("x")))))), want: Some("x"))
+  t.equal(in_e1(B1(B2(L1))), want: None)
+  t.equal(in_e2(B2(B1(Hit(Want("y"))))), want: Some("y"))
+}
+
+fn test_three_types(t: Test) {
+  t.equal(in_a(Xa(Yb(Wc(Zb(Xa(Yb(Hc(Want("a"))))))))), want: Some("a"))
+  t.equal(in_a(Xa(Zb(La))), want: None)
+  t.equal(in_b(Zb(Xa(Yb(Hc(Want("b")))))), want: Some("b"))
+  t.equal(in_c(Wc(Yb(Hc(Want("c"))))), want: Some("c"))
+}

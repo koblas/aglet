@@ -1,0 +1,146 @@
+module app
+
+import std.task
+
+// Each lambda has a frame of its own: its captures, then its own
+// parameters and bindings (#378). These run the shapes that numbering
+// must keep: captures two levels out, a capture taken after the outer
+// binding changes, closures made in a loop, a `mut` lambda parameter,
+// a resource a `spawn` literal takes, and `R.of` as a value.
+
+pub type Pct = Int in 0..=100
+
+// Many bindings around a small lambda: the lambda's frame does not grow
+// with them.
+pub fn wide(k: Int) -> Int {
+  let a = 1
+  let b = 2
+  let c = 3
+  let d = 4
+  let e = 5
+  let f = fn(n: Int) -> Int { n + k + e }
+  return f(a + b + c + d)
+}
+
+// The inner lambda reads `k` from two levels out and `m` from one.
+pub fn nested(k: Int) -> Int {
+  let outer = fn(m: Int) -> Int {
+    let local = m * 10
+    let inner = fn(n: Int) -> Int { n + m + k + local }
+    return inner(1)
+  }
+  return outer(2)
+}
+
+// A capture is the value when the closure is made.
+pub fn snapshot() -> Int {
+  var x = 1
+  let first = fn() -> Int { x }
+  x = 5
+  let second = fn() -> Int { x * 100 }
+  return first() + second()
+}
+
+// One closure per round, each over that round's value.
+pub fn per_round(xs: List<Int>) -> Int {
+  var fs: List<fn(Int) -> Int> = []
+  for x in xs {
+    let y = x * 2
+    fs.push(fn(n: Int) -> Int { n + y })
+  }
+  var total = 0
+  for f in fs {
+    total = total + f(1)
+  }
+  return total
+}
+
+// A `mut` lambda parameter: the caller reads its final value back.
+pub fn bumped(io: Io) -> Result<Int, Cancelled | task.Poisoned> {
+  let cell = task.locked(io, 1)
+  let step = 4
+  cell.with(io, fn(mut n) { n = n + step })?
+  return cell.read(io)
+}
+
+// A `spawn` literal takes the only `Sender`.
+pub fn handed(io: Io) -> Receiver<Int> {
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
+  let extra = 2
+  io.group(fn(g) {
+    let job = g.spawn(fn(t) { sent(tx.send(t, 5 + extra)) })
+    let _ = job.join()
+  })
+  return rx
+}
+
+pub fn sent(r: Result<(), task.Closed | Cancelled>) -> String {
+  match r {
+    Ok(_) => "ok",
+    Err(e) => f"{e}",
+  }
+}
+
+// `Pct.of` as a value is a one-slot lambda.
+pub fn checked(xs: List<Int>) -> List<Option<Pct>> {
+  xs.map(Pct.of)
+}
+
+// Only the innermost of three lambdas reads `k`.
+pub fn three_levels(k: Int) -> Int {
+  let a = fn(x: Int) -> Int {
+    let b = fn(y: Int) -> Int {
+      let c = fn(z: Int) -> Int { z + k }
+      return c(y) + 1
+    }
+    return b(x) + 1
+  }
+  return a(0)
+}
+
+pub type Box = { n: Int }
+
+impl Box {
+  // `self` read inside a method's lambda.
+  pub fn scaled(self, xs: List<Int>) -> List<Int> {
+    xs.map(fn(x) { x * self.n })
+  }
+}
+
+pub type Missing = { at: Int }
+
+pub type Denied = { by: Int }
+
+pub interface Code {
+  fn code(self, base: Int) -> Int
+}
+
+impl Code for Missing {
+  fn code(self, base: Int) -> Int {
+    base + self.at
+  }
+}
+
+impl Code for Denied {
+  fn code(self, base: Int) -> Int {
+    base * self.by
+  }
+}
+
+// A call through an error union, with an argument, inside a lambda.
+pub fn codes(rs: List<Result<Int, Missing | Denied>>) -> List<Int> {
+  let base = 10
+  return rs.map(fn(r) {
+    match r {
+      Ok(n) => n,
+      Err(e) => e.code(base),
+    }
+  })
+}
+
+// A lambda in an `ensures` clause reads `result` and `old(n)`.
+pub fn upto(n: Int) -> List<Int>
+  ensures result.all(fn(x) { x >= old(n) })
+{
+  [n, n + 1]
+}

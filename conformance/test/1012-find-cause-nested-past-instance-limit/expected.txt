@@ -1,0 +1,4 @@
+FAIL  app.test_fill
+      src/main.agl:471:10: trap OutOfMemory: more generic instances than the interpreter holds
+
+1 test: 0 passed, 1 failed

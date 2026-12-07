@@ -1,0 +1,6 @@
+ok    app.test_frames
+ok    app.test_mut_parameter
+ok    app.test_taken
+ok    app.test_more_shapes
+
+4 tests: 4 passed, 0 failed

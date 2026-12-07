@@ -1,0 +1,36 @@
+module app
+
+// `f`, `g` and `h` call each other directly, each wrapping 31 `B`s: a
+// growing cycle with no dispatch in it. `h` also calls `tick` on a `W`,
+// whose impl calls `h` back, which puts the impl's parameter in the same
+// set; each round nests 93 deep, so the cycle search is cut. A cycle that
+// does not close only through dispatch is still E0251, once, at its first
+// growing use (DOC-SPEC 6 rev 507).
+pub type B<T> = { v: T }
+
+pub type W<T> = { v: T }
+
+pub interface Tick {
+  fn tick(self) -> Int
+}
+
+pub fn f<T>(x: T) -> Int {
+  g(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(x))))))))))))))))))))))))))))))))
+}
+
+pub fn g<T>(x: T) -> Int {
+  h(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(x))))))))))))))))))))))))))))))))
+}
+
+pub fn h<T>(x: T) -> Int {
+  let _ = W(x).tick()
+  return f(
+    B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(x))))))))))))))))))))))))))))))),
+  )
+}
+
+impl<T> Tick for W<T> {
+  fn tick(self) -> Int {
+    h(self.v)
+  }
+}

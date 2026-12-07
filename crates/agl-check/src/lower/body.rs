@@ -13,7 +13,7 @@ use agl_ir::{
 };
 use agl_syntax::{Child, Keyword, Punct, SourceFile, Span, SyntaxKind, TokenKind};
 use std::cell::RefCell;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 
 /// What every body of one file reads.
 pub(super) struct Cx<'a> {
@@ -33,32 +33,37 @@ pub(super) struct Cx<'a> {
     pub(super) mono: &'a RefCell<Mono>,
 }
 
-/// The slots a lambda being lowered reads, and those bound inside it.
+/// A lambda being lowered: a frame of its own, numbered densely from 0
+/// (decision CL-1, design 348).
 #[derive(Default)]
 struct Open {
-    used: BTreeSet<u32>,
-    bound: BTreeSet<u32>,
-}
-
-/// The state of one body: its frame's slots.
-struct Body<'c, 'a> {
-    cx: &'c Cx<'a>,
-    /// Binding id to slot.
+    /// Binding id to slot, for the bindings this lambda makes.
     slots: HashMap<usize, u32>,
     next: u32,
-    /// The receiver's slot in a method.
+    /// Each capture, in the order first read: its slot in the enclosing
+    /// frame and in this one.
+    captures: Vec<(u32, u32)>,
+}
+
+/// The state of one body: its frames' slots.
+struct Body<'c, 'a> {
+    cx: &'c Cx<'a>,
+    /// Binding id to slot, in the function's own frame.
+    slots: HashMap<usize, u32>,
+    next: u32,
+    /// The receiver's slot in a method, in the function's own frame.
     self_slot: Option<u32>,
     depth: u32,
     /// A binding the name walk did not record was met: see `lost_binding`.
     lost: bool,
-    /// The lambdas open around the node being lowered, innermost last.
+    /// The lambdas open around the node being lowered, innermost last:
+    /// frame `k` is `open[k - 1]`, frame 0 the function's own.
     open: Vec<Open>,
-    /// The lambdas of this body, whose frame size is known at its end.
-    own_lambdas: Vec<usize>,
     /// What each type parameter stands for in this instance.
     map: Vec<(ParamId, Ty)>,
     /// While an `ensures` clause is lowered: the slot `result` reads, and
-    /// each `old(e)` met so far with its slot.
+    /// each `old(e)` met so far with its slot, all in the function's own
+    /// frame.
     ensures: Option<(u32, Vec<(u32, Expr)>)>,
     /// While the argument of an `old(e)` is lowered.
     in_old: bool,
@@ -126,7 +131,6 @@ pub(super) fn function(cx: &Cx<'_>, f: u32, name: String, map: Vec<(ParamId, Ty)
     };
     let contract = b.contract(f, names);
     let unsupported = b.lost.then(lost_binding);
-    b.finish_lambdas();
     ir::Func {
         name,
         loc,
@@ -202,7 +206,6 @@ pub(super) fn constant(cx: &Cx<'_>, c: u32, name: String) -> ir::Const {
             loc,
         },
     };
-    b.finish_lambdas();
     ir::Const {
         name,
         loc,
@@ -221,7 +224,6 @@ impl<'c, 'a> Body<'c, 'a> {
             depth: 0,
             lost: false,
             open: Vec::new(),
-            own_lambdas: Vec::new(),
             map: Vec::new(),
             ensures: None,
             in_old: false,
@@ -362,9 +364,6 @@ impl<'c, 'a> Body<'c, 'a> {
                     match a {
                         Arg::Value(e) => {
                             let s = self.fresh();
-                            for o in &mut self.open {
-                                o.bound.insert(s);
-                            }
                             stmts.push(Stmt::Let(Pat::Bind(s), e));
                             bound.push(Arg::Value(Expr::Local(s)));
                         }
@@ -519,8 +518,8 @@ impl<'c, 'a> Body<'c, 'a> {
     fn ensures_word(&mut self, n: u32) -> Option<Expr> {
         let facts = self.facts()?;
         if facts.clause_results.contains(&n) {
-            let (result, _) = self.ensures.as_ref()?;
-            return Some(Expr::Local(*result));
+            let &(result, _) = self.ensures.as_ref()?;
+            return Some(Expr::Local(self.carry(0, result)));
         }
         if !facts.old_calls.contains(&n) {
             return None;
@@ -538,38 +537,67 @@ impl<'c, 'a> Body<'c, 'a> {
         if self.in_old {
             return Some(self.expr(arg));
         }
+        // `e` is evaluated on entry, in the function's own frame: a lambda
+        // around this `old` reads its slot as a capture.
+        let open = std::mem::take(&mut self.open);
+        let arm = if open.is_empty() { self.err_arm } else { None };
+        let arm = std::mem::replace(&mut self.err_arm, arm);
         self.in_old = true;
         let e = self.expr(arg);
         self.in_old = false;
         let slot = self.fresh();
+        self.open = open;
+        self.err_arm = arm;
         if let Some((_, olds)) = self.ensures.as_mut() {
             olds.push((slot, e));
         }
-        Some(Expr::Local(slot))
+        Some(Expr::Local(self.carry(0, slot)))
     }
 
-    /// Gives each lambda of this body the body's frame size.
-    fn finish_lambdas(&self) {
-        let mut all = self.cx.lambdas.borrow_mut();
-        for &i in &self.own_lambdas {
-            if let Some(l) = all.get_mut(i) {
-                l.slots = self.next;
-            }
-        }
-    }
-
-    /// Records a read of slot `s` in every open lambda.
-    fn read_slot(&mut self, s: u32) -> u32 {
-        for o in &mut self.open {
-            o.used.insert(s);
+    /// Slot `s` of frame `frame` (0 the function's own, `k` the `k`th
+    /// open lambda's), as the innermost frame reads it: each lambda inside
+    /// `frame` captures it, outermost first.
+    fn carry(&mut self, frame: usize, mut s: u32) -> u32 {
+        for o in self.open.iter_mut().skip(frame) {
+            s = match o.captures.iter().find(|(outer, _)| *outer == s) {
+                Some(&(_, inner)) => inner,
+                None => {
+                    let inner = o.next;
+                    o.next += 1;
+                    o.captures.push((s, inner));
+                    inner
+                }
+            };
         }
         s
     }
 
-    /// The slot of local binding `id`, read here.
+    /// The innermost frame that holds binding `id`, and its slot there.
+    fn find(&self, id: usize) -> Option<(usize, u32)> {
+        let open = self.open.iter().enumerate().rev();
+        open.map(|(k, o)| (k + 1, &o.slots))
+            .chain(std::iter::once((0, &self.slots)))
+            .find_map(|(k, slots)| Some((k, *slots.get(&id)?)))
+    }
+
+    /// The binding map of the innermost frame.
+    fn frame_slots(&mut self) -> &mut HashMap<usize, u32> {
+        match self.open.last_mut() {
+            Some(o) => &mut o.slots,
+            None => &mut self.slots,
+        }
+    }
+
+    /// The slot of local binding `id`, read here. A read of a binding no
+    /// frame holds means the walk missed it: the body cannot run.
     fn local(&mut self, id: usize) -> u32 {
-        let s = self.slot_of(id);
-        self.read_slot(s)
+        match self.find(id) {
+            Some((frame, s)) => self.carry(frame, s),
+            None => {
+                self.lost = true;
+                self.bind_id(id)
+            }
+        }
     }
 
     fn ast(&self) -> &Ast<'a> {
@@ -593,35 +621,38 @@ impl<'c, 'a> Body<'c, 'a> {
         mono::fail(what, self.loc(n))
     }
 
+    /// A new slot in the innermost frame.
     fn fresh(&mut self) -> u32 {
-        let s = self.next;
-        self.next += 1;
+        let next = match self.open.last_mut() {
+            Some(o) => &mut o.next,
+            None => &mut self.next,
+        };
+        let s = *next;
+        *next += 1;
         s
     }
 
-    fn slot_of(&mut self, id: usize) -> u32 {
-        if let Some(&s) = self.slots.get(&id) {
+    /// The slot of binding `id` in the innermost frame, made there if it
+    /// has none.
+    fn bind_id(&mut self, id: usize) -> u32 {
+        if let Some(&s) = self.frame_slots().get(&id) {
             return s;
         }
         let s = self.fresh();
-        self.slots.insert(id, s);
+        self.frame_slots().insert(id, s);
         s
     }
 
     /// The slot of binding node `n` (a `BindPat`, `VarStmt`, `Param`, …).
     fn binding(&mut self, n: u32) -> u32 {
-        let s = match self.cx.res.and_then(|r| r.binds.get(&n)).copied() {
-            Some(id) => self.slot_of(id),
+        match self.cx.res.and_then(|r| r.binds.get(&n)).copied() {
+            Some(id) => self.bind_id(id),
             // A binding the walk did not record: the body cannot run.
             None => {
                 self.lost = true;
                 self.fresh()
             }
-        };
-        for o in &mut self.open {
-            o.bound.insert(s);
         }
-        s
     }
 
     fn facts(&self) -> Option<&'a Facts> {
@@ -901,7 +932,7 @@ impl<'c, 'a> Body<'c, 'a> {
         }
         if self.ast().has_keyword(n, Keyword::SelfValue) {
             return match self.self_slot {
-                Some(s) => Expr::Local(self.read_slot(s)),
+                Some(s) => Expr::Local(self.carry(0, s)),
                 None => self.unsupported(n, "internal error: `self` outside a method".into()),
             };
         }
@@ -1453,22 +1484,20 @@ impl<'c, 'a> Body<'c, 'a> {
         let Some(check) = self.refine_check(r) else {
             return self.unsupported(n, refine_not_built());
         };
-        let s = self.fresh();
         let mut all = self.cx.lambdas.borrow_mut();
         let id = all.len();
         all.push(ir::Lambda {
             loc: self.loc(n),
-            params: vec![Pat::Bind(s)],
+            params: vec![Pat::Bind(0)],
             captures: Vec::new(),
             takes: Vec::new(),
-            slots: 0,
+            slots: 1,
             body: Expr::RefineOf {
                 check,
-                value: Box::new(Expr::Local(s)),
+                value: Box::new(Expr::Local(0)),
             },
         });
         drop(all);
-        self.own_lambdas.push(id);
         Expr::Closure(u32::try_from(id).unwrap_or(u32::MAX))
     }
 
@@ -1519,9 +1548,9 @@ impl<'c, 'a> Body<'c, 'a> {
         }
     }
 
-    /// A lambda: its parameters and body lower in this body's frame
-    /// numbering, and it captures the slots it reads that are bound
-    /// outside it (DOC-SPEC 5; decision CL-1).
+    /// A lambda: its parameters and body lower in a frame of its own, and
+    /// it captures the slots it reads that are bound outside it
+    /// (DOC-SPEC 5; decision CL-1, design 348).
     fn lambda(&mut self, n: u32) -> Expr {
         let loc = self.loc(n);
         self.open.push(Open::default());
@@ -1545,7 +1574,6 @@ impl<'c, 'a> Body<'c, 'a> {
         };
         self.err_arm = outer;
         let open = self.open.pop().unwrap_or_default();
-        let captures: Vec<u32> = open.used.difference(&open.bound).copied().collect();
         let taken = self
             .facts()
             .and_then(|f| f.lambda_takes.get(&n))
@@ -1553,22 +1581,31 @@ impl<'c, 'a> Body<'c, 'a> {
             .unwrap_or_default();
         let takes = taken
             .into_iter()
-            .map(|id| self.slot_of(id))
-            .filter(|s| captures.contains(s))
+            .filter_map(|id| self.held(id))
+            .filter(|s| open.captures.iter().any(|(outer, _)| outer == s))
             .collect();
         let mut all = self.cx.lambdas.borrow_mut();
         let id = all.len();
         all.push(ir::Lambda {
             loc,
             params,
-            captures,
+            captures: open.captures,
             takes,
-            slots: 0,
+            slots: open.next,
             body,
         });
         drop(all);
-        self.own_lambdas.push(id);
         Expr::Closure(u32::try_from(id).unwrap_or(u32::MAX))
+    }
+
+    /// The slot binding `id` has in the innermost frame, if that frame
+    /// binds or captures it; captures nothing.
+    fn held(&self, id: usize) -> Option<u32> {
+        let (frame, mut s) = self.find(id)?;
+        for o in self.open.iter().skip(frame) {
+            s = o.captures.iter().find(|(outer, _)| *outer == s)?.1;
+        }
+        Some(s)
     }
 
     fn arg_value(&mut self, a: u32) -> Expr {
@@ -1615,7 +1652,7 @@ impl<'c, 'a> Body<'c, 'a> {
                 SyntaxKind::NameExpr => {
                     let root = if self.ast().has_keyword(cur, Keyword::SelfValue) {
                         let s = self.self_slot?;
-                        self.read_slot(s)
+                        self.carry(0, s)
                     } else {
                         let id = self.cx.res?.locals.get(&cur).copied()?;
                         self.local(id)
@@ -2364,5 +2401,45 @@ fn float_ty(t: Option<&Ty>) -> FloatTy {
     match t {
         Some(Ty::Prim(p)) if p.name() == "Float32" => FloatTy::Float32,
         _ => FloatTy::Float,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{PackageSource, lower_package};
+    use std::fmt::Write;
+
+    /// A lambda's frame holds its captures, parameters and own bindings,
+    /// however many bindings the body around it has (#378).
+    #[test]
+    fn lambda_frame_is_dense() {
+        let mut src = String::from("module app\n\npub fn wide(k: Int) -> Int {\n  let v0 = k\n");
+        for i in 1..1000 {
+            writeln!(src, "  let v{i} = v{} + 1", i - 1).expect("a string takes text");
+        }
+        src.push_str("  let f = fn(n: Int) -> Int {\n    let m = n + v500\n    return m\n  }\n");
+        src.push_str("  return f(v999)\n}\n");
+        let run = move || {
+            let pkg = PackageSource {
+                manifest: b"[package]\nname = \"app\"\n".to_vec(),
+                files: vec![("src/main.agl".into(), src.into_bytes())],
+            };
+            let (report, prog) = lower_package(pkg);
+            let prog = prog.unwrap_or_else(|| {
+                let diags: Vec<_> = report.files.iter().map(|f| &f.diagnostics).collect();
+                panic!("the package lowers: {diags:?} {:?}", report.internal)
+            });
+            let l = prog.lambdas.first().expect("one lambda");
+            assert_eq!(l.captures.len(), 1, "captures `v500` only");
+            assert_eq!(l.params.len(), 1);
+            assert_eq!(l.slots, 3, "one capture, one parameter, one binding");
+            assert!(l.captures.iter().all(|&(_, inner)| inner < l.slots));
+        };
+        std::thread::Builder::new()
+            .stack_size(256 << 20)
+            .spawn(run)
+            .expect("a thread")
+            .join()
+            .expect("no panic");
     }
 }

@@ -1,0 +1,24 @@
+module app
+
+pub interface Two {
+  fn a(self) -> Int
+
+  fn b(self) -> Int
+}
+
+pub type Twin<T> = { inner: T }
+
+/// `b` at `Twin<T>` calls `b` at `Twin<T>` wrapped 18 deep: each round
+/// needs a copy of `b` for a larger type. The round nests deeper than the
+/// old search depth of 16 but within the depth the search now takes from
+/// the set, so the search finds the cycle: E0251 once, at the call (#348).
+impl<T: Two> Two for Twin<T> {
+  fn a(self) -> Int { 0 }
+
+  fn b(self) -> Int {
+    let w1 = Twin(Twin(Twin(Twin(Twin(Twin(self))))))
+    let w2 = Twin(Twin(Twin(Twin(Twin(Twin(w1))))))
+    let w3 = Twin(Twin(Twin(Twin(Twin(Twin(w2))))))
+    return w3.b()
+  }
+}

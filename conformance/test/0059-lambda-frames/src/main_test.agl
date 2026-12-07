@@ -1,0 +1,30 @@
+module app
+
+import std.task
+
+fn test_frames(t: Test) {
+  t.equal(wide(10), want: 25)
+  t.equal(nested(3), want: 26)
+  t.equal(snapshot(), want: 501)
+  t.equal(per_round([1, 2, 3]), want: 15)
+  t.equal(checked([5, 200]), want: [Some(5), None])
+}
+
+fn test_mut_parameter(t: Test) -> Result<(), Cancelled | task.Poisoned> {
+  t.equal(bumped(t.io)?, want: 5)
+  return Ok(())
+}
+
+fn test_taken(t: Test) -> Result<(), Cancelled> {
+  let rx = handed(t.io)
+  let got = rx.recv(t.io)
+  t.equal(got, want: Ok(Some(7)))
+  return Ok(())
+}
+
+fn test_more_shapes(t: Test) {
+  t.equal(three_levels(5), want: 7)
+  t.equal(Box(3).scaled([1, 2]), want: [3, 6])
+  t.equal(codes([Ok(1), Err(Missing(2)), Err(Denied(3))]), want: [1, 12, 30])
+  t.equal(upto(4), want: [4, 5])
+}

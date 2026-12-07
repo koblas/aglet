@@ -1,0 +1,41 @@
+module app
+
+// `f` calls `g`, `g` calls the inherent method `go`, and `go` calls `f`,
+// each wrapping 31 `B`s: a growing cycle through direct calls only, no
+// dispatch. Each round nests 93 deep, past the cycle search's depth
+// limit, so the search is cut; a cycle that does not close only through
+// dispatch is still E0251, once, at its first growing use (DOC-SPEC 6
+// rev 507).
+pub type B<T> = { v: T }
+
+pub type S<T> = { v: T }
+
+pub fn f<T>(x: T) -> Int {
+  g(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(x))))))))))))))))))))))))))))))))
+}
+
+pub fn g<T>(x: T) -> Int {
+  S(
+    B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(x))))))))))))))))))))))))))))))),
+  ).go()
+}
+
+impl<T> S<T> {
+  pub fn go(self) -> Int {
+    f(
+      B(
+        B(
+          B(
+            B(
+              B(
+                B(
+                  B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(B(self.v))))))))))))))))))))))))),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    )
+  }
+}

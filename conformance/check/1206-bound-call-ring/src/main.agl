@@ -1,0 +1,168 @@
+module app
+
+/// A ring of 20 impls that each show the next type around their own:
+/// each round shows an `S0` of a larger type, a real cycle longer than
+/// the old term depth of 16 (#348): E0251 once, at its first growing use.
+pub fn far<F: Show>(x: F) -> String {
+  x.show()
+}
+
+pub type S0<T> = { v: T }
+
+pub type S1<T> = { v: T }
+
+pub type S2<T> = { v: T }
+
+pub type S3<T> = { v: T }
+
+pub type S4<T> = { v: T }
+
+pub type S5<T> = { v: T }
+
+pub type S6<T> = { v: T }
+
+pub type S7<T> = { v: T }
+
+pub type S8<T> = { v: T }
+
+pub type S9<T> = { v: T }
+
+pub type S10<T> = { v: T }
+
+pub type S11<T> = { v: T }
+
+pub type S12<T> = { v: T }
+
+pub type S13<T> = { v: T }
+
+pub type S14<T> = { v: T }
+
+pub type S15<T> = { v: T }
+
+pub type S16<T> = { v: T }
+
+pub type S17<T> = { v: T }
+
+pub type S18<T> = { v: T }
+
+pub type S19<T> = { v: T }
+
+impl<T: Show> Show for S0<T> {
+  fn show(self) -> String {
+    far(S1(self))
+  }
+}
+
+impl<T: Show> Show for S1<T> {
+  fn show(self) -> String {
+    far(S2(self))
+  }
+}
+
+impl<T: Show> Show for S2<T> {
+  fn show(self) -> String {
+    far(S3(self))
+  }
+}
+
+impl<T: Show> Show for S3<T> {
+  fn show(self) -> String {
+    far(S4(self))
+  }
+}
+
+impl<T: Show> Show for S4<T> {
+  fn show(self) -> String {
+    far(S5(self))
+  }
+}
+
+impl<T: Show> Show for S5<T> {
+  fn show(self) -> String {
+    far(S6(self))
+  }
+}
+
+impl<T: Show> Show for S6<T> {
+  fn show(self) -> String {
+    far(S7(self))
+  }
+}
+
+impl<T: Show> Show for S7<T> {
+  fn show(self) -> String {
+    far(S8(self))
+  }
+}
+
+impl<T: Show> Show for S8<T> {
+  fn show(self) -> String {
+    far(S9(self))
+  }
+}
+
+impl<T: Show> Show for S9<T> {
+  fn show(self) -> String {
+    far(S10(self))
+  }
+}
+
+impl<T: Show> Show for S10<T> {
+  fn show(self) -> String {
+    far(S11(self))
+  }
+}
+
+impl<T: Show> Show for S11<T> {
+  fn show(self) -> String {
+    far(S12(self))
+  }
+}
+
+impl<T: Show> Show for S12<T> {
+  fn show(self) -> String {
+    far(S13(self))
+  }
+}
+
+impl<T: Show> Show for S13<T> {
+  fn show(self) -> String {
+    far(S14(self))
+  }
+}
+
+impl<T: Show> Show for S14<T> {
+  fn show(self) -> String {
+    far(S15(self))
+  }
+}
+
+impl<T: Show> Show for S15<T> {
+  fn show(self) -> String {
+    far(S16(self))
+  }
+}
+
+impl<T: Show> Show for S16<T> {
+  fn show(self) -> String {
+    far(S17(self))
+  }
+}
+
+impl<T: Show> Show for S17<T> {
+  fn show(self) -> String {
+    far(S18(self))
+  }
+}
+
+impl<T: Show> Show for S18<T> {
+  fn show(self) -> String {
+    far(S19(self))
+  }
+}
+
+impl<T: Show> Show for S19<T> {
+  fn show(self) -> String {
+    far(S0(self))
+  }
+}

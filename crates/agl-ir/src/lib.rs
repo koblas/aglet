@@ -146,20 +146,23 @@ pub enum Codec {
 /// Index of a lambda in [`Program::lambdas`].
 pub type LambdaId = u32;
 
-/// A lambda (DOC-SPEC 5). It shares the slot numbering of the body it is
-/// written in, so its frame has that body's size.
+/// A lambda (DOC-SPEC 5). Its frame is its own, numbered densely: its
+/// captures, parameters and bindings (design 348).
 #[derive(Clone, Debug)]
 pub struct Lambda {
     pub loc: Loc,
     /// One pattern per parameter, matched against its argument.
     pub params: Vec<Pat>,
-    /// The slots read inside that are bound outside: copied into the
-    /// closure when it is made ("captures by value").
-    pub captures: Vec<Slot>,
-    /// The captures this literal takes (a resource a `spawn`, `group`,
-    /// `within` or `shielded` literal gives away; DOC-SPEC 10 rule 7):
-    /// moved out of the frame when the closure is made (design 048).
+    /// The values read inside that are bound outside, each as its slot in
+    /// the enclosing frame and in the lambda's: copied into the closure
+    /// when it is made ("captures by value").
+    pub captures: Vec<(Slot, Slot)>,
+    /// The captures this literal takes, as enclosing-frame slots (a
+    /// resource a `spawn`, `group`, `within` or `shielded` literal gives
+    /// away; DOC-SPEC 10 rule 7): moved out of the frame when the closure
+    /// is made (design 048).
     pub takes: Vec<Slot>,
+    /// The size of the lambda's frame.
     pub slots: u32,
     pub body: Expr,
 }

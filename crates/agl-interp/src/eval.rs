@@ -1989,11 +1989,11 @@ impl<'p> Interp<'p> {
         };
         let mut captured = Vec::with_capacity(l.captures.len());
         let mut taken = Vec::new();
-        for &s in &l.captures {
-            if l.takes.contains(&s) {
-                taken.push((s, self.take_slot(s)?));
+        for &(outer, inner) in &l.captures {
+            if l.takes.contains(&outer) {
+                taken.push((inner, self.take_slot(outer)?));
             } else {
-                captured.push((s, self.slot(s)?));
+                captured.push((inner, self.slot(outer)?));
             }
         }
         Ok(Value::Func(Callable::Closure(Arc::new(Closure {
