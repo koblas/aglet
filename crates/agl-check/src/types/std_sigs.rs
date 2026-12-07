@@ -41,13 +41,12 @@ const FILES: &[(Option<&str>, &str, bool)] = &[
 
 /// The members of the run files the interpreter does not run yet, by
 /// owner (design 037): the streaming HTTP calls, provisional in DOC-SPEC
-/// 13 (#217); foreign stand-ins (#160).
+/// 13 (#217).
 /// The methods a std type has through an interface's impl line run only
 /// where [`IFACE_BUILT`] lists them.
 const NOT_BUILT: &[(&str, &[&str])] = &[
     ("http", &["fetch", "upload", "serve_streams"]),
     ("Responder", &["start"]),
-    ("testing", &["stand_in"]),
 ];
 
 /// The impl-line methods that run (design 044): those a program can reach.

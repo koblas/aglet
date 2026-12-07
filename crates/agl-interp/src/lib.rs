@@ -45,6 +45,13 @@ pub enum FailureKind {
     Internal,
     /// No task could run and no timer was pending (DOC-SPEC 11).
     Deadlock,
+    /// The test passed its step budget (decision TL-13).
+    Steps,
+    /// A foreign call with no stand-in registered (DOC-SPEC 8, rule 5;
+    /// decision SI-1).
+    NoStandIn,
+    /// A test API used against its rule (decisions SI-2, TS-R1).
+    Misuse,
 }
 
 impl FailureKind {
@@ -57,6 +64,9 @@ impl FailureKind {
             FailureKind::NotBuilt => "not-built",
             FailureKind::Internal => "internal",
             FailureKind::Deadlock => "deadlock",
+            FailureKind::Steps => "steps",
+            FailureKind::NoStandIn => "no-stand-in",
+            FailureKind::Misuse => "misuse",
         }
     }
 }
@@ -306,13 +316,13 @@ pub fn run_tests_in(
             continue;
         }
         let mut seed = opts.seed;
-        let mut failures = run_once(&mut interp, prog, t.func, seed);
+        let mut failures = run_once(&mut interp, prog, t, seed);
         for k in 1..=opts.explore {
             if !failures.is_empty() {
                 break;
             }
             seed = opts.seed.wrapping_add(k);
-            failures = run_once(&mut interp, prog, t.func, seed);
+            failures = run_once(&mut interp, prog, t, seed);
         }
         if failures.is_empty() {
             seed = opts.seed;
@@ -332,10 +342,10 @@ pub fn run_tests_in(
 fn run_once(
     interp: &mut Interp<'_>,
     prog: &Program,
-    func: agl_ir::FuncId,
+    t: &agl_ir::TestFn,
     seed: u64,
 ) -> Vec<Failure> {
-    let outcome = interp.run_test(func, seed);
+    let outcome = interp.run_test(t.func, seed, t.integration);
     let mut failures = Vec::new();
     for rep in std::mem::take(&mut interp.reports) {
         let mut lines = rep.lines.into_iter();
@@ -420,12 +430,22 @@ fn stopped(prog: &Program, stop: Stop, loc: Option<Loc>) -> Failure {
                 "deadlock: no task can run".into(),
             )
         }
+        Stop::Steps { budget, who } => {
+            lines.push(format!("{who} was running"));
+            (
+                FailureKind::Steps,
+                None,
+                format!("did not finish within {budget} evaluation steps"),
+            )
+        }
+        Stop::NoStandIn(what) => (FailureKind::NoStandIn, None, what),
+        Stop::Misuse(what) => (FailureKind::Misuse, None, what),
         Stop::Killed => (
             FailureKind::Internal,
             None,
             "internal error: a killed task's stop reached the test".into(),
         ),
-        Stop::Faulted | Stop::Cycle(_) | Stop::Unfinished => (
+        Stop::Faulted | Stop::Cycle(_) | Stop::Unfinished | Stop::ForeignConst(_) => (
             FailureKind::Internal,
             None,
             "internal error: a stop of the constant evaluator in a test".into(),

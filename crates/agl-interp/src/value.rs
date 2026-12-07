@@ -87,16 +87,25 @@ pub(crate) struct Cap {
     /// The hosts a `Net` may reach, lower case; `None` for every host
     /// (decision NH-4).
     pub(crate) hosts: Option<Arc<[String]>>,
+    /// The world it acts on: 0 for the test's, `k` for the `k`th that
+    /// `t.simulated` made (DOC-SPEC 11; decision TS-R1).
+    pub(crate) world: u32,
 }
 
 impl Cap {
     pub(crate) fn of(kind: CapKind, scope: u32) -> Value {
+        Cap::of_in(kind, scope, 0)
+    }
+
+    /// A capability of world `world`.
+    pub(crate) fn of_in(kind: CapKind, scope: u32, world: u32) -> Value {
         Value::Cap(Arc::new(Cap {
             kind,
             scope,
             root: Some(String::new()),
             read_only: false,
             hosts: None,
+            world,
         }))
     }
 }
@@ -168,7 +177,8 @@ impl Text {
         Text::of(Arc::from(s.as_bytes()))
     }
 
-    fn of(buf: Arc<[u8]>) -> Text {
+    /// A value over all of `buf`, sharing it.
+    pub(crate) fn of(buf: Arc<[u8]>) -> Text {
         Text {
             ascii: buf.is_ascii(),
             start: 0,
@@ -185,6 +195,16 @@ impl Text {
 
     pub(crate) fn bytes(&self) -> &[u8] {
         self.buf.get(self.start..self.end).unwrap_or_default()
+    }
+
+    /// Its bytes as a buffer of their own: the value's buffer, shared,
+    /// when the value is all of it; else a copy of its range.
+    pub(crate) fn to_shared(&self) -> Arc<[u8]> {
+        if self.start == 0 && self.end == self.buf.len() {
+            Arc::clone(&self.buf)
+        } else {
+            Arc::from(self.bytes())
+        }
     }
 
     /// The text of a `String`. Every `Str` is built from valid UTF-8 cut at

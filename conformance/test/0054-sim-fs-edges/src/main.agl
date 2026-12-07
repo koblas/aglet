@@ -1,0 +1,9 @@
+module app
+
+import std.fs
+
+// The names of the entries `files.list(path)` gives, in order.
+pub fn names(files: Fs, path: String) -> Result<List<String>, fs.Error | Cancelled> {
+  let entries = files.list(path)?
+  return Ok(entries.map(fn(e) { e.name }))
+}

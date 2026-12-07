@@ -1,0 +1,11 @@
+ok    app.test_a_second_world_has_its_own_files
+ok    app.test_a_writer_publishes_to_its_world
+ok    app.test_its_rand_follows_its_own_seed
+ok    app.test_it_shares_the_clock
+ok    app.test_its_console_env_and_log_are_its_own
+ok    app.test_its_hosts_are_its_own
+ok    app.test_a_scope_inside_it_stays_in_it
+ok    app.test_a_stand_in_belongs_to_its_world
+ok    app.test_a_call_with_no_capability_uses_the_test_world
+
+9 tests: 9 passed, 0 failed

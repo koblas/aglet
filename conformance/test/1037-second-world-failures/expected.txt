@@ -1,0 +1,18 @@
+FAIL  app.test_a_group_in_a_second_world
+      src/main_test.agl:13:11: no task runs in a second simulated world: `Io.group` needs the test's `Io`
+FAIL  app.test_each_in_a_second_world
+      src/main_test.agl:18:11: no task runs in a second simulated world: `task.each` needs the test's `Io`
+FAIL  app.test_serve_in_a_second_world
+      src/main_test.agl:23:11: no task runs in a second simulated world: `http.serve` needs the test's `Io`
+FAIL  app.test_a_stand_in_of_the_other_world
+      src/main.agl:9:3: no stand-in for foreign function `app.stamp`: register one with `testing.stand_in`
+FAIL  app.test_a_wrong_draw
+      src/main_test.agl:36:3: t.equal: the values differ
+          got:  bytes.from_hex("c15c")
+          want: bytes.from_hex("6162")
+FAIL  app.test_net_serve_in_a_second_world
+      src/main_test.agl:42:10: no task runs in a second simulated world: `net.serve` needs the test's `Io`
+FAIL  app.test_a_stand_in_only_in_the_second_world
+      src/main.agl:19:3: no stand-in for foreign function `app.version`: register one with `testing.stand_in`
+
+7 tests: 0 passed, 7 failed

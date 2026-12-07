@@ -83,6 +83,8 @@ enum Snk {
         at: String,
         shown: String,
         staged: Vec<u8>,
+        /// The world whose file system it publishes to (TS-R1).
+        world: u32,
     },
     /// Another writer, which this one owns.
     Writer(Arc<ResId>),
@@ -123,6 +125,7 @@ pub(crate) fn file_writer(i: &mut Interp<'_>, at: String, shown: String) -> Valu
         at,
         shown,
         staged: Vec::new(),
+        world: i.world.current,
     };
     alloc(i, Res::Writer(Writer::over(sink, BUFFER)))
 }
@@ -500,11 +503,19 @@ impl Snk {
 
     fn finish(self, i: &mut Interp<'_>, loc: Loc) -> Got<()> {
         match self {
-            Snk::File { at, shown, staged } => {
+            Snk::File {
+                at,
+                shown,
+                staged,
+                world,
+            } => {
                 if i.io_point(i.scope, loc)? {
                     return Ok(Err(cancelled(i)));
                 }
-                match super::fs::publish_bytes(i, at, &shown, Arc::from(staged))? {
+                let was = i.world.switch(world);
+                let published = super::fs::publish_bytes(i, at, &shown, Arc::from(staged));
+                i.world.switch(was);
+                match published? {
                     Ok(()) => Ok(Ok(())),
                     Err(cause) => Ok(Err(error(i, "File", vec![cause])?)),
                 }

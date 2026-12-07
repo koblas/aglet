@@ -1,19 +1,14 @@
 module app
 
 import std.http
-import std.testing
 
 fn test_generated_values(t: Test) {
   t.forall<Int>(fn(each, n) { each.equal(n, want: n) })
 }
 
-fn test_a_second_world(t: Test) {
-  let _ = t.simulated(seed: 1)
-}
-
-// The streaming HTTP calls are provisional (#217); foreign calls and their
-// stand-ins come later (design 037). The network runs since designs 047
-// and 048, tasks since design 045.
+// The streaming HTTP calls are provisional (#217). The network runs since
+// designs 047 and 048, tasks since design 045, foreign stand-ins and second
+// worlds since 063.
 fn test_a_streaming_fetch(t: Test) -> Result<(), http.Error | Cancelled> {
   let req = http.Request(
     method: http.Get,
@@ -25,8 +20,4 @@ fn test_a_streaming_fetch(t: Test) -> Result<(), http.Error | Cancelled> {
   body.close()
   t.equal(head.status, want: 200)
   return Ok(())
-}
-
-fn test_a_stand_in(t: Test) {
-  testing.stand_in(t.io, increment, with: increment)
 }

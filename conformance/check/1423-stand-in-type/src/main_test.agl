@@ -1,0 +1,13 @@
+module app
+
+import std.testing
+
+fn by_name(s: String) -> Int {
+  s.len()
+}
+
+// A stand-in has the target's type: `F` is fixed by `target`.
+fn test_a_stand_in_of_another_type(t: Test) {
+  testing.stand_in(t.io, bound, with: by_name)
+  t.equal(padded(1), want: 2)
+}

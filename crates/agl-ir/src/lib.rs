@@ -380,6 +380,8 @@ pub enum TestOp {
     Check,
     /// `t.fail(reason)`
     Fail,
+    /// `t.simulated(seed: n)`: a second world (DOC-SPEC 11, 12).
+    Simulated,
 }
 
 /// A place a `mut` argument or an assignment writes: a local, then fields.
@@ -564,6 +566,12 @@ pub enum Expr {
         arms: Vec<SelectArm>,
         /// The `else` arm's body.
         els: Option<Box<Expr>>,
+        loc: Loc,
+    },
+    /// The body of `foreign fn` `func`: under simulation it runs the
+    /// stand-in the test registered for it (DOC-SPEC 8, rule 5).
+    Foreign {
+        func: FuncId,
         loc: Loc,
     },
     /// What the interpreter does not run yet: reaching it fails the test.

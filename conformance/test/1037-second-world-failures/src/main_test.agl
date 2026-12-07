@@ -1,0 +1,52 @@
+module app
+
+import std.http
+import std.net
+import std.task
+import std.testing
+
+fn one(clock: Clock) -> String { "one" }
+
+// No task runs in a second world (DOC-SPEC 11): each fails the test.
+fn test_a_group_in_a_second_world(t: Test) {
+  let other = t.simulated(seed: 1)
+  t.equal(other.group(fn(g) { 1 }), want: 1)
+}
+
+fn test_each_in_a_second_world(t: Test) {
+  let other = t.simulated(seed: 1)
+  t.equal(task.each(other, [1, 2], fn(io, n) { n }, limit: 1), want: [1, 2])
+}
+
+fn test_serve_in_a_second_world(t: Test) {
+  let other = t.simulated(seed: 1)
+  t.equal(http.serve(other, host: "api.test", port: 80, handler: show), want: Ok(()))
+}
+
+// A stand-in registered in the test's world is not the second world's.
+fn test_a_stand_in_of_the_other_world(t: Test) {
+  let other = t.simulated(seed: 1)
+  testing.stand_in(t.io, stamp, with: one)
+  t.equal(stamped(other), want: "one")
+}
+
+// Its draws show in a failure, the same under any `--seed`.
+fn test_a_wrong_draw(t: Test) {
+  let other = t.simulated(seed: 1)
+  t.equal(other.rand.bytes(2), want: "ab".to_bytes())
+}
+
+fn test_net_serve_in_a_second_world(t: Test) -> Result<(), net.Error | Cancelled> {
+  let other = t.simulated(seed: 1)
+  let l = other.net.listen(host: "svc.test", port: 7000)?
+  return net.serve(other, take l, hang_up)
+}
+
+// A foreign call with no capability argument consults the test's world,
+// even when it runs inside the second world: one registered only there
+// is not seen.
+fn test_a_stand_in_only_in_the_second_world(t: Test) {
+  let other = t.simulated(seed: 1)
+  testing.stand_in(other, version, with: fn() -> String { "2.0" })
+  t.equal(inner(other), want: "2.0")
+}

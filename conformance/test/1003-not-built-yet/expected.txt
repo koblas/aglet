@@ -1,10 +1,6 @@
 FAIL  app.test_generated_values
-      src/main_test.agl:7:3: not built yet in the bootstrap interpreter: `t.forall` (step 6)
-FAIL  app.test_a_second_world
-      src/main_test.agl:11:11: not built yet in the bootstrap interpreter: `t.simulated` (step 5)
+      src/main_test.agl:6:3: not built yet in the bootstrap interpreter: `t.forall` (step 6)
 FAIL  app.test_a_streaming_fetch
-      src/main_test.agl:24:22: not built yet in the bootstrap interpreter: `http.fetch` (step 5)
-FAIL  app.test_a_stand_in
-      src/main_test.agl:31:3: not built yet in the bootstrap interpreter: `testing.stand_in` (step 5)
+      src/main_test.agl:19:22: not built yet in the bootstrap interpreter: `http.fetch` (step 5)
 
-4 tests: 0 passed, 4 failed
+2 tests: 0 passed, 2 failed

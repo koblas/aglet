@@ -1,0 +1,28 @@
+module app
+
+import std.rand
+import std.time
+
+// Each test fails, so its report shows how the value prints.
+fn test_a_wrong_timed(t: Test) {
+  let r = t.io.within(time.ms(10), fn(io) { io.clock.sleep(time.seconds(1)) })
+  t.equal(r, want: Finished(Ok(())))
+}
+
+fn test_a_wrong_trap(t: Test) {
+  let r = t.io.isolate(fn(io) { overflow(9223372036854775807) })
+  t.equal(r, want: Ok(0))
+}
+
+fn test_a_wrong_variable(t: Test) {
+  t.equal(t.io.env.get("HOME"), want: Some("/root"))
+}
+
+fn test_a_wrong_float(t: Test) {
+  var r = rand.Seeded.from(1)
+  t.equal(r.float(), want: 0.5)
+}
+
+fn test_a_wrong_bytes(t: Test) {
+  t.equal(t.io.rand.bytes(3), want: "abc".to_bytes())
+}

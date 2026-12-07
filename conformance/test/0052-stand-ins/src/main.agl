@@ -1,0 +1,24 @@
+module app
+
+// Bindings with no C behind them in the interpreter: a test gives each a
+// stand-in (DOC-SPEC 8, rule 5).
+foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
+
+foreign fn wait_ms(clock: Clock, ms: Int) -> Int = "wait_ms"
+
+foreign fn compress_into(out: mut Bytes; input: Bytes, level: Int32) -> Int = "compress_into"
+
+pub fn padded(size: Int) -> Int {
+  bound(size) + 1
+}
+
+pub fn waited(io: Io) -> Int {
+  wait_ms(io.clock, 5)
+}
+
+pub fn packed_twice(input: Bytes) -> Bytes {
+  var out = Bytes.empty()
+  let _ = compress_into(mut out, input: input, level: 3)
+  let _ = compress_into(mut out, input: input, level: 3)
+  return out
+}

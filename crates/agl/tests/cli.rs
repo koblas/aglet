@@ -613,6 +613,58 @@ fn test_json_reports_each_test_and_its_trap() {
     );
 }
 
+/// `--json` kinds of the three stops that are not traps (design 063): a
+/// test past its step budget (TL-13), a foreign call with no stand-in
+/// (SI-1), and a test API used against its rule (SI-2).
+#[test]
+fn test_json_reports_steps_no_stand_in_and_misuse() {
+    let d = package(
+        "test-json-steps",
+        &[
+            (
+                "agl.toml",
+                "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2027\"\n\n[grants]\nforeign = [\"app\"]\n\n[bootstrap.limits]\nsteps = 1000\n",
+            ),
+            (
+                "src/main.agl",
+                "module app\n\nforeign fn bound(size: Int) -> Int = \"bound\"\n\npub fn spin() {\n  for {}\n}\n\npub fn twice(n: Int) -> Int {\n  bound(n) * 2\n}\n",
+            ),
+            (
+                "src/main_test.agl",
+                "module app\n\nimport std.testing\n\nfn test_spins(t: Test) {\n  spin()\n}\n\nfn test_binds(t: Test) {\n  t.equal(twice(1), want: 2)\n}\n\nfn test_misuses(t: Test) {\n  testing.stand_in(t.io, twice, with: twice)\n}\n",
+            ),
+        ],
+    );
+    let o = agl_test(&["--json"], &d);
+    assert_eq!(code(&o), 1, "{o:?}");
+    let lines: Vec<serde_json::Value> = String::from_utf8_lossy(&o.stdout)
+        .lines()
+        .map(|l| serde_json::from_str(l).expect("one JSON object per line"))
+        .collect();
+    let first = |i: usize| lines.get(i).and_then(|t| t["failures"].get(0)).cloned();
+    let spins = first(0).expect("a failure");
+    assert_eq!(spins["kind"], "steps");
+    assert_eq!(spins["trap"], serde_json::Value::Null);
+    assert_eq!(
+        spins["message"],
+        "did not finish within 1000 evaluation steps"
+    );
+    assert_eq!(spins["lines"], serde_json::json!(["the test was running"]));
+    let binds = first(1).expect("a failure");
+    assert_eq!(binds["kind"], "no-stand-in");
+    assert_eq!(
+        binds["message"],
+        "no stand-in for foreign function `app.bound`: register one with `testing.stand_in`"
+    );
+    let misuses = first(2).expect("a failure");
+    assert_eq!(misuses["kind"], "misuse");
+    assert_eq!(misuses["trap"], serde_json::Value::Null);
+    assert_eq!(
+        misuses["message"],
+        "`testing.stand_in`: the target is not a foreign function"
+    );
+}
+
 /// `--json` of a test that returned `Err` (decision TR-5): its return
 /// trace as an array of spans, origin first; and the seed of the run
 /// reported, here the base seed `--seed` gave (SD-2).

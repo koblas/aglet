@@ -1,0 +1,10 @@
+ok    app.test_a_stand_in_runs_in_place_of_the_call
+ok    app.test_a_later_stand_in_replaces_the_earlier
+ok    app.test_a_function_literal_stands_in
+ok    app.test_a_stand_in_gets_the_capability
+ok    app.test_a_mut_argument_comes_back
+ok    app.test_a_task_calls_the_stand_in
+ok    app.test_a_stand_in_registered_in_a_task_is_seen_by_the_test
+ok    app.test_a_trap_in_a_stand_in_is_an_ordinary_trap
+
+8 tests: 8 passed, 0 failed

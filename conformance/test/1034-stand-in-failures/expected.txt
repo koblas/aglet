@@ -1,0 +1,15 @@
+FAIL  app.spec.live.test_an_integration_test_calls_the_real_function
+      spec/live/foreign.integration.agl:14:11: not built yet in the bootstrap interpreter: a foreign call in an integration test (foreign code)
+FAIL  app.test_no_stand_in
+      src/main.agl:6:3: no stand-in for foreign function `app.bound`: register one with `testing.stand_in`
+FAIL  app.test_a_target_that_is_not_foreign
+      src/main_test.agl:16:3: `testing.stand_in`: the target is not a foreign function
+FAIL  app.test_no_stand_in_inside_isolate_is_not_caught
+      src/main.agl:6:3: no stand-in for foreign function `app.bound`: register one with `testing.stand_in`
+FAIL  app.test_no_stand_in_in_a_task_ends_the_test
+      src/main.agl:6:3: no stand-in for foreign function `app.bound`: register one with `testing.stand_in`
+ok    app.test_registers_one
+FAIL  app.test_a_stand_in_does_not_outlive_its_test
+      src/main_test.agl:42:11: no stand-in for foreign function `app.bound`: register one with `testing.stand_in`
+
+7 tests: 1 passed, 6 failed

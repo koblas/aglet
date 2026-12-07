@@ -1,0 +1,22 @@
+module app
+
+import std.http
+
+// A binding that takes a capability: its stand-in is looked up in that
+// capability's world (decision TS-R1).
+foreign fn stamp(clock: Clock) -> String = "stamp"
+
+// One with none: the test's world.
+foreign fn version() -> String = "version"
+
+pub fn stamped(io: Io) -> String {
+  stamp(io.clock)
+}
+
+pub fn hello(io: Io, req: http.Request) -> http.Response {
+  http.text(200, "hello")
+}
+
+pub fn inner(io: Io) -> String {
+  version()
+}

@@ -1,0 +1,11 @@
+module app
+
+foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
+
+fn apply(f: fn(Int) -> Int) -> Int {
+  f(1)
+}
+
+// Through a function value the static check does not follow; evaluating
+// the constant meets the call (E0263).
+pub let applied: Int = apply(bound)

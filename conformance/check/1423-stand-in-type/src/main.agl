@@ -1,0 +1,7 @@
+module app
+
+foreign fn bound(size: Int) -> Int = "bound"
+
+pub fn padded(size: Int) -> Int {
+  bound(size) + 1
+}

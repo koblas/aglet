@@ -50,11 +50,14 @@ The interpreter that runs tests and evaluates constants enforces these limits
 | Nesting | The interpreter's stack, 1 GiB less 64 MiB | Trap `StackOverflow` |
 | Heap | 512 MiB per test, or per constant | Trap `OutOfMemory` |
 | Compile-time evaluation | 100,000,000 steps per constant initializer | Error E0262 from `agl check`, not a trap |
+| Test steps | 1,000,000,000 steps per test, across all its tasks | The test fails, kind `steps`; not a trap |
 
 `agl check` evaluates every constant's initializer of a package that has no
 other diagnostic. A step is one expression evaluated, or one item a sequence
 yields. An initializer that traps is E0261; one still running when its budget
-is spent is E0262. Tests have no step budget.
+is spent is E0262. A test has a budget of its own, counted over every task it
+starts, so a test that never ends fails at the same step on every machine,
+naming the task that was running. `isolate` does not catch it.
 
 A package can lower these limits in `agl.toml`. This is a setting of aglet,
 the bootstrap toolchain, not of the language; its conformance cases use it to
@@ -65,7 +68,7 @@ reach each limit without using much memory:
 calls = 2000      # call depth
 heap_mib = 16     # heap per test or constant, in MiB
 stack_mib = 16    # interpreter stack, in MiB; never above the default
-steps = 1000000   # compile-time steps per constant initializer
+steps = 1000000   # steps per constant initializer, and per test
 ```
 
 Each value is a positive integer, and each one left out keeps its default. Any

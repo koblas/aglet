@@ -1,0 +1,135 @@
+module app
+
+import std.fs
+import std.testing
+import std.time
+
+fn test_a_directory_rename_moves_its_tree(t: Test) -> Result<(), fs.Error | Cancelled> {
+  let files = t.io.fs
+  testing.file(t.io, "a/x", content: "1")
+  testing.file(t.io, "a/sub/y", content: "2")
+  testing.file(t.io, "a-b/z", content: "3")
+  files.rename(from: "a", to: "moved")?
+  t.equal(files.read_string("moved/x")?, want: "1")
+  t.equal(files.read_string("moved/sub/y")?, want: "2")
+  t.equal(files.read_string("a/x"), want: Err(fs.NotFound("a/x")))
+  t.equal(files.read_string("a-b/z")?, want: "3")
+  t.equal(names(files, "/")?, want: ["a-b", "moved"])
+  return Ok(())
+}
+
+fn test_a_directory_cannot_go_inside_itself(t: Test) -> Result<(), fs.Error | Cancelled> {
+  let files = t.io.fs
+  files.make_dir("a")?
+  files.make_dir("a/b")?
+  t.equal(files.rename(from: "a", to: "a/b/c"), want: Err(fs.Denied("a/b/c")))
+  t.equal(files.rename(from: "a", to: "a"), want: Err(fs.Exists("a")))
+  return Ok(())
+}
+
+fn test_a_directory_cannot_replace_a_file(t: Test) -> Result<(), fs.Error | Cancelled> {
+  let files = t.io.fs
+  files.make_dir("d")?
+  testing.file(t.io, "f", content: "x")
+  t.equal(files.rename(from: "d", to: "f"), want: Err(fs.Exists("f")))
+  t.equal(files.read_string("f")?, want: "x")
+  return Ok(())
+}
+
+fn test_a_list_sees_children_only(t: Test) -> Result<(), fs.Error | Cancelled> {
+  let files = t.io.fs
+  testing.file(t.io, "top", content: "")
+  testing.file(t.io, "d/a/deep/er", content: "")
+  testing.file(t.io, "d/a-1", content: "")
+  testing.file(t.io, "d/a0", content: "")
+  testing.file(t.io, "d/a.txt", content: "")
+  testing.file(t.io, "d/b", content: "")
+  t.equal(names(files, "")?, want: ["d", "top"])
+  t.equal(names(files, "d")?, want: ["a", "a-1", "a.txt", "a0", "b"])
+  t.equal(names(files, "d/a")?, want: ["deep"])
+  t.equal(names(files.dir("d"), "/")?, want: ["a", "a-1", "a.txt", "a0", "b"])
+  return Ok(())
+}
+
+fn test_a_list_of_a_file_fails(t: Test) {
+  testing.file(t.io, "f", content: "x")
+  t.equal(t.io.fs.list("f"), want: Err(fs.Failed("not a directory")))
+}
+
+fn test_making_under_a_missing_parent_is_not_found(t: Test) {
+  let files = t.io.fs
+  t.equal(files.make_dir("no/dir"), want: Err(fs.NotFound("no/dir")))
+  match files.create("no/file") {
+    Ok(w) => {
+      w.finish().or(())
+      t.fail("a writer under a missing parent")
+    },
+    Err(e) => t.equal(e, want: fs.NotFound("no/file")),
+  }
+}
+
+fn test_a_write_at_a_root_is_a_directory(t: Test) {
+  let files = t.io.fs
+  testing.file(t.io, "d/x", content: "")
+  t.equal(files.write_string("/", content: "x"), want: Err(fs.Failed("is a directory")))
+  t.equal(files.dir("d").write_string("/", content: "x"), want: Err(fs.Failed("is a directory")))
+}
+
+fn test_modified_follows_the_clock(t: Test) -> Result<(), fs.Error | Cancelled> {
+  let files = t.io.fs
+  files.write_string("f", content: "1")?
+  let first = files.stat("f")?.modified
+  testing.advance(t.io, time.seconds(3))
+  files.write_string("f", content: "2")?
+  let second = files.stat("f")?.modified
+  t.equal(second, want: t.io.now())
+  t.not_equal(second, unwanted: first)
+  return Ok(())
+}
+
+fn test_rfc3339_reads_every_form(t: Test) {
+  let z = time.parse_rfc3339("2024-02-29T12:00:00Z")
+  t.equal(time.parse_rfc3339("2024-02-29t12:00:00z"), want: z)
+  t.equal(time.parse_rfc3339("2024-02-29 12:00:00Z"), want: z)
+  t.equal(time.parse_rfc3339("2024-02-29T14:30:00+02:30"), want: z)
+  t.equal(time.parse_rfc3339("2024-02-29T09:00:00-03:00"), want: z)
+  t.equal(time.parse_rfc3339("2024-02-29T12:00:00+24:00"), want: None)
+}
+
+fn test_a_whole_buffer_is_read_back(t: Test) -> Result<(), fs.Error | Cancelled> {
+  let files = t.io.fs
+  let data = "abcdef".to_bytes()
+  files.write_bytes("whole", data)?
+  files.write_bytes("part", data.slice(from: 1, to: 3))?
+  t.equal(files.read_bytes("whole")?, want: data)
+  t.equal(files.read_string("part")?, want: "bc")
+  return Ok(())
+}
+
+// The order of the checks at a root (decision SM-9): a read-only view is
+// denied first; then a root is a directory.
+fn test_the_root_checks_in_order(t: Test) {
+  let files = t.io.fs
+  t.equal(files.read_only().write_string("/", content: "x"), want: Err(fs.Denied("/")))
+  t.equal(files.write_bytes("/", "x".to_bytes()), want: Err(fs.Failed("is a directory")))
+  t.equal(files.write_string("a/..", content: "x"), want: Err(fs.Failed("is a directory")))
+  t.equal(files.make_dir("/"), want: Err(fs.Exists("/")))
+  t.equal(files.rename(from: "/", to: "x"), want: Err(fs.Denied("x")))
+  match files.create("/") {
+    Ok(w) => {
+      w.finish().or(())
+      t.fail("a writer at the root")
+    },
+    Err(e) => t.equal(e, want: fs.Failed("is a directory")),
+  }
+}
+
+fn test_create_through_a_read_only_view_is_denied(t: Test) {
+  match t.io.fs.read_only().create("new") {
+    Ok(w) => {
+      w.finish().or(())
+      t.fail("a writer through a read-only view")
+    },
+    Err(e) => t.equal(e, want: fs.Denied("new")),
+  }
+}

@@ -1,0 +1,9 @@
+module app
+
+pub foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
+
+pub fn padded(size: Int) -> Int {
+  bound(size) + 1
+}
+
+pub fn plain(size: Int) -> Int { size }
