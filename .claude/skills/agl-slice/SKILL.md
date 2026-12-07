@@ -72,9 +72,12 @@ Crates likely touched: <from the issues>
 Already known: <what you need no pointer for>
 ```
 
-It answers in a fixed shape of at most 700 words: issues, spec quotes with line numbers,
-decision rows, earlier notes, code pointers, codes, cases, disagreements, not found. For a
-follow-up question, `SendMessage` the same scout; it still holds what it read.
+It answers in a fixed shape of at most 700 words: a `coverage` line, then issues, spec
+quotes with line numbers, decision rows, earlier notes, code pointers, codes, cases,
+disagreements, not found. Read `coverage` first. `partial` names what was left out and why;
+before you design, `SendMessage` the same scout for the parts that bear on the design (it
+still holds what it read), and do not treat a heading marked `(+N more)` as the whole list.
+A report with no `coverage` line is not complete: ask.
 
 ## Reading without filling the context
 

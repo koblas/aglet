@@ -39,6 +39,8 @@ Your brief names the issues, the spec sections and the cache file. Work from tho
 At most 700 words, in this shape. Leave a heading out when it has nothing under it.
 
 ```
+coverage: complete | partial
+  left out: <heading>: <N> more (<what kind>) — <word limit | not searched | search too broad>
 issues
   #<n> <what it asks, one line> — links: <records>
 spec (<cache file>)
@@ -59,6 +61,15 @@ disagreements
 not found
   <what you looked for and where>
 ```
+
+**Say what the report does not hold.** The first line is `coverage`. It is `complete` only
+when every item you found is in the report and you searched everything under *What to look
+at*. Otherwise it is `partial`, with one `left out` line per heading: how many more items
+there are, what kind, and why (the word limit, the 12-pointer cap, a place you did not
+search, a search too broad to finish). Put the items that decide the design first, so what
+is cut is the least needed. A heading that hit its cap ends with `(+<N> more)`. The designer
+reads a report with no such marks as "there is nothing else", so a silent cut is the one
+thing worse than a long report.
 
 Quote the spec word for word and give its lines, so the designer can check the quote. A
 paraphrase of a rule is worse than no entry: the design would rest on your reading. Say
