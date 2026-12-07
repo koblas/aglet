@@ -1,0 +1,95 @@
+module app
+
+type Pct = Int in 0..=100
+
+fn fifty() -> Pct { 50 }
+
+fn big() -> Int { 150 }
+
+fn apply<T>(x: T; f: fn(T) -> T, other: T) -> T {
+  f(other)
+}
+
+fn int(n: Int) -> Int { n }
+
+type Box = { n: Int }
+
+impl Box {
+  fn apply<T>(self, x: T; f: fn(T) -> T, other: T) -> T {
+    f(x)
+  }
+}
+
+// A type parameter held both bare and inside another type: the bare
+// arguments join, and a lambda that needs `T` is typed once it settles,
+// in either order of the bare arguments (decision RC-8e, #454).
+fn joined() -> Int {
+  let a = apply(fifty(), f: fn(x) { x }, other: big())
+  let b = apply(big(), f: fn(x) { x }, other: fifty())
+  return int(a) + int(b)
+}
+
+// The lambda sees the settled `T`, so its body computes at `Int`.
+fn lambda_body() -> Int {
+  let a = apply(fifty(), f: fn(x) { x + 1 }, other: big())
+  let b = apply(big(), f: fn(x) { x + 1 }, other: fifty())
+  return int(a) + int(b)
+}
+
+// A lambda's result that fits the settled type is taken.
+fn lambda_result(n: Int) -> Int {
+  let a = apply(fifty(), f: fn(x) { n }, other: big())
+  let b = apply(big(), f: fn(x) { fifty() }, other: fifty())
+  return int(a) + int(b)
+}
+
+// A method's own type parameter joins the same way.
+fn method(b: Box) -> Int {
+  let a = b.apply(fifty(), f: fn(x) { x + 1 }, other: big())
+  let d = b.apply(big(), f: fn(x) { x + 1 }, other: fifty())
+  return int(a) + int(d)
+}
+
+fn apply2<T>(f: fn(T) -> T; x: T, other: T) -> T {
+  f(x)
+}
+
+fn chain<T, U>(x: T; f: fn(T) -> U, g: fn(U) -> U, y: T) -> U {
+  g(f(y))
+}
+
+fn pair<T, U>(a: T; b: U, f: fn(T, U) -> T, c: T, d: U) -> T {
+  f(a, b)
+}
+
+// A deferred lambda decides no joined variable, wherever it is written:
+// the lambda written first sees the join of the later arguments.
+fn lambda_first() -> Int {
+  let a = apply2(fn(x) { x }, x: fifty(), other: big())
+  return int(a)
+}
+
+// Once one lambda is deferred every unannotated one is, in source order,
+// so `g` reads the result `f` decides.
+fn lambda_chain() -> Int {
+  let a = chain(fifty(), f: fn(a) { 5 }, g: fn(b) { b + 1 }, y: big())
+  return int(a)
+}
+
+// A deferred lambda whose own call joins: that call settles in turn.
+fn nested() -> Int {
+  let a = apply(
+    fifty(),
+    f: fn(x) {
+      apply(x, f: fn(y) { y + 1 }, other: big())
+    },
+    other: big(),
+  )
+  return int(a)
+}
+
+// One lambda deferred for two joined variables.
+fn two_joins() -> Int {
+  let a = pair(fifty(), b: big(), f: fn(x, y) { x + y }, c: big(), d: fifty())
+  return int(a)
+}

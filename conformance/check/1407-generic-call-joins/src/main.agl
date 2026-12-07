@@ -76,10 +76,9 @@ fn method(b: Box) -> String {
   return v
 }
 
-// A parameter that holds `T` inside another type fixes it exactly: no
-// type is covariant (DOC-SPEC 4), so these arguments are not joined and
-// the first one decides `T` (#454).
-fn not_joined() -> String {
+// The bare arguments join, and the lambda that holds `T` inside its type
+// is typed after, against the settled `Int` (decision RC-8e).
+fn lambda_after_join() -> String {
   let v = apply(fifty(), f: fn(x) { x }, other: big())
   return v
 }
