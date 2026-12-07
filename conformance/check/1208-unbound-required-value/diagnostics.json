@@ -1,0 +1,242 @@
+[
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "this `Outer` must be finished, and is dropped unfinished at the end of its statement: bind it with `let`, then finish it with `close`, return it, or pass it on with `take`",
+    "related": [],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "this `Outer` must be finished, and is dropped unfinished at the end of its statement: bind it with `let`, then finish it with `close`, return it, or pass it on with `take`",
+    "related": [],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "this `Outer` must be finished, and is dropped unfinished at the end of its statement: bind it with `let`, then finish it with `close`, return it, or pass it on with `take`",
+    "related": [],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "this `stream.Writer<fs.File>` must be finished, and is dropped unfinished at the end of its statement: bind it with `let`, then finish it with `finish`, return it, or pass it on with `take`",
+    "related": [],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "this `Result<Outer, Cancelled | fs.Error>` holds a value that must be finished, and is dropped unfinished at the end of its statement: bind it with `let`, then finish what it holds, return it, or pass it on with `take`",
+    "related": [],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 56
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "this `(Outer, Int)` holds a value that must be finished, and is dropped unfinished at the end of its statement: bind it with `let`, then finish what it holds, return it, or pass it on with `take`",
+    "related": [],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 60
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 60
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`two`'s type argument `T` would be `stream.Reader<fs.File>`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 69
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 69
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "this `Outer` must be finished, and is dropped unfinished at the end of its statement: bind it with `let`, then finish it with `close`, return it, or pass it on with `take`",
+    "related": [],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 69
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 69
+      }
+    }
+  },
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [],
+    "message": "this `Outer` is never used; handle it with `?` or `match`, or return it",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 75
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 75
+      }
+    }
+  },
+  {
+    "code": "E0330",
+    "docs": "agl explain E0330",
+    "fixes": [],
+    "message": "this `Inner` is never used; handle it with `?` or `match`, or return it",
+    "related": [],
+    "rule": "unused-value",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 80
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 80
+      }
+    }
+  },
+  {
+    "code": "E0331",
+    "docs": "agl explain E0331",
+    "fixes": [],
+    "message": "`let _ =` discards this `Outer`; handle it with `?` or `match`, or return it",
+    "related": [],
+    "rule": "discarded-result",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 86
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 86
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "this `_` drops a resource (`Outer`) that must be finished: bind it, then finish it or give it away",
+    "related": [],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 94
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 94
+      }
+    }
+  }
+]

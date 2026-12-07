@@ -350,6 +350,26 @@
     }
   },
   {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "this `Handle` must be finished, and is dropped unfinished at the end of its statement: bind it with `let`, then finish it with `close`, return it, or pass it on with `take`",
+    "related": [],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 70
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 70
+      }
+    }
+  },
+  {
     "code": "E0422",
     "docs": "agl explain E0422",
     "fixes": [],
@@ -365,6 +385,26 @@
       "file": "src/main.agl",
       "start": {
         "col": 12,
+        "line": 77
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "this `Handle` must be finished, and is dropped unfinished at the end of its statement: bind it with `let`, then finish it with `close`, return it, or pass it on with `take`",
+    "related": [],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 77
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
         "line": 77
       }
     }
@@ -545,6 +585,26 @@
       "file": "src/main.agl",
       "start": {
         "col": 9,
+        "line": 128
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "this `Option<Handle>` holds a value that must be finished, and is dropped unfinished at the end of its statement: bind it with `let`, then finish what it holds, return it, or pass it on with `take`",
+    "related": [],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 128
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
         "line": 128
       }
     }

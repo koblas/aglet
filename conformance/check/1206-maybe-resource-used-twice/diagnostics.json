@@ -1,0 +1,273 @@
+[
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`s` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`s` is given away here",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 10
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 17,
+            "line": 10
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`s` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`s` is given away here",
+        "span": {
+          "end": {
+            "col": 26,
+            "line": 18
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 25,
+            "line": 18
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 43,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 42,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`o` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`o` is given away here",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 24
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 24
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "E0503",
+    "docs": "agl explain E0503",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "take ",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 30
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 21,
+                "line": 30
+              }
+            }
+          }
+        ],
+        "title": "take `w` with `take`"
+      }
+    ],
+    "message": "`w.s` (`S`) is reached through `w`, which is lent to this function, so it may be used but not finished or given away: take `w` with `take` to own it",
+    "related": [],
+    "rule": "lent-resource-given-away",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "E0421",
+    "docs": "agl explain E0421",
+    "fixes": [],
+    "message": "this closure captures `s` (`S`), which is never copied: `S` may be a resource, since every use of it in `captured`'s signature sits inside a resource type's arguments; pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 37
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 37
+          }
+        }
+      }
+    ],
+    "rule": "closure-captures-resource",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`s` (`S`) must be finished on every path that leaves normally, and is not: return it, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`s` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 21,
+            "line": 55
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 55
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 54
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 54
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "this `S` must be finished, and is dropped unfinished at the end of its statement: bind it with `let`, then return it, or pass it on with `take`",
+    "related": [],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 60
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 60
+      }
+    }
+  },
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`s` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`s` is given away here",
+        "span": {
+          "end": {
+            "col": 29,
+            "line": 69
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 28,
+            "line": 69
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 70
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 70
+      }
+    }
+  }
+]

@@ -1,0 +1,222 @@
+[
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`gen`'s type argument `T` would be `Option<fs.File>`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0503",
+    "docs": "agl explain E0503",
+    "fixes": [],
+    "message": "`p` (`Option<fs.File>`) is lent to this function, so it may be used but not finished or given away: the caller still owns it and finishes it",
+    "related": [],
+    "rule": "lent-resource-given-away",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`gen`'s type argument `T` would be `Option<fs.File>`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`gen`'s type argument `T` would be `Option<fs.File>`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0503",
+    "docs": "agl explain E0503",
+    "fixes": [],
+    "message": "`p` (`Option<fs.File>`) is lent to this function, so it may be used but not finished or given away: the caller still owns it and finishes it",
+    "related": [],
+    "rule": "lent-resource-given-away",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`gen`'s type argument `T` would be `Option<fs.File>`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "E0503",
+    "docs": "agl explain E0503",
+    "fixes": [],
+    "message": "`p` (`Option<fs.File>`) is lent to this function, so it may be used but not finished or given away: the caller still owns it and finishes it",
+    "related": [],
+    "rule": "lent-resource-given-away",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`gen`'s type argument `T` would be `Option<fs.File>`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "E0503",
+    "docs": "agl explain E0503",
+    "fixes": [],
+    "message": "`p` (`Option<fs.File>`) is lent to this function, so it may be used but not finished or given away: the caller still owns it and finishes it",
+    "related": [],
+    "rule": "lent-resource-given-away",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`gen`'s type argument `T` would be `Option<fs.File>`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 50
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 50
+      }
+    }
+  },
+  {
+    "code": "E0503",
+    "docs": "agl explain E0503",
+    "fixes": [],
+    "message": "`p` (`Option<fs.File>`) is lent to this function, so it may be used but not finished or given away: the caller still owns it and finishes it",
+    "related": [],
+    "rule": "lent-resource-given-away",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 51
+      }
+    }
+  }
+]

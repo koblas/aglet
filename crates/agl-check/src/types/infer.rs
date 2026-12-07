@@ -4331,10 +4331,10 @@ impl Walk<'_, '_> {
             if self.type_arg_second_class(
                 &var,
                 &t,
-                owner_kind,
+                (owner_kind, recv.is_some()),
                 wrapped,
                 &callee,
-                &p.name,
+                &p,
                 span,
                 built_ty.as_ref(),
             ) {

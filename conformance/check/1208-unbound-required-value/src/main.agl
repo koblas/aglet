@@ -1,0 +1,97 @@
+module app
+
+import std.fs
+import std.stream
+
+// DOC-SPEC 10 rule 4: a value whose type declares `requires` must be
+// finished, returned or given away even when it is never bound to a name
+// (#390, decision RS-25b): E0500 at the value, once.
+resource type Inner requires finish = { id: Int }
+
+impl Inner {
+  fn finish(take self) -> Int {
+    self.id
+  }
+}
+
+resource type Outer requires close = { w: Inner }
+
+impl Outer {
+  fn close(take self) -> Int {
+    self.w.finish()
+  }
+}
+
+fn make(files: Fs) -> Result<Outer, fs.Error | Cancelled> { todo }
+
+fn peek(o: Outer) -> Int { 0 }
+
+// Finished field by field: the `Outer` itself is still held (RS-25).
+fn field_finished(files: Fs) -> Result<Int, fs.Error | Cancelled> {
+  Ok(make(files)?.w.finish())
+}
+
+fn field_bound(files: Fs) -> Result<Int, fs.Error | Cancelled> {
+  let w = make(files)?.w
+  return Ok(w.finish())
+}
+
+// Lent, then dropped.
+fn lent(files: Fs) -> Result<Int, fs.Error | Cancelled> {
+  Ok(peek(make(files)?))
+}
+
+// A read receiver: the writer is never finished.
+fn written(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  files.create("a")?.write_string("x")?
+  return Ok(())
+}
+
+// A holder temporary carries the obligation (rule 4).
+fn peek_r(r: Result<Outer, fs.Error | Cancelled>) -> Int { 0 }
+
+fn peek_t(t: (Outer, Int)) -> Int { 0 }
+
+fn result_lent(files: Fs) -> Int {
+  peek_r(make(files))
+}
+
+fn tuple_lent(files: Fs) -> Result<Int, fs.Error | Cancelled> {
+  Ok(peek_t((make(files)?, 1)))
+}
+
+// A type argument's E0422 is a cause of its own: the `requires` value lent
+// beside it is still dropped.
+fn two<T>(x: take T; o: Outer) -> Int { 0 }
+
+fn beside(files: Fs) -> Result<Int, fs.Error | Cancelled> {
+  let r = files.open("a")?
+  return Ok(two(take r, o: make(files)?))
+}
+
+// An expression statement's own value is E0330's alone, even through a
+// field read: one root cause.
+fn alone(files: Fs) -> Result<(), fs.Error | Cancelled> {
+  make(files)?
+  return Ok(())
+}
+
+fn alone_field(files: Fs) -> Result<(), fs.Error | Cancelled> {
+  make(files)?.w
+  return Ok(())
+}
+
+// `let _ =` is E0331's alone.
+fn discarded(files: Fs) -> Result<(), fs.Error | Cancelled> {
+  let _ = make(files)?
+  return Ok(())
+}
+
+// A `match` that drops it is reported once, at the pattern (design 294).
+fn matched(files: Fs) -> Result<Int, fs.Error | Cancelled> {
+  Ok(
+    match make(files)? {
+      _ => 0,
+    },
+  )
+}

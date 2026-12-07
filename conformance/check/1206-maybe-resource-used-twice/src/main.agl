@@ -1,0 +1,73 @@
+module app
+
+// DOC-SPEC 10 rules 1 and 6: a value of a type parameter that may take a
+// resource is never copied, since the caller may pass one (#380, decision
+// SL-38b): E0501 at its second use.
+resource type Wrap<S> = { s: S }
+
+fn twice<S>(w: take Wrap<S>) -> Wrap<S> {
+  let s = w.s
+  let (t, _) = (s, s)
+  return Wrap(t)
+}
+
+fn keep<S>(a: take Wrap<S>; b: take Wrap<S>) -> Wrap<S> { todo }
+
+fn after_give<S>(w: take Wrap<S>) -> Wrap<S> {
+  let s = w.s
+  return keep(take Wrap(s), b: take Wrap(s))
+}
+
+// A tuple that holds one is copied twice.
+fn tuple_copied<S>(w: take Wrap<S>) -> Wrap<S> {
+  let o = (w.s, 1)
+  let (a, _) = o
+  let (b, _) = o
+  return keep(take Wrap(a), b: take Wrap(b))
+}
+
+// A field of a lent value is given away (E0503).
+fn lent_field<S>(w: Wrap<S>) -> Wrap<S> {
+  Wrap(w.s)
+}
+
+// A capture is used as owned (E0421).
+fn captured<S>(w: take Wrap<S>) -> Wrap<S> {
+  let s = w.s
+  let f = fn() -> Wrap<S> { Wrap(s) }
+  return f()
+}
+
+// A head that declares `requires` tracks its parameter's value as one to
+// finish: dropped, it is E0500.
+resource type Box<S> requires close = { s: S }
+
+impl<S> Box<S> {
+  fn close(take self) -> Int { todo }
+
+  fn out(take self) -> S { todo }
+
+  fn peek(x: S) -> Int { 0 }
+}
+
+fn dropped<S>(b: take Box<S>) -> Int {
+  let s = b.out()
+  return Box.peek(s)
+}
+
+// Unbound, it is dropped at the end of its statement (decision RS-25b).
+fn unbound<S>(b: take Box<S>) -> Int {
+  Box.peek(b.out())
+}
+
+// A scoped literal's use is checked as the function's own (rule 7).
+fn sink<S>(w: take Wrap<S>) -> Int { todo }
+
+fn scoped<S>(io: Io, w: take Wrap<S>) -> Int {
+  let s = w.s
+  return io.group(fn(g) {
+    let a = sink(take Wrap(s))
+    let b = sink(take Wrap(s))
+    return a + b
+  })
+}

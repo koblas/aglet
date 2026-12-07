@@ -1,0 +1,28 @@
+module app
+
+import std.fs
+
+// DOC-SPEC 10 rule 6: a non-resource type's `impl` parameter takes a value
+// that holds no resource, and takes a resource where every use of it in
+// the method's signature sits inside a resource type's arguments (#386,
+// decision SL-38c).
+type Plain<V> = { v: Int }
+
+resource type Wrap<S> = { s: S }
+
+impl<V> Plain<V> {
+  fn put(x: V) -> Int { 0 }
+
+  fn held(w: take Wrap<V>) -> Wrap<V> { w }
+}
+
+fn count<S>(w: Wrap<S>) -> Int { 0 }
+
+fn plain() -> Int {
+  Plain.put(1)
+}
+
+fn file(files: Fs) -> Result<Int, fs.Error | Cancelled> {
+  let f = files.open("a")?
+  return Ok(count(Plain.held(take Wrap(f))))
+}

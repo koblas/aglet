@@ -1,0 +1,55 @@
+module app
+
+import std.fs
+
+// A type argument's E0422 is the one root cause: the lambda's call on its
+// parameter is not reported again, nor through a local copied from it
+// (#391, #312).
+fn gen<T>(o: T, f: fn(T) -> Bool) -> Bool {
+  f(o)
+}
+
+fn copied(o: Option<fs.File>) -> Bool {
+  gen(o, fn(p) {
+    let q = p
+    return q.is_some()
+  })
+}
+
+fn matched(o: Option<fs.File>) -> Bool {
+  gen(o, fn(p) {
+    match p {
+      q => q.is_some(),
+    }
+  })
+}
+
+fn tupled(o: Option<fs.File>) -> Bool {
+  gen(o, fn(p) {
+    let (q, _) = (p, 1)
+    return q.is_some()
+  })
+}
+
+fn nested(o: Option<fs.File>) -> Bool {
+  gen(o, fn(p) {
+    let ((q, _), _) = ((p, 1), 2)
+    return q.is_some()
+  })
+}
+
+fn named_tuple(o: Option<fs.File>) -> Bool {
+  gen(o, fn(p) {
+    let t = (p, 1)
+    let (q, _) = t
+    return q.is_some()
+  })
+}
+
+fn two_hops(o: Option<fs.File>) -> Bool {
+  gen(o, fn(p) {
+    let q = p
+    let r = q
+    return r.is_some()
+  })
+}

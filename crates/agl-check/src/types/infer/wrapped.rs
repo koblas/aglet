@@ -14,7 +14,7 @@ use super::Walk;
 use super::capture::resource_head;
 use crate::types::ty::{Def, MAX_DEPTH, Ty};
 use agl_syntax::{SyntaxKind, WalkEvent};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 /// A std method call on a prelude `Option` or `Result`, judged once the
 /// file's types are settled.
@@ -82,7 +82,8 @@ impl Walk<'_, '_> {
     /// The bindings of the function literal parameters passed to a call
     /// whose type argument was reported, at a position the callee declares
     /// as that type parameter: `p` in `gen(o, fn(p) { … })` with
-    /// `f: fn(T) -> Bool`, when `gen`'s `T` was. Only a package function's
+    /// `f: fn(T) -> Bool`, when `gen`'s `T` was, and the bindings inside
+    /// that literal that copy one of them whole. Only a package function's
     /// signature is read; a std callee's call reports on its own.
     fn reported_lit_params(&self) -> HashSet<usize> {
         let mut out = HashSet::new();
@@ -90,6 +91,7 @@ impl Walk<'_, '_> {
             return out;
         }
         let (ast, env) = (self.ast, self.env);
+        let mut lambdas: Vec<u32> = Vec::new();
         for ev in ast.tree().preorder() {
             let WalkEvent::Enter(call) = ev else { continue };
             if ast.kind(call) != Some(SyntaxKind::CallExpr) {
@@ -125,19 +127,147 @@ impl Walk<'_, '_> {
                     };
                     let lits = ast
                         .nodes(a)
-                        .filter(|&k| ast.kind(k) == Some(SyntaxKind::Lambda))
-                        .filter_map(|l| ast.node_of(l, SyntaxKind::LamParamList))
-                        .flat_map(|l| ast.nodes(l));
-                    for (lp, (_, pt)) in lits.zip(ps) {
-                        if matches!(pt, Ty::Param(x) if x == q)
-                            && let Some(&id) = self.res.binds.get(&lp)
-                        {
-                            out.insert(id);
+                        .filter(|&k| ast.kind(k) == Some(SyntaxKind::Lambda));
+                    for l in lits {
+                        let lps = ast
+                            .node_of(l, SyntaxKind::LamParamList)
+                            .into_iter()
+                            .flat_map(|l| ast.nodes(l));
+                        for (lp, (_, pt)) in lps.zip(ps) {
+                            if matches!(pt, Ty::Param(x) if x == q)
+                                && let Some(&id) = self.res.binds.get(&lp)
+                            {
+                                out.insert(id);
+                                lambdas.push(l);
+                            }
                         }
                     }
                 }
             }
         }
+        // A binding inside such a literal that copies one of them whole is
+        // the same value: the report covers it too (decision STB-3b).
+        let mut defs: HashMap<usize, Src> = HashMap::new();
+        lambdas.sort_unstable();
+        lambdas.dedup();
+        for l in lambdas {
+            self.bound_values(l, &mut defs);
+        }
+        let copies: Vec<usize> = defs
+            .keys()
+            .copied()
+            .filter(|&id| self.copies_of(id, &out, &defs))
+            .collect();
+        out.extend(copies);
         out
     }
+
+    /// What each binding a pattern inside literal `l` introduces is bound
+    /// to: a `let` initializer or a `match` scrutinee, and the tuple
+    /// position a tuple pattern takes it from (`q` in `let ((q, _), _) =
+    /// …` is position 0 of position 0).
+    fn bound_values(&self, l: u32, defs: &mut HashMap<usize, Src>) {
+        let ast = self.ast;
+        for ev in ast.tree().preorder_from(l) {
+            let WalkEvent::Enter(n) = ev else { continue };
+            let kids: Vec<u32> = ast
+                .nodes(n)
+                .filter(|&k| !ast.kind(k).is_some_and(SyntaxKind::is_type))
+                .collect();
+            let mut work: Vec<(u32, Src)> = Vec::new();
+            match ast.kind(n) {
+                Some(SyntaxKind::LetStmt) => {
+                    if let (Some(&pat), Some(&value)) = (kids.first(), kids.last())
+                        && pat != value
+                    {
+                        work.push((pat, (Base::Expr(value), Vec::new())));
+                    }
+                }
+                Some(SyntaxKind::MatchExpr) => {
+                    let Some(&scrut) = kids.first() else { continue };
+                    for arm in kids.iter().skip(1) {
+                        if let Some(p) = ast.nodes(*arm).next() {
+                            work.push((p, (Base::Expr(scrut), Vec::new())));
+                        }
+                    }
+                }
+                _ => {}
+            }
+            while let Some((p, (base, path))) = work.pop() {
+                match ast.kind(p) {
+                    Some(SyntaxKind::BindPat | SyntaxKind::IsPat) => {
+                        if let Some(&id) = self.res.binds.get(&p) {
+                            defs.insert(id, (base, path));
+                        }
+                    }
+                    Some(SyntaxKind::TuplePat) if path.len() < MAX_DEPTH => {
+                        for (i, sub) in ast.nodes(p).enumerate() {
+                            let mut at = path.clone();
+                            at.push(i);
+                            work.push((sub, (base, at)));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    /// Whether binding `id` holds, whole, the value of one in `quiet`:
+    /// through names, parentheses and the tuple positions it was taken
+    /// from.
+    fn copies_of(&self, id: usize, quiet: &HashSet<usize>, defs: &HashMap<usize, Src>) -> bool {
+        let ast = self.ast;
+        let (mut base, mut path) = (Base::Bind(id), Vec::new());
+        // Each step follows a binding to an earlier one or goes into a
+        // tuple literal, so a chain ends; the bound is for safety.
+        for _ in 0..MAX_COPY_STEPS {
+            match base {
+                Base::Bind(b) => {
+                    if path.is_empty() && quiet.contains(&b) {
+                        return true;
+                    }
+                    let Some((from, at)) = defs.get(&b) else {
+                        return false;
+                    };
+                    base = *from;
+                    path = at.iter().chain(&path).copied().collect();
+                }
+                Base::Expr(mut e) => {
+                    while ast.kind(e) == Some(SyntaxKind::ParenExpr) {
+                        match ast.nodes(e).next() {
+                            Some(k) => e = k,
+                            None => return false,
+                        }
+                    }
+                    if let Some(&b) = self.res.locals.get(&e) {
+                        base = Base::Bind(b);
+                    } else if ast.kind(e) == Some(SyntaxKind::TupleExpr)
+                        && let Some((&i, rest)) = path.split_first()
+                        && let Some(k) = ast.nodes(e).nth(i)
+                    {
+                        base = Base::Expr(k);
+                        path = rest.to_vec();
+                    } else {
+                        return false;
+                    }
+                }
+            }
+        }
+        false
+    }
 }
+
+/// The most steps [`Walk::copies_of`] follows.
+const MAX_COPY_STEPS: usize = 256;
+
+/// Where a binding's value comes from: an expression or another binding.
+#[derive(Clone, Copy)]
+enum Base {
+    Expr(u32),
+    Bind(usize),
+}
+
+/// A binding's value: its base and the tuple positions taken from it,
+/// outermost first.
+type Src = (Base, Vec<usize>);

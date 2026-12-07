@@ -1,0 +1,53 @@
+module app
+
+import std.time
+
+// DOC-SPEC 10 rules 1 and 6: a value of a type parameter that may take a
+// resource may be used once, moved to a new name, given away or returned
+// (#380, decision SL-38b).
+resource type Wrap<S> = { s: S }
+
+fn once<S>(w: take Wrap<S>) -> Wrap<S> {
+  let s = w.s
+  return Wrap(s)
+}
+
+fn moved<S>(w: take Wrap<S>) -> Option<Wrap<S>> {
+  let s = w.s
+  let t = s
+  return Some(Wrap(t))
+}
+
+fn branches<S>(w: take Wrap<S>; c: Bool) -> Wrap<S> {
+  let s = w.s
+  if c {
+    return Wrap(s)
+  }
+  return Wrap(s)
+}
+
+impl<S> Wrap<S> {
+  fn peek(x: S) -> Int { 0 }
+}
+
+// Under a head with no `requires`, a dropped value releases itself.
+fn dropped<S>(w: take Wrap<S>) -> Int {
+  let s = w.s
+  return Wrap.peek(s)
+}
+
+// A scoped literal may use it (rule 7).
+fn timed<S>(io: Io, w: take Wrap<S>) -> Int {
+  let s = w.s
+  let n = io.within(time.seconds(1), fn(inner) { Wrap.peek(s) })
+  return match n {
+    Finished(v) => v,
+    TimedOut => 0,
+  }
+}
+
+// A `Data` parameter is never a resource, so it may be copied (SL-29).
+fn copied<S: Data>(w: take Wrap<S>) -> (S, S) {
+  let s = w.s
+  return (s, s)
+}
