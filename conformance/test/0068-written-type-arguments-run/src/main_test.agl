@@ -1,0 +1,11 @@
+module app
+
+import std.json
+
+// Written type arguments run through lowering (decision T-9d).
+fn test_written(t: Test) {
+  t.equal(Seq.empty<Int>().min() == None, want: true)
+  t.equal(json.decode<Int>("1").is_ok(), want: true)
+  t.equal(mk<Int>().len(), want: 0)
+  t.equal([1].map<Int>(fn(x) { x + 1 }), want: [2])
+}

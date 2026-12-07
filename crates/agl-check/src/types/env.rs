@@ -1503,12 +1503,38 @@ impl<'a> Env<'a> {
     /// `t` with refinements stripped down to their base; `Unknown` for a
     /// chain that meets a cycle of bases.
     pub(crate) fn root(&self, t: &Ty) -> Ty {
+        self.root_by(t, |t| self.refinement_base(t))
+    }
+
+    /// [`Env::root`] with each refinement's type arguments put in for its
+    /// own parameters: `Few<Int>`'s root is `List<Int>` where `Few<T>` is
+    /// `List<T>` refined.
+    pub(crate) fn root_applied(&self, t: &Ty) -> Ty {
+        self.root_by(t, |t| {
+            let base = self.refinement_base(t)?;
+            let Ty::Named(Def::Pkg { module, name }, args) = t else {
+                return Some(base);
+            };
+            let Some((unit, decl)) = self.type_decl(*module, name) else {
+                return Some(base);
+            };
+            let arg = |p: &ParamId| {
+                (args
+                    .get(p.index)
+                    .filter(|_| p.unit == unit && p.owner == decl))
+                .cloned()
+            };
+            Some(super::ty::subst(&base, &arg, 0))
+        })
+    }
+
+    fn root_by(&self, t: &Ty, base: impl Fn(&Ty) -> Option<Ty>) -> Ty {
         let mut t = t.clone();
         for _ in 0..MAX_DEPTH {
             if self.in_cycle(&t) {
                 return Ty::Unknown;
             }
-            match self.refinement_base(&t) {
+            match base(&t) {
                 Some(b) => t = b,
                 None => return t,
             }

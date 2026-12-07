@@ -232,7 +232,9 @@ impl Walk<'_, '_> {
                 continue;
             };
             let at = self.tab.resolve(at);
-            if let Ty::Var(_) = self.tab.shallow(&at) {
+            if let Ty::Var(v) = self.tab.shallow(&at) {
+                // The call that left it open says nothing more (T-9d).
+                self.quiet_vars.push(v);
                 self.error(
                     "E0210",
                     self.ast.span(*arg),

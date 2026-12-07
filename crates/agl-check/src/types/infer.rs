@@ -41,6 +41,7 @@ mod pattern;
 mod reach;
 mod select;
 mod stand_in;
+mod undecided;
 mod wrapped;
 
 /// What a node's parent expects of it.
@@ -224,8 +225,13 @@ pub(crate) struct Walk<'e, 'a> {
     /// The spans of the diagnostics the earlier passes reported, sorted by
     /// start: an error inside a conversion silences its judgment.
     earlier_errs: Vec<Span>,
-    /// Variables a call that reported a diagnostic left undecided (SL-12).
+    /// Variables whose diagnostic is already reported: an E0210, E0330 or
+    /// other error that is their root cause.
     quiet_vars: Vec<u32>,
+    /// Variables the result of a call that reported a diagnostic, its
+    /// arguments' included, left undecided (SL-12): quiet for a `let`,
+    /// not for the call's own E0210 (decisions DI-5b, T-9d).
+    call_quiet: Vec<u32>,
     /// Open variables of a callee's parameter whose argument has an error
     /// (decision DI-5b): a member they leave open gets no E0210.
     err_fed: Vec<u32>,
@@ -238,6 +244,9 @@ pub(crate) struct Walk<'e, 'a> {
     /// Each `t.forall` callee and its `T`, judged once the file is typed
     /// (E0210 when nothing decided `T`).
     forall_sites: Vec<(u32, Ty)>,
+    /// Each generic call site of `facts.targs`, for E0210 when one of its
+    /// type arguments is undecided (decision T-9d).
+    targ_sites: HashMap<u32, undecided::Site>,
     /// Type arguments inferred at a call or constructor, judged against
     /// their parameter's bounds once the file is typed (design 018).
     bound_uses: Vec<BoundUse>,
@@ -581,10 +590,12 @@ impl<'e, 'a> Walk<'e, 'a> {
             untyped_params: HashSet::new(),
             earlier_errs: Vec::new(),
             quiet_vars: Vec::new(),
+            call_quiet: Vec::new(),
             err_fed: Vec::new(),
             ambiguous: None,
             deferred_paths: Vec::new(),
             forall_sites: Vec::new(),
+            targ_sites: HashMap::new(),
             bound_uses: Vec::new(),
             self_eq: HashSet::new(),
             sc_written: Vec::new(),
@@ -653,6 +664,7 @@ impl<'e, 'a> Walk<'e, 'a> {
         self.report_untyped_lits();
         self.closure_results();
         self.late_conversions();
+        self.undecided_calls();
         self.linearity();
         self.taken_functions();
         let lits = std::mem::take(&mut self.facts.lits);
@@ -902,6 +914,9 @@ impl Walk<'_, '_> {
         if self.ambiguous_member(span, expected, found) {
             return;
         }
+        // The E0200 is the root cause: no E0210 for what the value found
+        // leaves open, as `xs.map(None)`'s `T` (decision T-9d).
+        self.tab.free_vars(found, &mut self.quiet_vars);
         let (e, f) = (self.name_of(expected), self.name_of(found));
         let found = match self.tab.shallow(found) {
             Ty::Var(v) if self.tab.origin(v) == Some(Origin::IntLit) => {
@@ -939,6 +954,9 @@ impl Walk<'_, '_> {
         if super::ty::has_unknown(&found, 0) || free.iter().any(|&v| fed.contains(&root(v))) {
             return true;
         }
+        // This E0210 is the root cause: the calls that left `found` open
+        // say nothing more (decision T-9d).
+        self.quiet_vars.extend(free);
         let names: Vec<String> = fits.iter().map(|f| self.name_of(f)).collect();
         let hn = self.env.def_name(self.unit, &head);
         let first = names.first().cloned().unwrap_or_default();
@@ -2309,6 +2327,8 @@ impl Walk<'_, '_> {
         else {
             return;
         };
+        // No E0210 for what the tail leaves open (decision T-9d).
+        self.tab.free_vars(t, &mut self.quiet_vars);
         self.error(
             "E0112",
             self.ast.token_span(at),
@@ -2494,6 +2514,9 @@ impl Walk<'_, '_> {
                 Ty::Unit
             }
             other => {
+                // The E0330 is the root cause: no E0210 for what it leaves
+                // open (decision T-9d).
+                self.tab.free_vars(&other, &mut self.quiet_vars);
                 let tn = self.name_of(&other);
                 let span = self.ast.span(n);
                 let risky = self.env.risky(&other);
@@ -2919,7 +2942,12 @@ impl Walk<'_, '_> {
             .collect();
         if let (Some(recv), Some((_, rt))) = (receiver, &sig.receiver) {
             let rt = subst(rt, &map, 0);
-            self.try_unify(recv, &rt);
+            // A refinement's base decides a method of the base it reaches
+            // (decision T-9d).
+            if !self.try_unify(recv, &rt) {
+                let base = self.env.root_applied(&self.tab.resolve(recv));
+                self.try_unify(&base, &rt);
+            }
         }
         let own: Vec<Ty> = vars
             .iter()
@@ -2947,6 +2975,7 @@ impl Walk<'_, '_> {
         } else {
             own.clone()
         });
+        self.sig_site(n, &name, sig, from_receiver);
         if self.is_callee(n) {
             self.callees.insert(
                 n,
@@ -2984,6 +3013,10 @@ impl Walk<'_, '_> {
         let owner = subst(&c.owner, &map, 0);
         let built = resource.then_some(&owner);
         self.record_bound_uses(n, name, &vars, &|_| resource, (None, built));
+        // `Box` of `Box.make(…)` names the type, not a value.
+        if c.fields.is_empty() || !self.is_member_base(n) {
+            self.targ_site(n, name, Vec::new(), Vec::new());
+        }
         // Lowering builds a std constructor from its `std_ctors` fact.
         if !matches!(c.owner, Ty::Named(Def::Std(..), _)) {
             self.facts.ctors.insert(n, c.owner.clone());
@@ -2993,6 +3026,11 @@ impl Walk<'_, '_> {
         }
         let labeled = c.fields.len() > 1;
         if labeled && !self.is_callee(n) && !self.is_member_base(n) {
+            // The E0199 is the root cause: no E0210 for its type's
+            // arguments (decision T-9d).
+            for (_, v) in &vars {
+                self.tab.free_vars(v, &mut self.quiet_vars);
+            }
             self.ctor_not_value(n, &c);
             return Ty::Unknown;
         }
@@ -3324,6 +3362,22 @@ impl Walk<'_, '_> {
         if let Some(r) = self.prelude_refinement_path(base) {
             if member == "of" {
                 self.facts.refine_of.insert(n, RefineOf::Prelude(r));
+                // `Natural.of(value: Int) -> Option<Natural>`, as a
+                // package refinement's `.of` (DOC-SPEC 12).
+                let t = Ty::prelude(r, Vec::new());
+                let sig = Sig {
+                    params: vec![Param {
+                        node: 0,
+                        name: "value".to_string(),
+                        labeled: false,
+                        mode: Mode::Read,
+                        ty: self.env.root(&t),
+                    }],
+                    result: Ty::prelude("Option", vec![t]),
+                    tparams: Vec::new(),
+                    receiver: None,
+                };
+                return self.sig_value(n, format!("{r}.of"), &sig, None);
             } else {
                 self.refinement_path_member(&Ty::prelude(r, Vec::new()), &member, span);
                 return Ty::Unknown;
@@ -3792,13 +3846,13 @@ impl Walk<'_, '_> {
         }
         match &f.callee {
             // A call that reported a diagnostic, its arguments' included:
-            // what its result leaves undecided gets no E0210 later
+            // what its result leaves undecided gets no E0210 at a `let`
             // (`let ys = xs.map(3)`, SL-12). The result keeps its variables,
             // so an annotation can still decide them.
             Some(c) => {
                 if self.out.len() > f.errs_at {
                     let r = self.tab.resolve(&c.result);
-                    self.tab.free_vars(&r, &mut self.quiet_vars);
+                    self.tab.free_vars(&r, &mut self.call_quiet);
                     self.feed_mismatched_args(f.node, c);
                 }
                 c.result.clone()
@@ -3959,6 +4013,13 @@ impl Walk<'_, '_> {
             Ty::Unknown => self.tab.shallow(&r),
             x => x,
         };
+        // An operand with an error decides nothing of the other one, which
+        // gets no E0210 (decision T-9d).
+        for (a, b) in [(&l, &r), (&r, &l)] {
+            if matches!(self.tab.walk(a), Ty::Unknown) {
+                self.tab.free_vars(b, &mut self.quiet_vars);
+            }
+        }
         if matches!(
             op,
             Punct::Lt
@@ -4544,6 +4605,11 @@ impl Walk<'_, '_> {
                     }
                     let d = super::kinds::unmet(self.env, self.unit, span, &t, &b, &who);
                     self.out.push(d);
+                    // The E0240 is the root cause: no E0210 for what the
+                    // bound's arguments leave open (decision T-9d).
+                    for a in &b.args {
+                        self.tab.free_vars(a, &mut self.quiet_vars);
+                    }
                     break;
                 }
             }
@@ -5029,11 +5095,22 @@ impl Walk<'_, '_> {
     /// its diagnostic already (SL-12), or by an argument with an error
     /// (DI-5b): `id(nope)` gives the E0199 alone (SH-11).
     fn quiet(&self, free: &[u32]) -> bool {
+        self.quiet_among(free, &[&self.quiet_vars, &self.err_fed, &self.call_quiet])
+    }
+
+    /// Whether every variable of `free` resolves to what a variable of
+    /// one of `sets` resolves to.
+    fn quiet_among(&self, free: &[u32], sets: &[&[u32]]) -> bool {
+        if free.is_empty() {
+            return true;
+        }
         let root = |v: u32| self.tab.resolve(&Ty::Var(v));
-        free.iter().all(|&v| {
-            let r = root(v);
-            (self.quiet_vars.iter().chain(&self.err_fed)).any(|&q| root(q) == r)
-        })
+        let roots: HashSet<Ty> = sets
+            .iter()
+            .flat_map(|s| s.iter())
+            .map(|&q| root(q))
+            .collect();
+        free.iter().all(|&v| roots.contains(&root(v)))
     }
 
     fn binding(&mut self, f: &Frame) {

@@ -34,7 +34,8 @@ fn test_list_reads(t: Test) {
   t.equal(xs.get(3), want: None)
   t.equal(xs.first(), want: Some(3))
   t.equal(xs.last(), want: Some(2))
-  t.equal([].first(), want: None)
+  let empty: List<Int> = []
+  t.equal(empty.first(), want: None)
   t.equal(xs.slice(from: 1, to: 9), want: [1, 2])
   t.equal(xs.slice(from: 2, to: 1), want: [])
   t.equal(xs.contains(2), want: true)
