@@ -1,0 +1,7 @@
+module app.codes
+
+pub opaque type Code = Int in 0..=999
+
+pub fn code(n: Int) -> Option<Code> {
+  Code.of(n)
+}

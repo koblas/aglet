@@ -77,7 +77,8 @@ type Byteish = Int in 0..=Int8.max_value
 
 fn byteish() -> Byteish { 3 }
 
-// `R.of` takes its base: an `Int` must be proved a `Pct` first (SR-G).
+// `R.of` takes the root and checks every level (SR-Gb): an `Int` needs
+// no proof that it is a `Pct`.
 type Small = Pct in 0..=10
 
 fn from_int(n: Int) -> Option<Small> {

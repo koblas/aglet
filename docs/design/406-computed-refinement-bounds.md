@@ -15,6 +15,8 @@ level; the issue calls it "IV-19d", an id already taken, so it is recorded as IV
 2. **#409.** `json.decode<T>` in a generic function reaches the refinements of each instantiation's
    type argument, so a constant reaching such a call (called or taken) is E0260.
 3. **#410.** E0700's `.of` fix names the expected type, offered only when its `.of` is built.
+   With ruling #429 (DOC-SPEC 12 rev 510), a chained refinement's `R.of` takes the root (or the
+   first `pub opaque` level of another module), so the fix clears the diagnostic.
 
 Out of scope, each a `deferred` issue: `min`/`max`/`abs`/`clamp` in a bound (DOC-SPEC 12 gives
 them a point; here IV-9, #420); type errors in bound forms outside the foldable subset
@@ -84,6 +86,12 @@ the blamed level. The `.of` fix is `<Expected>.of(x)`, offered only when `lower:
 (what fills lowering's `ids.refines`) builds the expected type; otherwise no `.of` fix, for every
 E0700 kind. Message and `clamp` fix keep the blamed level.
 
+**`R.of` takes the root (#429, SR-Gb), `types/infer/member.rs`.** `refinement_of` types `R.of`,
+called or taken, with parameter `of_param(R)`: walking down from `R`'s base, the first level that is
+an opaque refinement of another module (`opaque_elsewhere`), else the root. The run-time check is
+unchanged: `lower::refinement` already meets every level down to the root, and a value of the
+stopping level satisfies the levels below it. So the `.of` fix clears its E0700.
+
 ## Errors and recovery
 
 No new codes. New sites: E0200, E0201, E0710 at a bound leaf (one per bound, the first; the
@@ -112,6 +120,10 @@ A `Misfit` stays silent at the bound, its constant holding the error. An `Unknow
 | `check/1223-refinement-computed-bound-cycle` | rejects | E0260 through `-cap`, `cap * 2` (one through `limits.cap` cannot be written: it needs an import cycle, E0154) |
 | `check/1430`, `1207`, `1206`, `1370`, `1132`, `1139`, `1431` | re-blessed | `.of` fix names the expected type or is gone; `1206`'s `Computed`, `Negated`, `Qualified` fold; `1370` keeps IV-9 through calls |
 | `test/0061-refinement-computed-bounds` | runs | `Capped.of` and `json.decode` at run time with a computed bound |
+| `check/0079-refinement-of-takes-root` | accepts | `Small.of(n)` with `n: Int` over `Pct`; a `matching` chain's `ShortSku.of("c-300")`; `Small.of` taken as `fn(Int) -> Option<Small>` |
+| `check/1259-refinement-of-opaque-stop` | rejects | another module's `pub opaque` middle level: `R.of` takes it, so an `Int` is E0197, that level is accepted |
+| `test/0063-refinement-of-takes-root` | runs | `Small.of` from an `Int`, called and taken: 5 and 10 are `Some`, 50, 500 and -1 are `None` |
+| `check/1430`, `1431` | re-blessed | `Small.of(n)` with `n: Int` and `Above.of(1)` no longer need the base proved |
 
 ## Review
 

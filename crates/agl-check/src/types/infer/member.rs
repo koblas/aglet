@@ -1274,7 +1274,7 @@ impl Walk<'_, '_> {
         if ast.node_of(decl, SyntaxKind::TypeParams).is_some() {
             return None;
         }
-        let base = self.env.refinement_base(t)?;
+        let base = self.of_param(t)?;
         self.facts
             .refine_of
             .insert(n, super::RefineOf::Pkg { unit, decl });
@@ -1292,6 +1292,25 @@ impl Walk<'_, '_> {
             receiver: None,
         };
         Some(self.sig_value(n, format!("{ty}.of"), &sig, None))
+    }
+
+    /// What refinement `t`'s `.of` takes (DOC-SPEC 12, decision SR-Gb): its
+    /// root, since its check covers every level of the chain; or, walking
+    /// down from `t`, the first level that is an opaque refinement of
+    /// another module, whose values only its home module makes. `None`
+    /// when `t` is no refinement.
+    fn of_param(&self, t: &Ty) -> Option<Ty> {
+        let mut level = self.env.refinement_base(t)?;
+        for _ in 0..crate::types::MAX_DEPTH {
+            if self.opaque_elsewhere(&level) {
+                return Some(level);
+            }
+            match self.env.refinement_base(&level) {
+                Some(below) => level = below,
+                None => return Some(level),
+            }
+        }
+        Some(level)
     }
 
     /// Each `json.decode<T>` call checks every package refinement `T`

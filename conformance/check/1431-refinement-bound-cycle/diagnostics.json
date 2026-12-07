@@ -105,26 +105,6 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
-    "fixes": [],
-    "message": "`Floor` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
-    "related": [],
-    "rule": "refinement-not-proved",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 19,
-        "line": 37
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 18,
-        "line": 37
-      }
-    }
-  },
-  {
     "code": "E0260",
     "docs": "agl explain E0260",
     "fixes": [],
