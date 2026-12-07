@@ -1,0 +1,7 @@
+ok    app.test_a_replaced_sender_is_released_in_the_call
+ok    app.test_through_a_function_value
+ok    app.test_through_a_lambda
+ok    app.test_a_list_grows_in_place
+ok    app.test_a_field_path
+
+5 tests: 5 passed, 0 failed

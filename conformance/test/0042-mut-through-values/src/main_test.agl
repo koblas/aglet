@@ -1,7 +1,8 @@
 module app
 
-// A `mut` argument through a function value is copied in, and the callee's
-// final value is written back when the call returns (DOC-SPEC 5, CL-3).
+// A `mut` argument through a function value is changed in place, as for a
+// call by name: the place holds the callee's final value when the call
+// returns (DOC-SPEC 5, CL-3, CL-10).
 
 fn test_through_a_local(t: Test) {
   var n = 1

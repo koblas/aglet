@@ -1,0 +1,22 @@
+module app
+
+pub fn drain(io: Io, inbox: Receiver<Int>) -> Result<List<Int>, Cancelled> {
+  var seen: List<Int> = []
+  while let Some(m) = inbox.recv(io)? {
+    seen.push(m)
+  }
+  return Ok(seen)
+}
+
+// Waits for `job` while `s` still holds the channel's only `Sender`.
+pub fn hold_then_join(s: mut Sender<Int>, job: take Task<Result<List<Int>, Cancelled>>)
+  -> Result<List<Int>, Cancelled>
+{
+  job.join()
+}
+
+// Changes `xs`, then traps.
+pub fn grow_then_trap(xs: mut List<Int>) -> Int {
+  xs.push(1)
+  return 9223372036854775807 + xs.len()
+}

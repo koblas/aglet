@@ -1,0 +1,64 @@
+module app
+
+import std.task
+
+// Receives until the channel is closed and drained.
+pub fn drain(io: Io, inbox: Receiver<Int>) -> Result<List<Int>, Cancelled> {
+  var seen: List<Int> = []
+  while let Some(m) = inbox.recv(io)? {
+    seen.push(m)
+  }
+  return Ok(seen)
+}
+
+// Opens a channel, puts its only `Sender` in `s` and returns the `Receiver`.
+pub fn open_into(io: Io, s: mut Sender<Int>) -> Receiver<Int> {
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
+  s = tx
+  return rx
+}
+
+// Replaces `s`, then waits for `job`: the `Sender` that `s` held is
+// released by the assignment, while the call still runs.
+pub fn replace_then_join(
+  s: mut Sender<Int>,
+  job: take Task<Result<List<Int>, Cancelled>>;
+  spare: Sender<Int>,
+)
+  -> Result<List<Int>, Cancelled>
+{
+  s = spare
+  return job.join()
+}
+
+// As `replace_then_join`, with a `Sender` of a channel it opens itself.
+pub fn renew_then_join(s: mut Sender<Int>, io: Io, job: take Task<Result<List<Int>, Cancelled>>)
+  -> Result<List<Int>, Cancelled>
+{
+  let (fresh, _) = task.channel<Int>(io, capacity: 1)
+  s = fresh
+  return job.join()
+}
+
+// Calls `replace` on `s`, then waits for `job`.
+pub fn join_after(
+  s: mut Sender<Int>,
+  replace: fn(mut Sender<Int>, Sender<Int>) -> (),
+  job: take Task<Result<List<Int>, Cancelled>>;
+  spare: Sender<Int>,
+)
+  -> Result<List<Int>, Cancelled>
+{
+  replace(mut s, spare)
+  return job.join()
+}
+
+pub fn fill(xs: mut List<Int>, n: Int) {
+  for i in 0..n {
+    xs.push(i)
+  }
+}
+
+pub type Inner = { a: Int, b: List<Int> }
+
+pub type Outer = { inner: Inner, tag: String }

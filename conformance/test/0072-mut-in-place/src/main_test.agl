@@ -1,0 +1,76 @@
+module app
+
+import std.task
+
+// A `mut` parameter is the caller's variable, changed in place (DOC-SPEC
+// 5): when the callee replaces the only `Sender` it holds, that `Sender` is
+// released at once and the channel closes while the call still waits
+// (DOC-SPEC 11; TK-25).
+fn test_a_replaced_sender_is_released_in_the_call(t: Test) -> Result<(), Cancelled> {
+  let got = t.io
+    .group(fn(g) -> Result<List<Int>, Cancelled> {
+      let (spare, _) = task.channel<Int>(g.io, capacity: 1)
+      var s = spare
+      let rx = open_into(g.io, mut s)
+      match s.send(g.io, 7) {
+        Ok(_) => {},
+        Err(_) => {},
+      }
+      let job = g.spawn(fn(io) { drain(io, rx) })
+      return replace_then_join(mut s, take job, spare: spare)
+    })?
+  t.equal(got, want: [7])
+  return Ok(())
+}
+
+// The same through a function value naming a function.
+fn test_through_a_function_value(t: Test) -> Result<(), Cancelled> {
+  let got = t.io
+    .group(fn(g) -> Result<List<Int>, Cancelled> {
+      let (spare, _) = task.channel<Int>(g.io, capacity: 1)
+      var s = spare
+      let rx = open_into(g.io, mut s)
+      let job = g.spawn(fn(io) { drain(io, rx) })
+      let renew: fn(mut Sender<Int>, Io, take Task<Result<List<Int>, Cancelled>>) -> Result<
+        List<Int>,
+        Cancelled,
+      > = renew_then_join
+      return renew(mut s, g.io, take job)
+    })?
+  t.equal(got, want: [])
+  return Ok(())
+}
+
+// The same through a lambda.
+fn test_through_a_lambda(t: Test) -> Result<(), Cancelled> {
+  let got = t.io
+    .group(fn(g) -> Result<List<Int>, Cancelled> {
+      let (spare, _) = task.channel<Int>(g.io, capacity: 1)
+      var s = spare
+      let rx = open_into(g.io, mut s)
+      let job = g.spawn(fn(io) { drain(io, rx) })
+      let replace: fn(mut Sender<Int>, Sender<Int>) -> () = fn(mut x, y) { x = y }
+      return join_after(mut s, replace, take job, spare: spare)
+    })?
+  t.equal(got, want: [])
+  return Ok(())
+}
+
+// A list grown through `mut` keeps every item, and a copy taken before
+// the call keeps its own value.
+fn test_a_list_grows_in_place(t: Test) {
+  var xs = [100]
+  let before = xs
+  fill(mut xs, 1000)
+  fill(mut xs, 2)
+  t.equal((xs.len(), xs.get(1000), before), want: (1003, Some(999), [100]))
+}
+
+// Through a field path the callee's changes reach the field, and the
+// fields around it keep their values.
+fn test_a_field_path(t: Test) {
+  var o = Outer(inner: Inner(a: 1, b: [1]), tag: "x")
+  let copy = o
+  fill(mut o.inner.b, 3)
+  t.equal((o, copy.inner.b), want: (Outer(inner: Inner(a: 1, b: [1, 0, 1, 2]), tag: "x"), [1]))
+}
