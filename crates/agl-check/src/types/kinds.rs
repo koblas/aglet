@@ -200,7 +200,7 @@ fn root_scope(unit: usize) -> Scope {
     }
 }
 
-/// E0200 at the first piece of the root module's `pub fn main` that
+/// E0195 at the first piece of the root module's `pub fn main` that
 /// differs from `pub fn main(io: Io, args: List<String>) -> Result<(), E>`,
 /// in source order (spec section 3; decision UN-17). A piece whose type
 /// holds an `Unknown` has its own diagnostic and counts as matching.
@@ -210,7 +210,7 @@ fn main_shape(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
     for f in root_mains(env, unit) {
         if let Some((span, what)) = main_misfit(env, &ast, &sc, f) {
             out.push(Diagnostic::error(
-                "E0200",
+                "E0195",
                 span,
                 format!(
                     "`main` must be `pub fn main(io: Io, args: List<String>) -> Result<(), E>`; {what}"

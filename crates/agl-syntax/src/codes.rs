@@ -269,6 +269,9 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0171", "invalid-replacement", false,
         "invalid replacement in a deprecated clause",
         "The replacement a `deprecated use` clause names must be a function with the same parameters (names, labels, modes and types) and the same result type, visible wherever the deprecated function is, and not itself deprecated.\n\nExample: `pub fn lookup(sku: Sku) -> Money deprecated use price_of` where `price_of` is not `pub`.\n\nFix: mark the replacement `pub`, or name a replacement that matches.";
+    "E0195", "main-shape", false,
+        "entry point has the wrong shape",
+        "The root module's `pub fn main` is the program's entry point, and the runtime calls it one way: `pub fn main(io: Io, args: List<String>) -> Result<(), E>`, where `E` implements `Show`. It takes no type parameters and no `self`; both parameters are positional, take no mode, and have exactly these types (their names are free); the result is a `Result` whose success type is `()`. Reported once, at the first part that differs.\n\nExample: `pub fn main(io: Io) -> Result<(), String>`, which lacks `args`.\n\nFix: `pub fn main(io: Io, args: List<String>) -> Result<(), String>`. A module that is a library has no `pub fn main`.";
     "E0196", "duplicate-item", false,
         "item declared twice, or named after a prelude name",
         "Within one module, two functions or constants, two types or interfaces, or two functions of one type's `impl` blocks cannot share a name, across all of its files. A type and a constructor share a name only when the constructor is the type's own: its record, or its variant of the same name, as in `type Ping = | Ping`. A prelude name (`Option`, `Some`, `Show`, …) cannot be redefined.\n\nExample: `fn total()` in `a.agl` and again in `b.agl` of the same module.\n\nFix: rename one of them.";

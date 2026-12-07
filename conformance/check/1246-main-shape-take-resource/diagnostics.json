@@ -1,11 +1,11 @@
 [
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "E0195",
+    "docs": "agl explain E0195",
     "fixes": [],
     "message": "`main` must be `pub fn main(io: Io, args: List<String>) -> Result<(), E>`; `args` is `take`, and `main`'s parameters take no mode",
     "related": [],
-    "rule": "type-mismatch",
+    "rule": "main-shape",
     "severity": "error",
     "span": {
       "end": {

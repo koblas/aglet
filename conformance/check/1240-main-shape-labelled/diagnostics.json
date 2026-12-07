@@ -1,11 +1,11 @@
 [
   {
-    "code": "E0200",
-    "docs": "agl explain E0200",
+    "code": "E0195",
+    "docs": "agl explain E0195",
     "fixes": [],
     "message": "`main` must be `pub fn main(io: Io, args: List<String>) -> Result<(), E>`; `args` is labeled, and both of `main`'s parameters are positional",
     "related": [],
-    "rule": "type-mismatch",
+    "rule": "main-shape",
     "severity": "error",
     "span": {
       "end": {

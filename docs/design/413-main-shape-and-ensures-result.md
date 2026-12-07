@@ -1,7 +1,7 @@
 # 413: `main`'s shape, `result` in an `ensures` lambda, CHK-2 closed
 
 **Implements:** DOC-SPEC 3 (entry point), DOC-SPEC 12 (`ensures`, `result`), DOC-SPEC 3 and
-"deprecated" (`api.agli` shows the clause). **Issues:** #41, #46, #413; ruling #416.
+"deprecated" (`api.agli` shows the clause). **Issues:** #41, #46, #413; ruling #416 (E0195, DOC-SPEC 3 rev 509).
 **Status:** built
 
 The batch starts from #41. Notes 001–069 were numbered in sequence and `041-` is taken, so this
@@ -28,7 +28,7 @@ own handling of `main` is unchanged.
 
 **`main`'s shape.** `types/kinds.rs`, beside `main_show`, sharing its search for the root
 module's `pub fn main` so the two never disagree on which `main`. Stops at the first piece of
-the signature that differs, in source order, and reports E0200 there:
+the signature that differs, in source order, and reports E0195 there:
 
 1. Type parameters: none. Reported at the type parameter list.
 2. Parameters: no `self`, then exactly two, both positional (no `;` labelled section) and with
@@ -42,9 +42,9 @@ the signature that differs, in source order, and reports E0200 there:
 
 The message names the spec's shape: "`main` must be `pub fn main(io: Io, args: List<String>) ->
 Result<(), E>`; <what differs>". A `take` mode that E0502 already rejects (its type is not a
-resource), or on a type that contains `Unknown`, adds no E0200 for the mode; the parameter's
-type is still checked, so `io: take Int` gets E0502 and E0200 at `Int`. A piece whose type *contains* `Unknown` (already reported, e.g.
-E0199 in `List<Nope>`) counts as matching, so no E0200 follows another error.
+resource), or on a type that contains `Unknown`, adds no E0195 for the mode; the parameter's
+type is still checked, so `io: take Int` gets E0502 and E0195 at `Int`. A piece whose type *contains* `Unknown` (already reported, e.g.
+E0199 in `List<Nope>`) counts as matching, so no E0195 follows another error.
 
 `main_show` (E0240 on `E`) is unchanged and independent: whenever the result is a `Result`, its
 `E` is checked, so a wrong parameter or a wrong success type and an `E` lacking `Show` give two
@@ -64,16 +64,17 @@ A closure parameter named `result` is the program's name and wins inside that la
 
 ## Errors and recovery
 
-- E0200 (shape of `main`), at most one per `main`, none after an `Unknown` piece.
-- E0240 (`E` lacks `Show`), unchanged, may join one E0200: separate causes.
+- E0195 (shape of `main`), at most one per `main`, none after an `Unknown` piece.
+- E0240 (`E` lacks `Show`), unchanged, may join one E0195: separate causes.
 - #413 removes a false E0200 / E0199 inside `ensures` lambdas. A real mismatch there
   (`result == "a"` on an `Int` function) still gets one E0200 naming `Int`; a resource `result`
   captured gets E0421.
 
 ## Spec gaps
 
-- **UN-17.** DOC-SPEC 3 gives `main`'s shape but no code. Reading: E0200 at the first piece that
-  differs, reusing the mismatch code as UN-9 reuses E0240. Ruling asked in #416. The shape is read
+- **UN-17.** DOC-SPEC 3 gave `main`'s shape but no code. **Ruled in #416 (DOC-SPEC 3 and 14, rev 509):**
+  E0195 "entry point has the wrong shape", once, at the first part that differs (first built as
+  E0200, the mismatch code). The shape is read
   strictly: no type parameters, no labelled section, no modes, exactly the two types; anything else
   is not the spec's signature, and the runtime could not call it.
 - **UN-18.** A root module with no `pub fn main` is a library, and a non-`pub` `fn main` there is an
@@ -90,23 +91,23 @@ UN-17.
 | --- | --- | --- |
 | `check/0056-main-shape` | accepts | `pub fn main(world: Io, argv: List<String>) -> Result<(), String>`; a `pub fn main() -> Int` in `app.util` is not checked |
 | `check/0058-main-private` | accepts | no `pub fn main` (a library); a private `fn main` in the root module (UN-18) |
-| `check/1221-main-shape-params` | rejects | E0200 at `List<Int>` (second parameter) |
-| `check/1227-main-shape-io-and-show` | rejects | E0200 at `Int` (first parameter) and E0240 at `Plain` |
-| `check/1222-main-shape-arity` | rejects | E0200 at `main` for a missing `args` |
-| `check/1228-main-shape-extra-param` | rejects | E0200 at the third parameter |
-| `check/1240-main-shape-labelled` | rejects | E0200 at the labelled `args` |
-| `check/1241-main-shape-mut` | rejects | E0200 at the `mut` parameter |
-| `check/1243-main-shape-take` | rejects | only E0502 for `take` on `List<String>`: a mode that is already an error adds no E0200 |
-| `check/1244-main-shape-take-wrong-type` | rejects | E0502 at `take` and E0200 at `Int`: the type is checked past an exempt `take` |
+| `check/1221-main-shape-params` | rejects | E0195 at `List<Int>` (second parameter) |
+| `check/1227-main-shape-io-and-show` | rejects | E0195 at `Int` (first parameter) and E0240 at `Plain` |
+| `check/1222-main-shape-arity` | rejects | E0195 at `main` for a missing `args` |
+| `check/1228-main-shape-extra-param` | rejects | E0195 at the third parameter |
+| `check/1240-main-shape-labelled` | rejects | E0195 at the labelled `args` |
+| `check/1241-main-shape-mut` | rejects | E0195 at the `mut` parameter |
+| `check/1243-main-shape-take` | rejects | only E0502 for `take` on `List<String>`: a mode that is already an error adds no E0195 |
+| `check/1244-main-shape-take-wrong-type` | rejects | E0502 at `take` and E0195 at `Int`: the type is checked past an exempt `take` |
 | `check/1245-main-shape-take-unknown` | rejects | only E0199 for `take Nope` |
-| `check/1246-main-shape-take-resource` | rejects | E0200 at the `take Handle` parameter: a legal `take` is still a mode |
-| `check/1247-main-shape-self` | rejects | E0200 at `self` |
-| `check/1248-main-shape-no-params` | rejects | E0200 at `main` for a missing `io` |
-| `check/1242-main-shape-generic` | rejects | E0200 at `<E: Show>` |
-| `check/1229-main-shape-no-result` | rejects | E0200 at `main` for no result type |
-| `check/1238-main-shape-not-result` | rejects | E0200 at `Int`, no E0240 |
-| `check/1223-main-shape-result` | rejects | E0200 at `Int` in `Result<Int, String>` |
-| `check/1239-main-shape-ok-and-show` | rejects | E0200 at `Int` and E0240 at `Plain` |
+| `check/1246-main-shape-take-resource` | rejects | E0195 at the `take Handle` parameter: a legal `take` is still a mode |
+| `check/1247-main-shape-self` | rejects | E0195 at `self` |
+| `check/1248-main-shape-no-params` | rejects | E0195 at `main` for a missing `io` |
+| `check/1242-main-shape-generic` | rejects | E0195 at `<E: Show>` |
+| `check/1229-main-shape-no-result` | rejects | E0195 at `main` for no result type |
+| `check/1238-main-shape-not-result` | rejects | E0195 at `Int`, no E0240 |
+| `check/1223-main-shape-result` | rejects | E0195 at `Int` in `Result<Int, String>` |
+| `check/1239-main-shape-ok-and-show` | rejects | E0195 at `Int` and E0240 at `Plain` |
 | `check/1226-main-shape-unknown` | rejects | only the two E0199s for `List<Nope>`, `Result<Gone, _>` |
 | `check/0057-ensures-result-in-lambda` | accepts | `result` in a lambda (`Int`), two lambdas deep (`List<Int>`), a closure parameter named `result` |
 | `check/1224-ensures-result-lambda-mismatch` | rejects | E0200 for `result == "a"` in an `ensures` lambda, naming `Int` |
