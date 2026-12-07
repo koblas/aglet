@@ -1,0 +1,98 @@
+module app
+
+import std.json
+
+// A refinement bound that names a constant whose initializer is a literal
+// is read as that literal (decision TL-11b, #305): each value below is
+// proved to fit, with no E0700.
+
+let cap: Int = 100
+
+let floor: Int = -5
+
+let same_cap: Int = cap
+
+let most_len: Int = 3
+
+let top: Float = 1.0
+
+type Capped = Int in 0..=cap
+
+type Signed = Int in floor..=-1
+
+type Chained = Int in 0..=same_cap
+
+type Exclusive = Int in 0..cap
+
+type Gate = { open: Bool }
+
+impl Gate {
+  let most: Int = 9
+}
+
+type ByImpl = Int in 0..=Gate.most
+
+type Short = String len 1..=most_len
+
+type Unit = Float in 0.0..=top
+
+// A refinement of one with a constant bound meets both ranges.
+type Low = Capped in 0..=10
+
+fn capped() -> Capped { 100 }
+
+fn signed() -> Signed {
+  -5
+}
+
+fn chained(n: Int) -> Chained {
+  if n >= 0 && n <= 100 {
+    return n
+  }
+  return 0
+}
+
+fn exclusive() -> Exclusive { 99 }
+
+fn by_impl() -> ByImpl { 9 }
+
+fn short() -> Short { "abc" }
+
+fn unit() -> Unit { 1.0 }
+
+fn low() -> Low { 10 }
+
+fn checked(n: Int) -> Option<Capped> {
+  Capped.of(n)
+}
+
+// An `impl` constant read through another.
+type Gate2 = { shut: Bool }
+
+impl Gate2 {
+  let most: Int = Gate2.base
+
+  let base: Int = 3
+}
+
+type ByImpl2 = Int in 0..=Gate2.most
+
+fn by_impl2() -> ByImpl2 { 3 }
+
+// A constant declared in another file of the module.
+type Elsewhere = Int in 0..=far
+
+fn elsewhere() -> Elsewhere { 42 }
+
+// A constant that decodes into a type whose bound reads another constant
+// is no cycle (decision TL-11d): `cap` does not lead back to `decoded`.
+type Box = { c: Capped }
+
+let decoded: Int = via()
+
+fn via() -> Int {
+  match json.decode<Box>("{\"c\":1}") {
+    Ok(b) => b.c,
+    Err(_) => 0,
+  }
+}

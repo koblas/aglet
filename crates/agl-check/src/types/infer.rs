@@ -305,6 +305,10 @@ pub(crate) struct Walk<'e, 'a> {
     /// refinement is read at its root; kept only when an operator `impl`
     /// was set aside, whose bounds it judges (decision OP-R2).
     var_args: HashMap<u32, Vec<Ty>>,
+    /// Each callee whose bound use `poisoned_use` excused and which
+    /// returns that bare parameter, with the arguments' refinements its
+    /// result is read at (decision OP-R2c).
+    excused_calls: HashMap<u32, Vec<Ty>>,
     /// The `arith_vars` that `bind_var` added, in order, so a unification
     /// that is undone takes them back.
     arith_log: Vec<u32>,
@@ -510,6 +514,7 @@ pub(crate) fn check_file(
         join_leaves: HashMap::new(),
         arith_vars: HashSet::new(),
         var_args: HashMap::new(),
+        excused_calls: HashMap::new(),
         arith_log: Vec::new(),
         join_vars: HashSet::new(),
         arg_joins: HashMap::new(),
@@ -2586,6 +2591,7 @@ impl Walk<'_, '_> {
             self.reach
                 .push((self.ast.span(n), Reach::Refine { unit, decl, taken }));
         }
+        self.decode_reach();
     }
 
     /// Records that the body holding node `n` reaches function `it`.
@@ -4301,6 +4307,7 @@ impl Walk<'_, '_> {
         // SL-D2). Another bound failing there is a cause of its own.
         let mut failed: HashSet<(Ty, Ty)> = HashSet::new();
         let [reported, given] = self.impl_params_to_ifaces(&uses);
+        let mut excused: Vec<(u32, Vec<Ty>)> = Vec::new();
         for BoundUse {
             var,
             param: p,
@@ -4365,6 +4372,7 @@ impl Walk<'_, '_> {
                 if self.env.implements_in(&t, &b, self.unit) == Tri::No {
                     seen.insert((span, p.clone()));
                     if self.poisoned_use(&var, &t, &b) {
+                        excused.extend(self.excused_met(&var, built.as_ref()).map(|m| (node, m)));
                         continue;
                     }
                     if owner_kind == Some(SyntaxKind::ImplDecl) {
@@ -4382,6 +4390,7 @@ impl Walk<'_, '_> {
                 }
             }
         }
+        self.excused_calls.extend(excused);
     }
 
     /// The kind of node that declares type parameter `p`; a std `impl`
@@ -4403,6 +4412,25 @@ impl Walk<'_, '_> {
         };
         let met: Vec<Ty> = met.iter().map(|a| self.tab.resolve(a)).collect();
         self.env.poisoned_args(&met, t, &b.iface)
+    }
+
+    /// For a call whose bound use of `var` was excused and which returns
+    /// `var` itself (`built`): the refinements its arguments had, which
+    /// its result is read at, the set-aside impl being the root cause
+    /// (decision OP-R2c).
+    fn excused_met(&self, var: &Ty, built: Option<&Ty>) -> Option<Vec<Ty>> {
+        let Ty::Var(x) = var else { return None };
+        if built != Some(var) {
+            return None;
+        }
+        let met: Vec<Ty> = self
+            .var_args
+            .get(x)?
+            .iter()
+            .map(|a| self.tab.resolve(a))
+            .filter(|a| !matches!(a, Ty::Never | Ty::Unknown | Ty::Var(_)))
+            .collect();
+        (!met.is_empty()).then_some(met)
     }
 
     /// The settled type a bound use's variable stands for, when it is

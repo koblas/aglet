@@ -180,6 +180,47 @@
     }
   },
   {
+    "code": "E0010",
+    "docs": "agl explain E0010",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "gadd(a, b: b",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 101
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 101
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "rule": "not-canonical",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 101
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 101
+      }
+    }
+  },
+  {
     "code": "E0240",
     "docs": "agl explain E0240",
     "fixes": [],
@@ -190,12 +231,12 @@
     "span": {
       "end": {
         "col": 7,
-        "line": 99
+        "line": 119
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 99
+        "line": 119
       }
     }
   },
@@ -210,12 +251,12 @@
     "span": {
       "end": {
         "col": 7,
-        "line": 119
+        "line": 139
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 119
+        "line": 139
       }
     }
   }

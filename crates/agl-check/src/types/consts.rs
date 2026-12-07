@@ -473,13 +473,7 @@ fn refine_edges(
         let mut work: Vec<u32> = ast.nodes(rd).collect();
         while let Some(n) = work.pop() {
             work.extend(ast.nodes(n));
-            let found = match ast.kind(n) {
-                Some(SyntaxKind::NameExpr) => ast
-                    .lower(n)
-                    .and_then(|t| env.table(module)?.lower.get(ast.text(t))),
-                Some(SyntaxKind::FieldExpr) => bound_path(env, &ast, module, n),
-                _ => None,
-            };
+            let found = bound_item(env, &ast, module, n);
             // A constant read, or a function a call in the bound runs; a
             // function named as a value is followed too, as running it.
             if let Some(it) = found.filter(|it| matches!(it.kind, ItemKind::Const | ItemKind::Fn))
@@ -502,6 +496,24 @@ fn refine_edges(
         if let Some(es) = edges.get_mut(i) {
             es.extend(tos);
         }
+    }
+}
+
+/// The item expression `n` in a refinement bound of `module` names: an
+/// item of the module (`cap`), or an `impl` member through a path
+/// `Type.name` ([`bound_path`]).
+pub(crate) fn bound_item<'a>(
+    env: &Env<'a>,
+    ast: &crate::syntax::Ast<'_>,
+    module: usize,
+    n: u32,
+) -> Option<&'a crate::items::Item> {
+    match ast.kind(n)? {
+        SyntaxKind::NameExpr => ast
+            .lower(n)
+            .and_then(|t| env.table(module)?.lower.get(ast.text(t))),
+        SyntaxKind::FieldExpr => bound_path(env, ast, module, n),
+        _ => None,
     }
 }
 

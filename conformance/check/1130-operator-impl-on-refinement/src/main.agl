@@ -81,13 +81,33 @@ impl<T> Ord for NE<T> {
 fn others(a: Batch, x: Tag; b: Batch) -> String { f"{a + b}{x.nope()}" }
 
 // A generic call infers its parameter at the root, but the argument's
-// refinement holds the rejected impl: that is the root cause (#364).
+// refinement holds the rejected impl: that is the root cause (#364), and
+// its result read at `Tag` gives no E0700 either (decision OP-R2c, #379).
 fn gadd<T: Add>(a: T; b: T) -> T {
   a + b
 }
 
-fn summed(a: Tag; b: Tag) -> String {
+fn summed(a: Tag; b: Tag) -> Tag {
   gadd(a, b: b)
+}
+
+fn summed_let(a: Tag; b: Tag) -> Tag {
+  let s = gadd(a, b: b)
+  return s
+}
+
+// Through parentheses (not canonical: the file's one E0010) and branches.
+fn summed_paren(a: Tag; b: Tag) -> Tag {
+  let s = (gadd(a, b: b))
+  return s
+}
+
+fn summed_branch(a: Tag; b: Tag, c: Bool) -> Tag {
+  if c {
+    gadd(a, b: b)
+  } else {
+    gadd(b, b: a)
+  }
 }
 
 fn sorted(xs: List<Batch>) -> List<Batch> {

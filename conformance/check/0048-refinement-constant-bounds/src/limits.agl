@@ -1,0 +1,3 @@
+module app
+
+let far: Int = 42

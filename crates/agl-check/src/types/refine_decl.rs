@@ -9,7 +9,8 @@
 
 use super::{Def, Env, Prim, Ty};
 use crate::lower::{
-    BoundLit, bound_literal, is_matching, plain_string, range_ends, refine_base, refinement_of_type,
+    BoundLit, Folded, bound_literal, folded_bound, is_matching, plain_string, range_ends,
+    refine_base, refinement_of_type,
 };
 use agl_syntax::diag::Related;
 use agl_syntax::{Diagnostic, Severity, Span, SyntaxKind, WalkEvent};
@@ -105,8 +106,8 @@ pub(crate) fn check(env: &Env<'_>, extra: &mut [Vec<Diagnostic>]) -> Checked {
                 continue;
             }
             let before = found.len();
-            bounds(env, &ast, u, decl, def, range, &mut found);
-            if found.len() > before {
+            let misfit = bounds(env, &ast, u, decl, def, range, &mut found);
+            if misfit || found.len() > before {
                 bad.insert((u, decl));
             }
         }
@@ -397,7 +398,9 @@ fn empty_range(ast: &crate::syntax::Ast<'_>, range: u32) -> Diagnostic {
 }
 
 /// Checks the bounds of `RefineDef` `def`, whose `Range` is `range`,
-/// against its base.
+/// against its base. Returns whether a bound reads a constant whose own
+/// initializer has the error ([`Folded::Misfit`]): the level is bad, with
+/// no diagnostic here.
 fn bounds(
     env: &Env<'_>,
     ast: &crate::syntax::Ast<'_>,
@@ -406,9 +409,9 @@ fn bounds(
     def: u32,
     range: u32,
     out: &mut Vec<Diagnostic>,
-) {
+) -> bool {
     let Some(base_node) = refine_base(ast, def) else {
-        return;
+        return false;
     };
     let base = env.lower(&env.decl_scope(unit, decl), base_node);
     let root = env.root(&base);
@@ -416,11 +419,11 @@ fn bounds(
     // A form DOC-SPEC 12 does not list (`len` on a number, `in` on a
     // `String`) proves nothing (decision IV-9); its bounds are not read.
     let kind = match root {
-        Ty::Prim(p) if len && !matches!(p, Prim::String | Prim::Bytes) => return,
+        Ty::Prim(p) if len && !matches!(p, Prim::String | Prim::Bytes) => return false,
         _ if len => Kind::Len,
         Ty::Prim(p) if p.is_int() => Kind::Int(p),
         Ty::Prim(p) if p.is_float() => Kind::Float,
-        _ => return,
+        _ => return false,
     };
     let bsp = ast.span(base_node);
     let base_name = ast
@@ -430,12 +433,29 @@ fn bounds(
     let below = refinement_of_type(env, &base);
     let (low, high, inclusive) = range_ends(ast, range);
     let before = out.len();
+    let mut misfit = false;
     let mut ends: [Option<BoundLit>; 2] = [None, None];
     for (i, (node, exclusive_high)) in [(low, false), (high, !inclusive)].into_iter().enumerate() {
         let Some(n) = node else { continue };
-        let Some(lit) = bound_literal(ast, n) else {
-            named(env, ast, unit, n, kind, base_name, out);
-            continue;
+        let lit = match bound_literal(ast, n) {
+            Some(lit) => lit,
+            // A bound naming a constant is read as the literal it folds
+            // to (decision TL-11b), once its type fits.
+            None => {
+                let before_named = out.len();
+                named(env, ast, unit, n, kind, base_name, out);
+                if out.len() > before_named {
+                    continue;
+                }
+                match folded_bound(env, unit, n, matches!(kind, Kind::Float)) {
+                    Folded::Lit(lit) => lit,
+                    Folded::Misfit => {
+                        misfit = true;
+                        continue;
+                    }
+                    Folded::Unknown => continue,
+                }
+            }
         };
         match judge(kind, &lit, exclusive_high, below.as_ref(), base_name) {
             Some((code, message)) => out.push(Diagnostic::error(code, ast.span(n), message)),
@@ -451,6 +471,7 @@ fn bounds(
     if out.len() == before && holds_none(&ends, inclusive) {
         out.push(empty_range(ast, range));
     }
+    misfit
 }
 
 /// E0200 at bound `n` when it names a module constant whose type is not

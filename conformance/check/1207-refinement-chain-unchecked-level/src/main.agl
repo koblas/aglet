@@ -1,0 +1,28 @@
+module app
+
+// When a level of a refinement chain has no check (decision IV-9), E0700
+// names that level, as IV-19 does for integer chains (decision IV-9b,
+// #388): each level above it is judged on its own check.
+
+// `in` over `String` is a form DOC-SPEC 12 does not list: no check.
+type Mid = String in "a"..="m"
+
+type M = Mid matching "a"
+
+type L = Mid len 1..=3
+
+fn by_pattern() -> M { "a" }
+
+fn by_length() -> L { "a" }
+
+// A value the outer level rejects is that level's failure.
+fn too_long() -> L { "abcd" }
+
+// A bound naming a computed constant has no check either (IV-9).
+let most: Int = 1 + 2
+
+type Label = String len 1..=most
+
+type Tagged = Label matching "a+"
+
+fn tagged() -> Tagged { "aa" }

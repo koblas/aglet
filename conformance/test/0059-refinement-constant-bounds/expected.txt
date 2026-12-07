@@ -1,0 +1,9 @@
+ok    app.test_int_of
+ok    app.test_negative_bound
+ok    app.test_len_of
+ok    app.test_float_of
+ok    app.test_exclusive_of
+ok    app.test_impl_constant_of
+ok    app.test_decode
+
+7 tests: 7 passed, 0 failed

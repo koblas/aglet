@@ -40,7 +40,8 @@ fn lowest() -> Int {
   }
 }
 
-// A declared type evaluates nothing: IV-9's E0700, and no E0260.
+// A declared type evaluates nothing: no E0260; the literal `fixed` is
+// read as its value (TL-11b), so `5` is proved.
 type Fixed = Int in 0..=fixed
 
 let fixed: Fixed = 5
