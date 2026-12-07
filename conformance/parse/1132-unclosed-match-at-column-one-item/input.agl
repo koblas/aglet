@@ -1,0 +1,8 @@
+module m
+
+fn f(x: Int) -> Int {
+  match x {
+    1 => 1 +,
+fn g() -> Int {
+  1
+}

@@ -113,7 +113,15 @@ pub fn parse_root(src: &str, root: Root) -> Parsed {
     let text_errors = lexed
         .diagnostics
         .iter()
-        .filter(|d| matches!(d.code, "E0004" | "E0005"))
+        // A backtick string (E0042) that holds a `}` hides it from the brace
+        // pass, as a broken text literal may (note 328).
+        .filter(|d| {
+            matches!(d.code, "E0004" | "E0005")
+                || d.code == "E0042"
+                    && src
+                        .get(d.span.start as usize..d.span.end as usize)
+                        .is_some_and(|t| t.contains('}'))
+        })
         .map(|d| d.span.start)
         .collect();
     let rest_is_string = lexed.diagnostics.iter().any(|d| d.code == "E0015");

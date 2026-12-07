@@ -1,0 +1,9 @@
+module m
+
+fn f() -> Int {
+  let mut x = 1
+  x
+
+fn g() -> Int {
+  1
+}

@@ -1,0 +1,9 @@
+module m
+
+fn f(io: Io, a: Receiver<Int>) -> Int {
+  let r = select {
+    x = a.recv(io) => x +,
+  }
+  let j = 3
+  j
+}

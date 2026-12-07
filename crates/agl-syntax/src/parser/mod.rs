@@ -103,6 +103,9 @@ pub(crate) struct Parser<'t> {
     /// not resume diagnostics there (that line was read in the wrong
     /// region); and a second body unclosed there reports its own E0051.
     unclosed_at: Option<usize>,
+    /// Where a recovery skip last reported a `{` it swallowed (note 328):
+    /// a bracket region unclosed there lost its closer to the same skip.
+    swallowed_at: Option<usize>,
 }
 
 /// A started node, not yet completed.
@@ -192,6 +195,7 @@ impl<'t> Parser<'t> {
             unmatched_braces: unmatched_braces(tokens, &lines),
             lines,
             unclosed_at: None,
+            swallowed_at: None,
         }
     }
 
@@ -492,19 +496,23 @@ impl<'t> Parser<'t> {
     }
 
     /// E0051 for each `{` a skip from raw index `start` swallowed that has
-    /// no `}`, when the skip stopped at a `}` the indentation pass gave to
-    /// the innermost region's `{` (note 067): no other region will report
-    /// a body missing its `}` there. Not held back, as at the end of input,
+    /// no `}`, when the skip stopped at a `}` the indentation pass paired
+    /// differently (notes 067, 328): the swallowed `{` belongs to no region,
+    /// so no region will report it. Not held back, as at the end of input,
     /// since the error that started the skip is not its cause; but the `{`
-    /// that error was reported at is its own.
+    /// that error was reported at is its own, and a broken text literal
+    /// after the `{` may be what swallowed its `}`.
     pub(crate) fn swallowed_unclosed(&mut self, nest: &[(TokenKind, usize)], start: usize) {
         let here = self.cur.current_index();
-        let owner = self.cur.region().and_then(|r| r.opener);
-        if self.repaired_partner(here) != owner || owner.is_none() || self.cur.is_stopped() {
+        let in_body = self.cur.region().is_some_and(|r| r.opener.is_some());
+        if self.repaired_partner(here).is_none() || !in_body || self.cur.is_stopped() {
             return;
         }
         for &(_, o) in nest {
-            if o == start || self.unmatched_braces.open.binary_search(&o).is_err() {
+            if o == start
+                || self.unmatched_braces.open.binary_search(&o).is_err()
+                || self.text_error_between(o, here)
+            {
                 continue;
             }
             let found = self.found_text(here);
@@ -514,6 +522,7 @@ impl<'t> Parser<'t> {
                 format!("`{{` is never closed: expected `}}` before {found}"),
             ));
             self.unclosed_at = Some(here);
+            self.swallowed_at = Some(here);
         }
     }
 
@@ -522,6 +531,17 @@ impl<'t> Parser<'t> {
     /// that ends two bodies, each missing its own `}` (note 053).
     fn unclosed(&mut self, opener: usize, close: TokenKind, at_eof: bool) {
         let here = self.cur.current_index();
+        // A skip that swallowed a `{` with no `}` may have swallowed this
+        // bracket's closer too: then the `{`'s E0051 is the cause.
+        if self.swallowed_at == Some(here)
+            && self
+                .cur
+                .region()
+                .is_some_and(|r| r.mode == Mode::Insensitive)
+            && self.closer_between(opener, close, here)
+        {
+            return;
+        }
         // At a `}` the indentation pass gave to an enclosing `{`, every body
         // it ends is reported, not held back: the cascade there was dropped
         // for this E0051 (note 067).
@@ -585,9 +605,50 @@ impl<'t> Parser<'t> {
             } else {
                 d
             });
+        } else if self.holding
+            && !self.cur.is_stopped()
+            && self.unmatched_braces.open.binary_search(&opener).is_ok()
+            && self.at_region_break()
+            && !self.text_error_between(opener, here)
+            && !self.comma_held_at_end()
+        {
+            // The brace pass is lexical: a marked `{` has no `}` whatever
+            // the held error was, so its E0051 is a root cause of its own
+            // (an arm error before the line that ends the body, note 328).
+            self.diags.push(d);
         } else {
             self.report(d);
         }
+    }
+
+    /// Whether the bracket at raw index `opener` has its `close` before raw
+    /// index `before`, counting nested brackets of its own kind.
+    fn closer_between(&self, opener: usize, close: TokenKind, before: usize) -> bool {
+        let open = self.cur.raw_kind(opener);
+        let mut depth = 0usize;
+        for t in opener + 1..before {
+            let k = self.cur.raw_kind(t);
+            if k == open {
+                depth += 1;
+            } else if k == close {
+                if depth == 0 {
+                    return true;
+                }
+                depth -= 1;
+            }
+        }
+        false
+    }
+
+    /// Whether the held diagnostic is an E0053 right after the last token:
+    /// the last arm before the body ends is missing its `,`, and the body
+    /// its `}`, at one spot. The E0053 stands for both; its fix brings the
+    /// E0051 back (note 328).
+    fn comma_held_at_end(&self) -> bool {
+        let end = self.last_tok.map(|t| self.span_at(t).end);
+        self.diags
+            .last()
+            .is_some_and(|d| d.code == "E0053" && Some(d.span.start) == end)
     }
 
     // ---- regions and recovery ----

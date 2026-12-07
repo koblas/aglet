@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected an expression, found `,`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 26,
+        "line": 5
+      }
+    }
+  }
+]
