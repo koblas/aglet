@@ -151,76 +151,74 @@ FAIL  app.test_a_string_key_out_of_its_refinement
       src/main_test.agl:175:3: t.equal: the values differ
           got:  Err(Error(message: "\"abcd\" is not a Code", path: "/abcd"))
           want: Ok(Map.from([]))
-FAIL  app.test_an_unsettled_std_value
-      src/main_test.agl:180:11: not built yet in the bootstrap interpreter: `json.encode` of a type the checker has not settled (#149)
 FAIL  app.test_a_matching_refinement
-      src/main_test.agl:185:11: not built yet in the bootstrap interpreter: decoding the refinement `Sku`, whose check does not run yet (step 6)
+      src/main_test.agl:180:11: not built yet in the bootstrap interpreter: decoding the refinement `Sku`, whose check does not run yet (step 6)
 FAIL  app.test_a_lone_surrogate
-      src/main_test.agl:190:3: t.equal: the values differ
+      src/main_test.agl:185:3: t.equal: the values differ
           got:  Err(Error(message: "a lone surrogate at line 1, column 8", path: ""))
           want: Ok(Null)
 FAIL  app.test_a_leading_bom
-      src/main_test.agl:194:3: t.equal: the values differ
+      src/main_test.agl:189:3: t.equal: the values differ
           got:  Err(Error(message: "expected a value at line 1, column 1", path: ""))
           want: Ok(Null)
 FAIL  app.test_a_number_past_float_in_parse
-      src/main_test.agl:199:3: t.equal: the values differ
+      src/main_test.agl:194:3: t.equal: the values differ
           got:  Err(Error(message: "1e400 is out of range for `Float`", path: ""))
           want: Ok(Null)
 FAIL  app.test_a_duration_past_int
-      src/main_test.agl:204:3: t.equal: the values differ
+      src/main_test.agl:199:3: t.equal: the values differ
           got:  Err(Error(message: "9223372036854775808 is out of range for `Duration`", path: ""))
           want: Ok(time.ns(0))
 FAIL  app.test_a_newtype_given_the_wrong_kind
-      src/main_test.agl:208:3: t.equal: the values differ
+      src/main_test.agl:203:3: t.equal: the values differ
           got:  Err(Error(message: "expected a number, found a string", path: ""))
           want: Ok(Ref(0))
 FAIL  app.test_a_list_given_an_object
-      src/main_test.agl:212:3: t.equal: the values differ
+      src/main_test.agl:207:3: t.equal: the values differ
           got:  Err(Error(message: "expected an array, found an object", path: ""))
           want: Ok([])
 FAIL  app.test_a_set_given_an_object
-      src/main_test.agl:216:3: t.equal: the values differ
+      src/main_test.agl:211:3: t.equal: the values differ
           got:  Err(Error(message: "expected an array, found an object", path: ""))
           want: Ok(Set.from([]))
 FAIL  app.test_a_float_refinement_given_nan
-      src/main_test.agl:220:3: t.equal: the values differ
+      src/main_test.agl:215:3: t.equal: the values differ
           got:  Err(Error(message: "math.nan is not a Ratio", path: ""))
           want: Ok(0.0)
 FAIL  app.test_a_float_refinement_out_of_range
-      src/main_test.agl:224:3: t.equal: the values differ
+      src/main_test.agl:219:3: t.equal: the values differ
           got:  Err(Error(message: "1.5 is not a Ratio", path: ""))
           want: Ok(0.0)
 FAIL  app.test_a_list_too_short
-      src/main_test.agl:228:3: t.equal: the values differ
+      src/main_test.agl:223:3: t.equal: the values differ
           got:  Err(Error(message: "[] is not a Few", path: ""))
           want: Ok([1])
 FAIL  app.test_bytes_too_short
-      src/main_test.agl:232:3: t.equal: the values differ
+      src/main_test.agl:227:3: t.equal: the values differ
           got:  Err(Error(message: "bytes.from_hex(\"\") is not a Key", path: ""))
           want: Ok(1)
 FAIL  app.test_prelude_refinements
-      src/main_test.agl:240:3: t.equal: the values differ
+      src/main_test.agl:235:3: t.equal: the values differ
           got:  Err(Error(message: "-1 is not a Natural", path: ""))
           want: Ok(0)
-      src/main_test.agl:241:3: t.equal: the values differ
+      src/main_test.agl:236:3: t.equal: the values differ
           got:  Err(Error(message: "0 is not a Positive", path: ""))
           want: Ok(1)
-      src/main_test.agl:242:3: t.equal: the values differ
+      src/main_test.agl:237:3: t.equal: the values differ
           got:  Err(Error(message: "256 is not a Byte", path: ""))
           want: Ok(0)
 FAIL  app.test_a_trap
-      src/main_test.agl:249:3: t.equal: the values differ
+      src/main_test.agl:244:3: t.equal: the values differ
           got:  Err(Error(message: "unknown tag \"Panic\"", path: "/kind/tag"))
           want: Ok("m")
-      src/main_test.agl:255:3: t.equal: the values differ
+      src/main_test.agl:250:3: t.equal: the values differ
           got:  Err(Error(message: "missing field \"location\"", path: ""))
           want: Ok("m")
 FAIL  app.test_text_past_the_heap
-      src/main_test.agl:268:11: trap OutOfMemory: the heap passed its limit of 16 MiB
+      src/main_test.agl:263:11: trap OutOfMemory: the heap passed its limit of 16 MiB
 FAIL  app.test_a_duplicate_member_under_the_key_order
-      src/main_test.agl:273:3: t.equal: the values differ
+      src/main_test.agl:268:3: t.equal: the values differ
           got:  Err(Error(message: "duplicate key", path: "/b"))
           want: Ok(Map.from([]))
 
-55 tests: 0 passed, 55 failed
+54 tests: 0 passed, 54 failed

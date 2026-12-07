@@ -11,6 +11,7 @@
 
 use super::Walk;
 use crate::std_lib::PRELUDE_CTORS;
+use crate::types::StdShape;
 use crate::types::env::{Ctor, prelude_ctor};
 use crate::types::ty::{Def, MAX_DEPTH, ParamId, Ty, subst};
 use agl_syntax::diag::{Edit, Related};
@@ -392,9 +393,7 @@ impl Walk<'_, '_> {
         // no constructor pattern at all, a named type lists its own.
         let Some(first) = keys.first() else {
             return match &t {
-                Ty::Named(def, args) if !matches!(def, Def::Std(..)) => {
-                    self.variants(ex, def, args)
-                }
+                Ty::Named(def, args) => self.variants(ex, def, args),
                 _ => None,
             };
         };
@@ -493,7 +492,13 @@ impl Walk<'_, '_> {
                     None => vec![(name.to_string(), self.env.pkg_ctor(*module, name)?)],
                 }
             }
-            Def::Std(..) => return None,
+            Def::Std(m, n) => match self.env.std.shape(m, n)? {
+                StdShape::Sum(vs) => vs
+                    .iter()
+                    .filter_map(|(v, _)| self.env.std_ctor(m, v).map(|c| (v.clone(), c)))
+                    .collect(),
+                _ => vec![(n.to_string(), self.env.std_ctor(m, n)?)],
+            },
         };
         if ctors.is_empty() {
             return None;
@@ -899,6 +904,11 @@ impl Walk<'_, '_> {
                     None => v.to_string(),
                 }
             }
+            // A std variant is always written qualified (decision STB-4).
+            Def::Std(m, _) => match self.env.std_qualifier_in(self.unit, m) {
+                Some(q) => format!("{q}.{v}"),
+                None => format!("{m}.{v}"),
+            },
             _ => v.to_string(),
         }
     }
@@ -907,6 +917,7 @@ impl Walk<'_, '_> {
     fn variant_fields(&self, def: &Def, v: &str) -> Vec<String> {
         let c = match def {
             Def::Pkg { module, .. } => self.env.pkg_ctor(*module, v),
+            Def::Std(m, _) => self.env.std_ctor(m, v),
             _ => prelude_ctor(v),
         };
         c.map(|c| c.fields.into_iter().map(|(f, _)| f).collect())

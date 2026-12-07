@@ -1,6 +1,6 @@
 module app
 
-import std.http
+import std.sql
 
 type Missing = { key: String }
 
@@ -54,8 +54,8 @@ fn nested(o: Option<Option<Int>>) -> Int {
   return a
 }
 
-fn unknown(v: http.Response) -> Int {
-  let Some(x) = v.get("k")
+fn unknown() -> Int {
+  let Some(x) = sql.lookup("k")
   return x
 }
 

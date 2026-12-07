@@ -1,0 +1,50 @@
+module app
+
+import std.fs
+import std.stream
+
+// A resource in an `Option` or `Result` can only be matched or propagated
+// with `?` (DOC-SPEC 6): a method call on one is E0422 (decision STB-3).
+// That also keeps a function given to `map` pure (DOC-SPEC 8).
+fn mapped(o: Option<stream.Reader<fs.File>>) -> Option<Int> {
+  o.map(fn(file) { 1 })
+}
+
+fn count(r: stream.Reader<fs.File>) -> Int { 1 }
+
+fn named(r: Result<stream.Reader<fs.File>, fs.Error>) -> Result<Int, fs.Error> {
+  r.map(count)
+}
+
+fn checked(r: Result<stream.Reader<fs.File>, fs.Error>) -> Bool {
+  r.is_ok()
+}
+
+fn present(o: Option<stream.Reader<fs.File>>) -> Bool {
+  o.is_some()
+}
+
+// Deeper inside another type, the resource is that type's E0422 alone.
+fn listed(o: Option<List<stream.Reader<fs.File>>>) -> Bool {
+  o.is_some()
+}
+
+// The other routes to an impure function are closed by their own rules,
+// each once.
+fn caps(cs: List<Console>) -> Int {
+  cs.len()
+}
+
+fn captured(xs: List<Int>, io: Io) -> List<Int> {
+  xs.map(fn(x) { takes_io(x, io) })
+}
+
+fn files(xs: List<fs.File>) -> Int {
+  xs.len()
+}
+
+fn takes_io(x: Int, io: Io) -> Int { x }
+
+fn by_name(xs: List<Int>) -> List<Int> {
+  xs.map(takes_io)
+}

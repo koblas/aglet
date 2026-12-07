@@ -12,6 +12,7 @@ use super::Walk;
 use crate::imports::Target;
 use crate::std_lib::PRELUDE_CTORS;
 use crate::syntax::Ast;
+use crate::types::StdShape;
 use crate::types::ty::{Def, Ty};
 use agl_syntax::diag::Edit;
 use agl_syntax::{Applicability, Diagnostic, Span, SyntaxKind};
@@ -58,6 +59,12 @@ impl Walk<'_, '_> {
                     .and_then(|tb| tb.ctors.get(&name))
                     .filter(|c| m == self.module || c.public)
                     .and_then(|_| self.env.pkg_ctor(m, &name)),
+                Some(Target::Std(sm)) => sm
+                    .ctors
+                    .iter()
+                    .any(|(c, _)| *c == name)
+                    .then(|| self.env.std_ctor(sm.name, &name))
+                    .flatten(),
                 _ => None,
             },
             None => self
@@ -82,6 +89,10 @@ impl Walk<'_, '_> {
                     .count();
                 (count > 0).then_some(count)
             }
+            Ty::Named(Def::Std(m, n), _) => match self.env.std.shape(m, n)? {
+                StdShape::Sum(vs) => Some(vs.len()),
+                _ => Some(1),
+            },
             Ty::Named(Def::Pkg { module, name }, _) => {
                 let (unit, decl) = self.env.type_decl(*module, name)?;
                 let ast = self.env.ast(unit)?;

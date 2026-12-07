@@ -1,0 +1,40 @@
+module app
+
+import std.env
+import std.fs
+import std.http
+import std.net
+
+// Typed std bodies take part in the rules a package body does (design
+// 064): each of these is one diagnostic.
+
+// A constructor of two or more fields is not a value (E0199).
+fn maker() -> Int {
+  let _ = env.Platform
+  return 1
+}
+
+// A variant pattern can fail (E0109).
+fn linux(os: env.Os) -> Int {
+  let env.Linux = os
+  return 1
+}
+
+// A repeated arm is unreachable (E0108).
+fn twice(os: env.Os) -> Int {
+  match os {
+    env.Linux => 1,
+    env.Linux => 2,
+    _ => 3,
+  }
+}
+
+// A refined field is checked where the value enters (E0700).
+fn bad_status() -> http.Response {
+  http.Response(status: 99, headers: [], body: Bytes.empty())
+}
+
+// A cause that cannot occur in a std error (E0350).
+fn no_cause(e: fs.Error) -> Option<net.Error> {
+  e.find_cause<net.Error>()
+}

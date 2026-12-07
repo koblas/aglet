@@ -1,0 +1,28 @@
+module app
+
+import std.env
+import std.fs
+import std.json
+import std.rand
+
+// A std type that is not an error type and lists no `Show` has none
+// (DOC-SPEC 3, 4; decision STB-2): each embedding is one E0240.
+fn os(o: env.Os) -> String { f"{o}" }
+
+fn entry(e: fs.Entry) -> String { f"{e}" }
+
+fn platform(io: Io) -> String { f"{io.env.platform()}" }
+
+fn value(v: json.Value) -> String { f"{v}" }
+
+fn seeded(g: rand.Seeded) -> String { f"{g}" }
+
+fn secure(io: Io) -> String {
+  let s = rand.Secure.from(io.rand)
+  return f"{s}"
+}
+
+// A package cannot give a std type `Show` (E0231): the advice is to wrap it.
+pub fn main(io: Io, args: List<String>) -> Result<(), env.Os> {
+  Ok(())
+}

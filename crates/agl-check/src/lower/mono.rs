@@ -361,9 +361,10 @@ fn builtin(cx: &Cx<'_>, iface: &Def, member: &str, t: &Ty) -> Option<Builtin> {
         }
         ("Show", "show", Ty::Named(Def::Std("time", "Duration"), _)) => Some(Builtin::Show),
         // Only the error types: a std record or sum has no derived `Show`
-        // (DOC-SPEC 4), so `f"{platform}"` stays not built until #149.
-        ("Show", "show", Ty::Named(Def::Std(m, n @ ("Error" | "Closed" | "Poisoned")), _))
-            if cx.ids.std.contains_key(&(*m, (*n).to_string())) =>
+        // (DOC-SPEC 4), and the checker rejects `f"{platform}"` (E0240).
+        ("Show", "show", Ty::Named(Def::Std(m, n), _))
+            if crate::types::std_sigs::std_error(m, n)
+                && cx.ids.std.contains_key(&(*m, (*n).to_string())) =>
         {
             Some(Builtin::Show)
         }

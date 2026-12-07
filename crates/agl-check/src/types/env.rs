@@ -6,6 +6,7 @@
 //! return links, which the parser bounds (decision P-16), so lowering may
 //! recurse; it also stops at [`MAX_DEPTH`].
 
+use super::std_sigs::StdShape;
 use super::ty::{Bound, Def, MAX_DEPTH, Mode, ParamId, Prim, Tri, Ty};
 use crate::Unit;
 use crate::imports::{FileImports, Target};
@@ -808,6 +809,19 @@ impl<'a> Env<'a> {
             })
     }
 
+    /// The qualifier `unit` binds to std module `module`, when the file
+    /// imports it.
+    pub(crate) fn std_qualifier_in(&self, unit: usize, module: &str) -> Option<&str> {
+        self.imports
+            .get(unit)?
+            .list
+            .iter()
+            .find_map(|imp| match imp.target {
+                Target::Std(sm) if sm.name == module && imp.binds => Some(imp.name.as_str()),
+                _ => None,
+            })
+    }
+
     /// How a message in `unit` writes a type with no variables.
     pub(crate) fn show_ty(&self, unit: usize, t: &Ty) -> String {
         let mut s = String::new();
@@ -1236,6 +1250,19 @@ impl<'a> Env<'a> {
         })
     }
 
+    /// A std constructor's owner type and fields (design 064): a variant
+    /// of a std sum, or a std record or newtype. Std types with a body take
+    /// no type parameters.
+    pub(crate) fn std_ctor(&self, module: &str, name: &str) -> Option<Ctor> {
+        let (m, t) = self.std.ctor_owner(module, name)?;
+        let fields = self.std.shape(m, t)?.ctor_fields(name)?;
+        Some(Ctor {
+            owner: Ty::Named(Def::Std(m, t), Vec::new()),
+            tparams: Vec::new(),
+            fields,
+        })
+    }
+
     /// Whether `t` is a package sum none of whose variants carries fields.
     fn bare_sum(&self, t: &Ty) -> bool {
         let Ty::Named(Def::Pkg { module, name }, _) = t else {
@@ -1256,6 +1283,12 @@ impl<'a> Env<'a> {
     /// The fields of a record or newtype value of type `t`, its type
     /// arguments substituted.
     pub(crate) fn fields(&self, t: &Ty) -> Option<Vec<(String, Ty)>> {
+        if let Ty::Named(Def::Std(m, n), _) = t {
+            return match self.std.shape(m, n)? {
+                StdShape::Sum(_) => None,
+                product => product.ctor_fields(n),
+            };
+        }
         let Ty::Named(Def::Pkg { module, name }, args) = t else {
             return None;
         };
@@ -1715,9 +1748,19 @@ impl<'a> Env<'a> {
         }
     }
 
-    /// The payload types of every variant of package sum `t`, its type
-    /// arguments substituted; `None` when `t` is not a package sum.
+    /// The payload types of every variant of package or std sum `t`, its
+    /// type arguments substituted; `None` when `t` is not a sum.
     pub(crate) fn payloads(&self, t: &Ty) -> Option<Vec<Ty>> {
+        if let Ty::Named(Def::Std(m, n), _) = t {
+            return match self.std.shape(m, n)? {
+                StdShape::Sum(vs) => Some(
+                    vs.iter()
+                        .flat_map(|(_, fs)| fs.iter().map(|(_, ft)| ft.clone()))
+                        .collect(),
+                ),
+                _ => None,
+            };
+        }
         let Ty::Named(Def::Pkg { module, name }, args) = t else {
             return None;
         };

@@ -1,6 +1,6 @@
 module app
 
-import std.fs
+import std.sql
 
 type Point = { x: Int, y: Int }
 
@@ -75,11 +75,11 @@ fn half(n: Int) -> Int
   h
 }
 
-// A tail from a member the checker does not model (RT-8): a std record's
-// field is untyped until #149, so the tail's type is unknown.
-fn sized_entry(e: fs.Entry) -> Natural {
-  let f = e
-  f.size
+// A tail from a member the checker does not model (RT-8): `std.sql` is
+// open (SL-20), so the tail's type is unknown.
+fn sized_entry(n: Natural) -> Natural {
+  let f = n
+  sql.size(f)
 }
 
 // A tail from a member a closed type lacks is its E0199 alone (SB-1).

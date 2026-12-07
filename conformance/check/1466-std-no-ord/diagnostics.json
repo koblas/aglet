@@ -1,0 +1,102 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`<` is not defined for `rand.Seeded`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`<` is not defined for `env.Os`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`http.Method` does not implement `Ord`, which the `impl` behind `sort` needs of its `T`: pass a type that implements `Ord`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`env.Os` does not implement `Ord`, which the `impl` behind `Set.from` needs of its `T`: pass a type that implements `Ord`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`+` is not defined for `rand.Seeded`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 27
+      }
+    }
+  }
+]

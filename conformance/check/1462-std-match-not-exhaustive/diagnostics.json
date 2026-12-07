@@ -1,0 +1,125 @@
+[
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "    env.MacOs => todo,\n    env.Windows => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 12
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 12
+              }
+            }
+          }
+        ],
+        "title": "add arms env.MacOs => todo, env.Windows => todo"
+      }
+    ],
+    "message": "match does not cover `env.MacOs` or `env.Windows`",
+    "related": [],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "    env.Arm64 => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 18
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 18
+              }
+            }
+          }
+        ],
+        "title": "add arm env.Arm64 => todo"
+      }
+    ],
+    "message": "match does not cover `env.Arm64`",
+    "related": [],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0107",
+    "docs": "agl explain E0107",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "    fs.Exists(_) => todo,\n    fs.Failed(_) => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 25
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 25
+              }
+            }
+          }
+        ],
+        "title": "add arms fs.Exists(_) => todo, fs.Failed(_) => todo"
+      }
+    ],
+    "message": "match does not cover `fs.Exists(_)` or `fs.Failed(_)`",
+    "related": [],
+    "rule": "match-not-exhaustive",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 22
+      }
+    }
+  }
+]

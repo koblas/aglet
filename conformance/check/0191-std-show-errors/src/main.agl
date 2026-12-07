@@ -1,0 +1,35 @@
+module app
+
+import std.fs
+import std.http
+import std.json
+import std.net
+import std.proc
+import std.stream
+import std.task
+import std.time
+
+// Every std error type implements `Show` (DOC-SPEC 3; decisions SM-6,
+// STB-2), and `Duration` lists it (DOC-SPEC 13).
+fn files(e: fs.Error) -> String { f"{e}" }
+
+fn web(e: http.Error) -> String { f"{e}" }
+
+fn parsed(e: json.Error) -> String { f"{e}" }
+
+fn closed(e: task.Closed) -> String { f"{e}" }
+
+fn poisoned(e: task.Poisoned) -> String { f"{e}" }
+
+fn took(d: time.Duration) -> String { f"{d}" }
+
+fn nets(e: net.Error) -> String { f"{e}" }
+
+fn procs(e: proc.Error) -> String { f"{e}" }
+
+fn streams(e: stream.Error) -> String { f"{e}" }
+
+// A union shows when each member does (DOC-SPEC 3).
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Closed | Cancelled> {
+  Ok(())
+}

@@ -293,7 +293,7 @@ pub(super) fn only_in_resources(env: &Env, sig: &Sig, p: &ParamId) -> bool {
 }
 
 /// What a second-class value is, for a message.
-fn what(t: &Ty) -> &'static str {
+pub(super) fn what(t: &Ty) -> &'static str {
     match t {
         Ty::Named(Def::Prelude("Task"), _) => "a task",
         Ty::Named(Def::Std(..), _) => "a value that holds a capability",

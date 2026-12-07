@@ -116,19 +116,6 @@ fn test_a_scripted_file_over_a_directory(t: Test) -> Result<(), fs.Error | Cance
   return Ok(())
 }
 
-// Std bodies are untyped until #149: a field the value lacks is not built.
-fn test_a_field_of_an_untyped_payload(t: Test) {
-  match t.io.fs.read_string("nope") {
-    Err(fs.NotFound(p)) => t.equal(p.path, want: ""),
-    _ => t.fail("read a missing file"),
-  }
-}
-
-// A std record or sum has no derived `Show` (DOC-SPEC 4).
-fn test_a_platform_does_not_show(t: Test) {
-  t.equal(f"{t.io.env.platform()}", want: "")
-}
-
 // Forward only: a negative span traps `Contract` (DOC-SPEC 11, SM-12).
 fn test_a_negative_advance(t: Test) {
   testing.advance(t.io, time.seconds(-5))

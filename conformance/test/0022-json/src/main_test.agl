@@ -310,3 +310,8 @@ fn test_a_trap_round_trips(t: Test) {
   t.equal(json.decode<Result<Int, Trap>>(json.encode(caught)), want: Ok(caught))
   t.equal(json.decode<Result<Int, Trap>>("\{\"tag\":\"Ok\",\"value\":1\}"), want: Ok(Ok(1)))
 }
+
+// A std constructor is typed, so its codec is settled (design 064).
+fn test_a_std_constructor_encodes(t: Test) {
+  t.equal(json.encode(json.Null), want: "null")
+}

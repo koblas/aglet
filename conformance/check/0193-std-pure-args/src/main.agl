@@ -1,0 +1,23 @@
+module app
+
+import std.fs
+import std.stream
+import std.task
+
+// A function that calls its argument once per item may take an impure
+// one; one that decides how often takes a pure one (DOC-SPEC 8).
+fn each(io: Io, xs: List<Int>) -> List<Int> {
+  task.each(io, xs, fn(inner, x) { x + 1 }, limit: 2)
+}
+
+fn doubled(o: Option<Int>) -> Option<Int> {
+  o.map(fn(x) { x * 2 })
+}
+
+// A resource in an `Option` is matched out (DOC-SPEC 6).
+fn finish(o: take Option<stream.Reader<fs.File>>) {
+  match o {
+    Some(r) => r.close(),
+    None => (),
+  }
+}

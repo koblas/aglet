@@ -82,16 +82,22 @@ impl<'a> Env<'a> {
         if *iface == Def::Prelude("Json") {
             return self.is_json(t, self.json_home.get());
         }
-        // A std type whose listing names its impls has exactly those
-        // (decision SL-21), and a std interface's std impls are all
-        // listed (SL-28).
-        if let Ty::Named(Def::Std(m, n), _) = t {
-            match self.std.implements(m, n, iface) {
-                Some(true) => return Tri::Yes,
-                Some(false) => return Tri::No,
-                None if matches!(iface, Def::Std(..)) => return Tri::No,
-                None => {}
+        // A std type has exactly the prelude and std interfaces its listing
+        // names (decisions SL-21, STB-2), and a std interface's std impls
+        // are all listed (SL-28). Every std error type has `Show` (DOC-SPEC
+        // 3). A std refinement (`http.Status`) has its base's, below, as a
+        // package one does; a package's own interface is the package's
+        // impls' to answer (SL-24).
+        if let Ty::Named(Def::Std(m, n), _) = t
+            && matches!(iface, Def::Prelude(_) | Def::Std(..))
+            && self.std.refinement_base(m, n).is_none()
+        {
+            if self.std.implements(m, n, iface) == Some(true)
+                || (*iface == Def::Prelude("Show") && super::std_sigs::std_error(m, n))
+            {
+                return Tri::Yes;
             }
+            return Tri::No;
         }
         match t {
             Ty::Unknown | Ty::Var(_) | Ty::Never => return Tri::Unknown,
@@ -131,10 +137,7 @@ impl<'a> Env<'a> {
                 // does (DOC-SPEC 12).
                 Some(_) if self.refinement_lacks(iface) => Tri::No,
                 Some(base) if base != *t => self.implements_at(&base, b, q),
-                _ => match t {
-                    Ty::Named(Def::Std(..), _) => Tri::Unknown,
-                    _ => Tri::No,
-                },
+                _ => Tri::No,
             },
             r => r,
         }
@@ -161,8 +164,8 @@ impl<'a> Env<'a> {
     /// where `e.find_cause<want>()` looks (spec section 9; decisions UN-5,
     /// UN-13): `e` itself, a union's members, a record's fields, a sum's
     /// payloads and a newtype's `.value`, with type arguments substituted,
-    /// and through `Option`. Not collections, functions or tuples. Std
-    /// types are not modelled (STD-1), so they answer `Unknown`.
+    /// and through `Option`. Not collections, functions or tuples. A std
+    /// type with no body answers `Unknown`.
     pub(crate) fn cause_occurs(&self, e: &Ty, want: &Ty) -> Tri {
         let mut seen: Vec<Ty> = Vec::new();
         self.occurs_in(e, want, &mut seen)
@@ -182,16 +185,18 @@ impl<'a> Env<'a> {
             return Tri::Unknown;
         }
         let parts: Vec<Ty> = match e {
-            Ty::Unknown | Ty::Var(_) | Ty::Param(_) | Ty::Named(Def::Std(..), _) => {
-                return Tri::Unknown;
-            }
+            Ty::Unknown | Ty::Var(_) | Ty::Param(_) => return Tri::Unknown,
             Ty::Union(ms) => ms.clone(),
             Ty::Named(Def::Prelude("Option"), args) => args.clone(),
-            Ty::Named(Def::Pkg { .. }, _) => match (self.fields(e), self.payloads(e)) {
-                (Some(fs), _) => fs.into_iter().map(|(_, t)| t).collect(),
-                (None, Some(ps)) => ps,
-                (None, None) => Vec::new(),
-            },
+            Ty::Named(Def::Pkg { .. } | Def::Std(..), _) => {
+                match (self.fields(e), self.payloads(e)) {
+                    (Some(fs), _) => fs.into_iter().map(|(_, t)| t).collect(),
+                    (None, Some(ps)) => ps,
+                    // A std type with no body (`time.Instant`) is opaque.
+                    (None, None) if matches!(e, Ty::Named(Def::Std(..), _)) => return Tri::Unknown,
+                    (None, None) => Vec::new(),
+                }
+            }
             _ => Vec::new(),
         };
         if parts.is_empty() {

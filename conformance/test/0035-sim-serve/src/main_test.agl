@@ -31,7 +31,7 @@ fn test_net_serve_isolates_each_connection(t: Test) -> Result<(), net.Error | Ca
   t.equal(
     log.get(1),
     want: Some(
-      "\{\"level\":\"error\",\"message\":\"the handler trapped\",\"trap\":\"Overflow: the result does not fit `Int`\",\"at\":\"src/main.agl:26:20\"\}",
+      "\{\"level\":\"error\",\"message\":\"the handler trapped\",\"trap\":\"Overflow: the result does not fit `Int`\",\"at\":\"src/main.agl:27:20\"\}",
     ),
   )
   t.equal(log.get(2), want: Some(info("echoed again: true true")))
@@ -60,7 +60,7 @@ fn test_a_trap_inside_with_poisons_the_shared_cell(t: Test) -> Result<(), net.Er
   t.equal(
     testing.log_lines(t.io),
     want: [
-      "\{\"level\":\"error\",\"message\":\"the handler trapped\",\"trap\":\"Overflow: the result does not fit `Int`\",\"at\":\"src/main.agl:173:11\"\}",
+      "\{\"level\":\"error\",\"message\":\"the handler trapped\",\"trap\":\"Overflow: the result does not fit `Int`\",\"at\":\"src/main.agl:175:11\"\}",
       info("counted ping: poisoned true true"),
       info("serve cancelled"),
     ],
@@ -144,7 +144,7 @@ fn test_http_serve_isolates_a_trap(t: Test) -> Result<(), Cancelled> {
   t.equal(
     testing.log_lines(t.io),
     want: [
-      "\{\"level\":\"error\",\"message\":\"the handler trapped\",\"trap\":\"Overflow: the result does not fit `Int`\",\"at\":\"src/main.agl:90:28\"\}",
+      "\{\"level\":\"error\",\"message\":\"the handler trapped\",\"trap\":\"Overflow: the result does not fit `Int`\",\"at\":\"src/main.agl:92:28\"\}",
       info("serve cancelled"),
     ],
   )

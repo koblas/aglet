@@ -52,10 +52,8 @@ FAIL  app.test_a_stuck_handler_deadlocks
       src/main_test.agl:111:15: deadlock: no task can run
         the test waits at src/main_test.agl:111:15 for an HTTP response
         task 1 (spawned at src/main_test.agl:109:20) waits at src/main_test.agl:109:37 to accept a connection
-        task 2 (spawned at src/main_test.agl:109:37) waits at src/main.agl:25:13 to receive on channel 2
-FAIL  app.test_a_handler_status_out_of_range
-      src/main_test.agl:123:9: refinement not proved: `http.Status` is 100..=599, and the value is 700 (a std constructor's fields are not checked yet, #149)
+        task 2 (spawned at src/main_test.agl:109:37) waits at src/main.agl:21:13 to receive on channel 2
 FAIL  app.test_a_handler_stop_passes_through
-      src/main.agl:45:9: not built yet in the bootstrap interpreter: `http.fetch` (step 5)
+      src/main.agl:41:9: not built yet in the bootstrap interpreter: `http.fetch` (step 5)
 
-14 tests: 0 passed, 14 failed
+13 tests: 0 passed, 13 failed

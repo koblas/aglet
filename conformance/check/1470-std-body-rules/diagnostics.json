@@ -1,0 +1,185 @@
+[
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "fn(os: env.Os, arch: env.Arch) -> env.Platform { env.Platform(os: os, arch: arch) }",
+            "span": {
+              "end": {
+                "col": 23,
+                "line": 13
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 13
+              }
+            }
+          }
+        ],
+        "title": "write a lambda"
+      }
+    ],
+    "message": "the constructor `env.Platform` has 2 fields, so it is not a value: its fields are labeled, and a function value's arguments are not; write a lambda, such as `fn(os, arch) { env.Platform(os: os, arch: arch) }`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0109",
+    "docs": "agl explain E0109",
+    "fixes": [],
+    "message": "this `let` pattern can fail to match (`env.Linux` does not cover every value); take the value apart with `match`",
+    "related": [],
+    "rule": "refutable-let",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0108",
+    "docs": "agl explain E0108",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 28
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 27
+              }
+            }
+          }
+        ],
+        "title": "remove the arm"
+      }
+    ],
+    "message": "this arm is never reached: the arms above it match every value it matches",
+    "related": [],
+    "rule": "unreachable-arm",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "http.Status.of(99)",
+            "span": {
+              "end": {
+                "col": 27,
+                "line": 34
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 25,
+                "line": 34
+              }
+            }
+          }
+        ],
+        "title": "check it with `http.Status.of`, which returns an `Option<http.Status>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "99.clamp(low: 100, high: 599)",
+            "span": {
+              "end": {
+                "col": 27,
+                "line": 34
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 25,
+                "line": 34
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `http.Status`"
+      }
+    ],
+    "message": "`http.Status` takes 100..=599, but this value is 99",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "E0350",
+    "docs": "agl explain E0350",
+    "fixes": [],
+    "message": "no `net.Error` can occur inside `fs.Error`, so `find_cause<net.Error>()` would always be `None`: look for a type the value carries, or carry it in a field",
+    "related": [],
+    "rule": "cause-cannot-occur",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 39
+      }
+    }
+  }
+]

@@ -398,6 +398,16 @@ impl Walk<'_, '_> {
             if let Some(f) = self.facts.std.get_mut(&n) {
                 f.method = true;
             }
+            // Only a receiver that may hold a resource is judged later.
+            if matches!(owner, Owner::Prelude("Option" | "Result"))
+                && self.env.holds_linear(&self.tab.resolve(bt)) != Tri::No
+            {
+                self.wrapped_calls.push(super::wrapped::WrappedCall {
+                    callee: n,
+                    receiver: bt.clone(),
+                    method: member.to_string(),
+                });
+            }
         }
         self.take_receiver(n, sig);
         self.sig_value(n, member.to_string(), sig, Some(bt))
