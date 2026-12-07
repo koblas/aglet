@@ -1,0 +1,9 @@
+module m
+
+fn f(x: Int) -> Int {
+  let s = match x {
+    1 => 1 +,
+    2 => "two }
+  let j = 3
+  j
+}

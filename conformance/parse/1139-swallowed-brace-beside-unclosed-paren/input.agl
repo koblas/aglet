@@ -1,0 +1,8 @@
+module m
+
+fn f(xs: List<Int>) -> Int {
+  g(xs.map(|x| {
+    x + 1
+  )
+  3
+}

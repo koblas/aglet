@@ -1,0 +1,16 @@
+module m
+
+fn f(io: Io, a: Receiver<Int>, xs: List<Int>, n: Int) -> Int {
+  let k = xs.map(fn(x) {
+    let y = x + 1
+    y
+  })
+  let r = select {
+    x = a.recv(io) => x + 1,
+  }
+  let s = match n {
+    1 => 1 + 1,
+    _ => 0,
+  }
+  r + s
+}

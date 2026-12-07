@@ -1,0 +1,84 @@
+[
+  {
+    "code": "E0051",
+    "docs": "agl explain E0051",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "}",
+            "span": {
+              "end": {
+                "col": 4,
+                "line": 5
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 4,
+                "line": 5
+              }
+            }
+          }
+        ],
+        "title": "add `}`"
+      }
+    ],
+    "message": "`{` is never closed: expected `}` before `fn`",
+    "related": [],
+    "rule": "unclosed-delimiter",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 15,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "E0024",
+    "docs": "agl explain E0024",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "var",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 4
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 3,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "write `var`"
+      }
+    ],
+    "message": "`let` bindings never change: a mutable variable is `var x = …`",
+    "related": [],
+    "rule": "foreign-let-mut",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 4
+      }
+    }
+  }
+]

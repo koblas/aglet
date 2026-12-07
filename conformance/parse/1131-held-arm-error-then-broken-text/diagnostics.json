@@ -1,0 +1,83 @@
+[
+  {
+    "code": "E0050",
+    "docs": "agl explain E0050",
+    "fixes": [],
+    "message": "expected an expression, found `,`",
+    "related": [],
+    "rule": "unexpected-token",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 13,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "E0005",
+    "docs": "agl explain E0005",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "\"",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 6
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 16,
+                "line": 6
+              }
+            }
+          }
+        ],
+        "title": "close it at the end of the line"
+      }
+    ],
+    "message": "string literal is not closed on its line; a string over several lines is a `\"\"\"` block",
+    "related": [],
+    "rule": "line-break-in-string",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 6
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 10,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0053",
+    "docs": "agl explain E0053",
+    "fixes": [],
+    "message": "every match arm ends with `,`, the last one included",
+    "related": [],
+    "rule": "match-arm-comma",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 6
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 16,
+        "line": 6
+      }
+    }
+  }
+]
