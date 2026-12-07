@@ -2,7 +2,10 @@
 
 One note per slice that adds a module, a data structure or a cross-crate API, or that settles
 a choice the spec leaves open. The workflow is in `.claude/skills/agl-slice/SKILL.md`. Name
-each note `NNN-<slug>.md` and keep it to about a page. `spec-reviewer` reviews the note
+each note `NNN-<slug>.md`, where `NNN` is the number of the GitHub issue the slice starts from
+(`341-<slug>.md` for #341), and keep it to about a page. Notes 001 to 069 were numbered in
+sequence, before slices ran in parallel; they keep their names, and issue numbers start above
+them, so the two never clash. `spec-reviewer` reviews the note
 before any code is written.
 
 Conformance cases were renumbered to four digits by decision C-4 (`034` became `0034`, `192`
