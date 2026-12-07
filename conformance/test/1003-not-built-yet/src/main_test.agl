@@ -3,7 +3,7 @@ module app
 import std.http
 
 fn test_generated_values(t: Test) {
-  t.forall<Int>(fn(each, n) { each.equal(n, want: n) })
+  t.forall<Map<String, Int>>(fn(each, m) { each.equal(m, want: m) })
 }
 
 // The streaming HTTP calls are provisional (#217). The network runs since

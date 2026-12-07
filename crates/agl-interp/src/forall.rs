@@ -1,0 +1,1264 @@
+//! `t.forall<T>(body)` (DOC-SPEC 12, "Tests"; DOC-SPEC 4 for the numeric
+//! edges; design `037-doc-examples-and-forall.md`): the body runs over 100
+//! values generated from `T`'s codec, each run with its own `Test` and a
+//! fresh simulated world; the first failing value is shrunk greedily and
+//! reported with the run's seed.
+//!
+//! Generation draws from the test's own SplitMix64 stream
+//! ([`World::forall`]), separate from the scheduler's and `Rand`'s. Runs 0
+//! and 1 (and 2 when `T` holds an unrefined `Float`) take the edges of
+//! every numeric leaf; run `k` has size `k`.
+
+use crate::eval::{Eval, Flow, Interp, Report, Stop, fail, internal, refine_holds};
+use crate::value::{self, Text, Value};
+use crate::world::{SplitMix64, World};
+use agl_ir::{Codec, CodecId, FloatTy, IntTy, Loc, Program, Refine};
+use std::sync::Arc;
+
+/// How many runs a `t.forall` makes before it passes.
+const RUNS: u64 = 100;
+/// How many body runs shrinking may spend.
+const SHRINK_RUNS: u32 = 1_000;
+/// From this depth on, a generator takes the shortest way out: `None`, the
+/// smallest length, a variant with the fewest fields.
+const DEEP: u32 = 8;
+/// Past this many nodes in one value, the generator takes the shortest way
+/// out too, so a sum with many recursive fields stays small.
+const MAX_NODES: u32 = 2_000;
+/// Past this depth a value is not generated: its type has none that
+/// shallow.
+const MAX_DEPTH: u32 = 64;
+/// The longest `String`, `Bytes` or `List` a refinement may ask for.
+const MAX_LEN: i128 = 10_000;
+/// Sequences longer than this shrink by halves and dropped elements only,
+/// not by shrinking each element.
+const SMALL_SEQ: usize = 32;
+/// The longest debug text the failure line prints of a value.
+const SHOWN: usize = 200;
+/// The non-ASCII scalars a generated `String` draws one in ten from.
+const NON_ASCII: [char; 8] = ['é', 'ß', 'ñ', 'Ω', 'ж', '中', 'あ', '😀'];
+
+/// Which fixed edge a run takes, for runs 0 to 2.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Edge {
+    /// Every numeric leaf at its smallest value.
+    Low,
+    /// At its largest; an unrefined `Float` at `NaN`, the top of its order.
+    High,
+    /// As `High`, but an unrefined `Float` at `+inf`.
+    Top,
+}
+
+/// Why no value was generated.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum GenError {
+    /// A broken invariant of the toolchain.
+    Internal(String),
+    /// A type the generators do not reach: the test is not built.
+    NotBuilt(String),
+}
+
+/// The bounds refinements push down onto a generator.
+#[derive(Clone, Copy, Debug, Default)]
+struct Bounds {
+    int: (Option<i128>, Option<i128>),
+    /// Low, high, and whether the high is inclusive.
+    float: (Option<f64>, Option<f64>, bool),
+    len: (Option<i128>, Option<i128>),
+}
+
+impl Bounds {
+    /// These bounds narrowed by `check`.
+    fn with(mut self, check: &Refine) -> Bounds {
+        let max = |a: Option<i128>, b: Option<i128>| match (a, b) {
+            (Some(a), Some(b)) => Some(a.max(b)),
+            (a, b) => a.or(b),
+        };
+        let min = |a: Option<i128>, b: Option<i128>| match (a, b) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        };
+        match check {
+            Refine::Int { low, high } => {
+                self.int = (max(self.int.0, *low), min(self.int.1, *high));
+            }
+            Refine::Len { low, high } | Refine::Matching { low, high, .. } => {
+                self.len = (max(self.len.0, *low), min(self.len.1, *high));
+            }
+            Refine::Float {
+                low,
+                high,
+                high_inclusive,
+            } => {
+                self.float.0 = match (self.float.0, *low) {
+                    (Some(a), Some(b)) => Some(a.max(b)),
+                    (a, b) => a.or(b),
+                };
+                self.float = match (self.float.1, *high) {
+                    (Some(a), Some(b)) if b < a => (self.float.0, Some(b), *high_inclusive),
+                    (Some(a), Some(b)) if b == a => {
+                        (self.float.0, Some(a), self.float.2 && *high_inclusive)
+                    }
+                    (None, Some(b)) => (self.float.0, Some(b), *high_inclusive),
+                    _ => self.float,
+                };
+            }
+        }
+        self
+    }
+
+    /// The integers in range `(lo, hi)` these bounds allow.
+    fn ints(&self, (lo, hi): (i128, i128)) -> (i128, i128) {
+        (
+            self.int.0.map_or(lo, |l| l.max(lo)),
+            self.int.1.map_or(hi, |h| h.min(hi)),
+        )
+    }
+
+    fn unrefined_float(&self) -> bool {
+        self.float.0.is_none() && self.float.1.is_none()
+    }
+
+    /// Whether length `n` lies within the `len` bounds.
+    fn fits(&self, n: usize) -> bool {
+        let n = i128::try_from(n).unwrap_or(i128::MAX);
+        self.len.0.is_none_or(|l| n >= l) && self.len.1.is_none_or(|h| n <= h)
+    }
+}
+
+/// The not-built failure for a type the generators do not reach.
+fn no_value(what: &str) -> GenError {
+    GenError::NotBuilt(format!(
+        "not built yet in the bootstrap interpreter: generators for {what} (#427)"
+    ))
+}
+
+/// Range `r`, unless it holds no integer.
+fn nonempty(r: (i128, i128)) -> Result<(i128, i128), GenError> {
+    if r.0 <= r.1 {
+        Ok(r)
+    } else {
+        Err(no_value("a refinement outside its type's range"))
+    }
+}
+
+/// The generator of one `t.forall` run: the program's codecs, the stream,
+/// and how many nodes the value has so far.
+struct Gen<'a> {
+    prog: &'a Program,
+    rng: SplitMix64,
+    nodes: u32,
+}
+
+impl Gen<'_> {
+    fn int(&mut self, low: i128, high: i128) -> i128 {
+        self.rng.int(low, high).unwrap_or(low)
+    }
+
+    /// A value of codec `c` at size `s`.
+    fn value(
+        &mut self,
+        c: CodecId,
+        s: u64,
+        edge: Option<Edge>,
+        b: Bounds,
+        depth: u32,
+    ) -> Result<Value, GenError> {
+        if depth > MAX_DEPTH {
+            return Err(no_value("a type with no value this shallow"));
+        }
+        self.nodes = self.nodes.saturating_add(1);
+        let deep = depth >= DEEP || self.nodes > MAX_NODES;
+        let half = s / 2;
+        let prog = self.prog;
+        let Some(codec) = prog.codecs.get(c as usize) else {
+            return Err(GenError::Internal(
+                "internal error: an unknown codec".into(),
+            ));
+        };
+        let v = match codec {
+            Codec::Unit => Value::Unit,
+            Codec::Bool => Value::Bool(match edge {
+                Some(Edge::Low) => false,
+                Some(_) => true,
+                None => self.int(0, 1) == 1,
+            }),
+            Codec::Int(ty) => Value::Int(self.int_in(nonempty(b.ints(ty.range()))?, s, edge), *ty),
+            Codec::Instant => {
+                Value::Instant(self.int_in(nonempty(b.ints(IntTy::Int.range()))?, s, edge))
+            }
+            Codec::Duration => {
+                Value::Duration(self.int_in(nonempty(b.ints(IntTy::Int.range()))?, s, edge))
+            }
+            Codec::Float(ty) => Value::Float(self.float_in(*ty, &b, s, edge), *ty),
+            Codec::Str => {
+                let n = self.length(s, 20, &b, edge)?;
+                let mut out = String::with_capacity(n);
+                for _ in 0..n {
+                    out.push(self.scalar());
+                }
+                Value::string(&out)
+            }
+            Codec::Bytes => {
+                let n = self.length(s, 20, &b, edge)?;
+                let bytes = (0..n)
+                    .map(|_| u8::try_from(self.int(0, 255)).unwrap_or(0))
+                    .collect();
+                Value::Bytes(Text::new(bytes))
+            }
+            Codec::List(item) => {
+                let n = if deep {
+                    self.length(0, 0, &b, Some(Edge::Low))?
+                } else {
+                    self.length(s, 10, &b, edge)?
+                };
+                let mut xs = Vec::with_capacity(n);
+                for _ in 0..n {
+                    xs.push(self.value(*item, half, edge, Bounds::default(), depth + 1)?);
+                }
+                Value::list(xs)
+            }
+            Codec::Tuple(cs) => {
+                let mut xs = Vec::with_capacity(cs.len());
+                for &c in cs {
+                    xs.push(self.value(c, s, edge, Bounds::default(), depth + 1)?);
+                }
+                Value::Tuple(Arc::new(xs))
+            }
+            Codec::Record { ty, targs, fields } => {
+                let mut xs = Vec::with_capacity(fields.len());
+                for &c in fields {
+                    xs.push(self.value(c, s, edge, Bounds::default(), depth + 1)?);
+                }
+                Value::built(*ty, *targs, None, xs)
+            }
+            Codec::Newtype { ty, targs, inner } => {
+                let x = self.value(*inner, s, edge, Bounds::default(), depth + 1)?;
+                Value::built(*ty, *targs, None, vec![x])
+            }
+            Codec::Option { some, .. } => {
+                // The edge runs take `Some`, so the leaves inside reach
+                // their edges.
+                let none = deep || (edge.is_none() && self.int(0, 3) == 0);
+                let opt = prog.prelude.option;
+                if none {
+                    Value::data(opt, Some(1), Vec::new())
+                } else {
+                    let x = self.value(*some, s, edge, Bounds::default(), depth + 1)?;
+                    Value::data(opt, Some(0), vec![x])
+                }
+            }
+            Codec::Sum {
+                ty,
+                targs,
+                variants,
+            } => {
+                let fewest = variants.iter().map(Vec::len).min().unwrap_or(0);
+                let open: Vec<usize> = (0..variants.len())
+                    .filter(|&k| !deep || variants.get(k).is_some_and(|f| f.len() == fewest))
+                    .collect();
+                let last = i128::try_from(open.len()).unwrap_or(0) - 1;
+                if last < 0 {
+                    return Err(no_value("a sum with no variant"));
+                }
+                let pick = usize::try_from(self.int(0, last)).unwrap_or(0);
+                let k = open.get(pick).copied().unwrap_or(0);
+                let mut xs = Vec::new();
+                for &c in variants.get(k).map(Vec::as_slice).unwrap_or_default() {
+                    xs.push(self.value(c, half, edge, Bounds::default(), depth + 1)?);
+                }
+                Value::built(*ty, *targs, u32::try_from(k).ok(), xs)
+            }
+            Codec::Refine { name, base, check } => {
+                let v = self.value(*base, s, edge, b.with(check), depth + 1)?;
+                if !refine_holds(check, &v) {
+                    return Err(no_value(&format!(
+                        "`{name}`, whose bounds the generator cannot meet"
+                    )));
+                }
+                v
+            }
+            Codec::Map { .. } | Codec::Set { .. } | Codec::Value => {
+                return Err(no_value("a `Map`, `Set` or `json.Value`"));
+            }
+            Codec::Unsupported(why) => return Err(GenError::NotBuilt(why.clone())),
+        };
+        Ok(v)
+    }
+
+    /// An integer in `lo..=hi`: an edge on the edge runs; else one in ten
+    /// an edge (low, high, or 0 when in range), the rest uniform within
+    /// `±(s² + s)`, or above `lo` when that window misses the range.
+    fn int_in(&mut self, (lo, hi): (i128, i128), s: u64, edge: Option<Edge>) -> i128 {
+        match edge {
+            Some(Edge::Low) => return lo,
+            Some(Edge::High | Edge::Top) => return hi,
+            None => {}
+        }
+        if self.int(0, 9) == 0 {
+            return match self.int(0, 2) {
+                0 => lo,
+                1 => hi,
+                _ if lo <= 0 && 0 <= hi => 0,
+                _ => lo,
+            };
+        }
+        let s = i128::from(s);
+        let w = s.saturating_mul(s).saturating_add(s);
+        let (a, z) = (lo.max(-w), hi.min(w));
+        if a <= z {
+            self.int(a, z)
+        } else {
+            self.int(lo, hi.min(lo.saturating_add(w)))
+        }
+    }
+
+    /// A float within the bounds: the edges of the edge runs, else finite
+    /// and drawn as `int_in` draws an integer.
+    fn float_in(&mut self, ty: FloatTy, b: &Bounds, s: u64, edge: Option<Edge>) -> f64 {
+        let unrefined = b.unrefined_float();
+        let lo = b.float.0.unwrap_or(f64::NEG_INFINITY);
+        let top = match b.float.1 {
+            None => f64::INFINITY,
+            Some(h) if b.float.2 => h,
+            Some(h) => below(h, ty),
+        };
+        let v = match edge {
+            Some(Edge::Low) => lo,
+            Some(Edge::High) if unrefined => f64::NAN,
+            Some(Edge::High | Edge::Top) => top,
+            None => {
+                let max = match ty {
+                    FloatTy::Float => f64::MAX,
+                    FloatTy::Float32 => f64::from(f32::MAX),
+                };
+                let (lo_f, top_f) = (lo.max(-max), top.min(max));
+                if self.int(0, 9) == 0 {
+                    match self.int(0, 2) {
+                        0 => lo_f,
+                        1 => top_f,
+                        _ if lo_f <= 0.0 && 0.0 <= top_f => 0.0,
+                        _ => lo_f,
+                    }
+                } else {
+                    #[allow(clippy::cast_precision_loss)]
+                    // reason: s is below 100, so s² + s is exact.
+                    let w = (s.saturating_mul(s).saturating_add(s)) as f64;
+                    let (mut a, mut z) = (lo_f.max(-w), top_f.min(w));
+                    if a > z {
+                        (a, z) = (lo_f, (lo_f + w).min(top_f));
+                    }
+                    let f = self.rng.float();
+                    // Not `clamp`, which panics on an empty range.
+                    (a + f * (z - a)).min(z).max(a)
+                }
+            }
+        };
+        match ty {
+            FloatTy::Float => v,
+            FloatTy::Float32 => round32(v, lo, top),
+        }
+    }
+
+    /// A length drawn in `0..=min(s, cap)` and clipped to the `len`
+    /// bounds; the smallest on the edge runs.
+    fn length(
+        &mut self,
+        s: u64,
+        cap: u64,
+        b: &Bounds,
+        edge: Option<Edge>,
+    ) -> Result<usize, GenError> {
+        let low = b.len.0.unwrap_or(0).max(0);
+        let high = b.len.1.unwrap_or(i128::MAX);
+        if low > high {
+            return Err(no_value("an empty `len` range"));
+        }
+        if low > MAX_LEN {
+            return Err(no_value("a length over 10000"));
+        }
+        let n = if edge.is_some() {
+            low
+        } else {
+            self.int(0, i128::from(s.min(cap))).clamp(low, high)
+        };
+        Ok(usize::try_from(n).unwrap_or(0))
+    }
+
+    /// A printable ASCII scalar, or one in ten from [`NON_ASCII`].
+    fn scalar(&mut self) -> char {
+        if self.int(0, 9) == 0 {
+            let k = usize::try_from(self.int(0, 7)).unwrap_or(0);
+            return NON_ASCII.get(k).copied().unwrap_or('a');
+        }
+        u32::try_from(self.int(32, 126))
+            .ok()
+            .and_then(char::from_u32)
+            .unwrap_or('a')
+    }
+}
+
+/// The largest float of `ty` below `h`.
+fn below(h: f64, ty: FloatTy) -> f64 {
+    match ty {
+        FloatTy::Float => h.next_down(),
+        #[allow(clippy::cast_possible_truncation)]
+        // reason: rounding to the nearest Float32 is the point.
+        FloatTy::Float32 => {
+            let x = h as f32;
+            let x = if f64::from(x) >= h { x.next_down() } else { x };
+            f64::from(x)
+        }
+    }
+}
+
+/// `v` rounded to a `Float32`, kept within `lo..=top`.
+fn round32(v: f64, lo: f64, top: f64) -> f64 {
+    #[allow(clippy::cast_possible_truncation)]
+    // reason: rounding to the nearest Float32 is the point.
+    let r = f64::from(v as f32);
+    if r.is_nan() || (lo <= r && r <= top) {
+        r
+    } else if r < lo {
+        f64::from((lo as f32).next_up()).min(top)
+    } else {
+        f64::from((top as f32).next_down()).max(lo)
+    }
+}
+
+/// Whether codec `root` reaches a `Float` no refinement bounds: its edge
+/// runs then take `-inf`, `NaN` and `+inf`, three runs rather than two.
+fn reaches_free_float(prog: &Program, root: CodecId) -> bool {
+    let mut seen = vec![false; prog.codecs.len()];
+    let mut work = vec![root];
+    while let Some(id) = work.pop() {
+        match seen.get_mut(id as usize) {
+            Some(s) if !*s => *s = true,
+            _ => continue,
+        }
+        match prog.codecs.get(id as usize) {
+            Some(Codec::Float(_)) => return true,
+            Some(Codec::Refine { check, base, .. }) => {
+                if !matches!(check, Refine::Float { .. }) {
+                    work.push(*base);
+                }
+            }
+            Some(
+                Codec::List(c)
+                | Codec::Option { some: c, .. }
+                | Codec::Newtype { inner: c, .. }
+                | Codec::Set { item: c, .. },
+            ) => work.push(*c),
+            Some(Codec::Tuple(cs) | Codec::Record { fields: cs, .. }) => work.extend(cs),
+            Some(Codec::Sum { variants, .. }) => work.extend(variants.iter().flatten()),
+            Some(Codec::Map { key, value, .. }) => work.extend([*key, *value]),
+            _ => {}
+        }
+    }
+    false
+}
+
+/// What shrinking does with one candidate: `Ok(true)` stops the walk.
+type Try<'t> = dyn FnMut(Value) -> Eval<bool> + 't;
+
+/// Offers the smaller elements in place of one, as [`shrink_each`] offers
+/// values.
+type Smaller<'t, T> = dyn Fn(&T, &mut dyn FnMut(T) -> Eval<bool>) -> Eval<bool> + 't;
+
+/// Offers `f`, in order, each smaller value shrinking tries in place of
+/// `v`, of codec `c`, until `f` stops the walk; each holds every refinement
+/// on the way. Candidates are made one at a time, as `f` asks. Whether `f`
+/// stopped it.
+fn shrink_each(
+    prog: &Program,
+    c: CodecId,
+    v: &Value,
+    b: Bounds,
+    depth: u32,
+    f: &mut Try<'_>,
+) -> Eval<bool> {
+    if depth > MAX_DEPTH {
+        return Ok(false);
+    }
+    let Some(codec) = prog.codecs.get(c as usize) else {
+        return Ok(false);
+    };
+    let ints = |ns: Vec<i128>, make: &dyn Fn(i128) -> Value, f: &mut Try<'_>| -> Eval<bool> {
+        for n in ns {
+            if f(make(n))? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    };
+    match (codec, v) {
+        (Codec::Bool, Value::Bool(true)) => f(Value::Bool(false)),
+        (Codec::Int(_), Value::Int(n, ty)) => {
+            let ty = *ty;
+            ints(int_steps(*n, b.ints(ty.range())), &|n| Value::Int(n, ty), f)
+        }
+        (Codec::Instant, Value::Instant(n)) => ints(
+            int_steps(*n, b.ints(IntTy::Int.range())),
+            &Value::Instant,
+            f,
+        ),
+        (Codec::Duration, Value::Duration(n)) => ints(
+            int_steps(*n, b.ints(IntTy::Int.range())),
+            &Value::Duration,
+            f,
+        ),
+        (Codec::Float(_), Value::Float(x, ty)) => {
+            for y in float_steps(*x, *ty) {
+                if f(Value::Float(y, *ty))? {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        }
+        (Codec::Str, Value::Str(t)) => {
+            let chars: Vec<char> = t.str().chars().collect();
+            let make = |cs: Vec<char>| Value::string(&cs.into_iter().collect::<String>());
+            let smaller = |&ch: &char, g: &mut dyn FnMut(char) -> Eval<bool>| {
+                if ch == 'a' { Ok(false) } else { g('a') }
+            };
+            seq_each(&chars, &b, &make, &smaller, f)
+        }
+        (Codec::Bytes, Value::Bytes(t)) => {
+            let make = |bs: Vec<u8>| Value::Bytes(Text::new(bs));
+            let smaller = |&x: &u8, g: &mut dyn FnMut(u8) -> Eval<bool>| {
+                for n in int_steps(i128::from(x), (0, 255)) {
+                    if let Ok(n) = u8::try_from(n)
+                        && g(n)?
+                    {
+                        return Ok(true);
+                    }
+                }
+                Ok(false)
+            };
+            seq_each(t.bytes(), &b, &make, &smaller, f)
+        }
+        (Codec::List(item), Value::List(xs)) => {
+            let item = *item;
+            let smaller = |x: &Value, g: &mut dyn FnMut(Value) -> Eval<bool>| {
+                shrink_each(prog, item, x, Bounds::default(), depth + 1, g)
+            };
+            seq_each(xs, &b, &Value::list, &smaller, f)
+        }
+        (Codec::Tuple(cs), Value::Tuple(xs)) => {
+            parts_each(prog, cs, xs, depth, &|xs| Value::Tuple(Arc::new(xs)), f)
+        }
+        (Codec::Option { some, .. }, Value::Data(d)) if d.variant == Some(0) => {
+            if f(Value::data(d.ty, Some(1), Vec::new()))? {
+                return Ok(true);
+            }
+            let Some(x) = d.fields.first() else {
+                return Ok(false);
+            };
+            let ty = d.ty;
+            shrink_each(prog, *some, x, Bounds::default(), depth + 1, &mut |y| {
+                f(Value::data(ty, Some(0), vec![y]))
+            })
+        }
+        (Codec::Record { fields, .. }, Value::Data(d)) => {
+            let (ty, targs, variant) = (d.ty, d.targs, d.variant);
+            let make = |xs| Value::built(ty, targs, variant, xs);
+            parts_each(prog, fields, &d.fields, depth, &make, f)
+        }
+        (Codec::Newtype { inner, .. }, Value::Data(d)) => {
+            let (ty, targs, variant) = (d.ty, d.targs, d.variant);
+            let make = |xs| Value::built(ty, targs, variant, xs);
+            parts_each(prog, &[*inner], &d.fields, depth, &make, f)
+        }
+        (Codec::Sum { variants, .. }, Value::Data(d)) => {
+            let fields = d
+                .variant
+                .and_then(|k| variants.get(k as usize))
+                .map(Vec::as_slice)
+                .unwrap_or_default();
+            let (ty, targs, variant) = (d.ty, d.targs, d.variant);
+            let make = |xs| Value::built(ty, targs, variant, xs);
+            parts_each(prog, fields, &d.fields, depth, &make, f)
+        }
+        (Codec::Refine { base, check, .. }, v) => {
+            shrink_each(prog, *base, v, b.with(check), depth + 1, &mut |y| {
+                if refine_holds(check, &y) {
+                    f(y)
+                } else {
+                    Ok(false)
+                }
+            })
+        }
+        _ => Ok(false),
+    }
+}
+
+/// The integers shrinking tries for `n` in `lo..=hi`: toward 0, or the
+/// bound nearest it, by halving the distance, down to one step.
+fn int_steps(n: i128, (lo, hi): (i128, i128)) -> Vec<i128> {
+    let target = 0i128.clamp(lo, hi.max(lo));
+    let d = n.saturating_sub(target);
+    let (sign, mut mag) = (d.signum(), d.saturating_abs());
+    let mut out = Vec::new();
+    while mag > 0 {
+        let x = n.saturating_sub(sign.saturating_mul(mag));
+        if lo <= x && x <= hi && x != n {
+            out.push(x);
+        }
+        mag /= 2;
+    }
+    out
+}
+
+/// The floats shrinking tries for `x`: 0, its truncation, its half, each
+/// once and none equal to `x`.
+fn float_steps(x: f64, ty: FloatTy) -> Vec<f64> {
+    let mut out: Vec<f64> = Vec::new();
+    for y in [0.0, x.trunc(), x / 2.0] {
+        let y = match ty {
+            FloatTy::Float => y,
+            #[allow(clippy::cast_possible_truncation)]
+            // reason: rounding to the nearest Float32 is the point.
+            FloatTy::Float32 => f64::from(y as f32),
+        };
+        if y.to_bits() != x.to_bits() && !out.iter().any(|o| o.to_bits() == y.to_bits()) {
+            out.push(y);
+        }
+    }
+    out
+}
+
+/// Offers `f` the shorter and simpler sequences shrinking tries for `xs`,
+/// each within the `len` bounds of `b`: without its second half, without
+/// its first half, without each element, then, for a sequence of at most
+/// [`SMALL_SEQ`] elements, with each element shrunk by `smaller`.
+fn seq_each<T: Clone>(
+    xs: &[T],
+    b: &Bounds,
+    make: &dyn Fn(Vec<T>) -> Value,
+    smaller: &Smaller<'_, T>,
+    f: &mut Try<'_>,
+) -> Eval<bool> {
+    let n = xs.len();
+    if n == 0 {
+        return Ok(false);
+    }
+    let mid = n / 2;
+    if b.fits(mid) && f(make(xs.get(..mid).unwrap_or_default().to_vec()))? {
+        return Ok(true);
+    }
+    if mid > 0 && b.fits(n - mid) && f(make(xs.get(mid..).unwrap_or_default().to_vec()))? {
+        return Ok(true);
+    }
+    if n > 1 && b.fits(n - 1) {
+        for k in 0..n {
+            let mut v = xs.to_vec();
+            v.remove(k);
+            if f(make(v))? {
+                return Ok(true);
+            }
+        }
+    }
+    if n <= SMALL_SEQ {
+        for (k, x) in xs.iter().enumerate() {
+            let stop = smaller(x, &mut |y| {
+                let mut v = xs.to_vec();
+                if let Some(slot) = v.get_mut(k) {
+                    *slot = y;
+                }
+                f(make(v))
+            })?;
+            if stop {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
+/// Offers `f` the part lists shrinking tries for `xs`, whose codecs are
+/// `cs`, each made whole by `make`: each part shrunk in turn, the others
+/// kept.
+fn parts_each(
+    prog: &Program,
+    cs: &[CodecId],
+    xs: &[Value],
+    depth: u32,
+    make: &dyn Fn(Vec<Value>) -> Value,
+    f: &mut Try<'_>,
+) -> Eval<bool> {
+    for (k, (&c, x)) in cs.iter().zip(xs).enumerate() {
+        let stop = shrink_each(prog, c, x, Bounds::default(), depth + 1, &mut |y| {
+            let mut v = xs.to_vec();
+            if let Some(slot) = v.get_mut(k) {
+                *slot = y;
+            }
+            f(make(v))
+        })?;
+        if stop {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// How one run of the body ended.
+enum Run {
+    Passed,
+    /// It added a report, or stopped with `t.fail` or a trap (the stop).
+    Failed(Option<Flow>),
+}
+
+/// The debug text of `v`, cut at [`SHOWN`] bytes.
+fn shown(prog: &Program, v: &Value) -> String {
+    if let Some(s) = value::debug_within(prog, v, SHOWN) {
+        return s;
+    }
+    let mut s = value::debug(prog, v);
+    let mut cut = SHOWN;
+    while !s.is_char_boundary(cut) {
+        cut -= 1;
+    }
+    s.truncate(cut);
+    s.push('…');
+    s
+}
+
+impl Interp<'_> {
+    /// `t.forall<T>(body)`, `T`'s generator following codec `codec`.
+    pub(crate) fn forall(&mut self, codec: CodecId, args: &[Value], loc: Loc) -> Eval<Value> {
+        let Some(body) = args.first().cloned() else {
+            return internal("`t.forall` with no body");
+        };
+        let prog = self.program();
+        let edges: &[Edge] = if reaches_free_float(prog, codec) {
+            &[Edge::Low, Edge::High, Edge::Top]
+        } else {
+            &[Edge::Low, Edge::High]
+        };
+        let mut found = None;
+        for k in 0..RUNS {
+            let mut generator = Gen {
+                prog,
+                rng: self.world.forall.clone(),
+                nodes: 0,
+            };
+            let seed = generator.rng.next();
+            let edge = usize::try_from(k).ok().and_then(|k| edges.get(k)).copied();
+            let made = generator.value(codec, k, edge, Bounds::default(), 0);
+            self.world.forall = generator.rng;
+            let v = match made {
+                Ok(v) => v,
+                Err(GenError::Internal(why)) => return internal(&why),
+                Err(GenError::NotBuilt(why)) => return fail(Stop::Unsupported(why), loc),
+            };
+            if let Run::Failed(_) = self.forall_run(&body, v.clone(), seed, loc, false)? {
+                found = Some((v, seed));
+                break;
+            }
+        }
+        let Some((mut v, seed)) = found else {
+            return Ok(Value::Unit);
+        };
+        let mut budget = SHRINK_RUNS;
+        let mut shrinks = 0u32;
+        while budget > 0 {
+            let mut moved = None;
+            shrink_each(prog, codec, &v, Bounds::default(), 0, &mut |cand| {
+                if budget == 0 {
+                    return Ok(true);
+                }
+                budget -= 1;
+                if let Run::Failed(_) = self.forall_run(&body, cand.clone(), seed, loc, false)? {
+                    moved = Some(cand);
+                    return Ok(true);
+                }
+                Ok(false)
+            })?;
+            match moved {
+                Some(c) => {
+                    v = c;
+                    shrinks += 1;
+                }
+                None => break,
+            }
+        }
+        // The minimal run once more, its reports kept, then the line that
+        // names the value.
+        let Run::Failed(stop) = self.forall_run(&body, v.clone(), seed, loc, true)? else {
+            return Ok(Value::Unit);
+        };
+        let noun = if shrinks == 1 { "shrink" } else { "shrinks" };
+        self.reports.push(Report {
+            loc,
+            lines: vec![format!(
+                "t.forall: failed for {} after {shrinks} {noun}",
+                shown(prog, &v)
+            )],
+        });
+        self.world.forall_failed = true;
+        match stop {
+            Some(stop) => Err(stop),
+            None => Ok(Value::Unit),
+        }
+    }
+
+    /// One run of `body` over `v`, with its own `Test` and a fresh world
+    /// seeded with `seed`. A stop other than `t.fail` or a trap ends the
+    /// test. Its reports are dropped unless `keep`.
+    fn forall_run(&mut self, body: &Value, v: Value, seed: u64, loc: Loc, keep: bool) -> Eval<Run> {
+        let before = self.reports.len();
+        let was = self.world.switch(0);
+        let mut fresh = World::new(seed);
+        self.world.trade_observed(&mut fresh);
+        let r = self.call_value(body, vec![Value::Test, v], loc);
+        self.world.trade_observed(&mut fresh);
+        self.world.switch(was);
+        let reported = self.reports.len() > before;
+        if !keep {
+            self.reports.truncate(before);
+        }
+        match r {
+            Ok(_) if reported => Ok(Run::Failed(None)),
+            Ok(_) => Ok(Run::Passed),
+            Err(Flow::Fail(f)) if matches!(f.stop, Stop::Fail(_) | Stop::Trap(..)) => {
+                Ok(Run::Failed(Some(Flow::Fail(f))))
+            }
+            Err(e) => Err(e),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every candidate `shrink_each` offers for `v` of codec `c`.
+    fn all(prog: &Program, c: CodecId, v: &Value) -> Vec<Value> {
+        let mut out = Vec::new();
+        let _ = shrink_each(prog, c, v, Bounds::default(), 0, &mut |x| {
+            out.push(x);
+            Ok(false)
+        });
+        out
+    }
+
+    fn debug_all(prog: &Program, c: CodecId, v: &Value) -> Vec<String> {
+        all(prog, c, v)
+            .iter()
+            .map(|x| value::debug(prog, x))
+            .collect()
+    }
+
+    fn gen_of(prog: &Program) -> Gen<'_> {
+        Gen {
+            prog,
+            rng: SplitMix64::new(1),
+            nodes: 0,
+        }
+    }
+
+    fn int(n: i128) -> Value {
+        Value::Int(n, IntTy::Int)
+    }
+
+    #[test]
+    fn int_steps_halve_toward_zero_then_step_once() {
+        assert_eq!(
+            int_steps(100, (i128::MIN, i128::MAX)),
+            vec![0, 50, 75, 88, 94, 97, 99]
+        );
+        assert_eq!(int_steps(-5, (i128::MIN, i128::MAX)), vec![0, -3, -4]);
+        assert!(int_steps(0, (-10, 10)).is_empty());
+    }
+
+    #[test]
+    fn int_steps_head_for_the_bound_nearest_zero() {
+        // 10..=20 holds no 0: 20 shrinks toward 10.
+        assert_eq!(int_steps(20, (10, 20)), vec![10, 15, 18, 19]);
+        assert_eq!(int_steps(-20, (-30, -10)), vec![-10, -15, -18, -19]);
+    }
+
+    #[test]
+    fn float_steps_skip_what_equals_the_value() {
+        assert_eq!(float_steps(7.5, FloatTy::Float), vec![0.0, 7.0, 3.75]);
+        assert_eq!(float_steps(f64::NAN, FloatTy::Float).len(), 1);
+        assert_eq!(float_steps(f64::INFINITY, FloatTy::Float), vec![0.0]);
+        assert!(float_steps(0.0, FloatTy::Float).is_empty());
+    }
+
+    #[test]
+    fn candidates_of_scalars() {
+        let prog = Program {
+            codecs: vec![
+                Codec::Bool,
+                Codec::Int(IntTy::Int),
+                Codec::Str,
+                Codec::Bytes,
+                Codec::Duration,
+            ],
+            ..Program::default()
+        };
+        assert_eq!(debug_all(&prog, 0, &Value::Bool(true)), vec!["false"]);
+        assert!(all(&prog, 0, &Value::Bool(false)).is_empty());
+        assert_eq!(debug_all(&prog, 1, &int(4)), vec!["0", "2", "3"]);
+        assert_eq!(
+            debug_all(&prog, 2, &Value::string("xb")),
+            vec![r#""x""#, r#""b""#, r#""b""#, r#""x""#, r#""ab""#, r#""xa""#]
+        );
+        assert_eq!(all(&prog, 3, &Value::Bytes(Text::new(vec![2]))).len(), 3);
+        assert_eq!(all(&prog, 4, &Value::Duration(2)).len(), 2);
+    }
+
+    #[test]
+    fn candidates_of_compounds_shrink_each_part_in_turn() {
+        let prog = Program {
+            codecs: vec![
+                Codec::Tuple(vec![1, 2]),
+                Codec::Int(IntTy::Int),
+                Codec::Option {
+                    some: 1,
+                    wrap: false,
+                },
+                Codec::Sum {
+                    ty: 1,
+                    targs: 0,
+                    variants: vec![vec![], vec![1]],
+                },
+                Codec::Record {
+                    ty: 2,
+                    targs: 0,
+                    fields: vec![1],
+                },
+                Codec::Newtype {
+                    ty: 3,
+                    targs: 0,
+                    inner: 1,
+                },
+                Codec::Refine {
+                    name: "Mid".into(),
+                    base: 1,
+                    check: Refine::Int {
+                        low: Some(10),
+                        high: Some(20),
+                    },
+                },
+            ],
+            ..Program::default()
+        };
+        let some = |n| Value::data(0, Some(0), vec![int(n)]);
+        let pair = Value::Tuple(Arc::new(vec![int(2), some(1)]));
+        // The Int part first (0, 1), then the Option (None, Some(0)).
+        assert_eq!(all(&prog, 0, &pair).len(), 4);
+        let sum = Value::built(1, 0, Some(1), vec![int(2)]);
+        let got = all(&prog, 3, &sum);
+        assert_eq!(got.len(), 2);
+        assert!(
+            got.iter()
+                .all(|v| matches!(v, Value::Data(d) if d.variant == Some(1)))
+        );
+        assert_eq!(
+            all(&prog, 4, &Value::built(2, 0, None, vec![int(3)])).len(),
+            2
+        );
+        assert_eq!(
+            all(&prog, 5, &Value::built(3, 0, None, vec![int(3)])).len(),
+            2
+        );
+        // A refinement keeps its candidates within its bounds.
+        let mid: Vec<String> = debug_all(&prog, 6, &int(20));
+        assert_eq!(mid, vec!["10", "15", "18", "19"]);
+    }
+
+    #[test]
+    fn long_sequences_shrink_by_halves_and_drops_only() {
+        let prog = Program {
+            codecs: vec![Codec::List(1), Codec::Int(IntTy::Int)],
+            ..Program::default()
+        };
+        let xs = Value::list((0..40).map(|_| int(5)).collect());
+        // Two halves and forty drops; no element is shrunk.
+        assert_eq!(all(&prog, 0, &xs).len(), 42);
+        let short = Value::list((0..4).map(|_| int(5)).collect());
+        assert!(all(&prog, 0, &short).len() > 6);
+    }
+
+    #[test]
+    fn a_len_bound_leaves_out_every_length_it_refuses() {
+        let prog = Program {
+            codecs: vec![
+                Codec::Refine {
+                    name: "Ten".into(),
+                    base: 1,
+                    check: Refine::Len {
+                        low: Some(10),
+                        high: Some(10),
+                    },
+                },
+                Codec::Str,
+            ],
+            ..Program::default()
+        };
+        let got = debug_all(&prog, 0, &Value::string("bbbbbbbbbb"));
+        // Only the per-scalar shrinks keep the length.
+        assert_eq!(got.len(), 10);
+    }
+
+    #[test]
+    fn greedy_shrinking_takes_a_list_to_one_zero() {
+        // `xs.len() < 1` fails for any non-empty list: the first failing
+        // candidate is taken until none fails.
+        let prog = Program {
+            codecs: vec![Codec::List(1), Codec::Int(IntTy::Int)],
+            ..Program::default()
+        };
+        let ints = |ns: &[i128]| Value::list(ns.iter().map(|&n| int(n)).collect());
+        let mut v = ints(&[40, -7, 3, 12]);
+        let mut steps = 0;
+        loop {
+            let mut moved = None;
+            let _ = shrink_each(&prog, 0, &v, Bounds::default(), 0, &mut |c| {
+                if matches!(&c, Value::List(xs) if !xs.is_empty()) {
+                    moved = Some(c);
+                    return Ok(true);
+                }
+                Ok(false)
+            });
+            match moved {
+                Some(c) => {
+                    v = c;
+                    steps += 1;
+                }
+                None => break,
+            }
+        }
+        assert!(value::equal(&v, &ints(&[0])), "{v:?}");
+        assert!(steps >= 3);
+    }
+
+    #[test]
+    fn seq_bounds_intersect_refinements() {
+        let b = Bounds::default()
+            .with(&Refine::Int {
+                low: Some(10),
+                high: Some(20),
+            })
+            .with(&Refine::Int {
+                low: Some(0),
+                high: Some(15),
+            });
+        assert_eq!(b.ints(IntTy::Int8.range()), (10, 15));
+        let f = Bounds::default().with(&Refine::Float {
+            low: Some(0.0),
+            high: Some(1.0),
+            high_inclusive: false,
+        });
+        assert!(!f.unrefined_float());
+        assert_eq!(f.float, (Some(0.0), Some(1.0), false));
+    }
+
+    #[test]
+    fn generated_ints_stay_in_the_window_of_their_size() {
+        let prog = Program::default();
+        let mut g = gen_of(&prog);
+        for s in 2..100u64 {
+            let w = i128::from(s * s + s);
+            let n = g.int_in((-1000, 1000), s, None);
+            assert!(n.abs() <= w.max(1000), "{n} at size {s}");
+            let m = g.int_in((50, 60), s, None);
+            assert!((50..=60).contains(&m));
+        }
+        assert_eq!(g.int_in((3, 9), 5, Some(Edge::Low)), 3);
+        assert_eq!(g.int_in((3, 9), 5, Some(Edge::Top)), 9);
+    }
+
+    #[test]
+    fn float_edges_follow_the_total_order() {
+        let prog = Program::default();
+        let mut g = gen_of(&prog);
+        let b = Bounds::default();
+        assert_eq!(
+            g.float_in(FloatTy::Float, &b, 0, Some(Edge::Low)),
+            f64::NEG_INFINITY
+        );
+        assert!(g.float_in(FloatTy::Float, &b, 1, Some(Edge::High)).is_nan());
+        assert_eq!(
+            g.float_in(FloatTy::Float, &b, 2, Some(Edge::Top)),
+            f64::INFINITY
+        );
+        let open = b.with(&Refine::Float {
+            low: Some(0.0),
+            high: Some(1.0),
+            high_inclusive: false,
+        });
+        let top = g.float_in(FloatTy::Float, &open, 1, Some(Edge::High));
+        assert!(top < 1.0 && top > 0.99);
+        for s in 3..100 {
+            let x = g.float_in(FloatTy::Float, &open, s, None);
+            assert!((0.0..1.0).contains(&x), "{x}");
+            let y = g.float_in(FloatTy::Float32, &open, s, None);
+            assert!((0.0..1.0).contains(&y), "{y}");
+        }
+    }
+
+    #[test]
+    fn edge_runs_take_some_so_its_leaves_reach_their_edges() {
+        let prog = Program {
+            codecs: vec![
+                Codec::Option {
+                    some: 1,
+                    wrap: false,
+                },
+                Codec::Int(IntTy::Int8),
+            ],
+            ..Program::default()
+        };
+        let mut g = gen_of(&prog);
+        let low = g.value(0, 0, Some(Edge::Low), Bounds::default(), 0);
+        let Ok(Value::Data(d)) = &low else {
+            panic!("not an option: {low:?}");
+        };
+        assert_eq!(d.variant, Some(0));
+        assert!(matches!(
+            d.fields.first(),
+            Some(Value::Int(-128, IntTy::Int8))
+        ));
+    }
+
+    #[test]
+    fn a_float_draw_is_the_top_53_bits() {
+        let mut raw = SplitMix64::new(9);
+        let want = (raw.next() >> 11) as f64 / (1u64 << 53) as f64;
+        assert_eq!(SplitMix64::new(9).float(), want);
+    }
+
+    #[test]
+    fn an_int_draw_is_unbiased_by_rejection() {
+        // A span of 3: outputs at or above 2^64 - 2^64 mod 3 are drawn
+        // again; every value below is taken modulo 3.
+        let zone = (1u128 << 64) - (1u128 << 64) % 3;
+        let mut raw = SplitMix64::new(4);
+        let mut r = SplitMix64::new(4);
+        for _ in 0..1000 {
+            let want = loop {
+                let x = u128::from(raw.next());
+                if x < zone {
+                    break i128::try_from(x % 3).unwrap();
+                }
+            };
+            assert_eq!(r.int(5, 7), Some(5 + want));
+        }
+    }
+
+    #[test]
+    fn a_recursive_sum_ends_at_its_smallest_variant() {
+        // `type L = | Nil | Cons(Int, L)`: past depth 8 only `Nil` is drawn.
+        let prog = Program {
+            codecs: vec![
+                Codec::Sum {
+                    ty: 0,
+                    targs: 0,
+                    variants: vec![vec![], vec![1, 0]],
+                },
+                Codec::Int(IntTy::Int),
+            ],
+            ..Program::default()
+        };
+        for s in 0..100 {
+            let mut g = gen_of(&prog);
+            assert!(g.value(0, s, None, Bounds::default(), 0).is_ok());
+        }
+    }
+
+    #[test]
+    fn a_sum_with_many_recursive_fields_stays_small() {
+        // `| Leaf | Node(T, T, T, T, T, T, T, T)` would reach 8^8 nodes.
+        let prog = Program {
+            codecs: vec![Codec::Sum {
+                ty: 0,
+                targs: 0,
+                variants: vec![vec![], vec![0; 8]],
+            }],
+            ..Program::default()
+        };
+        for seed in 0..20 {
+            let mut g = Gen {
+                prog: &prog,
+                rng: SplitMix64::new(seed),
+                nodes: 0,
+            };
+            assert!(g.value(0, 99, None, Bounds::default(), 0).is_ok());
+            assert!(g.nodes < MAX_NODES + 8 * DEEP * 8);
+        }
+    }
+
+    #[test]
+    fn a_type_with_no_shallow_value_is_not_built() {
+        // `type Only = | Only(x: Only)`.
+        let prog = Program {
+            codecs: vec![Codec::Sum {
+                ty: 0,
+                targs: 0,
+                variants: vec![vec![0]],
+            }],
+            ..Program::default()
+        };
+        let got = gen_of(&prog).value(0, 5, None, Bounds::default(), 0);
+        assert!(matches!(got, Err(GenError::NotBuilt(m)) if m.contains("no value this shallow")));
+    }
+
+    #[test]
+    fn a_length_past_the_cap_is_not_built() {
+        let prog = Program {
+            codecs: vec![
+                Codec::Refine {
+                    name: "Huge".into(),
+                    base: 1,
+                    check: Refine::Len {
+                        low: Some(20_000),
+                        high: None,
+                    },
+                },
+                Codec::Str,
+            ],
+            ..Program::default()
+        };
+        let got = gen_of(&prog).value(0, 5, None, Bounds::default(), 0);
+        assert!(matches!(got, Err(GenError::NotBuilt(m)) if m.contains("over 10000")));
+    }
+
+    #[test]
+    fn an_empty_refinement_is_not_built_rather_than_a_panic() {
+        let prog = Program {
+            codecs: vec![
+                Codec::Refine {
+                    name: "Odd".into(),
+                    base: 1,
+                    check: Refine::Int {
+                        low: Some(200),
+                        high: Some(300),
+                    },
+                },
+                Codec::Int(IntTy::Int8),
+            ],
+            ..Program::default()
+        };
+        for s in 0..10 {
+            let got = gen_of(&prog).value(0, s, None, Bounds::default(), 0);
+            assert!(matches!(got, Err(GenError::NotBuilt(_))));
+        }
+    }
+
+    #[test]
+    fn an_unknown_codec_is_internal() {
+        let prog = Program::default();
+        let got = gen_of(&prog).value(3, 0, None, Bounds::default(), 0);
+        assert!(matches!(got, Err(GenError::Internal(_))));
+    }
+
+    #[test]
+    fn the_stream_is_seeded_as_split_seeds_a_child() {
+        let w = World::new(7);
+        let mut parent = SplitMix64::new(7);
+        assert_eq!(w.forall.state(), parent.next());
+    }
+}

@@ -1,0 +1,5 @@
+module app
+
+fn test_double(t: Test) {
+  t.equal(double(1), want: 2)
+}

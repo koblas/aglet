@@ -1,0 +1,15 @@
+ok    app.double.example_1
+ok    app.double.example_2
+ok    app.secret_base.example_1
+ok    app.Pair.example_1
+ok    app.Pair.a.example_1
+ok    app.Light.Red.example_1
+ok    app.Pair.total.example_1
+ok    app.Describe.describe.example_1
+ok    app.Pair.describe.example_1
+ok    app.uses_time.example_1
+ok    app.triple.example_1
+ok    app.test_double
+ok    app.helper.example_1
+
+13 tests: 13 passed, 0 failed

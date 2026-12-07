@@ -1,0 +1,14 @@
+module app
+
+// Runs under `--seed 5` only (one args file per case): the failure line
+// names seed 5, so `--seed 5` replays it. The `--explore` scenario is
+// `test/1044-forall-explore-seed`.
+fn test_failure_names_its_seed(t: Test) {
+  t.forall<Int>(fn(each, n) { each.check(that: n < 100, reason: f"{n} is not below 100") })
+}
+
+// The same property as `test/1042-forall-shrinks`'s `test_mil_ending_in_7`:
+// its minimal value is drawn from the seed, so seed 5 finds another.
+fn test_mil_ending_in_7(t: Test) {
+  t.forall<Mil>(fn(each, n) { each.check(that: n % 10 != 7, reason: f"{n} ends in 7") })
+}

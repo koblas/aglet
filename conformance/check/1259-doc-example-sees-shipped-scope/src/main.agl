@@ -1,0 +1,11 @@
+module app
+
+/// An example in a shipped file sees what the file sees: a helper of the
+/// module's test files is out of its reach.
+///
+/// ```
+/// t.equal(twice(1), want: only_for_tests(1))
+/// ```
+pub fn twice(n: Int) -> Int {
+  n * 2
+}

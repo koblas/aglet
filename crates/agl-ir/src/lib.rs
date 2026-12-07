@@ -416,6 +416,10 @@ pub enum TestOp {
     Fail,
     /// `t.simulated(seed: n)`: a second world (DOC-SPEC 11, 12).
     Simulated,
+    /// `t.forall<T>(body)`: `body` over generated values of `T`, whose
+    /// generator follows this codec (DOC-SPEC 12; design
+    /// `037-doc-examples-and-forall.md`).
+    Forall(CodecId),
 }
 
 /// A place a `mut` argument or an assignment writes: a local, then fields.

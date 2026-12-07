@@ -10,6 +10,7 @@
 
 mod consts;
 mod eval;
+mod forall;
 mod jsontext;
 mod limits;
 mod natives;
@@ -207,6 +208,9 @@ pub struct TestResult {
     pub seed: u64,
     /// The failed checks and the reason it stopped. Empty when it passed.
     pub failures: Vec<Failure>,
+    /// A `t.forall` of the reported run failed: its seed line is printed
+    /// even at seed 0, since the failing value came from the seed.
+    pub generated: bool,
 }
 
 impl TestResult {
@@ -219,8 +223,9 @@ impl TestResult {
         let mut out = String::new();
         let mark = if self.passed() { "ok  " } else { "FAIL" };
         let _ = writeln!(out, "{mark}  {}", self.name);
-        // Seed 0 is the default run: its report needs no replay line.
-        if !self.passed() && self.seed != 0 {
+        // Seed 0 is the default run: its report needs no replay line,
+        // unless a generated value failed.
+        if !self.passed() && (self.seed != 0 || self.generated) {
             let _ = writeln!(
                 out,
                 "      seed {0}: replay with `agl test --seed {0}`",
@@ -352,13 +357,13 @@ pub fn run_tests_in(
             continue;
         }
         let mut seed = opts.seed;
-        let mut failures = run_once(&mut interp, prog, t, seed);
+        let (mut failures, mut generated) = run_once(&mut interp, prog, t, seed);
         for k in 1..=opts.explore {
             if !failures.is_empty() {
                 break;
             }
             seed = opts.seed.wrapping_add(k);
-            failures = run_once(&mut interp, prog, t, seed);
+            (failures, generated) = run_once(&mut interp, prog, t, seed);
         }
         if failures.is_empty() {
             seed = opts.seed;
@@ -367,6 +372,7 @@ pub fn run_tests_in(
             name: t.name.clone(),
             seed,
             failures,
+            generated,
         };
         done(&result);
         run.results.push(result);
@@ -374,14 +380,16 @@ pub fn run_tests_in(
     run
 }
 
-/// Runs test `func` once under `seed`: its failures.
+/// Runs test `func` once under `seed`: its failures, and whether a
+/// `t.forall` failed.
 fn run_once(
     interp: &mut Interp<'_>,
     prog: &Program,
     t: &agl_ir::TestFn,
     seed: u64,
-) -> Vec<Failure> {
+) -> (Vec<Failure>, bool) {
     let outcome = interp.run_test(t.func, seed, t.integration);
+    let generated = interp.world.forall_failed;
     let mut failures = Vec::new();
     for rep in std::mem::take(&mut interp.reports) {
         let mut lines = rep.lines.into_iter();
@@ -404,7 +412,7 @@ fn run_once(
         }
         Err(f) => failures.push(stopped(prog, f.stop, f.loc)),
     }
-    failures
+    (failures, generated)
 }
 
 /// The failure of a test that returned `v`, when `v` is an `Err`: its

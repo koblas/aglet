@@ -10,6 +10,7 @@
 pub mod api;
 mod consts_eval;
 mod deprecate;
+mod doc_examples;
 mod foreign;
 mod imports;
 mod items;
@@ -72,9 +73,23 @@ pub(crate) struct Unit {
     /// `None` when the bytes could not be decoded.
     pub(crate) parsed: Option<Parsed>,
     pub(crate) diagnostics: Vec<Diagnostic>,
+    /// For the unit that holds another's doc-comment examples, that link.
+    pub(crate) synthetic: Option<doc_examples::Synthetic>,
+    /// The words of this unit's examples that did not parse: an import
+    /// they name counts as used.
+    pub(crate) example_words: Vec<String>,
 }
 
 impl Unit {
+    /// What kind of file the unit is: its path's, or the kind of the test
+    /// file a synthetic unit stands for.
+    pub(crate) fn kind(&self) -> modules::FileKind {
+        match &self.synthetic {
+            Some(s) => s.kind,
+            None => modules::FileKind::of(self.file.name()),
+        }
+    }
+
     pub(crate) fn ast(&self) -> Option<syntax::Ast<'_>> {
         self.parsed.as_ref().map(|parsed| syntax::Ast {
             src: self.file.text(),
@@ -146,6 +161,8 @@ fn run(src: PackageSource, want: Want) -> (Report, Vec<api::ApiFile>, Option<agl
                 file,
                 parsed: None,
                 diagnostics: vec![d],
+                synthetic: None,
+                example_words: Vec::new(),
             });
             continue;
         }
@@ -157,6 +174,8 @@ fn run(src: PackageSource, want: Want) -> (Report, Vec<api::ApiFile>, Option<agl
                 file,
                 parsed: Some(parsed),
                 diagnostics,
+                synthetic: None,
+                example_words: Vec::new(),
             });
             continue;
         }
@@ -171,9 +190,17 @@ fn run(src: PackageSource, want: Want) -> (Report, Vec<api::ApiFile>, Option<agl
             file,
             parsed: Some(parsed),
             diagnostics,
+            synthetic: None,
+            example_words: Vec::new(),
         });
     }
 
+    // Doc-comment examples are checked once every file parses: a
+    // synthetic test unit beside each file that has some.
+    let mut example_errors = Vec::new();
+    if !broken {
+        (units, example_errors) = doc_examples::add(units);
+    }
     let mut files = Vec::new();
     let mut program = None;
     let mut rewrites = vec![Vec::new(); units.len()];
@@ -190,6 +217,7 @@ fn run(src: PackageSource, want: Want) -> (Report, Vec<api::ApiFile>, Option<agl
         );
     }
 
+    let (units, rewrites) = doc_examples::fold(units, rewrites, example_errors);
     diag::sort(&mut manifest_diags);
     report.files.push(FileReport {
         file: manifest_file,
@@ -249,6 +277,7 @@ fn names(
             *slot = Some(res);
         }
     }
+    doc_examples::share_imports(units, &mut file_imports);
     let mut env = types::Env {
         pkg: &pkg,
         tables: &item_tables,

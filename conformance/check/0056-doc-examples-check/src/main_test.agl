@@ -1,0 +1,5 @@
+module app
+
+fn test_helper(t: Test) {
+  t.equal(helper(1), want: 2)
+}

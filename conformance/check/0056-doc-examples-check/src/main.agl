@@ -1,0 +1,24 @@
+module app
+
+import std.time
+
+/// Examples use imports and private items.
+///
+/// ```
+/// t.equal(time.ms(5), want: time.ms(5))
+/// t.equal(helper(2), want: 3)
+/// ```
+pub fn uses_both() -> Int {
+  helper(1)
+}
+
+fn helper(n: Int) -> Int {
+  n + 1
+}
+
+/// A tagged fence is prose: its invalid code is ignored.
+///
+/// ```text
+/// this is ((( not AGL
+/// ```
+pub fn prose() -> Int { 0 }

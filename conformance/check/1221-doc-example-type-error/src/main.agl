@@ -1,0 +1,58 @@
+module app
+
+import std.time
+
+/// A type error inside an example is reported at its doc-comment position.
+///
+/// ```
+/// t.equal(double(1), want: "two")
+/// ```
+pub fn double(n: Int) -> Int {
+  n * 2
+}
+
+/// A parse error in this example does not swallow the next item's example.
+///
+/// ```
+/// t.equal(double(1), want: )
+/// ```
+pub fn broken() -> Int { 1 }
+
+/// This one is fine and must still be checked on its own.
+///
+/// ```
+/// t.equal(double(2), want: "four")
+/// ```
+pub fn after_broken() -> Int { 2 }
+
+/// `?` in an example is rejected as in any function returning `()`.
+///
+/// ```
+/// let n = fallible()?
+/// t.equal(n, want: 1)
+/// ```
+pub fn question() -> Int { 1 }
+
+fn fallible() -> Result<Int, String> {
+  Ok(1)
+}
+
+/// An example cannot close its wrapper and add a test of its own: the
+/// stray `}` is reported, and nothing in it runs.
+///
+/// ```
+/// }
+/// fn test_injected(t: Test) {
+///   t.fail("never runs")
+/// ```
+pub fn injected() -> Int { 4 }
+
+/// An unused binding in an example gets its safe fix there.
+///
+/// ```
+/// let unused = double(3)
+/// ```
+pub fn unused_binding() -> Int { 5 }
+
+/// The import above is used by no example and no code: E0162 once.
+pub fn unused_import() -> Int { 3 }

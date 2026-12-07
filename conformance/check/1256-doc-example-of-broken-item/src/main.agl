@@ -1,0 +1,20 @@
+module app
+
+/// A signature with an error of its own: that error is the root cause,
+/// so its example, which would mismatch too, is not checked.
+///
+/// ```
+/// t.equal(broken(1), want: "two")
+/// ```
+pub fn broken(n: Missing) -> Int { 2 }
+
+/// An error only in the body leaves the signature sound, so the example
+/// is still checked.
+///
+/// ```
+/// t.equal(body_only(), want: "one")
+/// ```
+pub fn body_only() -> Int {
+  let unused = 1
+  return 1
+}

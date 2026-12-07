@@ -23,6 +23,9 @@ pub(crate) struct Package {
     pub(crate) diagnostics: Vec<(usize, Diagnostic)>,
     /// For each unit, what kind of file it is (DOC-SPEC 12).
     pub(crate) kind: Vec<FileKind>,
+    /// For each unit, whether it holds the doc-comment examples of a
+    /// shipped file: a test file that sees only what that file sees.
+    pub(crate) shipped_examples: Vec<bool>,
 }
 
 /// What a source file is for (DOC-SPEC 12, decisions TS-1 and TS-12).
@@ -95,10 +98,14 @@ impl Package {
 
     /// Whether code in `unit` may use an item declared in `decl`: anything
     /// may, except an item of a test file, which only the test files of its
-    /// own module may use (E0801, decision TS-3).
+    /// own module may use (E0801, decision TS-3). A shipped file's examples
+    /// see what the shipped file sees.
     pub(crate) fn may_use(&self, unit: usize, decl: usize) -> bool {
+        let shipped_view = self.shipped_examples.get(unit) == Some(&true);
         !self.is_test(decl)
-            || (self.is_test(unit) && self.module_of.get(unit) == self.module_of.get(decl))
+            || (self.is_test(unit)
+                && !shipped_view
+                && self.module_of.get(unit) == self.module_of.get(decl))
     }
 }
 
@@ -134,7 +141,11 @@ pub(crate) fn build(package: &str, units: &[Unit]) -> Package {
         module_of: Vec::with_capacity(units.len()),
         by_path: HashMap::new(),
         diagnostics: Vec::new(),
-        kind: units.iter().map(|u| FileKind::of(u.file.name())).collect(),
+        kind: units.iter().map(Unit::kind).collect(),
+        shipped_examples: units
+            .iter()
+            .map(|u| u.synthetic.as_ref().is_some_and(|s| s.from_shipped))
+            .collect(),
     };
     // Reserved `src/spec/…` directories, by module path.
     let mut reserved: HashMap<String, usize> = HashMap::new();

@@ -396,6 +396,11 @@ pub(crate) fn finish(
         else {
             continue;
         };
+        // A unit of doc-comment examples repeats its original's imports,
+        // whose uses it has already lent the original.
+        if u.synthetic.is_some() {
+            continue;
+        }
         let items = tables.get(from);
         // The file's words, read once and only when an alias needs them.
         let mut words: Option<FileWords> = None;

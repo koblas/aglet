@@ -1,0 +1,48 @@
+FAIL  app.test_int_shrinks_to_100
+      seed 0: replay with `agl test --seed 0`
+      src/main_test.agl:5:31: t.check: 100 is not below 100
+      src/main_test.agl:5:3: t.forall: failed for 100 after 61 shrinks
+FAIL  app.test_list_shrinks_to_three_elements
+      seed 0: replay with `agl test --seed 0`
+      src/main_test.agl:11:5: t.check: the list has 3 elements or more
+      src/main_test.agl:10:3: t.forall: failed for [0, 0, 0] after 2 shrinks
+FAIL  app.test_refined_int_shrinks_to_15
+      seed 0: replay with `agl test --seed 0`
+      src/main_test.agl:17:31: t.check: 15 is not below 15
+      src/main_test.agl:17:3: t.forall: failed for 15 after 1 shrink
+FAIL  app.test_int8_fails_at_its_edge
+      seed 0: replay with `agl test --seed 0`
+      src/main_test.agl:22:32: t.check: the smallest Int8
+      src/main_test.agl:22:3: t.forall: failed for -128 after 0 shrinks
+ok    app.test_float_equal_to_itself
+FAIL  app.test_float_below_the_top
+      seed 0: replay with `agl test --seed 0`
+      src/main_test.agl:33:33: t.check: x is not below 1.0e308
+      src/main_test.agl:33:3: t.forall: failed for math.nan after 0 shrinks
+FAIL  app.test_option_reaches_its_edge
+      seed 0: replay with `agl test --seed 0`
+      src/main_test.agl:40:18: t.check: the smallest Int8
+      src/main_test.agl:38:3: t.forall: failed for Some(-128) after 0 shrinks
+FAIL  app.test_mil_ending_in_7
+      seed 0: replay with `agl test --seed 0`
+      src/main_test.agl:49:31: t.check: 17 ends in 7
+      src/main_test.agl:49:3: t.forall: failed for 17 after 0 shrinks
+FAIL  app.test_nested_forall_reports_the_inner_failure
+      seed 0: replay with `agl test --seed 0`
+      src/main_test.agl:57:7: t.check: 100 is 100
+      src/main_test.agl:56:5: t.forall: failed for 100 after 0 shrinks
+      src/main_test.agl:55:3: t.forall: failed for false after 0 shrinks
+FAIL  app.test_long_list_ends_fast
+      seed 0: replay with `agl test --seed 0`
+      src/main_test.agl:65:37: t.check: the list is long
+      src/main_test.agl:65:3: t.forall: failed for [-9223372036854775808, -9223372036854775808, -9223372036854775808, -9223372036854775808, -9223372036854775808, -9223372036854775808, -9223372036854775808, -9223372036854775808, -9223372036854775808, -… after 0 shrinks
+FAIL  app.test_composite_shrinks_each_part
+      seed 0: replay with `agl test --seed 0`
+      src/main_test.agl:72:5: t.check: always fails
+      src/main_test.agl:71:3: t.forall: failed for (Point(x: 0, y: 0), "", None, Dot) after 3 shrinks
+FAIL  app.test_shrinking_stops_at_its_budget
+      seed 0: replay with `agl test --seed 0`
+      src/main_test.agl:79:32: t.check: not below 1
+      src/main_test.agl:79:3: t.forall: failed for 3.054936363499605e149 after 500 shrinks
+
+12 tests: 1 passed, 11 failed

@@ -1,0 +1,24 @@
+module app
+
+pub type Pct = Int in 10..=20
+
+pub type Code = String len 1..=3
+
+pub type Level = Int in 0..=5
+
+pub type Pair = { a: Int, b: Int }
+
+pub type Light =
+  | Red
+  | Green(seconds: Int)
+  | Blue(level: Level)
+
+pub opaque type Cents = { amount: Int, unit: String }
+
+pub fn cents(n: Int) -> Cents {
+  Cents(amount: n, unit: "USD")
+}
+
+pub fn amount(c: Cents) -> Int {
+  c.amount
+}
