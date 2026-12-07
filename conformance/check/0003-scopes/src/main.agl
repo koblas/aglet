@@ -31,14 +31,14 @@ fn sum(xs: List<Int>) -> Int {
 }
 
 fn parse(s: String) -> Result<Int, json.Error> {
-  guard let Ok(n) = json.decode(s) else problem {
+  guard let Ok(n) = json.decode<Int>(s) else problem {
     return Err(problem)
   }
   return Ok(n)
 }
 
 fn parse_twice(s: String) -> Result<Int, json.Error> {
-  guard let Ok(n) = json.decode(s) else problem {
+  guard let Ok(n) = json.decode<Int>(s) else problem {
     return Err(problem)
   }
   return Ok(n + n)

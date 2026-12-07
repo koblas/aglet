@@ -1,0 +1,14 @@
+module app
+
+pub type Oops = | Oops
+
+fn f<E>() -> Result<Int, E> {
+  Ok(1)
+}
+
+// `?` needs `E` in the function's error set but does not decide it:
+// E0210 at `f` (decision T-9e).
+pub fn run() -> Result<Int, Oops> {
+  let n = f()?
+  return Ok(n)
+}

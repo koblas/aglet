@@ -1,7 +1,7 @@
 module app
 
 fn test_builders(t: Test) {
-  t.equal(Seq.empty().to_list(), want: [])
+  t.equal(Seq.empty<Int>().to_list(), want: [])
   t.equal(Seq.range(from: 2, to: 5).to_list(), want: [2, 3, 4])
   t.equal(Seq.range(from: 5, to: 5).to_list(), want: [])
   t.equal(Seq.range(from: 5, to: 2).to_list(), want: [])
@@ -75,7 +75,7 @@ fn test_adapters(t: Test) {
   )
   t.equal(xs.chunks(2).to_list(), want: [[1, 2], [3, 4], [5]])
   t.equal(xs.chunks(5).to_list(), want: [[1, 2, 3, 4, 5]])
-  t.equal(Seq.empty().chunks(2).to_list(), want: [])
+  t.equal(Seq.empty<Int>().chunks(2).to_list(), want: [])
 }
 
 fn test_consumers(t: Test) {
@@ -85,8 +85,8 @@ fn test_consumers(t: Test) {
   t.equal(xs.count(), want: 5)
   t.equal(xs.first(), want: Some(3))
   t.equal(xs.last(), want: Some(5))
-  t.equal(Seq.empty().first(), want: None)
-  t.equal(Seq.empty().last(), want: None)
+  t.equal(Seq.empty<Int>().first(), want: None)
+  t.equal(Seq.empty<Int>().last(), want: None)
   t.equal(xs.find(fn(x) { x > 3 }), want: Some(4))
   t.equal(xs.find(fn(x) { x > 9 }), want: None)
   t.equal(xs.any(fn(x) { x == 4 }), want: true)
@@ -94,7 +94,7 @@ fn test_consumers(t: Test) {
   t.equal(xs.all(fn(x) { x > 1 }), want: false)
   t.equal(xs.min(), want: Some(1))
   t.equal(xs.max(), want: Some(5))
-  t.equal(Seq.empty().min(), want: None)
+  t.equal(Seq.empty<Int>().min(), want: None)
   t.equal(["b", "a"].seq().max(), want: Some("b"))
 }
 
@@ -112,7 +112,11 @@ fn test_split_first_steps_by_hand(t: Test) {
     t.fail("empty")
   }
   t.equal(more.to_list(), want: [6])
-  t.equal(Seq.empty().split_first(), want: None)
+  let none = match Seq.empty<Int>().split_first() {
+    None => true,
+    Some(_) => false,
+  }
+  t.equal(none, want: true)
   t.equal(
     Seq.count_from(0)
       .split_first()

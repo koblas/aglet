@@ -1,0 +1,162 @@
+[
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer type argument `T` of `json.decode`: write it, as in `json.decode<…>(…)`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer type argument `T` of `g`: write it, as in `g<…>(…)`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer type argument `T` of `mk`: write it, as in `mk<…>(…)`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 5,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer type argument `T` of `Seq.empty`: write it, as in `Seq.empty<…>(…)`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer type argument `T` of `Seq.empty`: write it, as in `Seq.empty<…>(…)`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer type arguments `A` and `B` of `pair`: write them, as in `pair<…>(…)`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer type argument `T` of `unused`: write it, as in `unused<…>(…)`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 53
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer type argument `T` of `h`: write it, as in `h<…>(…)`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 53
+      }
+    }
+  }
+]

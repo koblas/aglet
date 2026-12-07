@@ -1,0 +1,322 @@
+[
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer type argument `T` of `mk`: write it, as in `mk<…>(…)`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer the type of this binding: `List<_>` is not decided by its value; annotate it, as in `let xs: List<Int> = []`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer type argument `B` of `two`: write it, as in `two<…>(…)`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `nope`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer type argument `T` of `mk`: write it, as in `mk<…>(…)`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 5,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer type argument `T` of `mk`: write it, as in `mk<…>(…)`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer type argument `B` of `two2`: write it, as in `two2<…>(…)`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `Bool`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer type argument `T` of `mk`: write it, as in `mk<…>(…)`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer type argument `U` of `map`: write it, as in `map<…>(…)`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `Bool`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "type `List<_>` has no field or method `contians`",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 57
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 57
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer type argument `T` of `z`: write it, as in `z<…>(…)`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 65
+      }
+    }
+  }
+]

@@ -1,0 +1,66 @@
+module app
+
+fn id<T>(a: T) -> T { a }
+
+fn mk<T>() -> List<T> {
+  []
+}
+
+fn two<A, B>(a: A) -> List<B> {
+  []
+}
+
+// `id`'s `T` is `List<V>`, decided by its argument; `mk` has nothing to
+// go on: one E0210, at `mk` (decision T-9d).
+pub fn nested() -> Int {
+  id(mk()).len()
+}
+
+// The `let`'s E0210 (T-9) is the one diagnostic.
+pub fn bound() -> Int {
+  let y = mk()
+  return y.len()
+}
+
+// `A` is fed by the erroring argument: E0199, then E0210 naming `B` only.
+pub fn fed() -> Int {
+  two(nope).len()
+}
+
+// Two unrelated undecided calls: two E0210.
+pub fn unrelated() -> Int {
+  mk().len() + mk().len()
+}
+
+fn two2<A, B>(a: A, b: Int) -> List<B> {
+  []
+}
+
+// An argument's error that does not feed `B` keeps its E0210 (DI-5b).
+pub fn unfed() -> Int {
+  two2(1, "x").len()
+}
+
+// The receiver's errors feed neither `mk`'s `T` nor `map`'s `U`.
+pub fn beside_receiver() -> Int {
+  [1, 2 == "s"].map(fn(x) { mk() })
+    .len()
+}
+
+pub fn beside_receiver_literal() -> Int {
+  [1, 2 == "s"].map(fn(x) { [] })
+    .len()
+}
+
+// The unknown member is the root cause: E0199 alone.
+pub fn misspelled() -> Bool {
+  mk().contians(1)
+}
+
+fn z<T>() -> T { todo }
+
+// `id`'s `T` is `z`'s, which `z` created, and `==` shares it between
+// the sides: one E0210, at the first `z`.
+pub fn innermost() -> Bool {
+  id(z()) == id(z())
+}

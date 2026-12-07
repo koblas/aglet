@@ -902,6 +902,9 @@ impl Walk<'_, '_> {
         {
             // Each site is its own mistake, as in the parser.
             self.error(code, span, (*msg).to_string());
+            // The mistake is the root cause: no E0210 for what the
+            // receiver leaves open (decision T-9d).
+            self.tab.free_vars(bt, &mut self.quiet_vars);
         } else if let Ty::Param(p) = bt {
             // A type parameter has only what its bounds declare (GN-4).
             if !self.env.bounds_known(p) {
@@ -937,6 +940,7 @@ impl Walk<'_, '_> {
                 format!("type `{tn}` has no field or method `{member}`")
             };
             self.member_error(bt, member, "E0199", span, msg);
+            self.tab.free_vars(bt, &mut self.quiet_vars);
         }
     }
 
@@ -1241,7 +1245,9 @@ impl Walk<'_, '_> {
         let sig = self.env.item_sig(&it);
         if sig.receiver.is_none() {
             self.note_requires(n, &it, false);
-            return self.sig_value(n, format!("{ty}.{member}"), &sig, None);
+            let t = self.sig_value(n, format!("{ty}.{member}"), &sig, None);
+            self.static_site(n, &sig, Some((it.unit, it.node)));
+            return t;
         }
         // One spelling for a method call (decision MB-8). Called, the
         // fix waits for the receiver's type.
@@ -1723,6 +1729,7 @@ impl Walk<'_, '_> {
         }
         self.dispatch_fact(n, d, member, &self_ty, false);
         self.facts.targs.insert(n, vars.clone());
+        self.targ_site(n, &format!("{iname}.{member}"), Vec::new(), Vec::new());
         let mut params: Vec<Param> = Vec::new();
         if let Some((mode, rt)) = &sig.receiver {
             params.push(Param {
@@ -1840,7 +1847,20 @@ impl Walk<'_, '_> {
                 self.path_error(t, &pc.member, pc.span, msg, fix.map(|e| (label, e)));
                 Ty::Unknown
             }
-            PathKind::Iface { .. } => self.resolve_iface(call, pc),
+            PathKind::Iface { .. } => {
+                // A path call with a diagnostic leaves its type arguments
+                // open without a second one (decision T-9d).
+                let (before, callee) = (self.out.len(), pc.callee);
+                let t = self.resolve_iface(call, pc);
+                if self.out.len() > before
+                    && let Some(vs) = self.facts.targs.get(&callee)
+                {
+                    for (_, v) in vs {
+                        self.tab.free_vars(v, &mut self.quiet_vars);
+                    }
+                }
+                t
+            }
         }
     }
 
@@ -1927,7 +1947,9 @@ impl Walk<'_, '_> {
         let tn = self.head_name(&t);
         if sig.receiver.is_none() {
             self.std_fact(n, owner.name(), member);
-            return self.sig_value(n, format!("{tn}.{member}"), &sig, None);
+            let t = self.sig_value(n, format!("{tn}.{member}"), &sig, None);
+            self.static_site(n, &sig, None);
+            return t;
         }
         if self.is_callee(n)
             && let Some(call) = self.frames.last().map(|f| f.node)
@@ -2209,6 +2231,10 @@ impl Walk<'_, '_> {
                     ));
                     return t;
                 }
+                // This E0210, or the written list's error, is the root
+                // cause: no second E0210 where the receiver came from
+                // (decisions GN-11b, T-9d).
+                self.tab.free_vars(&r, &mut self.quiet_vars);
                 // A written list is the root (decision GN-11b).
                 if pc.list.is_some() {
                     return Ty::Unknown;
