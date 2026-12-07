@@ -208,8 +208,9 @@ pub(crate) fn build(
                     own.entry(from).or_default().contract = true;
                     continue;
                 }
-                // `R.of` runs no package code.
-                Reach::Refine { .. } => continue,
+                // `R.of` and a decode run no package code; an instance's
+                // call is its `Item` site.
+                Reach::Refine { .. } | Reach::DecodeParam(_) | Reach::Instance { .. } => continue,
             };
             edges.entry(from).or_default().extend(to);
         }

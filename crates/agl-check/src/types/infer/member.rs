@@ -1298,6 +1298,8 @@ impl Walk<'_, '_> {
     /// holds, through its fields, variants, bases and type arguments, as
     /// `R.of` does (DOC-SPEC 13): it reaches each, so a constant read in
     /// their bounds is E0260 when it reaches the call (decision TL-11d).
+    /// A type parameter `T` holds is recorded too: each instance of the
+    /// function decodes its type argument (decision TL-11e).
     pub(super) fn decode_reach(&mut self) {
         let mut calls: Vec<u32> = self
             .facts
@@ -1318,57 +1320,113 @@ impl Walk<'_, '_> {
                 continue;
             };
             let span = self.ast.span(n);
-            // A package type is walked once per declaration: its type
-            // arguments are walked on their own, and a type that nests
-            // itself at growing arguments (`B<List<T>>` in `B<T>`) would
-            // otherwise never end. `visited` is a backstop.
-            let mut seen: std::collections::HashSet<Ty> = std::collections::HashSet::new();
-            let mut decls: std::collections::HashSet<(usize, Rc<str>)> =
-                std::collections::HashSet::new();
-            let mut visited = 0usize;
-            let mut work = vec![(t, 0)];
-            while let Some((t, depth)) = work.pop() {
-                let fresh = match &t {
-                    Ty::Named(Def::Pkg { module, name }, _) => {
-                        decls.insert((*module, name.clone()))
-                    }
-                    _ => seen.insert(t.clone()),
-                };
-                if depth > crate::types::MAX_DEPTH || visited >= DECODE_WALK_LIMIT || !fresh {
-                    continue;
-                }
-                visited += 1;
-                let mut parts: Vec<Ty> = Vec::new();
-                match &t {
-                    Ty::Named(Def::Pkg { module, name }, args) => {
-                        if let Some(base) = self.env.refinement_base(&t) {
-                            if let Some((unit, decl)) = self.env.type_decl(*module, name) {
-                                let taken = false;
-                                self.reach
-                                    .push((span, super::Reach::Refine { unit, decl, taken }));
-                            }
-                            // A package refinement base is reached through
-                            // this refinement's own edge to it.
-                            let pkg = matches!(&base, Ty::Named(Def::Pkg { .. }, _))
-                                && self.env.refinement_base(&base).is_some();
-                            if !pkg {
-                                parts.push(base);
-                            }
-                        } else {
-                            let fields = self.env.fields(&t).into_iter().flatten();
-                            parts.extend(fields.map(|(_, ft)| ft));
-                            parts.extend(self.env.payloads(&t).into_iter().flatten());
-                        }
-                        parts.extend(args.iter().cloned());
-                    }
-                    Ty::Named(_, args) | Ty::Tuple(args) => parts.extend(args.iter().cloned()),
-                    _ => {}
-                }
-                work.extend(parts.into_iter().map(|p| (p, depth + 1)));
+            let (refines, params) = decode_refines(self.env, t);
+            for (unit, decl) in refines {
+                let taken = false;
+                self.reach
+                    .push((span, super::Reach::Refine { unit, decl, taken }));
+            }
+            for p in params {
+                self.reach.push((span, super::Reach::DecodeParam(p)));
             }
         }
     }
 
+    /// Each node naming a package generic function, called or named as a
+    /// value: an instance, which decodes each type argument its function
+    /// decodes a type parameter as (decision TL-11e).
+    pub(super) fn instance_reach(&mut self) {
+        let mut sites: Vec<u32> = self
+            .facts
+            .targs
+            .keys()
+            .copied()
+            .filter(|n| {
+                self.facts
+                    .items
+                    .get(n)
+                    .is_some_and(|it| it.kind == ItemKind::Fn)
+            })
+            .collect();
+        sites.sort_unstable();
+        for n in sites {
+            let (Some(&callee), Some(targs)) = (self.facts.items.get(&n), self.facts.targs.get(&n))
+            else {
+                continue;
+            };
+            let targs: Vec<(ParamId, Ty)> = targs
+                .iter()
+                .map(|(p, t)| (p.clone(), self.tab.settle(t)))
+                .collect();
+            let taken = !self.called.contains(&n);
+            self.reach.push((
+                self.ast.span(n),
+                super::Reach::Instance {
+                    callee,
+                    targs,
+                    taken,
+                },
+            ));
+        }
+    }
+}
+
+/// What a `json.decode` of `t` checks (DOC-SPEC 13): the package
+/// refinements it holds, by declaration, through its fields, variants,
+/// bases and type arguments, and the type parameters it holds, whose
+/// instances' arguments it decodes too.
+pub(crate) fn decode_refines(
+    env: &crate::types::Env<'_>,
+    t: Ty,
+) -> (Vec<(usize, u32)>, Vec<ParamId>) {
+    let mut refines: Vec<(usize, u32)> = Vec::new();
+    let mut params: Vec<ParamId> = Vec::new();
+    // A package type is walked once per declaration: its type arguments
+    // are walked on their own, and a type that nests itself at growing
+    // arguments (`B<List<T>>` in `B<T>`) would otherwise never end.
+    // `visited` is a backstop.
+    let mut seen: std::collections::HashSet<Ty> = std::collections::HashSet::new();
+    let mut decls: std::collections::HashSet<(usize, Rc<str>)> = std::collections::HashSet::new();
+    let mut visited = 0usize;
+    let mut work = vec![(t, 0)];
+    while let Some((t, depth)) = work.pop() {
+        let fresh = match &t {
+            Ty::Named(Def::Pkg { module, name }, _) => decls.insert((*module, name.clone())),
+            _ => seen.insert(t.clone()),
+        };
+        if depth > crate::types::MAX_DEPTH || visited >= DECODE_WALK_LIMIT || !fresh {
+            continue;
+        }
+        visited += 1;
+        let mut parts: Vec<Ty> = Vec::new();
+        match &t {
+            Ty::Named(Def::Pkg { module, name }, args) => {
+                if let Some(base) = env.refinement_base(&t) {
+                    refines.extend(env.type_decl(*module, name));
+                    // A package refinement base is reached through this
+                    // refinement's own edge to it.
+                    let pkg = matches!(&base, Ty::Named(Def::Pkg { .. }, _))
+                        && env.refinement_base(&base).is_some();
+                    if !pkg {
+                        parts.push(base);
+                    }
+                } else {
+                    let fields = env.fields(&t).into_iter().flatten();
+                    parts.extend(fields.map(|(_, ft)| ft));
+                    parts.extend(env.payloads(&t).into_iter().flatten());
+                }
+                parts.extend(args.iter().cloned());
+            }
+            Ty::Named(_, args) | Ty::Tuple(args) => parts.extend(args.iter().cloned()),
+            Ty::Param(p) => params.push(p.clone()),
+            _ => {}
+        }
+        work.extend(parts.into_iter().map(|p| (p, depth + 1)));
+    }
+    (refines, params)
+}
+
+impl Walk<'_, '_> {
     /// `T.Upper` for package type `ty` of module `m`: variants are
     /// written bare (or `m.Variant`), so this is E0199 on a closed type.
     pub(super) fn type_upper_member(&mut self, m: usize, ty: &str, member: &str, span: Span) -> Ty {

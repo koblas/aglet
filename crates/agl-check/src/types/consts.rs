@@ -23,11 +23,12 @@
 //! foreign call through one when it meets it. A path through another
 //! constant is that constant's own E0263.
 
-use super::{Def, Env, Reach, Ty};
+use super::infer::decode_refines;
+use super::{Def, Env, ParamId, Reach, Ty};
 use crate::items::ItemKind;
 use agl_syntax::diag::Related;
 use agl_syntax::{Diagnostic, Span, SyntaxKind, WalkEvent};
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 /// At most this many constants and functions are named in the message's
 /// path.
@@ -278,6 +279,10 @@ fn edges(
     let mut edges: Vec<Vec<Edge>> = nodes.iter().map(|_| Vec::new()).collect();
     let mut taken: Vec<usize> = Vec::new();
     let mut taken_refines: Vec<usize> = Vec::new();
+    // The type parameters each node's own decodes hold, and the generic
+    // instances each names (decision TL-11e).
+    let mut decodes: Vec<HashSet<ParamId>> = nodes.iter().map(|_| HashSet::new()).collect();
+    let mut instances: Vec<Instance> = Vec::new();
     for (u, sites) in reach.iter().enumerate() {
         let errs = errors.get(u).map(Vec::as_slice).unwrap_or_default();
         // A function named rather than called is recorded as an item and
@@ -327,6 +332,42 @@ fn edges(
                     .iter()
                     .filter_map(|k| index.get(k).copied())
                     .collect(),
+                Reach::DecodeParam(p) => {
+                    if let Some(from) = holder(nodes, u, *span)
+                        && let Some(ps) = decodes.get_mut(from)
+                    {
+                        ps.insert(p.clone());
+                    }
+                    continue;
+                }
+                Reach::Instance {
+                    callee,
+                    targs,
+                    taken,
+                } => {
+                    if let Some(from) = holder(nodes, u, *span)
+                        && let Some(&callee) = index.get(&(callee.unit, callee.node))
+                    {
+                        instances.push(Instance {
+                            from,
+                            callee,
+                            span: *span,
+                            taken: *taken,
+                            args: targs
+                                .iter()
+                                .map(|(p, t)| {
+                                    let (refines, params) = decode_refines(env, t.clone());
+                                    InstanceArg {
+                                        param: p.clone(),
+                                        refines,
+                                        params,
+                                    }
+                                })
+                                .collect(),
+                        });
+                    }
+                    continue;
+                }
                 _ => continue,
             };
             let Some(from) = holder(nodes, u, *span) else {
@@ -337,6 +378,7 @@ fn edges(
             }
         }
     }
+    instance_edges(&instances, decodes, index, &mut edges, &mut taken_refines);
     taken.extend(taken_refines);
     taken.sort_unstable();
     taken.dedup();
@@ -348,6 +390,84 @@ fn edges(
         es.sort_by_key(|(_, s)| s.start);
     }
     edges
+}
+
+/// An instance of a package generic function, named in node `from`'s
+/// body at `span`.
+struct Instance {
+    from: usize,
+    /// The function's node.
+    callee: usize,
+    span: Span,
+    /// Named as a value rather than called.
+    taken: bool,
+    args: Vec<InstanceArg>,
+}
+
+/// A type argument of an [`Instance`]: its parameter, and what a decode
+/// of it reaches: refinements, by declaration, and type parameters of
+/// the instance's holder.
+struct InstanceArg {
+    param: ParamId,
+    refines: Vec<(usize, u32)>,
+    params: Vec<ParamId>,
+}
+
+/// The edges generic instances add (decision TL-11e). `P(f)`, the type
+/// parameters whose argument `f` decodes, starts at `decodes[f]` and
+/// grows to a fixpoint: an instance of `g` in `f` adds, for each `p` in
+/// `P(g)`, the parameters a decode of `p`'s argument reaches. Then each
+/// instance reaches each refinement a decode of such an argument
+/// reaches; a taken one through the value-call hub (`taken`), as a call
+/// through a function value may run it (TL-6).
+fn instance_edges(
+    instances: &[Instance],
+    mut decodes: Vec<HashSet<ParamId>>,
+    index: &HashMap<(usize, u32), usize>,
+    edges: &mut [Vec<Edge>],
+    taken: &mut Vec<usize>,
+) {
+    if instances.is_empty() {
+        return;
+    }
+    // Monotone over finite sets: each round adds a parameter or stops.
+    loop {
+        let mut grown = false;
+        for inst in instances {
+            let adds: Vec<ParamId> = match decodes.get(inst.callee) {
+                Some(of_callee) => inst
+                    .args
+                    .iter()
+                    .filter(|a| of_callee.contains(&a.param))
+                    .flat_map(|a| a.params.iter().cloned())
+                    .collect(),
+                None => continue,
+            };
+            if let Some(own) = decodes.get_mut(inst.from) {
+                for p in adds {
+                    grown |= own.insert(p);
+                }
+            }
+        }
+        if !grown {
+            break;
+        }
+    }
+    for inst in instances {
+        let Some(of_callee) = decodes.get(inst.callee) else {
+            continue;
+        };
+        let tos = inst
+            .args
+            .iter()
+            .filter(|a| of_callee.contains(&a.param))
+            .flat_map(|a| a.refines.iter().filter_map(|r| index.get(r).copied()));
+        if inst.taken {
+            taken.extend(tos);
+        } else if let Some(es) = edges.get_mut(inst.from) {
+            es.extend(tos.map(|to| (to, inst.span)));
+        }
+    }
 }
 
 /// E0263 at each constant whose initializer reaches a foreign function
@@ -463,7 +583,7 @@ fn refine_edges(
     edges: &mut [Vec<Edge>],
 ) {
     for (i, node) in nodes.iter().enumerate().filter(|(_, n)| n.refine) {
-        let (Some(ast), Some(module)) = (env.ast(node.unit), env.module_of(node.unit)) else {
+        let Some(ast) = env.ast(node.unit) else {
             continue;
         };
         let Some(rd) = ast.node_of(node.decl, SyntaxKind::RefineDef) else {
@@ -473,7 +593,7 @@ fn refine_edges(
         let mut work: Vec<u32> = ast.nodes(rd).collect();
         while let Some(n) = work.pop() {
             work.extend(ast.nodes(n));
-            let found = bound_item(env, &ast, module, n);
+            let found = bound_item(env, &ast, node.unit, n);
             // A constant read, or a function a call in the bound runs; a
             // function named as a value is followed too, as running it.
             if let Some(it) = found.filter(|it| matches!(it.kind, ItemKind::Const | ItemKind::Fn))
@@ -499,29 +619,33 @@ fn refine_edges(
     }
 }
 
-/// The item expression `n` in a refinement bound of `module` names: an
-/// item of the module (`cap`), or an `impl` member through a path
-/// `Type.name` ([`bound_path`]).
+/// The item expression `n` of `unit` names in a refinement bound or a
+/// constant's initializer: an item of the module (`cap`), an `impl`
+/// member through a path `Type.name`, or an item of an imported package
+/// module `m.cap` ([`bound_path`]).
 pub(crate) fn bound_item<'a>(
     env: &Env<'a>,
     ast: &crate::syntax::Ast<'_>,
-    module: usize,
+    unit: usize,
     n: u32,
 ) -> Option<&'a crate::items::Item> {
+    let module = env.module_of(unit)?;
     match ast.kind(n)? {
         SyntaxKind::NameExpr => ast
             .lower(n)
             .and_then(|t| env.table(module)?.lower.get(ast.text(t))),
-        SyntaxKind::FieldExpr => bound_path(env, ast, module, n),
+        SyntaxKind::FieldExpr => bound_path(env, ast, unit, module, n),
         _ => None,
     }
 }
 
-/// The item a path `Type.name` in a bound names: an `impl` member of a
-/// type of this module (`Gate.most`).
+/// The item a path in a bound names: an `impl` member of a type of this
+/// module (`Gate.most`), or an item of the package module a qualifier of
+/// `unit` imports (`limits.cap`).
 fn bound_path<'a>(
     env: &Env<'a>,
     ast: &crate::syntax::Ast<'_>,
+    unit: usize,
     module: usize,
     n: u32,
 ) -> Option<&'a crate::items::Item> {
@@ -530,10 +654,17 @@ fn bound_path<'a>(
         .next()
         .filter(|&q| ast.kind(q) == Some(SyntaxKind::NameExpr))?;
     let name = ast.text(ast.lower(n)?);
-    env.table(module)?
-        .methods
-        .get(ast.text(ast.upper(q)?))?
-        .get(name)
+    if let Some(ty) = ast.upper(q) {
+        return env.table(module)?.methods.get(ast.text(ty))?.get(name);
+    }
+    let qual = ast.text(ast.lower(q)?);
+    if env.table(module)?.lower.contains_key(qual) {
+        return None;
+    }
+    match env.import(unit, qual)? {
+        crate::imports::Target::Module(m) => env.table(m)?.lower.get(name),
+        _ => None,
+    }
 }
 
 /// The node of unit `u` whose declaration holds `span`. `nodes` is in

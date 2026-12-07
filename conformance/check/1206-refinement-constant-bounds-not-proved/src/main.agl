@@ -5,8 +5,8 @@ import app.limits
 // A bound that names a constant with a literal initializer is read as
 // that literal (decision TL-11b): a value outside it is E0700 naming the
 // range, and a bound that makes the range empty or outside its base is
-// E0201 at the declaration. A constant whose initializer is computed has
-// no known value, so nothing is proved through it (decision IV-9, TL-11c).
+// E0201 at the declaration. A computed initializer folds too (TL-11f), so
+// `Computed` proves its value.
 
 let cap: Int = 100
 
@@ -106,8 +106,7 @@ fn widened(r: Bad) -> Small {
   r + 0
 }
 
-// A negated constant and a module-qualified one are not folded (IV-9,
-// TL-11c).
+// A negated constant and a module-qualified one fold too (TL-11f).
 type Negated = Int in -cap..=0
 
 fn negated() -> Negated {

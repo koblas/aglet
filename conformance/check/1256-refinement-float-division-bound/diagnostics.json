@@ -1,0 +1,62 @@
+[
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [],
+    "message": "`Ratio` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [],
+    "message": "`Rest` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [],
+    "message": "`Endless` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 17
+      }
+    }
+  }
+]

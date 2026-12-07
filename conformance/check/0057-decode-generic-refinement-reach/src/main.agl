@@ -1,0 +1,74 @@
+module app
+
+import std.json
+
+// `json.decode<T>` in a generic function checks the refinements of each
+// instantiation's type argument (decision TL-11e, #409). With no
+// constant reaching the call, that is no cycle: no E0260.
+
+let cap: Int = 10
+
+type Capped = Int in 0..=cap
+
+type Box = { c: Capped }
+
+fn dec<T: Json>() -> Int {
+  match json.decode<T>("{\"c\":1}") {
+    Ok(_) => 1,
+    Err(_) => 0,
+  }
+}
+
+fn dec_list<T: Json>() -> Int {
+  match json.decode<List<T>>("[]") {
+    Ok(xs) => xs.len(),
+    Err(_) => 0,
+  }
+}
+
+fn outer<U: Json>() -> Int {
+  dec<U>()
+}
+
+fn first<T: Json>(fallback: T) -> T {
+  match json.decode<T>("1") {
+    Ok(v) => v,
+    Err(_) => fallback,
+  }
+}
+
+let direct: Int = dec<Int>()
+
+// A constant reaching a decode whose refinements do not read it.
+let reached: Int = dec<Box>()
+
+// Only the decoded parameter's argument is reached: `U`'s is not.
+type Capped2 = Int in 0..=cap2
+
+fn dec2<T: Json, U: Json>() -> Int {
+  match json.decode<T>("1") {
+    Ok(_) => 1,
+    Err(_) => 0,
+  }
+}
+
+let cap2: Int = dec2<Int, Capped2>()
+
+// Mutually recursive generics reach a fixpoint.
+fn ping<T: Json>(n: Int) -> Int {
+  if n <= 0 {
+    return dec<T>()
+  }
+  return pong<T>(n - 1)
+}
+
+fn pong<T: Json>(n: Int) -> Int {
+  ping<T>(n - 1)
+}
+
+let pinged: Int = ping<Box>(3)
+
+fn run() -> Int {
+  let c: Capped = 1
+  return dec<Box>() + dec_list<Box>() + outer<Box>() + first(c)
+}

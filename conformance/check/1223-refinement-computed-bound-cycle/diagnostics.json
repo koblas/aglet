@@ -1,0 +1,72 @@
+[
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `neg` needs its own value: its initializer calls `negated`, which checks a value against `Negated`, which reads `neg`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 7
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 7
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `doubled` needs its own value: its initializer calls `doubling`, which checks a value against `Doubled`, which reads `doubled`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 28,
+            "line": 18
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 20,
+            "line": 18
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 18
+      }
+    }
+  }
+]

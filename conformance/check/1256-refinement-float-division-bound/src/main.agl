@@ -1,0 +1,17 @@
+module app
+
+// `Float` `/` and `%` in a bound are not folded, nor is a `Float` result
+// that is not finite (decision TL-11f): no range is known, so nothing is
+// proved (IV-9). `.of` is not built either, so E0700 offers no `.of`
+// fix (IV-19e).
+type Ratio = Float in 0.0..=1.0 / 2.0
+
+fn ratio() -> Ratio { 0.25 }
+
+type Rest = Float in 0.0..=5.0 % 2.0
+
+fn rest() -> Rest { 0.5 }
+
+type Endless = Float in 0.0..=1.0e308 * 10.0
+
+fn endless() -> Endless { 1.0 }

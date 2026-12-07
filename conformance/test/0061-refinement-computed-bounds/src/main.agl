@@ -1,0 +1,23 @@
+module app
+
+import app.limits
+
+// `R.of` and `json.decode` at refinements whose bounds fold through
+// arithmetic, a negated or module-qualified constant, or `max_value`
+// run with those values (decision TL-11f, #406).
+
+let base: Int = 50
+
+let cap: Int = base + base
+
+type Doubled = Int in 0..=cap * 2
+
+type Negated = Int in -cap..=0
+
+type Qualified = Int in 0..=limits.cap
+
+type Octet = Int8 in 1..=Int8.max_value
+
+type Short = String len 1..=limits.cap - 7
+
+type Load = { d: Doubled }

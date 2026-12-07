@@ -1,0 +1,524 @@
+[
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Capped.of(201)",
+            "span": {
+              "end": {
+                "col": 26,
+                "line": 13
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 23,
+                "line": 13
+              }
+            }
+          }
+        ],
+        "title": "check it with `Capped.of`, which returns an `Option<Capped>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "201.clamp(low: 0, high: 200)",
+            "span": {
+              "end": {
+                "col": 26,
+                "line": 13
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 23,
+                "line": 13
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Capped`"
+      }
+    ],
+    "message": "`Capped` takes 0..=200, but this value is 201",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "E0201",
+    "docs": "agl explain E0201",
+    "fixes": [],
+    "message": "`150` lies outside `Int8`",
+    "related": [],
+    "rule": "literal-out-of-range",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0201",
+    "docs": "agl explain E0201",
+    "fixes": [],
+    "message": "this range holds no value, so no value has this type",
+    "related": [],
+    "rule": "literal-out-of-range",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "E0201",
+    "docs": "agl explain E0201",
+    "fixes": [],
+    "message": "a length is never negative",
+    "related": [],
+    "rule": "literal-out-of-range",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0201",
+    "docs": "agl explain E0201",
+    "fixes": [],
+    "message": "`..129` lies outside `Int8`",
+    "related": [],
+    "rule": "literal-out-of-range",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 44,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "E0201",
+    "docs": "agl explain E0201",
+    "fixes": [],
+    "message": "this literal is not a value of any integer type",
+    "related": [],
+    "rule": "literal-out-of-range",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 66,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "E0201",
+    "docs": "agl explain E0201",
+    "fixes": [],
+    "message": "this bound lies past every integer type",
+    "related": [],
+    "rule": "literal-out-of-range",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 76,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 39
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "a bound of a refinement of `Float` is a `Float`, and this literal is of type `Int`: write `1.0`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "a bound of a refinement of `Int` is an `Int`, and `small` is an `Int8`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 48
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 48
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "a bound of a refinement of `Int` is an `Int`, and `Int8.max_value` is an `Int8`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 42,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 52
+      }
+    }
+  },
+  {
+    "code": "E0710",
+    "docs": "agl explain E0710",
+    "fixes": [],
+    "message": "this divisor is zero, so the bound has no value",
+    "related": [],
+    "rule": "divisor-may-be-zero",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 56
+      }
+    }
+  },
+  {
+    "code": "E0710",
+    "docs": "agl explain E0710",
+    "fixes": [],
+    "message": "this divisor is zero, so the bound has no value",
+    "related": [],
+    "rule": "divisor-may-be-zero",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 60
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 60
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "a bound of a refinement of `Float` is a `Float`, and this literal is of type `Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 78,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 39,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "a bound of a refinement of `Int` is an `Int`, and `limits.tiny` is an `Int8`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 70
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 70
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "a bound of a refinement of `Int` is an `Int`, and `Gate.most` is an `Int8`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 80
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 80
+      }
+    }
+  },
+  {
+    "code": "E0201",
+    "docs": "agl explain E0201",
+    "fixes": [],
+    "message": "`9223372036854775808` lies outside `Int`",
+    "related": [],
+    "rule": "literal-out-of-range",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 44,
+        "line": 86
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 86
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "RemMin.of(1)",
+            "span": {
+              "end": {
+                "col": 27,
+                "line": 92
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 26,
+                "line": 92
+              }
+            }
+          }
+        ],
+        "title": "check it with `RemMin.of`, which returns an `Option<RemMin>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "1.clamp(low: 0, high: 0)",
+            "span": {
+              "end": {
+                "col": 27,
+                "line": 92
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 26,
+                "line": 92
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `RemMin`"
+      }
+    ],
+    "message": "`RemMin` takes 0, but this value is 1",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 92
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 92
+      }
+    }
+  },
+  {
+    "code": "E0201",
+    "docs": "agl explain E0201",
+    "fixes": [],
+    "message": "this bound lies past every integer type",
+    "related": [],
+    "rule": "literal-out-of-range",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 75,
+        "line": 95
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 95
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `Int8`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 101
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 101
+      }
+    }
+  },
+  {
+    "code": "E0710",
+    "docs": "agl explain E0710",
+    "fixes": [],
+    "message": "the divisor may be zero: it is always zero; take it as `Positive`, or guard it, as in `if d > 0 { … }`",
+    "related": [],
+    "rule": "divisor-may-be-zero",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 107
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 107
+      }
+    }
+  },
+  {
+    "code": "E0201",
+    "docs": "agl explain E0201",
+    "fixes": [],
+    "message": "this literal is out of range for `Int`, which holds -9223372036854775808 to 9223372036854775807",
+    "related": [],
+    "rule": "literal-out-of-range",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 56,
+        "line": 113
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 113
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [],
+    "message": "`Called` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 125
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 125
+      }
+    }
+  }
+]

@@ -1,0 +1,33 @@
+module app
+
+import std.json
+
+fn test_doubled_of(t: Test) {
+  t.check(that: Doubled.of(200).is_some(), reason: "200 is cap * 2")
+  t.equal(Doubled.of(201), want: None)
+}
+
+fn test_negated_of(t: Test) {
+  t.check(that: Negated.of(-100).is_some(), reason: "-100 is -cap")
+  t.equal(Negated.of(-101), want: None)
+}
+
+fn test_qualified_of(t: Test) {
+  t.check(that: Qualified.of(10).is_some(), reason: "10 is limits.cap")
+  t.equal(Qualified.of(11), want: None)
+}
+
+fn test_max_value_of(t: Test) {
+  let b: Int8 = 127
+  t.check(that: Octet.of(b).is_some(), reason: "127 is Int8.max_value")
+}
+
+fn test_len_of(t: Test) {
+  t.check(that: Short.of("abc").is_some(), reason: "3 is limits.cap - 7")
+  t.equal(Short.of("abcd"), want: None)
+}
+
+fn test_decode(t: Test) {
+  t.check(that: json.decode<Load>("{\"d\":200}").is_ok(), reason: "200 fits")
+  t.equal(json.decode<Load>("{\"d\":201}").is_ok(), want: false)
+}

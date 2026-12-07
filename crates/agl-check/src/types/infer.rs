@@ -26,7 +26,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 mod member;
-pub(in crate::types) use member::{listed, self_only_receiver};
+pub(in crate::types) use member::{decode_refines, listed, self_only_receiver};
 pub(in crate::types) mod capture;
 pub(super) use capture::second_class;
 mod convert;
@@ -393,6 +393,17 @@ pub(crate) enum Reach {
         decl: u32,
         taken: bool,
     },
+    /// A `json.decode` whose type holds type parameter `p` of the holder:
+    /// each instance decodes `p`'s argument (decision TL-11e).
+    DecodeParam(ParamId),
+    /// An instance of package generic function `callee` at type arguments
+    /// `targs`, settled; `taken` when named as a value rather than called
+    /// (decision TL-11e).
+    Instance {
+        callee: crate::items::Item,
+        targs: Vec<(ParamId, Ty)>,
+        taken: bool,
+    },
 }
 
 impl Reach {
@@ -402,7 +413,12 @@ impl Reach {
     pub(crate) fn api_only(&self) -> bool {
         !matches!(
             self,
-            Reach::Item(_) | Reach::Method(..) | Reach::Taken(_) | Reach::ValueCall
+            Reach::Item(_)
+                | Reach::Method(..)
+                | Reach::Taken(_)
+                | Reach::ValueCall
+                | Reach::DecodeParam(_)
+                | Reach::Instance { .. }
         )
     }
 }
@@ -2609,6 +2625,7 @@ impl Walk<'_, '_> {
                 .push((self.ast.span(n), Reach::Refine { unit, decl, taken }));
         }
         self.decode_reach();
+        self.instance_reach();
     }
 
     /// Records that the body holding node `n` reaches function `it`.

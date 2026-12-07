@@ -509,47 +509,6 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
-    "fixes": [
-      {
-        "applicability": "review",
-        "edits": [
-          {
-            "replace": "Computed.of(1)",
-            "span": {
-              "end": {
-                "col": 36,
-                "line": 67
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 35,
-                "line": 67
-              }
-            }
-          }
-        ],
-        "title": "check it with `Computed.of`, which returns an `Option<Computed>`"
-      }
-    ],
-    "message": "`Computed` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
-    "related": [],
-    "rule": "refinement-not-proved",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 36,
-        "line": 67
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 35,
-        "line": 67
-      }
-    }
-  },
-  {
     "code": "E0260",
     "docs": "agl explain E0260",
     "fixes": [],
@@ -587,28 +546,7 @@
   {
     "code": "E0700",
     "docs": "agl explain E0700",
-    "fixes": [
-      {
-        "applicability": "review",
-        "edits": [
-          {
-            "replace": "Cyclic.of(1)",
-            "span": {
-              "end": {
-                "col": 26,
-                "line": 76
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 25,
-                "line": 76
-              }
-            }
-          }
-        ],
-        "title": "check it with `Cyclic.of`, which returns an `Option<Cyclic>`"
-      }
-    ],
+    "fixes": [],
     "message": "`Cyclic` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
     "related": [],
     "rule": "refinement-not-proved",
@@ -767,88 +705,6 @@
     }
   },
   {
-    "code": "E0700",
-    "docs": "agl explain E0700",
-    "fixes": [
-      {
-        "applicability": "review",
-        "edits": [
-          {
-            "replace": "Negated.of(-1)",
-            "span": {
-              "end": {
-                "col": 5,
-                "line": 114
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 3,
-                "line": 114
-              }
-            }
-          }
-        ],
-        "title": "check it with `Negated.of`, which returns an `Option<Negated>`"
-      }
-    ],
-    "message": "`Negated` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
-    "related": [],
-    "rule": "refinement-not-proved",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 5,
-        "line": 114
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 3,
-        "line": 114
-      }
-    }
-  },
-  {
-    "code": "E0700",
-    "docs": "agl explain E0700",
-    "fixes": [
-      {
-        "applicability": "review",
-        "edits": [
-          {
-            "replace": "Qualified.of(1)",
-            "span": {
-              "end": {
-                "col": 32,
-                "line": 119
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 31,
-                "line": 119
-              }
-            }
-          }
-        ],
-        "title": "check it with `Qualified.of`, which returns an `Option<Qualified>`"
-      }
-    ],
-    "message": "`Qualified` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
-    "related": [],
-    "rule": "refinement-not-proved",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 32,
-        "line": 119
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 31,
-        "line": 119
-      }
-    }
-  },
-  {
     "code": "E0201",
     "docs": "agl explain E0201",
     "fixes": [],
@@ -859,12 +715,12 @@
     "span": {
       "end": {
         "col": 22,
-        "line": 123
+        "line": 122
       },
       "file": "src/main.agl",
       "start": {
         "col": 19,
-        "line": 123
+        "line": 122
       }
     }
   },
@@ -879,12 +735,12 @@
     "span": {
       "end": {
         "col": 35,
-        "line": 127
+        "line": 126
       },
       "file": "src/main.agl",
       "start": {
         "col": 16,
-        "line": 127
+        "line": 126
       }
     }
   },
@@ -899,12 +755,12 @@
     "span": {
       "end": {
         "col": 20,
-        "line": 131
+        "line": 130
       },
       "file": "src/main.agl",
       "start": {
         "col": 17,
-        "line": 131
+        "line": 130
       }
     }
   },
@@ -919,12 +775,12 @@
     "span": {
       "end": {
         "col": 21,
-        "line": 137
+        "line": 136
       },
       "file": "src/main.agl",
       "start": {
         "col": 20,
-        "line": 137
+        "line": 136
       }
     }
   },
@@ -940,12 +796,12 @@
             "span": {
               "end": {
                 "col": 30,
-                "line": 147
+                "line": 146
               },
               "file": "src/main.agl",
               "start": {
                 "col": 18,
-                "line": 145
+                "line": 144
               }
             }
           }
@@ -960,12 +816,12 @@
     "span": {
       "end": {
         "col": 21,
-        "line": 145
+        "line": 144
       },
       "file": "src/main.agl",
       "start": {
         "col": 18,
-        "line": 145
+        "line": 144
       }
     }
   },
@@ -981,12 +837,12 @@
             "span": {
               "end": {
                 "col": 26,
-                "line": 151
+                "line": 150
               },
               "file": "src/main.agl",
               "start": {
                 "col": 23,
-                "line": 151
+                "line": 150
               }
             }
           }
@@ -1001,12 +857,12 @@
             "span": {
               "end": {
                 "col": 26,
-                "line": 151
+                "line": 150
               },
               "file": "src/main.agl",
               "start": {
                 "col": 23,
-                "line": 151
+                "line": 150
               }
             }
           }
@@ -1021,12 +877,12 @@
     "span": {
       "end": {
         "col": 26,
-        "line": 151
+        "line": 150
       },
       "file": "src/main.agl",
       "start": {
         "col": 23,
-        "line": 151
+        "line": 150
       }
     }
   },
@@ -1042,12 +898,12 @@
             "span": {
               "end": {
                 "col": 27,
-                "line": 153
+                "line": 152
               },
               "file": "src/main.agl",
               "start": {
                 "col": 26,
-                "line": 153
+                "line": 152
               }
             }
           }
@@ -1062,12 +918,12 @@
             "span": {
               "end": {
                 "col": 27,
-                "line": 153
+                "line": 152
               },
               "file": "src/main.agl",
               "start": {
                 "col": 26,
-                "line": 153
+                "line": 152
               }
             }
           }
@@ -1082,12 +938,12 @@
     "span": {
       "end": {
         "col": 27,
-        "line": 153
+        "line": 152
       },
       "file": "src/main.agl",
       "start": {
         "col": 26,
-        "line": 153
+        "line": 152
       }
     }
   }

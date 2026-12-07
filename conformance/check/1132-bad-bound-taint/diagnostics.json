@@ -285,9 +285,29 @@
           }
         ],
         "title": "check it with `Octet.of`, which returns an `Option<Octet>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "n.max(0)",
+            "span": {
+              "end": {
+                "col": 30,
+                "line": 108
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 29,
+                "line": 108
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Octet`"
       }
     ],
-    "message": "`Octet` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
+    "message": "`Octet` takes 0.., but this value may be any `Int`",
     "related": [],
     "rule": "refinement-not-proved",
     "severity": "error",

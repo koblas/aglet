@@ -1,0 +1,3 @@
+module app.limits
+
+pub let cap: Int = 10

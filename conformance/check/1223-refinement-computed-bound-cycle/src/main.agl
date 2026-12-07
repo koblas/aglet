@@ -1,0 +1,27 @@
+module app
+
+// A bound folded through arithmetic still reads the constants in it
+// (decisions TL-11, TL-11f): a constant whose initializer checks a value
+// against such a bound needs its own value, E0260.
+
+let neg: Int = negated()
+
+type Negated = Int in -neg..=0
+
+fn negated() -> Int {
+  match Negated.of(0) {
+    Some(_) => 1,
+    None => 0,
+  }
+}
+
+let doubled: Int = doubling()
+
+type Doubled = Int in 0..=doubled * 2
+
+fn doubling() -> Int {
+  match Doubled.of(0) {
+    Some(_) => 1,
+    None => 0,
+  }
+}

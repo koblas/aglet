@@ -1,0 +1,267 @@
+[
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `cap` needs its own value: its initializer checks a value against `Capped`, which reads `cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 19,
+            "line": 22
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 22
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `via_cap` needs its own value: its initializer calls `via`, which checks a value against `ViaCapped`, which reads `via_cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 29
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 20,
+            "line": 29
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `deep_cap` needs its own value: its initializer checks a value against `DeepCapped`, which reads `deep_cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 26,
+            "line": 44
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 21,
+            "line": 44
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `list_cap` needs its own value: its initializer checks a value against `ListCapped`, which reads `list_cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 29,
+            "line": 56
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 21,
+            "line": 56
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 56
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `infer_cap` needs its own value: its initializer calls `pick`, which checks a value against `InferCapped`, which reads `infer_cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 26,
+            "line": 68
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 22,
+            "line": 68
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 68
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 68
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `taken_cap` needs its own value: its initializer calls `through`, which checks a value against `TakenCapped`, which reads `taken_cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 29,
+            "line": 91
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 22,
+            "line": 91
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 91
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 91
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `mut_cap` needs its own value: its initializer checks a value against `MutCapped`, which reads `mut_cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 24,
+            "line": 114
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 20,
+            "line": 114
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 114
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 114
+      }
+    }
+  },
+  {
+    "code": "E0251",
+    "docs": "agl explain E0251",
+    "fixes": [],
+    "message": "instantiation cycle: this call gives `T` the type `List<T>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
+    "related": [],
+    "rule": "instantiation-cycle",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 126
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 126
+      }
+    }
+  }
+]

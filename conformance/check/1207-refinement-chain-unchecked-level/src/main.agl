@@ -18,8 +18,11 @@ fn by_length() -> L { "a" }
 // A value the outer level rejects is that level's failure.
 fn too_long() -> L { "abcd" }
 
-// A bound naming a computed constant has no check either (IV-9).
-let most: Int = 1 + 2
+// A bound naming a constant set by a call has no check either (IV-9;
+// arithmetic folds, TL-11f).
+let most: Int = three()
+
+fn three() -> Int { 3 }
 
 type Label = String len 1..=most
 

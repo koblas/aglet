@@ -109,26 +109,6 @@
         "applicability": "review",
         "edits": [
           {
-            "replace": "http.Status.of(99)",
-            "span": {
-              "end": {
-                "col": 27,
-                "line": 34
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 25,
-                "line": 34
-              }
-            }
-          }
-        ],
-        "title": "check it with `http.Status.of`, which returns an `Option<http.Status>`"
-      },
-      {
-        "applicability": "review",
-        "edits": [
-          {
             "replace": "99.clamp(low: 100, high: 599)",
             "span": {
               "end": {

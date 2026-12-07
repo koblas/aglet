@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [],
+    "message": "`Deep` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 270
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 270
+      }
+    }
+  }
+]

@@ -1,0 +1,75 @@
+module app
+
+import app.limits
+
+// A bound whose interval is one point folds to it (decision TL-11f,
+// #406): arithmetic, a negated or module-qualified constant, and an
+// integer type's `min_value` or `max_value`. Each value below is proved
+// to fit, with no E0700.
+
+let sum: Int = 50 + 50
+
+let cap: Int = 100
+
+let ratio: Float = 0.25 + 0.25
+
+type Summed = Int in 0..=sum
+
+type Negated = Int in -cap..=0
+
+type Qualified = Int in 0..=limits.cap
+
+type Octet = Int8 in 0..=Int8.max_value
+
+type Doubled = Int in 0..=cap * 2
+
+type Quotient = Int in -7 / 2..=0
+
+type Remainder = Int in -7 % 2..=0
+
+type Half = Float in 0.0..=ratio
+
+type Top = Int in 0..=Int.max_value + 1 - 1
+
+type Bottom = Int in Int.min_value..=0
+
+type Short = String len 0..=cap + 1
+
+fn summed() -> Summed { 100 }
+
+fn negated() -> Negated {
+  -100
+}
+
+fn qualified() -> Qualified { 10 }
+
+fn octet() -> Octet { 127 }
+
+fn doubled() -> Doubled { 200 }
+
+fn quotient() -> Quotient {
+  -3
+}
+
+fn remainder() -> Remainder {
+  -1
+}
+
+fn half() -> Half { 0.5 }
+
+fn bottom() -> Bottom {
+  -9223372036854775807
+}
+
+fn top(n: Int) -> Top {
+  if n >= 0 {
+    return n
+  }
+  return 0
+}
+
+fn short() -> Short { "abc" }
+
+fn wrapped() -> Option<Doubled> {
+  Doubled.of(150)
+}

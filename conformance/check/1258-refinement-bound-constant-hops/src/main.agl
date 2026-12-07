@@ -1,0 +1,270 @@
+module app
+
+// A bound reads a constant at most 128 constants deep (decision TL-11f);
+// past that it has no known value (IV-9), and its uses are E0700.
+
+let c0: Int = 5
+
+let c1: Int = c0
+
+let c2: Int = c1
+
+let c3: Int = c2
+
+let c4: Int = c3
+
+let c5: Int = c4
+
+let c6: Int = c5
+
+let c7: Int = c6
+
+let c8: Int = c7
+
+let c9: Int = c8
+
+let c10: Int = c9
+
+let c11: Int = c10
+
+let c12: Int = c11
+
+let c13: Int = c12
+
+let c14: Int = c13
+
+let c15: Int = c14
+
+let c16: Int = c15
+
+let c17: Int = c16
+
+let c18: Int = c17
+
+let c19: Int = c18
+
+let c20: Int = c19
+
+let c21: Int = c20
+
+let c22: Int = c21
+
+let c23: Int = c22
+
+let c24: Int = c23
+
+let c25: Int = c24
+
+let c26: Int = c25
+
+let c27: Int = c26
+
+let c28: Int = c27
+
+let c29: Int = c28
+
+let c30: Int = c29
+
+let c31: Int = c30
+
+let c32: Int = c31
+
+let c33: Int = c32
+
+let c34: Int = c33
+
+let c35: Int = c34
+
+let c36: Int = c35
+
+let c37: Int = c36
+
+let c38: Int = c37
+
+let c39: Int = c38
+
+let c40: Int = c39
+
+let c41: Int = c40
+
+let c42: Int = c41
+
+let c43: Int = c42
+
+let c44: Int = c43
+
+let c45: Int = c44
+
+let c46: Int = c45
+
+let c47: Int = c46
+
+let c48: Int = c47
+
+let c49: Int = c48
+
+let c50: Int = c49
+
+let c51: Int = c50
+
+let c52: Int = c51
+
+let c53: Int = c52
+
+let c54: Int = c53
+
+let c55: Int = c54
+
+let c56: Int = c55
+
+let c57: Int = c56
+
+let c58: Int = c57
+
+let c59: Int = c58
+
+let c60: Int = c59
+
+let c61: Int = c60
+
+let c62: Int = c61
+
+let c63: Int = c62
+
+let c64: Int = c63
+
+let c65: Int = c64
+
+let c66: Int = c65
+
+let c67: Int = c66
+
+let c68: Int = c67
+
+let c69: Int = c68
+
+let c70: Int = c69
+
+let c71: Int = c70
+
+let c72: Int = c71
+
+let c73: Int = c72
+
+let c74: Int = c73
+
+let c75: Int = c74
+
+let c76: Int = c75
+
+let c77: Int = c76
+
+let c78: Int = c77
+
+let c79: Int = c78
+
+let c80: Int = c79
+
+let c81: Int = c80
+
+let c82: Int = c81
+
+let c83: Int = c82
+
+let c84: Int = c83
+
+let c85: Int = c84
+
+let c86: Int = c85
+
+let c87: Int = c86
+
+let c88: Int = c87
+
+let c89: Int = c88
+
+let c90: Int = c89
+
+let c91: Int = c90
+
+let c92: Int = c91
+
+let c93: Int = c92
+
+let c94: Int = c93
+
+let c95: Int = c94
+
+let c96: Int = c95
+
+let c97: Int = c96
+
+let c98: Int = c97
+
+let c99: Int = c98
+
+let c100: Int = c99
+
+let c101: Int = c100
+
+let c102: Int = c101
+
+let c103: Int = c102
+
+let c104: Int = c103
+
+let c105: Int = c104
+
+let c106: Int = c105
+
+let c107: Int = c106
+
+let c108: Int = c107
+
+let c109: Int = c108
+
+let c110: Int = c109
+
+let c111: Int = c110
+
+let c112: Int = c111
+
+let c113: Int = c112
+
+let c114: Int = c113
+
+let c115: Int = c114
+
+let c116: Int = c115
+
+let c117: Int = c116
+
+let c118: Int = c117
+
+let c119: Int = c118
+
+let c120: Int = c119
+
+let c121: Int = c120
+
+let c122: Int = c121
+
+let c123: Int = c122
+
+let c124: Int = c123
+
+let c125: Int = c124
+
+let c126: Int = c125
+
+let c127: Int = c126
+
+let c128: Int = c127
+
+let c129: Int = c128
+
+let c130: Int = c129
+
+type Deep = Int in 0..=c130
+
+fn deep() -> Deep { 1 }

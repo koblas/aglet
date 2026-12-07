@@ -107,28 +107,7 @@
   {
     "code": "E0700",
     "docs": "agl explain E0700",
-    "fixes": [
-      {
-        "applicability": "review",
-        "edits": [
-          {
-            "replace": "Floor.of(1)",
-            "span": {
-              "end": {
-                "col": 19,
-                "line": 37
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 18,
-                "line": 37
-              }
-            }
-          }
-        ],
-        "title": "check it with `Floor.of`, which returns an `Option<Floor>`"
-      }
-    ],
+    "fixes": [],
     "message": "`Floor` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
     "related": [],
     "rule": "refinement-not-proved",
