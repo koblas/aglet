@@ -1,0 +1,142 @@
+[
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`env.Os` does not implement `Show`, so `{…}` cannot embed it: embed a value that has it",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`fs.Entry` does not implement `Show`, so `{…}` cannot embed it: embed a value that has it",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 38,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`env.Platform` does not implement `Show`, so `{…}` cannot embed it: embed a value that has it",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 53,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 36,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`json.Value` does not implement `Show`, so `{…}` cannot embed it: embed a value that has it",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 40,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`rand.Seeded` does not implement `Show`, so `{…}` cannot embed it: embed a value that has it",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 43,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 42,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`rand.Secure` does not implement `Show`, so `{…}` cannot embed it: embed a value that has it",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`env.Os` does not implement `Show`, and `main`'s error type must: the runtime shows the error it returns; wrap it in a `type` of your own that has `impl Show`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 61,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 55,
+        "line": 26
+      }
+    }
+  }
+]

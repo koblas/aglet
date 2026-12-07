@@ -59,19 +59,15 @@ FAIL  app.test_a_scripted_file_under_a_file
       src/main_test.agl:110:3: t.fail: testing.file: `a/b` is under a file
 FAIL  app.test_a_scripted_file_over_a_directory
       src/main_test.agl:115:3: t.fail: testing.file: `d` is a directory
-FAIL  app.test_a_field_of_an_untyped_payload
-      src/main_test.agl:122:36: not built yet in the bootstrap interpreter: `.path` of a value the checker does not type yet (#149)
-FAIL  app.test_a_platform_does_not_show
-      src/main_test.agl:129:14: not built yet in the bootstrap interpreter: `show` of `env.Platform` (#149)
 FAIL  app.test_a_negative_advance
-      src/main_test.agl:134:3: trap Contract: `span >= time.ns(0)` is false; span = -5s
+      src/main_test.agl:121:3: trap Contract: `span >= time.ns(0)` is false; span = -5s
 FAIL  app.test_a_wrong_program_output
-      src/main_test.agl:142:3: t.equal: the values differ
+      src/main_test.agl:129:3: t.equal: the values differ
           got:  0
           want: 1
 FAIL  app.test_a_wrong_trap_trace
-      src/main_test.agl:156:18: t.equal: the values differ
-          got:  ["src/main.agl:8:3", "src/main_test.agl:154:34", "src/main_test.agl:154:9", "src/main_test.agl:153:1"]
+      src/main_test.agl:143:18: t.equal: the values differ
+          got:  ["src/main.agl:8:3", "src/main_test.agl:141:34", "src/main_test.agl:141:9", "src/main_test.agl:140:1"]
           want: ["somewhere else"]
 
-24 tests: 0 passed, 24 failed
+22 tests: 0 passed, 22 failed

@@ -243,7 +243,7 @@
     "code": "E0250",
     "docs": "agl explain E0250",
     "fixes": [],
-    "message": "`==` needs a `Data` type, and `Io` is not `Data`: it is or holds a function, a `Seq`, a resource or a handle, which have no equality",
+    "message": "`==` needs a `Data` type, and `Io` is not `Data`: it is a capability, which is second-class and has no equality",
     "related": [],
     "rule": "not-data",
     "severity": "error",

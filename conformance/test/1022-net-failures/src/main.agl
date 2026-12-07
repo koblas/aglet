@@ -15,10 +15,6 @@ pub fn boom(io: Io, req: http.Request) -> http.Response {
   return http.text(200, f"{n + 1}")
 }
 
-pub fn bad_status(io: Io, req: http.Request) -> http.Response {
-  http.Response(status: 700, headers: [], body: Bytes.empty())
-}
-
 // Waits on a channel nobody sends on.
 pub fn stuck(io: Io, req: http.Request) -> http.Response {
   let (tx, rx) = task.channel<Int>(io, capacity: 1)

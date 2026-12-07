@@ -1,0 +1,26 @@
+module app
+
+import std.env
+import std.fs
+
+// `Os`, `Arch` and every other std sum are closed (DOC-SPEC 13,
+// "Platform."): a missing variant is E0107, its fix names it qualified
+// (decision STB-4).
+fn os_name(os: env.Os) -> Int {
+  match os {
+    env.Linux => 1,
+  }
+}
+
+fn arch_name(a: env.Arch) -> Int {
+  match a {
+    env.X64 => 1,
+  }
+}
+
+fn why(e: fs.Error) -> String {
+  match e {
+    fs.NotFound(p) => p,
+    fs.Denied(p) => p,
+  }
+}

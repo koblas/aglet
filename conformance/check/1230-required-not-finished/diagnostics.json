@@ -460,6 +460,26 @@
     }
   },
   {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Option<stream.Writer<fs.File>>` holds a resource, which can only be matched or propagated with `?`, so `is_some` cannot be called on it: take the resource out with `match`",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 118
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 118
+      }
+    }
+  },
+  {
     "code": "E0500",
     "docs": "agl explain E0500",
     "fixes": [],
@@ -526,6 +546,26 @@
       "start": {
         "col": 7,
         "line": 129
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Result<stream.Writer<fs.File>, Cancelled | fs.Error>` holds a resource, which can only be matched or propagated with `?`, so `is_ok` cannot be called on it: take the resource out with `match`",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 130
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 130
       }
     }
   }

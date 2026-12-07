@@ -1,0 +1,122 @@
+module app
+
+import std.c
+import std.env
+import std.fs
+import std.http
+import std.json
+import std.net
+import std.stream
+
+// Std records, newtypes and sums have typed bodies (DOC-SPEC 4, 13;
+// decision STB-1): fields, constructors and patterns read as a package's.
+fn entry_size(e: fs.Entry) -> Natural {
+  e.size
+}
+
+fn entry_name(e: fs.Entry) -> String {
+  e.name
+}
+
+// A refined field reads as its refinement, and widens to its base.
+fn status(r: http.Response) -> Int {
+  r.status
+}
+
+fn os_of(p: env.Platform) -> env.Os {
+  p.os
+}
+
+fn platform() -> env.Platform {
+  env.Platform(os: env.Linux, arch: env.X64)
+}
+
+fn missing(path: String) -> fs.Error {
+  fs.NotFound(path)
+}
+
+fn size(n: UInt64) -> c.Size {
+  c.Size(n)
+}
+
+fn raw(s: c.Size) -> UInt64 {
+  s.value
+}
+
+fn number(x: Float) -> json.Value {
+  json.Number(x)
+}
+
+// A constructor of one field is a function value.
+fn wrap_all(paths: List<String>) -> List<fs.Error> {
+  paths.map(fs.Denied)
+}
+
+fn why(e: fs.Error) -> String {
+  match e {
+    fs.NotFound(p) => p,
+    fs.Denied(p) => p,
+    fs.Exists(_) => "exists",
+    fs.Failed(reason) => reason,
+  }
+}
+
+// `Os` and `Arch` are closed sums: listing every variant is exhaustive
+// (DOC-SPEC 13, "Platform.").
+fn os_name(os: env.Os) -> String {
+  match os {
+    env.Linux => "linux",
+    env.MacOs => "macos",
+    env.Windows => "windows",
+  }
+}
+
+fn wide(p: env.Platform) -> Bool {
+  match p {
+    env.Platform(arch: env.X64, ..) => true,
+    env.Platform(arch: env.Arm64, ..) => false,
+  }
+}
+
+fn kind(v: json.Value) -> Int {
+  match v {
+    json.Null => 0,
+    json.Boolean(_) => 1,
+    json.Number(_) => 2,
+    json.Text(_) => 3,
+    json.Array(items) => items.len(),
+    json.Object(_) => 5,
+  }
+}
+
+// A newtype pattern cannot fail.
+fn unwrapped(s: c.Size) -> UInt64 {
+  let c.Size(n) = s
+  return n
+}
+
+// A std record or sum is `Data` when its fields are (DOC-SPEC 6).
+fn same_entry(a: fs.Entry; b: fs.Entry) -> Bool {
+  a == b
+}
+
+fn same_value(a: json.Value; b: json.Value) -> Bool {
+  a == b
+}
+
+// A std error's `Show` is a method too (decision SL-24).
+fn said(e: fs.Error) -> String {
+  e.show()
+}
+
+// A cause is found inside a std error's payload (DOC-SPEC 9).
+fn file_cause(e: stream.Error) -> Option<fs.Error> {
+  e.find_cause<fs.Error>()
+}
+
+// A std refinement has its base's interfaces (DOC-SPEC 4, 12).
+fn shown_status(r: http.Response) -> String { f"{r.status}" }
+
+fn ports(ps: List<net.Port>) -> Set<net.Port> {
+  Set.from(ps)
+}

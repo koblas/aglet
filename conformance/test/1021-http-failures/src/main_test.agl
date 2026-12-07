@@ -63,21 +63,11 @@ fn test_an_empty_host_name(t: Test) {
   testing.host(t.io, "", handler: hello)
 }
 
-fn out_of_range(io: Io, req: http.Request) -> http.Response {
-  http.Response(status: 700, headers: [], body: Bytes.empty())
-}
-
 fn again(io: Io, req: http.Request) -> http.Response {
   match http.get(io.net, "http://loop.test/") {
     Ok(r) => r,
     Err(_) => http.text(500, "failed"),
   }
-}
-
-fn test_a_handler_status_out_of_range(t: Test) -> Result<(), http.Error | Cancelled> {
-  testing.host(t.io, "api.test", handler: out_of_range)
-  let _ = http.get(t.io.net, "http://api.test/")?
-  return Ok(())
 }
 
 // A handler that calls its own host recurses until the call limit traps.

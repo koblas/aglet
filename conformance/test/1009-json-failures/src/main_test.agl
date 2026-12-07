@@ -175,11 +175,6 @@ fn test_a_string_key_out_of_its_refinement(t: Test) {
   t.equal(json.decode<Map<Code, Int>>("{\"abcd\":1}"), want: Ok(Map.from([])))
 }
 
-// A std constructor's type is not settled until #149.
-fn test_an_unsettled_std_value(t: Test) {
-  t.equal(json.encode(json.Null), want: "")
-}
-
 // A refinement whose check does not run yet has no codec (step 6).
 fn test_a_matching_refinement(t: Test) {
   t.equal(json.decode<Sku>("\"A-100\"").is_ok(), want: true)

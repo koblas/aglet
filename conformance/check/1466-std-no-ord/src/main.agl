@@ -1,0 +1,28 @@
+module app
+
+import std.env
+import std.http
+import std.rand
+
+// No std type derives `Ord` (DOC-SPEC 4; decision STB-2): `<` and an
+// `Ord` bound reject one that does not list it.
+fn earlier(a: rand.Seeded; b: rand.Seeded) -> Bool {
+  a < b
+}
+
+fn before(a: env.Os; b: env.Os) -> Bool {
+  a < b
+}
+
+fn biggest(ms: List<http.Method>) -> List<http.Method> {
+  ms.sort()
+}
+
+fn kinds(os: List<env.Os>) -> Natural {
+  Set.from(os).len()
+}
+
+// Nor `Add`, `Sub` or `Mul`.
+fn added(a: rand.Seeded; b: rand.Seeded) -> rand.Seeded {
+  a + b
+}

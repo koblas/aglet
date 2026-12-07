@@ -1,0 +1,38 @@
+module app
+
+import std.env
+import std.fs
+import std.http
+
+// A std body is checked as a package's is (DOC-SPEC 4; decision STB-1):
+// each of these is one E0200.
+fn entry_size(e: fs.Entry) -> String {
+  e.size
+}
+
+fn os_of(p: env.Platform) -> env.Arch {
+  p.os
+}
+
+fn bad_label() -> env.Platform {
+  env.Platform(os: env.Linux, cpu: env.X64)
+}
+
+fn bad_count(path: String) -> fs.Error {
+  fs.NotFound(path, path)
+}
+
+fn bad_field() -> fs.Error {
+  fs.Denied(7)
+}
+
+fn bad_status(r: http.Response) -> Bool {
+  r.status
+}
+
+fn bad_pattern(e: fs.Error) -> Int {
+  match e {
+    fs.NotFound(p) => p,
+    _ => 0,
+  }
+}

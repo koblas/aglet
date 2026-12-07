@@ -1,0 +1,197 @@
+[
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Option<stream.Reader<fs.File>>` holds a resource, which can only be matched or propagated with `?`, so `map` cannot be called on it: take the resource out with `match`",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Result<stream.Reader<fs.File>, fs.Error>` holds a resource, which can only be matched or propagated with `?`, so `map` cannot be called on it: take the resource out with `match`",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Result<stream.Reader<fs.File>, fs.Error>` holds a resource, which can only be matched or propagated with `?`, so `is_ok` cannot be called on it: take the resource out with `match`",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Option<stream.Reader<fs.File>>` holds a resource, which can only be matched or propagated with `?`, so `is_some` cannot be called on it: take the resource out with `match`",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`List<stream.Reader<fs.File>>` is a collection of resources: a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of another resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 49,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0440",
+    "docs": "agl explain E0440",
+    "fixes": [],
+    "message": "`Console` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "rule": "second-class-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "E0441",
+    "docs": "agl explain E0441",
+    "fixes": [],
+    "message": "this closure captures `io`, a capability (`Io`): a closure that needs it takes it as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 39
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 39
+          }
+        }
+      }
+    ],
+    "rule": "second-class-captured",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 39
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`List<fs.File>` is a collection of resources: a resource has one owner, so it cannot be an element; keep each in a `let` binding or a field of another resource type",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `fn(Int) -> Int`, found `fn(Int, Io) -> Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 49
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 49
+      }
+    }
+  }
+]

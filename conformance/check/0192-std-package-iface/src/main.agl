@@ -1,0 +1,27 @@
+module app
+
+import std.env
+
+// A package's own interface may be implemented for a std type, and gives
+// it that method (decision SL-24): STB-2 answers only for the prelude's.
+interface Named {
+  fn name(self) -> String
+}
+
+impl Named for env.Os {
+  fn name(self) -> String {
+    match self {
+      env.Linux => "linux",
+      env.MacOs => "macos",
+      env.Windows => "windows",
+    }
+  }
+}
+
+fn label<T: Named>(x: T) -> String {
+  x.name()
+}
+
+fn named(o: env.Os) -> String {
+  label(o)
+}

@@ -3,6 +3,7 @@ module app
 import std.http
 import std.net
 import std.stream
+import std.string
 import std.task
 import std.time
 
@@ -73,7 +74,8 @@ pub fn answer(r: Result<http.Response, http.Error | Cancelled>) -> String {
 
 // The request as the handler got it (NH-6).
 pub fn show(io: Io, req: http.Request) -> http.Response {
-  io.log.info(f"{req.method} {req.url}")
+  // A sum has no `Show` (DOC-SPEC 4): `string.debug` names the variant.
+  io.log.info(f"{string.debug(req.method)} {req.url}")
   return http.text(200, req.url)
 }
 

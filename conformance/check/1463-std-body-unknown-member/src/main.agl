@@ -1,0 +1,14 @@
+module app
+
+import std.env
+import std.fs
+
+// A std type with a body has its fields and its listing, nothing more
+// (decision STB-1): an unknown member is E0199.
+fn sized(e: fs.Entry) -> Natural {
+  e.sizee
+}
+
+fn cpu(p: env.Platform) -> env.Arch {
+  p.cpu
+}

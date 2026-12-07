@@ -55,14 +55,27 @@ const NOT_BUILT: &[(&str, &[&str])] = &[
 /// writer, so theirs never run.
 const IFACE_BUILT: &[(&str, &str)] = &[("Reader", "fill"), ("Memory", "fill"), ("Writer", "drain")];
 
-/// The fields of a std record or sum, typed, for its JSON codec (design
-/// 038). Only codecs read them; checking std bodies is #149.
+/// The fields of a std record or sum, typed (designs 038 and 064): the
+/// checker's model of a std body, and its JSON codec's.
 #[derive(Clone, Debug)]
 pub(crate) enum StdShape {
     Record(Vec<(String, Ty)>),
     Newtype(Ty),
     /// Each variant's name and fields, in declaration order.
     Sum(Vec<(String, Vec<(String, Ty)>)>),
+}
+
+impl StdShape {
+    /// The fields of a value built by constructor `ctor`: a record's, a
+    /// newtype's one `value`, or the variant's of a sum. Std types with a
+    /// body take no type parameters, so nothing is substituted.
+    pub(crate) fn ctor_fields(&self, ctor: &str) -> Option<Vec<(String, Ty)>> {
+        match self {
+            StdShape::Record(fs) => Some(fs.clone()),
+            StdShape::Newtype(inner) => Some(vec![("value".to_string(), inner.clone())]),
+            StdShape::Sum(vs) => vs.iter().find(|(v, _)| v == ctor).map(|(_, fs)| fs.clone()),
+        }
+    }
 }
 
 /// The body of a std type with one: its module, name and fields
@@ -221,7 +234,7 @@ pub(crate) struct StdSigs {
     /// The typed fields of each std record, newtype and sum (design 038).
     shapes: HashMap<(&'static str, &'static str), StdShape>,
     /// The types each std module's file declares, and whether each is a
-    /// `resource type`. Their bodies are not lowered (decision SL-19).
+    /// `resource type`; their bodies are [`Self::shapes`].
     types: HashMap<&'static str, Vec<(&'static str, bool)>>,
     /// The interfaces each std type implements, for the types whose
     /// listing names them (`impl Ord for Duration`, decision SL-21;
@@ -233,10 +246,9 @@ pub(crate) struct StdSigs {
     /// The type parameters each std type declares, as its methods through
     /// an impl line read them.
     type_params: HashMap<(&'static str, &'static str), Vec<ParamId>>,
-    /// The std types with no fields: no body (`pub opaque type Duration`,
-    /// `pub resource type File`) or only variants (`json.Value`). Their
-    /// listing is all they have, so a member it lacks is an error
-    /// (decision SL-24).
+    /// The std types that are not refinements. Their body's fields and
+    /// their listing are all they have, so a member they lack is an error
+    /// (decisions SL-24, STB-1).
     sealed: HashSet<(&'static str, &'static str)>,
     /// The `(owner, name)` keys of [`Self::listing`] whose file the
     /// interpreter does not run yet.
@@ -457,6 +469,23 @@ impl StdSigs {
         self.shapes.get(&std_type(module, name)?)
     }
 
+    /// The type std constructor `module.name` builds: a sum whose variant
+    /// it is, or the record or newtype of that name.
+    pub(crate) fn ctor_owner(
+        &self,
+        module: &str,
+        name: &str,
+    ) -> Option<(&'static str, &'static str)> {
+        let sm = std_lib::module(module)?;
+        sm.types.iter().find_map(|&(t, _)| {
+            let found = match self.shapes.get(&(sm.name, t))? {
+                StdShape::Sum(vs) => vs.iter().any(|(v, _)| v == name),
+                StdShape::Record(_) | StdShape::Newtype(_) => t == name,
+            };
+            found.then_some((sm.name, t))
+        })
+    }
+
     /// Whether `p` is declared by an `impl` header line.
     pub(crate) fn is_header_param(&self, p: &ParamId) -> bool {
         self.header_params.contains(p)
@@ -608,18 +637,9 @@ impl Lower<'_, '_> {
         self.out.types.entry(m).or_default().push((name, resource));
         let params = self.params(item, item);
         self.out.type_params.insert((m, name), params);
-        // Fields would come from a body, which is not lowered: a type with
-        // none, or with only variants, has no fields to miss.
-        let fields = ast.nodes(item).any(|c| {
-            ast.kind(c).is_some_and(|k| {
-                k.is_type()
-                    || matches!(
-                        k,
-                        SyntaxKind::RecordDef | SyntaxKind::NewtypeDef | SyntaxKind::RefineDef
-                    )
-            })
-        });
-        if !fields {
+        // Every member of a std type is listed: its body's fields and its
+        // listing (decisions SL-24, STB-1). A refinement has its base's too.
+        if ast.node_of(item, SyntaxKind::RefineDef).is_none() {
             self.out.sealed.insert((m, name));
         }
         if let Some(shape) = self.shape_of(item) {
@@ -985,6 +1005,14 @@ impl Lower<'_, '_> {
     }
 }
 
+/// Whether std type `module.name` is an error type: each module's `Error`,
+/// and `task.Closed` and `task.Poisoned` (decision SM-6). Each implements
+/// `Show` (DOC-SPEC 3) without an `impl` line.
+pub(crate) fn std_error(module: &str, name: &str) -> bool {
+    std_type(module, name).is_some()
+        && (name == "Error" || (module == "task" && matches!(name, "Closed" | "Poisoned")))
+}
+
 /// Type `name` of std module `module`, as `std_lib::MODULES` lists it.
 pub(crate) fn std_type(module: &str, name: &str) -> Option<(&'static str, &'static str)> {
     let sm = std_lib::module(module)?;
@@ -1257,6 +1285,69 @@ mod tests {
                 sm.ctors.iter().map(|(n, k)| (n.to_string(), *k)).collect();
             listed.sort();
             assert_eq!(declared, listed, "{m}");
+        }
+    }
+
+    /// Every listed std constructor finds its owner in the typed shapes,
+    /// with as many fields as the listing says (design 064).
+    #[test]
+    fn constructors_resolve_to_their_shapes() {
+        let sigs = StdSigs::load();
+        for sm in std_lib::MODULES {
+            for (c, k) in sm.ctors {
+                let (m, t) = sigs
+                    .ctor_owner(sm.name, c)
+                    .unwrap_or_else(|| panic!("{}.{c} has no owner", sm.name));
+                let n = match sigs.shape(m, t) {
+                    Some(StdShape::Record(fs)) => fs.len(),
+                    Some(StdShape::Newtype(_)) => 1,
+                    Some(StdShape::Sum(vs)) => vs
+                        .iter()
+                        .find(|(v, _)| v == c)
+                        .map_or(usize::MAX, |(_, fs)| fs.len()),
+                    None => usize::MAX,
+                };
+                assert_eq!(n, *k, "{}.{c}", sm.name);
+            }
+        }
+    }
+
+    /// Each std module's `Error` is an error type, as are `task.Closed`
+    /// and `task.Poisoned`, and nothing else is (decision SM-6).
+    #[test]
+    fn error_types_are_each_modules_error() {
+        for sm in std_lib::MODULES {
+            for (t, _) in sm.types {
+                let want =
+                    *t == "Error" || (sm.name == "task" && matches!(*t, "Closed" | "Poisoned"));
+                assert_eq!(std_error(sm.name, t), want, "{}.{t}", sm.name);
+            }
+        }
+    }
+
+    /// Every constructor a shape declares is listed in `std_lib` and owned
+    /// by the type that declares it, and a type with a body takes no type
+    /// parameters (design 064).
+    #[test]
+    fn shapes_declare_only_listed_constructors() {
+        let sigs = StdSigs::load();
+        for ((m, t), shape) in &sigs.shapes {
+            assert!(
+                sigs.type_params.get(&(*m, *t)).is_none_or(Vec::is_empty),
+                "{m}.{t} has a body and type parameters"
+            );
+            let names: Vec<&str> = match shape {
+                StdShape::Sum(vs) => vs.iter().map(|(v, _)| v.as_str()).collect(),
+                _ => vec![*t],
+            };
+            let sm = std_lib::module(m).expect("a shape's module is listed");
+            for c in names {
+                assert!(
+                    sm.ctors.iter().any(|(n, _)| *n == c),
+                    "{m}.{c} is not listed"
+                );
+                assert_eq!(sigs.ctor_owner(m, c), Some((*m, *t)), "{m}.{c}");
+            }
         }
     }
 

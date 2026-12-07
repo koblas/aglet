@@ -35,6 +35,7 @@ mod interval;
 mod linear;
 mod pattern;
 mod select;
+mod wrapped;
 
 /// What a node's parent expects of it.
 #[derive(Clone, Debug)]
@@ -304,6 +305,8 @@ pub(crate) struct Walk<'e, 'a> {
     node_tys: Vec<(u32, Ty)>,
     /// Each `/` and `%`: its divisor is judged after the file (E0710).
     div_sites: Vec<u32>,
+    /// The std method calls on an `Option` or `Result` (STB-3).
+    wrapped_calls: Vec<wrapped::WrappedCall>,
     /// The callee node of every call.
     called: HashSet<u32>,
 }
@@ -445,6 +448,7 @@ pub(crate) fn check_file(
         lit_args: HashMap::new(),
         node_tys: Vec::new(),
         div_sites: Vec::new(),
+        wrapped_calls: Vec::new(),
     };
     w.sc_written = w.written_second_class();
     // The earlier passes' errors, sorted, for a conversion's `quiet`.
@@ -458,6 +462,7 @@ pub(crate) fn check_file(
         }
     }
     w.check_bound_uses();
+    w.check_wrapped_calls();
     w.report_take_sites();
     w.report_untyped_lits();
     w.closure_results();
@@ -2673,7 +2678,10 @@ impl Walk<'_, '_> {
         let owner = subst(&c.owner, &map, 0);
         let built = resource.then_some(&owner);
         self.record_bound_uses(n, name, &vars, &|_| resource, (None, built));
-        self.facts.ctors.insert(n, c.owner.clone());
+        // Lowering builds a std constructor from its `std_ctors` fact.
+        if !matches!(c.owner, Ty::Named(Def::Std(..), _)) {
+            self.facts.ctors.insert(n, c.owner.clone());
+        }
         if c.fields.is_empty() {
             return owner;
         }
@@ -2932,10 +2940,13 @@ impl Walk<'_, '_> {
                         }
                         return t.clone();
                     }
-                    // A std constructor: built by name at run time, its
-                    // body untyped until #149 (design 037).
+                    // A std constructor: typed from its body (design 064),
+                    // built by name at run time (design 037).
                     if upper && sm.ctors.iter().any(|(c, _)| *c == member) {
                         self.facts.std_ctors.insert(n, (sm.name, member.clone()));
+                        if let Some(c) = self.env.std_ctor(sm.name, &member) {
+                            return self.ctor_value(n, &member, c);
+                        }
                     }
                     // A name a closed module lacks is E0199, not a value.
                     if !sm.closed {
@@ -3703,6 +3714,12 @@ impl Walk<'_, '_> {
         let why = match (t, inner) {
             (Ty::Param(_), _) => format!("add the bound `{tn}: Data`"),
             (_, Some(p)) => format!("`{p}` inside it is not: add the bound `{p}: Data`"),
+            // A capability, a task or a value that holds a capability is
+            // second-class (DOC-SPEC 8), not data.
+            _ if second_class(t) => format!(
+                "it is {}, which is second-class and has no equality",
+                capture::what(t)
+            ),
             _ => {
                 "it is or holds a function, a `Seq`, a resource or a handle, which have no equality"
                     .to_string()
