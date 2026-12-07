@@ -59,6 +59,11 @@ jobs:
         with:
           toolchain: ${{ steps.pin.outputs.version }}
       - uses: Swatinem/rust-cache@v2
+      # The runner verify.sh uses: one process per test, in parallel. It does
+      # not run doctests; the workspace has none.
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: nextest
       # UPDATE_EXPECT must stay unset: it rewrites expected files instead of
       # comparing against them.
-      - run: cargo test --workspace --locked --no-fail-fast
+      - run: cargo nextest run --workspace --locked --no-fail-fast
