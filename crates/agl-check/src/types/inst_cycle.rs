@@ -26,7 +26,7 @@ use super::consts::components;
 use super::env::PRELUDE_IFACE_METHODS;
 use super::std_sigs::is_std_param;
 use super::ty::any_sub;
-use super::{Def, Env, Facts, Ty, fit};
+use super::{Def, Env, Facts, MAX_DEPTH, Ty, fit};
 use crate::Unit;
 use agl_syntax::{Diagnostic, Span, SyntaxKind};
 use std::collections::{HashMap, HashSet};
@@ -715,33 +715,24 @@ pub(crate) fn check_types(
 }
 
 /// Whether `t` holds parameter `q` other than inside the arguments of a
-/// package type declared at `grown`.
-fn outside_grown(
-    env: &Env<'_>,
-    t: &Ty,
-    q: &super::ParamId,
-    grown: &[(usize, u32)],
-    depth: usize,
-) -> bool {
-    if depth > 64 {
-        return false;
+/// type `grown` picks (a package type that grows). A type nested deeper
+/// than [`MAX_DEPTH`] counts as holding it: a missed edge could let
+/// instantiation diverge, and a spurious one costs at most an E0251
+/// (decision T-28).
+fn outside_grown(t: &Ty, q: &super::ParamId, grown: &dyn Fn(&Def) -> bool, depth: usize) -> bool {
+    if depth > MAX_DEPTH {
+        return true;
     }
     match t {
         Ty::Param(p) => p == q,
-        Ty::Named(Def::Pkg { module, name }, _)
-            if env
-                .type_decl(*module, name)
-                .is_some_and(|d| grown.binary_search(&d).is_ok()) =>
-        {
-            false
+        Ty::Named(d, _) if grown(d) => false,
+        Ty::Named(_, xs) | Ty::Tuple(xs) | Ty::Union(xs) => {
+            xs.iter().any(|x| outside_grown(x, q, grown, depth + 1))
         }
-        Ty::Named(_, xs) | Ty::Tuple(xs) | Ty::Union(xs) => xs
-            .iter()
-            .any(|x| outside_grown(env, x, q, grown, depth + 1)),
         Ty::Fn(xs, r) => {
             xs.iter()
-                .any(|(_, x)| outside_grown(env, x, q, grown, depth + 1))
-                || outside_grown(env, r, q, grown, depth + 1)
+                .any(|(_, x)| outside_grown(x, q, grown, depth + 1))
+                || outside_grown(r, q, grown, depth + 1)
         }
         Ty::Unknown | Ty::Never | Ty::Unit | Ty::Prim(_) | Ty::Var(_) => false,
     }
@@ -828,6 +819,12 @@ pub(crate) fn check(
                 into: None,
             },
         };
+        let is_grown = |d: &Def| match d {
+            Def::Pkg { module, name } => env
+                .type_decl(*module, name)
+                .is_some_and(|d| grown.binary_search(&d).is_ok()),
+            _ => false,
+        };
         let mut uses: Vec<&u32> = f.targs.keys().collect();
         uses.sort();
         for n in uses {
@@ -858,7 +855,7 @@ pub(crate) fn check(
                         .map(|p| &p.ty)
                         .chain(sig.receiver.as_ref().map(|(_, t)| t))
                         .chain(std::iter::once(&sig.result))
-                        .all(|t| !outside_grown(env, t, q, grown, 0));
+                        .all(|t| !outside_grown(t, q, &is_grown, 0));
                     if through {
                         continue;
                     }
@@ -930,5 +927,37 @@ pub(crate) fn check(
         if let Some(v) = out.get_mut(unit) {
             v.push(Diagnostic::error("E0251", at, message));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::types::{ParamId, Prim};
+
+    fn nested(t: Ty, depth: usize) -> Ty {
+        (0..depth).fold(t, |t, _| Ty::Tuple(vec![t]))
+    }
+
+    /// Past the depth cap, a type counts as holding the parameter: the
+    /// edge is kept, so no instantiation cycle is missed.
+    #[test]
+    fn depth_cap_answers_edge() {
+        let q = ParamId {
+            unit: 0,
+            owner: 1,
+            index: 0,
+            name: "T".into(),
+        };
+        let none = |_: &Def| false;
+        let int = Ty::Prim(Prim::Int);
+        assert!(!outside_grown(&nested(int.clone(), 8), &q, &none, 0));
+        assert!(outside_grown(
+            &nested(Ty::Param(q.clone()), 8),
+            &q,
+            &none,
+            0
+        ));
+        assert!(outside_grown(&nested(int, MAX_DEPTH + 1), &q, &none, 0));
     }
 }

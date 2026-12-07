@@ -1,0 +1,146 @@
+module app
+
+import std.fs
+import std.stream
+
+// DOC-SPEC 10 rule 4: a `requires` value whose field is given away
+// outside its named methods stays held (decision RS-25, #294).
+resource type Inner requires done = { w: stream.Writer<fs.File>, name: String }
+
+impl Inner {
+  fn done(take self) -> Result<(), stream.Error | Cancelled> {
+    self.w.finish()
+  }
+
+  fn peek(self) -> Int { 0 }
+}
+
+// The field given away twice: one E0501, and no E0500 beside it.
+fn twice(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let i = Inner(w: files.create("a")?, name: "a")
+  i.w.finish()?
+  i.w.finish()?
+  return Ok(())
+}
+
+// Reading a plain field does not use the field that is gone.
+fn plain_read(files: Fs) -> Result<Int, fs.Error | stream.Error | Cancelled> {
+  let i = Inner(w: files.create("a")?, name: "a")
+  i.w.finish()?
+  return Ok(i.name.len())
+}
+
+// Lending the value whole uses the field that is gone.
+fn lent_after(files: Fs) -> Result<Int, fs.Error | stream.Error | Cancelled> {
+  let i = Inner(w: files.create("a")?, name: "a")
+  i.w.finish()?
+  return Ok(i.peek())
+}
+
+// A sum that declares `requires`, taken apart outside its named method.
+resource type Choice requires close =
+  | Open(w: stream.Writer<fs.File>)
+  | Shut
+
+impl Choice {
+  fn close(take self) -> Result<(), stream.Error | Cancelled> {
+    match self {
+      Open(w) => w.finish(),
+      Shut => Ok(()),
+    }
+  }
+}
+
+fn opened(c: take Choice) -> Result<(), stream.Error | Cancelled> {
+  match c {
+    Open(w) => w.finish(),
+    Shut => Ok(()),
+  }
+}
+
+// Bound whole by a name, it is finished by its named method.
+fn bound_whole(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let i = Inner(w: files.create("a")?, name: "a")
+  return match i {
+    x => x.done(),
+  }
+}
+
+// A pattern takes it apart wherever it sits: nested in an `Option`, a
+// tuple or a `Result`.
+fn in_option(o: take Option<Inner>) -> Result<(), stream.Error | Cancelled> {
+  match o {
+    Some(Inner(w, name: _)) => w.finish(),
+    None => Ok(()),
+  }
+}
+
+fn in_tuple(p: take (Inner, Int)) -> Result<(), stream.Error | Cancelled> {
+  let (Inner(w, name: _), _) = p
+  return w.finish()
+}
+
+fn in_result(r: take Result<Inner, Int>) -> Result<(), stream.Error | Cancelled> {
+  match r {
+    Ok(Inner(w, name: _)) => w.finish(),
+    Err(_) => Ok(()),
+  }
+}
+
+fn in_guard(o: take Option<Inner>) -> Result<(), stream.Error | Cancelled> {
+  guard let Some(Inner(w, name: _)) = o else {
+    return Ok(())
+  }
+  return w.finish()
+}
+
+// And whatever the value: a call's result or a constructor's.
+fn make(files: Fs) -> Result<Inner, fs.Error | Cancelled> {
+  Ok(Inner(w: files.create("a")?, name: "a"))
+}
+
+fn from_call(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let Inner(w, name: _) = make(files)?
+  return w.finish()
+}
+
+fn matched_call(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  match make(files)? {
+    Inner(w, name: _) => w.finish(),
+  }
+}
+
+fn matched_new(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  match Inner(w: files.create("a")?, name: "a") {
+    Inner(w, name: _) => w.finish(),
+  }
+}
+
+// In a named method of its own type, only `self` matched whole is
+// finished field by field: a `requires` value nested in it is not.
+resource type Sink requires done = { w: stream.Writer<fs.File> }
+
+impl Sink {
+  fn done(take self) -> Result<(), stream.Error | Cancelled> {
+    let Sink(w) = self
+    return w.finish()
+  }
+}
+
+resource type Pipe requires close = { sink: Sink }
+
+impl Pipe {
+  fn close(take self) -> Result<(), stream.Error | Cancelled> {
+    let Pipe(Sink(w)) = self
+    return w.finish()
+  }
+}
+
+// Two values held: one report at the binding, listing both.
+resource type Twin requires close = { a: Sink, b: Sink }
+
+impl Twin {
+  fn close(take self) -> Result<(), stream.Error | Cancelled> {
+    self.a.w.finish()
+  }
+}

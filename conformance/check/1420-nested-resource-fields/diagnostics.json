@@ -144,5 +144,40 @@
         "line": 39
       }
     }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`self.sink` (`Sink`) is a `requires` value, so giving away its field `w` does not finish it: finish it whole with `done`",
+    "related": [
+      {
+        "message": "`self.sink` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 4,
+            "line": 63
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 63
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 62
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 62
+      }
+    }
   }
 ]

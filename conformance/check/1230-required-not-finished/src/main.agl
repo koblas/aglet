@@ -134,3 +134,68 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   assert args.len() >= 0, "used"
   return Ok(())
 }
+
+// A `requires` value finished field by field outside its named method
+// stays held (decision RS-25, #294).
+resource type Inner requires done = { w: stream.Writer<fs.File> }
+
+impl Inner {
+  // A named method finishes `self` field by field. A second `Inner` in it
+  // is not `self`, so it is not finished by its field.
+  fn done(take self, other: take Inner) -> Result<(), stream.Error | Cancelled> {
+    other.w.finish()?
+    return self.w.finish()
+  }
+
+  // A `take self` method `requires` does not name holds `self` whole.
+  fn other(take self) -> Result<(), stream.Error | Cancelled> {
+    self.w.finish()
+  }
+}
+
+fn by_field(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let i = Inner(files.create("a")?)
+  i.w.finish()?
+  return Ok(())
+}
+
+// Its named method then takes a value whose field is gone.
+fn by_field_then_done(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let i = Inner(files.create("a")?)
+  let j = Inner(files.create("b")?)
+  i.w.finish()?
+  return i.done(take j)
+}
+
+// A `defer` of a field's method is no `defer` of the named method.
+fn deferred(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let i = Inner(files.create("a")?)
+  defer i.w.finish()?
+  return Ok(())
+}
+
+// Taking the field out with `let`, or returning it.
+fn let_field(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let i = Inner(files.create("a")?)
+  let w = i.w
+  return w.finish()
+}
+
+fn returned_field(files: Fs) -> Result<stream.Writer<fs.File>, fs.Error | Cancelled> {
+  let i = Inner(files.create("a")?)
+  return Ok(i.w)
+}
+
+// Taking it apart with a pattern.
+fn destructured(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let i = Inner(files.create("a")?)
+  let Inner(w) = i
+  return w.finish()
+}
+
+fn matched(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let i = Inner(files.create("a")?)
+  return match i {
+    Inner(w) => w.finish(),
+  }
+}

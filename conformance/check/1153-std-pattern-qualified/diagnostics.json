@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "the pattern `json.Error` matches `json.Error`, but the value has type `json.Value`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 8
+      }
+    }
+  }
+]

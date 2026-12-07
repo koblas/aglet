@@ -193,5 +193,65 @@
         "line": 49
       }
     }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`gen`'s type argument `T` would be `Option<fs.File>`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 59
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 59
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`apply2`'s type argument `T` would be `Option<fs.File>`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 67
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 67
+      }
+    }
+  },
+  {
+    "code": "E0422",
+    "docs": "agl explain E0422",
+    "fixes": [],
+    "message": "`Option<fs.File>` holds a resource, which can only be matched or propagated with `?`, so `is_some` cannot be called on it: take the resource out with `match`",
+    "related": [],
+    "rule": "resource-stored",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 67
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 67
+      }
+    }
   }
 ]
