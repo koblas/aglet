@@ -1,3 +1,4 @@
 ok    app.test_old_names_the_function
+ok    app.bump.contract
 
-1 test: 1 passed, 0 failed
+2 tests: 2 passed, 0 failed

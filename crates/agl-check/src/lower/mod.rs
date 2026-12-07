@@ -9,6 +9,7 @@
 
 mod body;
 mod codec;
+mod contracts;
 mod mono;
 
 pub(crate) use body::const_value;
@@ -143,11 +144,13 @@ pub(crate) fn program(input: &Input<'_>) -> (Program, Vec<ConstDecl>) {
         let f = body::function(&cx, p.node, p.name, p.map);
         mono.borrow_mut().set(p.id, f);
     }
+    let contract_tests = contracts::contract_tests(input, &ids, &cx_for);
     let mono = mono.into_inner();
     prog.funcs.extend(mono.funcs);
     prog.type_args = mono.type_args;
     prog.codecs = mono.codecs;
     prog.tests = tests(input, &ids);
+    prog.contract_tests = contract_tests;
     prog.std = std_refs.into_inner();
     prog.lambdas = lambdas.into_inner();
     (prog, ids.const_decls)

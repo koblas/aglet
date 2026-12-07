@@ -1,4 +1,8 @@
 FAIL  app.test_a_false_clause_through_add
       src/main.agl:16:3: trap Contract: `ensures m == old(m) + old(m)` is false; m = Money(10), result = ()
+FAIL  app.double.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:16:3: trap Contract: `ensures m == old(m) + old(m)` is false; m = Money(0), result = ()
+      src/main.agl:15:8: contract test: failed for Money(0) after 1 shrink
 
-1 test: 0 passed, 1 failed
+2 tests: 0 passed, 2 failed

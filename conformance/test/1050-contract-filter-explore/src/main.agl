@@ -1,0 +1,11 @@
+module app
+
+// Under `--explore 2` a passing contract test runs at seeds 0 to 2 and
+// reports seed 0; a failing one stops at its first failing seed.
+pub fn identity(n: Int) -> Int
+  ensures result == n
+{ n }
+
+pub fn capped(n: Int) -> Int
+  ensures result <= 10
+{ n }

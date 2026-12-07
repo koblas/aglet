@@ -1,0 +1,11 @@
+ok    app.test_a_source_test_runs_first
+ok    app.halve.contract
+ok    app.eighth.contract
+ok    app.bump.contract
+ok    app.clamp_low.contract
+ok    app.answer.contract
+ok    app.Meter.reset.contract
+ok    app.Meter.Named.label.contract
+ok    app.Meter.Tagged.label.contract
+
+9 tests: 9 passed, 0 failed

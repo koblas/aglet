@@ -1,0 +1,24 @@
+module app
+
+pub type Word = String matching "[a-z]+"
+
+pub type LongWord = Word len 30..=40
+
+pub type Sku = String matching "[A-Z]-[0-9]{3}"
+
+pub type Short = { n: Int }
+
+pub type Late = { by: Int }
+
+pub type SmallSet = Set<Int> len 2..=5
+
+pub type SmallMap = Map<String, Int> len 2..=5
+
+// Ordered by a package `cmp`: the reverse of `n`.
+pub type Rev = { n: Int }
+
+impl Ord for Rev {
+  fn cmp(self, other: Rev) -> Ordering {
+    other.n.cmp(self.n)
+  }
+}

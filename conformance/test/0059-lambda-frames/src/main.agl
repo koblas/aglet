@@ -140,6 +140,7 @@ pub fn codes(rs: List<Result<Int, Missing | Denied>>) -> List<Int> {
 
 // A lambda in an `ensures` clause reads `result` and `old(n)`.
 pub fn upto(n: Int) -> List<Int>
+  requires n < 1_000_000
   ensures result.all(fn(x) { x >= old(n) })
 {
   [n, n + 1]
@@ -147,5 +148,6 @@ pub fn upto(n: Int) -> List<Int>
 
 // `result` read inside the lambda's body is the function's result.
 pub fn top(n: Int) -> Int
+  requires n > -1_000_000
   ensures [n - 1].all(fn(x) { result == x + 1 })
 { n }

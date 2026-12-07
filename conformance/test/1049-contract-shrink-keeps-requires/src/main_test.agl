@@ -1,0 +1,5 @@
+module app
+
+fn test_a_value_over_a_hundred(t: Test) {
+  t.equal(over_hundred(200), want: 200)
+}

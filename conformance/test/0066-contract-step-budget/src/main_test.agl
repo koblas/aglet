@@ -1,0 +1,5 @@
+module app
+
+fn test_one_call(t: Test) {
+  t.equal(sum_to(0), want: 19_900)
+}

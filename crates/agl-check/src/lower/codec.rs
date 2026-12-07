@@ -3,6 +3,8 @@
 //! `json.decode` and `http.json` into a [`Codec`] tree the interpreter
 //! runs. Codecs are interned by type, and a nominal type takes its id
 //! before its parts are lowered, so a recursive type refers to itself.
+//! `t.forall` and contract tests generate values from the same trees
+//! (designs 037 and 427), error unions included.
 
 use super::body::Cx;
 use super::mono::{self, Target, not_built};
@@ -75,56 +77,13 @@ pub(super) fn unbuilt(cx: &Cx<'_>, root: CodecId) -> Option<String> {
             }
             Codec::Newtype { inner: c, .. } | Codec::Refine { base: c, .. } => work.push(*c),
             Codec::Map { key, value, .. } => work.extend([*key, *value]),
-            Codec::Tuple(cs) | Codec::Record { fields: cs, .. } => work.extend(cs),
+            Codec::Tuple(cs) | Codec::Record { fields: cs, .. } | Codec::Union(cs) => {
+                work.extend(cs);
+            }
             Codec::Sum { variants, .. } => work.extend(variants.iter().flatten()),
         }
     }
     None
-}
-
-/// Whether `t.forall` can generate every value the codec at `root`
-/// describes (design `037-doc-examples-and-forall.md`): not when it reaches
-/// a `Map`, a `Set`, a `json.Value`, a `matching` refinement or a codec
-/// that is not built.
-pub(super) fn generated(cx: &Cx<'_>, root: CodecId) -> bool {
-    let m = cx.mono.borrow();
-    let mut seen = vec![false; m.codecs.len()];
-    let mut work = vec![root];
-    while let Some(id) = work.pop() {
-        match seen.get_mut(id as usize) {
-            Some(s) if !*s => *s = true,
-            Some(_) => continue,
-            None => return false,
-        }
-        let Some(c) = m.codecs.get(id as usize) else {
-            return false;
-        };
-        match c {
-            Codec::Unsupported(_) | Codec::Value | Codec::Set { .. } | Codec::Map { .. } => {
-                return false;
-            }
-            Codec::Refine { check, base, .. } => {
-                if matches!(check, Refine::Matching { .. }) {
-                    return false;
-                }
-                work.push(*base);
-            }
-            Codec::Unit
-            | Codec::Bool
-            | Codec::Int(_)
-            | Codec::Float(_)
-            | Codec::Str
-            | Codec::Bytes
-            | Codec::Instant
-            | Codec::Duration => {}
-            Codec::List(c) | Codec::Option { some: c, .. } | Codec::Newtype { inner: c, .. } => {
-                work.push(*c);
-            }
-            Codec::Tuple(cs) | Codec::Record { fields: cs, .. } => work.extend(cs),
-            Codec::Sum { variants, .. } => work.extend(variants.iter().flatten()),
-        }
-    }
-    true
 }
 
 fn push(cx: &Cx<'_>, c: Codec) -> CodecId {
@@ -146,8 +105,8 @@ fn build(cx: &Cx<'_>, t: &Ty) -> Codec {
         Ty::Named(Def::Prelude(n), args) => prelude(cx, n, args),
         Ty::Named(Def::Std(m, n), _) => std_type(cx, m, n),
         Ty::Named(Def::Pkg { module, name }, args) => package(cx, *module, name, args, t),
-        // The checker refuses an error union (E0253).
-        Ty::Union(_) => unsupported("an error union"),
+        // Generated only: the checker refuses one in JSON (E0253).
+        Ty::Union(ts) => Codec::Union(ts.iter().map(|x| codec(cx, x)).collect()),
         Ty::Never | Ty::Fn(..) | Ty::Param(_) | Ty::Var(_) | Ty::Unknown => {
             unsupported("a type that is not Data")
         }

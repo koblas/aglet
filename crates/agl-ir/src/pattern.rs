@@ -44,7 +44,22 @@ pub struct Pattern {
     /// The classes `Inst::Class` indexes, each held once however often
     /// a counted repeat copies it.
     classes: Vec<Class>,
+    /// For each instruction, the fewest scalars read on a way from it to
+    /// `Match`; `u32::MAX` when there is none. What [`Pattern::walk`]
+    /// steers by.
+    to_match: Vec<u32>,
 }
+
+/// What a [`Pattern::walk`] draws from: its caller's generator.
+pub trait Draws {
+    /// A number in `0..n`, uniform; `n` is at least 1.
+    fn below(&mut self, n: u64) -> u64;
+    /// A scalar as an unconstrained generated `String` draws one.
+    fn scalar(&mut self) -> char;
+}
+
+/// The printable ASCII scalars, which a class member is drawn from first.
+const PRINTABLE: (char, char) = (' ', '~');
 
 impl PartialEq for Pattern {
     fn eq(&self, other: &Self) -> bool {
@@ -71,6 +86,9 @@ enum Inst {
 struct Class {
     negated: bool,
     ranges: Vec<(char, char)>,
+    /// `ranges` within printable ASCII, which [`Class::draw`] draws from
+    /// first.
+    printable: Vec<(char, char)>,
 }
 
 impl Class {
@@ -85,9 +103,17 @@ impl Class {
                 _ => merged.push((lo, hi)),
             }
         }
+        let printable = merged
+            .iter()
+            .filter_map(|&(lo, hi)| {
+                let (lo, hi) = (lo.max(PRINTABLE.0), hi.min(PRINTABLE.1));
+                (lo <= hi).then_some((lo, hi))
+            })
+            .collect();
         Class {
             negated,
             ranges: merged,
+            printable,
         }
     }
 
@@ -99,6 +125,96 @@ impl Class {
             .is_some_and(|&(_, hi)| c <= hi);
         inside != self.negated
     }
+
+    /// A member drawn by `d`: nine in ten from the printable ASCII
+    /// members when there are any, else from all of them; `None` when the
+    /// class has none a few draws or a short scan find.
+    fn draw(&self, d: &mut dyn Draws) -> Option<char> {
+        if self.negated {
+            for _ in 0..32 {
+                let c = if d.below(10) == 0 {
+                    d.scalar()
+                } else {
+                    char::from_u32(u32::from(PRINTABLE.0) + u32::try_from(d.below(95)).ok()?)?
+                };
+                if self.contains(c) {
+                    return Some(c);
+                }
+            }
+            return (0u32..0x3000)
+                .filter_map(char::from_u32)
+                .find(|&c| self.contains(c));
+        }
+        let from = if !self.printable.is_empty() && d.below(10) != 0 {
+            &self.printable
+        } else {
+            &self.ranges
+        };
+        let size = |&(lo, hi): &(char, char)| u64::from(u32::from(hi) - u32::from(lo)) + 1;
+        let total: u64 = from.iter().map(size).sum();
+        if total == 0 {
+            return None;
+        }
+        let mut k = d.below(total);
+        for r in from {
+            let n = size(r);
+            if k < n {
+                let at = u32::from(r.0) + u32::try_from(k).ok()?;
+                // A range across the surrogates may land in them.
+                return char::from_u32(at).or(Some(r.0));
+            }
+            k -= n;
+        }
+        None
+    }
+}
+
+/// For each instruction of `prog`, the fewest scalars read on a way from
+/// it to `Match` (`u32::MAX` for none): a 0-1 breadth-first search over
+/// the reversed program.
+fn distances(prog: &[Inst]) -> Vec<u32> {
+    let n = prog.len();
+    let mut back: Vec<Vec<(usize, u32)>> = vec![Vec::new(); n];
+    let mut add = |from: usize, to: Option<usize>, w: u32| {
+        if let Some(slot) = to.filter(|&t| t < n).and_then(|t| back.get_mut(t)) {
+            slot.push((from, w));
+        }
+    };
+    let mut queue = std::collections::VecDeque::new();
+    let mut dist = vec![u32::MAX; n];
+    for (pc, inst) in prog.iter().enumerate() {
+        match inst {
+            Inst::Char(_) | Inst::Any | Inst::Class(_) => add(pc, pc.checked_add(1), 1),
+            Inst::Split(a, b) => {
+                add(pc, pc.checked_add_signed(*a), 0);
+                add(pc, pc.checked_add_signed(*b), 0);
+            }
+            Inst::Jmp(a) => add(pc, pc.checked_add_signed(*a), 0),
+            Inst::Match => {
+                if let Some(d) = dist.get_mut(pc) {
+                    *d = 0;
+                }
+                queue.push_back(pc);
+            }
+        }
+    }
+    while let Some(pc) = queue.pop_front() {
+        let here = dist.get(pc).copied().unwrap_or(u32::MAX);
+        for &(from, w) in back.get(pc).map(Vec::as_slice).unwrap_or_default() {
+            let via = here.saturating_add(w);
+            if let Some(d) = dist.get_mut(from)
+                && via < *d
+            {
+                *d = via;
+                if w == 0 {
+                    queue.push_front(from);
+                } else {
+                    queue.push_back(from);
+                }
+            }
+        }
+    }
+    dist
 }
 
 /// A parsed pattern node; children always precede their parent in the
@@ -135,11 +251,68 @@ impl Pattern {
         };
         let root = p.parse()?;
         let (prog, classes) = compile(&mut p.nodes, root)?;
+        let to_match = distances(&prog);
         Ok(Pattern {
             source: source.to_string(),
             prog,
             classes,
+            to_match,
         })
+    }
+
+    /// A text the pattern matches, made by a random walk over its program
+    /// (design 427), or `None` when the walk takes more than `max_steps`
+    /// instructions or meets a class with no member. Below `target`
+    /// scalars, a split avoids the branch that can reach `Match` reading
+    /// nothing more when the other must read; otherwise it draws a
+    /// branch. At or past `target` it takes the branch nearer `Match`.
+    /// `.` and classes draw a member, printable ASCII first.
+    pub fn walk(&self, target: usize, max_steps: usize, d: &mut dyn Draws) -> Option<String> {
+        let mut out = String::new();
+        let mut len = 0usize;
+        let mut pc = 0usize;
+        let dist = |pc: Option<usize>| {
+            pc.and_then(|p| self.to_match.get(p).copied())
+                .unwrap_or(u32::MAX)
+        };
+        for _ in 0..max_steps {
+            match self.prog.get(pc)? {
+                Inst::Match => return Some(out),
+                Inst::Char(c) => {
+                    out.push(*c);
+                    len += 1;
+                    pc += 1;
+                }
+                Inst::Any => {
+                    out.push(d.scalar());
+                    len += 1;
+                    pc += 1;
+                }
+                Inst::Class(k) => {
+                    out.push(self.classes.get(*k)?.draw(d)?);
+                    len += 1;
+                    pc += 1;
+                }
+                Inst::Jmp(a) => pc = pc.checked_add_signed(*a)?,
+                Inst::Split(a, b) => {
+                    let (x, y) = (pc.checked_add_signed(*a), pc.checked_add_signed(*b));
+                    let (dx, dy) = (dist(x), dist(y));
+                    let second = if dx == u32::MAX || dy == u32::MAX {
+                        dx == u32::MAX
+                    } else if len >= target {
+                        dy < dx
+                    } else if dx == 0 && dy > 0 {
+                        true
+                    } else if dy == 0 && dx > 0 {
+                        false
+                    } else {
+                        d.below(2) == 1
+                    };
+                    pc = if second { y? } else { x? };
+                }
+            }
+        }
+        None
     }
 
     /// The decoded pattern text.
@@ -1255,5 +1428,119 @@ mod tests {
         assert!(matches(&deep, "a"));
         let open = "(".repeat(100_000);
         assert_eq!(construct(&open), "(");
+    }
+
+    /// A small linear congruential stream, enough to vary the walks.
+    struct Lcg(u64);
+
+    impl Draws for Lcg {
+        fn below(&mut self, n: u64) -> u64 {
+            self.0 = self
+                .0
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (self.0 >> 33) % n
+        }
+        fn scalar(&mut self) -> char {
+            'é'
+        }
+    }
+
+    #[test]
+    fn a_walk_reaches_its_target_and_stops_there() {
+        let p = Pattern::parse("[a-z]+").unwrap();
+        let mut d = Lcg(7);
+        for t in [1, 5, 35] {
+            let s = p.walk(t, 4_096, &mut d).unwrap();
+            assert_eq!(s.chars().count(), t);
+            assert!(p.is_match(&s), "{s}");
+        }
+        // Below the target, a loop's exit is avoided only while another
+        // branch must read.
+        let p = Pattern::parse("[a-z]+@[a-z]+").unwrap();
+        for _ in 0..20 {
+            let s = p.walk(12, 4_096, &mut d).unwrap();
+            assert!(p.is_match(&s) && s.chars().count() >= 12, "{s}");
+        }
+    }
+
+    #[test]
+    fn walks_match_every_construct() {
+        let mut d = Lcg(3);
+        for src in [
+            "[A-Z]-[0-9]{3}",
+            "(ab|c)*d?",
+            "[^0-9]+",
+            "a.c",
+            "x{2,5}",
+            "",
+            "(a|b)?",
+        ] {
+            let p = Pattern::parse(src).unwrap();
+            for t in 0..6 {
+                let s = p.walk(t, 4_096, &mut d).unwrap();
+                assert!(p.is_match(&s), "{src}: {s:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_walk_past_its_step_cap_gives_none() {
+        let p = Pattern::parse("[a-z]+").unwrap();
+        assert_eq!(p.walk(10_000, 100, &mut Lcg(1)), None);
+    }
+
+    /// Draws that always answer the same: `below(n)` is `pick.min(n - 1)`.
+    struct Fixed {
+        pick: u64,
+        scalar: char,
+    }
+
+    impl Draws for Fixed {
+        fn below(&mut self, n: u64) -> u64 {
+            self.pick.min(n - 1)
+        }
+        fn scalar(&mut self) -> char {
+            self.scalar
+        }
+    }
+
+    #[test]
+    fn a_negated_class_no_draw_meets_falls_back_to_a_scan() {
+        // Every draw is printable ASCII, which `[^ -~]` refuses.
+        let p = Pattern::parse("[^ -~]+").unwrap();
+        let mut d = Fixed {
+            pick: 0,
+            scalar: 'b',
+        };
+        assert_eq!(p.walk(2, 4_096, &mut d).as_deref(), Some("\0\0"));
+        // A draw the class takes is kept.
+        let mut d = Fixed {
+            pick: 0,
+            scalar: 'é',
+        };
+        assert_eq!(p.walk(1, 4_096, &mut d).as_deref(), Some("é"));
+    }
+
+    #[test]
+    fn a_member_drawn_among_the_surrogates_is_the_range_start() {
+        let p = Pattern::parse("[\u{D7FF}-\u{E000}]").unwrap();
+        let mut d = Fixed {
+            pick: 1,
+            scalar: 'b',
+        };
+        assert_eq!(p.walk(1, 4_096, &mut d).as_deref(), Some("\u{D7FF}"));
+        let mut d = Fixed {
+            pick: 0x801,
+            scalar: 'b',
+        };
+        assert_eq!(p.walk(1, 4_096, &mut d).as_deref(), Some("\u{E000}"));
+    }
+
+    #[test]
+    fn distances_count_the_scalars_left_to_read() {
+        let p = Pattern::parse("ab|c").unwrap();
+        assert_eq!(p.to_match.first(), Some(&1));
+        assert_eq!(p.to_match.last(), Some(&0));
     }
 }

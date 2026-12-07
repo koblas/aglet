@@ -152,6 +152,7 @@ fn halve(n: Int) -> Int
 }
 
 fn bump(n: mut Int)
+  requires n < 1_000_000
   ensures n == old(n) + 1
 {
   n = n + 1
@@ -183,6 +184,7 @@ type Meter = { reading: Int }
 impl Meter {
   fn advance(self, by: Int) -> Meter
     requires by >= 0
+    requires self.reading < 1_000_000 && by < 1_000_000
     ensures result.reading >= self.reading
   {
     Meter(self.reading + by)

@@ -2,5 +2,7 @@ ok    app.test_frames
 ok    app.test_mut_parameter
 ok    app.test_taken
 ok    app.test_more_shapes
+ok    app.upto.contract
+ok    app.top.contract
 
-4 tests: 4 passed, 0 failed
+6 tests: 6 passed, 0 failed

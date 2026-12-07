@@ -21,6 +21,7 @@ impl Ord for Money {
 
 // Both operands are `old`, so the operator's type comes from `old` alone.
 pub fn double(m: mut Money)
+  requires m.value > -1_000_000 && m.value < 1_000_000
   ensures m == old(m) + old(m)
 {
   m = Money(m.value * 2 + 1)
@@ -35,6 +36,7 @@ pub fn raise(m: mut Money; floor: Money)
 
 // `old` inside `old` reads the value on entry (OL-3).
 pub fn triple(m: mut Money)
+  requires m.value > -1_000_000 && m.value < 1_000_000
   ensures m == old(old(m)) + old(m) + old(m)
 {
   m = Money(m.value * 3 + 2)
