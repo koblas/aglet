@@ -1,0 +1,126 @@
+module app
+
+pub type Box<T> = { item: T }
+
+impl<T: Show> Show for Box<T> {
+  fn show(self) -> String
+    traps Todo
+}
+
+pub type Late = { by: Int }
+
+impl Show for Late {
+  fn show(self) -> String
+}
+
+pub type Lost = { id: Int }
+
+impl Show for Lost {
+  fn show(self) -> String
+    traps Todo
+}
+
+pub type Money = { cents: Int }
+
+impl Add for Money {
+  fn add(self, other: Money) -> Money
+}
+
+impl Ord for Money {
+  fn cmp(self, other: Money) -> Ordering
+}
+
+impl Show for Money {
+  fn show(self) -> String
+}
+
+pub type Other = { n: Int }
+
+impl Mul for Other {
+  fn mul(self, other: Other) -> Other
+    traps Assertion
+}
+
+impl Ord for Other {
+  fn cmp(self, other: Other) -> Ordering
+    traps Assertion
+}
+
+impl Show for Other {
+  fn show(self) -> String
+    traps Todo
+}
+
+impl Sub for Other {
+  fn sub(self, other: Other) -> Other
+    traps Todo
+}
+
+pub resource type Out = { sent: Int }
+
+impl stream.Sink for Out {
+  fn drain(mut self, data: Bytes) -> Result<(), Cancelled | stream.Error>
+    reaches Out
+  fn finish(take self) -> Result<(), Cancelled | stream.Error>
+    reaches Out
+    traps Todo
+}
+
+pub type Short = List<Int> len 0..3
+
+impl Show for Short {
+  fn show(self) -> String
+    traps Todo
+}
+
+pub type Src = { left: Int }
+
+impl stream.Source for Src {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, Cancelled | stream.Error>
+    traps Assertion
+}
+
+pub fn boxed(b: Box<Money>) -> String
+  traps Todo
+
+pub fn cheaper(a: Money; b: Money) -> Bool
+
+pub fn consume(r: stream.Reader<stream.Boxed>) -> Result<Option<Bytes>, Cancelled | stream.Error>
+  reaches stream.Boxed, stream.Reader
+  traps Assertion, Todo
+
+pub fn explain(failure: Result<Int, Late | Lost>) -> String
+  traps Todo
+
+pub fn finished(w: take stream.Writer<stream.Boxed>) -> Result<(), Cancelled | stream.Error>
+  reaches stream.Boxed, stream.Writer
+  traps Assertion, Todo
+
+pub fn gap(a: Other; b: Other) -> Other
+  traps Todo
+
+pub fn has(xs: List<Other>, x: Other) -> Bool
+
+pub fn label(m: Money) -> String
+
+pub fn least<T: Ord>(a: T; b: T) -> Bool
+  traps Assertion
+
+pub fn lookup(m: Map<Other, Int>, k: Other) -> Option<Int>
+  traps Assertion
+
+pub fn member(s: Set<Money>, x: Money) -> Bool
+
+pub fn ranked(xs: List<Other>) -> List<Other>
+  traps Assertion
+
+pub fn ranked_money(xs: List<Money>) -> List<Money>
+
+pub fn scale(a: Other; b: Other) -> Other
+  traps Assertion
+
+pub fn short(s: Short) -> String
+  traps Todo
+
+pub fn total(a: Money; b: Money) -> Money

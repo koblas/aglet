@@ -1,0 +1,8 @@
+[package]
+name = "app"
+
+[dependencies]
+plain = { path = "../plain" }
+
+[grants]
+foreign = ["app"]

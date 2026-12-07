@@ -1,0 +1,15 @@
+module app
+
+pub type Money = { cents: Int }
+
+impl Ord for Money {
+  fn cmp(self, other: Money) -> Ordering {
+    assert self.cents >= 0, "money is not negative"
+    return self.cents.cmp(other.cents)
+  }
+}
+
+// `sort` runs `Money.cmp`, which asserts: narrowing keeps that trap.
+pub fn ranked(xs: List<Money>) -> List<Money> {
+  xs.sort()
+}

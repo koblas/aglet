@@ -5,9 +5,10 @@
 //! The answer over-approximates. A function reaches every package function
 //! its body names or calls; a call that dispatches through an interface
 //! reaches that method of every package impl; an operator, an `f` literal
-//! placeholder, or a prelude or std call (which may call back through a
-//! bound), given a value whose type may hold a package type, reaches the
-//! package impls of the prelude interfaces. The std adds no trap of its
+//! placeholder, or a call's bound reaches the impl of that interface for
+//! the types it is given, or, on a type parameter or an undecided type,
+//! every package impl of it (design 069). A function that owns a foreign
+//! resource may abandon it, which runs its C symbol. The std adds no trap of its
 //! own but where its signature has a contract, and no contract is proved
 //! statically, so every `requires` and `ensures` can trap. A dependency is
 //! not checked here, so using one, or dispatching on a value that may be of
@@ -24,10 +25,6 @@ use std::collections::{HashMap, HashSet};
 /// A function or constant: its unit and its `FnDecl`, `ForeignDecl` or
 /// `ConstDecl` node.
 pub(crate) type FnId = (usize, u32);
-
-/// One node stands for every package impl implicit dispatch can run, so
-/// each site adds one edge, not one per impl.
-const IMPLICIT_HUB: FnId = (usize::MAX, 0);
 
 /// One node stands for every function taken as a value and every function
 /// holding a lambda: what a call through a function value may run.
@@ -65,16 +62,6 @@ impl Facts {
     }
 }
 
-/// The prelude interfaces whose methods an operator, an interpolation or
-/// a std call may run.
-const IMPLICIT: &[(&str, &str)] = &[
-    ("Ord", "cmp"),
-    ("Show", "show"),
-    ("Add", "add"),
-    ("Sub", "sub"),
-    ("Mul", "mul"),
-];
-
 /// The solved facts of every package function.
 #[derive(Default)]
 pub(crate) struct Graph {
@@ -108,12 +95,17 @@ pub(crate) fn build(
         foreign: dep_foreign,
     };
     let mut own: HashMap<FnId, Facts> = HashMap::new();
+    // The functions owning a value that may be a foreign resource.
+    let mut maybe: Vec<FnId> = Vec::new();
     let mut edges: HashMap<FnId, HashSet<FnId>> = HashMap::new();
     let mut taken: HashSet<FnId> = HashSet::new();
-    let implicit_targets: Vec<FnId> = IMPLICIT
-        .iter()
-        .flat_map(|(i, m)| methods_of(env, &Def::Prelude(i), m))
-        .collect();
+    // One node per interface stands for every package impl of it that
+    // dispatch on an unknown type can run, so each site adds one edge,
+    // not one per impl.
+    let mut hubs: Vec<Def> = Vec::new();
+    // A value that may be a foreign resource is one only if the package
+    // declares a foreign resource type, or a dependency may.
+    let mut maybe_foreign = dep_foreign;
     for (u, unit) in units.iter().enumerate() {
         let Some(ast) = unit.ast() else { continue };
         let empty = Vec::new();
@@ -141,6 +133,8 @@ pub(crate) fn build(
                 current = Some((n, id));
                 let facts = own.entry(id).or_default();
                 facts.foreign |= kind == Some(SyntaxKind::ForeignDecl);
+                maybe_foreign |=
+                    kind == Some(SyntaxKind::ForeignDecl) && ast.has_keyword(n, Keyword::Resource);
                 continue;
             }
             let Some((_, id)) = current else { continue };
@@ -174,7 +168,25 @@ pub(crate) fn build(
                     own.entry(from).or_default().join(&dependency);
                     continue;
                 }
-                Reach::Implicit => vec![IMPLICIT_HUB],
+                Reach::Dispatch(it) => vec![(it.unit, it.node)],
+                Reach::Hub(iface) => {
+                    let i = match hubs.iter().position(|h| h == iface) {
+                        Some(i) => i,
+                        None => {
+                            hubs.push(iface.clone());
+                            hubs.len() - 1
+                        }
+                    };
+                    vec![hub(i)]
+                }
+                Reach::Foreign => {
+                    own.entry(from).or_default().foreign = true;
+                    continue;
+                }
+                Reach::MaybeForeign => {
+                    maybe.push(from);
+                    continue;
+                }
                 Reach::Taken(it) => {
                     // Naming a function as a value also reaches it: the
                     // holder may call it through the value.
@@ -201,13 +213,26 @@ pub(crate) fn build(
         }
     }
     edges.entry(VALUE_HUB).or_default().extend(taken);
-    if edges.values().any(|tos| tos.contains(&IMPLICIT_HUB)) {
-        edges
-            .entry(IMPLICIT_HUB)
-            .or_default()
-            .extend(implicit_targets);
+    for (i, iface) in hubs.iter().enumerate() {
+        let targets: Vec<FnId> = env
+            .live_impls()
+            .filter(|e| e.iface.as_ref() == Some(iface))
+            .flat_map(|e| e.methods.values())
+            .map(|it| (it.unit, it.node))
+            .collect();
+        edges.entry(hub(i)).or_default().extend(targets);
+    }
+    if maybe_foreign {
+        for f in maybe {
+            own.entry(f).or_default().foreign = true;
+        }
     }
     solve(own, &edges)
+}
+
+/// The hub node of the `i`th interface dispatch reached on an unknown type.
+fn hub(i: usize) -> FnId {
+    (usize::MAX - 1, u32::try_from(i).unwrap_or(u32::MAX))
 }
 
 /// The function whose span holds `span`, from `fns` sorted by start.

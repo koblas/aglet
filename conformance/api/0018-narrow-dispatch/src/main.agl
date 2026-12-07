@@ -1,0 +1,167 @@
+module app
+
+import std.stream
+
+pub type Money = { cents: Int }
+
+pub type Other = { n: Int }
+
+impl Ord for Money {
+  fn cmp(self, other: Money) -> Ordering {
+    self.cents.cmp(other.cents)
+  }
+}
+
+impl Show for Money {
+  fn show(self) -> String { f"{self.cents}" }
+}
+
+impl Ord for Other {
+  fn cmp(self, other: Other) -> Ordering {
+    assert self.n >= 0, "counts are not negative"
+    return self.n.cmp(other.n)
+  }
+}
+
+impl Show for Other {
+  fn show(self) -> String { todo }
+}
+
+// `<` on `Money` runs `Money.cmp` only, not `Other.cmp`.
+pub fn cheaper(a: Money; b: Money) -> Bool {
+  a < b
+}
+
+// `f"{m}"` runs `Money.show` only, not `Other.show`.
+pub fn label(m: Money) -> String { f"{m}" }
+
+// `sort` is bounded by `Ord`: it runs `Other.cmp`.
+pub fn ranked(xs: List<Other>) -> List<Other> {
+  xs.sort()
+}
+
+// The same `sort` on `List<Money>` runs only `Money.cmp`.
+pub fn ranked_money(xs: List<Money>) -> List<Money> {
+  xs.sort()
+}
+
+// `contains` is bounded by `Data`, whose equality is built in.
+pub fn has(xs: List<Other>, x: Other) -> Bool {
+  xs.contains(x)
+}
+
+// A type parameter may be any type with the bound: every `Ord` impl.
+pub fn least<T: Ord>(a: T; b: T) -> Bool {
+  a < b
+}
+
+impl Add for Money {
+  fn add(self, other: Money) -> Money {
+    Money(self.cents + other.cents)
+  }
+}
+
+impl Sub for Other {
+  fn sub(self, other: Other) -> Other { todo }
+}
+
+impl Mul for Other {
+  fn mul(self, other: Other) -> Other {
+    assert other.n != 0, "a factor is not zero"
+    return Other(self.n * other.n)
+  }
+}
+
+// Each operator calls its own interface: `+` on `Money` runs `Money.add`.
+pub fn total(a: Money; b: Money) -> Money {
+  a + b
+}
+
+// `-` runs `Other.sub` only, not `Other.mul`.
+pub fn gap(a: Other; b: Other) -> Other {
+  a - b
+}
+
+// `*` runs `Other.mul` only, not `Other.sub`.
+pub fn scale(a: Other; b: Other) -> Other {
+  a * b
+}
+
+pub type Late = { by: Int }
+
+pub type Lost = { id: Int }
+
+impl Show for Late {
+  fn show(self) -> String { "late" }
+}
+
+impl Show for Lost {
+  fn show(self) -> String { todo }
+}
+
+// A union shows through each member's impl.
+pub fn explain(failure: Result<Int, Late | Lost>) -> String {
+  match failure {
+    Ok(n) => f"{n}",
+    Err(e) => f"{e}",
+  }
+}
+
+pub type Box<T> = { item: T }
+
+impl<T: Show> Show for Box<T> {
+  fn show(self) -> String { f"[{self.item}]" }
+}
+
+// `Box.show` shows its item through a bound: every `Show` impl.
+pub fn boxed(b: Box<Money>) -> String { f"{b}" }
+
+// A `Map` orders its keys with their `Ord`, whatever the method.
+pub fn lookup(m: Map<Other, Int>, k: Other) -> Option<Int> {
+  m.get(k)
+}
+
+pub fn member(s: Set<Money>, x: Money) -> Bool {
+  s.has(x)
+}
+
+pub type Src = { left: Int }
+
+impl stream.Source for Src {
+  fn fill(mut self, buffer: mut Bytes; max: Positive)
+    -> Result<Option<Positive>, stream.Error | Cancelled>
+  {
+    assert self.left >= 0, "never below zero"
+    return Ok(None)
+  }
+}
+
+// A `stream.Boxed` hides a source: every package `stream.Source` impl.
+pub fn consume(r: stream.Reader<stream.Boxed>) -> Result<Option<Bytes>, stream.Error | Cancelled> {
+  r.read(max: 10)
+}
+
+// A refinement's own impl stands where its base has none.
+pub type Short = List<Int> len 0..3
+
+impl Show for Short {
+  fn show(self) -> String { todo }
+}
+
+pub fn short(s: Short) -> String { f"{s}" }
+
+pub resource type Out = { sent: Int }
+
+impl stream.Sink for Out {
+  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+    Ok(())
+  }
+
+  fn finish(take self) -> Result<(), stream.Error | Cancelled> { todo }
+}
+
+// A `stream.Boxed` hides a sink too: every package `stream.Sink` impl
+// (`Out.finish`'s `todo`), and every source.
+pub fn finished(w: take stream.Writer<stream.Boxed>) -> Result<(), stream.Error | Cancelled> {
+  w.finish()
+}

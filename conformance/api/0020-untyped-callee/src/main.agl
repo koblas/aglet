@@ -1,0 +1,32 @@
+module app
+
+import plain.text
+
+foreign fn c_len(n: Int) -> Int = "c_len"
+
+pub type Money = { cents: Int }
+
+impl Ord for Money {
+  fn cmp(self, other: Money) -> Ordering {
+    assert self.cents >= 0, "x"
+    return self.cents.cmp(other.cents)
+  }
+}
+
+impl Show for Money {
+  fn show(self) -> String { f"{c_len(self.cents)}" }
+}
+
+// A dependency's function has no signature here: it may call any
+// interface `Money` implements, and `Money.show` calls C.
+pub fn hand(m: Money) -> Int {
+  text.render(m)
+}
+
+pub fn wrapped(m: Option<Money>) -> Int {
+  text.render(m)
+}
+
+// No foreign resource type is declared and no dependency is granted:
+// a type parameter is not one.
+pub fn keep<T>(x: take T) {}

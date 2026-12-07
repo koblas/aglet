@@ -1,0 +1,83 @@
+module app
+
+import std.json
+
+pub type Other = { n: Int }
+
+impl Ord for Other {
+  fn cmp(self, other: Other) -> Ordering {
+    assert self.n >= 0, "x"
+    return self.n.cmp(other.n)
+  }
+}
+
+// Past the walk's depth cap what a type holds is not known: decoding
+// builds the set, which orders its elements with `Other.cmp`.
+pub fn deep(text: String) -> Bool {
+  json.decode<
+      Option<
+        Option<
+          Option<
+            Option<
+              Option<
+                Option<
+                  Option<
+                    Option<
+                      Option<
+                        Option<
+                          Option<
+                            Option<
+                              Option<
+                                Option<
+                                  Option<
+                                    Option<
+                                      Option<
+                                        Option<
+                                          Option<
+                                            Option<
+                                              Option<
+                                                Option<
+                                                  Option<
+                                                    Option<
+                                                      Option<
+                                                        Option<
+                                                          Option<
+                                                            Option<
+                                                              Option<
+                                                                Option<
+                                                                  Option<
+                                                                    Option<Option<Set<Other>>>,
+                                                                  >,
+                                                                >,
+                                                              >,
+                                                            >,
+                                                          >,
+                                                        >,
+                                                      >,
+                                                    >,
+                                                  >,
+                                                >,
+                                              >,
+                                            >,
+                                          >,
+                                        >,
+                                      >,
+                                    >,
+                                  >,
+                                >,
+                              >,
+                            >,
+                          >,
+                        >,
+                      >,
+                    >,
+                  >,
+                >,
+              >,
+            >,
+          >,
+        >,
+      >,
+    >(text)
+    .is_ok()
+}

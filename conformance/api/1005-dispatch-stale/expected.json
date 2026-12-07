@@ -1,0 +1,43 @@
+[
+  {
+    "code": "E0930",
+    "docs": "agl explain E0930",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "module app\n\npub type Money = { cents: Int }\n\nimpl Ord for Money {\n  fn cmp(self, other: Money) -> Ordering\n    traps Assertion\n}\n\npub fn ranked(xs: List<Money>) -> List<Money>\n  traps Assertion\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 11
+              },
+              "file": "src/api.agli",
+              "start": {
+                "col": 1,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "run `agl api`"
+      }
+    ],
+    "message": "`src/api.agli` is stale: it no longer matches the module's public interface",
+    "related": [],
+    "rule": "api-stale",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 1,
+        "line": 11
+      },
+      "file": "src/api.agli",
+      "start": {
+        "col": 1,
+        "line": 11
+      }
+    }
+  }
+]

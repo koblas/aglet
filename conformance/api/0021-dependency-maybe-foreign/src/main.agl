@@ -1,0 +1,8 @@
+module app
+
+// A granted dependency may declare a foreign resource type: an owned
+// type parameter may be one.
+pub fn keep<T>(x: take T) {}
+
+// Lent: its owner abandons it.
+pub fn lent<T>(x: T) {}

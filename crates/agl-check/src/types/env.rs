@@ -43,6 +43,9 @@ pub(crate) struct Env<'a> {
     /// checked unless a caller names one; `None` (lowering) lets every
     /// opaque type count.
     pub(crate) json_home: std::cell::Cell<Option<usize>>,
+    /// Whether `agl api` asked for the run: the type pass records the
+    /// reach sites only the interface files read (design 069).
+    pub(crate) api: bool,
     /// [`Env::wraps_resources`] per package type, by module and name.
     pub(crate) wraps_memo: std::cell::RefCell<std::collections::HashMap<(usize, Rc<str>), bool>>,
     /// [`Env::holds`]'s answer per question and type: a type that grows

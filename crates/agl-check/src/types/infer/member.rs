@@ -110,9 +110,11 @@ impl Walk<'_, '_> {
             return self.union_call(n, ms, bt, member, span);
         }
         let call = self.is_callee(n);
-        if STD_CONTRACTS.contains(&format!("{}.{member}", self.head_name(bt)).as_str()) {
+        if self.env.api
+            && STD_CONTRACTS.contains(&format!("{}.{member}", self.head_name(bt)).as_str())
+        {
             let at = self.ast.span(n);
-            self.reach.push((at, super::Reach::StdContract));
+            self.push_reach(at, super::Reach::StdContract);
         }
         match self.env.member(bt, member, call) {
             Found::Own(it) => {
@@ -199,7 +201,7 @@ impl Walk<'_, '_> {
             Found::Bound(b) => self.bound_call(n, bt, member, &b, span),
             Found::Prelude(sig) => {
                 let at = self.ast.span(n);
-                self.implicit_reach(at, bt);
+                self.method_site(at, member, bt);
                 // The real `Io` is for integration test files only.
                 if member == "system" && !self.env.pkg.is_integration(self.unit) {
                     self.error(
@@ -253,7 +255,7 @@ impl Walk<'_, '_> {
                     return Ty::Unknown;
                 }
                 let at = self.ast.span(n);
-                self.implicit_reach(at, bt);
+                self.open_site(at, bt);
                 self.no_member(n, bt, member, span, std_origin);
                 // A field of a std record, whose body is not typed yet
                 // (#149): read by name at run time (design 037, SM-1).
@@ -360,7 +362,7 @@ impl Walk<'_, '_> {
     /// function reached through a value (decision SL-7).
     fn std_call(&mut self, n: u32, bt: &Ty, member: &str, sig: &Sig, span: Span) -> Ty {
         let at = self.ast.span(n);
-        self.implicit_reach(at, bt);
+        self.method_site(at, member, bt);
         if sig.receiver.is_none() {
             let tn = self.head_name(&self.env.root(bt));
             self.member_error(

@@ -1,0 +1,6 @@
+module app
+
+pub fn keep<T>(x: take T)
+  foreign
+
+pub fn lent<T>(x: T)

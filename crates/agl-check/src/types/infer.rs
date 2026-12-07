@@ -34,6 +34,7 @@ mod exhaust;
 mod interval;
 mod linear;
 mod pattern;
+mod reach;
 mod select;
 mod wrapped;
 
@@ -255,6 +256,9 @@ pub(crate) struct Walk<'e, 'a> {
     /// Every package function a body reaches, by the node that reaches it
     /// (design 026).
     reach: Vec<(Span, Reach)>,
+    /// The `agl api` sites resolved once the file's types are settled
+    /// (design 069).
+    api_sites: Vec<(Span, reach::Site)>,
     /// Callee nodes that name a package function or constant.
     item_reached: HashSet<u32>,
     /// Every node naming a package function, with the function.
@@ -330,9 +334,19 @@ pub(crate) enum Reach {
     Dependency,
     /// A std function whose DOC-SPEC 13 signature has a contract.
     StdContract,
-    /// A prelude or std call, operator or interpolation that may run a
-    /// package impl of a prelude interface (`cmp`, `show`, `add`, …).
-    Implicit,
+    /// An impl method implicit dispatch may run: an operator, an
+    /// interpolation, or a call's bound on a package type (design 069).
+    Dispatch(crate::items::Item),
+    /// Every package impl of an interface: dispatch on a type parameter
+    /// or an undecided type (design 069).
+    Hub(Def),
+    /// The holder owns a foreign resource, whose abandon action is C
+    /// (design 069).
+    Foreign,
+    /// The holder owns a value that may be a foreign resource (a type
+    /// parameter, an undecided type, a `stream.Boxed`): foreign when the
+    /// package declares a foreign resource type or a dependency may.
+    MaybeForeign,
     /// A function named as a value rather than called: a call through a
     /// function value may run it.
     Taken(crate::items::Item),
@@ -344,6 +358,18 @@ pub(crate) enum Reach {
     /// Dispatch on a value whose type may be a dependency's (a type
     /// parameter or an untyped value), so it may run the dependency's code.
     Open,
+}
+
+impl Reach {
+    /// Whether only `agl api` reads it: `agl check` reads the items,
+    /// methods and function values for E0260, and lowering the items
+    /// (design 069).
+    pub(crate) fn api_only(&self) -> bool {
+        !matches!(
+            self,
+            Reach::Item(_) | Reach::Method(..) | Reach::Taken(_) | Reach::ValueCall
+        )
+    }
 }
 
 /// One inferred type argument awaiting its bounds: the variable, the
@@ -437,6 +463,7 @@ pub(crate) fn check_file(
         closure_vars: HashSet::new(),
         lin: linear::Facts::default(),
         reach: Vec::new(),
+        api_sites: Vec::new(),
         item_reached: HashSet::new(),
         fn_sites: Vec::new(),
         called: HashSet::new(),
@@ -491,6 +518,7 @@ pub(crate) fn check_file(
     }
     w.settle_dispatch_facts();
     w.settle_refine_sites();
+    w.settle_api_reach();
     Typed {
         facts: w.facts,
         values: w.values,
@@ -2463,11 +2491,11 @@ impl Walk<'_, '_> {
     fn taken_functions(&mut self) {
         for (n, it) in std::mem::take(&mut self.fn_sites) {
             if !self.called.contains(&n) {
-                let r = match it {
-                    Some(it) => Reach::Taken(it),
-                    None => Reach::TakenDependency,
-                };
-                self.reach.push((self.ast.span(n), r));
+                let span = self.ast.span(n);
+                match it {
+                    Some(it) => self.push_reach(span, Reach::Taken(it)),
+                    None => self.push_reach(span, Reach::TakenDependency),
+                }
             }
         }
     }
@@ -2476,42 +2504,13 @@ impl Walk<'_, '_> {
     fn record_reach(&mut self, n: u32, it: &crate::items::Item) {
         self.facts.items.insert(n, *it);
         let span = self.ast.span(n);
-        self.reach.push((span, Reach::Item(*it)));
+        self.push_reach(span, Reach::Item(*it));
         self.item_reached.insert(n);
         if matches!(
             it.kind,
             crate::items::ItemKind::Fn | crate::items::ItemKind::Foreign
         ) {
             self.fn_sites.push((n, Some(*it)));
-        }
-    }
-
-    /// Records, at `span`, that a value of type `t` handed to code outside
-    /// the package (an operator, an interpolation, a prelude or std call)
-    /// may run a package impl, unless `t` holds no package type, type
-    /// parameter or undecided type.
-    fn implicit_reach(&mut self, span: Span, t: &Ty) {
-        let mut stack = vec![self.tab.resolve(t)];
-        let mut user = false;
-        while let Some(t) = stack.pop() {
-            match t {
-                Ty::Param(_) | Ty::Unknown | Ty::Var(_) => {
-                    self.reach.push((span, Reach::Implicit));
-                    self.reach.push((span, Reach::Open));
-                    return;
-                }
-                Ty::Named(Def::Pkg { .. }, _) => user = true,
-                Ty::Named(_, args) => stack.extend(args),
-                Ty::Tuple(ts) | Ty::Union(ts) => stack.extend(ts),
-                Ty::Fn(ps, r) => {
-                    stack.extend(ps.into_iter().map(|(_, t)| t));
-                    stack.push(*r);
-                }
-                _ => {}
-            }
-        }
-        if user {
-            self.reach.push((span, Reach::Implicit));
         }
     }
 
@@ -2548,8 +2547,8 @@ impl Walk<'_, '_> {
         }
     }
 
-    /// An argument of a call whose callee is not a package function may
-    /// reach package impls through the callee's bounds.
+    /// An argument of a call whose callee has no signature may reach any
+    /// package impl of the prelude interfaces.
     fn arg_reach(&mut self, n: u32, t: &Ty) {
         let call = self
             .frames
@@ -2559,12 +2558,14 @@ impl Walk<'_, '_> {
         let Some(call) = call.filter(|f| f.kind == Some(SyntaxKind::CallExpr)) else {
             return;
         };
-        let resolved = call
-            .kids
-            .first()
-            .is_some_and(|(c, _)| self.item_reached.contains(c));
-        if !resolved {
-            self.implicit_reach(self.ast.span(n), t);
+        // A callee with a signature calls package code only through its
+        // bounds (recorded with them) or a function value; one with no
+        // signature may call anything.
+        let untyped = call.kids.first().is_some_and(|(c, ct)| {
+            !self.item_reached.contains(c) && matches!(self.tab.shallow(ct), Ty::Unknown)
+        });
+        if untyped {
+            self.open_site(self.ast.span(n), t);
         }
     }
 
@@ -2572,15 +2573,14 @@ impl Walk<'_, '_> {
     /// and, since the type argument may be a dependency's, its code.
     fn reaches_bound(&mut self, n: u32, iface: &Def, member: &str) {
         self.reaches_method(n, iface, member);
-        self.reach.push((self.ast.span(n), Reach::Open));
+        self.push_reach(self.ast.span(n), Reach::Open);
     }
 
     /// Records that the body holding node `n` reaches `member` of every
     /// package impl of `iface`.
     fn reaches_method(&mut self, n: u32, iface: &Def, member: &str) {
         let span = self.ast.span(n);
-        self.reach
-            .push((span, Reach::Method(iface.clone(), member.to_string())));
+        self.push_reach(span, Reach::Method(iface.clone(), member.to_string()));
     }
 
     /// Settles the types of design 034's facts once the file is walked.
@@ -2617,6 +2617,7 @@ impl Walk<'_, '_> {
             self.facts.targs.insert(n, vars.to_vec());
         }
         let span = self.ast.span(n);
+        self.bound_sites(span, vars);
         let all = Rc::new(vars.to_vec());
         self.bound_uses.extend(vars.iter().map(|(p, v)| BoundUse {
             var: v.clone(),
@@ -3014,7 +3015,7 @@ impl Walk<'_, '_> {
                     }
                 }
                 if matches!(target, Target::Dependency) {
-                    self.reach.push((self.ast.span(n), Reach::Dependency));
+                    self.push_reach(self.ast.span(n), Reach::Dependency);
                     self.fn_sites.push((n, None));
                 }
                 return Ty::Unknown;
@@ -3140,8 +3141,7 @@ impl Walk<'_, '_> {
             _ => true,
         };
         if through_value && !self.item_reached.contains(&callee_node) {
-            self.reach
-                .push((self.ast.span(call_node), Reach::ValueCall));
+            self.push_reach(self.ast.span(call_node), Reach::ValueCall);
         }
         let callee = match self.callees.remove(&callee_node) {
             Some(c) => Some(c),
@@ -3682,7 +3682,13 @@ impl Walk<'_, '_> {
         ) && !self.built_in(&l)
             && !self.built_in(&r)
         {
-            self.implicit_reach(span, &t);
+            let iface = match op {
+                Punct::Plus => "Add",
+                Punct::Minus => "Sub",
+                Punct::Star => "Mul",
+                _ => "Ord",
+            };
+            self.dispatch_site(span, &[iface], &t);
         }
         match op {
             Punct::AndAnd | Punct::OrOr => Ty::Prim(Prim::Bool),
@@ -4247,7 +4253,7 @@ impl Walk<'_, '_> {
     /// implement `Show` (spec section 1; decision GN-8).
     fn interp_show(&mut self, e: u32, t: &Ty) {
         self.placeholders.push((e, t.clone()));
-        self.implicit_reach(self.ast.span(e), t);
+        self.dispatch_site(self.ast.span(e), &["Show"], t);
         let t = self.tab.resolve(t);
         if self.env.lost_param(&t) {
             return;
