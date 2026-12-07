@@ -1,0 +1,307 @@
+module app
+
+import std.list
+import app.box
+
+type Cell<T> = { v: T, w: Int }
+
+fn spread<T>(x: T, xs: List<T>) -> List<T> { xs }
+
+fn wrap<T>(x: T) -> List<T> {
+  [x]
+}
+
+// An `if` branch's final value keeps its literal open until the `else`
+// joins it, as a list element does: `Cell<Int8>` (decision RC-8j).
+fn branch_first(b: Cell<Int8>; c: Bool) -> Cell<Int8> {
+  let x = if c { Cell(v: 5, w: 0) } else { b }
+  return x
+}
+
+fn branch_last(b: Cell<Int8>; c: Bool) -> Cell<Int8> {
+  let x = if c { b } else { Cell(v: 5, w: 0) }
+  return x
+}
+
+fn bare_literal(x8: Int8; c: Bool) -> Int8 {
+  let x = if c { 5 } else { x8 }
+  return x
+}
+
+fn else_if(b: Cell<Int8>; c: Bool, d: Bool) -> Cell<Int8> {
+  let x = if c { Cell(v: 5, w: 0) } else if d { Cell(v: 6, w: 0) } else { b }
+  return x
+}
+
+// A block-bodied arm keeps its literal open as a bare arm does.
+fn block_arm(b: Cell<Int8>; c: Bool) -> Cell<Int8> {
+  let x = match c {
+    true => {
+      Cell(v: 5, w: 0)
+    },
+    false => b,
+  }
+  return x
+}
+
+// A statement before the final value still defaults at its own end
+// (decision T-4): `y` is `Int`, as the `w` field is.
+fn earlier_statement(b: Cell<Int8>; c: Bool) -> Cell<Int8> {
+  let x = if c {
+    let y = 1
+    Cell(v: 5, w: y)
+  } else {
+    b
+  }
+  return x
+}
+
+// A nested argument built at the join is deferred whatever it is spelled
+// as: another module's constructor, a generic call holding its own
+// parameter, an `if` of lists. `g` fixes `T` (decision RC-8k).
+fn other_module_ctor(g: fn(Int) -> Int) -> Int {
+  let xs = spread(box.Box(v: g, w: 0), [box.Box(v: fn(x) { x }, w: 0)])
+  return xs.len()
+}
+
+fn generic_call(g: fn(Int) -> Int) -> Int {
+  let xs = spread(g, wrap(fn(x) { x }))
+  return xs.len()
+}
+
+fn if_of_lists(g: fn(Int) -> Int; c: Bool) -> Int {
+  let xs = spread(
+    g,
+    if c {
+      [fn(x) { x }]
+    } else {
+      [g]
+    },
+  )
+  return xs.len()
+}
+
+fn match_of_lists(g: fn(Int) -> Int; c: Bool) -> Int {
+  let xs = spread(
+    g,
+    match c {
+      true => [fn(x) { x }],
+      false => [g],
+    },
+  )
+  return xs.len()
+}
+
+fn pick<T>(x: T, o: Option<T>) -> T { x }
+
+// A container callee resolves by name: a prelude constructor, another
+// module's public function, a std function (decision RC-8k).
+fn prelude_ctor(g: fn(Int) -> Int) -> Int {
+  let f = pick(g, Some(fn(x) { x }))
+  return f(1)
+}
+
+fn public_module_fn(g: fn(Int) -> Int) -> Int {
+  let xs = spread(g, box.mk(fn(x) { x }))
+  return xs.len()
+}
+
+fn std_fn(g: fn(Int) -> Int) -> Int {
+  let xs = spread(g, list.repeat(fn(x) { x }, count: 2))
+  return xs.len()
+}
+
+// Type arguments written on the call, bare or by a module path: not
+// deferred, and clean either way, as the lambda's parameter takes them.
+fn targs_bare(g: fn(Int) -> Int) -> Int {
+  let xs = spread(g, wrap<fn(Int) -> Int>(fn(x) { x }))
+  return xs.len()
+}
+
+fn targs_path(g: fn(Int) -> Int) -> Int {
+  let xs = spread(g, box.mk<fn(Int) -> Int>(fn(x) { x }))
+  return xs.len()
+}
+
+// A branch that leaves (`break`, `continue`, `todo`) holds no value: the
+// `if` or `match` is still built, so deferred.
+fn leaving_loop(g: fn(Int) -> Int, ns: List<Int>; c: Bool) -> Int {
+  each: for _ in ns {
+    let xs = spread(
+      g,
+      if c {
+        [fn(x) { x }]
+      } else {
+        break
+      },
+    )
+    let ys = spread(
+      g,
+      if c {
+        [fn(x) { x }]
+      } else {
+        continue
+      },
+    )
+    let zs = spread(
+      g,
+      match c {
+        true => [fn(x) { x }],
+        false => break each,
+      },
+    )
+    let ws = spread(
+      g,
+      match c {
+        true => [fn(x) { x }],
+        false => continue each,
+      },
+    )
+    return xs.len() + ys.len() + zs.len() + ws.len()
+  }
+  return 0
+}
+
+fn leaving_todo(g: fn(Int) -> Int; c: Bool) -> Int {
+  let xs = spread(
+    g,
+    if c {
+      [fn(x) { x }]
+    } else {
+      todo
+    },
+  )
+  let ys = spread(
+    g,
+    match c {
+      true => [fn(x) { x }],
+      false => todo,
+    },
+  )
+  return xs.len() + ys.len()
+}
+
+// A statement that ends inside a later branch, arm or `else if` defaults
+// only its own literals: the earlier `5` stays open (decision RC-8j).
+fn statement_in_else(x8: Int8; c: Bool) -> Int8 {
+  let x = if c {
+    5
+  } else {
+    let _ = 1
+    x8
+  }
+  return x
+}
+
+fn statement_in_arm(x8: Int8; c: Bool) -> Int8 {
+  let x = match c {
+    true => 5,
+    false => {
+      let _ = 1
+      x8
+    },
+  }
+  return x
+}
+
+fn statement_in_else_if(x8: Int8; c: Bool, d: Bool) -> Int8 {
+  let x = if c {
+    5
+  } else if d {
+    let _ = 1
+    x8
+  } else {
+    x8
+  }
+  return x
+}
+
+fn list_of_if(x8: Int8; c: Bool) -> Int {
+  let xs = [
+    5,
+    if c {
+      let _ = 1
+      x8
+    } else {
+      x8
+    },
+  ]
+  return xs.len()
+}
+
+fn nested_if(x8: Int8; c: Bool, d: Bool) -> Int8 {
+  let x = if c {
+    if d {
+      5
+    } else {
+      6
+    }
+  } else {
+    x8
+  }
+  return x
+}
+
+// The `if`'s literals take their type from the operand beside them.
+fn operand(x8: Int8; c: Bool) -> Int8 {
+  if c { 5 } else { 6 } + x8
+}
+
+fn apply(x: Int8, f: fn(Int8) -> Int8) -> Int8 {
+  f(x)
+}
+
+// A statement ending in a later branch's `for` body, `guard` or lambda
+// body leaves the earlier `5` open too (decision RC-8j).
+fn statement_in_for(x8: Int8, xs: List<Int>; c: Bool) -> Int8 {
+  let x = if c {
+    5
+  } else {
+    for _ in xs {
+      let _ = 1
+    }
+    x8
+  }
+  return x
+}
+
+fn statement_in_guard(x8: Int8, o: Option<Int8>; c: Bool) -> Int8 {
+  let x = if c {
+    5
+  } else {
+    guard let Some(y) = o else {
+      return x8
+    }
+    y
+  }
+  return x
+}
+
+fn statement_in_lambda(x8: Int8; c: Bool) -> Int8 {
+  let x = if c {
+    5
+  } else {
+    apply(x8, fn(n) {
+      let _ = 1
+      return n
+    })
+  }
+  return x
+}
+
+// An `if` join inside a loop body keeps its literal open as well.
+fn join_in_for(x8: Int8, xs: List<Int>; c: Bool) -> Int8 {
+  for _ in xs {
+    let x = if c { 5 } else { x8 }
+    return x
+  }
+  return x8
+}
+
+fn join_in_while(x8: Int8; c: Bool) -> Int8 {
+  while c {
+    let x = if c { 5 } else { x8 }
+    return x
+  }
+  return x8
+}

@@ -1,0 +1,32 @@
+module app
+
+// A literal joined with a value of unknown type (its E0199 reported)
+// takes `Unknown`, in a list, an `if`, an operator or a call, so the
+// `return` adds no second report: the E0199 is the one root cause
+// (decisions T-4, RC-8j).
+fn in_list() -> List<String> {
+  let v = [5, missing]
+  return v
+}
+
+fn in_if(; c: Bool) -> String {
+  let v = if c { 5 } else { absent }
+  return v
+}
+
+fn same<T>(x: T; other: T) -> T { other }
+
+fn list_to_int8() -> List<Int8> {
+  let v = [5, nope]
+  return v
+}
+
+fn operand_to_int8() -> Int8 {
+  let v = 5 + gone
+  return v
+}
+
+fn call_to_int8() -> Int8 {
+  let v = same(5, other: lost)
+  return v
+}

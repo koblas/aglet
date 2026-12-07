@@ -1,0 +1,7 @@
+module app.box
+
+pub type Box<T> = { v: T, w: Int }
+
+pub fn mk<T>(x: T) -> List<T> {
+  [x]
+}

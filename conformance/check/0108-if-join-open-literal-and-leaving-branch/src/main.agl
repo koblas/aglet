@@ -1,0 +1,24 @@
+module app
+
+fn spread<T>(x: T, xs: List<T>) -> List<T> { xs }
+
+// With no expected type, the `if`'s literals stay open and take their
+// type from the operand beside them: `Int8` (decision RC-8j).
+fn operand(x8: Int8; c: Bool) -> Int8 {
+  let y = if c { 5 } else { 6 } + x8
+  return y
+}
+
+// A branch that leaves does not stop an `if` from being built at the
+// join: the list's lambda is deferred and `g` fixes `T` (decision RC-8k).
+fn leaving_branch(g: fn(Int) -> Int; c: Bool) -> Int {
+  let xs = spread(
+    g,
+    if c {
+      [fn(x) { x }]
+    } else {
+      return 0
+    },
+  )
+  return xs.len()
+}

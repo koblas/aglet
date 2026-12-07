@@ -1,0 +1,18 @@
+module app
+
+fn spread<T>(x: T, xs: List<T>) -> List<T> { xs }
+
+// A branch that is a name is not built at the join, so the `if` is not
+// deferred: its lambda meets `T` before `g` fixes it, E0210 at `x`
+// (decisions RC-8h, RC-8k).
+fn name_branch(g: fn(Int) -> Int, gs: List<fn(Int) -> Int>; c: Bool) -> Int {
+  let xs = spread(
+    g,
+    if c {
+      [fn(x) { x }]
+    } else {
+      gs
+    },
+  )
+  return xs.len()
+}

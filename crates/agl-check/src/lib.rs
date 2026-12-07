@@ -722,6 +722,62 @@ mod tests {
         );
     }
 
+    /// The best of two checks of `src(n)`, which must report only E0010
+    /// (the generated source is not formatted).
+    fn best_clean_time(src: &dyn Fn(usize) -> String, n: usize) -> std::time::Duration {
+        let s = src(n);
+        (0..2)
+            .map(|_| {
+                let at = std::time::Instant::now();
+                let got = one(MANIFEST, &[("src/main.agl", s.as_bytes())]);
+                let took = at.elapsed();
+                assert!(got.iter().all(|(_, c)| *c == "E0010"), "{got:?}");
+                took
+            })
+            .min()
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn else_if_chain_argument_checks_in_linear_time() {
+        // Whether a call's argument is deferred walks each `if` of an
+        // `else if` chain once (decision RC-8k): eight times the branches
+        // cost about eight times as much, not sixty-four.
+        let src = |n: usize| {
+            let chain: String = (2..n).map(|i| format!(" else if c {{ [{i}] }}")).collect();
+            format!(
+                "module app\n\nfn spread<T>(x: T, xs: List<T>) -> List<T> {{ xs }}\n\nfn main(; c: Bool) -> Int {{\n  let xs = spread(1, if c {{ [1] }}{chain} else {{ [0] }})\n  return xs.len()\n}}\n"
+            )
+        };
+        let small = best_clean_time(&src, 1_500);
+        let big = best_clean_time(&src, 12_000);
+        assert!(
+            big < small * 24,
+            "1,500 branches took {small:?}, 12,000 took {big:?}"
+        );
+    }
+
+    #[test]
+    fn statements_after_pending_literals_check_in_linear_time() {
+        // A statement's end defaults only the literals pending since its
+        // frame opened (decision RC-8j), not every literal still open in
+        // an earlier argument: eight times the size costs about eight
+        // times as much, not sixty-four.
+        let src = |n: usize| {
+            let ones = vec!["1"; n].join(", ");
+            let lets = "    let _ = 1\n".repeat(n);
+            format!(
+                "module app\n\nfn two<T>(x: T, f: fn(T) -> T) -> T {{ x }}\n\nfn main() -> List<Int> {{\n  return two([{ones}], fn(a) {{\n{lets}    return a\n  }})\n}}\n"
+            )
+        };
+        let small = best_clean_time(&src, 5_000);
+        let big = best_clean_time(&src, 40_000);
+        assert!(
+            big < small * 24,
+            "5,000 literals took {small:?}, 40,000 took {big:?}"
+        );
+    }
+
     #[test]
     fn a_growing_type_is_walked_once_per_question() {
         // A type that grows its own arguments costs its whole walk budget
