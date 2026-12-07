@@ -173,7 +173,7 @@ impl Walk<'_, '_> {
         let fix = if ex.many {
             None
         } else {
-            Some(self.fix_arms(&mut ex, &rows, &tys, &missing))
+            self.fix_arms(&mut ex, &rows, &tys, &missing)
         };
         // A fix judged after the budget ran out could add covered arms.
         let fix = if ex.gave_up { None } else { fix };
@@ -826,41 +826,44 @@ impl Walk<'_, '_> {
     /// The patterns of the arms E0107's fix adds, one per uncovered case.
     /// Where a pattern cannot spell the case (an interval, a string, a
     /// union member) it writes `_`; an arm that the arms before it then
-    /// already cover is left out, so none is unreachable.
+    /// already cover is left out, so none is unreachable. `None` when an
+    /// arm would name a variant of a module this file has no qualifier
+    /// for: no fix, since the file cannot write it (decision STB-6).
     fn fix_arms(
         &self,
         ex: &mut Ex,
         rows: &[Vec<Pat>],
         tys: &[Ty],
         missing: &[Witness],
-    ) -> Vec<String> {
+    ) -> Option<Vec<String>> {
         let mut all: Vec<Vec<Pat>> = rows.to_vec();
         let mut arms = Vec::new();
         for w in missing {
             let p = vec![lossy(w, 0)];
             if self.useful(ex, &all, &p, tys) {
-                arms.push(self.fix_pattern(w, 0));
+                arms.push(self.fix_pattern(w, 0)?);
                 all.push(p);
             }
         }
-        arms
+        Some(arms)
     }
 
-    /// Witness `w` as a pattern that binds nothing.
-    fn fix_pattern(&self, w: &Witness, depth: usize) -> String {
+    /// Witness `w` as a pattern that binds nothing; `None` when it names a
+    /// variant this file cannot write.
+    fn fix_pattern(&self, w: &Witness, depth: usize) -> Option<String> {
         let Witness::Ctor(k, args) = w else {
-            return "_".to_string();
+            return Some("_".to_string());
         };
         if depth > 8 {
-            return "_".to_string();
+            return Some("_".to_string());
         }
         let sub = |a: &Witness| self.fix_pattern(a, depth + 1);
-        match k {
+        let out = match k {
             Key::Variant(def, v) => {
-                let name = self.variant_name(def, v);
+                let name = self.variant_name(def, v)?;
                 match args.as_slice() {
                     [] => name,
-                    [a] => format!("{name}({})", sub(a)),
+                    [a] => format!("{name}({})", sub(a)?),
                     _ => {
                         // Field patterns in declaration order; `..` skips
                         // the fields left `_` (PM-7, PM-8).
@@ -871,7 +874,7 @@ impl Walk<'_, '_> {
                             let label = fields.get(i).cloned().unwrap_or_default();
                             match a {
                                 Witness::Wild => skipped = true,
-                                _ => parts.push(format!("{label}: {}", sub(a))),
+                                _ => parts.push(format!("{label}: {}", sub(a)?)),
                             }
                         }
                         if parts.is_empty() {
@@ -886,31 +889,40 @@ impl Walk<'_, '_> {
                 }
             }
             Key::Tuple(_) => {
-                let parts: Vec<String> = args.iter().map(sub).collect();
+                let parts = args.iter().map(sub).collect::<Option<Vec<String>>>()?;
                 format!("({})", parts.join(", "))
             }
             Key::Bool(b) => b.to_string(),
             Key::Str(_) | Key::Member(_) | Key::Int(..) => "_".to_string(),
-        }
+        };
+        Some(out)
     }
 
     /// Variant `v` of the type at `def` as this file writes it: qualified
-    /// when it comes from another module.
-    fn variant_name(&self, def: &Def, v: &str) -> String {
+    /// when it comes from another module. `None` when the file has no
+    /// qualifier for that module (decision STB-6).
+    fn variant_name(&self, def: &Def, v: &str) -> Option<String> {
         match def {
-            Def::Pkg { module, .. } if *module != self.module => {
-                match self.env.qualifier_in(self.unit, *module) {
-                    Some(q) => format!("{q}.{v}"),
-                    None => v.to_string(),
-                }
-            }
+            Def::Pkg { module, .. } if *module != self.module => self
+                .env
+                .qualifier_in(self.unit, *module)
+                .map(|q| format!("{q}.{v}")),
             // A std variant is always written qualified (decision STB-4).
-            Def::Std(m, _) => match self.env.std_qualifier_in(self.unit, m) {
-                Some(q) => format!("{q}.{v}"),
-                None => format!("{m}.{v}"),
-            },
-            _ => v.to_string(),
+            Def::Std(m, _) => self
+                .env
+                .std_qualifier_in(self.unit, m)
+                .map(|q| format!("{q}.{v}")),
+            _ => Some(v.to_string()),
         }
+    }
+
+    /// Variant `v` of the type at `def` for a message: as the file writes
+    /// it, else by its module's name (std) or bare (package).
+    fn shown_variant(&self, def: &Def, v: &str) -> String {
+        self.variant_name(def, v).unwrap_or_else(|| match def {
+            Def::Std(m, _) => format!("{m}.{v}"),
+            _ => v.to_string(),
+        })
     }
 
     /// The field names of variant `v` of the type at `def`.
@@ -985,7 +997,7 @@ impl Walk<'_, '_> {
             Witness::Wild => "_".to_string(),
             Witness::Ctor(k, args) => match k {
                 Key::Variant(def, v) => {
-                    let name = self.variant_name(def, v);
+                    let name = self.shown_variant(def, v);
                     match args.len() {
                         0 => name,
                         1 => format!("{name}({})", list(args)),

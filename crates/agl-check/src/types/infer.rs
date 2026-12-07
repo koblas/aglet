@@ -331,6 +331,13 @@ pub(crate) struct Walk<'e, 'a> {
     div_sites: Vec<u32>,
     /// The std method calls on an `Option` or `Result` (STB-3).
     wrapped_calls: Vec<wrapped::WrappedCall>,
+    /// The callee nodes of calls whose type argument was reported, each
+    /// with the type parameters it was given for: a function literal's
+    /// parameter typed by one gets no second report (#312).
+    targ_reported: HashMap<u32, Vec<ParamId>>,
+    /// Whether a function's type parameter may stand for a resource in its
+    /// body (decision SL-38), by parameter.
+    may_resource: std::cell::RefCell<HashMap<ParamId, bool>>,
     /// The callee node of every call.
     called: HashSet<u32>,
 }
@@ -508,6 +515,8 @@ pub(crate) fn check_file(
         node_tys: Vec::new(),
         div_sites: Vec::new(),
         wrapped_calls: Vec::new(),
+        targ_reported: HashMap::new(),
+        may_resource: std::cell::RefCell::default(),
     };
     w.sc_written = w.written_second_class();
     // The earlier passes' errors, sorted, for a conversion's `quiet`.
@@ -4305,6 +4314,7 @@ impl Walk<'_, '_> {
                 built_ty.as_ref(),
             ) {
                 seen.insert((span, p.clone()));
+                self.targ_reported.entry(node).or_default().push(p.clone());
                 continue;
             }
             let who = match owner_kind {
@@ -5043,10 +5053,15 @@ impl Walk<'_, '_> {
                 heads.push(head.clone());
             }
             let (on, tn) = (self.name_of(&owner), self.name_of(&ty));
+            // The pattern's name as the file writes it (`json.Error`).
+            let written = match self.ast.qualifier(p) {
+                Some(q) => format!("{}.{name}", self.ast.text(q)),
+                None => name,
+            };
             self.error(
                 "E0200",
                 self.ast.span(p),
-                format!("the pattern `{name}` matches `{on}`, but the value has type `{tn}`"),
+                format!("the pattern `{written}` matches `{on}`, but the value has type `{tn}`"),
             );
             unknown(work, &self.ast);
             return;

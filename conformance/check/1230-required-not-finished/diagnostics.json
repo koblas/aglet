@@ -568,5 +568,290 @@
         "line": 130
       }
     }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`other` (`Inner`) is a `requires` value, so giving away its field `w` does not finish it: finish it whole with `done`",
+    "related": [
+      {
+        "message": "`other` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 27,
+            "line": 147
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 5,
+            "line": 147
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 146
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 146
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`self` (`Inner`) is a `requires` value, so giving away its field `w` does not finish it: finish it whole with `done`",
+    "related": [
+      {
+        "message": "`self` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 4,
+            "line": 153
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 153
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 152
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 152
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`i` (`Inner`) is a `requires` value, so giving away its field `w` does not finish it: finish it whole with `done`",
+    "related": [
+      {
+        "message": "`i` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 159
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 159
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 158
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 158
+      }
+    }
+  },
+  {
+    "code": "E0501",
+    "docs": "agl explain E0501",
+    "fixes": [],
+    "message": "`i.w` was given away, so `i` can no longer be used whole: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`i.w` is given away here",
+        "span": {
+          "end": {
+            "col": 6,
+            "line": 166
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 166
+          }
+        }
+      }
+    ],
+    "rule": "used-after-take",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 167
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 167
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`i` (`Inner`) is a `requires` value, so giving away its field `w` does not finish it: finish it whole with `done`",
+    "related": [
+      {
+        "message": "`i` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 174
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 174
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 173
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 173
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`i` (`Inner`) is a `requires` value, so giving away its field `w` does not finish it: finish it whole with `done`",
+    "related": [
+      {
+        "message": "`i` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 20,
+            "line": 181
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 181
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 180
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 180
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`i` (`Inner`) is a `requires` value, so giving away its field `w` does not finish it: finish it whole with `done`",
+    "related": [
+      {
+        "message": "`i` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 186
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 186
+          }
+        }
+      }
+    ],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 186
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 186
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`i` (`Inner`) is a `requires` value, so taking it apart with a pattern does not finish it: finish it whole with `done`",
+    "related": [],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 192
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 192
+      }
+    }
+  },
+  {
+    "code": "E0500",
+    "docs": "agl explain E0500",
+    "fixes": [],
+    "message": "`i` (`Inner`) is a `requires` value, so taking it apart with a pattern does not finish it: finish it whole with `done`",
+    "related": [],
+    "rule": "resource-not-finished",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 199
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 199
+      }
+    }
   }
 ]

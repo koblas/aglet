@@ -1,0 +1,18 @@
+module app
+
+import app.b
+
+// The missing arms name `json`, which this file does not import, so E0107
+// offers no fix (decision STB-6, #312).
+fn arms() -> Int {
+  match b.opt() {
+    None => 0,
+  }
+}
+
+// The same for a package module this file does not import.
+fn colors() -> Int {
+  match b.color() {
+    None => 0,
+  }
+}
