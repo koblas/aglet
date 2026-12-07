@@ -1,0 +1,15 @@
+module app
+
+// A direct call into a generic impl of a refinement's base binds the
+// impl's parameter against the level that has the impl: `List<Int>`.
+interface Named {
+  fn name(self) -> String
+}
+
+impl<T> Named for List<T> {
+  fn name(self) -> String { f"list {self.len()}" }
+}
+
+type Few = List<Int> len 0..=3
+
+type Fewer = Few len 0..=2

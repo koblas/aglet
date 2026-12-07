@@ -301,7 +301,7 @@ fn nullable(cx: &Cx<'_>, t: &Ty) -> bool {
 /// `t` with its newtypes and refinements taken off.
 fn underlying(cx: &Cx<'_>, t: &Ty) -> Ty {
     let mut t = t.clone();
-    for _ in 0..crate::types::MAX_DEPTH {
+    for _ in 0..=crate::types::MAX_DEPTH {
         let next = cx.env.refinement_base(&t).or_else(|| {
             let fs = cx.env.fields(&t)?;
             match (newtype(cx, &t), fs.as_slice()) {

@@ -1,0 +1,124 @@
+[
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "T126.of(2000)",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 263
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 263
+              }
+            }
+          }
+        ],
+        "title": "check it with `T126.of`, which returns an `Option<T126>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "2000.clamp(low: 0, high: 1000)",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 263
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 263
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `T126`"
+      }
+    ],
+    "message": "`T126` takes 0..=1000, but this value is 2000",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 263
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 263
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "T127.of(2000)",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 264
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 264
+              }
+            }
+          }
+        ],
+        "title": "check it with `T127.of`, which returns an `Option<T127>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "2000.clamp(low: 0, high: 1000)",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 264
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 264
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `T127`"
+      }
+    ],
+    "message": "`T127` takes 0..=1000, but this value is 2000",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 264
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 264
+      }
+    }
+  }
+]

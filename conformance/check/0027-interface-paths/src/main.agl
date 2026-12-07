@@ -94,7 +94,7 @@ fn prelude_paths() -> String {
   }
 }
 
-// Open member sets: a refinement, `Int`; a tuple under a prelude method.
+// Open member sets: `Int`; a refinement and a tuple under a prelude method.
 interface Walk {
   fn walk(self) -> Int
 }
@@ -107,7 +107,7 @@ type Pct = Int in 0..=100
 
 fn open_receivers(p: Pct) -> Int {
   let shown = Show.show(p)
-  return Walk.walk(p) + Walk.walk(5) + Show.show((1, 2)).len() + shown.len()
+  return p.walk() + Walk.walk(5) + Show.show((1, 2)).len() + shown.len()
 }
 
 // A blanket impl counts as an implementation.

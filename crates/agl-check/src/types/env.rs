@@ -405,23 +405,10 @@ impl<'a> Env<'a> {
     /// `t` and its root, is the target of an [`ImplEntry::inert_op`]
     /// entry of `iface`. Its uses then report nothing more.
     pub(crate) fn poisoned(&self, t: &Ty, iface: &Def) -> bool {
-        if self.inert_ops.is_empty() {
-            return false;
-        }
-        let mut t = t.clone();
-        for _ in 0..MAX_DEPTH {
-            let Ty::Named(d, _) = &t else {
-                return false;
-            };
-            if self.inert_ops.contains(&(d.clone(), iface.clone())) {
-                return true;
-            }
-            match self.refinement_base(&t) {
-                Some(b) if b != t => t = b,
-                _ => return false,
-            }
-        }
-        false
+        !self.inert_ops.is_empty()
+            && self.levels(t).any(|l| {
+                matches!(&l, Ty::Named(d, _) if self.inert_ops.contains(&(d.clone(), iface.clone())))
+            })
     }
 
     /// Whether method `member` of `t` belongs to an operator interface
@@ -1519,7 +1506,8 @@ impl<'a> Env<'a> {
 
     fn root_by(&self, t: &Ty, base: impl Fn(&Ty) -> Option<Ty>) -> Ty {
         let mut t = t.clone();
-        for _ in 0..MAX_DEPTH {
+        // `MAX_DEPTH` hops reach the root of a legal chain.
+        for _ in 0..=MAX_DEPTH {
             if self.in_cycle(&t) {
                 return Ty::Unknown;
             }
@@ -2172,24 +2160,16 @@ impl<'a> Env<'a> {
     /// The inherent member, or the interface method, `name` of `t`; a
     /// refinement also has every base's down its chain (DOC-SPEC 4,
     /// subtyping; DOC-SPEC 12). A chain that meets a cycle of bases has
-    /// nothing: the cycle's E0254 is the one report.
+    /// nothing past the level on it: the cycle's E0254 is the one report.
+    /// Past the levels [`Env::levels`] gives there is nothing either, so
+    /// the calls of a chain that is too deep are silent.
     fn method_of(&self, t: &Ty, name: &str) -> Found {
-        let mut t = t.clone();
-        for _ in 0..MAX_DEPTH {
-            match self.method_here(&t, name) {
-                Found::Nothing => {}
-                found => return found,
-            }
-            if self.in_cycle(&t) {
-                return Found::Nothing;
-            }
-            match self.refinement_base(&t) {
-                Some(b) if b != t => t = b,
-                _ => return Found::Nothing,
-            }
-        }
-        // A chain deeper than `MAX_DEPTH` has nothing, so its calls are silent.
-        Found::Nothing
+        self.levels(t)
+            .find_map(|l| match self.method_here(&l, name) {
+                Found::Nothing => None,
+                found => Some(found),
+            })
+            .unwrap_or(Found::Nothing)
     }
 
     fn method_here(&self, t: &Ty, name: &str) -> Found {
@@ -2327,17 +2307,15 @@ impl<'a> Env<'a> {
             }
             last = Some(l);
         }
-        // `levels` stops after `MAX_DEPTH` of them: past that, a level
-        // whose base still has a base is one level too many.
-        seen.len() == MAX_DEPTH
-            && last
-                .and_then(|l| self.refinement_base(&l))
-                .is_some_and(|b| self.refinement_base(&b).is_some())
+        // `levels` stops after `MAX_DEPTH` refinements and the root: a
+        // last item that still has a base is one refinement too many.
+        seen.len() == MAX_DEPTH + 1 && last.and_then(|l| self.refinement_base(&l)).is_some()
     }
 
     /// `t`, then each base of its refinement chain in turn, nearest
     /// first. Stops after a level on a cycle of bases, after a level that
-    /// is its own base, and after `MAX_DEPTH` levels.
+    /// is its own base, and after `MAX_DEPTH + 1` items: a legal chain's
+    /// `MAX_DEPTH` refinements and its root (DOC-SPEC 12).
     pub(crate) fn levels(&self, t: &Ty) -> impl Iterator<Item = Ty> {
         std::iter::successors(Some(t.clone()), |l| {
             if self.in_cycle(l) {
@@ -2345,7 +2323,7 @@ impl<'a> Env<'a> {
             }
             self.refinement_base(l).filter(|b| b != l)
         })
-        .take(MAX_DEPTH)
+        .take(MAX_DEPTH + 1)
     }
 
     fn field(&self, t: &Ty, name: &str) -> Option<Ty> {
