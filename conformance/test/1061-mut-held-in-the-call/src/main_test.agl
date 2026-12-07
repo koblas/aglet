@@ -1,0 +1,25 @@
+module app
+
+import std.task
+
+// The callee's `mut` parameter is the caller's variable: it holds the
+// channel's only `Sender` for the whole call, so the receiver never sees
+// the channel close.
+fn test_a_held_sender_keeps_the_channel_open(t: Test) -> Result<(), Cancelled> {
+  let got = t.io
+    .group(fn(g) -> Result<List<Int>, Cancelled> {
+      let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
+      var s = tx
+      let job = g.spawn(fn(io) { drain(io, rx) })
+      return hold_then_join(mut s, take job)
+    })?
+  t.equal(got, want: [])
+  return Ok(())
+}
+
+// A callee that traps after changing its `mut` argument ends the test
+// with the trap.
+fn test_a_trap_after_a_change(t: Test) {
+  var xs: List<Int> = []
+  t.equal(grow_then_trap(mut xs), want: 0)
+}

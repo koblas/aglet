@@ -169,3 +169,10 @@ pub fn sleeps(io: Io, a: take A) -> Result<Int, Cancelled> {
   io.clock.sleep(time.seconds(1))?
   return Ok(size(a))
 }
+
+impl A {
+  // Lends the handle to C, then traps.
+  pub fn lend_then_overflow(mut self) -> Int {
+    size(self) + 9223372036854775807
+  }
+}

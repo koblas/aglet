@@ -26,5 +26,6 @@ ok    app.test_a_for_body_releases_each_pass
 ok    app.test_a_select_arm_releases_what_it_bound
 ok    app.test_a_destructor_runs_in_the_releasing_scope
 ok    app.test_the_other_releases_run_after_a_trap
+ok    app.test_a_mut_receiver_is_released_by_its_binding_after_a_trap
 
-28 tests: 28 passed, 0 failed
+29 tests: 29 passed, 0 failed

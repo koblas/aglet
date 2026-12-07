@@ -826,14 +826,6 @@ impl<'p> Interp<'p> {
         }
     }
 
-    fn read_place(&self, p: &Place) -> Eval<Value> {
-        let mut v = self.slot(p.root)?;
-        for name in &p.fields {
-            v = self.field(&v, name)?;
-        }
-        Ok(v)
-    }
-
     fn write_place(&mut self, p: &Place, new: Value) -> Eval<()> {
         let prog = self.prog;
         let Some(root) = self
@@ -940,7 +932,12 @@ impl<'p> Interp<'p> {
 
     /// The values of a call's arguments, and the `mut` ones with their
     /// places. Every argument finishes before a `mut` place is read, so a
-    /// write made by an argument reaches the callee (DOC-SPEC 5).
+    /// write made by an argument reaches the callee (DOC-SPEC 5). A `mut`
+    /// argument is moved out of its place, which holds `()` until the
+    /// copy-out: the callee changes the caller's value in place, with no
+    /// second reference to make `Arc::make_mut` copy it (DOC-SPEC 10 rule
+    /// 3), and a value it replaces is released then. E0410 keeps a call
+    /// from naming a place twice, so no later argument reads a taken one.
     #[inline(never)]
     fn call_args<'a>(&mut self, args: &'a [Arg]) -> Eval<(Vec<Value>, MutPlaces<'a>)> {
         let mut values = Vec::with_capacity(args.len());
@@ -955,7 +952,7 @@ impl<'p> Interp<'p> {
             }
         }
         for &(i, p) in &back {
-            let v = self.read_place(p)?;
+            let v = self.take_place(p)?;
             if let Some(slot) = values.get_mut(i) {
                 *slot = v;
             }
@@ -974,14 +971,30 @@ impl<'p> Interp<'p> {
         loc: Loc,
         proved: &[bool],
     ) -> Eval<Value> {
-        let (v, mut finals) = self.call_out(func, args, loc, proved)?;
-        // Copy-out: each `mut` argument gets the callee's final value.
+        let (v, finals) = self.call_kept(func, args, loc, proved, !back.is_empty());
+        if back.is_empty() {
+            return v;
+        }
+        self.copy_out(v, back, finals)
+    }
+
+    /// Copy-out: each place in `back` gets the callee's final value for
+    /// its `mut` argument, after a stop too, since [`Interp::call_args`]
+    /// moved the value out of the place. `out` is the call's outcome.
+    #[inline(never)]
+    fn copy_out(
+        &mut self,
+        out: Eval<Value>,
+        back: &[(usize, &Place)],
+        mut finals: Vec<Option<Value>>,
+    ) -> Eval<Value> {
+        let mut written = Ok(());
         for &(i, place) in back {
-            if let Some(out) = finals.get_mut(i).and_then(Option::take) {
-                self.write_place(place, out)?;
+            if let Some(v) = finals.get_mut(i).and_then(Option::take) {
+                written = written.and(self.write_place(place, v));
             }
         }
-        Ok(v)
+        merge(out, written)
     }
 
     /// Calls `func`: its result, and the final value of each `mut`
@@ -996,13 +1009,42 @@ impl<'p> Interp<'p> {
         loc: Loc,
         proved: &[bool],
     ) -> Eval<(Value, Vec<Option<Value>>)> {
+        let (v, finals) = self.call_kept(func, args, loc, proved, false);
+        v.map(|v| (v, finals))
+    }
+
+    /// As [`Interp::call_out`], with the `mut` parameters' final values
+    /// beside the outcome. With `keep` they are there after a stop too,
+    /// for the places [`Interp::call_args`] moved them from; without it a
+    /// stop drops them before the frame's dead foreign resources are
+    /// abandoned, as an argument with no place to go back to.
+    fn call_kept(
+        &mut self,
+        func: FuncId,
+        args: Vec<Value>,
+        loc: Loc,
+        proved: &[bool],
+        keep: bool,
+    ) -> (Eval<Value>, Vec<Option<Value>>) {
         let Some(f) = self.prog.funcs.get(func as usize) else {
-            return internal("an unknown function");
+            return (internal("an unknown function"), Vec::new());
         };
-        if let Some(why) = &f.unsupported {
-            return fail(Stop::Unsupported(why.clone()), loc);
+        // Most callees have no `mut` parameter: nothing to collect.
+        let has_mut = f.params.iter().any(|p| p.mode == Mode::Mut);
+        let stopped = if let Some(why) = &f.unsupported {
+            fail(Stop::Unsupported(why.clone()), loc)
+        } else {
+            self.check_calls(loc)
+        };
+        if let Err(e) = stopped {
+            let mut args = args;
+            let finals = if keep && has_mut {
+                mut_finals(&f.params, |i, _| args.get_mut(i).map(std::mem::take))
+            } else {
+                Vec::new()
+            };
+            return (Err(e), finals);
         }
-        self.check_calls(loc)?;
         let mut frame = vec![Value::Unit; f.slots as usize];
         for (p, a) in f.params.iter().zip(args) {
             if let Some(s) = frame.get_mut(p.slot as usize) {
@@ -1013,22 +1055,15 @@ impl<'p> Interp<'p> {
             Some(c) => i.contracted(&f.body, c, proved, loc),
             None => i.body(&f.body),
         });
-        // Most callees have no `mut` parameter: nothing to collect.
-        let finals = if result.is_ok() && f.params.iter().any(|p| p.mode == Mode::Mut) {
-            f.params
-                .iter()
-                .map(|p| {
-                    (p.mode == Mode::Mut)
-                        .then(|| frame.get_mut(p.slot as usize).map(std::mem::take))
-                        .flatten()
-                })
-                .collect()
+        let finals = if has_mut && (keep || result.is_ok()) {
+            mut_finals(&f.params, |_, p| {
+                frame.get_mut(p.slot as usize).map(std::mem::take)
+            })
         } else {
             Vec::new()
         };
         drop(frame);
-        let v = self.after_pop(result)?;
-        Ok((v, finals))
+        (self.after_pop(result), finals)
     }
 
     /// Runs a function body in the frame on top.
@@ -2056,13 +2091,8 @@ impl<'p> Interp<'p> {
             return self.call_value(&f, values, loc);
         }
         let mut_at: Vec<usize> = back.iter().map(|&(i, _)| i).collect();
-        let (v, mut finals) = self.call_value_out(&f, values, &mut_at, loc)?;
-        for &(i, place) in &back {
-            if let Some(out) = finals.get_mut(i).and_then(Option::take) {
-                self.write_place(place, out)?;
-            }
-        }
-        Ok(v)
+        let (v, finals) = self.call_value_kept(&f, values, &mut_at, loc, true);
+        self.copy_out(v, &back, finals)
     }
 
     /// Calls function value `f`, whose one parameter is `mut`, with
@@ -2086,36 +2116,64 @@ impl<'p> Interp<'p> {
         mut_at: &[usize],
         loc: Loc,
     ) -> Eval<(Value, Vec<Option<Value>>)> {
-        match f {
-            Value::Func(Callable::Named(id)) => self.call_out(*id, args, loc, &[]),
-            Value::Func(Callable::Closure(c)) => {
-                let Some(l) = self.prog.lambdas.get(c.lambda as usize) else {
-                    return internal("an unknown lambda");
-                };
-                let mut slots = Vec::with_capacity(mut_at.len());
-                for &i in mut_at {
-                    match l.params.get(i) {
-                        Some(Pat::Bind(slot)) => slots.push((i, *slot)),
-                        _ => return internal("a `mut` parameter that is no name"),
-                    }
-                }
-                self.check_calls(loc)?;
-                let frame = closure_frame(c, l)?;
-                let (result, mut frame) = self.framed(frame, loc, |i| i.closure_body(l, args));
-                let mut finals = vec![None; l.params.len()];
-                if result.is_ok() {
-                    for (i, slot) in slots {
-                        if let Some(out) = finals.get_mut(i) {
-                            *out = frame.get_mut(slot as usize).map(std::mem::take);
+        let (v, finals) = self.call_value_kept(f, args, mut_at, loc, false);
+        v.map(|v| (v, finals))
+    }
+
+    /// As [`Interp::call_value_out`], with `keep` as for
+    /// [`Interp::call_kept`].
+    fn call_value_kept(
+        &mut self,
+        f: &Value,
+        mut args: Vec<Value>,
+        mut_at: &[usize],
+        loc: Loc,
+        keep: bool,
+    ) -> (Eval<Value>, Vec<Option<Value>>) {
+        let c = match f {
+            Value::Func(Callable::Named(id)) => return self.call_kept(*id, args, loc, &[], keep),
+            Value::Func(Callable::Closure(c)) => c,
+            _ => {
+                return (
+                    internal("a `mut` call of a value that is neither a function nor a closure"),
+                    Vec::new(),
+                );
+            }
+        };
+        let Some(l) = self.prog.lambdas.get(c.lambda as usize) else {
+            return (internal("an unknown lambda"), Vec::new());
+        };
+        let mut slots = Vec::with_capacity(mut_at.len());
+        for &i in mut_at {
+            match l.params.get(i) {
+                Some(Pat::Bind(slot)) => slots.push((i, *slot)),
+                _ => return (internal("a `mut` parameter that is no name"), Vec::new()),
+            }
+        }
+        let mut finals = vec![None; l.params.len()];
+        let frame = match self.check_calls(loc).and_then(|()| closure_frame(c, l)) {
+            Ok(frame) => frame,
+            Err(e) => {
+                if keep {
+                    for &(i, _) in &slots {
+                        if let (Some(out), Some(a)) = (finals.get_mut(i), args.get_mut(i)) {
+                            *out = Some(std::mem::take(a));
                         }
                     }
                 }
-                drop(frame);
-                let v = self.after_pop(result)?;
-                Ok((v, finals))
+                return (Err(e), finals);
             }
-            _ => internal("a `mut` call of a value that is neither a function nor a closure"),
+        };
+        let (result, mut frame) = self.framed(frame, loc, |i| i.closure_body(l, args));
+        if keep || result.is_ok() {
+            for (i, slot) in slots {
+                if let Some(out) = finals.get_mut(i) {
+                    *out = frame.get_mut(slot as usize).map(std::mem::take);
+                }
+            }
         }
+        drop(frame);
+        (self.after_pop(result), finals)
     }
 
     /// Closure `id` over the running frame: its captures copied, and those
@@ -2414,6 +2472,19 @@ const SPAWNS: &[(&str, &str)] = &[
 
 /// The `mut` arguments of a call: each one's position and place.
 type MutPlaces<'a> = Vec<(usize, &'a Place)>;
+
+/// The final value of each `mut` parameter in `params`, by position
+/// (`None` for the others), as `take` gives it.
+fn mut_finals(
+    params: &[agl_ir::Param],
+    mut take: impl FnMut(usize, &agl_ir::Param) -> Option<Value>,
+) -> Vec<Option<Value>> {
+    params
+        .iter()
+        .enumerate()
+        .map(|(i, p)| (p.mode == Mode::Mut).then(|| take(i, p)).flatten())
+        .collect()
+}
 
 /// The stop for value `v` outside refinement `name`, whose check is
 /// `check`: E0700 would have rejected the program, and it is not built

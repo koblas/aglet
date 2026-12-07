@@ -435,3 +435,27 @@ fn test_the_other_releases_run_after_a_trap(t: Test) {
   t.equal(kind_of(r), want: Err(Todo))
   t.equal(testing.log_lines(t.io), want: ["{\"level\":\"info\",\"message\":\"free b\"}"])
 }
+
+// A `mut self` receiver stays its binding's after the method traps: the
+// scope's bindings are then released newest first, `b` before `a`
+// (DOC-SPEC 5; decision SH-3).
+fn test_a_mut_receiver_is_released_by_its_binding_after_a_trap(t: Test) {
+  testing.stand_in(t.io, free_a, with: logged_free_a)
+  testing.stand_in(t.io, free_b, with: logged_free_b)
+  testing.stand_in(t.io, size, with: seven)
+  let r = t.io
+    .isolate(fn(io) {
+      let a = make_a(io)
+      let b = make_b(io)
+      keep_b(b)
+      return a.lend_then_overflow()
+    })
+  t.equal(kind_of(r), want: Err(Overflow))
+  t.equal(
+    testing.log_lines(t.io),
+    want: [
+      "{\"level\":\"info\",\"message\":\"free b\"}",
+      "{\"level\":\"info\",\"message\":\"free a\"}",
+    ],
+  )
+}
