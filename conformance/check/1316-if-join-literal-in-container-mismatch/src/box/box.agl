@@ -1,0 +1,5 @@
+module app.box
+
+fn hidden<T>(x: T) -> List<T> {
+  [x]
+}

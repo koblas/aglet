@@ -9,10 +9,10 @@
 //! each position the first fills down to a leaf ([`Walk::join_expect`]);
 //! the join's type is then [`Walk::join_at`] over the values.
 
-use super::{ArgJoin, Callee, Expect, Frame, Param, Walk, occurs};
+use super::{ArgJoin, Callee, Ctor, Expect, Frame, Sig, Walk, occurs, prelude_ctor};
 use crate::types::ty::{Def, MAX_DEPTH, Origin, ParamId, Ty, any_sub};
-use agl_syntax::SyntaxKind;
-use std::collections::HashMap;
+use agl_syntax::{SyntaxKind, TokenKind};
+use std::collections::{HashMap, HashSet};
 
 /// A container's children, recorded as its frame closes.
 pub(super) enum Site {
@@ -101,14 +101,19 @@ impl Walk<'_, '_> {
         let Some(targs) = self.facts.targs.get(&callee_node) else {
             return;
         };
+        let params: Vec<&Ty> = callee.params.iter().map(|p| &p.ty).collect();
+        let own = |s: &Ty| match s {
+            Ty::Var(_) => targs.iter().find(|(_, t)| t == s).map(|(p, _)| p.clone()),
+            _ => None,
+        };
+        let Some(own) = self.container_params(&callee.result, &params, own) else {
+            return;
+        };
         let mut plan = CallPlan {
             callee: callee_node,
             slots: Vec::new(),
         };
-        for slot in slots {
-            let Ty::Var(var) = slot else {
-                return;
-            };
+        for (slot, p) in slots.iter().zip(own) {
             // A position a receiver already decided, as `xs.slice(…)`'s,
             // is not filled by the arguments; one a join's template holds
             // open still is.
@@ -118,29 +123,41 @@ impl Walk<'_, '_> {
             if !matches!(decided, Ty::Var(_)) && !open.iter().any(|v| self.join_vars.contains(v)) {
                 return;
             }
-            let Some((p, _)) = targs.iter().find(|(_, t)| *t == Ty::Var(*var)) else {
-                return;
-            };
-            if !self.env.bounds(p).is_empty() || !Self::held_bare(&callee.params, *var) {
-                return;
-            }
             let at = args
                 .iter()
                 .copied()
-                .filter(|a| matches!(expects.get(a), Some(Ty::Var(x)) if x == var))
+                .filter(|a| expects.get(a) == Some(slot))
                 .collect();
-            plan.slots.push((p.clone(), at));
+            plan.slots.push((p, at));
         }
         self.call_plans.insert(list, plan);
     }
 
-    /// Whether every parameter of `params` that mentions variable `var`,
-    /// as instantiated, holds it bare.
-    fn held_bare(params: &[Param], var: u32) -> bool {
-        params.iter().all(|p| {
-            matches!(p.ty, Ty::Var(x) if x == var)
-                || !any_sub(&p.ty, 0, &|s, _| matches!(s, Ty::Var(x) if *x == var))
-        })
+    /// The type parameter at each type-argument position of `result`, when
+    /// a callee of that result and of parameter types `params` is a
+    /// container (decisions RC-8c, RC-8k): each position holds one of the
+    /// callee's own type parameters, as `own` names it, unbounded and held
+    /// bare by every parameter that mentions it. Shared by a call's typing
+    /// (instantiated types) and [`Self::deferred_arg`] (declared types).
+    fn container_params(
+        &self,
+        result: &Ty,
+        params: &[&Ty],
+        own: impl Fn(&Ty) -> Option<ParamId>,
+    ) -> Option<Vec<ParamId>> {
+        let (Ty::Named(_, slots) | Ty::Tuple(slots)) = result else {
+            return None;
+        };
+        slots
+            .iter()
+            .map(|slot| {
+                let p = own(slot)?;
+                let bare = params
+                    .iter()
+                    .all(|t| *t == slot || !any_sub(t, 0, &|s, _| s == slot));
+                (bare && self.env.bounds(&p).is_empty()).then_some(p)
+            })
+            .collect()
     }
 
     /// Records the call whose argument list `list` closed with arguments
@@ -870,13 +887,14 @@ impl Walk<'_, '_> {
 impl Walk<'_, '_> {
     /// The join of call variable `var` over arguments `pairs` (each with
     /// its parameter's type), `None` when no argument mentions it but
-    /// deferred lambdas (decision RC-8h): the first bare argument and each
-    /// nested one is typed against private variables in `expects`, so no
-    /// argument settles `var` before the join closes.
+    /// the arguments in `deferred` (decision RC-8h): the first bare
+    /// argument and each nested one is typed against private variables in
+    /// `expects`, so no argument settles `var` before the join closes.
     pub(super) fn open_arg_join(
         &mut self,
         var: u32,
         pairs: &[(u32, Ty)],
+        deferred: &HashSet<u32>,
         expects: &mut HashMap<u32, Ty>,
     ) -> Option<ArgJoin> {
         let mut j = ArgJoin {
@@ -887,7 +905,7 @@ impl Walk<'_, '_> {
         };
         for (a, p) in pairs {
             let p = self.tab.resolve(p);
-            if !occurs(&self.tab, var, &p, 0) || self.deferred_arg(*a) {
+            if !occurs(&self.tab, var, &p, 0) || deferred.contains(a) {
                 continue;
             }
             if matches!(p, Ty::Var(x) if x == var) {
@@ -914,32 +932,205 @@ impl Walk<'_, '_> {
     }
 
     /// Whether argument `a` is typed after its call's joins settle, adding
-    /// no value to them (decisions RC-8e, RC-8h): a lambda with a parameter
-    /// written without a type, or a list, tuple or constructor call built
-    /// around one, in parentheses or not.
+    /// no value to them (decisions RC-8e, RC-8h, RC-8k): a lambda with a
+    /// parameter written without a type, or a value built at the join
+    /// around one (a list, a tuple, a container call, an `if` or `match`
+    /// each of whose branches is built), in parentheses or not.
     pub(super) fn deferred_arg(&self, a: u32) -> bool {
         let mut stack: Vec<u32> = self.ast.nodes(a).last().into_iter().collect();
         while let Some(x) = stack.pop() {
             match self.ast.kind(x) {
                 Some(SyntaxKind::Lambda) if self.unannotated(x) => return true,
-                Some(SyntaxKind::ParenExpr | SyntaxKind::ListExpr | SyntaxKind::TupleExpr) => {
-                    stack.extend(self.ast.nodes(x));
-                }
-                Some(SyntaxKind::CallExpr) => {
-                    let ctor = self.ast.nodes(x).next().is_some_and(|c| {
-                        self.ast.kind(c) == Some(SyntaxKind::NameExpr)
-                            && self.ast.upper(c).is_some()
-                    });
-                    if let Some(l) = self.ast.node_of(x, SyntaxKind::ArgList)
-                        && ctor
-                    {
-                        stack.extend(self.ast.nodes(l).filter_map(|g| self.ast.nodes(g).last()));
+                Some(SyntaxKind::ParenExpr) => stack.extend(self.ast.nodes(x)),
+                Some(SyntaxKind::ListExpr | SyntaxKind::TupleExpr) => self.held(x, &mut stack),
+                Some(SyntaxKind::IfExpr | SyntaxKind::MatchExpr) => {
+                    for leaf in self.built(x).unwrap_or_default() {
+                        self.held(leaf, &mut stack);
                     }
                 }
+                Some(SyntaxKind::CallExpr) if self.container_call(x) => self.held(x, &mut stack),
                 _ => {}
             }
         }
         false
+    }
+
+    /// Pushes onto `stack` the values built expression `x` holds: a list's
+    /// or tuple's elements, a call's arguments.
+    fn held(&self, x: u32, stack: &mut Vec<u32>) {
+        if self.ast.kind(x) == Some(SyntaxKind::CallExpr) {
+            if let Some(l) = self.ast.node_of(x, SyntaxKind::ArgList) {
+                stack.extend(self.ast.nodes(l).filter_map(|g| self.ast.nodes(g).last()));
+            }
+        } else {
+            stack.extend(self.ast.nodes(x));
+        }
+    }
+
+    /// The lists, tuples and container calls expression `x` is built of,
+    /// by its spelling and its callees' signatures, `None` when it is not
+    /// built at a join (decision RC-8k): `x` itself when it is one, or,
+    /// through parentheses, those of the branches of an `if` or `match`
+    /// each of whose branches is built or holds no value. Each nested `if`
+    /// is walked once, so an `else if` chain is linear.
+    fn built(&self, x: u32) -> Option<Vec<u32>> {
+        let mut stack = vec![x];
+        let mut leaves = Vec::new();
+        while let Some(y) = stack.pop() {
+            match self.ast.kind(y)? {
+                SyntaxKind::ParenExpr => stack.extend(self.ast.nodes(y)),
+                SyntaxKind::IfExpr | SyntaxKind::MatchExpr => {
+                    stack.extend(self.branch_values(y)?);
+                }
+                SyntaxKind::ListExpr | SyntaxKind::TupleExpr => leaves.push(y),
+                SyntaxKind::CallExpr if self.container_call(y) => leaves.push(y),
+                _ => return None,
+            }
+        }
+        Some(leaves)
+    }
+
+    /// The final value of each branch of value `if` or `match` `x`; a
+    /// branch that leaves (`return`, `break`, `continue`, `todo`), is
+    /// empty or ends in a statement holds none. `None` for an `if` with no
+    /// `else`.
+    fn branch_values(&self, x: u32) -> Option<Vec<u32>> {
+        let branches: Vec<u32> = match self.ast.kind(x)? {
+            SyntaxKind::IfExpr => {
+                let b: Vec<u32> = self.ast.nodes(x).skip(1).collect();
+                if b.len() < 2 {
+                    return None;
+                }
+                b
+            }
+            SyntaxKind::MatchExpr => self
+                .ast
+                .nodes(x)
+                .filter(|&m| self.ast.kind(m) == Some(SyntaxKind::MatchArm))
+                .filter_map(|m| self.ast.nodes(m).last())
+                .collect(),
+            _ => return None,
+        };
+        let mut vals = Vec::new();
+        for b in branches {
+            let leaves = |k| {
+                matches!(
+                    k,
+                    SyntaxKind::ReturnStmt
+                        | SyntaxKind::BreakStmt
+                        | SyntaxKind::ContinueStmt
+                        | SyntaxKind::TodoExpr
+                )
+            };
+            let end = if self.ast.kind(b) == Some(SyntaxKind::Block) {
+                let last = self.ast.nodes(b).last();
+                match last.and_then(|l| self.ast.kind(l)) {
+                    Some(SyntaxKind::ExprStmt) => last.and_then(|l| self.ast.nodes(l).next()),
+                    _ => None,
+                }
+            } else {
+                Some(b)
+            };
+            if let Some(end) = end
+                && !self.ast.kind(end).is_some_and(leaves)
+            {
+                vals.push(end);
+            }
+        }
+        Some(vals)
+    }
+
+    /// Whether call `x` is a container call by its callee's signature,
+    /// resolved by name before it is typed (decision RC-8k): a function or
+    /// constructor named bare or by a module path, with type parameters
+    /// and none written, passing [`Self::container_params`]. A local, a
+    /// method or a field is not resolved: not a container here.
+    fn container_call(&self, x: u32) -> bool {
+        let Some(c) = self.ast.nodes(x).next() else {
+            return false;
+        };
+        if self.ast.node_of(x, SyntaxKind::TypeArgs).is_some() {
+            return false;
+        }
+        let Some((result, params, tparams)) = self.static_callee(c) else {
+            return false;
+        };
+        let params: Vec<&Ty> = params.iter().collect();
+        let own = |s: &Ty| match s {
+            Ty::Param(p) if tparams.contains(p) => Some(p.clone()),
+            _ => None,
+        };
+        self.container_params(&result, &params, own)
+            .is_some_and(|ps| !ps.is_empty())
+    }
+
+    /// The declared result, parameter types and type parameters of the
+    /// function or constructor callee `c` names, bare or by a module path.
+    fn static_callee(&self, c: u32) -> Option<(Ty, Vec<Ty>, Vec<ParamId>)> {
+        use crate::imports::Target;
+        use crate::items::{Item, ItemKind};
+        let of_ctor = |k: Ctor| {
+            Some((
+                k.owner,
+                k.fields.into_iter().map(|(_, t)| t).collect(),
+                k.tparams,
+            ))
+        };
+        let of_sig = |s: &Sig| {
+            let params = s.params.iter().map(|p| p.ty.clone()).collect();
+            Some((s.result.clone(), params, s.tparams.clone()))
+        };
+        let of_item = |it: &Item| match it.kind {
+            ItemKind::Fn | ItemKind::Foreign => of_sig(&self.env.item_sig(it)),
+            _ => None,
+        };
+        match self.ast.kind(c)? {
+            SyntaxKind::NameExpr => {
+                if self.res.locals.contains_key(&c)
+                    || self.res.shadowed.contains(&c)
+                    || self.res.conversions.contains_key(&c)
+                {
+                    return None;
+                }
+                let table = self.env.table(self.module);
+                if let Some(t) = self.ast.lower(c) {
+                    return of_item(table?.lower.get(self.ast.text(t))?);
+                }
+                let name = self.ast.text(self.ast.upper(c)?);
+                let ctor = table
+                    .and_then(|tb| tb.ctors.get(name))
+                    .and_then(|_| self.env.pkg_ctor(self.module, name))
+                    .or_else(|| prelude_ctor(name));
+                of_ctor(ctor?)
+            }
+            SyntaxKind::FieldExpr => {
+                let base = self.ast.nodes(c).next()?;
+                let mt = self.ast.tokens(c).last()?;
+                let member = self.ast.text(mt);
+                let upper = self.ast.token(mt).map(|k| k.kind) == Some(TokenKind::Upper);
+                match self.import_of(base)? {
+                    Target::Module(m) => {
+                        let here = m == self.module;
+                        let tb = self.env.table(m)?;
+                        if upper {
+                            tb.ctors.get(member).filter(|k| here || k.public)?;
+                            of_ctor(self.env.pkg_ctor(m, member)?)
+                        } else {
+                            of_item(tb.lower.get(member).filter(|it| here || it.public)?)
+                        }
+                    }
+                    Target::Std(sm) if upper => {
+                        if !sm.ctors.iter().any(|(k, _)| *k == member) {
+                            return None;
+                        }
+                        of_ctor(self.env.std_ctor(sm.name, member)?)
+                    }
+                    Target::Std(sm) => of_sig(self.env.std.function(sm.name, member)?),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
     }
 
     /// Whether lambda `x` has a parameter written without a type.

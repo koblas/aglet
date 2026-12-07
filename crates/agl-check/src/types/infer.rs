@@ -110,6 +110,9 @@ struct Frame {
     tail: Option<u32>,
     /// How many diagnostics were out when the frame opened.
     errs_at: usize,
+    /// How many literals were pending when the frame opened: the ones
+    /// after it are the only ones its statement's end can default.
+    lits_at: usize,
     /// A value `if`'s or `match`'s first branch that is not `Never`.
     first: Option<Ty>,
     /// That branch's node.
@@ -167,9 +170,9 @@ pub(crate) struct Walk<'e, 'a> {
     scope: Scope,
     saved_scopes: Vec<(u32, Scope)>,
     fns: Vec<(u32, FnCx)>,
-    /// Literal variables that get their default type at the end of the
-    /// current statement.
-    lits: Vec<u32>,
+    /// Literal variables, each with its literal's span, that get their
+    /// default type at the end of the statement holding them.
+    lits: Vec<(Span, u32)>,
     /// E0201s found while binding literal variables, kept until the
     /// binding is known to stand.
     lit_errs: Vec<Diagnostic>,
@@ -1136,6 +1139,7 @@ impl Walk<'_, '_> {
             kind: Some(kind),
             expect: Some(expect),
             errs_at: self.out.len(),
+            lits_at: self.lits.len(),
             ..Frame::default()
         };
         self.setup(&mut frame);
@@ -1163,6 +1167,7 @@ impl Walk<'_, '_> {
         let node = frame.node;
         let tail = self.frames.last().is_some_and(|p| p.tail == Some(node));
         let errs_at = frame.errs_at;
+        let lits_at = frame.lits_at;
         let ty = self.synth(frame);
         self.release_join(node, &ty);
         if tail {
@@ -1176,7 +1181,17 @@ impl Walk<'_, '_> {
                     SyntaxKind::Block | SyntaxKind::File | SyntaxKind::ImplDecl
                 )
             {
-                self.default_lits();
+                // A block's final expression is its value, not a statement:
+                // its literals stay open for the enclosing join (RC-8j).
+                let value = self
+                    .frames
+                    .last()
+                    .is_some_and(|p| p.last_expr == Some(node));
+                if value {
+                    self.resolve_deferred_paths();
+                } else {
+                    self.default_lits_in(lits_at, self.ast.span(node));
+                }
             }
         }
         self.child_done(node, kind, ty);
@@ -2719,7 +2734,7 @@ impl Walk<'_, '_> {
                     negative,
                     span: self.ast.span(n),
                 });
-                self.lits.push(v);
+                self.lits.push((self.ast.span(n), v));
                 self.facts.lits.insert(n, Ty::Var(v));
                 Ty::Var(v)
             }
@@ -2734,7 +2749,7 @@ impl Walk<'_, '_> {
                     negative,
                     span: self.ast.span(n),
                 });
-                self.lits.push(v);
+                self.lits.push((self.ast.span(n), v));
                 self.facts.lits.insert(n, Ty::Var(v));
                 Ty::Var(v)
             }
@@ -3967,18 +3982,19 @@ impl Walk<'_, '_> {
             .into_iter()
             .map(|(a, p)| (a, p.ty.clone()))
             .collect();
-        let joins: Vec<ArgJoin> = vars
-            .into_iter()
-            .filter_map(|var| self.open_arg_join(var, &pairs, expects))
-            .collect();
-        if joins.is_empty() {
-            return;
-        }
         let deferred: Vec<u32> = args
             .iter()
             .copied()
             .filter(|&a| self.deferred_arg(a))
             .collect();
+        let deferred_set: HashSet<u32> = deferred.iter().copied().collect();
+        let joins: Vec<ArgJoin> = vars
+            .into_iter()
+            .filter_map(|var| self.open_arg_join(var, &pairs, &deferred_set, expects))
+            .collect();
+        if joins.is_empty() {
+            return;
+        }
         self.arg_joins.insert(list, joins);
         if !deferred.is_empty() {
             self.arg_plans.insert(list, deferred);
@@ -5492,7 +5508,7 @@ impl Walk<'_, '_> {
     }
 
     fn binding(&mut self, f: &Frame) {
-        self.default_lits();
+        self.default_lits_in(f.lits_at, self.ast.span(f.node));
         let value = f.kids.last().map(|(_, t)| t.clone()).unwrap_or(Ty::Unknown);
         let value_node = f.kids.last().map(|(n, _)| *n);
         // A `let` of one name gives the value away (FL-14, ruling #116).
@@ -5615,7 +5631,7 @@ impl Walk<'_, '_> {
         // The iterable ends here, as a `let` value does: its literals take
         // their default type before the element is bound, or `settle`
         // would leave an element such as `[63, 64]`'s unknown (#424).
-        self.default_lits();
+        self.default_lits_in(f.lits_at, self.ast.span(iter));
         let t = self.tab.resolve(&t);
         // A refinement is walked as its root (DOC-SPEC 12); a chain with no
         // root has its own E0254.
@@ -6401,17 +6417,32 @@ impl Walk<'_, '_> {
     /// Gives every literal left undecided at the end of a statement its
     /// default type: `Int` or `Float` (decision T-4).
     fn default_lits(&mut self) {
-        let lits = std::mem::take(&mut self.lits);
-        for v in lits {
+        self.default_lits_in(0, Span::new(0, usize::MAX));
+    }
+
+    /// [`Self::default_lits`] for the statement spanning `within` whose
+    /// frame opened with `mark` literals pending: only the literals pushed
+    /// since and inside it default (decision RC-8j).
+    fn default_lits_in(&mut self, mark: usize, within: Span) {
+        let tail = self.lits.split_off(mark.min(self.lits.len()));
+        let (lits, open): (Vec<_>, Vec<_>) = tail
+            .into_iter()
+            .partition(|(at, _)| within.start <= at.start && at.end <= within.end);
+        self.lits.extend(open);
+        for (_, v) in lits {
             if let Ty::Var(w) = self.tab.shallow(&Ty::Var(v))
                 && let Some(def) = self.tab.literal_default(w)
             {
                 self.fits(&Ty::Var(w), &def);
             }
         }
-        // Only the path calls deferred inside the statement that just
-        // closed: one in an earlier argument of an enclosing call waits for
-        // that call's statement, past any block in a later argument.
+        self.resolve_deferred_paths();
+    }
+
+    /// Resolves the path calls deferred inside the statement or block value
+    /// that just closed: one in an earlier argument of an enclosing call
+    /// waits for that call's statement, past any block in a later argument.
+    fn resolve_deferred_paths(&mut self) {
         let depth = self.frames.len();
         let (now, later): (Vec<_>, Vec<_>) = std::mem::take(&mut self.deferred_paths)
             .into_iter()

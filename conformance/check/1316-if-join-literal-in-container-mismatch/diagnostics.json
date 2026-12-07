@@ -1,0 +1,262 @@
+[
+  {
+    "code": "E0201",
+    "docs": "agl explain E0201",
+    "fixes": [],
+    "message": "this literal is out of range for `Int8`, which holds -128 to 127",
+    "related": [],
+    "rule": "literal-out-of-range",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "E0201",
+    "docs": "agl explain E0201",
+    "fixes": [],
+    "message": "this literal is out of range for `Int8`, which holds -128 to 127",
+    "related": [],
+    "rule": "literal-out-of-range",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int8`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "E0210",
+    "docs": "agl explain E0210",
+    "fixes": [],
+    "message": "cannot infer the type of `x`: a function literal's parameter takes its type from the expected function type or has it written out, and this one has neither; write it after the name, as in `x: Int`",
+    "related": [],
+    "rule": "cannot-infer",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 39
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int32`, found `Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 57
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 57
+      }
+    }
+  },
+  {
+    "code": "E0201",
+    "docs": "agl explain E0201",
+    "fixes": [],
+    "message": "this literal is out of range for `Int`, which holds -9223372036854775808 to 9223372036854775807",
+    "related": [],
+    "rule": "literal-out-of-range",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 61
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 61
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 68
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 35,
+        "line": 68
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Holder`, found an integer literal",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 54,
+        "line": 76
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 53,
+        "line": 76
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `Int`, found `fn(Int) -> Int`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 82
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 82
+      }
+    }
+  },
+  {
+    "code": "E0197",
+    "docs": "agl explain E0197",
+    "fixes": [],
+    "message": "`box.hidden` is private to module `app.box`; mark the function `pub` there to use it here",
+    "related": [],
+    "rule": "private-member",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 94
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 94
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `List<_>`, found `()`: an `if` used as a value needs an `else`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 104
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 102
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `List<fn(Int) -> Int>`, found `()`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 119
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 117
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "expected `List<fn(Int) -> Int>`, found `()`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 129
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 129
+      }
+    }
+  }
+]

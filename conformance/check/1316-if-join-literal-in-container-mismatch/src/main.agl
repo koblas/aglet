@@ -1,0 +1,132 @@
+module app
+
+import app.box
+
+type Cell<T> = { v: T, w: Int }
+
+fn spread<T>(x: T, xs: List<T>) -> List<T> { xs }
+
+fn wrap<T>(x: T) -> List<T> {
+  [x]
+}
+
+// The literal meets the `else`'s `Int8` and is out of its range: one
+// E0201 at `300`, as `[Cell(v: 300, w: 0), b]` gives (decision RC-8j).
+fn out_of_range(b: Cell<Int8>; c: Bool) -> Int {
+  let x = if c { Cell(v: 300, w: 0) } else { b }
+  return x.w
+}
+
+fn arm_out_of_range(b: Cell<Int8>; c: Bool) -> Int {
+  let x = match c {
+    true => {
+      Cell(v: 300, w: 0)
+    },
+    false => b,
+  }
+  return x.w
+}
+
+// A base mismatch is one E0200 at the leaf `"s"`, as in `[Cell(v: "s", w: 0), b]`.
+fn wrong_base(b: Cell<Int8>; c: Bool) -> Int {
+  let x = if c { Cell(v: "s", w: 0) } else { b }
+  return x.w
+}
+
+// Every value at `T` is deferred, so nothing fixes it: E0210 (decisions
+// RC-8h, RC-8k).
+fn nothing_fixes() -> Int {
+  let xs = spread(fn(x) { x }, wrap(fn(y) { y }))
+  return xs.len()
+}
+
+type Holder = { f: fn(Int) -> Int, w: Int }
+
+fn same<T>(x: T; other: T) -> T { other }
+
+fn bounded<T: Add>(x: T, f: fn(T) -> T) -> List<T> {
+  [x]
+}
+
+fn wide(n: Int32) -> Int32 { n }
+
+// A literal nothing else types still defaults at its statement's end
+// (decision T-4): `x` is `Int`.
+fn still_defaults(; c: Bool) -> Int32 {
+  let x = if c { 1 } else { 2 }
+  return wide(x)
+}
+
+fn over_int(; c: Bool) -> Int {
+  let x = if c { 9223372036854775808 } else { 1 }
+  return x
+}
+
+// A deferred generic call meets `T` once it settles: one E0200 at `"s"`
+// (decision RC-8k).
+fn deferred_body(g: fn(Int) -> Int) -> Int {
+  let xs = spread(g, wrap(fn(x) { "s" }))
+  return xs.len()
+}
+
+// Not built at the join, so not deferred: a non-generic constructor, a
+// bounded parameter, written type arguments, another module's private
+// function (decisions RC-8c, RC-8k).
+fn plain_ctor() -> Int {
+  let h = same(Holder(f: fn(x) { x }, w: 0), other: 5)
+  return h.w
+}
+
+// `bounded(1, …)` adds `List<Int>` to the join: one E0200 at `g`.
+fn bounded_call(g: fn(Int) -> Int) -> Int {
+  let xs = spread(g, bounded(1, fn(x) { x }))
+  return xs.len()
+}
+
+// Clean whether deferred or not: the written type argument types `x`.
+fn written_targs(g: fn(Int) -> Int) -> Int {
+  let xs = spread(g, wrap<fn(Int) -> Int>(fn(x) { x }))
+  return xs.len()
+}
+
+// The privacy error is the one report: the lambda adds none.
+fn private_fn(g: fn(Int) -> Int) -> Int {
+  let xs = spread(g, box.hidden(fn(x) { x }))
+  return xs.len()
+}
+
+// An `if` with no `else` is not built: its own E0200 is the one report.
+fn no_else(g: fn(Int) -> Int; c: Bool) -> Int {
+  let xs = spread(
+    g,
+    if c {
+      [fn(x) { x }]
+    },
+  )
+  return xs.len()
+}
+
+// A branch that is empty or ends in a statement holds no value: the `if`
+// stays deferred, so its lambda takes `g`'s type and the branch's `()` is
+// the one E0200.
+fn statement_branch(g: fn(Int) -> Int; c: Bool) -> Int {
+  let xs = spread(
+    g,
+    if c {
+      [fn(x) { x }]
+    } else {
+      let _ = 1
+    },
+  )
+  return xs.len()
+}
+
+fn empty_branch(g: fn(Int) -> Int; c: Bool) -> Int {
+  let xs = spread(
+    g,
+    if c {
+      [fn(x) { x }]
+    } else {},
+  )
+  return xs.len()
+}
