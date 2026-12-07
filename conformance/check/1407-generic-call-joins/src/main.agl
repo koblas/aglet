@@ -78,7 +78,7 @@ fn method(b: Box) -> String {
 
 // A parameter that holds `T` inside another type fixes it exactly: no
 // type is covariant (DOC-SPEC 4), so these arguments are not joined and
-// the first one decides `T`.
+// the first one decides `T` (#454).
 fn not_joined() -> String {
   let v = apply(fifty(), f: fn(x) { x }, other: big())
   return v

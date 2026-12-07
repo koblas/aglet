@@ -1,0 +1,33 @@
+module app
+
+type Pct = Int in 0..=100
+
+fn fifty() -> Pct { 50 }
+
+fn big() -> Int { 150 }
+
+fn same<T>(x: T; other: T) -> T { other }
+
+fn ints(xs: List<Int>) -> Int {
+  xs.len()
+}
+
+fn int_lists(xss: List<List<Int>>) -> Int {
+  xss.len()
+}
+
+// The arguments at a bare type parameter join inside type arguments as a
+// list's elements do, in either order (decisions RC-8b, RC-8c).
+fn arguments() -> Int {
+  let a = same([fifty()], other: [big()])
+  let b = same([big()], other: [fifty()])
+  return ints(a) + ints(b)
+}
+
+// A position the first value fills with nothing holds no later value to
+// another: `[]` decides nothing for `[fifty()]` or `[big()]`.
+fn empty_first() -> Int {
+  let a = [[], [fifty()], [big()]]
+  let b = [[], [big()], [fifty()]]
+  return int_lists(a) + int_lists(b)
+}

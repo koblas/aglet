@@ -1,0 +1,33 @@
+module app
+
+type Pct = Int in 0..=100
+
+fn fifty() -> Pct { 50 }
+
+// A later value is typed against a variable at each position the first
+// value builds, so the join itself reports a value that does not fit
+// there, once, at that value (decision RC-8c).
+fn leaves() -> Int {
+  let a = [[fifty()], ["x"]]
+  let b = [["x"], [fifty()]]
+  return a.len() + b.len()
+}
+
+fn names(xs: List<Pct>, ys: List<Int>) -> Int {
+  let a = [[xs], [ys]]
+  let b = [[ys], [xs]]
+  return a.len() + b.len()
+}
+
+// Two values that fix one position differently: E0200 at the later.
+fn two_fixed(xs: List<Pct>, ys: List<Int>) -> Int {
+  let a = [[fifty()], xs, ys]
+  let b = [[fifty()], ys, xs]
+  return a.len() + b.len()
+}
+
+// A value built at the join entering a position another value fixes.
+fn entering(xs: List<Pct>) -> Int {
+  let a = [["x"], xs]
+  return a.len()
+}

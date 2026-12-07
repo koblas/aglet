@@ -74,7 +74,7 @@ fn call_literal() -> String {
   return v
 }
 
-// Not joined yet inside a type argument (#295).
+// Joined inside a type argument too, in either order (decision RC-8c).
 fn inner_list() -> String {
   let v = [[fifty()], [big()]]
   return v

@@ -1,0 +1,52 @@
+module app
+
+import app.score
+
+fn keep(o: Option<score.Score>) -> Int {
+  let _ = o
+  return 0
+}
+
+// Another module's opaque refinement beside its base inside a type
+// argument is E0197 at the base leaf, in either order (DOC-SPEC 3,
+// Visibility; decisions RC-8c, RC-12).
+fn inner_lists(s: score.Score, n: Int) -> Int {
+  let a = [[s], [n]]
+  let b = [[n], [s]]
+  return a.len() + b.len()
+}
+
+fn options(s: score.Score, n: Int; c: Bool) -> Int {
+  let a = if c { Some(s) } else { Some(n) }
+  let b = if c { Some(n) } else { Some(s) }
+  return keep(a) + keep(b)
+}
+
+fn levels(g: score.Grade, s: score.Score, o: score.Other) -> Int {
+  let a = [[g], [s]]
+  let b = [[o], [s]]
+  let d = [[s], [s]]
+  return a.len() + b.len() + d.len()
+}
+
+// An inner join reports its leaf once.
+fn inner_if(s: score.Score, n: Int; c: Bool) -> Int {
+  let a = [if c { [n] } else { [s] }, [s]]
+  return a.len()
+}
+
+// Two values not built at the join: no covariance, E0200 in either
+// order.
+fn fixed(xs: List<score.Score>, ns: List<Int>; c: Bool) -> Int {
+  let a = if c { xs } else { ns }
+  let b = if c { ns } else { xs }
+  return a.len() + b.len()
+}
+
+// The base fixed by a value not built at the join: E0197 at that value,
+// in either order (decision RC-12).
+fn fixed_base(s: score.Score, ns: List<Int>) -> Int {
+  let a = [[s], ns]
+  let b = [ns, [s]]
+  return a.len() + b.len()
+}
