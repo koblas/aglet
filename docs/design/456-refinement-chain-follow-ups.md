@@ -49,7 +49,7 @@ binds the impl's parameters. A chain with no fitting level keeps the internal er
 
 **Fix pass.** `bounds::implements` walks `Env::levels` as `impl_for` does (it recursed uncapped
 before, and gave up silently past 16 levels), so the checker and dispatch agree at every depth;
-past `MAX_DEPTH` a bound is unmet (E0240). `refined_base_of` returns none past a cycle, and
+a chain deeper than 128 levels is E0254 at the base of the declaration past the limit, and nothing follows it (ruling #482, IV-22d). `refined_base_of` returns none past a cycle, and
 `I.m(x)` skips E0240 when the chain meets one (`Env::meets_cycle`), so a cycle reports E0254 only.
 `I.m(x)` on a refinement whose impl is found records the receiver's own type for dispatch.
 `w.name()` into a generic base impl (`impl<T> Named for List<T>`) is #479.
@@ -93,7 +93,7 @@ pinned through a three-level chain). E0010 for the spaced `false ..= true`. No n
 | `check/1295-chained-refinement-bound-unmet` | rejects | E0240 for `g(w)`, `w: L3`, no level implementing `Named`; E0240 for `h(w)` with `Mk` (member returns `Self`) implemented by `Word`, three levels up |
 | `check/0102-chained-refinement-interface-call` | accepts | forced `Named.name(w)` / `Titled.name(w)` (both declare `name`) at two and three levels, in a body and in a constant's evaluation; the unforced spelling is #480 |
 | `check/1297-refinement-cycle-impl` | rejects | an impl on a cyclic chain, and calls through it: one E0254 per cycle, no E0231 or E0240 |
-| `check/1298-refinement-chain-past-depth-cap` | rejects | 129-level chain: E0240 at `g(w)` and `Named.name(w)` for `T128`, none for `T127` (checker and dispatch share the depth cap) |
+| `check/1298-refinement-chain-past-depth-cap` | rejects | 129-level chain: one E0254 at `T127` in `type T128 = T127 …`, nothing at uses of `T128`/`T129`, none for `T127` (ruling #482) (checker and dispatch share the depth cap) |
 | `check/1296-chained-refinement-const-cycle` | rejects | E0260 at `list_cap`, a constant dispatching through `Fewer` → `Few` → `List<ListBox>` |
 | `fmt/0033-keyword-literal-range` | accepts | `false..=true` stays |
 | `fmt/1058-keyword-literal-range-spaced` | rejects | `false ..= true` becomes `false..=true` |

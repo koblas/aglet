@@ -1,41 +1,21 @@
 [
   {
-    "code": "E0240",
-    "docs": "agl explain E0240",
+    "code": "E0254",
+    "docs": "agl explain E0254",
     "fixes": [],
-    "message": "`T128` does not implement `Named`, which `g`'s parameter `T` needs: pass a type that implements `Named`",
+    "message": "`T128` refines `T127`, which is 128 levels deep, so `T128` is 129: a chain of refinement bases may be at most 128 levels deep",
     "related": [],
-    "rule": "bound-not-met",
+    "rule": "refinement-base-cycle",
     "severity": "error",
     "span": {
       "end": {
-        "col": 4,
-        "line": 277
+        "col": 17,
+        "line": 266
       },
       "file": "src/main.agl",
       "start": {
-        "col": 3,
-        "line": 277
-      }
-    }
-  },
-  {
-    "code": "E0240",
-    "docs": "agl explain E0240",
-    "fixes": [],
-    "message": "`T128` does not implement `Named`, so `Named.name` cannot take it",
-    "related": [],
-    "rule": "bound-not-met",
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 15,
-        "line": 281
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 14,
-        "line": 281
+        "col": 13,
+        "line": 266
       }
     }
   }

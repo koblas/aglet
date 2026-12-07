@@ -445,8 +445,9 @@ impl<'a> Env<'a> {
             return None;
         }
         let base = self.refinement_base(&e.target).filter(|b| *b != e.target)?;
-        // A chain on a cycle has its own E0254, and no base to judge.
-        if self.meets_cycle(&base) {
+        // A chain on a cycle, or too deep, has its own E0254, and no base
+        // to judge.
+        if self.meets_cycle(&e.target) {
             return None;
         }
         // Only the root implements `Add`, `Sub` and `Mul` (DOC-SPEC 12).
@@ -2310,15 +2311,28 @@ impl<'a> Env<'a> {
         here(t).or_else(|| self.levels(t).skip(1).find_map(|l| here(&l)))
     }
 
-    /// Whether `t`'s refinement chain meets a cycle of bases, which has
-    /// its own E0254 (decision IV-9), a level that is its own base
-    /// included. A chain cut at `MAX_DEPTH` does not.
+    /// Whether `t`'s refinement chain meets a cycle of bases, a level
+    /// that is its own base included, or is deeper than `MAX_DEPTH`
+    /// levels: either has its own E0254 (decision IV-9, DOC-SPEC 12).
     /// Exact before [`Env::cyclic`] is filled in, as impls are judged.
     pub(crate) fn meets_cycle(&self, t: &Ty) -> bool {
         let mut seen = std::collections::HashSet::new();
-        self.levels(t).any(|l| {
-            self.in_cycle(&l) || self.refinement_base(&l).as_ref() == Some(&l) || !seen.insert(l)
-        })
+        let mut last = None;
+        for l in self.levels(t) {
+            if self.in_cycle(&l) || self.refinement_base(&l).as_ref() == Some(&l) {
+                return true;
+            }
+            if !seen.insert(l.clone()) {
+                return true;
+            }
+            last = Some(l);
+        }
+        // `levels` stops after `MAX_DEPTH` of them: past that, a level
+        // whose base still has a base is one level too many.
+        seen.len() == MAX_DEPTH
+            && last
+                .and_then(|l| self.refinement_base(&l))
+                .is_some_and(|b| self.refinement_base(&b).is_some())
     }
 
     /// `t`, then each base of its refinement chain in turn, nearest
