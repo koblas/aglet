@@ -332,6 +332,7 @@ fn builtin(cx: &Cx<'_>, head: &Head, law: Law, t: &Ty) -> FuncId {
                     func,
                     args: vec![Arg::Value(l), Arg::Value(r)],
                     loc,
+                    proved: Box::default(),
                 };
             }
             Target::Fail(why) => why,
