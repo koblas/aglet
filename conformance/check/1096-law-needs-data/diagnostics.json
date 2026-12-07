@@ -3,7 +3,7 @@
     "code": "E0250",
     "docs": "agl explain E0250",
     "fixes": [],
-    "message": "`Twice`'s laws compare `Self` values, so a type implementing it must be `Data`, and `Hook` is not: it holds a function, a `Seq`, a resource or a handle",
+    "message": "`Twice.stable` takes `a: Self`, and a law's parameters are generated, so each must be `Data`: here `a` is `Hook`, which holds a function, a `Seq`, a resource or a handle",
     "related": [],
     "rule": "not-data",
     "severity": "error",
@@ -23,19 +23,19 @@
     "code": "E0250",
     "docs": "agl explain E0250",
     "fixes": [],
-    "message": "`Same`'s laws compare `Self` values, so a type implementing it must be `Data`, and `Hook` is not: it holds a function, a `Seq`, a resource or a handle",
+    "message": "`Same.kept` takes `a: Self`, and a law's parameters are generated, so each must be `Data`: here `a` is `Hook`, which holds a function, a `Seq`, a resource or a handle",
     "related": [],
     "rule": "not-data",
     "severity": "error",
     "span": {
       "end": {
         "col": 19,
-        "line": 40
+        "line": 51
       },
       "file": "src/main.agl",
       "start": {
         "col": 15,
-        "line": 40
+        "line": 51
       }
     }
   },
@@ -50,12 +50,12 @@
     "span": {
       "end": {
         "col": 20,
-        "line": 53
+        "line": 71
       },
       "file": "src/main.agl",
       "start": {
         "col": 16,
-        "line": 53
+        "line": 71
       }
     }
   },
@@ -63,19 +63,19 @@
     "code": "E0250",
     "docs": "agl explain E0250",
     "fixes": [],
-    "message": "`Same`'s laws compare `Self` values, so a type implementing it must be `Data`, and `Bag<T>` is not: `T` inside it is not: add the bound `T: Data`",
+    "message": "`Same.kept` takes `a: Self`, and a law's parameters are generated, so each must be `Data`: here `a` is `Bag<T>`, and `T` inside it is not `Data`: add the bound `T: Data`",
     "related": [],
     "rule": "not-data",
     "severity": "error",
     "span": {
       "end": {
         "col": 24,
-        "line": 65
+        "line": 89
       },
       "file": "src/main.agl",
       "start": {
         "col": 18,
-        "line": 65
+        "line": 89
       }
     }
   },
@@ -90,12 +90,12 @@
     "span": {
       "end": {
         "col": 21,
-        "line": 81
+        "line": 109
       },
       "file": "src/main.agl",
       "start": {
         "col": 20,
-        "line": 81
+        "line": 109
       }
     }
   },
@@ -110,12 +110,12 @@
     "span": {
       "end": {
         "col": 37,
-        "line": 82
+        "line": 110
       },
       "file": "src/main.agl",
       "start": {
         "col": 25,
-        "line": 82
+        "line": 110
       }
     }
   },
@@ -130,12 +130,12 @@
     "span": {
       "end": {
         "col": 46,
-        "line": 82
+        "line": 110
       },
       "file": "src/main.agl",
       "start": {
         "col": 41,
-        "line": 82
+        "line": 110
       }
     }
   },
@@ -150,12 +150,12 @@
     "span": {
       "end": {
         "col": 20,
-        "line": 99
+        "line": 140
       },
       "file": "src/main.agl",
       "start": {
         "col": 16,
-        "line": 99
+        "line": 140
       }
     }
   },
@@ -170,12 +170,12 @@
     "span": {
       "end": {
         "col": 9,
-        "line": 125
+        "line": 168
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 125
+        "line": 168
       }
     }
   },
@@ -190,12 +190,12 @@
     "span": {
       "end": {
         "col": 13,
-        "line": 132
+        "line": 175
       },
       "file": "src/main.agl",
       "start": {
         "col": 9,
-        "line": 132
+        "line": 175
       }
     }
   },
@@ -203,19 +203,19 @@
     "code": "E0250",
     "docs": "agl explain E0250",
     "fixes": [],
-    "message": "`Twice`'s laws compare `Self` values, so a type implementing it must be `Data`, and `Trio<T>` is not: `T` inside it is not: add the bound `T: Data`",
+    "message": "`Twice.stable` takes `a: Self`, and a law's parameters are generated, so each must be `Data`: here `a` is `Trio<T>`, and `T` inside it is not `Data`: add the bound `T: Data`",
     "related": [],
     "rule": "not-data",
     "severity": "error",
     "span": {
       "end": {
         "col": 31,
-        "line": 138
+        "line": 181
       },
       "file": "src/main.agl",
       "start": {
         "col": 24,
-        "line": 138
+        "line": 181
       }
     }
   },
@@ -230,12 +230,12 @@
     "span": {
       "end": {
         "col": 21,
-        "line": 152
+        "line": 202
       },
       "file": "src/main.agl",
       "start": {
         "col": 20,
-        "line": 152
+        "line": 202
       }
     }
   }

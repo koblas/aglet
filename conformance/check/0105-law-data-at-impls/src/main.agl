@@ -1,0 +1,61 @@
+module app
+
+// Pins design 485 (decision LT-2c): an impl passes when every law parameter,
+// with its type put for `Self` and its interface arguments put for the
+// interface's type parameters, is `Data`.
+pub type Point = { x: Int, y: Int }
+
+impl Ord for Point {
+  fn cmp(self, other: Point) -> Ordering {
+    self.x.cmp(other.x)
+  }
+}
+
+// A generic impl whose bound makes `Self` `Data` at every instance.
+pub type W<T> = { v: T }
+
+impl<T: Ord + Data> Ord for W<T> {
+  fn cmp(self, other: W<T>) -> Ordering {
+    self.v.cmp(other.v)
+  }
+}
+
+pub interface Keep {
+  fn keep(self) -> Self
+
+  law idempotent(a: Self) {
+    a.keep().keep() == a.keep()
+  }
+}
+
+impl<T: Data> Keep for W<T> {
+  fn keep(self) -> W<T> { self }
+}
+
+// Only substituted parameters count: `Conv`'s law takes no `Self`, so a type
+// holding a function may implement it at a `Data` argument.
+pub interface Conv<X> {
+  fn conv(self, x: X) -> Int
+
+  law stable(x: X) {
+    let _ = x
+    true
+  }
+}
+
+pub type Thunk = { f: fn() -> Int }
+
+impl Conv<Int> for Thunk {
+  fn conv(self, x: Int) -> Int { x }
+}
+
+// An interface without laws asks nothing of its implementing types.
+pub interface Run {
+  fn run(self) -> Int
+}
+
+impl Run for Thunk {
+  fn run(self) -> Int {
+    (self.f)()
+  }
+}

@@ -1,0 +1,24 @@
+module app
+
+// Pins design 485 (#485, decision LT-1b): in `impl<T: Data, U: Data> Conv<U>
+// for Duo<T, U>` the law's `x: X` is generated as a `U`. The law fails for
+// every value, so its counterexample prints the `x` it was given: a `Bool`
+// at `Duo<Int, Bool>`, never an `Int`.
+pub interface Conv<X> {
+  fn conv(self, x: X) -> Int
+
+  law never(x: X) {
+    let _ = x
+    false
+  }
+}
+
+pub type Duo<T, U> = { a: T, b: U }
+
+impl<T: Data, U: Data> Conv<U> for Duo<T, U> {
+  fn conv(self, x: U) -> Int { 1 }
+}
+
+pub fn use_conv() -> Int {
+  Duo(a: 1, b: true).conv(false)
+}

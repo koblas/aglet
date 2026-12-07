@@ -27,7 +27,7 @@ pub fn placed<P: Show>(p: P) -> String { f"{p}" }
 
 pub type Num<T> = { n: T }
 
-impl<T: Ord> Ord for Num<T> {
+impl<T: Ord + Data> Ord for Num<T> {
   fn cmp(self, other: Num<T>) -> Ordering {
     if less(Num(self), than: Num(other)) {
       return Less

@@ -32,8 +32,8 @@ impl<T: Weigh + Data> Sized for Cell<T> {
   }
 }
 
-// False at every instance. Its instances at a tuple, an error union and a
-// function type holding the integration file's `Neg` are integration-only.
+// False at every instance. Its instances at a tuple and an error union
+// holding the integration file's `Neg` are integration-only.
 pub interface Odd {
   fn odd(self) -> Int
 
@@ -46,8 +46,23 @@ pub type Pair<T> = { item: T }
 
 pub type Gone = { n: Small }
 
-impl<T> Odd for Pair<T> {
+impl<T: Data> Odd for Pair<T> {
   fn odd(self) -> Int { 1 }
+}
+
+// Its law takes no `Self`, so a `Self` holding a function is fine. False at
+// every instance; its instance at a function type holding the integration
+// file's `Neg` is integration-only.
+pub interface Called {
+  fn called(self) -> Int
+
+  law never_negative(n: Int) {
+    n >= 0
+  }
+}
+
+impl<T> Called for Pair<T> {
+  fn called(self) -> Int { 1 }
 }
 
 pub fn double(n: Int) -> Int {

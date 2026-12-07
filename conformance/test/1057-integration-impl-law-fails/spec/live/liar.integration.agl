@@ -28,8 +28,11 @@ fn test_cell_of_neg(t: Test) {
 
 fn test_pair_of_neg(t: Test) {
   let r: Result<Int, Neg | app.Gone> = Ok(1)
-  let f: fn(Neg) -> Int = fn(n) { n.n }
   t.equal(app.Pair((Neg(1), 2)).odd(), want: 1)
   t.equal(app.Pair(r).odd(), want: 1)
-  t.equal(app.Pair(f).odd(), want: 1)
+}
+
+fn test_pair_of_fn(t: Test) {
+  let f: fn(Neg) -> Int = fn(n) { n.n }
+  t.equal(app.Pair(f).called(), want: 1)
 }

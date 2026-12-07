@@ -1,0 +1,5 @@
+module app.spec
+
+// A type declared in an integration file, usable only there (E0821
+// elsewhere). It holds a function, so it is not `Data` either.
+type Real = { f: fn() -> Int }

@@ -9,6 +9,8 @@
 //!   whose signature differs from the interface's, one the interface does
 //!   not declare, and any `impl Data for T` or `impl Json for T`: the
 //!   compiler implements both.
+//! - E0250 at an `impl` whose type makes a law's parameter not `Data`
+//!   ([`law_data`]).
 
 use super::env::{Env, IfaceMember, ImplEntry, Sig, impls_overlap};
 use super::ty::{Def, Mode, ParamId, Ty, has_unknown, subst, write_ty};
@@ -18,8 +20,7 @@ use std::collections::HashSet;
 
 pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
     inherent(env, unit, out);
-    let misplaced: Vec<bool> = env.impls.iter().map(|e| is_misplaced(e)).collect();
-    for (i, (e, &here)) in env.impls.iter().zip(&misplaced).enumerate() {
+    for (i, e) in env.impls.iter().enumerate() {
         if e.unit != unit {
             continue;
         }
@@ -40,22 +41,14 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
             c.data(out);
             continue;
         }
-        if here {
+        if is_misplaced(e) {
             c.misplaced(out);
         } else {
             c.unconstrained(out);
             // An earlier impl that covers this one (a blanket impl, say)
             // is reported first: a newtype would not escape it.
-            let first = env.impls.iter().enumerate().take(i).find(|(j, f)| {
-                misplaced.get(*j) == Some(&false)
-                    && f.over_base.is_none()
-                    && f.iface == e.iface
-                    && !has_unknown(&f.target, 0)
-                    && !has_unknown(&e.target, 0)
-                    && impls_overlap(f, e)
-            });
-            match (first, &e.over_base) {
-                (Some((_, f)), _) => c.duplicate(f, out),
+            match (shadowed(env, i), &e.over_base) {
+                (Some(f), _) => c.duplicate(f, out),
                 (None, Some(base)) => c.over_base(base, out),
                 (None, None) => {}
             }
@@ -69,50 +62,200 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
     }
 }
 
-/// E0250 at each `impl I for T` where `I`'s laws compare `Self` with
-/// `==` and `T` is not `Data` (DOC-SPEC 6, decision GN-10). Runs once
-/// every file is typed: the laws and the impls may be in different files.
-pub(crate) fn law_data(env: &Env<'_>, self_eq: &HashSet<Def>, extra: &mut [Vec<Diagnostic>]) {
-    for e in &env.impls {
-        let Some(iface) = e.iface.as_ref().filter(|d| self_eq.contains(*d)) else {
-            continue;
+/// The earlier impl of the same interface that overlaps impl `i`, when
+/// there is one: a duplicate, or a blanket impl that covers it. Impl `i`
+/// then has its E0231 there, and that is its one report. Misplaced
+/// impls, impls on a refinement and unresolved targets shadow nothing.
+pub(crate) fn shadowed<'e, 'a>(env: &'e Env<'a>, i: usize) -> Option<&'e ImplEntry<'a>> {
+    let e = env.impls.get(i)?;
+    if e.iface.is_none() || is_misplaced(e) || has_unknown(&e.target, 0) {
+        return None;
+    }
+    env.impls.iter().take(i).find(|f| {
+        f.iface == e.iface
+            && f.over_base.is_none()
+            && !is_misplaced(f)
+            && !has_unknown(&f.target, 0)
+            && impls_overlap(f, e)
+    })
+}
+
+/// One `law` of an interface, as [`law_data`] reads it (design 485).
+#[derive(Clone, Debug)]
+pub(crate) struct LawInfo {
+    pub(crate) name: String,
+    /// Each parameter: its name, its type as written, and that type
+    /// lowered with `Self` and the interface's type parameters free.
+    pub(crate) params: Vec<(String, String, Ty)>,
+    /// The body compares `Self` with `==` or `!=` (decision GN-10).
+    pub(crate) self_eq: bool,
+    /// A parameter type already has a diagnostic: the law is reported
+    /// there, and at no impl.
+    pub(crate) flagged: bool,
+}
+
+/// Each interface's laws, in declaration order.
+pub(crate) type Laws = Vec<(Def, LawInfo)>;
+
+/// E0250 at each `impl I for T` whose target, put for `Self` and its
+/// interface arguments for `I`'s type parameters, makes a parameter of
+/// one of `I`'s laws not `Data`, or whose laws compare `Self` with `==`
+/// and `T` is not `Data` (DOC-SPEC 6 and 12, decisions GN-10, LT-2c).
+/// One per impl, naming the first such parameter, laws in order. `laws`
+/// holds each interface's laws in declaration order. Runs once every file
+/// is typed: the laws and the impls may be in different files.
+pub(crate) fn law_data(env: &Env<'_>, laws: &[(Def, LawInfo)], extra: &mut [Vec<Diagnostic>]) {
+    let ord = [prelude_ord()];
+    for (i, e) in env.impls.iter().enumerate() {
+        let Some(iface) = &e.iface else { continue };
+        let own: Vec<&LawInfo> = if *iface == Def::Prelude("Ord") {
+            ord.iter().collect()
+        } else {
+            laws.iter()
+                .filter(|(d, _)| d == iface)
+                .map(|(_, l)| l)
+                .collect()
         };
-        // A bare union and a misplaced impl have their own report (UN-1,
-        // E0231); an unresolved bound has its E0199.
-        if matches!(e.target, Ty::Union(_))
+        // A bare union, a misplaced impl, one an earlier impl overlaps, an
+        // impl on a refinement and the wrong number of interface arguments
+        // have their own report (UN-1, E0231, E0200); an unresolved bound
+        // has its E0199 (GN-20).
+        if own.is_empty()
+            || matches!(e.target, Ty::Union(_))
             || is_misplaced(e)
+            || shadowed(env, i).is_some()
             || env.lost_param(&e.target)
-            || env.is_data(&e.target) != super::Tri::No
+            || e.over_base.is_some()
+            || iface_arity(env, iface).is_some_and(|n| n != e.iface_args.len())
         {
             continue;
         }
         let (Some(ast), Some(out)) = (env.ast(e.unit), extra.get_mut(e.unit)) else {
             continue;
         };
-        let span = ast
+        let types: Vec<Span> = ast
             .nodes(e.node)
             .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
-            .last()
-            .map_or_else(|| ast.span(e.node), |c| ast.span(c));
-        let (tn, iname) = (env.show_ty(e.unit, &e.target), env.def_name(e.unit, iface));
-        let inner = super::ty::find_param(&e.target, 0, &|p| {
-            env.is_data(&Ty::Param(p.clone())) == super::Tri::No
-        });
-        let why = match inner {
-            Some(p) if e.target == Ty::Param(p.clone()) => {
-                format!("add the bound `{}: Data`", p.name)
-            }
-            Some(p) => format!(
-                "`{}` inside it is not: add the bound `{}: Data`",
-                p.name, p.name
-            ),
-            None => "it holds a function, a `Seq`, a resource or a handle".to_string(),
+            .map(|c| ast.span(c))
+            .collect();
+        let span = types.last().copied().unwrap_or_else(|| ast.span(e.node));
+        // A target or interface argument that already has a diagnostic (a
+        // bound it breaks, a name error) is that one root cause, and so is
+        // one on the interface path (E0220, say), but for a missing member
+        // (E0230): the laws are judged whatever the members.
+        let path = types.first().copied().filter(|_| types.len() > 1);
+        let within = |s: Span, o: Span| o.start <= s.start && s.end <= o.end;
+        if out.iter().any(|d| {
+            within(d.span, span) || path.is_some_and(|p| within(d.span, p) && d.code != "E0230")
+        }) {
+            continue;
+        }
+        let iname = env.def_name(e.unit, iface);
+        let Some(message) = own
+            .iter()
+            .filter(|l| !l.flagged)
+            .find_map(|l| law_hit(env, e, &iname, l))
+        else {
+            continue;
         };
-        out.push(Diagnostic::error(
-            "E0250",
-            span,
-            format!("`{iname}`'s laws compare `Self` values, so a type implementing it must be `Data`, and `{tn}` is not: {why}"),
-        ));
+        out.push(Diagnostic::error("E0250", span, message));
+    }
+}
+
+/// The E0250 message when law `law` of interface `iname`, put to `e`'s
+/// target and interface arguments, takes a parameter that is not `Data`,
+/// or compares a `Self` that is not (GN-10, only when no parameter is the
+/// cause).
+fn law_hit(env: &Env<'_>, e: &ImplEntry<'_>, iname: &str, law: &LawInfo) -> Option<String> {
+    let put = |p: &ParamId| {
+        if p.index == usize::MAX {
+            Some(e.target.clone())
+        } else {
+            e.iface_args.get(p.index).cloned()
+        }
+    };
+    for (name, written, t) in &law.params {
+        let t = subst(t, &put, 0);
+        if env.is_data(&t) == super::Tri::No {
+            let shown = env.show_ty(e.unit, &t);
+            let here = match lacks_data(env, &t) {
+                Some(p) if t == Ty::Param(p.clone()) => {
+                    format!("`{shown}`: add the bound `{}: Data`", p.name)
+                }
+                Some(p) => format!(
+                    "`{shown}`, and `{}` inside it is not `Data`: add the bound `{}: Data`",
+                    p.name, p.name
+                ),
+                None => format!("`{shown}`, which {HOLDS}"),
+            };
+            return Some(format!(
+                "`{iname}.{}` takes `{name}: {written}`, and a law's parameters are generated, so each must be `Data`: here `{name}` is {here}",
+                law.name
+            ));
+        }
+    }
+    (law.self_eq && env.is_data(&e.target) == super::Tri::No).then(|| {
+        format!(
+            "`{iname}`'s laws compare `Self` values, so a type implementing it must be `Data`, and `{}` is not: {}",
+            env.show_ty(e.unit, &e.target),
+            not_data_why(env, &e.target)
+        )
+    })
+}
+
+/// Why `t`, not `Data`, is not: an impl parameter that lacks the bound,
+/// bare or inside, or what it holds.
+fn not_data_why(env: &Env<'_>, t: &Ty) -> String {
+    match lacks_data(env, t) {
+        Some(p) if *t == Ty::Param(p.clone()) => format!("add the bound `{}: Data`", p.name),
+        Some(p) => format!(
+            "`{}` inside it is not: add the bound `{}: Data`",
+            p.name, p.name
+        ),
+        None => format!("it {HOLDS}"),
+    }
+}
+
+/// What a type that is not `Data` for no parameter's sake holds.
+const HOLDS: &str = "holds a function, a `Seq`, a resource or a handle";
+
+/// The impl parameter in `t`, bare or inside, that lacks the bound
+/// `Data`.
+fn lacks_data(env: &Env<'_>, t: &Ty) -> Option<ParamId> {
+    super::ty::find_param(t, 0, &|p| {
+        env.is_data(&Ty::Param(p.clone())) == super::Tri::No
+    })
+}
+
+/// The laws of prelude `Ord` (DOC-SPEC 6, LT-3) as [`law_data`] reads
+/// them: both take only `Self`, so one stands for the two. Keep in step
+/// with `Law::OrdAntisymmetric` in `lower/laws.rs`, which runs them.
+fn prelude_ord() -> LawInfo {
+    let self_ty = Ty::Param(ParamId {
+        unit: usize::MAX,
+        owner: u32::MAX,
+        index: usize::MAX,
+        name: std::rc::Rc::from("Self"),
+    });
+    LawInfo {
+        name: "antisymmetric".to_string(),
+        params: vec![("a".to_string(), "Self".to_string(), self_ty)],
+        self_eq: false,
+        flagged: false,
+    }
+}
+
+/// How many type parameters interface `iface` declares, when known.
+fn iface_arity(env: &Env<'_>, iface: &Def) -> Option<usize> {
+    match iface {
+        Def::Pkg { module, name } => env
+            .table(*module)
+            .and_then(|tb| tb.types.get(&**name))
+            .and_then(|it| {
+                env.ast(it.unit)
+                    .map(|a| Env::tparam_names(&a, it.node).len())
+            }),
+        _ => Some(0),
     }
 }
 
@@ -442,19 +585,7 @@ impl Check<'_, '_> {
     /// Whether the header gives the interface as many type arguments as
     /// it declares parameters.
     fn arity_ok(&self) -> bool {
-        let declared = match self.iface {
-            Def::Pkg { module, name } => self
-                .env
-                .table(*module)
-                .and_then(|tb| tb.types.get(&**name))
-                .and_then(|it| {
-                    self.env
-                        .ast(it.unit)
-                        .map(|a| Env::tparam_names(&a, it.node).len())
-                }),
-            _ => Some(0),
-        };
-        declared.is_none_or(|n| n == self.e.iface_args.len())
+        iface_arity(self.env, self.iface).is_none_or(|n| n == self.e.iface_args.len())
     }
 
     /// E0230 on a `requires` clause of an impl function: the interface's
