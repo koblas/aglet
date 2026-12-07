@@ -13,12 +13,13 @@ invoke `agl-slice`.
 
 | Piece | What it is |
 | --- | --- |
-| `agl-slice` skill | Two lanes. **Direct** covers tooling, refactors and known-fix bugs. **Slice** covers spec behaviour and runs: orient, design note, design review, conformance cases first, implement (in `slice-builder`), verify, code review (two rounds at most), one fix pass, record, commit, one PR against `main`. One session per slice |
+| `agl-slice` skill | Two lanes. **Direct** covers tooling, refactors and known-fix bugs. **Slice** covers spec behaviour and runs: orient (through `slice-scout`), design note, design review, conformance cases first, implement (in `slice-builder`), verify, code review (two rounds at most), one fix pass, record, commit, one PR against `main`. One session per slice |
 | `agl-spec` skill | Reading the spec doc, and what to do when it is silent or wrong |
 | `rust-compiler` skill | Crate layout, the front-end contract, diagnostics, tests, blessing |
 | `handoff` skill | Ends a phase: brings the note, decisions and issues up to date, commits, and prints the next session's prompt |
 | `spec-reviewer` agent (Opus) | Design review of `docs/design/*.md`, then the diff checked against the spec, the invariants and conformance coverage |
 | `rust-reviewer` agent (Sonnet) | Implementation quality: panics, recovery, boundaries, simplicity, tests |
+| `slice-scout` agent (Sonnet) | Does a slice's reading (spec, decisions, earlier notes, code, cases) in its own context and returns pointers and verbatim rule text |
 | `slice-builder` agent (Opus) | Implements a slice from its reviewed note and red cases in its own context, blesses, runs the gate, commits; also applies the fix pass |
 | `agl-efficiency` skill | Reviews token use, gate failures, conflicts, CI and issue traffic with `.claude/scripts/session-stats.py`, comparing two periods |
 | `.claude/scripts/verify.sh` | The gate: fmt (applied, so commit what it rewrites), clippy with `-D warnings`, tests. Prints `rc=` per step |

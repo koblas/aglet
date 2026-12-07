@@ -32,7 +32,7 @@ when they touch that PR; the next slice starts in a fresh session from the `hand
 
 A slice is one step, or a part of one step, of the DOC-SPEC 15 build order (1 lexer, parser and formatter; 2 names and types; 3 the pure interpreter and `agl test`; and so on). Make it small enough to review in one sitting: about one spec subsection, or one family of error codes.
 
-1. **Orient.** Read the spec sections the slice implements, plus every `IMP-*` pitfall and `W-*` weak point that touches them. How to read the doc is in `agl-spec`. Read the sections of `docs/decisions.md` that touch the slice, not the whole file (it is over 300 KB): `rg -n '^## ' docs/decisions.md` lists them, and `rg -n '<code or id>' docs/decisions.md` finds a row. Read the existing conformance cases nearby. List the rules and error codes the slice owns.
+1. **Orient, through a scout.** Read the slice's issues yourself, in one call (*Tracking work in issues* has the form), and make sure the spec cache is at the doc's current rev (`agl-spec`). Then spawn `slice-scout` with the brief under *Handing off the reading*. It reads the spec, `docs/decisions.md`, earlier notes, the code and the nearby cases, and returns pointers and verbatim rule text. Do not do that reading here: measured on three slices, it added 50k to 95k tokens that every later call then carried. After the report, open only the ranges you need to design, by the rules under *Reading without filling the context*. Check each spec quote you rely on against the cache; the scout locates, and the reading of a rule is yours. List the rules and error codes the slice owns. Skip the scout when the slice is one rule in one module you already have open.
 2. **Design note.** A slice that adds a module, a data structure, a public API between crates, or a choice the spec leaves open gets `docs/design/NNN-<slug>.md`, from the template in `docs/design/README.md`. `NNN` is the number of the GitHub issue the slice starts from (`docs/design/341-<slug>.md` for #341); a slice with no issue opens one first (`--label slice`). Do not take the next number in the directory, and do not write claim files to reserve one: two sessions that start together pick the same next number, and GitHub hands out issue numbers one at a time. Notes 001 to 069 were numbered in sequence and keep their names. Keep it to a page: what is in scope, the data types, how errors recover, the spec gaps and the choice made for each, and the conformance cases planned. A slice with none of these skips the note and says so in one line.
 3. **Design review.** Spawn `spec-reviewer` on the note (`mode: design`). Fix every BLOCKER and MAJOR before you write code. This step is the cheap one. A wrong design found after implementation costs about ten times as much.
 4. **Conformance first.** Write the cases in the layout DOC-SPEC 15 gives (`conformance/<kind>/XNNN-name/`, decision C-4): at least one accepting and one rejecting case per rule and per error code. Take the numbers from `.claude/scripts/next-case.sh <kind> <0|1> [count]`, which prints the lowest numbers no case uses here, on `main` or on any pushed branch. Do not reserve a range and do not write claim files. If a merge from `main` brings a case with a number you used, keep both: the whole name `XNNN-name` names a case (decision C-6), and renaming one churns every file that cites it. Cite a case by its whole name. Do not bless the expected files yet; the slice is red now.
@@ -58,6 +58,33 @@ Open work lives in GitHub issues on `koblas/aglet`, not in a file. `docs/open-it
 - Check for a duplicate before you open an issue, with one search: `gh issue list --state open --search "<code or id>" --json number,title,labels --jq '.[] | "\(.number) \([.labels[].name] | join(",")) \(.title)"'`.
 - The labels are fixed, so do not run `gh label list`. Kinds: `deferred`, `ruling`, `slice`. Areas: `lexer`, `parser`, `fmt`, `check`, `interp`, `cli`, `conformance`, `examples`, `perf`.
 - Read an issue once, as `gh issue view <n> --json title,body,labels --jq '.title, .body'`. Add `comments` to the fields only when a ruling was given in a comment.
+
+## Handing off the reading
+
+The scout knows nothing of this conversation:
+
+```
+Slice: <name>
+Issues: #<n>, #<n>
+Spec: DOC-SPEC <sections>, cache ~/.cache/agl-spec/<tab>@rev<N>.md (notes tab cache: <file or none>)
+Codes and keywords: <E-codes, type and function names, spec terms from the issues>
+Crates likely touched: <from the issues>
+Already known: <what you need no pointer for>
+```
+
+It answers in a fixed shape of at most 700 words: issues, spec quotes with line numbers,
+decision rows, earlier notes, code pointers, codes, cases, disagreements, not found. For a
+follow-up question, `SendMessage` the same scout; it still holds what it read.
+
+## Reading without filling the context
+
+These hold for you, the scout and the builder. Each one is a hit seen in a real session.
+
+- **Outline, then a range.** `rg -n '^#' <note or spec>`, `rg -n 'fn |struct |enum ' <file>` or the LSP tool's symbols first; then `sed -n 'a,bp'` for the part you need, 80 lines at most. Never `cat` a design note, a source file or a case directory (one earlier note: 14k characters).
+- **Find code with the LSP tool** (definition, references, symbols) before `rg` and `sed -n`.
+- **Cap what a command prints.** `| cut -c1-220` on `rg`, `| head -40` per file in a loop, `| tail -40` on a build (a loop over case files: 23k characters).
+- **Never read a spilled result.** When output is cut off or saved to a file for being too large, run a narrower command. Reading the saved file pays for the same text twice (one read: 38k characters).
+- **Several reads in one call.** Each call re-sends the whole context.
 
 ## Handing off the build
 

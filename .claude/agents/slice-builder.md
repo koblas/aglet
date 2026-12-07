@@ -34,6 +34,7 @@ an invariant (INV-1 to INV-12). A guess made here is not reviewed by anyone.
 - Compile with `cargo clippy -p <every crate you touched> --all-targets --keep-going -- -D warnings`, not `cargo build`.
 - Test narrowly: `timeout 300 cargo nextest run -p <crate> <filter>`. Do not run the gate after every edit.
 - Put several reads or several inputs in one Bash call. Each call re-sends your whole context.
+- Read by outline and range, cap what commands print and never read a spilled result file: the rules are in `.claude/skills/agl-slice/SKILL.md` under *Reading without filling the context*.
 - Keep command output short: `2>&1 | tail -40` on a build, `--status-level fail` on nextest. Never pipe the gate itself.
 - Find definitions, callers and a file's symbols with the LSP tool before `rg` and `sed -n`; use `rg` for text that is not a symbol.
 - Before changing a signature, list every caller (LSP references, or `rg -n '\.name\('`).
