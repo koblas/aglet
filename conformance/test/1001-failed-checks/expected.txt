@@ -1,36 +1,58 @@
 FAIL  app.test_records_differ
-      src/main_test.agl:4:3: t.equal: the values differ
+      src/main_test.agl:6:3: t.equal: the values differ
           got:  Cart(items: [1, 2], owner: "ann")
           want: Cart(items: [1], owner: "ann")
 FAIL  app.test_sums_differ
-      src/main_test.agl:8:3: t.equal: the values differ
+      src/main_test.agl:10:3: t.equal: the values differ
           got:  Priced(total: 3, note: "a \"b\"\n")
           want: OutOfStock("x")
-      src/main_test.agl:9:3: t.equal: the values differ
+      src/main_test.agl:11:3: t.equal: the values differ
           got:  Unavailable
           want: Priced(total: -1, note: "")
 FAIL  app.test_keeps_going
-      src/main_test.agl:14:3: t.equal: the values differ
+      src/main_test.agl:16:3: t.equal: the values differ
           got:  1.5
           want: 2.0
-      src/main_test.agl:15:3: t.equal: the values differ
+      src/main_test.agl:17:3: t.equal: the values differ
           got:  (1, true)
           want: (1, false)
-      src/main_test.agl:16:3: t.equal: the values differ
+      src/main_test.agl:18:3: t.equal: the values differ
           got:  [Some(1)]
           want: [None]
-      src/main_test.agl:17:3: t.check: one is more than two
-      src/main_test.agl:18:3: t.not_equal: the values are equal
+      src/main_test.agl:19:3: t.check: one is more than two
+      src/main_test.agl:20:3: t.not_equal: the values are equal
           got:  "same"
 FAIL  app.test_checks_in_a_helper
-      src/main_test.agl:26:3: t.check: positive
+      src/main_test.agl:28:3: t.check: positive
 FAIL  app.test_stops_at_fail
-      src/main_test.agl:31:3: t.fail: gave up
+      src/main_test.agl:33:3: t.fail: gave up
 FAIL  app.test_returns_err
       returned Err("not a number")
         return trace:
           src/main.agl:14:5        Err(…)
-          src/main_test.agl:36:21  ?
+          src/main_test.agl:38:21  ?
 ok    app.test_passes
+FAIL  app.test_text_forms
+      src/main_test.agl:49:3: t.equal: the values differ
+          got:  math.nan
+          want: 0.0
+      src/main_test.agl:50:3: t.equal: the values differ
+          got:  -math.inf
+          want: math.inf
+      src/main_test.agl:51:3: t.equal: the values differ
+          got:  1.0e300
+          want: 1.0e-7
+      src/main_test.agl:52:3: t.equal: the values differ
+          got:  1.0e17
+          want: 12345.5
+      src/main_test.agl:53:3: t.equal: the values differ
+          got:  "\u{1}\{x\}"
+          want: "\t"
+      src/main_test.agl:55:3: t.equal: the values differ
+          got:  0.10000000149011612
+          want: 0.1
+      src/main_test.agl:56:3: t.equal: the values differ
+          got:  0.1
+          want: 0.25
 
-7 tests: 1 passed, 6 failed
+8 tests: 1 passed, 7 failed

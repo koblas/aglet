@@ -1,0 +1,12 @@
+module app
+
+// A test takes its `Test` plainly: a `mut` parameter is no test (TS-6).
+fn test_takes_mut(t: mut Test) {}
+
+// A test-shaped function inside an `impl` is a method, never a test
+// (TN-2), and its `test_` name is reported.
+type Probe = { hits: Int }
+
+impl Probe {
+  fn test_shaped(t: Test) {}
+}

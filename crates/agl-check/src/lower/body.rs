@@ -2488,14 +2488,14 @@ fn num(p: Prim) -> ir::Num {
 
 fn int_ty(t: Option<&Ty>) -> IntTy {
     match t {
-        Some(Ty::Prim(p)) => match p.name() {
-            "Int8" => IntTy::Int8,
-            "Int16" => IntTy::Int16,
-            "Int32" => IntTy::Int32,
-            "UInt8" => IntTy::UInt8,
-            "UInt16" => IntTy::UInt16,
-            "UInt32" => IntTy::UInt32,
-            "UInt64" => IntTy::UInt64,
+        Some(Ty::Prim(p)) => match p {
+            Prim::Int8 => IntTy::Int8,
+            Prim::Int16 => IntTy::Int16,
+            Prim::Int32 => IntTy::Int32,
+            Prim::UInt8 => IntTy::UInt8,
+            Prim::UInt16 => IntTy::UInt16,
+            Prim::UInt32 => IntTy::UInt32,
+            Prim::UInt64 => IntTy::UInt64,
             _ => IntTy::Int,
         },
         // A refinement's literal: the prelude ones and those in reach are
@@ -2506,7 +2506,7 @@ fn int_ty(t: Option<&Ty>) -> IntTy {
 
 fn float_ty(t: Option<&Ty>) -> FloatTy {
     match t {
-        Some(Ty::Prim(p)) if p.name() == "Float32" => FloatTy::Float32,
+        Some(Ty::Prim(Prim::Float32)) => FloatTy::Float32,
         _ => FloatTy::Float,
     }
 }
