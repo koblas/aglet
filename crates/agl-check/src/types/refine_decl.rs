@@ -9,7 +9,7 @@
 use super::{Def, Env, Prim, Ty};
 use crate::lower::{BoundLit, bound_literal, range_ends, refine_base, refinement_of_type};
 use agl_syntax::diag::Related;
-use agl_syntax::{Diagnostic, Severity, Span, SyntaxKind};
+use agl_syntax::{Diagnostic, Severity, Span, SyntaxKind, WalkEvent};
 use std::collections::{HashMap, HashSet};
 
 /// What [`check`] finds, each refinement `TypeDecl` by unit and node.
@@ -59,6 +59,12 @@ pub(crate) fn check(env: &Env<'_>, extra: &mut [Vec<Diagnostic>]) -> Checked {
             .map(|d| d.span)
             .collect();
         errors.sort_by_key(|e| e.start);
+        let unknown = unknown_names(
+            &ast,
+            unit.diagnostics
+                .iter()
+                .chain(extra.get(u).into_iter().flatten()),
+        );
         let mut found = Vec::new();
         for decl in ast.nodes(root) {
             if ast.kind(decl) != Some(SyntaxKind::TypeDecl) {
@@ -78,7 +84,7 @@ pub(crate) fn check(env: &Env<'_>, extra: &mut [Vec<Diagnostic>]) -> Checked {
                 .iter()
                 .take_while(|e| e.start <= sp.end)
                 .any(|e| e.end <= sp.end);
-            if inside {
+            if inside || names_unknown(&ast, range, &unknown) {
                 bad.insert((u, decl));
                 continue;
             }
@@ -111,6 +117,31 @@ pub(crate) fn check(env: &Env<'_>, extra: &mut [Vec<Diagnostic>]) -> Checked {
         }
     }
     Checked { bad, cyclic }
+}
+
+/// The names an earlier pass reported unknown (E0199) in a file. It
+/// reports each name once per file (decision N-17), so a later bound that
+/// reuses one holds no diagnostic of its own (decision IV-19d).
+fn unknown_names<'s, 'd>(
+    ast: &crate::syntax::Ast<'s>,
+    diags: impl Iterator<Item = &'d Diagnostic>,
+) -> HashSet<&'s str> {
+    diags
+        .filter(|d| d.code == "E0199" && d.message.starts_with("unknown name `"))
+        .filter_map(|d| ast.src.get(d.span.start as usize..d.span.end as usize))
+        .collect()
+}
+
+/// Whether a name of `range` (a `NameExpr`, not a member after a `.`)
+/// is in `unknown`.
+fn names_unknown(ast: &crate::syntax::Ast<'_>, range: u32, unknown: &HashSet<&str>) -> bool {
+    !unknown.is_empty()
+        && ast.tree().preorder_from(range).any(|ev| match ev {
+            WalkEvent::Enter(n) if ast.kind(n) == Some(SyntaxKind::NameExpr) => {
+                ast.tokens(n).any(|t| unknown.contains(ast.text(t)))
+            }
+            _ => false,
+        })
 }
 
 /// Every refinement `TypeDecl` of the package, by unit and node, in unit

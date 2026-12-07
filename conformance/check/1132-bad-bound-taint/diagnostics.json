@@ -30,12 +30,12 @@
     "span": {
       "end": {
         "col": 29,
-        "line": 11
+        "line": 13
       },
       "file": "src/main.agl",
       "start": {
         "col": 22,
-        "line": 11
+        "line": 13
       }
     }
   },
@@ -50,12 +50,12 @@
     "span": {
       "end": {
         "col": 25,
-        "line": 13
+        "line": 15
       },
       "file": "src/main.agl",
       "start": {
         "col": 19,
-        "line": 13
+        "line": 15
       }
     }
   },
@@ -71,12 +71,12 @@
             "span": {
               "end": {
                 "col": 11,
-                "line": 78
+                "line": 80
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 78
+                "line": 80
               }
             }
           }
@@ -91,12 +91,12 @@
             "span": {
               "end": {
                 "col": 11,
-                "line": 78
+                "line": 80
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 78
+                "line": 80
               }
             }
           }
@@ -111,12 +111,276 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 78
+        "line": 80
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 78
+        "line": 80
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Pct.of(r.min(5) + 1000)",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 90
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 90
+              }
+            }
+          }
+        ],
+        "title": "check it with `Pct.of`, which returns an `Option<Pct>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "(r.min(5) + 1000).clamp(low: 0, high: 100)",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 90
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 90
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Pct`"
+      }
+    ],
+    "message": "`Pct` takes 0..=100, but this value is only known to lie in 1000..=1005",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 90
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 90
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Pct.of(r.max(-5) - 1000)",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 94
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 94
+              }
+            }
+          }
+        ],
+        "title": "check it with `Pct.of`, which returns an `Option<Pct>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "(r.max(-5) - 1000).clamp(low: 0, high: 100)",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 94
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 94
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Pct`"
+      }
+    ],
+    "message": "`Pct` takes 0..=100, but this value is only known to lie in -1005..=-990",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 94
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 94
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `max_value`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 106
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 106
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Octet.of(n)",
+            "span": {
+              "end": {
+                "col": 30,
+                "line": 108
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 29,
+                "line": 108
+              }
+            }
+          }
+        ],
+        "title": "check it with `Octet.of`, which returns an `Option<Octet>`"
+      }
+    ],
+    "message": "`Octet` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 108
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 108
+      }
+    }
+  },
+  {
+    "code": "E0201",
+    "docs": "agl explain E0201",
+    "fixes": [],
+    "message": "`Natural` takes 0.., so `-5` lies outside it",
+    "related": [],
+    "rule": "literal-out-of-range",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 112
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 112
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Pct.of(r + 1000)",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 115
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 115
+              }
+            }
+          }
+        ],
+        "title": "check it with `Pct.of`, which returns an `Option<Pct>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "(r + 1000).clamp(low: 0, high: 100)",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 115
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 115
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Pct`"
+      }
+    ],
+    "message": "`Pct` takes 0..=100, but this value is only known to lie in 1000..",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 115
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 115
       }
     }
   }

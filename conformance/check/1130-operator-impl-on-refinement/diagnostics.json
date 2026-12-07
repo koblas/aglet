@@ -178,5 +178,45 @@
         "line": 81
       }
     }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`String` does not implement `Add`, which `gadd`'s parameter `T` needs: pass a type that implements `Add`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 99
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 99
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`String` does not implement `Marker`, which `both`'s parameter `T` needs: pass a type that implements `Marker`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 119
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 119
+      }
+    }
   }
 ]
