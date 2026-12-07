@@ -184,3 +184,18 @@ Opus for design and spec interpretation only.
 - Work committed, PR against `main` open, checks reported.
 
 "Tests pass" alone ≠ done. End session at phase boundary → use `handoff`.
+
+## The closing reply
+
+Reply that ends slice or phase = exactly these three lines, nothing after. Answers to questions mid-session keep their own shape.
+
+```
+Status: ready to merge | handed off | needs ruling | blocked
+Evidence: <see below>
+Next step: <one sentence: what the user does and when. "Nothing to do" if nothing>
+```
+
+- **Status**: one of the four, no other words. `ready to merge` = every line under *Done means* holds and no check failing. `handed off` = phase ended before PR, next session continues. `needs ruling` = spec question only user settles. `blocked` = anything else stopping work, failing or never-starting check included.
+- **Evidence**: checkable, quoted not paraphrased. `ready to merge` → PR link + gate's `rc=` lines + check counts. `handed off` → commit + note path. `needs ruling` → issue link + rule text in question. `blocked` → exact failing line.
+- **Next step**: names the action and its moment ("Merge … once the two pending checks pass"). `handed off` → the `handoff` prompt for next session, in backticks.
+- Anything else worth telling (deferred issues opened, MINOR left, departures from note) goes in PR body or issue before reply, never as fourth line.
