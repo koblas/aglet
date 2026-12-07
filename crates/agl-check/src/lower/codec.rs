@@ -86,6 +86,12 @@ pub(super) fn unbuilt(cx: &Cx<'_>, root: CodecId) -> Option<String> {
     None
 }
 
+/// A codec that makes no value: drawing from it stops the test as not
+/// built, with `why`.
+pub(super) fn not_generated(cx: &Cx<'_>, why: String) -> CodecId {
+    push(cx, Codec::Unsupported(why))
+}
+
 fn push(cx: &Cx<'_>, c: Codec) -> CodecId {
     let mut m = cx.mono.borrow_mut();
     let id = u32::try_from(m.codecs.len()).unwrap_or(u32::MAX);

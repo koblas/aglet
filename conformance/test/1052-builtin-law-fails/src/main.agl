@@ -1,0 +1,72 @@
+module app
+
+// Each built-in law of the operator table (DOC-SPEC 6) and of `Ord` fails
+// once, shrunk (design 438, decision LT-3).
+pub type Small = Int in -1000..=1000
+
+// Commutative, not associative: fails `Add.associative` only.
+pub type Avg = { n: Small }
+
+impl Add for Avg {
+  fn add(self, other: Avg) -> Avg {
+    Avg((self.n + other.n) / 2)
+  }
+}
+
+// Associative, not commutative: fails `Add.commutative` only.
+pub type Left = { n: Small }
+
+impl Add for Left {
+  fn add(self, other: Left) -> Left { self }
+}
+
+// Not associative: fails `Mul.associative`.
+pub type Diff = { n: Small }
+
+impl Mul for Diff {
+  fn mul(self, other: Diff) -> Diff {
+    Diff((self.n - other.n).clamp(low: -1000, high: 1000))
+  }
+}
+
+// Always `Less`: transitive, not antisymmetric.
+pub type Liar = { n: Small }
+
+impl Ord for Liar {
+  fn cmp(self, other: Liar) -> Ordering { Less }
+}
+
+// Rock, paper, scissors: antisymmetric, not transitive.
+pub type Rps = { n: Small }
+
+impl Ord for Rps {
+  fn cmp(self, other: Rps) -> Ordering {
+    let x = ((self.n - other.n) % 3 + 3) % 3
+    return if x == 0 { Equal } else if x == 1 { Greater } else { Less }
+  }
+}
+
+// `Add` is exclusive or and lawful; `Sub` is and-not, so
+// `a.add(b).sub(b) == a` fails: `Sub.inverse`.
+pub type Mask = { on: Bool }
+
+impl Add for Mask {
+  fn add(self, other: Mask) -> Mask {
+    Mask(self.on != other.on)
+  }
+}
+
+impl Sub for Mask {
+  fn sub(self, other: Mask) -> Mask {
+    Mask(self.on && !other.on)
+  }
+}
+
+// The same `Sub` with no `Add`: no law runs for it.
+pub type Drop = { on: Bool }
+
+impl Sub for Drop {
+  fn sub(self, other: Drop) -> Drop {
+    Drop(self.on && !other.on)
+  }
+}

@@ -28,5 +28,9 @@ ok    app.test_a_record_field_named_tag
 ok    app.test_deep_nesting
 ok    app.test_a_trap_round_trips
 ok    app.test_a_std_constructor_encodes
+ok    app.Rank.Ord.antisymmetric.law
+ok    app.Rank.Ord.transitive.law
+ok    app.Name.Ord.antisymmetric.law
+ok    app.Name.Ord.transitive.law
 
-30 tests: 30 passed, 0 failed
+34 tests: 34 passed, 0 failed

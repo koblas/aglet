@@ -1,0 +1,6 @@
+FAIL  app.Count.Sized.never_negative.law
+      seed 5: replay with `agl test --seed 5`
+      src/main.agl:19:6: law test: false for Count(-1) after 10 shrinks
+ok    app.Gauge.Sized.never_negative.law
+
+2 tests: 1 passed, 1 failed

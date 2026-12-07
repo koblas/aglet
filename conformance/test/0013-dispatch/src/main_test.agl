@@ -54,7 +54,6 @@ fn test_ord_in_collections(t: Test) {
   t.equal(xs.seq().max(), want: Some(usd(3)))
   t.equal(xs.seq().to_set(), want: s)
   t.equal([[usd(2), usd(1)]].map(Set.from), want: [s.minus(Set.from([usd(3)]))])
-  t.equal([Chaos(1), Chaos(2), Chaos(3)].sort().len(), want: 3)
 }
 
 fn test_union_methods(t: Test) {

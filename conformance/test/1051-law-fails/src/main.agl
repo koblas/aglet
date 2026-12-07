@@ -1,0 +1,97 @@
+module app
+
+// A written law fails when it yields false or traps, shrunk and printed
+// with its seed (design 438, decisions LT-2, LT-4).
+pub type Small = Int in -1000..=1000
+
+pub type Nat = Int in 0..=1000
+
+pub type Count = { n: Small }
+
+pub type Gauge = { n: Nat }
+
+pub type Big = Int in 0..=9223372036854775807
+
+pub type Wide = { n: Big }
+
+pub interface Sized {
+  fn size(self) -> Int
+
+  law never_negative(a: Self) {
+    a.size() >= 0
+  }
+}
+
+// False for any negative `n`: shrinks to `Count(-1)`.
+impl Sized for Count {
+  fn size(self) -> Int {
+    self.n
+  }
+}
+
+// The same law holds here and passes.
+impl Sized for Gauge {
+  fn size(self) -> Int {
+    self.n
+  }
+}
+
+// Traps on the edge draw `Int.max`.
+impl Sized for Wide {
+  fn size(self) -> Int {
+    self.n + 1
+  }
+}
+
+// A generic interface's law, false for the impl's type argument `Small`.
+pub interface Scale<N> {
+  fn scale(self, by: N) -> Self
+
+  law idempotent(a: Self, n: N) {
+    a.scale(n).scale(n) == a.scale(n)
+  }
+}
+
+impl Scale<Small> for Count {
+  fn scale(self, by: Small) -> Count {
+    Count((self.n + by).clamp(low: -1000, high: 1000))
+  }
+}
+
+// A parameter no generator reaches: the law fails as not built (LT-2).
+pub interface Apply {
+  fn apply(self, n: Int) -> Int
+
+  law steady(a: Self, g: fn(Int) -> Int) {
+    a.apply(g(1)) == a.apply(g(1))
+  }
+}
+
+impl Apply for Count {
+  fn apply(self, n: Int) -> Int { n }
+}
+
+// No string matches both the pattern and the length: a generation failure.
+pub type OnlyA = String matching "a"
+
+pub type Unmet = OnlyA len 3..=3
+
+pub interface Named {
+  fn label(self) -> Int
+
+  law labelled(a: Self, s: Unmet) {
+    a.label() >= 0
+  }
+}
+
+impl Named for Count {
+  fn label(self) -> Int { 0 }
+}
+
+// `Ord`'s laws are `law` blocks (DOC-SPEC 6), not operator-table prose: a
+// type with no generator fails both as not built, as a written law does.
+pub type Thunk = new fn() -> Int
+
+impl Ord for Thunk {
+  fn cmp(self, other: Thunk) -> Ordering { Less }
+}

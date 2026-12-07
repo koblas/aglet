@@ -4,5 +4,7 @@ FAIL  app.double.contract
       seed 0: replay with `agl test --seed 0`
       src/main.agl:16:3: trap Contract: `ensures m == old(m) + old(m)` is false; m = Money(0), result = ()
       src/main.agl:15:8: contract test: failed for Money(0) after 1 shrink
+ok    app.Money.Add.associative.law
+ok    app.Money.Add.commutative.law
 
-2 tests: 0 passed, 2 failed
+4 tests: 2 passed, 2 failed

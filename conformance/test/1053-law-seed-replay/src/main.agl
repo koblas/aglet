@@ -1,0 +1,29 @@
+module app
+
+pub type Small = Int in -1000..=1000
+
+pub type Count = { n: Small }
+
+pub type Nat = Int in 0..=1000
+
+pub type Gauge = { n: Nat }
+
+pub interface Sized {
+  fn size(self) -> Int
+
+  law never_negative(a: Self) {
+    a.size() >= 0
+  }
+}
+
+impl Sized for Count {
+  fn size(self) -> Int {
+    self.n
+  }
+}
+
+impl Sized for Gauge {
+  fn size(self) -> Int {
+    self.n
+  }
+}

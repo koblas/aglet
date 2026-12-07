@@ -382,8 +382,9 @@ pub fn run_tests_in(
         done(&result);
         run.results.push(result);
     }
-    // The contract tests, after the source tests (decision TG-4).
-    for ct in &prog.contract_tests {
+    // The contract tests, after the source tests (decision TG-4), then the
+    // law tests (design 438).
+    for ct in prog.contract_tests.iter().chain(&prog.law_tests) {
         if opts.filter.is_some_and(|f| !ct.name.contains(f)) {
             continue;
         }
@@ -431,10 +432,11 @@ fn run_contract_once(
     };
     match interp.run_contract(ct, seed) {
         Ok(forall::Contracted::Passed) => Vec::new(),
-        Ok(forall::Contracted::Failed(f, text)) => vec![
-            stopped(prog, f.stop, f.loc),
-            line(FailureKind::Check, text, Vec::new()),
-        ],
+        Ok(forall::Contracted::Failed(f, text)) => f
+            .map(|f| stopped(prog, f.stop, f.loc))
+            .into_iter()
+            .chain(std::iter::once(line(FailureKind::Check, text, Vec::new())))
+            .collect(),
         Ok(forall::Contracted::Discarded(text, clause)) => {
             vec![line(FailureKind::Generation, text, vec![clause])]
         }

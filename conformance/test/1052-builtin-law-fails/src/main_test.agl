@@ -1,0 +1,5 @@
+module app
+
+fn test_drop(t: Test) {
+  t.equal(Drop(true) - Drop(false), want: Drop(true))
+}

@@ -10,6 +10,7 @@
 mod body;
 mod codec;
 mod contracts;
+mod laws;
 mod mono;
 
 pub(crate) use body::const_value;
@@ -88,6 +89,7 @@ pub(crate) fn program(input: &Input<'_>) -> (Program, Vec<ConstDecl>) {
     prelude_types(&mut prog, &mut ids);
     std_types(&mut prog, &mut ids);
     let decls = collect(input, &mut prog, &mut ids);
+    laws::register(input, &mut ids);
     destructors(input, &mut prog, &ids, &decls);
     let std_refs = RefCell::new(Vec::new());
     let lambdas = RefCell::new(Vec::new());
@@ -132,6 +134,8 @@ pub(crate) fn program(input: &Input<'_>) -> (Program, Vec<ConstDecl>) {
             }
         }
     }
+    // Before the drain: a law's instances are queued like a body's.
+    let law_tests = laws::law_tests(input, &cx_for);
     // Each instance a lowered body reached, until none is new.
     loop {
         let next = mono.borrow_mut().queue.pop();
@@ -151,6 +155,7 @@ pub(crate) fn program(input: &Input<'_>) -> (Program, Vec<ConstDecl>) {
     prog.codecs = mono.codecs;
     prog.tests = tests(input, &ids);
     prog.contract_tests = contract_tests;
+    prog.law_tests = law_tests;
     prog.std = std_refs.into_inner();
     prog.lambdas = lambdas.into_inner();
     (prog, ids.const_decls)
@@ -452,6 +457,13 @@ fn fn_name(ast: &Ast<'_>, n: u32) -> String {
     ast.lower(n)
         .map(|t| ast.text(t).to_string())
         .unwrap_or_default()
+}
+
+/// The interface's name token in `impl I for T` node `n`: its first type.
+fn impl_iface(ast: &Ast<'_>, n: u32) -> Option<u32> {
+    ast.nodes(n)
+        .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+        .and_then(|t| ast.upper(t))
 }
 
 /// The written target of an `impl`: `Cart` in `impl Cart` and in

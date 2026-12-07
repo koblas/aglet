@@ -1,0 +1,115 @@
+module app
+
+// Interface laws run against every non-generic impl of the package, with
+// generated values (DOC-SPEC 6, 12; design 438, decisions LT-1 to LT-5).
+pub type Small = Int in -1000..=1000
+
+pub type Version = { major: Small, minor: Small }
+
+// A written law, shaped like section 6's `Ord`.
+pub interface Rank {
+  fn rank(self, other: Self) -> Ordering
+
+  law antisymmetric(a: Self, b: Self) {
+    a.rank(b) == b.rank(a).reverse()
+  }
+}
+
+impl Rank for Version {
+  fn rank(self, other: Version) -> Ordering {
+    if self.major != other.major {
+      self.major.cmp(other.major)
+    } else {
+      self.minor.cmp(other.minor)
+    }
+  }
+}
+
+// A generic interface: `N` is the impl's type argument, `Bool` here.
+pub interface Scale<N> {
+  fn scale(self, by: N) -> Self
+
+  law idempotent(a: Self, n: N) {
+    a.scale(n).scale(n) == a.scale(n)
+  }
+}
+
+impl Scale<Bool> for Version {
+  fn scale(self, by: Bool) -> Version {
+    if by {
+      Version(major: 0, minor: 0)
+    } else {
+      self
+    }
+  }
+}
+
+// Every built-in law holds: `+` and `-` are exclusive or, `*` is and.
+pub type Bit = { on: Bool }
+
+impl Add for Bit {
+  fn add(self, other: Bit) -> Bit {
+    Bit(self.on != other.on)
+  }
+}
+
+impl Sub for Bit {
+  fn sub(self, other: Bit) -> Bit {
+    Bit(self.on != other.on)
+  }
+}
+
+impl Mul for Bit {
+  fn mul(self, other: Bit) -> Bit {
+    Bit(self.on && other.on)
+  }
+}
+
+impl Ord for Bit {
+  fn cmp(self, other: Bit) -> Ordering {
+    if self.on == other.on {
+      Equal
+    } else if self.on {
+      Greater
+    } else {
+      Less
+    }
+  }
+}
+
+// Skipped (no line): a generic impl has no concrete `Self` to generate.
+pub type Box<T> = { item: T }
+
+impl<T: Data> Rank for Box<T> {
+  fn rank(self, other: Box<T>) -> Ordering { Equal }
+}
+
+// Skipped (no line): built-in laws run only on `Data` implementing types,
+// and `Ops` holds a function.
+pub type Ops = { run: fn(Int) -> Int }
+
+impl Add for Ops {
+  fn add(self, other: Ops) -> Ops { self }
+}
+
+// Two impls on instances of one generic type: each test is named by the
+// whole type, so the two do not share a name.
+pub interface Counted {
+  fn count(self) -> Int
+
+  law never_negative(a: Self) {
+    a.count() >= 0
+  }
+}
+
+impl Counted for List<Bool> {
+  fn count(self) -> Int {
+    self.len()
+  }
+}
+
+impl Counted for List<Int> {
+  fn count(self) -> Int {
+    self.len()
+  }
+}
