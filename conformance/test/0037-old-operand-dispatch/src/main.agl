@@ -1,0 +1,41 @@
+module app
+
+// `old(e)` has `e`'s type (DOC-SPEC 12), so an operator on it calls the
+// package `Add` or `Ord` of that type (DOC-SPEC 6). Each impl differs
+// from the built-in operator, so a clause holds only through it.
+pub type Money = new Int
+
+// Adds one cent more than it is given.
+impl Add for Money {
+  fn add(self, other: Money) -> Money {
+    Money(self.value + other.value + 1)
+  }
+}
+
+// The reverse of the order of `value`.
+impl Ord for Money {
+  fn cmp(self, other: Money) -> Ordering {
+    other.value.cmp(self.value)
+  }
+}
+
+// Both operands are `old`, so the operator's type comes from `old` alone.
+pub fn double(m: mut Money)
+  ensures m == old(m) + old(m)
+{
+  m = Money(m.value * 2 + 1)
+}
+
+pub fn raise(m: mut Money; floor: Money)
+  requires floor.value > m.value
+  ensures old(floor) < old(m)
+{
+  m = floor
+}
+
+// `old` inside `old` reads the value on entry (OL-3).
+pub fn triple(m: mut Money)
+  ensures m == old(old(m)) + old(m) + old(m)
+{
+  m = Money(m.value * 3 + 2)
+}

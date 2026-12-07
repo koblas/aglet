@@ -11,7 +11,7 @@
 
 use super::body::Cx;
 use crate::items::Item;
-use crate::types::{Def, ImplKey, ParamId, Prim, StdShape, Ty, fit, subst};
+use crate::types::{Def, ParamId, Prim, StdShape, Ty, fit, subst};
 use agl_ir::{self as ir, BinOp, Expr, FieldKey, FuncId, Loc, Pat, Shape, Stmt, TypeArgs, TypeId};
 use std::collections::HashMap;
 
@@ -51,6 +51,8 @@ pub(super) struct Mono {
     pub(super) type_args: Vec<String>,
     type_arg_ids: HashMap<String, TypeArgs>,
     causes: HashMap<(Ty, Ty), FuncId>,
+    /// [`resolve`]'s answers, by interface, member and `Self`.
+    resolved: HashMap<(Def, String, Ty), Target>,
     /// `Program::codecs`, and each concrete type's codec (design 038).
     pub(super) codecs: Vec<ir::Codec>,
     pub(super) codec_ids: HashMap<Ty, ir::CodecId>,
@@ -86,7 +88,7 @@ impl Mono {
 }
 
 fn too_many() -> String {
-    "not built yet in the bootstrap interpreter: more generic instances than the bootstrap holds (decision DI-3, #96)".into()
+    "not built yet in the bootstrap interpreter: more generic instances than the bootstrap holds (decision DI-3, #352)".into()
 }
 
 pub(super) fn not_built(what: &str, issue: &str) -> String {
@@ -242,8 +244,21 @@ pub(super) enum Target {
     Fail(String),
 }
 
-/// The implementation of `iface.member` for concrete `t`.
+/// The implementation of `iface.member` for concrete `t`, found once per
+/// package: the answer depends only on the three.
 pub(super) fn resolve(cx: &Cx<'_>, iface: &Def, member: &str, t: &Ty) -> Target {
+    let key = (iface.clone(), member.to_string(), t.clone());
+    // Released before computing: an instance borrows `mono` too.
+    let hit = cx.mono.borrow().resolved.get(&key).cloned();
+    if let Some(hit) = hit {
+        return hit;
+    }
+    let found = find_target(cx, iface, member, t);
+    cx.mono.borrow_mut().resolved.insert(key, found.clone());
+    found
+}
+
+fn find_target(cx: &Cx<'_>, iface: &Def, member: &str, t: &Ty) -> Target {
     if !concrete(t) {
         return Target::Fail(format!(
             "internal error: `{member}` through an interface on a type not known here"
@@ -265,14 +280,8 @@ pub(super) fn resolve(cx: &Cx<'_>, iface: &Def, member: &str, t: &Ty) -> Target 
     if let Some(e) = cx.env.impl_for(t, iface) {
         return through_impl(cx, e.unit, e.node, &e.target, e.methods.get(member), t);
     }
-    if matches!(t, Ty::Fn(..)) {
-        let hit =
-            cx.env.impls.iter().find(|e| {
-                e.key == ImplKey::Other && e.iface.as_ref() == Some(iface) && e.target == *t
-            });
-        if let Some(e) = hit {
-            return through_impl(cx, e.unit, e.node, &e.target, e.methods.get(member), t);
-        }
+    if let Some(e) = cx.env.fn_impls(t).find(|e| e.iface.as_ref() == Some(iface)) {
+        return through_impl(cx, e.unit, e.node, &e.target, e.methods.get(member), t);
     }
     match builtin(cx, iface, member, t) {
         Some(b) => Target::Builtin(b),

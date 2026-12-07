@@ -1,0 +1,34 @@
+module app
+
+fn test_list_members(t: Test) {
+  t.equal(values([Rev(1), Rev(3), Rev(2)].sort()), want: [3, 2, 1])
+  t.equal([1, 3, 2].sort_by(fn(n) { Rev(n) }), want: [3, 2, 1])
+}
+
+fn test_seq_members(t: Test) {
+  let xs = [Rev(1), Rev(3), Rev(2)]
+  t.equal(xs.seq().min(), want: Some(Rev(3)))
+  t.equal(xs.seq().max(), want: Some(Rev(1)))
+  t.equal(values(xs.seq().to_set().to_list()), want: [3, 2, 1])
+}
+
+fn test_map_members(t: Test) {
+  var m = Map.from([(Rev(1), "a"), (Rev(2), "b")])
+  m.insert(Rev(3), "c")
+  t.equal(m.get(Rev(3)), want: Some("c"))
+  t.equal(m.has(Rev(2)), want: true)
+  t.equal(m.remove(Rev(1)), want: Some("a"))
+  t.equal(values(m.keys()), want: [3, 2])
+}
+
+fn test_set_members(t: Test) {
+  var s = Set.from([Rev(1), Rev(2)])
+  s.insert(Rev(3))
+  s.remove(Rev(1))
+  t.equal(s.has(Rev(2)), want: true)
+  t.equal(values(s.to_list()), want: [3, 2])
+  let o = Set.from([Rev(2), Rev(4)])
+  t.equal(values(s.union(o).to_list()), want: [4, 3, 2])
+  t.equal(values(s.intersect(o).to_list()), want: [2])
+  t.equal(values(s.minus(o).to_list()), want: [3])
+}

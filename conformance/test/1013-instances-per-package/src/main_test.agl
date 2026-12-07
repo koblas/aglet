@@ -1,0 +1,5 @@
+module app
+
+fn test_past_the_instances_of_a_package(t: Test) {
+  t.equal(a0(1) + b0(1) + c0(1) + d0(1), want: 1024)
+}

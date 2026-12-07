@@ -49,6 +49,12 @@ pub(crate) struct Env<'a> {
     /// the blanket ones and those keyed by a type's head can apply to it,
     /// so a lookup need not scan every impl (#47).
     pub(crate) impls_by_key: std::collections::HashMap<ImplKey, Vec<usize>>,
+    /// The live entries of [`Env::impls`] whose target is a function type,
+    /// by that type: [`Env::fn_impls`].
+    pub(crate) fn_impls_by_target: std::collections::HashMap<Ty, Vec<usize>>,
+    /// The refinements and operator interfaces of the [`ImplEntry::inert_op`]
+    /// entries, by the refinement's definition: [`Env::poisoned`].
+    pub(crate) inert_ops: std::collections::HashSet<(Def, Def)>,
     /// The functions of `impl I for T` whose signatures differ from `I`'s
     /// (E0230), by unit and `FnDecl`: calls to them are not typed, so the
     /// E0230 is their one diagnostic.
@@ -122,9 +128,20 @@ pub(crate) struct ImplEntry<'a> {
     /// interface's are not known.
     pub(crate) names: Vec<String>,
     /// The base, when the target is a refinement whose base already
-    /// implements the interface (E0231): the entry takes no part in
-    /// lookup, so the refinement is judged by its base everywhere.
+    /// implements the interface, or the root when the interface is an
+    /// operator's (E0231): the entry takes no part in lookup, so the
+    /// refinement is judged by its base everywhere.
     pub(crate) over_base: Option<Ty>,
+    /// An operator's interface on a refinement whose root lacks it: the
+    /// impl would never run (DOC-SPEC 12), and its uses add nothing
+    /// ([`Env::poisoned`]).
+    pub(crate) inert_op: bool,
+}
+
+/// Whether `iface` is the interface of an operator: `Add`, `Sub`, `Mul`
+/// or `Ord` (DOC-SPEC 6).
+pub(crate) fn is_operator_iface(iface: &Def) -> bool {
+    matches!(iface, Def::Prelude("Add" | "Sub" | "Mul" | "Ord"))
 }
 
 /// The methods of the prelude interfaces (spec sections 6 and 13).
@@ -299,22 +316,112 @@ impl<'a> Env<'a> {
         self.key_impls();
         // A refinement's impl never applies to its base, so judging every
         // entry with no flag set yet is exact.
-        let flags: Vec<Option<Ty>> = self.impls.iter().map(|e| self.refined_base_of(e)).collect();
-        for (e, f) in self.impls.iter_mut().zip(flags) {
+        let flags: Vec<(Option<Ty>, bool)> =
+            self.impls.iter().map(|e| self.judge_base(e)).collect();
+        for (e, (f, inert)) in self.impls.iter_mut().zip(flags) {
             e.over_base = f;
+            e.inert_op = inert;
         }
+        self.inert_ops = self
+            .impls
+            .iter()
+            .filter(|e| e.inert_op)
+            .filter_map(|e| match (&e.target, &e.iface) {
+                (Ty::Named(d, _), Some(i)) => Some((d.clone(), i.clone())),
+                _ => None,
+            })
+            .collect();
         self.key_impls();
     }
 
-    /// Fills [`Env::impls_by_key`] from the live entries of [`Env::impls`].
+    /// Fills [`Env::impls_by_key`] and [`Env::fn_impls_by_target`] from
+    /// the live entries of [`Env::impls`].
     fn key_impls(&mut self) {
         let mut by_key: std::collections::HashMap<ImplKey, Vec<usize>> = Default::default();
+        let mut by_fn: std::collections::HashMap<Ty, Vec<usize>> = Default::default();
         for (i, e) in self.impls.iter().enumerate() {
             if e.over_base.is_none() {
                 by_key.entry(e.key.clone()).or_default().push(i);
+                if e.key == ImplKey::Other && matches!(e.target, Ty::Fn(..)) {
+                    by_fn.entry(e.target.clone()).or_default().push(i);
+                }
             }
         }
         self.impls_by_key = by_key;
+        self.fn_impls_by_target = by_fn;
+    }
+
+    /// The live entries whose target is function type `t`, in package
+    /// order: member lookup does not key them by a head (DOC-SPEC 6).
+    pub(crate) fn fn_impls(&self, t: &Ty) -> impl Iterator<Item = &ImplEntry<'a>> {
+        self.fn_impls_by_target
+            .get(t)
+            .into_iter()
+            .flatten()
+            .filter_map(|&i| self.impls.get(i))
+    }
+
+    /// [`ImplEntry::over_base`] and [`ImplEntry::inert_op`] for `e`. An
+    /// operand of an operator is always read at its base type (DOC-SPEC
+    /// 12), so an `impl` of `Add`, `Sub`, `Mul` or `Ord` on a refinement
+    /// whose root lacks it would never run: it is set aside at the root.
+    fn judge_base(&self, e: &ImplEntry<'_>) -> (Option<Ty>, bool) {
+        if let Some(b) = self.refined_base_of(e) {
+            return (Some(b), false);
+        }
+        let Some(iface) = e.iface.as_ref().filter(|i| is_operator_iface(i)) else {
+            return (None, false);
+        };
+        if super::impls::is_misplaced(e)
+            || self
+                .refinement_base(&e.target)
+                .is_none_or(|b| b == e.target)
+        {
+            return (None, false);
+        }
+        let root = self.root(&e.target);
+        // A base that did not resolve has its own diagnostic.
+        if super::ty::has_unknown(&root, 0)
+            || self.implements(&root, &Bound::bare(iface.clone())) != Tri::No
+        {
+            return (None, false);
+        }
+        (Some(root), true)
+    }
+
+    /// Whether interface `iface` at `t` has a set-aside operator `impl`
+    /// as its root cause (decision OP-R2): `t`, or a refinement between
+    /// `t` and its root, is the target of an [`ImplEntry::inert_op`]
+    /// entry of `iface`. Its uses then report nothing more.
+    pub(crate) fn poisoned(&self, t: &Ty, iface: &Def) -> bool {
+        if self.inert_ops.is_empty() {
+            return false;
+        }
+        let mut t = t.clone();
+        for _ in 0..MAX_DEPTH {
+            let Ty::Named(d, _) = &t else {
+                return false;
+            };
+            if self.inert_ops.contains(&(d.clone(), iface.clone())) {
+                return true;
+            }
+            match self.refinement_base(&t) {
+                Some(b) if b != t => t = b,
+                _ => return false,
+            }
+        }
+        false
+    }
+
+    /// Whether method `member` of `t` belongs to an operator interface
+    /// that is [`Env::poisoned`] at `t`.
+    pub(crate) fn poisoned_member(&self, t: &Ty, member: &str) -> bool {
+        !self.inert_ops.is_empty()
+            && PRELUDE_IFACE_METHODS.iter().any(|(i, ms)| {
+                ms.contains(&member)
+                    && is_operator_iface(&Def::Prelude(i))
+                    && self.poisoned(t, &Def::Prelude(i))
+            })
     }
 
     /// The base of `e`'s target when `e` implements, for a refinement, an
@@ -488,6 +595,7 @@ impl<'a> Env<'a> {
             methods: &imp.methods,
             names,
             over_base: None,
+            inert_op: false,
         })
     }
 

@@ -6,7 +6,7 @@ use super::mono::{self, Builtin, Mono, Target};
 use crate::items::{Item, ItemKind};
 use crate::scope::Resolved;
 use crate::syntax::Ast;
-use crate::types::{Def, Dispatch, Env, Facts, ParamId, Prim, RefineOf, Ty};
+use crate::types::{Def, Dispatch, Env, Facts, ParamId, Prim, RefineOf, StdSigs, Ty};
 use agl_ir::{
     self as ir, Arg, BinOp, Expr, FieldKey, FloatTy, FuncId, IntTy, Loc, MAX_DEPTH, Mode, OrdBy,
     Pat, Place, Shape, Stmt, TestOp, TypeInfo, UnOp,
@@ -60,6 +60,8 @@ struct Body<'c, 'a> {
     /// While an `ensures` clause is lowered: the slot `result` reads, and
     /// each `old(e)` met so far with its slot.
     ensures: Option<(u32, Vec<(u32, Expr)>)>,
+    /// While the argument of an `old(e)` is lowered.
+    in_old: bool,
     /// The slot of the innermost `Err(...)` match arm around the node being
     /// lowered, in this function or lambda body: an `Err(...)` there
     /// continues the matched error's return trace (decision TR-3).
@@ -196,6 +198,7 @@ impl<'c, 'a> Body<'c, 'a> {
             own_lambdas: Vec::new(),
             map: Vec::new(),
             ensures: None,
+            in_old: false,
             err_arm: None,
         }
     }
@@ -225,12 +228,8 @@ impl<'c, 'a> Body<'c, 'a> {
     /// and `sort_by`, its item's for the rest that order; `Ok(None)` for
     /// a member that uses none.
     fn std_ord(&self, callee: u32, owner: &str, name: &str) -> Result<Option<OrdBy>, String> {
-        let param = match (owner, name) {
-            ("List", "sort_by") | ("Map", "from" | "get" | "has" | "insert" | "remove") => "K",
-            ("List", "sort")
-            | ("Set", "from" | "has" | "insert" | "remove" | "union" | "intersect" | "minus")
-            | ("Seq", "to_set" | "min" | "max") => "T",
-            _ => return Ok(None),
+        let Some(param) = StdSigs::orders_by(owner, name) else {
+            return Ok(None);
         };
         let t = self
             .facts()
@@ -488,49 +487,38 @@ impl<'c, 'a> Body<'c, 'a> {
 
     /// Inside an `ensures` clause: `result`, or `old(e)` as the slot that
     /// holds `e`'s value on entry. `None` for any other node.
+    /// The checker decides which nodes these are (`Facts::old_calls`,
+    /// `Facts::clause_results`; decision OL-2).
     fn ensures_word(&mut self, n: u32) -> Option<Expr> {
-        let (result, _) = self.ensures.as_ref()?;
-        let result = *result;
-        if self.cx.res.is_some_and(|r| r.locals.contains_key(&n)) {
+        let facts = self.facts()?;
+        if facts.clause_results.contains(&n) {
+            let (result, _) = self.ensures.as_ref()?;
+            return Some(Expr::Local(*result));
+        }
+        if !facts.old_calls.contains(&n) {
             return None;
         }
-        match self.ast().kind(n)? {
-            SyntaxKind::NameExpr if self.word(n) == "result" => Some(Expr::Local(result)),
-            SyntaxKind::CallExpr => {
-                let callee = self.exprs(n).first().copied()?;
-                let local = self.cx.res.is_some_and(|r| r.locals.contains_key(&callee));
-                if local
-                    || self.ast().kind(callee) != Some(SyntaxKind::NameExpr)
-                    || self.word(callee) != "old"
-                {
-                    return None;
-                }
-                let arg = self
-                    .ast()
-                    .node_of(n, SyntaxKind::ArgList)
-                    .and_then(|l| {
-                        self.ast()
-                            .nodes(l)
-                            .find(|&a| self.ast().kind(a) == Some(SyntaxKind::Arg))
-                    })
-                    .and_then(|a| self.exprs(a).first().copied())?;
-                // `old` inside `old` reads the entry value too.
-                let saved = self.ensures.take();
-                let e = self.expr(arg);
-                self.ensures = saved;
-                let slot = self.fresh();
-                if let Some((_, olds)) = self.ensures.as_mut() {
-                    olds.push((slot, e));
-                }
-                Some(Expr::Local(slot))
-            }
-            _ => None,
+        let arg = self
+            .ast()
+            .node_of(n, SyntaxKind::ArgList)
+            .and_then(|l| {
+                self.ast()
+                    .nodes(l)
+                    .find(|&a| self.ast().kind(a) == Some(SyntaxKind::Arg))
+            })
+            .and_then(|a| self.exprs(a).first().copied())?;
+        // `old` inside `old` is the outer one's entry value (OL-3).
+        if self.in_old {
+            return Some(self.expr(arg));
         }
-    }
-
-    /// The text of the name token of `NameExpr` node `n`.
-    fn word(&self, n: u32) -> &str {
-        self.ast().lower(n).map_or("", |t| self.ast().text(t))
+        self.in_old = true;
+        let e = self.expr(arg);
+        self.in_old = false;
+        let slot = self.fresh();
+        if let Some((_, olds)) = self.ensures.as_mut() {
+            olds.push((slot, e));
+        }
+        Some(Expr::Local(slot))
     }
 
     /// Gives each lambda of this body the body's frame size.
@@ -1650,9 +1638,7 @@ impl<'c, 'a> Body<'c, 'a> {
             .facts()
             .and_then(|f| f.ops.get(&n))
             .map(|t| self.ty(t))
-            // An operand the checker left untyped (`old(e)` in an `ensures`
-            // clause, decision TL-8) takes the built-in operator.
-            .filter(|t| !matches!(self.cx.env.root(t), Ty::Prim(_) | Ty::Unit | Ty::Unknown));
+            .filter(|t| !matches!(self.cx.env.root(t), Ty::Prim(_) | Ty::Unit));
         if let (Some((i, m)), Some(t)) = (iface, operand) {
             let target = mono::resolve(self.cx, &Def::Prelude(i), m, &t);
             let args = vec![Arg::Value(self.expr(l)), Arg::Value(self.expr(r))];

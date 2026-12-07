@@ -33,6 +33,7 @@ mod convert;
 mod exhaust;
 mod interval;
 mod linear;
+mod old;
 mod pattern;
 mod reach;
 mod select;
@@ -625,6 +626,10 @@ pub(crate) struct Facts {
     /// a method's callee, an associated function, a std module's function
     /// or constant. The owner is its `impl` header's type, or its module.
     pub(crate) std: HashMap<u32, StdFact>,
+    /// Each `old(e)` call of an `ensures` clause, and each `result` there
+    /// that names the result (DOC-SPEC 12; OL-2): lowering reads these.
+    pub(crate) old_calls: HashSet<u32>,
+    pub(crate) clause_results: HashSet<u32>,
     /// Each `f` literal placeholder's type as a message names it, for
     /// what lowering does not build.
     pub(crate) show_names: HashMap<u32, String>,
@@ -1738,7 +1743,10 @@ impl Walk<'_, '_> {
                     self.expected_second_class(&expect, &params, &c.result);
                     self.lin.known_calls.insert(n);
                 }
-                let t = self.call_type(&f);
+                let t = match self.old_form(n, f.errs_at) {
+                    Some(t) => t,
+                    None => self.call_type(&f),
+                };
                 if let Some(c) = self.conversions.remove(&n) {
                     // A nested conversion's E0010 is its own root cause.
                     // Any error inside the call, the scope pass's included,
@@ -2460,6 +2468,11 @@ impl Walk<'_, '_> {
                 return self.item_value(n, name, &it);
             }
             if self.ensures > 0 && name == "result" {
+                // `old_form` reports it there, alone (OL-1).
+                if self.in_old_form() {
+                    return Ty::Unknown;
+                }
+                self.facts.clause_results.insert(n);
                 return self.fn_result().unwrap_or(Ty::Unknown);
             }
             return Ty::Unknown;
@@ -3622,6 +3635,9 @@ impl Walk<'_, '_> {
         };
         let span = self.ast.span(n);
         let sym = op.as_str();
+        if let Some(t) = self.poisoned_operator(op, &l, &r) {
+            return t;
+        }
         if matches!(op, Punct::Plus | Punct::Percent) {
             let string = |w: &Self, t: &Ty| matches!(w.tab.walk(t), Ty::Prim(Prim::String));
             // A chain after E0038 or E0042 says nothing more (SQ-3).

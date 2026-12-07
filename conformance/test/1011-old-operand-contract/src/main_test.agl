@@ -1,0 +1,7 @@
+module app
+
+fn test_a_false_clause_through_add(t: Test) {
+  var m = Money(10)
+  double(mut m)
+  t.equal(m, want: Money(20))
+}

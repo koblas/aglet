@@ -1,0 +1,4 @@
+FAIL  app.test_a_false_clause_through_add
+      src/main.agl:16:3: trap Contract: `ensures m == old(m) + old(m)` is false; m = Money(10), result = ()
+
+1 test: 0 passed, 1 failed

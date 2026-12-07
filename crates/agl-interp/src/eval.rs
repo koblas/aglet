@@ -1840,17 +1840,20 @@ impl<'p> Interp<'p> {
     }
 
     /// The order of `a` and `b` that the running native uses (design 034):
-    /// a package `cmp`, which may trap, or the built-in one.
+    /// a package `cmp`, which may trap, or the built-in one. A native that
+    /// orders with no order chosen is missing from the checker's list of
+    /// members that order (decision DI-F1).
     pub(crate) fn order(&mut self, a: &Value, b: &Value, loc: Loc) -> Eval<Ordering> {
         match self.ord {
             Some(OrdBy::Func(f)) => {
                 let o = self.call(f, vec![a.clone(), b.clone()], &[], loc)?;
                 self.ordering_of(&o)
             }
-            Some(OrdBy::Builtin) | None => match compare(a, b) {
+            Some(OrdBy::Builtin) => match compare(a, b) {
                 Some(o) => Ok(o),
                 None => internal("an order of values with no built-in order"),
             },
+            None => internal("an order the lowering did not choose"),
         }
     }
 

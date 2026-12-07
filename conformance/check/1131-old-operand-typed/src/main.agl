@@ -1,0 +1,15 @@
+module app
+
+// `old(e)` in an `ensures` clause has `e`'s type (DOC-SPEC 12), so an
+// operator or a member on it is checked like any other.
+fn bump(n: mut Int)
+  ensures n == old(n) + 1.5
+{
+  n = n + 1
+}
+
+fn grow(n: mut Int)
+  ensures old(n).nope() < n
+{
+  n = n + 1
+}

@@ -6,7 +6,6 @@
 use super::{Callee, Walk, arg_label};
 use crate::imports::Target;
 use crate::items::{Item, ItemKind};
-use crate::types::env::ImplKey;
 use crate::types::env::param_mode;
 use crate::types::env::{Found, IfaceMember, PRELUDE_IFACE_METHODS, Param, Sig};
 use crate::types::std_sigs::Owner;
@@ -218,6 +217,10 @@ impl Walk<'_, '_> {
             }
             Found::Std(sig) => self.std_call(n, bt, member, &sig, span),
             Found::Nothing => {
+                // The set-aside operator `impl` is the root cause (OP-R2).
+                if self.env.poisoned_member(&self.tab.resolve(bt), member) {
+                    return Ty::Unknown;
+                }
                 if let Some(it) = self.fn_impl_method(bt, member) {
                     self.facts.receivers.insert(n);
                     return self.receiver_call(n, bt, member, &it, span);
@@ -318,6 +321,26 @@ impl Walk<'_, '_> {
         (self.env.implements(&root, &b) == Tri::Yes).then_some(b)
     }
 
+    /// The type of operator `op` on operands `l` and `r` when its
+    /// interface is [`crate::types::Env::poisoned`] at either (OP-R2): the
+    /// set-aside `impl` is the root cause, so `Bool` for a comparison and
+    /// `Unknown` for arithmetic, with no diagnostic. `None` otherwise.
+    pub(super) fn poisoned_operator(&self, op: agl_syntax::Punct, l: &Ty, r: &Ty) -> Option<Ty> {
+        use agl_syntax::Punct;
+        let (iface, t) = match op {
+            Punct::Plus => ("Add", Ty::Unknown),
+            Punct::Minus => ("Sub", Ty::Unknown),
+            Punct::Star => ("Mul", Ty::Unknown),
+            Punct::Lt | Punct::Le | Punct::Gt | Punct::Ge => ("Ord", Ty::Prim(Prim::Bool)),
+            _ => return None,
+        };
+        let iface = Def::Prelude(iface);
+        [l, r]
+            .into_iter()
+            .any(|x| self.env.poisoned(&self.tab.resolve(x), &iface))
+            .then_some(t)
+    }
+
     /// `x.cmp(y)`, `x.show()`, `x.add(y)`… on a type whose implementation
     /// of the prelude interface is built in (DOC-SPEC 6): typed from the
     /// interface's signature with `Self` read as `bt`. `None` when no
@@ -351,9 +374,7 @@ impl Walk<'_, '_> {
             return None;
         }
         self.env
-            .impls
-            .iter()
-            .filter(|e| e.key == ImplKey::Other && e.target == t)
+            .fn_impls(&t)
             .find_map(|e| e.methods.get(member).cloned())
     }
 

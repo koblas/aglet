@@ -1,0 +1,18 @@
+module app
+
+// Every std member that orders uses its key's or item's package `Ord`
+// (DOC-SPEC 4, 13; decision DI-2). `Rev` orders the reverse of `value`,
+// so each result below differs from the built-in order's.
+pub type Rev = new Int
+
+impl Ord for Rev {
+  fn cmp(self, other: Rev) -> Ordering {
+    other.value.cmp(self.value)
+  }
+}
+
+pub fn values(xs: List<Rev>) -> List<Int> {
+  xs.seq()
+    .map(fn(r) { r.value })
+    .to_list()
+}

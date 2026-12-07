@@ -1,0 +1,36 @@
+module app
+
+// `old(expr)` takes one expression, and the value it names is the one on
+// entry (DOC-SPEC 12): `result` has none.
+fn none(n: mut Int)
+  ensures n == old() + 1
+{
+  n = n + 1
+}
+
+fn two(n: mut Int)
+  ensures n == old(n, n) + 1
+{
+  n = n + 1
+}
+
+fn returned(n: mut Int) -> Int
+  ensures result == old(result)
+{
+  n = n + 1
+  return n
+}
+
+// A name bound inside the clause, outside `old`, has no value on entry
+// either (OL-4).
+pub fn bound(xs: List<Int>) -> Int
+  ensures xs.all(fn(x) { old(x) == x })
+{ 1 }
+
+// `result` inside `old` has the one report, not a type error as well.
+fn summed(n: mut Int) -> String
+  ensures n == old(n + result) + 1
+{
+  n = n + 1
+  return "s"
+}

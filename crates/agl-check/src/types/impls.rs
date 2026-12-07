@@ -288,22 +288,34 @@ impl Check<'_, '_> {
     }
 
     /// E0231 for an `impl` on a refinement of an interface its base `base`
-    /// already implements: a refinement is its base with a constraint.
+    /// already implements: a refinement is its base with a constraint. Or,
+    /// for an operator's interface its root `base` lacks, an impl that
+    /// would never run: an operand is read at its base type (DOC-SPEC 12).
     fn over_base(&self, base: &Ty, out: &mut Vec<Diagnostic>) {
         let (i, t, b) = (self.iname(), self.show(&self.e.target), self.show(base));
         // The newtype is declared where the refinement is, under its own
         // name.
+        // A generic one keeps its parameters, as the impl names them.
         let own = match &self.e.target {
+            Ty::Named(Def::Pkg { name, .. }, args)
+                if !args.is_empty() && args.iter().all(|a| matches!(a, Ty::Param(_))) =>
+            {
+                let ps: Vec<String> = args.iter().map(|a| self.show(a)).collect();
+                format!("{name}<{}>", ps.join(", "))
+            }
             Ty::Named(Def::Pkg { name, .. }, _) => name.to_string(),
             _ => t.clone(),
         };
-        out.push(Diagnostic::error(
-            "E0231",
-            self.header(),
+        let msg = if self.e.inert_op {
+            format!(
+                "`{t}` is a refinement of `{b}`, and an operand of an operator is always read at its base type, so an `impl` of `{i}` on a refinement would never run; for an operator of its own, declare a newtype in its place, as in `type {own} = new {b}`"
+            )
+        } else {
             format!(
                 "`{t}` is a refinement of `{b}`, which already implements `{i}`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type {own} = new {b}`"
-            ),
-        ));
+            )
+        };
+        out.push(Diagnostic::error("E0231", self.header(), msg));
     }
 
     /// The names of the interface's functions, in declaration order, or

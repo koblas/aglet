@@ -1,0 +1,102 @@
+[
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`old` takes one expression: the one whose value on entry it reads",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`old` takes one expression: the one whose value on entry it reads",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`result` has no value on entry: `old` reads a value as the call found it",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`x` is bound inside the clause, so it has no value on entry for `old` to read",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`result` has no value on entry: `old` reads a value as the call found it",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 32
+      }
+    }
+  }
+]

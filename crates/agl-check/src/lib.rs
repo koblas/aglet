@@ -257,6 +257,8 @@ fn names(
         deps: &deps,
         impls: Vec::new(),
         impls_by_key: Default::default(),
+        fn_impls_by_target: Default::default(),
+        inert_ops: Default::default(),
         mismatched: Default::default(),
         bound_memo: Default::default(),
         wraps_memo: Default::default(),

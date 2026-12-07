@@ -1,0 +1,4 @@
+FAIL  app.test_past_the_instances_of_a_package
+      src/main.agl:25:3: not built yet in the bootstrap interpreter: more generic instances than the bootstrap holds (decision DI-3, #352)
+
+1 test: 0 passed, 1 failed

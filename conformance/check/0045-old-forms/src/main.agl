@@ -1,0 +1,23 @@
+module app
+
+// `old` inside `old` reads the value on entry too.
+fn twice(n: mut Int)
+  ensures n == old(old(n)) + 1
+{
+  n = n + 1
+}
+
+// A parameter named `old` or `result` is that parameter, in a clause
+// too (OL-2): read as the clause's own words, neither clause would check.
+fn label(old: fn(Int) -> String, n: Int) -> Int
+  ensures old(n) == "x"
+{ n }
+
+fn echo(result: String) -> Int
+  ensures old(result) == result
+{ 1 }
+
+// A lambda wholly inside `old` binds its parameter there: it has a value.
+fn applied(n: Int) -> Int
+  ensures old(fn(result: Int) -> Int { result }(n)) == n
+{ n }
