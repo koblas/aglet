@@ -125,7 +125,7 @@ a field that makes it non-`Data` when the case does not need `Data`) without tou
 case pins. Rejecting cases keep the new FAIL lines only where they show the case's own point;
 otherwise the same narrowing. Each change is listed in the builder's report.
 
-**Deferred:** a check-time rule that a law's parameters be `Data` (#466); lowering law tests only for `agl test` (#467). **Ruling:** LT-1, LT-2, LT-6 (#465).
+**Deferred:** a check-time rule that a law's parameters be `Data` (#466); lowering law tests only for `agl test` (#467). **Ruling:** LT-1, LT-2, LT-6 ruled in #465 (DOC-SPEC rev 519): `Float`-backed types get no associativity test, and a prose-law draw that overflows is discarded (TG-2 bookkeeping; `test/1055-law-draws-overflow`). Generic impls at each used instance and integration-file impls are #468.
 
 ## Review
 
@@ -134,3 +134,4 @@ otherwise the same narrowing. Each change is listed in the builder's report.
 - rust-reviewer (review, 5a359c78): fix-then-ship — 3 MAJOR (name collisions, dangling id past the instance cap, unreachable arms) and 1 MINOR (Ordering by name) fixed in 1bdf4c40; 1 MINOR deferred (#467)
 - spec-reviewer (round 2, 1bdf4c40): ship
 - rust-reviewer (round 2, 1bdf4c40): ship
+- ruling #465 applied in f36c5b4e (LT-6 Float exemption and overflow discard); not re-reviewed
