@@ -226,6 +226,20 @@ pub(super) struct Prover<'w, 'e, 'a> {
     /// [`Prover::bad_chain`] per type.
     bad_memo: HashMap<Ty, bool>,
     depth: usize,
+    /// Whether a refinement whose bound has an error takes its widened
+    /// range ([`Walk::widened_range`]): set while [`Prover::wide_iv`]
+    /// runs, with the memos of the other mode in `other`.
+    widen: bool,
+    other: Memos,
+}
+
+/// The memos that depend on [`Prover::widen`]; [`Prover::swap_mode`]
+/// swaps each of them, so a new one is added there too.
+#[derive(Default)]
+struct Memos {
+    memo: HashMap<u32, Val>,
+    bind_memo: HashMap<usize, Val>,
+    arm_memo: HashMap<u32, Val>,
 }
 
 const NO_PARENT: u32 = u32::MAX;
@@ -264,6 +278,8 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             arm_memo: HashMap::new(),
             bad_memo: HashMap::new(),
             depth: 0,
+            widen: false,
+            other: Memos::default(),
         }
     }
 
@@ -301,6 +317,9 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
     /// The range of integer type `t`: a refinement's own range within its
     /// base's when known, else its root's.
     fn type_range(&self, t: &Ty) -> Option<Iv> {
+        if self.widen && self.bad_level(t) {
+            return self.w.widened_range(t);
+        }
         if let Some((lo, hi)) = self.w.refined_range(t, 0) {
             return Some(Iv::new(lo, hi));
         }
@@ -409,6 +428,23 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
     /// The interval of integer expression `n`; `None` for any other.
     pub(super) fn iv(&mut self, n: u32) -> Option<Iv> {
         self.ivt(n).0
+    }
+
+    /// The interval of `n` with each refinement whose bound has an error
+    /// at its widened range: it holds every value `n` may take whatever
+    /// fix the bound gets (decision IV-19c).
+    fn wide_iv(&mut self, n: u32) -> Option<Iv> {
+        self.swap_mode();
+        let v = self.iv(n);
+        self.swap_mode();
+        v
+    }
+
+    fn swap_mode(&mut self) {
+        self.widen = !self.widen;
+        std::mem::swap(&mut self.memo, &mut self.other.memo);
+        std::mem::swap(&mut self.bind_memo, &mut self.other.bind_memo);
+        std::mem::swap(&mut self.arm_memo, &mut self.other.arm_memo);
     }
 
     /// Whether node `n` is tainted, an interval or not.
@@ -953,9 +989,12 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
         // A level whose bound has an error makes that error the root
         // cause of every value at the type, and of every value of such a
         // type, whose range is not known either (IV-19), or computed from
-        // one (IV-19b).
-        if chain.iter().any(|t| self.bad_level(t)) || self.bad_chain(&a) || self.tainted(leaf) {
+        // one (IV-19b), unless no fix to the bound helps (IV-19c).
+        if chain.iter().any(|t| self.bad_level(t)) {
             return None;
+        }
+        if self.bad_chain(&a) || self.tainted(leaf) {
+            return self.judge_wide(leaf, &a, chain);
         }
         for level in chain {
             if self.w.refinement_chain_has(&a, level) {
@@ -997,6 +1036,27 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             };
             if let Some(f) = fail {
                 return Some((level.clone(), f));
+            }
+        }
+        None
+    }
+
+    /// [`Prover::judge`] for a tainted `leaf` of type `a`: a failure only
+    /// where its widened interval lies wholly outside an integer level, so
+    /// that no fix to the bad bound brings it in (decision IV-19c).
+    fn judge_wide(&mut self, leaf: u32, a: &Ty, chain: &[Ty]) -> Option<(Ty, Fail)> {
+        for level in chain {
+            if self.w.refinement_chain_has(a, level) {
+                return None;
+            }
+            let Level::Int(Some(range)) = self.level(level) else {
+                continue;
+            };
+            let got = self.wide_iv(leaf)?;
+            if !got.is_empty() && (got.hi < range.lo || got.lo > range.hi) {
+                let root = self.w.root_range(level).unwrap_or(range);
+                let got = Some(got);
+                return Some((level.clone(), Fail::Int { range, root, got }));
             }
         }
         None
@@ -1380,6 +1440,40 @@ impl Walk<'_, '_> {
             None => base_hi,
         };
         Some((lo.max(base_lo), hi.min(base_hi)))
+    }
+
+    /// The range of refinement `t`, whose bound has an error, widened to
+    /// hold every value any fix to the bound could give it (decision
+    /// IV-19c): an end that does not evaluate is its base's. When each
+    /// evaluates, the error is elsewhere (an end outside the base, an
+    /// empty range), and the range is its base's.
+    pub(super) fn widened_range(&self, t: &Ty) -> Option<Iv> {
+        let (base_lo, base_hi) = self.base_range(t, 0)?;
+        let base = Iv::new(base_lo, base_hi);
+        let Ty::Named(Def::Pkg { module, name }, _) = t else {
+            return Some(base);
+        };
+        let ends = self.env.type_decl(*module, name).and_then(|(unit, decl)| {
+            let ast = self.env.ast(unit)?;
+            let rd = ast.node_of(decl, SyntaxKind::RefineDef)?;
+            let range = ast.node_of(rd, SyntaxKind::Range)?;
+            let (low, high, inclusive) = crate::lower::range_ends(&ast, range);
+            // `None` for an end that is written but does not evaluate.
+            let lo = low.map_or(Some(base_lo), |n| self.const_int(&ast, n));
+            let hi = high.map_or(Some(base_hi), |n| {
+                let v = self.const_int(&ast, n)?;
+                if inclusive { Some(v) } else { v.checked_sub(1) }
+            });
+            Some((lo, hi))
+        });
+        let wide = match ends {
+            Some((lo, hi)) if lo.is_none() || hi.is_none() => Iv::new(
+                lo.unwrap_or(base_lo).max(base_lo),
+                hi.unwrap_or(base_hi).min(base_hi),
+            ),
+            _ => base,
+        };
+        Some(if wide.is_empty() { base } else { wide })
     }
 
     /// The range of refinement `t`'s base: its own when known, else its
