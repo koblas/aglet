@@ -1,0 +1,76 @@
+module app
+
+// TL-11: `R.of` evaluates `R`'s bounds, so a constant that reaches
+// `Capped.of` through its initializer needs its own value (E0260).
+type Capped = Int in 0..=cap
+
+let cap: Int = mk(3)
+
+fn mk(n: Int) -> Int {
+  match Capped.of(n) {
+    Some(c) => c,
+    None => 0,
+  }
+}
+
+// `R.of` taken as a value reaches the bounds through the call.
+type Limited = Int in 0..=limit
+
+let limit: Int = apply(4)
+
+fn apply(n: Int) -> Int {
+  let check = Limited.of
+  return match check(n) {
+    Some(c) => c,
+    None => 0,
+  }
+}
+
+// Through a base: `Above.of` checks `Floor`'s bound too.
+type Floor = Int in lowest_floor..
+
+type Above = Floor in 0..=100
+
+let lowest_floor: Int = lowest()
+
+fn lowest() -> Int {
+  match Above.of(1) {
+    Some(a) => a,
+    None => 0,
+  }
+}
+
+// A declared type evaluates nothing: IV-9's E0700, and no E0260.
+type Fixed = Int in 0..=fixed
+
+let fixed: Fixed = 5
+
+// A call in a bound runs its function.
+type Called = Int in 0..=lim()
+
+fn lim() -> Int { called_cap }
+
+let called_cap: Int = via_call(1)
+
+fn via_call(n: Int) -> Int {
+  match Called.of(n) {
+    Some(c) => c,
+    None => 0,
+  }
+}
+
+// An `impl` constant in a bound.
+type Gate = { open: Bool }
+
+impl Gate {
+  let most: Int = through_impl(2)
+}
+
+type ByImpl = Int in 0..=Gate.most
+
+fn through_impl(n: Int) -> Int {
+  match ByImpl.of(n) {
+    Some(c) => c,
+    None => 0,
+  }
+}

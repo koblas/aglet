@@ -1,0 +1,38 @@
+module app
+
+// `R.of` takes a value of its base, which is itself proved there.
+fn test_an_int_chain(t: Test) {
+  t.equal(Small.of(50), want: None)
+  t.equal(Small.of(5), want: Some(5))
+}
+
+fn test_a_prelude_base(t: Test) {
+  t.equal(Tiny.of(11), want: None)
+  t.equal(Tiny.of(10), want: Some(10))
+  t.equal(Few.of(6), want: None)
+  t.equal(Few.of(1), want: Some(1))
+}
+
+fn test_another_modules_base(t: Test) {
+  t.equal(Half.of(51), want: None)
+  t.equal(Half.of(50), want: Some(50))
+}
+
+fn test_an_open_end(t: Test) {
+  t.equal(Wide.of(49), want: None)
+  t.equal(Wide.of(100), want: Some(100))
+}
+
+fn test_a_float_chain(t: Test) {
+  t.equal(Low.of(0.5), want: None)
+  t.equal(Low.of(0.25), want: Some(0.25))
+  t.equal(Lowish.of(0.5), want: Some(0.5))
+  t.equal(Lowish.of(0.75), want: None)
+  t.equal(Edge.of(1.0), want: None)
+  t.equal(Same.of(1.0), want: Some(1.0))
+}
+
+fn test_a_len_chain(t: Test) {
+  t.equal(Short.of("abcd"), want: None)
+  t.equal(Short.of("ab"), want: Some("ab"))
+}

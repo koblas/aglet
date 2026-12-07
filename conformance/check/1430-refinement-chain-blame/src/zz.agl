@@ -1,0 +1,3 @@
+module app
+
+type Late = Int in 0..Missing

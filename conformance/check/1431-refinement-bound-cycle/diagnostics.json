@@ -1,0 +1,259 @@
+[
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `cap` needs its own value: its initializer calls `mk`, which checks a value against `Capped`, which reads `cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 7
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 7
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `limit` needs its own value: its initializer calls `apply`, which checks a value against `Limited`, which reads `limit`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 19
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 18,
+            "line": 19
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `lowest_floor` needs its own value: its initializer calls `lowest`, which checks a value against `Above`, which checks a value against `Floor`, which reads `lowest_floor`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 34
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 25,
+            "line": 34
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Floor.of(1)",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 37
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 37
+              }
+            }
+          }
+        ],
+        "title": "check it with `Floor.of`, which returns an `Option<Floor>`"
+      }
+    ],
+    "message": "`Floor` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "E0700",
+    "docs": "agl explain E0700",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Fixed.of(5)",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 46
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 20,
+                "line": 46
+              }
+            }
+          }
+        ],
+        "title": "check it with `Fixed.of`, which returns an `Option<Fixed>`"
+      }
+    ],
+    "message": "`Fixed` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
+    "related": [],
+    "rule": "refinement-not-proved",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `called_cap` needs its own value: its initializer calls `via_call`, which checks a value against `Called`, which calls `lim`, which reads `called_cap`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 53
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 23,
+            "line": 53
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 53
+      }
+    }
+  },
+  {
+    "code": "E0260",
+    "docs": "agl explain E0260",
+    "fixes": [],
+    "message": "the constant `Gate.most` needs its own value: its initializer calls `through_impl`, which checks a value against `ByImpl`, which reads `Gate.most`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 66
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 19,
+            "line": 66
+          }
+        }
+      }
+    ],
+    "rule": "cyclic-constant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 66
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 66
+      }
+    }
+  }
+]

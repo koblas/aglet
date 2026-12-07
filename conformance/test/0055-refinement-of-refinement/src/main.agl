@@ -1,0 +1,32 @@
+module app
+
+import app.units
+
+// `R.of` on a refinement whose base is a refinement checks every level
+// (SR-G); an open end takes its base's (SR-G2).
+type Pct = Int in 0..=100
+
+type Small = Pct in 0..=10
+
+type Tiny = Byte in 0..=10
+
+type Half = units.Score in 0..=50
+
+type Few = Positive in ..=5
+
+type Wide = Pct in 50..
+
+type Ratio = Float in 0.0..=1.0
+
+type Low = Ratio in 0.0..0.5
+
+type Lowish = Ratio in 0.0..=0.5
+
+// At a tie, `..` wins; both `..=` keep it.
+type Edge = Ratio in 0.0..1.0
+
+type Same = Ratio in 0.0..=1.0
+
+type Name = String len 1..=8
+
+type Short = Name len 1..=3

@@ -644,7 +644,7 @@ impl Lower<'_, '_> {
         if let Some(shape) = self.shape_of(item) {
             self.out.shapes.insert((m, name), shape);
         }
-        if let Some(r) = crate::lower::refinement(&ast, item) {
+        if let Some(r) = crate::lower::std_refinement(&ast, item) {
             self.out.refines.insert((m, name), r);
         }
         if let Some(rd) = ast.node_of(item, SyntaxKind::RefineDef) {

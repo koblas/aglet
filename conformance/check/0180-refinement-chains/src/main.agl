@@ -1,0 +1,102 @@
+module app
+
+import app.units
+
+// A refinement whose base is a refinement (SR-G): a value is proved
+// against every level, and the levels need not share a module.
+type Pct = Int in 0..=100
+
+type Small = Pct in 0..=10
+
+type Tiny = Byte in 0..=10
+
+type Half = units.Score in 0..=50
+
+type Few = Positive in ..=5
+
+// A bound is a value of the base (SR-G2): an open end takes the base's,
+// and an exclusive end may sit one past it.
+type Wide = Pct in 50..
+
+type Upper = Pct in 50..101
+
+type Ratio = Float in 0.0..=1.0
+
+type Lowish = Ratio in 0.0..=0.5
+
+type Below = Ratio in 0.0..1.0
+
+// A constant in a bound, with no cycle through it (TL-11).
+let cap: Int = 7
+
+type Capped = Int in 0..=cap
+
+fn small() -> Small { 5 }
+
+fn to_small(n: Int) -> Small {
+  n.clamp(low: 0, high: 10)
+}
+
+fn tiny() -> Tiny { 10 }
+
+fn half() -> Half { 50 }
+
+fn few() -> Few { 5 }
+
+fn wide() -> Wide { 100 }
+
+fn upper() -> Upper { 100 }
+
+// A tighter `..=` keeps its own end (SR-G).
+fn lowish() -> Lowish { 0.5 }
+
+fn below() -> Below { 0.5 }
+
+fn capped(n: Int) -> Option<Capped> {
+  Capped.of(n)
+}
+
+// `T.min_value` and `T.max_value` are points (IV-18).
+fn safe_rem(a: Int) -> Int {
+  a % Int.min_value
+}
+
+fn magnitude(a: Int) -> Natural {
+  if a == Int.min_value {
+    return 0
+  }
+  return a.abs()
+}
+
+fn below_top(a: Int8) -> Int8 {
+  if a < Int8.max_value {
+    return a + 1
+  }
+  return a
+}
+
+// A record field named `max_value` is a field like any other.
+type Limits = { max_value: Int }
+
+fn limit(l: Limits) -> Int {
+  100 / l.max_value.max(1)
+}
+
+// An exclusive end counts by its last value at a root too (SR-G2).
+type Octet = UInt8 in 0..256
+
+fn octet() -> Octet { 255 }
+
+// Another module's opaque base: `R.of` takes a value of it (SR-G).
+type Part = units.Hidden in 0..=50
+
+fn part(h: units.Hidden) -> Option<Part> {
+  Part.of(h)
+}
+
+// A negated literal is one value.
+type Low8 = Int8 in -128..=0
+
+fn low8() -> Low8 {
+  -128
+}

@@ -56,6 +56,11 @@ pub(crate) struct Env<'a> {
     pub(crate) lacks_memo: std::cell::RefCell<std::collections::HashMap<Def, bool>>,
     /// The pure std and prelude signatures (design 027).
     pub(crate) std: super::std_sigs::StdSigs,
+    /// Each refinement `TypeDecl`, by unit and node, whose range holds an
+    /// error found before the type pass ([`super::refine_decl::check`]):
+    /// that error is the root cause, so the level proves and reports
+    /// nothing (decision IV-19).
+    pub(crate) bad_bounds: std::collections::HashSet<(usize, u32)>,
 }
 
 /// What an `impl I for T` applies to.

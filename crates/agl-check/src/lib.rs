@@ -264,8 +264,10 @@ fn names(
         json_home: Default::default(),
         api,
         std: types::std_sigs::StdSigs::load(),
+        bad_bounds: Default::default(),
     };
     env.index_impls();
+    env.bad_bounds = types::refine_decl::check(&env, &mut extra);
     env.mismatched = types::mismatched(&env);
     // Only written `law` blocks ask for `Data`: the operator table's prose
     // laws put no bound on an implementing type (decision GN-18).

@@ -1,0 +1,5 @@
+module app.units
+
+pub type Score = Int in 0..=100
+
+pub opaque type Hidden = Int in 0..=100

@@ -17,7 +17,7 @@ use crate::Unit;
 use crate::modules::{FileKind, Package};
 use crate::scope::Resolved;
 use crate::syntax::Ast;
-use crate::types::{Env, Facts};
+use crate::types::{Def, Env, Facts, Prim, Ty};
 use agl_ir::{self as ir, FuncId, Program, Shape, TypeId, TypeInfo};
 use agl_syntax::{Child, Punct, SyntaxKind, TokenKind};
 use std::cell::RefCell;
@@ -273,7 +273,7 @@ fn collect(input: &Input<'_>, prog: &mut Program, ids: &mut Ids) -> Vec<Decl> {
                     let Some(name) = ast.upper(item).map(|t| ast.text(t).to_string()) else {
                         continue;
                     };
-                    if let Some(r) = refinement(&ast, item) {
+                    if let Some(r) = refinement(input.env, unit, item) {
                         ids.refines.insert((unit, item), r);
                     }
                     let Some(shape) = type_shape(&ast, item) else {
@@ -401,18 +401,118 @@ fn impl_owner(ast: &Ast<'_>, n: u32) -> String {
         .unwrap_or_default()
 }
 
-/// What refinement `decl`'s `.of` checks: an `in` range on an integer or
-/// float type, or a `len` range, with literal bounds.
-pub(crate) fn refinement(ast: &Ast<'_>, decl: u32) -> Option<ir::Refine> {
+/// What refinement `decl` of `unit`'s `.of` checks: an `in` range on an
+/// integer or float type, or a `len` range, with literal bounds, met with
+/// what its base checks when the base is itself a refinement of the same
+/// kind (decision SR-G). `None` when a bound is not a literal, the form
+/// is one DOC-SPEC 12 does not list, or a level below has no check.
+pub(crate) fn refinement(env: &Env<'_>, unit: usize, decl: u32) -> Option<ir::Refine> {
+    refinement_at(env, unit, decl, 0)
+}
+
+fn refinement_at(env: &Env<'_>, unit: usize, decl: u32, depth: usize) -> Option<ir::Refine> {
+    if depth > crate::types::MAX_DEPTH {
+        return None;
+    }
+    let ast = env.ast(unit)?;
     let def = ast.node_of(decl, SyntaxKind::RefineDef)?;
-    let base = ast
-        .nodes(def)
-        .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))?;
+    let base_node = refine_base(&ast, def)?;
+    let base = env.lower(&env.decl_scope(unit, decl), base_node);
+    let own = own_refinement(&ast, def, &env.root(&base))?;
+    if env.refinement_base(&base).is_none() {
+        return Some(own);
+    }
+    meet(own, check_at(env, &base, depth + 1)?)
+}
+
+/// What refinement type `t`'s `.of` checks; `None` when `t` is no
+/// refinement or its check is not built.
+pub(crate) fn refinement_of_type(env: &Env<'_>, t: &Ty) -> Option<ir::Refine> {
+    check_at(env, t, 0)
+}
+
+fn check_at(env: &Env<'_>, t: &Ty, depth: usize) -> Option<ir::Refine> {
+    match t {
+        Ty::Named(Def::Pkg { module, name }, _) => {
+            let (u, d) = env.type_decl(*module, name)?;
+            refinement_at(env, u, d, depth)
+        }
+        Ty::Named(Def::Prelude(n), _) => codec::prelude_refine(n),
+        Ty::Named(Def::Std(m, n), _) => env.std.refinement_check(m, n),
+        _ => None,
+    }
+}
+
+/// A refinement bound written as a literal, possibly negated.
+pub(crate) enum BoundLit {
+    Int(i128),
+    Float(f64),
+    /// An integer literal too large for any integer type, and whether it
+    /// is negated.
+    Huge(bool),
+    /// Any other literal: its type's name.
+    Other(&'static str),
+}
+
+/// Bound `n` as a literal; `None` for any other expression (a name or a
+/// call, decisions IV-9 and TL-11).
+pub(crate) fn bound_literal(ast: &Ast<'_>, n: u32) -> Option<BoundLit> {
+    match ast.kind(n)? {
+        SyntaxKind::StringLit => Some(BoundLit::Other("String")),
+        SyntaxKind::ParenExpr => bound_literal(ast, ast.nodes(n).next()?),
+        SyntaxKind::Literal
+            if ast
+                .tokens(n)
+                .next()
+                .and_then(|t| ast.token(t))
+                .is_some_and(|k| matches!(k.kind, TokenKind::Keyword(_))) =>
+        {
+            Some(BoundLit::Other("Bool"))
+        }
+        _ => Some(match number(ast, n, false) {
+            Some(Num::Int(v)) => BoundLit::Int(v),
+            Some(Num::Float(v)) => BoundLit::Float(v),
+            None => BoundLit::Huge(huge_int(ast, n, false)?),
+        }),
+    }
+}
+
+/// Whether `n`, an integer literal that did not parse, is negated; `None`
+/// when `n` is no integer literal.
+fn huge_int(ast: &Ast<'_>, n: u32, negated: bool) -> Option<bool> {
+    match ast.kind(n)? {
+        SyntaxKind::PrefixExpr => {
+            let minus = ast
+                .tokens(n)
+                .any(|t| ast.token(t).map(|k| k.kind) == Some(TokenKind::Punct(Punct::Minus)));
+            minus
+                .then(|| huge_int(ast, ast.nodes(n).next()?, !negated))
+                .flatten()
+        }
+        SyntaxKind::Literal => {
+            let t = ast.tokens(n).next()?;
+            (ast.token(t)?.kind == TokenKind::Int).then_some(negated)
+        }
+        _ => None,
+    }
+}
+
+/// What std refinement `decl`'s `.of` checks, read from its syntax alone:
+/// its base must be a primitive written by name (the std refines no
+/// refinement).
+pub(crate) fn std_refinement(ast: &Ast<'_>, decl: u32) -> Option<ir::Refine> {
+    let def = ast.node_of(decl, SyntaxKind::RefineDef)?;
+    let base = refine_base(ast, def)?;
     if ast.kind(base) != Some(SyntaxKind::PathType) || ast.qualifier(base).is_some() {
         return None;
     }
-    let base = ast.text(ast.upper(base)?);
-    let range = ast.node_of(def, SyntaxKind::Range)?;
+    let root = Prim::from_name(ast.text(ast.upper(base)?)).map_or(Ty::Unknown, Ty::Prim);
+    own_refinement(ast, def, &root)
+}
+
+/// The low and high bound nodes of `Range` `range`, and whether it is
+/// `..=`.
+pub(crate) fn range_ends(ast: &Ast<'_>, range: u32) -> (Option<u32>, Option<u32>, bool) {
     let (mut low, mut high, mut dots, mut inclusive) = (None, None, false, false);
     for c in ast.children(range) {
         match c {
@@ -425,9 +525,25 @@ pub(crate) fn refinement(ast: &Ast<'_>, decl: u32) -> Option<ir::Refine> {
             Child::Node(n) => low = Some(*n),
         }
     }
+    (low, high, inclusive)
+}
+
+/// The base type node of `RefineDef` `def`.
+pub(crate) fn refine_base(ast: &Ast<'_>, def: u32) -> Option<u32> {
+    ast.nodes(def)
+        .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
+}
+
+/// A level's own check, `RefineDef` `def` over root type `root`.
+fn own_refinement(ast: &Ast<'_>, def: u32, root: &Ty) -> Option<ir::Refine> {
+    let range = ast.node_of(def, SyntaxKind::Range)?;
+    let (low, high, inclusive) = range_ends(ast, range);
     let len = ast.tokens(def).any(|t| ast.text(t) == "len");
-    let float = matches!(base, "Float" | "Float32");
-    if float && !len {
+    let prim = match root {
+        Ty::Prim(p) => Some(*p),
+        _ => None,
+    };
+    if !len && prim.is_some_and(Prim::is_float) {
         let low = low.map_or(Some(None), |n| number(ast, n, true).map(Some))?;
         let high = high.map_or(Some(None), |n| number(ast, n, true).map(Some))?;
         return Some(ir::Refine::Float {
@@ -436,10 +552,7 @@ pub(crate) fn refinement(ast: &Ast<'_>, decl: u32) -> Option<ir::Refine> {
             high_inclusive: inclusive,
         });
     }
-    let ints = [
-        "Int", "Int8", "Int16", "Int32", "UInt8", "UInt16", "UInt32", "UInt64",
-    ];
-    if !len && !ints.contains(&base) {
+    if !len && !prim.is_some_and(Prim::is_int) {
         return None;
     }
     let low = low.map_or(Some(None), |n| number(ast, n, false).map(Some))?;
@@ -454,6 +567,65 @@ pub(crate) fn refinement(ast: &Ast<'_>, decl: u32) -> Option<ir::Refine> {
     } else {
         ir::Refine::Int { low, high }
     })
+}
+
+/// Both checks at once, when they are of one kind: the higher low bound
+/// and the lower high bound (decision SR-G).
+fn meet(a: ir::Refine, b: ir::Refine) -> Option<ir::Refine> {
+    fn lower<T: PartialOrd>(x: Option<T>, y: Option<T>) -> Option<T> {
+        match (x, y) {
+            (Some(x), Some(y)) => Some(if y < x { y } else { x }),
+            (x, y) => x.or(y),
+        }
+    }
+    fn higher<T: PartialOrd>(x: Option<T>, y: Option<T>) -> Option<T> {
+        match (x, y) {
+            (Some(x), Some(y)) => Some(if y > x { y } else { x }),
+            (x, y) => x.or(y),
+        }
+    }
+    match (a, b) {
+        (ir::Refine::Int { low, high }, ir::Refine::Int { low: l, high: h }) => {
+            Some(ir::Refine::Int {
+                low: higher(low, l),
+                high: lower(high, h),
+            })
+        }
+        (ir::Refine::Len { low, high }, ir::Refine::Len { low: l, high: h }) => {
+            Some(ir::Refine::Len {
+                low: higher(low, l),
+                high: lower(high, h),
+            })
+        }
+        (
+            ir::Refine::Float {
+                low,
+                high,
+                high_inclusive,
+            },
+            ir::Refine::Float {
+                low: l,
+                high: h,
+                high_inclusive: hi,
+            },
+        ) => {
+            // The tighter high bound keeps its own `..=`; at a tie, `..=`
+            // holds only when both have it.
+            let high_inclusive = match (high, h) {
+                (Some(x), Some(y)) if x < y => high_inclusive,
+                (Some(x), Some(y)) if y < x => hi,
+                (Some(_), Some(_)) => high_inclusive && hi,
+                (Some(_), None) => high_inclusive,
+                (None, _) => hi,
+            };
+            Some(ir::Refine::Float {
+                low: higher(low, l),
+                high: lower(high, h),
+                high_inclusive,
+            })
+        }
+        _ => None,
+    }
 }
 
 /// A literal bound.
