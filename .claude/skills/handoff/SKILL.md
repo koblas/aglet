@@ -28,7 +28,7 @@ Next session starts from repo + its GitHub issues only. Anything only in this co
 - **Check against the sources.** Every `**Spec defect` or `**Spec gap` row in `docs/decisions.md` that is still open has a `ruling` issue, and every design note's `### Deferred` table entry has a `deferred` issue. Run `gh issue list --label <label>` before you create one, so you do not open a duplicate. `docs/open-items.md` is only a pointer to these lists; do not add rows to it.
 - **The gate.** `.claude/scripts/verify.sh` exits 0 on the commit you are handing off. Quote its rc lines in the commit body or the note.
 
-**Stop and ask** instead of printing the next step when either of these holds:
+**Stop and ask** instead of printing the next step when either of these holds. Closing reply then has `Status: blocked` or `Status: needs ruling`, and `Next step` is the question:
 - a reviewer BLOCKER is open;
 - a choice made this phase weakens an invariant and the user has not ruled on it.
 
@@ -40,7 +40,7 @@ Next session starts from repo + its GitHub issues only. Anything only in this co
 
 ## 4. Commit, then print the next step
 
-Commit with Conventional Commit message. End with exactly one line user can paste into new session:
+Commit with Conventional Commit message. End with the three-line closing reply from `agl-slice` (*The closing reply*), `Status: handed off`. Its `Next step` line carries, in backticks, exactly one prompt user can paste into new session:
 
 ```
 Implement docs/design/NNN-<slug>.md (spec cache: ~/.cache/agl-spec/language-specification@rev<N>.md)

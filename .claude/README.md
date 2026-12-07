@@ -125,3 +125,25 @@ exact.
 
 A server holds about 730 MB, started by a session's first LSP call. Unproven when written:
 that builders and reviewers now call it.
+
+## 2026-12-07: the closing reply
+
+A slice session used to end with a free-form summary: what was built, what the reviewers said,
+what was deferred, and somewhere in it whether the user had anything to do. With several slice
+sessions running side by side, the user had to read each summary to find the one that needed
+them.
+
+The reply that ends a slice or a phase is now three lines: `Status`, `Evidence`, `Next step`
+(`agl-slice`, *The closing reply*; `handoff` step 4 uses it).
+
+| Choice | Reason |
+| --- | --- |
+| Four fixed statuses | An open field gets shades ("mostly done", "green apart from…") that have to be read to be understood |
+| Evidence is quoted, and named per status | A paraphrase ("gate passes") cannot be checked; the `rc=` lines, a PR link or the failing line can |
+| `Next step` says what and when | The user's action is the one thing the reply exists to deliver |
+| Nothing after the three lines | Deferred work and reviewer leftovers already have a home that outlives the session: the PR body and the issues |
+| Only the closing reply | A question asked mid-session needs an answer in its own shape |
+
+This is about the user's attention, not tokens: closing replies were already a small share of
+output. Not measured yet: whether sessions keep to the four statuses, and whether anything the
+old summary carried now goes missing from the PR body.
