@@ -24,17 +24,28 @@ impl Twice for Hook {
   fn twice(self) -> Hook { self }
 }
 
-// A law that does not compare `Self` asks nothing.
+// A law that does not compare `Self` asks nothing. The laws of `Count`,
+// `Maybe` and `Apart` take no `Self`, so only an `==` on one they build
+// can ask (design 485).
 interface Count {
   fn count(self) -> Int
 
-  law positive(a: Self) {
+  fn new_count(n: Int) -> Self
+
+  law positive(n: Int) {
+    let a: Self = fresh_count(n)
     a.count() >= 0
   }
 }
 
+fn fresh_count<T: Count>(n: Int) -> T {
+  T.new_count(n)
+}
+
 impl Count for Hook {
   fn count(self) -> Int { 0 }
+
+  fn new_count(n: Int) -> Hook { todo }
 }
 
 impl Same for Hook {
@@ -45,17 +56,30 @@ impl Same for Hook {
 interface Maybe {
   fn maybe(self) -> Option<Self>
 
-  law idem(a: Self) {
+  fn new_maybe(n: Int) -> Self
+
+  law idem(n: Int) {
+    let a: Self = fresh_maybe(n)
     a.maybe() == a.maybe()
   }
 }
 
+fn fresh_maybe<T: Maybe>(n: Int) -> T {
+  T.new_maybe(n)
+}
+
 impl Maybe for Hook {
   fn maybe(self) -> Option<Hook> { None }
+
+  fn new_maybe(n: Int) -> Hook { todo }
 }
 
 impl Maybe for Plain {
   fn maybe(self) -> Option<Plain> { None }
+
+  fn new_maybe(n: Int) -> Plain {
+    Plain(n)
+  }
 }
 
 // A generic target: its parameter is the cause, or its bound makes it
@@ -73,31 +97,50 @@ impl<T: Data> Same for Box<T> {
 }
 
 // `<`, `+` and `{…}` on `Self` in a law need `Ord`, `Add` and `Show`, which
-// `Self` lacks: a law sees only its interface's methods.
+// `Self` lacks: a law sees only its interface's methods. The `!=` on an
+// operand that already has its error asks nothing of `Hook`.
 interface Ranked {
   fn rank(self) -> Self
 
-  law ordered(a: Self) {
+  fn new_rank(n: Int) -> Self
+
+  law ordered(n: Int) {
+    let a: Self = fresh_rank(n)
     let shown = f"{a}"
     shown.len() >= 0 && a.rank() < a && a + a != a
   }
 }
 
+fn fresh_rank<T: Ranked>(n: Int) -> T {
+  T.new_rank(n)
+}
+
 impl Ranked for Hook {
   fn rank(self) -> Hook { self }
+
+  fn new_rank(n: Int) -> Hook { todo }
 }
 
 // `!=` counts as `==` does.
 interface Apart {
   fn apart(self) -> Self
 
-  law moved(a: Self) {
+  fn new_apart(n: Int) -> Self
+
+  law moved(n: Int) {
+    let a: Self = fresh_apart(n)
     a.apart() != a
   }
 }
 
+fn fresh_apart<T: Apart>(n: Int) -> T {
+  T.new_apart(n)
+}
+
 impl Apart for Hook {
   fn apart(self) -> Hook { self }
+
+  fn new_apart(n: Int) -> Hook { todo }
 }
 
 // The operator table's prose laws are not `law` blocks: `Add`, `Sub` and
@@ -144,13 +187,22 @@ impl<T: Add> Twice for Trio<T> {
 interface Direct {
   fn again(self) -> Self
 
-  law idem(a: Self) {
+  fn new_direct(n: Int) -> Self
+
+  law idem(n: Int) {
+    let a: Self = fresh_direct(n)
     a.again() == a
   }
 }
 
+fn fresh_direct<T: Direct>(n: Int) -> T {
+  T.new_direct(n)
+}
+
 impl<T> Direct for T {
   fn again(self) -> T { self }
+
+  fn new_direct(n: Int) -> T { todo }
 }
 
 interface Kept {

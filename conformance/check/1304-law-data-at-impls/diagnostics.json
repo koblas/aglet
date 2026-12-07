@@ -1,0 +1,537 @@
+[
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Keep.keeps` takes `a: Self`, and a law's parameters are generated, so each must be `Data`: here `a` is `Thunk`, which holds a function, a `Seq`, a resource or a handle",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Tag.tagged` takes `a: Self`, and a law's parameters are generated, so each must be `Data`: here `a` is `T`: add the bound `T: Data`",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Ord.antisymmetric` takes `a: Self`, and a law's parameters are generated, so each must be `Data`: here `a` is `Fun`, which holds a function, a `Seq`, a resource or a handle",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Ord.antisymmetric` takes `a: Self`, and a law's parameters are generated, so each must be `Data`: here `a` is `W<T>`, and `T` inside it is not `Data`: add the bound `T: Data`",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Conv.stable` takes `x: X`, and a law's parameters are generated, so each must be `Data`: here `x` is `fn() -> Int`, which holds a function, a `Seq`, a resource or a handle",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Conv.stable` takes `x: X`, and a law's parameters are generated, so each must be `Data`: here `x` is `T`: add the bound `T: Data`",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 74
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 74
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Order.first` takes `a: Self`, and a law's parameters are generated, so each must be `Data`: here `a` is `Thunk`, which holds a function, a `Seq`, a resource or a handle",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 93
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 93
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "a law's parameters are generated, so each must be `Data`, and `fn(Int) -> Int` is not: it is or holds a function, a `Seq`, a resource or a handle",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 102
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 102
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "a law's parameters are generated, so each must be `Data`, and `fn(Int) -> Int` is not: it is or holds a function, a `Seq`, a resource or a handle",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 115
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 115
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Pair.second` takes `b: Self`, and a law's parameters are generated, so each must be `Data`: here `b` is `Thunk`, which holds a function, a `Seq`, a resource or a handle",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 124
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 124
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Same.same_twice` takes `a: Self`, and a law's parameters are generated, so each must be `Data`: here `a` is `Thunk`, which holds a function, a `Seq`, a resource or a handle",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 138
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 138
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Built`'s laws compare `Self` values, so a type implementing it must be `Data`, and `Thunk` is not: it holds a function, a `Seq`, a resource or a handle",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 158
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 158
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`fn() -> Int` does not implement `Data`, which `Need`'s parameter `X` needs: pass a type that implements `Data`",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 172
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 172
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "`Conv` takes 1 type argument, and this gives 0",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 177
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 177
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Keep` is already implemented for `Thunk`: a type implements an interface at most once, whatever the interface's arguments",
+    "related": [
+      {
+        "message": "`Keep` is implemented here",
+        "span": {
+          "end": {
+            "col": 2,
+            "line": 22
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 20
+          }
+        }
+      }
+    ],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 183
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 183
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`impl Tag for Thunk` overlaps the earlier `impl Tag for T`: a type implements an interface at most once, whatever the interface's arguments",
+    "related": [
+      {
+        "message": "`Tag` is implemented here",
+        "span": {
+          "end": {
+            "col": 2,
+            "line": 35
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 33
+          }
+        }
+      }
+    ],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 187
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 187
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`impl Conv for D<fn() -> Int>` overlaps the earlier `impl Conv for D<T>`: a type implements an interface at most once, whatever the interface's arguments",
+    "related": [
+      {
+        "message": "`Conv` is implemented here",
+        "span": {
+          "end": {
+            "col": 2,
+            "line": 76
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 74
+          }
+        }
+      }
+    ],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 191
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 191
+      }
+    }
+  },
+  {
+    "code": "E0220",
+    "docs": "agl explain E0220",
+    "fixes": [],
+    "message": "`make` is an associated function of both `Mk1` and `Mk2` here, and no call could choose between them: rename one",
+    "related": [
+      {
+        "message": "`Mk1` is implemented here",
+        "span": {
+          "end": {
+            "col": 2,
+            "line": 213
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 211
+          }
+        }
+      }
+    ],
+    "rule": "ambiguous-method",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 215
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 215
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Mk2` is already implemented for `Thunk`: a type implements an interface at most once, whatever the interface's arguments",
+    "related": [
+      {
+        "message": "`Mk2` is implemented here",
+        "span": {
+          "end": {
+            "col": 2,
+            "line": 217
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 215
+          }
+        }
+      }
+    ],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 219
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 219
+      }
+    }
+  },
+  {
+    "code": "E0200",
+    "docs": "agl explain E0200",
+    "fixes": [],
+    "message": "a union `A | B` is a type only as `Result`'s error argument: declare a sum type, or return a `Result`",
+    "related": [],
+    "rule": "type-mismatch",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 224
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 224
+      }
+    }
+  },
+  {
+    "code": "E0231",
+    "docs": "agl explain E0231",
+    "fixes": [],
+    "message": "`Funs` is a refinement of `List<Fun>`, and an operand of an operator is always read at its base type, so an `impl` of `Ord` on a refinement would never run; for an operator of its own, declare a newtype in its place, as in `type Funs = new List<Fun>`",
+    "related": [],
+    "rule": "misplaced-impl",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 232
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 232
+      }
+    }
+  },
+  {
+    "code": "E0240",
+    "docs": "agl explain E0240",
+    "fixes": [],
+    "message": "`fn() -> Int` does not implement `Show`, which `S`'s parameter `T` needs: pass a type that implements `Show`",
+    "related": [],
+    "rule": "bound-not-met",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 239
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 239
+      }
+    }
+  },
+  {
+    "code": "E0250",
+    "docs": "agl explain E0250",
+    "fixes": [],
+    "message": "`Early`'s laws compare `Self` values, so a type implementing it must be `Data`, and `Thunk` is not: it holds a function, a `Seq`, a resource or a handle",
+    "related": [],
+    "rule": "not-data",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 264
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 264
+      }
+    }
+  }
+]

@@ -1,0 +1,22 @@
+module app.spec
+
+// Pins design 485 (#485, decision LT-2b): a law parameter typed with an
+// integration file's type, in a plain specification file, is E0821 at the
+// type and nothing else: no E0250 at the law, none at its impl.
+interface Probe {
+  fn probe(self) -> Int
+
+  law probe_ok(a: Self, r: Real) {
+    a.probe() >= 0
+  }
+}
+
+type Plain = { n: Int }
+
+impl Probe for Plain {
+  fn probe(self) -> Int { 0 }
+}
+
+fn test_probe(t: Test) {
+  t.equal(Plain(1).probe(), want: 0)
+}

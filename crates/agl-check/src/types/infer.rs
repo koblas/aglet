@@ -254,8 +254,8 @@ pub(crate) struct Walk<'e, 'a> {
     /// Type arguments inferred at a call or constructor, judged against
     /// their parameter's bounds once the file is typed (design 018).
     bound_uses: Vec<BoundUse>,
-    /// See [`Typed::self_eq`].
-    self_eq: HashSet<Def>,
+    /// See [`Typed::laws`]; each with its `LawDecl`.
+    laws: Vec<(Def, u32, super::LawInfo)>,
     /// Callees of calls whose explicit type argument got E0440: they get
     /// no second one (design 025).
     sc_written: Vec<Span>,
@@ -557,7 +557,7 @@ pub(crate) fn check_file(
         mode_misses: w.mode_misses.keys().map(|&p| w.ast.span(p)).collect(),
         of_drops: w.of_drops,
         statements: w.statements,
-        self_eq: w.self_eq,
+        laws: w.laws.into_iter().map(|(d, _, l)| (d, l)).collect(),
         reach: w.reach,
     }
 }
@@ -627,7 +627,7 @@ impl<'e, 'a> Walk<'e, 'a> {
             forall_sites: Vec::new(),
             targ_sites: HashMap::new(),
             bound_uses: Vec::new(),
-            self_eq: HashSet::new(),
+            laws: Vec::new(),
             sc_written: Vec::new(),
             capture_seen: HashSet::new(),
             mut_receivers: HashSet::new(),
@@ -756,9 +756,9 @@ pub(crate) struct Typed {
     pub(crate) of_drops: HashSet<u32>,
     /// Plain literals typed `sql.Statement` (design 014).
     pub(crate) statements: HashSet<u32>,
-    /// Interfaces whose laws compare `Self` with `==` or `!=`: every
-    /// implementing type must be `Data` (DOC-SPEC 6, decision GN-10).
-    pub(crate) self_eq: HashSet<Def>,
+    /// Each interface's laws in declaration order, for the impl side of
+    /// E0250 (DOC-SPEC 6 and 12, decisions GN-10, LT-2c).
+    pub(crate) laws: super::Laws,
     /// The package functions each body reaches (design 026).
     pub(crate) reach: Vec<(Span, Reach)>,
     /// What lowering reads (design 028).
@@ -1568,6 +1568,16 @@ impl Walk<'_, '_> {
                 self.fns.push((n, FnCx::Fn(sig.result)));
             }
             SyntaxKind::LawDecl => {
+                let mut law = super::LawInfo {
+                    name: self
+                        .ast
+                        .lower(n)
+                        .map_or("", |t| self.ast.text(t))
+                        .to_string(),
+                    params: Vec::new(),
+                    self_eq: false,
+                    flagged: false,
+                };
                 if let Some(list) = self.ast.node_of(n, SyntaxKind::ParamList) {
                     for p in self.ast.nodes(list) {
                         let written = self
@@ -1579,11 +1589,27 @@ impl Walk<'_, '_> {
                             .unwrap_or(Ty::Unknown);
                         if let Some(c) = written {
                             self.law_param_data(c, &ty);
+                            let span = self.ast.span(c);
+                            law.flagged |= self
+                                .out
+                                .iter()
+                                .any(|d| span.start <= d.span.start && d.span.end <= span.end);
                         }
+                        let name = self.ast.lower(p).map_or("", |t| self.ast.text(t));
+                        law.params
+                            .push((name.to_string(), self.name_of(&ty), ty.clone()));
                         if let Some(&id) = self.res.binds.get(&p) {
                             self.bindings.insert(id, ty);
                         }
                     }
+                }
+                // The interface is `Self`'s one bound (decision GN-10).
+                let iface = match &self.scope.self_ty {
+                    Some(Ty::Param(s)) => self.env.bounds(s).into_iter().next(),
+                    _ => None,
+                };
+                if let Some(b) = iface {
+                    self.laws.push((b.iface, n, law));
                 }
                 self.fns.push((n, FnCx::Other));
             }
@@ -4492,9 +4518,16 @@ impl Walk<'_, '_> {
     fn data_operator(&mut self, span: Span, sym: &str, t: &Ty) {
         // `Self` in a law, bare or inside: its implementing types must be
         // `Data` instead (decision GN-10).
-        if let Some(p) = iface_self(t) {
-            self.self_eq
-                .extend(self.env.bounds(&p).into_iter().map(|b| b.iface));
+        if iface_self(t).is_some() {
+            let law = self
+                .fns
+                .iter()
+                .rev()
+                .map(|(n, _)| *n)
+                .find(|&n| self.ast.kind(n) == Some(SyntaxKind::LawDecl));
+            if let Some((_, _, l)) = self.laws.iter_mut().find(|(_, n, _)| Some(*n) == law) {
+                l.self_eq = true;
+            }
             return;
         }
         if self.env.lost_param(t) {

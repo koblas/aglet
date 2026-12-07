@@ -1,21 +1,15 @@
 ok    app.test_uses
 FAIL  app.Cell<Down>.Sized.never_negative.law
       seed 0: replay with `agl test --seed 0`
-      src/main.agl:41:23: law test: false for Cell(Down(-1)) after 10 shrinks
+      src/main.agl:40:23: law test: false for Cell(Down(-1)) after 10 shrinks
 ok    app.Cell<Up>.Sized.never_negative.law
 FAIL  app.W<Int>.Absurd.impossible.law
       seed 0: replay with `agl test --seed 0`
-      src/main.agl:60:15: law test: false for W(0) after 1 shrink
-FAIL  app.Holder<fn() -> Int>.Sized.never_negative.law
-      seed 0: replay with `agl test --seed 0`
-      src/main.agl:71:9: law test: `Holder<fn() -> Int>` has no generator: a law runs with generated values
+      src/main.agl:59:15: law test: false for W(0) after 1 shrink
 FAIL  app.Nest<Bool>.Count.not_one.law
       seed 0: replay with `agl test --seed 0`
-      src/main.agl:91:23: law test: false for Nest(false) after 0 shrinks
+      src/main.agl:79:23: law test: false for Nest(false) after 0 shrinks
 ok    app.Nest<Nest<Bool>>.Count.not_one.law
 ok    app.Bool.Count.not_one.law
-FAIL  app.Plain.Zed.zed_ok.law
-      seed 0: replay with `agl test --seed 0`
-      src/main.agl:119:6: law test: `fn() -> Int` has no generator: a law runs with generated values
 
-9 tests: 4 passed, 5 failed
+7 tests: 4 passed, 3 failed

@@ -28,7 +28,7 @@ pub(crate) use env::LOOKUP_WORK;
 pub(crate) use env::{
     Env, ImplEntry, STD_RESOURCES, TEST, fit, prelude_ctor, result_type, trap_fields,
 };
-pub(crate) use impls::{law_data, mismatched};
+pub(crate) use impls::{LawInfo, Laws, law_data, mismatched};
 pub(crate) use infer::{Dispatch, Facts, Reach, RefineOf, std_may_overflow};
 pub(crate) use std_sigs::{StdShape, StdSigs};
 pub(crate) use ty::{Def, Mode, ParamId, Ty, plain, subst};
@@ -94,18 +94,14 @@ pub(crate) fn type_bounds(
 
 /// Types one file, reporting into `out`, then settles the E0161 fixes on
 /// whole `let`/`var` bindings the scope walk left for the types to decide
-/// (decision N-15). Returns the interfaces whose laws compare `Self` with
-/// `==`, for [`impls::law_data`], and what each body reaches (design 026).
+/// (decision N-15). Returns the file's laws by interface, for
+/// [`impls::law_data`], and what each body reaches (design 026).
 pub(crate) fn check_file(
     env: &Env<'_>,
     unit: usize,
     res: &Resolved,
     out: &mut Vec<Diagnostic>,
-) -> (
-    std::collections::HashSet<Def>,
-    Vec<(agl_syntax::Span, Reach)>,
-    Facts,
-) {
+) -> (Laws, Vec<(agl_syntax::Span, Reach)>, Facts) {
     // `Json` holds for an opaque type only in its home module.
     let outer = env.json_home.replace(env.module_of(unit));
     let r = check_unit(env, unit, res, out);
@@ -118,11 +114,7 @@ fn check_unit(
     unit: usize,
     res: &Resolved,
     out: &mut Vec<Diagnostic>,
-) -> (
-    std::collections::HashSet<Def>,
-    Vec<(agl_syntax::Span, Reach)>,
-    Facts,
-) {
+) -> (Laws, Vec<(agl_syntax::Span, Reach)>, Facts) {
     sig::check_file(env, unit, out);
     clash::check_file(env, unit, out);
     impls::check_file(env, unit, out);
@@ -191,5 +183,5 @@ fn check_unit(
         };
         out.retain(|d| !(d.code == "E0161" && (typed.stray.contains(&d.span) || dead(&d.span))));
     }
-    (typed.self_eq, typed.reach, typed.facts)
+    (typed.laws, typed.reach, typed.facts)
 }

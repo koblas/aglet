@@ -1,0 +1,22 @@
+[
+  {
+    "code": "E0821",
+    "docs": "agl explain E0821",
+    "fixes": [],
+    "message": "`Real` is declared in an integration test file, which may use the real `Io`: only integration test files may use it",
+    "related": [],
+    "rule": "system-io-outside-integration",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 9
+      },
+      "file": "spec/main.spec.agl",
+      "start": {
+        "col": 28,
+        "line": 9
+      }
+    }
+  }
+]

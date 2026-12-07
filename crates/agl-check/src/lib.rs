@@ -326,13 +326,13 @@ fn names(
     foreign::check(&env, manifest, &mut extra);
     // Only written `law` blocks ask for `Data`: the operator table's prose
     // laws put no bound on an implementing type (decision GN-18).
-    let mut self_eq = std::collections::HashSet::new();
+    let mut laws = Vec::new();
     let mut reach = vec![Vec::new(); units.len()];
     let mut facts: Vec<types::Facts> = units.iter().map(|_| types::Facts::default()).collect();
     for (i, res) in resolved.iter().enumerate() {
         if let (Some(res), Some(out)) = (res, extra.get_mut(i)) {
-            let (eq, r, f) = types::check_file(&env, i, res, out);
-            self_eq.extend(eq);
+            let (l, r, f) = types::check_file(&env, i, res, out);
+            laws.extend(l);
             if let Some(slot) = reach.get_mut(i) {
                 *slot = r;
             }
@@ -378,7 +378,7 @@ fn names(
                 .any(|g| *g != manifest.name),
         )
     });
-    types::law_data(&env, &self_eq, &mut extra);
+    types::law_data(&env, &laws, &mut extra);
     imports::finish(&pkg, &item_tables, units, &file_imports, &mut extra);
     test_fns::check(&pkg, &item_tables, units, &resolved, &mut extra);
     let clean = units.iter().all(|u| u.diagnostics.is_empty()) && extra.iter().all(Vec::is_empty);

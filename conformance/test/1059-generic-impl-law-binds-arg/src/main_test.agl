@@ -1,0 +1,5 @@
+module app
+
+fn test_use_conv(t: Test) {
+  t.equal(use_conv(), want: 1)
+}

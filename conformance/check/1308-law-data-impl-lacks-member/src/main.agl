@@ -1,0 +1,20 @@
+module app
+
+// Pins design 485: an impl that lacks a member (E0230, on the interface
+// path) and whose type makes a law parameter not `Data` (E0250, at the
+// target) has two root causes, so both are reported.
+pub type Thunk = { f: fn() -> Int }
+
+pub interface Keep {
+  fn keep(self) -> Self
+
+  fn size(self) -> Int
+
+  law keeps(a: Self) {
+    a.size() >= 0
+  }
+}
+
+impl Keep for Thunk {
+  fn size(self) -> Int { 0 }
+}

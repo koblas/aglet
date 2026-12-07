@@ -1,5 +1,6 @@
 ok    app.spec.live.test_cell_of_neg
 ok    app.spec.live.test_pair_of_neg
+ok    app.spec.live.test_pair_of_fn
 ok    app.test_double
 FAIL  app.spec.live.Liar.Counted.never_negative.law
       seed 0: replay with `agl test --seed 0`
@@ -9,12 +10,12 @@ FAIL  app.Cell<live.Neg>.Sized.never_negative.law
       src/main.agl:30:23: law test: false for Cell(Neg(-1)) after 10 shrinks
 FAIL  app.Pair<(live.Neg, Int)>.Odd.never_one.law
       seed 0: replay with `agl test --seed 0`
-      src/main.agl:50:9: law test: false for Pair((Neg(0), 0)) after 2 shrinks
+      src/main.agl:50:15: law test: false for Pair((Neg(0), 0)) after 2 shrinks
 FAIL  app.Pair<Result<Int, Gone | live.Neg>>.Odd.never_one.law
       seed 0: replay with `agl test --seed 0`
-      src/main.agl:50:9: law test: false for Pair(Ok(0)) after 1 shrink
-FAIL  app.Pair<fn(live.Neg) -> Int>.Odd.never_one.law
+      src/main.agl:50:15: law test: false for Pair(Ok(0)) after 1 shrink
+FAIL  app.Pair<fn(live.Neg) -> Int>.Called.never_negative.law
       seed 0: replay with `agl test --seed 0`
-      src/main.agl:50:9: law test: `Pair<fn(live.Neg) -> Int>` has no generator: a law runs with generated values
+      src/main.agl:65:9: law test: false for -1 after 63 shrinks
 
-8 tests: 3 passed, 5 failed
+9 tests: 4 passed, 5 failed
