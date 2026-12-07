@@ -100,7 +100,7 @@ E0153, E0155, E0157–E0159, E0198). Issue #56. **Status:** built
   `import app` then `app.quotes.f()` is E0155, not E0199. `q.constant.field` and a local's
   `a.b.c` are not (`check/0039`).
 - **PK-5** E0157 covers a handle that is not a lower-case module name, and a repeat, which TOML
-  alone would reject as E0999 (`check/1113`). Supersedes N-3's silent drop.
+  alone would reject as E0999 (now E0940, ruling #439) (`check/1113`). Supersedes N-3's silent drop.
 - **PK-6** Fixes that write a qualifier use the file's alias for the module (`check/1118`,
   `check/1119`).
 

@@ -1,0 +1,4 @@
+module app
+
+// Every dependency form and `[protect] paths`: no diagnostic.
+pub fn level() -> Int { 3 }

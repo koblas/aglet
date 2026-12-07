@@ -1,10 +1,13 @@
-//! The package manifest, `agl.toml` (spec section 3). Only what name
-//! resolution needs is read: the package name and the dependency handles.
+//! The package manifest, `agl.toml` (spec sections 3 and 8): the package
+//! name, the dependency handles, the foreign grants and build table, and
+//! the toolchain's limits.
 
+use crate::ForeignBuild;
 use agl_syntax::{Diagnostic, Keyword, SourceFile, Span};
-use serde::Deserialize;
-use std::collections::{BTreeMap, HashMap};
+use std::borrow::Cow;
+use std::collections::{HashMap, HashSet};
 use toml::Spanned;
+use toml::de::{DeTable, DeValue};
 
 #[derive(Debug)]
 pub(crate) struct Manifest {
@@ -12,8 +15,11 @@ pub(crate) struct Manifest {
     pub(crate) dependencies: Vec<String>,
     /// The handles `[grants] foreign` lists: packages that may declare
     /// foreign items (spec section 8). `None` when `[grants]` or `foreign`
-    /// has the wrong shape, which is its own E0999 (decision SI-16).
+    /// has the wrong shape, which is its own E0940 (decision SI-16).
     pub(crate) foreign: Option<Vec<String>>,
+    /// The `[foreign]` build table; empty when it is absent or malformed,
+    /// which is its own E0940 (decision SI-19).
+    pub(crate) foreign_build: ForeignBuild,
     /// `[bootstrap.limits]`: the interpreter's limits for this package,
     /// a toolchain setting the spec does not name (decision TL-9).
     pub(crate) limits: LimitSettings,
@@ -46,56 +52,72 @@ impl LimitSettings {
     }
 }
 
-/// Reads `[bootstrap.limits]`: `calls`, `heap_mib`, `stack_mib` and
-/// `steps`, each a positive integer.
-fn read_limits(bootstrap: Option<&toml::Value>) -> Result<LimitSettings, String> {
-    let Some(limits) = bootstrap.and_then(|b| b.get("limits")) else {
-        return Ok(LimitSettings::default());
-    };
-    let Some(table) = limits.as_table() else {
-        return Err("`[bootstrap.limits]` must be a table".into());
-    };
+/// Reads `[bootstrap]`, which holds only `limits`: `calls`, `heap_mib`,
+/// `stack_mib` and `steps`, each a positive integer (decisions TL-9,
+/// MF-1). `None` when any of it is wrong, each wrong key its own E0940:
+/// limits set wrong would change how every test runs, so the manifest is
+/// then unreadable.
+fn read_bootstrap(doc: &DeTable<'_>, diags: &mut Vec<Diagnostic>) -> Option<LimitSettings> {
     let mut out = LimitSettings::default();
+    let Some(bootstrap) = field(doc, "bootstrap") else {
+        return Some(out);
+    };
+    let before = diags.len();
+    let shape = "`bootstrap` must be a table: `[bootstrap.limits]` then a setting such as \
+                 `steps = 1000000`";
+    let table = as_table(bootstrap, shape, diags)?;
     for (key, value) in table {
-        let n = value
-            .as_integer()
-            .filter(|&n| n > 0)
-            .and_then(|n| u64::try_from(n).ok())
-            .ok_or_else(|| format!("`[bootstrap.limits] {key}` must be a positive integer"))?;
-        let size = |n: u64| usize::try_from(n).ok();
-        let mib = |n: u64| n.checked_mul(1 << 20).and_then(size);
-        let set = match key.as_str() {
-            "calls" => size(n).map(|v| out.calls = Some(v)),
-            "heap_mib" => mib(n).map(|v| out.heap = Some(v)),
-            "stack_mib" => mib(n).map(|v| out.stack = Some(v)),
-            "steps" => {
-                out.steps = Some(n);
-                Some(())
-            }
-            _ => {
-                return Err(format!(
-                    "`[bootstrap.limits]` has no setting `{key}`: it takes `calls`, `heap_mib`, `stack_mib` and `steps`"
+        if key.get_ref() != "limits" {
+            diags.push(no_key(key, "bootstrap", "only `limits`"));
+            continue;
+        }
+        let shape = "`[bootstrap.limits]` must be a table of settings, such as `steps = 1000000`";
+        let Some(limits) = as_table(value, shape, diags) else {
+            continue;
+        };
+        for (key, value) in limits {
+            let name = key.get_ref().as_ref();
+            let n = match value.get_ref() {
+                DeValue::Integer(i) => u64::from_str_radix(i.as_str(), i.radix())
+                    .ok()
+                    .filter(|&n| n > 0),
+                _ => None,
+            };
+            let size = |n: u64| usize::try_from(n).ok();
+            let mib = |n: u64| n.checked_mul(1 << 20).and_then(size);
+            let set = match (name, n) {
+                ("calls" | "heap_mib" | "stack_mib" | "steps", None) => {
+                    diags.push(at(
+                        value,
+                        format!("`[bootstrap.limits] {name}` must be a positive integer"),
+                    ));
+                    continue;
+                }
+                ("calls", Some(n)) => size(n).map(|v| out.calls = Some(v)),
+                ("heap_mib", Some(n)) => mib(n).map(|v| out.heap = Some(v)),
+                ("stack_mib", Some(n)) => mib(n).map(|v| out.stack = Some(v)),
+                ("steps", Some(n)) => {
+                    out.steps = Some(n);
+                    Some(())
+                }
+                _ => {
+                    diags.push(no_key(
+                        key,
+                        "bootstrap.limits",
+                        "`calls`, `heap_mib`, `stack_mib` and `steps`",
+                    ));
+                    continue;
+                }
+            };
+            if set.is_none() {
+                diags.push(at(
+                    value,
+                    format!("`[bootstrap.limits] {name}` is too large"),
                 ));
             }
-        };
-        if set.is_none() {
-            return Err(format!("`[bootstrap.limits] {key}` is too large"));
         }
     }
-    Ok(out)
-}
-
-#[derive(Deserialize)]
-struct Raw {
-    package: Option<RawPackage>,
-    #[serde(default)]
-    dependencies: BTreeMap<Spanned<String>, toml::Value>,
-    bootstrap: Option<toml::Value>,
-}
-
-#[derive(Deserialize)]
-struct RawPackage {
-    name: Option<toml::Value>,
+    (diags.len() == before).then_some(out)
 }
 
 /// Whether `s` can be a module path segment: `[a-z_][a-z0-9_]*`, not `_`
@@ -111,79 +133,250 @@ pub(crate) fn is_module_name(s: &str) -> bool {
         && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
 }
 
-/// Reads the manifest. A manifest that cannot be read gives `None` and the
-/// one E0999 that explains why; a bad handle gives E0157 and is dropped, and
-/// the rest of the manifest still stands.
+/// The top-level tables of `agl.toml`: the spec's (section 3), then the
+/// toolchain's own `[bootstrap]` (decision MF-1).
+const KNOWN_TABLES: [&str; 6] = [
+    "package",
+    "dependencies",
+    "grants",
+    "protect",
+    "foreign",
+    "bootstrap",
+];
+
+/// Reads the manifest from its spanned TOML (ruling #439, decisions N-3 and
+/// MF-1 to MF-3). Each wrong key or value is its own E0940 at that key or
+/// value, and each bad handle an E0157; what is wrong is dropped and the
+/// rest stands. The manifest is `None`, so the names pass does not run,
+/// when it is not TOML, has no valid `[package] name`, or has a wrong
+/// `[bootstrap]`.
 pub(crate) fn read(file: &SourceFile) -> (Option<Manifest>, Vec<Diagnostic>) {
-    let whole = Span::new(0, 0);
-    let bad = |msg: String| (None, vec![Diagnostic::error("E0999", whole, msg)]);
     // A repeated key is not TOML, so it is found and blanked first: the
     // first declaration of the handle stands (decision PK-5).
     let (text, repeated) = blank_repeated_handles(file.text());
-    let invalid = |e: toml::de::Error| {
-        let span = e
-            .span()
-            .map_or(whole, |r| Span::new(r.start, r.end.max(r.start)));
-        let d = Diagnostic::error(
-            "E0999",
-            span,
-            format!("agl.toml is not valid: {}", e.message()),
-        );
-        (None, vec![d])
-    };
-    // Parsed once: `[grants]` is read from the spanned table, the rest
-    // through serde.
-    let doc = match toml::de::DeTable::parse(&text) {
+    let doc = match DeTable::parse(&text) {
         Ok(doc) => doc,
-        Err(e) => return invalid(e),
+        Err(e) => return (None, vec![invalid(e)]),
     };
-    let grants = read_grants(doc.get_ref());
-    let raw = match Raw::deserialize(toml::de::Deserializer::from(doc)) {
-        Ok(raw) => raw,
-        Err(e) => return invalid(e),
+    let doc = doc.get_ref();
+    let mut diags = unknown_tables(doc);
+    let Some((package_key, package)) = entry(doc, "package") else {
+        // An unknown table or key, such as `[pkg]`, is then the one root
+        // cause: no second E0940 for the missing name (decision MF-2).
+        if diags.is_empty() {
+            diags.push(Diagnostic::error(
+                "E0940",
+                Span::new(0, 0),
+                "agl.toml has no `[package] name`",
+            ));
+        }
+        return (None, diags);
     };
-    let name = match raw.package.and_then(|p| p.name) {
-        Some(toml::Value::String(s)) => s,
-        Some(_) => return bad("`[package] name` must be a string".into()),
-        None => return bad("agl.toml has no `[package] name`".into()),
+    let name = read_package(package_key, package, &mut diags);
+    let limits = read_bootstrap(doc, &mut diags);
+    let dependencies = read_dependencies(doc, name.as_deref(), repeated, &mut diags);
+    let foreign = read_grants(doc).map_err(|d| diags.extend(d)).ok();
+    let foreign_build = read_foreign_build(doc).unwrap_or_else(|d| {
+        diags.extend(d);
+        ForeignBuild::default()
+    });
+    read_protect(doc, &mut diags);
+    let (Some(name), Some(limits)) = (name, limits) else {
+        return (None, diags);
     };
-    if name == "std" {
-        return bad(
-            "package name `std` is taken by the standard library: choose another name".into(),
-        );
+    let manifest = Manifest {
+        name,
+        dependencies,
+        foreign,
+        foreign_build,
+        limits,
+    };
+    (Some(manifest), diags)
+}
+
+/// The E0940 for text that is not TOML.
+fn invalid(e: toml::de::Error) -> Diagnostic {
+    let span = e
+        .span()
+        .map_or(Span::new(0, 0), |r| Span::new(r.start, r.end.max(r.start)));
+    Diagnostic::error(
+        "E0940",
+        span,
+        format!("agl.toml is not valid: {}", e.message()),
+    )
+}
+
+/// One E0940 per top-level key that is not a known table, at the key,
+/// naming the closest known table (ruling #439).
+fn unknown_tables(doc: &DeTable<'_>) -> Vec<Diagnostic> {
+    let mut diags = Vec::new();
+    for (key, value) in doc {
+        let name = key.get_ref().as_ref();
+        if KNOWN_TABLES.contains(&name) {
+            continue;
+        }
+        let shown = name.escape_debug();
+        let msg = match (value.get_ref(), table_of_key(name)) {
+            (DeValue::Table(_), _) => format!(
+                "agl.toml has no table `{shown}`: did you mean `[{}]`?",
+                closest_table(name)
+            ),
+            (_, Some(table)) => {
+                format!("agl.toml has no top-level key `{shown}`: it belongs under `[{table}]`")
+            }
+            (_, None) => format!(
+                "agl.toml has no top-level key `{shown}`: did you mean `[{}]`?",
+                closest_table(name)
+            ),
+        };
+        diags.push(at(key, msg));
     }
-    if !is_module_name(&name) {
-        return bad(format!(
-            "package name `{name}` is not a module name: it must match `[a-z_][a-z0-9_]*` \
-             and not be a reserved word"
-        ));
+    diags
+}
+
+/// The known table that takes `key`, for a key written above every table
+/// header (decision MF-2).
+fn table_of_key(key: &str) -> Option<&'static str> {
+    match key {
+        "name" | "version" | "edition" => Some("package"),
+        "sources" | "link" => Some("foreign"),
+        "paths" => Some("protect"),
+        "limits" => Some("bootstrap"),
+        _ => None,
     }
-    let limits = match read_limits(raw.bootstrap.as_ref()) {
-        Ok(l) => l,
-        Err(e) => return bad(e),
+}
+
+/// The known table closest to `name` (decision MF-2): the shortest one
+/// that holds `name`'s characters in order (`deps` in `dependencies`),
+/// else the one fewest edits away; a tie goes to the first in
+/// [`KNOWN_TABLES`].
+fn closest_table(name: &str) -> &'static str {
+    let holds = |t: &str| {
+        let mut rest = t.chars();
+        name.chars().all(|c| rest.any(|r| r == c))
     };
-    let mut diags: Vec<Diagnostic> = repeated
-        .into_iter()
-        .map(|(span, handle)| {
-            Diagnostic::error(
-                "E0157",
-                span,
-                format!(
-                    "handle `{handle}` is declared twice under `[dependencies]`; a handle is \
-                     unique in its manifest"
-                ),
-            )
-        })
-        .collect();
+    let pick = |score: &dyn Fn(&str) -> Option<usize>| {
+        KNOWN_TABLES
+            .iter()
+            .filter_map(|&t| score(t).map(|s| (s, t)))
+            .min_by_key(|&(s, _)| s)
+            .map(|(_, t)| t)
+    };
+    pick(&|t| holds(t).then_some(t.len()))
+        .or_else(|| pick(&|t| Some(edit_distance(name, t))))
+        .unwrap_or("package")
+}
+
+/// The Levenshtein distance between `a` and `b`, by characters.
+fn edit_distance(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.chars().enumerate() {
+        let mut diag = i;
+        let mut prev = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            let above = row.get(j + 1).copied().unwrap_or(usize::MAX);
+            let cost = diag + usize::from(ca != *cb);
+            let next = cost.min(above.saturating_add(1)).min(prev + 1);
+            diag = above;
+            if let Some(slot) = row.get_mut(j + 1) {
+                *slot = next;
+            }
+            prev = next;
+        }
+        if let Some(first) = row.first_mut() {
+            *first = i + 1;
+        }
+    }
+    row.last().copied().unwrap_or(0)
+}
+
+/// Reads `[package]`: `name`, a module name other than `std`, and
+/// `version` and `edition`, strings (decision MF-3). The name, or `None`
+/// with its E0940: at the `[package]` key when there is no `name`, else at
+/// the value.
+fn read_package(
+    key: &Spanned<Cow<'_, str>>,
+    package: &Spanned<DeValue<'_>>,
+    diags: &mut Vec<Diagnostic>,
+) -> Option<String> {
+    let shape = "`package` must be a table: `[package]` then `name = \"app\"`";
+    let table = as_table(package, shape, diags)?;
+    for (k, v) in table {
+        match k.get_ref().as_ref() {
+            "name" => {}
+            what @ ("version" | "edition") => {
+                if !matches!(v.get_ref(), DeValue::String(_)) {
+                    let example = if what == "version" { "0.1.0" } else { "2027" };
+                    diags.push(at(
+                        v,
+                        format!("`[package] {what}` must be a string, as `{what} = \"{example}\"`"),
+                    ));
+                }
+            }
+            _ => diags.push(no_key(k, "package", "`name`, `version` and `edition`")),
+        }
+    }
+    let Some(name) = field(table, "name") else {
+        diags.push(at(key, "agl.toml has no `[package] name`"));
+        return None;
+    };
+    let DeValue::String(s) = name.get_ref() else {
+        diags.push(at(name, "`[package] name` must be a string"));
+        return None;
+    };
+    let why = if s == "std" {
+        "package name `std` is taken by the standard library: choose another name".to_string()
+    } else if !is_module_name(s) {
+        format!(
+            "package name `{}` is not a module name: it must match `[a-z_][a-z0-9_]*` and not \
+             be a reserved word",
+            s.escape_debug()
+        )
+    } else {
+        return Some(s.to_string());
+    };
+    diags.push(at(name, why));
+    None
+}
+
+/// Reads `[dependencies]`: the valid handles (decisions PK-5, MF-3). A bad
+/// handle is E0157 at it and is dropped. A value of the wrong shape is
+/// E0940 at it, and its handle is kept: the handle is still declared, so
+/// its imports give no second diagnostic. `name` is the package's, when it
+/// is valid.
+fn read_dependencies(
+    doc: &DeTable<'_>,
+    name: Option<&str>,
+    repeated: Vec<(Span, String)>,
+    diags: &mut Vec<Diagnostic>,
+) -> Vec<String> {
+    diags.extend(repeated.into_iter().map(|(span, handle)| {
+        Diagnostic::error(
+            "E0157",
+            span,
+            format!(
+                "handle `{handle}` is declared twice under `[dependencies]`; a handle is unique \
+                 in its manifest"
+            ),
+        )
+    }));
     let mut dependencies = Vec::new();
-    for (key, _) in raw.dependencies {
-        let span = Span::new(key.span().start, key.span().end);
-        let handle = key.into_inner();
+    let Some(value) = field(doc, "dependencies") else {
+        return dependencies;
+    };
+    let shape = "`dependencies` must be a table: `[dependencies]` then \
+                 `billing = { path = \"../billing\" }`";
+    let Some(table) = as_table(value, shape, diags) else {
+        return dependencies;
+    };
+    for (key, value) in table {
+        let handle = key.get_ref().as_ref();
         let why = if handle == "std" {
             Some("`std` is the standard library".to_string())
-        } else if handle == name {
-            Some(format!("`{name}` is this package's own name"))
-        } else if !is_module_name(&handle) {
+        } else if Some(handle) == name {
+            Some(format!("`{handle}` is this package's own name"))
+        } else if !is_module_name(handle) {
             Some(
                 "a handle is a lower-case name, `[a-z_][a-z0-9_]*`, not `_` and not a reserved \
                  word"
@@ -192,69 +385,304 @@ pub(crate) fn read(file: &SourceFile) -> (Option<Manifest>, Vec<Diagnostic>) {
         } else {
             None
         };
+        if let Err(d) = dependency_shape(handle, value) {
+            diags.push(d);
+        }
         match why {
-            Some(why) => diags.push(Diagnostic::error(
-                "E0157",
-                span,
-                format!("`{handle}` cannot be a dependency handle: {why}; choose another handle"),
-            )),
-            None => dependencies.push(handle),
+            Some(why) => {
+                let r = key.span();
+                diags.push(Diagnostic::error(
+                    "E0157",
+                    Span::new(r.start, r.end),
+                    format!(
+                        "`{handle}` cannot be a dependency handle: {why}; choose another handle"
+                    ),
+                ));
+            }
+            None => dependencies.push(handle.to_string()),
         }
     }
-    let foreign = match grants {
-        Ok(f) => Some(f),
-        Err(d) => {
-            diags.push(d);
-            None
-        }
-    };
-    (
-        Some(Manifest {
-            name,
-            dependencies,
-            foreign,
-            limits,
-        }),
-        diags,
-    )
+    dependencies
 }
 
-/// Reads `[grants] foreign` from the parsed manifest: the names it lists,
-/// none when there is no `[grants]` or no `foreign`, or the E0999 at a
-/// value of the wrong shape (decision SI-16). Other keys of `[grants]` are
-/// not read.
-fn read_grants(doc: &toml::de::DeTable<'_>) -> Result<Vec<String>, Diagnostic> {
-    use toml::de::{DeTable, DeValue};
-    fn field<'t, 'i>(t: &'t DeTable<'i>, key: &str) -> Option<&'t Spanned<DeValue<'i>>> {
-        t.iter().find(|(k, _)| k.get_ref() == key).map(|(_, v)| v)
-    }
-    let at = |v: &Spanned<DeValue<'_>>, msg: &str| {
-        let r = v.span();
-        Diagnostic::error("E0999", Span::new(r.start, r.end.max(r.start)), msg)
+/// Whether a dependency's value has one of its two shapes, `{ path = … }`
+/// or `{ git = …, rev = … }`, each a string; else the E0940 at the first
+/// thing wrong.
+fn dependency_shape(handle: &str, value: &Spanned<DeValue<'_>>) -> Result<(), Diagnostic> {
+    let h = handle.escape_debug();
+    let forms = format!(
+        "a dependency is `{h} = {{ path = \"../{h}\" }}` or \
+         `{h} = {{ git = \"https://…\", rev = \"<revision>\" }}`"
+    );
+    let DeValue::Table(table) = value.get_ref() else {
+        return Err(at(
+            value,
+            format!("dependency `{h}` has the wrong shape: {forms}"),
+        ));
     };
+    for (k, v) in table {
+        let key = k.get_ref().as_ref();
+        if !matches!(key, "path" | "git" | "rev") {
+            return Err(no_key(
+                k,
+                &format!("dependencies.{h}"),
+                "`path`, or `git` and `rev`",
+            ));
+        }
+        if !matches!(v.get_ref(), DeValue::String(_)) {
+            return Err(at(
+                v,
+                format!("`{key}` of dependency `{h}` must be a string: {forms}"),
+            ));
+        }
+    }
+    let path = entry(table, "path");
+    let git = entry(table, "git");
+    let rev = entry(table, "rev");
+    let wrong = match (path, git, rev) {
+        (Some(_), None, None) | (None, Some(_), Some(_)) => return Ok(()),
+        (Some(_), Some((k, _)), _) | (Some(_), None, Some((k, _))) => at(
+            k,
+            format!("a path dependency takes no `{}`: {forms}", k.get_ref()),
+        ),
+        (None, Some((k, _)), None) => at(k, format!("`git` needs a `rev`: {forms}")),
+        (None, None, Some((k, _))) => at(k, format!("`rev` needs a `git`: {forms}")),
+        (None, None, None) => at(value, format!("dependency `{h}` names no source: {forms}")),
+    };
+    Err(wrong)
+}
+
+/// Reads `[grants] foreign` (decision SI-16): the names it lists, none
+/// when there is no `[grants]` or no `foreign`. `[grants]` holds only
+/// `foreign`, a list of strings; else one E0940 per wrong key, and no name
+/// counts as granted.
+fn read_grants(doc: &DeTable<'_>) -> Result<Vec<String>, Vec<Diagnostic>> {
     let Some(grants) = field(doc, "grants") else {
         return Ok(Vec::new());
     };
-    let DeValue::Table(grants_table) = grants.get_ref() else {
-        return Err(at(
-            grants,
-            "`grants` must be a table: `[grants]` then `foreign = [\"<package>\"]`",
-        ));
+    let mut errors = Vec::new();
+    let shape = "`grants` must be a table: `[grants]` then `foreign = [\"<package>\"]`";
+    let Some(table) = as_table(grants, shape, &mut errors) else {
+        return Err(errors);
     };
-    let Some(foreign) = field(grants_table, "foreign") else {
-        return Ok(Vec::new());
+    let mut names = Vec::new();
+    for (key, value) in table {
+        if key.get_ref() != "foreign" {
+            errors.push(no_key(key, "grants", "only `foreign`"));
+            continue;
+        }
+        let list_msg =
+            "`[grants] foreign` must be a list of package names, as `foreign = [\"app\"]`";
+        match strings(value, list_msg) {
+            Ok(list) => names = list,
+            Err(d) => errors.push(d),
+        }
+    }
+    if errors.is_empty() {
+        Ok(names)
+    } else {
+        Err(errors)
+    }
+}
+
+/// Checks `[protect]`: only `paths`, a list of strings (spec section 3).
+/// The paths are not used yet: `agl oracle-diff` will read them.
+fn read_protect(doc: &DeTable<'_>, diags: &mut Vec<Diagnostic>) {
+    let Some(protect) = field(doc, "protect") else {
+        return;
     };
-    let list_msg = "`[grants] foreign` must be a list of package names, as `foreign = [\"app\"]`";
-    let DeValue::Array(items) = foreign.get_ref() else {
-        return Err(at(foreign, list_msg));
+    let shape = "`protect` must be a table: `[protect]` then `paths = [\"spec/**\"]`";
+    let Some(table) = as_table(protect, shape, diags) else {
+        return;
+    };
+    for (key, value) in table {
+        if key.get_ref() != "paths" {
+            diags.push(no_key(key, "protect", "only `paths`"));
+        } else if let Err(d) = strings(
+            value,
+            "`[protect] paths` must be a list of path patterns, as `paths = [\"spec/**\"]`",
+        ) {
+            diags.push(d);
+        }
+    }
+}
+
+/// A list of strings, or the E0940 at the value when it is not a list, or
+/// at its first entry that is not a string.
+fn strings(value: &Spanned<DeValue<'_>>, msg: &str) -> Result<Vec<String>, Diagnostic> {
+    let DeValue::Array(items) = value.get_ref() else {
+        return Err(at(value, msg));
     };
     items
         .iter()
         .map(|v| match v.get_ref() {
             DeValue::String(s) => Ok(s.to_string()),
-            _ => Err(at(v, list_msg)),
+            _ => Err(at(v, msg)),
         })
         .collect()
+}
+
+/// `value` as a table, or `None` with the E0940 `msg` at it.
+fn as_table<'t, 'i>(
+    value: &'t Spanned<DeValue<'i>>,
+    msg: &str,
+    diags: &mut Vec<Diagnostic>,
+) -> Option<&'t DeTable<'i>> {
+    match value.get_ref() {
+        DeValue::Table(t) => Some(t),
+        _ => {
+            diags.push(at(value, msg));
+            None
+        }
+    }
+}
+
+/// The E0940 at a key `table` does not take; `takes` lists the ones it does.
+fn no_key(key: &Spanned<Cow<'_, str>>, table: &str, takes: &str) -> Diagnostic {
+    at(
+        key,
+        format!(
+            "`[{table}]` has no key `{}`: it takes {takes}",
+            key.get_ref().escape_debug()
+        ),
+    )
+}
+
+/// The key and value under `key` in a parsed table.
+fn entry<'t, 'i>(
+    t: &'t DeTable<'i>,
+    key: &str,
+) -> Option<(&'t Spanned<Cow<'i, str>>, &'t Spanned<DeValue<'i>>)> {
+    t.iter().find(|(k, _)| k.get_ref() == key)
+}
+
+/// The value under `key` in a parsed table.
+fn field<'t, 'i>(t: &'t DeTable<'i>, key: &str) -> Option<&'t Spanned<DeValue<'i>>> {
+    entry(t, key).map(|(_, v)| v)
+}
+
+/// An E0940 at a spanned key or value of the manifest.
+fn at<T>(v: &Spanned<T>, msg: impl Into<String>) -> Diagnostic {
+    let r = v.span();
+    Diagnostic::error("E0940", Span::new(r.start, r.end.max(r.start)), msg)
+}
+
+/// Reads the `[foreign]` build table (spec section 8 rule 3; design 350):
+/// its `sources` and `link` lists, empty when there is no table. A
+/// malformed table gives one E0940 per bad key, at an unknown key, at a
+/// value that is not a list, or at the first bad entry of a list
+/// (decisions SI-19 to SI-21, SI-24); then no part of the table is kept.
+fn read_foreign_build(doc: &DeTable<'_>) -> Result<ForeignBuild, Vec<Diagnostic>> {
+    let Some(foreign) = field(doc, "foreign") else {
+        return Ok(ForeignBuild::default());
+    };
+    let DeValue::Table(table) = foreign.get_ref() else {
+        return Err(vec![at(
+            foreign,
+            "`foreign` must be a table: `[foreign]` then `sources = [\"c/shim.c\"]` and \
+             `link = [\"zstd\"]`",
+        )]);
+    };
+    let mut build = ForeignBuild::default();
+    let mut errors = Vec::new();
+    for (key, value) in table {
+        let read = match key.get_ref().as_ref() {
+            "sources" => read_build_list(value, &SOURCES).map(|l| build.sources = l),
+            "link" => read_build_list(value, &LINK).map(|l| build.link = l),
+            _ => Err(no_key(key, "foreign", "`sources` and `link`")),
+        };
+        if let Err(d) = read {
+            errors.push(d);
+        }
+    }
+    if errors.is_empty() {
+        Ok(build)
+    } else {
+        Err(errors)
+    }
+}
+
+/// One list of the `[foreign]` table: its key, the form each entry takes,
+/// and the words that describe that form.
+struct BuildList {
+    key: &'static str,
+    form: fn(&str) -> bool,
+    what: &'static str,
+    rule: &'static str,
+    example: &'static str,
+}
+
+const SOURCES: BuildList = BuildList {
+    key: "sources",
+    form: is_source_path_form,
+    what: "source path inside the package",
+    rule: "plain names joined by `/`, each `[A-Za-z0-9_][A-Za-z0-9_.+-]*`, as `c/shim.c`",
+    example: "c/shim.c",
+};
+
+const LINK: BuildList = BuildList {
+    key: "link",
+    form: is_plain_name,
+    what: "library name",
+    rule: "one plain name, `[A-Za-z0-9_][A-Za-z0-9_.+-]*`, as `zstd` for `-lzstd`",
+    example: "zstd",
+};
+
+/// Reads one `[foreign]` list: its strings in order, or the E0940 at the
+/// value when it is not a list, or at its first entry that is not a
+/// string, not of the list's form, or a repeat.
+fn read_build_list(
+    value: &Spanned<DeValue<'_>>,
+    list: &BuildList,
+) -> Result<Vec<String>, Diagnostic> {
+    let BuildList {
+        key,
+        form,
+        what,
+        rule,
+        example,
+    } = list;
+    let shape =
+        format!("`[foreign] {key}` must be a list of strings, as `{key} = [\"{example}\"]`");
+    let DeValue::Array(items) = value.get_ref() else {
+        return Err(at(value, shape));
+    };
+    let mut seen = HashSet::new();
+    let mut out = Vec::with_capacity(items.len());
+    for item in items {
+        let DeValue::String(s) = item.get_ref() else {
+            return Err(at(item, shape));
+        };
+        let shown = s.escape_debug();
+        if !form(s) {
+            return Err(at(item, format!("`{shown}` is not a {what}: write {rule}")));
+        }
+        if !seen.insert(s.as_ref()) {
+            return Err(at(
+                item,
+                format!("`{shown}` is listed twice in `[foreign] {key}`: list each once"),
+            ));
+        }
+        out.push(s.to_string());
+    }
+    Ok(out)
+}
+
+/// Whether `s` is a plain name, `[A-Za-z0-9_][A-Za-z0-9_.+-]*`: never a
+/// flag, a response file, a hidden or parent segment, or a separator.
+fn is_plain_name(s: &str) -> bool {
+    let mut chars = s.chars();
+    match chars.next() {
+        Some(c) if c.is_ascii_alphanumeric() || c == '_' => {}
+        _ => return false,
+    }
+    chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '+' | '-'))
+}
+
+/// Whether `s` can be a `[foreign] sources` entry: plain names joined by
+/// `/`, so a path inside the package that no C compiler reads as a flag.
+fn is_source_path_form(s: &str) -> bool {
+    s.split('/').all(is_plain_name)
 }
 
 /// How a handle is declared: whole (`k = …` or a `[dependencies.k]`
@@ -422,9 +850,117 @@ fn toml_key(line: &str) -> Option<(&str, usize, bool)> {
 mod tests {
     use super::*;
 
-    fn limits_of(text: &str) -> Result<LimitSettings, String> {
-        let v: toml::Value = toml::from_str(text).map_err(|e| e.to_string())?;
-        read_limits(v.get("bootstrap"))
+    fn limits_of(text: &str) -> Result<LimitSettings, Vec<Diagnostic>> {
+        let doc = DeTable::parse(text).expect(text);
+        let mut diags = Vec::new();
+        read_bootstrap(doc.get_ref(), &mut diags).ok_or(diags)
+    }
+
+    /// The whole manifest read: whether it stands, and the text under each
+    /// diagnostic's span, with its code, sorted.
+    fn read_spans(text: &str) -> (bool, Vec<(&'static str, String)>) {
+        let (m, d) = read(&SourceFile::new("agl.toml", text));
+        let mut at: Vec<_> = d
+            .iter()
+            .map(|d| (d.code, text.get(d.span.range()).unwrap_or("?").to_string()))
+            .collect();
+        at.sort();
+        (m.is_some(), at)
+    }
+
+    /// Each E0940 at the text it names, and whether the manifest stands.
+    fn e0940_at(text: &str, stands: bool, want: &[&str]) {
+        let (m, at) = read_spans(text);
+        let mut want: Vec<_> = want.iter().map(|w| ("E0940", w.to_string())).collect();
+        want.sort();
+        assert_eq!(at, want, "{text}");
+        assert_eq!(m, stands, "{text}");
+    }
+
+    /// Ruling #439: an E0940 sits at the value or key at fault; only a
+    /// manifest with no `[package]` at all has nothing to point at.
+    #[test]
+    fn package_errors_sit_at_the_value() {
+        e0940_at("[package]\nname = 3\n", false, &["3"]);
+        e0940_at("[package]\nname = \"std\"\n", false, &["\"std\""]);
+        e0940_at("[package]\nname = \"My-App\"\n", false, &["\"My-App\""]);
+        e0940_at("[package]\nversion = \"1\"\n", false, &["package"]);
+        e0940_at("package = 3\n", false, &["3"]);
+        e0940_at("[dependencies]\n", false, &[""]);
+        e0940_at(
+            "[package]\nname = \"app\"\nversion = 3\nedition = 2027\nlicense = \"MIT\"\n",
+            true,
+            &["3", "2027", "license"],
+        );
+    }
+
+    /// Decision MF-3: a dependency is `{ path }` or `{ git, rev }`, whole
+    /// or dotted; a bad one is one E0940 and the rest stands.
+    #[test]
+    fn dependency_shapes_are_read_strictly() {
+        let head = "[package]\nname = \"app\"\n[dependencies]\n";
+        let deps = |body: &str| {
+            let text = format!("{head}{body}");
+            let (m, d) = read(&SourceFile::new("agl.toml", &text));
+            (m.map(|m| m.dependencies).unwrap_or_default(), d.len())
+        };
+        assert_eq!(
+            deps("a = { path = \"../a\" }\nb = { git = \"u\", rev = \"r\" }\nc.path = \"../c\"\n"),
+            (vec!["a".into(), "b".into(), "c".into()], 0)
+        );
+        assert_eq!(
+            deps("[dependencies.d]\npath = \"../d\"\n"),
+            (vec!["d".into()], 0)
+        );
+        for (body, at) in [
+            ("a = 3\n", "3"),
+            ("a = \"../a\"\n", "\"../a\""),
+            ("a = { path = 3 }\n", "3"),
+            ("a = { path = \"p\", rev = \"r\" }\n", "rev"),
+            ("a.path = \"p\"\na.git = \"g\"\n", "git"),
+            ("a = { git = \"g\" }\n", "git"),
+            ("a = { rev = \"r\" }\n", "rev"),
+            ("a = { version = \"1\" }\n", "version"),
+            ("a = {}\n", "{}"),
+        ] {
+            let text = format!("{head}{body}b = {{ path = \"../b\" }}\n");
+            e0940_at(&text, true, &[at]);
+            // The handle stays declared: its imports resolve, no cascade.
+            assert_eq!(deps(body), (vec!["a".to_string()], 1), "{body}");
+        }
+        e0940_at(
+            "dependencies = 3\n[package]\nname = \"app\"\n",
+            true,
+            &["3"],
+        );
+        // A bad handle with a bad value: E0157 and E0940, each its own cause.
+        let text = format!("{head}std = 3\n");
+        assert_eq!(
+            read_spans(&text).1,
+            [("E0157", "std".to_string()), ("E0940", "3".to_string())]
+        );
+    }
+
+    /// Decision MF-3: `[protect]` holds only `paths`, a list of strings;
+    /// `[grants]` only `foreign`; `[bootstrap]` only `limits`.
+    #[test]
+    fn other_tables_take_only_their_keys() {
+        let head = "[package]\nname = \"app\"\n";
+        let cases: [(&str, bool, &[&str]); 9] = [
+            ("[protect]\npaths = [\"spec/**\"]\n", true, &[]),
+            ("[protect]\npaths = \"spec/**\"\n", true, &["\"spec/**\""]),
+            ("[protect]\npaths = [\"a\", 3]\n", true, &["3"]),
+            ("[protect]\npath = []\n", true, &["path"]),
+            ("protect = 3\n", true, &["3"]),
+            ("[grants]\nforeign = []\nother = 3\n", true, &["other"]),
+            ("bootstrap = 3\n", false, &["3"]),
+            ("[bootstrap]\nlimit = 3\n", false, &["limit"]),
+            ("[bootstrap.limts]\nsteps = 5\n", false, &["limts"]),
+        ];
+        for (body, stands, want) in cases {
+            // The body first, so that a bare key is top-level.
+            e0940_at(&format!("{body}{head}"), stands, want);
+        }
     }
 
     #[test]
@@ -455,15 +991,25 @@ mod tests {
 
     #[test]
     fn bad_bootstrap_limits_are_refused() {
-        for bad in [
-            "[bootstrap]\nlimits = 3\n",
-            "[bootstrap.limits]\ncalls = 0\n",
-            "[bootstrap.limits]\nheap_mib = \"big\"\n",
-            "[bootstrap.limits]\nfuel = 1\n",
-            "[bootstrap.limits]\nheap_mib = 9223372036854775807\n",
+        for (bad, at) in [
+            ("[bootstrap]\nlimits = 3\n", "3"),
+            ("[bootstrap.limits]\ncalls = 0\n", "0"),
+            ("[bootstrap.limits]\ncalls = -2\n", "-2"),
+            ("[bootstrap.limits]\nheap_mib = \"big\"\n", "\"big\""),
+            ("[bootstrap.limits]\nfuel = 1\n", "fuel"),
+            (
+                "[bootstrap.limits]\nheap_mib = 9223372036854775807\n",
+                "9223372036854775807",
+            ),
         ] {
-            assert!(limits_of(bad).is_err(), "{bad}");
+            let d = limits_of(bad).expect_err(bad);
+            let spans: Vec<_> = d.iter().map(|d| bad.get(d.span.range())).collect();
+            assert_eq!(spans, [Some(at)], "{bad}");
         }
+        let two = "[bootstrap.limits]\nstepz = 5\nheap_mib = 0\n";
+        assert_eq!(limits_of(two).expect_err(two).len(), 2);
+        let hex = "[bootstrap.limits]\nsteps = 0x10\n";
+        assert_eq!(limits_of(hex).expect(hex).steps, Some(16));
     }
 
     #[test]
@@ -508,8 +1054,8 @@ mod tests {
         assert!(text.contains("c = 2"));
     }
 
-    /// Decision SI-16: `[grants] foreign` is a list of strings, else one
-    /// E0999 at the offending value; other keys are not read.
+    /// Decision SI-16: `[grants]` holds only `foreign`, a list of strings,
+    /// else one E0940 per wrong key, at it or at its value.
     #[test]
     fn grants_are_read_strictly() {
         let grants = |text: &str| {
@@ -518,17 +1064,207 @@ mod tests {
         };
         let ok = |text: &str| grants(text).expect(text);
         assert!(ok("[package]\nname = \"app\"\n").is_empty());
-        assert!(ok("[grants]\nother = 3\n").is_empty());
         assert_eq!(ok("[grants]\nforeign = [\"a\", \"b\"]\n"), vec!["a", "b"]);
         for (text, at) in [
             ("grants = 3\n", "3"),
+            ("[grants]\nother = 3\n", "other"),
             ("[grants]\nforeign = \"app\"\n", "\"app\""),
             ("[grants]\nforeign = [\"a\", 2, 3]\n", "2"),
         ] {
             let d = grants(text).expect_err(text);
-            assert_eq!(d.code, "E0999");
+            let spans: Vec<_> = d.iter().map(|d| text.get(d.span.range())).collect();
+            assert_eq!(spans, [Some(at)], "{text}");
+        }
+    }
+
+    fn foreign_build_of(text: &str) -> Result<ForeignBuild, Vec<Diagnostic>> {
+        let doc = DeTable::parse(text).expect(text);
+        read_foreign_build(doc.get_ref())
+    }
+
+    /// Decisions SI-21 and SI-24: the accepted forms, and the empty ones.
+    #[test]
+    fn foreign_build_accepts_plain_names() {
+        let ok = |text: &str| foreign_build_of(text).expect(text);
+        assert_eq!(ok("[package]\nname = \"app\"\n"), ForeignBuild::default());
+        assert_eq!(ok("[foreign]\n"), ForeignBuild::default());
+        assert_eq!(
+            ok("[foreign]\nsources = []\nlink = []\n"),
+            ForeignBuild::default()
+        );
+        assert_eq!(
+            ok(
+                "[foreign]\nsources = [\"c/shim.c\", \"_x/a-b+c.cc\", \"9.c\"]\n\
+                link = [\"zstd\", \"stdc++\", \"z\"]\n"
+            ),
+            ForeignBuild {
+                sources: vec!["c/shim.c".into(), "_x/a-b+c.cc".into(), "9.c".into()],
+                link: vec!["zstd".into(), "stdc++".into(), "z".into()],
+            }
+        );
+        assert_eq!(
+            ok("foreign = { link = [\"z\"] }\n").link,
+            vec!["z".to_string()]
+        );
+    }
+
+    /// Decisions SI-19 to SI-21 and SI-24: one E0940 per bad key, at the
+    /// key, the value or the first bad entry.
+    #[test]
+    fn foreign_build_is_read_strictly() {
+        for (text, at) in [
+            ("foreign = 3\n", "3"),
+            ("[[foreign]]\nsources = []\n", "[[foreign]]"),
+            ("[foreign]\nsource = []\n", "source"),
+            ("[foreign]\nsources = \"c/x.c\"\n", "\"c/x.c\""),
+            ("[foreign]\nlink = [\"z\", 3]\n", "3"),
+            ("[foreign]\nsources = [\"/abs.c\"]\n", "\"/abs.c\""),
+            ("[foreign]\nsources = [\"c\\\\x.c\"]\n", "\"c\\\\x.c\""),
+            ("[foreign]\nsources = [\"c//x.c\"]\n", "\"c//x.c\""),
+            ("[foreign]\nsources = [\"./x.c\"]\n", "\"./x.c\""),
+            ("[foreign]\nsources = [\"../x.c\"]\n", "\"../x.c\""),
+            ("[foreign]\nsources = [\"c/-x.c\"]\n", "\"c/-x.c\""),
+            ("[foreign]\nsources = [\"c/\"]\n", "\"c/\""),
+            ("[foreign]\nsources = [\"@opts\"]\n", "\"@opts\""),
+            ("[foreign]\nsources = [\"a b.c\"]\n", "\"a b.c\""),
+            (
+                "[foreign]\nsources = [\"c/\\u0000.c\"]\n",
+                "\"c/\\u0000.c\"",
+            ),
+            ("[foreign]\nsources = [\"c/é.c\"]\n", "\"c/é.c\""),
+            ("[foreign]\nlink = [\"-lzstd\"]\n", "\"-lzstd\""),
+            (
+                "[foreign]\nlink = [\"/usr/lib/libz.a\"]\n",
+                "\"/usr/lib/libz.a\"",
+            ),
+            ("[foreign]\nlink = [\"\"]\n", "\"\""),
+            ("[foreign]\nlink = [\"z\", \"-z\", \"@x\"]\n", "\"-z\""),
+            ("[foreign]\nlink = [\"z\", \"y\", \"z\", \"y\"]\n", "\"z\""),
+        ] {
+            let d = foreign_build_of(text).expect_err(text);
+            assert_eq!(d.len(), 1, "{text}: {d:?}");
+            let d = d.first().expect(text);
+            assert_eq!(d.code, "E0940");
             assert_eq!(text.get(d.span.range()), Some(at), "{text}");
         }
+        let repeat = "[foreign]\nlink = [\"z\", \"y\", \"z\"]\n";
+        let d = foreign_build_of(repeat).expect_err(repeat);
+        let span = d.first().expect(repeat).span;
+        assert_eq!(span.start, repeat.rfind("\"z\"").expect(repeat) as u32);
+        let two = "[foreign]\nsources = 3\nlink = [\"-l\"]\nother = 1\n";
+        let mut at: Vec<_> = foreign_build_of(two)
+            .expect_err(two)
+            .iter()
+            .map(|d| two.get(d.span.range()).unwrap_or_default().to_string())
+            .collect();
+        at.sort();
+        assert_eq!(at, ["\"-l\"", "3", "other"]);
+    }
+
+    /// A malformed `[foreign]` costs only itself: `[grants]` still stands.
+    #[test]
+    fn grants_stand_beside_a_malformed_foreign_table() {
+        let text = "[package]\nname = \"app\"\n[grants]\nforeign = [\"app\"]\n\
+                    [foreign]\nsources = [\"c/a.c\"]\nlink = [\"-lz\"]\n";
+        let (m, d) = read(&SourceFile::new("agl.toml", text));
+        let m = m.expect(text);
+        assert_eq!(m.foreign, Some(vec!["app".to_string()]));
+        assert_eq!(m.foreign_build, ForeignBuild::default());
+        assert_eq!(d.len(), 1, "{d:?}");
+    }
+
+    #[test]
+    fn edit_distance_counts_single_character_edits() {
+        assert_eq!(edit_distance("", ""), 0);
+        assert_eq!(edit_distance("", "abc"), 3);
+        assert_eq!(edit_distance("abc", ""), 3);
+        assert_eq!(edit_distance("foriegn", "foreign"), 2);
+        assert_eq!(edit_distance("pakage", "package"), 1);
+        assert_eq!(edit_distance("kitten", "sitting"), 3);
+        assert_eq!(edit_distance("grants", "grants"), 0);
+    }
+
+    /// Ruling #439: an unknown top-level table or key is one E0940 at its
+    /// name, naming the closest known table; the rest of the manifest stands.
+    #[test]
+    fn unknown_top_level_tables_are_reported() {
+        let read_text = |text: &str| read(&SourceFile::new("agl.toml", text));
+        let known = "[package]\nname = \"app\"\n[dependencies]\n[grants]\nforeign = [\"app\"]\n\
+                     [protect]\npaths = [\"agl.toml\"]\n[foreign]\n[bootstrap.limits]\nsteps = 5\n";
+        let (m, d) = read_text(known);
+        assert!(m.is_some() && d.is_empty(), "{d:?}");
+        for (body, at, says) in [
+            // Fewest edits: not a subsequence of any table.
+            (
+                "[foriegn]\nsources = []\n",
+                "foriegn",
+                "table `foriegn`: did you mean `[foreign]`?",
+            ),
+            ("[xyz]\n", "xyz", "table `xyz`: did you mean `[grants]`?"),
+            // A subsequence wins over fewer edits, the shortest table first.
+            (
+                "[grant]\n",
+                "grant",
+                "table `grant`: did you mean `[grants]`?",
+            ),
+            (
+                "[deps]\n",
+                "deps",
+                "table `deps`: did you mean `[dependencies]`?",
+            ),
+            // `pe` is in `package`, `protect` and `dependencies`: the two
+            // shortest tie, and the first known table takes it.
+            ("[pe.x]\n", "pe", "table `pe`: did you mean `[package]`?"),
+            (
+                "pkg = 1\n",
+                "pkg",
+                "top-level key `pkg`: did you mean `[package]`?",
+            ),
+            // A key of a known table names that table.
+            (
+                "edition = 1\n",
+                "edition",
+                "top-level key `edition`: it belongs under `[package]`",
+            ),
+            (
+                "link = []\n",
+                "link",
+                "top-level key `link`: it belongs under `[foreign]`",
+            ),
+            (
+                "paths = []\n",
+                "paths",
+                "top-level key `paths`: it belongs under `[protect]`",
+            ),
+            (
+                "limits = 1\n",
+                "limits",
+                "top-level key `limits`: it belongs under `[bootstrap]`",
+            ),
+            // A table keeps the closest-name rule: no table holds `link`'s
+            // letters in order, and `grants` is fewest edits away.
+            ("[link]\n", "link", "table `link`: did you mean `[grants]`?"),
+        ] {
+            let text = format!("{body}[package]\nname = \"app\"\n");
+            let (m, d) = read_text(&text);
+            assert!(m.is_some(), "{text}");
+            assert_eq!(d.len(), 1, "{text}: {d:?}");
+            let d = d.first().expect(&text);
+            assert_eq!(d.code, "E0940");
+            assert_eq!(text.get(d.span.range()), Some(at), "{text}");
+            assert_eq!(d.message, format!("agl.toml has no {says}"), "{text}");
+        }
+        // With no `[package]`, an unknown table or key is the one root
+        // cause: no second E0940 for the missing name.
+        for text in ["[pkg]\nname = \"app\"\n", "name = \"app\"\n"] {
+            let (m, d) = read_text(text);
+            assert!(m.is_none());
+            assert_eq!(d.len(), 1, "{text}: {d:?}");
+        }
+        // An unknown table beside an unreadable manifest is its own cause.
+        let (m, d) = read_text("[package]\nname = \"a-b\"\n[x]\n");
+        assert!(m.is_none());
+        assert_eq!(d.len(), 2, "{d:?}");
     }
 
     #[test]

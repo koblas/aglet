@@ -461,9 +461,9 @@ Fix: join the delimiter onto the last content line (safe).";
     "E0930", "api-stale", false,
         "api.agli stale, missing or not in a module",
         "Each module under `src/` has a committed `api.agli`, written by `agl api`: every `pub` item without its body, with its contracts and its derived `reaches`, `traps` and `foreign` lines. `agl api --check` writes nothing and reports a file that differs from what `agl api` would write, a module that has none, and one left in a directory that is no longer a module. The file is a protected path, so a change to the public interface is visible in review.\n\nExample: a function gained a parameter, or a function it calls gained an `assert`, and `api.agli` was not regenerated.\n\nFix: run `agl api`, then review and commit the change.";
-    "E0999", "bad-manifest", true,
-        "`agl.toml` cannot be read",
-        "A package has an `agl.toml` with a `[package]` table whose `name` is a module name: `[a-z_][a-z0-9_]*`, not a reserved word.\n\nExample: an `agl.toml` with no `name`, or `name = \"my-service\"`.\n\nFix: `[package]` then `name = \"my_service\"`.";
+    "E0940", "bad-manifest", false,
+        "agl.toml has the wrong shape",
+        "A package's `agl.toml` is TOML with these top-level tables, each optional but the first: `[package]`, whose `name` is a module name (`[a-z_][a-z0-9_]*`, not a reserved word, not `std`) and whose `version` and `edition` are strings; `[dependencies]`, one handle per package, each `{ path = \"…\" }` or `{ git = \"…\", rev = \"…\" }`; `[grants]`, whose `foreign` is a list of package names; `[protect]`, whose `paths` is a list of strings; `[foreign]`, whose `sources` lists the package's C files as paths of plain names joined by `/` and whose `link` lists library names, each plain name `[A-Za-z0-9_][A-Za-z0-9_.+-]*` and listed once; and the toolchain's `[bootstrap.limits]`, whose `calls`, `heap_mib`, `stack_mib` and `steps` are positive integers. Text that is not TOML, a table or value of the wrong shape, and any other top-level table are errors, reported at that value or table name, so a misspelled table is never ignored.\n\nExample: `name = \"my-service\"`, `[grants]` then `foreign = \"app\"`, `[foreign]` then `link = [\"-lzstd\"]`, or a table named `[foriegn]`.\n\nFix: `name = \"my_service\"`, `foreign = [\"app\"]`, `link = [\"zstd\"]`, `[foreign]`: write the shape the message names.";
 }
 
 pub fn lookup(code: &str) -> Option<&'static CodeInfo> {

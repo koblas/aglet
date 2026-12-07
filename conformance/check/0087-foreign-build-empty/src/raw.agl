@@ -1,0 +1,4 @@
+module zstd
+
+// A `[foreign]` table with empty lists means no C: no diagnostic.
+pub fn level() -> Int { 3 }

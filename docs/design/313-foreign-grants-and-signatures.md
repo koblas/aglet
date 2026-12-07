@@ -52,7 +52,7 @@ environment exists (it needs resolved parameter types), once per package.
 - The type test works on the resolved `Ty`: prims by `Prim`, `c.Size` and `c.Str` by their std
   path, a package foreign resource by `env.foreign(&ty)`, `Option` by its std path.
 - **Manifest shape.** `manifest.rs` reads `[grants]` strictly: `[grants]` must be a table and
-  `foreign` a list of strings, else E0999 (the manifest code) at the offending value. A package
+  `foreign` a list of strings, else E0999 (now E0940, ruling #439) (the manifest code) at the offending value. A package
   whose `foreign` is malformed gets no E0900: the root cause is the manifest (SI-16). Other keys
   in `[grants]` are left alone.
 - Codes E0900 (`foreign-without-grant`) and E0901 (`foreign-signature-type`) are registered in

@@ -72,7 +72,7 @@ steps = 1000000   # steps per constant initializer, and per test
 ```
 
 Each value is a positive integer, and each one left out keeps its default. Any
-other key in the table makes `agl.toml` unreadable (E0999).
+other key in the table makes `agl.toml` unreadable (E0940).
 
 ## Diagnostics
 

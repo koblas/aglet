@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0999",
-    "docs": "agl explain E0999",
+    "code": "E0940",
+    "docs": "agl explain E0940",
     "fixes": [],
     "message": "`grants` must be a table: `[grants]` then `foreign = [\"<package>\"]`",
     "related": [],

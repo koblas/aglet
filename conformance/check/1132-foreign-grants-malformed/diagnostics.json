@@ -1,7 +1,7 @@
 [
   {
-    "code": "E0999",
-    "docs": "agl explain E0999",
+    "code": "E0940",
+    "docs": "agl explain E0940",
     "fixes": [],
     "message": "`[grants] foreign` must be a list of package names, as `foreign = [\"app\"]`",
     "related": [],

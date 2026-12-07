@@ -1,5 +1,5 @@
 module app
 
-// `foreign` holds a value that is not a package name: E0999 in the
+// `foreign` holds a value that is not a package name: E0940 in the
 // manifest, and no E0900 here.
 pub foreign fn tick() -> Int = "tick"
