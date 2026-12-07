@@ -1,0 +1,6 @@
+module app
+
+// The manifest grants this package, so it may declare foreign items.
+pub foreign resource type Stream = "free_stream"
+
+pub foreign fn stream_new() -> Option<Stream> = "stream_new"

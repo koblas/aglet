@@ -1,0 +1,9 @@
+module app
+
+// One E0900 at the first foreign item; the others in its file are related
+// labels.
+pub foreign resource type Stream = "free_stream"
+
+pub foreign fn stream_new() -> Option<Stream> = "stream_new"
+
+pub foreign fn tick() -> Int = "tick"

@@ -1,0 +1,562 @@
+[
+  {
+    "code": "E0901",
+    "docs": "agl explain E0901",
+    "fixes": [],
+    "message": "parameter `xs: List<Int>` of foreign function `list` cannot cross to C: a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "related": [],
+    "rule": "foreign-signature-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "E0901",
+    "docs": "agl explain E0901",
+    "fixes": [],
+    "message": "parameter `p: (Int, Int)` of foreign function `pair` cannot cross to C: a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "related": [],
+    "rule": "foreign-signature-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "E0901",
+    "docs": "agl explain E0901",
+    "fixes": [],
+    "message": "parameter `p: Point` of foreign function `point` cannot cross to C: a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "related": [],
+    "rule": "foreign-signature-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "E0901",
+    "docs": "agl explain E0901",
+    "fixes": [],
+    "message": "parameter `s: Shape` of foreign function `shape` cannot cross to C: a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "related": [],
+    "rule": "foreign-signature-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "E0901",
+    "docs": "agl explain E0901",
+    "fixes": [],
+    "message": "parameter `f: fn(Int) -> Int` of foreign function `call` cannot cross to C: a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "related": [],
+    "rule": "foreign-signature-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "E0901",
+    "docs": "agl explain E0901",
+    "fixes": [],
+    "message": "parameter `n: Natural` of foreign function `natural` cannot cross to C: a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "related": [],
+    "rule": "foreign-signature-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "E0901",
+    "docs": "agl explain E0901",
+    "fixes": [],
+    "message": "parameter `m: Meters` of foreign function `meters` cannot cross to C: a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "related": [],
+    "rule": "foreign-signature-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "E0901",
+    "docs": "agl explain E0901",
+    "fixes": [],
+    "message": "parameter `l: Lease` of foreign function `lease` cannot cross to C: a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "related": [],
+    "rule": "foreign-signature-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "E0901",
+    "docs": "agl explain E0901",
+    "fixes": [],
+    "message": "parameter `f: fs.File` of foreign function `file` cannot cross to C: a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "related": [],
+    "rule": "foreign-signature-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "E0901",
+    "docs": "agl explain E0901",
+    "fixes": [],
+    "message": "parameter `r: rand.Secure` of foreign function `secure` cannot cross to C: a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "related": [],
+    "rule": "foreign-signature-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "E0901",
+    "docs": "agl explain E0901",
+    "fixes": [],
+    "message": "parameter `t: Task<Int>` of foreign function `task` cannot cross to C: a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "related": [],
+    "rule": "foreign-signature-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "E0901",
+    "docs": "agl explain E0901",
+    "fixes": [],
+    "message": "parameter `n: Option<Int>` of foreign function `maybe` cannot cross to C: `Option` crosses only as a result; a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "related": [],
+    "rule": "foreign-signature-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "E0901",
+    "docs": "agl explain E0901",
+    "fixes": [],
+    "message": "parameter `s: Option<Stream>` of foreign function `maybe_stream` cannot cross to C: `Option` crosses only as a result; a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "related": [],
+    "rule": "foreign-signature-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 46,
+        "line": 48
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 48
+      }
+    }
+  },
+  {
+    "code": "E0901",
+    "docs": "agl explain E0901",
+    "fixes": [],
+    "message": "parameter `n: mut Int` of foreign function `bump` cannot cross to C: `mut` is allowed only on `Bytes`, which C fills",
+    "related": [],
+    "rule": "foreign-signature-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "E0901",
+    "docs": "agl explain E0901",
+    "fixes": [],
+    "message": "parameter `s: mut Stream` of foreign function `poke` cannot cross to C: `mut` is allowed only on `Bytes`, which C fills",
+    "related": [],
+    "rule": "foreign-signature-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 53
+      }
+    }
+  },
+  {
+    "code": "E0901",
+    "docs": "agl explain E0901",
+    "fixes": [],
+    "message": "parameter `b: take Bytes` of foreign function `keep` cannot cross to C: `take` is allowed only on a foreign resource type, which C then owns",
+    "related": [],
+    "rule": "foreign-signature-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 55
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 55
+      }
+    }
+  },
+  {
+    "code": "E0901",
+    "docs": "agl explain E0901",
+    "fixes": [],
+    "message": "parameter `io: take Io` of foreign function `hold` cannot cross to C: `take` is allowed only on a foreign resource type, which C then owns",
+    "related": [],
+    "rule": "foreign-signature-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 57
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 57
+      }
+    }
+  },
+  {
+    "code": "E0901",
+    "docs": "agl explain E0901",
+    "fixes": [],
+    "message": "foreign function `method` takes `self`, but a foreign function is not a method: take the value as a named parameter",
+    "related": [],
+    "rule": "foreign-signature-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 60
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 60
+      }
+    }
+  },
+  {
+    "code": "E0901",
+    "docs": "agl explain E0901",
+    "fixes": [],
+    "message": "parameter `x: Self` of foreign function `me` cannot cross to C: a foreign function is not in an `impl`, so `Self` names no type there: name the type",
+    "related": [],
+    "rule": "foreign-signature-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 62
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 62
+      }
+    }
+  },
+  {
+    "code": "E0901",
+    "docs": "agl explain E0901",
+    "fixes": [],
+    "message": "foreign function `name` returns `String`, which cannot cross from C: a C function cannot return a lent buffer; it returns nothing, an integer, a float, `Bool`, `c.Size`, a foreign resource type, or `Option` of a foreign resource type",
+    "related": [],
+    "rule": "foreign-signature-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "E0901",
+    "docs": "agl explain E0901",
+    "fixes": [],
+    "message": "foreign function `data` returns `Bytes`, which cannot cross from C: a C function cannot return a lent buffer; it returns nothing, an integer, a float, `Bool`, `c.Size`, a foreign resource type, or `Option` of a foreign resource type",
+    "related": [],
+    "rule": "foreign-signature-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 67
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 67
+      }
+    }
+  },
+  {
+    "code": "E0901",
+    "docs": "agl explain E0901",
+    "fixes": [],
+    "message": "foreign function `c_name` returns `c.Str`, which cannot cross from C: a C function cannot return a lent buffer; it returns nothing, an integer, a float, `Bool`, `c.Size`, a foreign resource type, or `Option` of a foreign resource type",
+    "related": [],
+    "rule": "foreign-signature-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 69
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 69
+      }
+    }
+  },
+  {
+    "code": "E0901",
+    "docs": "agl explain E0901",
+    "fixes": [],
+    "message": "foreign function `io` returns `Io`, which cannot cross from C: it returns nothing, an integer, a float, `Bool`, `c.Size`, a foreign resource type, or `Option` of a foreign resource type",
+    "related": [],
+    "rule": "foreign-signature-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 72
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 72
+      }
+    }
+  },
+  {
+    "code": "E0901",
+    "docs": "agl explain E0901",
+    "fixes": [],
+    "message": "foreign function `maybe_int` returns `Option<Int>`, which cannot cross from C: it returns nothing, an integer, a float, `Bool`, `c.Size`, a foreign resource type, or `Option` of a foreign resource type",
+    "related": [],
+    "rule": "foreign-signature-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 42,
+        "line": 75
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 75
+      }
+    }
+  },
+  {
+    "code": "E0901",
+    "docs": "agl explain E0901",
+    "fixes": [],
+    "message": "foreign function `lease_new` returns `Lease`, which cannot cross from C: it returns nothing, an integer, a float, `Bool`, `c.Size`, a foreign resource type, or `Option` of a foreign resource type",
+    "related": [],
+    "rule": "foreign-signature-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 77
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 77
+      }
+    }
+  },
+  {
+    "code": "E0901",
+    "docs": "agl explain E0901",
+    "fixes": [],
+    "message": "foreign function `maybe_lease` returns `Option<Lease>`, which cannot cross from C: it returns nothing, an integer, a float, `Bool`, `c.Size`, a foreign resource type, or `Option` of a foreign resource type",
+    "related": [],
+    "rule": "foreign-signature-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 46,
+        "line": 79
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 79
+      }
+    }
+  },
+  {
+    "code": "E0901",
+    "docs": "agl explain E0901",
+    "fixes": [],
+    "message": "foreign function `maybe_maybe` returns `Option<Option<Stream>>`, which cannot cross from C: it returns nothing, an integer, a float, `Bool`, `c.Size`, a foreign resource type, or `Option` of a foreign resource type",
+    "related": [],
+    "rule": "foreign-signature-type",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 55,
+        "line": 81
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 81
+      }
+    }
+  },
+  {
+    "code": "E0199",
+    "docs": "agl explain E0199",
+    "fixes": [],
+    "message": "unknown name `Missing`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "rule": "unknown-name",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 49,
+        "line": 84
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 42,
+        "line": 84
+      }
+    }
+  }
+]

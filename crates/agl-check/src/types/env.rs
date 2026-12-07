@@ -17,6 +17,24 @@ use crate::syntax::{Ast, BoundRef};
 use agl_syntax::{Keyword, SyntaxKind, TokenKind};
 use std::rc::Rc;
 
+#[cfg(test)]
+thread_local! {
+    /// The impl-lookup work done on this thread: each entry
+    /// [`Env::impl_ids_for`] returns, each entry [`Env::live_impls`] and
+    /// [`Env::impls_for`] yield, and each [`Env::iface_member`] call
+    /// counts one (#313).
+    pub(crate) static LOOKUP_WORK: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Adds `n` to [`LOOKUP_WORK`] in a test build; nothing otherwise.
+#[inline]
+fn lookup_work(n: usize) {
+    #[cfg(test)]
+    LOOKUP_WORK.with(|w| w.set(w.get() + n));
+    #[cfg(not(test))]
+    let _ = n;
+}
+
 /// The package-wide facts the type pass reads.
 pub(crate) struct Env<'a> {
     pub(crate) pkg: &'a Package,
@@ -357,7 +375,10 @@ impl<'a> Env<'a> {
 
     /// The entries that take part in lookup: all but those [`ImplEntry::over_base`].
     pub(crate) fn live_impls(&self) -> impl Iterator<Item = &ImplEntry<'a>> {
-        self.impls.iter().filter(|e| e.over_base.is_none())
+        self.impls
+            .iter()
+            .filter(|e| e.over_base.is_none())
+            .inspect(|_| lookup_work(1))
     }
 
     /// The indices of the live entries that may apply to one of `ts`, in
@@ -373,6 +394,7 @@ impl<'a> Env<'a> {
             .collect();
         ids.sort_unstable();
         ids.dedup();
+        lookup_work(ids.len());
         ids
     }
 
@@ -405,6 +427,7 @@ impl<'a> Env<'a> {
             Some(next)
         })
         .filter_map(|i| self.impls.get(i))
+        .inspect(|_| lookup_work(1))
     }
 
     /// The live blanket entries, in package order.
@@ -735,6 +758,7 @@ impl<'a> Env<'a> {
     /// function's signature with the interface's parameters and `Self`
     /// free, `Self` last of its `tparams`; or a law.
     pub(crate) fn iface_member(&self, iface: &Def, member: &str) -> IfaceMember {
+        lookup_work(1);
         match iface {
             Def::Prelude(name) => {
                 prelude_iface_sig(name, member).map_or(IfaceMember::Nothing, IfaceMember::Fn)

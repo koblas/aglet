@@ -11,9 +11,9 @@ pub(crate) struct Manifest {
     pub(crate) name: String,
     pub(crate) dependencies: Vec<String>,
     /// The handles `[grants] foreign` lists: packages that may declare
-    /// foreign items (spec section 8). Read leniently: a value that is not
-    /// a list of strings grants nothing.
-    pub(crate) foreign: Vec<String>,
+    /// foreign items (spec section 8). `None` when `[grants]` or `foreign`
+    /// has the wrong shape, which is its own E0999 (decision SI-16).
+    pub(crate) foreign: Option<Vec<String>>,
     /// `[bootstrap.limits]`: the interpreter's limits for this package,
     /// a toolchain setting the spec does not name (decision TL-9).
     pub(crate) limits: LimitSettings,
@@ -90,7 +90,6 @@ struct Raw {
     package: Option<RawPackage>,
     #[serde(default)]
     dependencies: BTreeMap<Spanned<String>, toml::Value>,
-    grants: Option<toml::Value>,
     bootstrap: Option<toml::Value>,
 }
 
@@ -121,19 +120,27 @@ pub(crate) fn read(file: &SourceFile) -> (Option<Manifest>, Vec<Diagnostic>) {
     // A repeated key is not TOML, so it is found and blanked first: the
     // first declaration of the handle stands (decision PK-5).
     let (text, repeated) = blank_repeated_handles(file.text());
-    let raw: Raw = match toml::from_str(&text) {
+    let invalid = |e: toml::de::Error| {
+        let span = e
+            .span()
+            .map_or(whole, |r| Span::new(r.start, r.end.max(r.start)));
+        let d = Diagnostic::error(
+            "E0999",
+            span,
+            format!("agl.toml is not valid: {}", e.message()),
+        );
+        (None, vec![d])
+    };
+    // Parsed once: `[grants]` is read from the spanned table, the rest
+    // through serde.
+    let doc = match toml::de::DeTable::parse(&text) {
+        Ok(doc) => doc,
+        Err(e) => return invalid(e),
+    };
+    let grants = read_grants(doc.get_ref());
+    let raw = match Raw::deserialize(toml::de::Deserializer::from(doc)) {
         Ok(raw) => raw,
-        Err(e) => {
-            let span = e
-                .span()
-                .map_or(whole, |r| Span::new(r.start, r.end.max(r.start)));
-            let d = Diagnostic::error(
-                "E0999",
-                span,
-                format!("agl.toml is not valid: {}", e.message()),
-            );
-            return (None, vec![d]);
-        }
+        Err(e) => return invalid(e),
     };
     let name = match raw.package.and_then(|p| p.name) {
         Some(toml::Value::String(s)) => s,
@@ -194,17 +201,13 @@ pub(crate) fn read(file: &SourceFile) -> (Option<Manifest>, Vec<Diagnostic>) {
             None => dependencies.push(handle),
         }
     }
-    let foreign = raw
-        .grants
-        .as_ref()
-        .and_then(|g| g.get("foreign"))
-        .and_then(toml::Value::as_array)
-        .map(|a| {
-            a.iter()
-                .filter_map(|v| v.as_str().map(str::to_string))
-                .collect()
-        })
-        .unwrap_or_default();
+    let foreign = match grants {
+        Ok(f) => Some(f),
+        Err(d) => {
+            diags.push(d);
+            None
+        }
+    };
     (
         Some(Manifest {
             name,
@@ -214,6 +217,44 @@ pub(crate) fn read(file: &SourceFile) -> (Option<Manifest>, Vec<Diagnostic>) {
         }),
         diags,
     )
+}
+
+/// Reads `[grants] foreign` from the parsed manifest: the names it lists,
+/// none when there is no `[grants]` or no `foreign`, or the E0999 at a
+/// value of the wrong shape (decision SI-16). Other keys of `[grants]` are
+/// not read.
+fn read_grants(doc: &toml::de::DeTable<'_>) -> Result<Vec<String>, Diagnostic> {
+    use toml::de::{DeTable, DeValue};
+    fn field<'t, 'i>(t: &'t DeTable<'i>, key: &str) -> Option<&'t Spanned<DeValue<'i>>> {
+        t.iter().find(|(k, _)| k.get_ref() == key).map(|(_, v)| v)
+    }
+    let at = |v: &Spanned<DeValue<'_>>, msg: &str| {
+        let r = v.span();
+        Diagnostic::error("E0999", Span::new(r.start, r.end.max(r.start)), msg)
+    };
+    let Some(grants) = field(doc, "grants") else {
+        return Ok(Vec::new());
+    };
+    let DeValue::Table(grants_table) = grants.get_ref() else {
+        return Err(at(
+            grants,
+            "`grants` must be a table: `[grants]` then `foreign = [\"<package>\"]`",
+        ));
+    };
+    let Some(foreign) = field(grants_table, "foreign") else {
+        return Ok(Vec::new());
+    };
+    let list_msg = "`[grants] foreign` must be a list of package names, as `foreign = [\"app\"]`";
+    let DeValue::Array(items) = foreign.get_ref() else {
+        return Err(at(foreign, list_msg));
+    };
+    items
+        .iter()
+        .map(|v| match v.get_ref() {
+            DeValue::String(s) => Ok(s.to_string()),
+            _ => Err(at(v, list_msg)),
+        })
+        .collect()
 }
 
 /// How a handle is declared: whole (`k = …` or a `[dependencies.k]`
@@ -465,6 +506,29 @@ mod tests {
             "the repeat's continuation lines are blanked"
         );
         assert!(text.contains("c = 2"));
+    }
+
+    /// Decision SI-16: `[grants] foreign` is a list of strings, else one
+    /// E0999 at the offending value; other keys are not read.
+    #[test]
+    fn grants_are_read_strictly() {
+        let grants = |text: &str| {
+            let doc = toml::de::DeTable::parse(text).expect(text);
+            read_grants(doc.get_ref())
+        };
+        let ok = |text: &str| grants(text).expect(text);
+        assert!(ok("[package]\nname = \"app\"\n").is_empty());
+        assert!(ok("[grants]\nother = 3\n").is_empty());
+        assert_eq!(ok("[grants]\nforeign = [\"a\", \"b\"]\n"), vec!["a", "b"]);
+        for (text, at) in [
+            ("grants = 3\n", "3"),
+            ("[grants]\nforeign = \"app\"\n", "\"app\""),
+            ("[grants]\nforeign = [\"a\", 2, 3]\n", "2"),
+        ] {
+            let d = grants(text).expect_err(text);
+            assert_eq!(d.code, "E0999");
+            assert_eq!(text.get(d.span.range()), Some(at), "{text}");
+        }
     }
 
     #[test]

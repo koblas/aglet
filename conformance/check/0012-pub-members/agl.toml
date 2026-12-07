@@ -3,3 +3,6 @@ name = "app"
 
 [dependencies]
 billing = { path = "../billing" }
+
+[grants]
+foreign = ["app"]

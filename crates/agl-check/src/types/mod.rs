@@ -23,11 +23,13 @@ pub(crate) mod std_sigs;
 mod test_impls;
 mod ty;
 
-pub(crate) use env::{Env, ImplKey, STD_RESOURCES, TEST, fit, prelude_ctor};
+#[cfg(test)]
+pub(crate) use env::LOOKUP_WORK;
+pub(crate) use env::{Env, ImplKey, STD_RESOURCES, TEST, fit, prelude_ctor, result_type};
 pub(crate) use impls::{law_data, mismatched};
 pub(crate) use infer::{Dispatch, Facts, Reach, RefineOf};
 pub(crate) use std_sigs::{StdShape, StdSigs};
-pub(crate) use ty::{Def, ParamId, Ty, subst};
+pub(crate) use ty::{Def, Mode, ParamId, Ty, plain, subst};
 pub(crate) use ty::{MAX_DEPTH, Prim, Tri};
 
 /// Whether `iface` is one the compiler implements, never an `impl`:

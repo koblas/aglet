@@ -10,6 +10,7 @@
 pub mod api;
 mod consts_eval;
 mod deprecate;
+mod foreign;
 mod imports;
 mod items;
 mod lower;
@@ -269,6 +270,7 @@ fn names(
     env.index_impls();
     env.bad_bounds = types::refine_decl::check(&env, &mut extra);
     env.mismatched = types::mismatched(&env);
+    foreign::check(&env, manifest, &mut extra);
     // Only written `law` blocks ask for `Data`: the operator table's prose
     // laws put no bound on an implementing type (decision GN-18).
     let mut self_eq = std::collections::HashSet::new();
@@ -316,7 +318,11 @@ fn names(
             env.units,
             &reach,
             !manifest.dependencies.is_empty(),
-            manifest.foreign.iter().any(|g| *g != manifest.name),
+            manifest
+                .foreign
+                .iter()
+                .flatten()
+                .any(|g| *g != manifest.name),
         )
     });
     types::law_data(&env, &self_eq, &mut extra);
@@ -673,7 +679,9 @@ mod tests {
         // apply to a member; whether an interface has the method is asked
         // once per interface, not once per impl (#47). With one impl per
         // type and one call per type, eight times the types must cost
-        // about eight times as much, not sixty-four.
+        // about eight times as much, not sixty-four. The cost is the impl
+        // lookup work counted on this thread, which runs the whole check
+        // (#313).
         let src = |k: usize| {
             let mut s = String::from("module app\n\ninterface Size {\n  fn size(self) -> Int\n}\n");
             for i in 0..k {
@@ -689,24 +697,18 @@ mod tests {
             }
             s
         };
-        let time = |k: usize| {
-            let s = src(k);
-            (0..2)
-                .map(|_| {
-                    let at = std::time::Instant::now();
-                    let got = one(MANIFEST, &[("src/main.agl", s.as_bytes())]);
-                    let took = at.elapsed();
-                    assert!(got.is_empty(), "{got:?}");
-                    took
-                })
-                .min()
-                .unwrap_or_default()
+        let work = |k: usize| {
+            types::LOOKUP_WORK.with(|w| w.set(0));
+            let got = one(MANIFEST, &[("src/main.agl", src(k).as_bytes())]);
+            assert!(got.is_empty(), "{got:?}");
+            types::LOOKUP_WORK.with(std::cell::Cell::get)
         };
-        let small = time(250);
-        let big = time(2_000);
+        let small = work(250);
+        let big = work(2_000);
+        assert!(small > 0, "the lookups are counted");
         assert!(
-            big < small * 24,
-            "250 types took {small:?}, 2,000 took {big:?}"
+            big <= 8 * small * 3 / 2,
+            "250 types cost {small} lookups, 2,000 cost {big}"
         );
     }
 

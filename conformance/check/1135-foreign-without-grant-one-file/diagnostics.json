@@ -1,0 +1,51 @@
+[
+  {
+    "code": "E0900",
+    "docs": "agl explain E0900",
+    "fixes": [],
+    "message": "foreign type `Stream` is declared in package `app`, which `[grants] foreign` in agl.toml does not list: foreign code is off until a human grants it",
+    "related": [
+      {
+        "message": "foreign function `stream_new` needs the grant too",
+        "span": {
+          "end": {
+            "col": 26,
+            "line": 7
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 7
+          }
+        }
+      },
+      {
+        "message": "foreign function `tick` needs the grant too",
+        "span": {
+          "end": {
+            "col": 20,
+            "line": 9
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 9
+          }
+        }
+      }
+    ],
+    "rule": "foreign-without-grant",
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 5
+      }
+    }
+  }
+]
