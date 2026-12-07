@@ -1,0 +1,15 @@
+module app
+
+// Shrinking heads for 0, but every candidate of 100 or less fails
+// `requires` and counts as passing: the minimum is 1001. Were a refused
+// candidate a failure, shrinking would reach 0.
+pub fn over_hundred(n: Int) -> Int
+  requires n > 100
+  ensures result > 100
+{
+  if n > 1000 {
+    0
+  } else {
+    n
+  }
+}

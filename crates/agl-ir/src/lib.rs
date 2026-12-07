@@ -38,6 +38,9 @@ pub struct Program {
     pub consts: Vec<Const>,
     /// The test functions (TS-6), by path and then source order.
     pub tests: Vec<TestFn>,
+    /// The contract tests (DOC-SPEC 12; decision TG-1), by unit and then
+    /// source order; the runner runs them after [`Program::tests`].
+    pub contract_tests: Vec<ContractTest>,
     /// The prelude types the interpreter builds itself.
     pub prelude: PreludeTypes,
     /// The std members the program calls, each once; [`Expr::Std`]
@@ -138,6 +141,9 @@ pub enum Codec {
         base: CodecId,
         check: Refine,
     },
+    /// An error union, one codec per member: generated, never written as
+    /// JSON (`Json` excludes error unions, E0253; design 427).
+    Union(Vec<CodecId>),
     /// A type the codecs do not handle yet: using it fails the test with
     /// this text.
     Unsupported(String),
@@ -326,6 +332,19 @@ pub struct TestFn {
     /// Declared in an integration test file: runs only under
     /// `agl test --integration` (DOC-SPEC 12).
     pub integration: bool,
+}
+
+/// A function whose `ensures` the runner checks over generated arguments
+/// (DOC-SPEC 12, "Contracts"; design 427).
+#[derive(Clone, Debug)]
+pub struct ContractTest {
+    /// `app.halve.contract`, `app.Meter.advance.contract`.
+    pub name: String,
+    pub func: FuncId,
+    /// The tuple codec of the parameters, the receiver first.
+    pub args: CodecId,
+    /// The function's name.
+    pub loc: Loc,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

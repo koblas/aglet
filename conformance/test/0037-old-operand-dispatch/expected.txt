@@ -1,5 +1,8 @@
 ok    app.test_old_dispatches_add
 ok    app.test_old_dispatches_ord
 ok    app.test_old_inside_old
+ok    app.double.contract
+ok    app.raise.contract
+ok    app.triple.contract
 
-3 tests: 3 passed, 0 failed
+6 tests: 6 passed, 0 failed

@@ -1,0 +1,46 @@
+module app
+
+// False for every n above 10: shrinks to 11.
+pub fn capped(n: Int) -> Int
+  ensures result <= 10
+{ n }
+
+// Two arguments print as a tuple; shrinks toward (0, 1)-like minima.
+pub fn ordered(a: Int; b: Int) -> Int
+  ensures result >= a
+{
+  a - b
+}
+
+// Overflows on the edge draw of `Int`'s largest value.
+pub fn next(n: Int) -> Int
+  ensures result > n
+{
+  n + 1
+}
+
+// A trap while evaluating `requires` is a failure, not a discard.
+pub fn above(n: Int) -> Int
+  requires n + 1 > n
+  ensures result >= 0
+{ 0 }
+
+// A set `requires` refuses is never called: the first failing set, 4, is
+// already the least even value above 2.
+pub fn even_small(n: Int) -> Int
+  requires n % 2 == 0 && n > 2
+  ensures result < 4
+{ n }
+
+pub type Gauge = { reading: Int }
+
+impl Gauge {
+  // A method with arguments prints them as a tuple, the receiver first.
+  pub fn lower(self, by: Int) -> Gauge
+    requires by >= 0 && by < 1_000_000
+    requires self.reading > -1_000_000 && self.reading < 1_000_000
+    ensures result.reading >= self.reading
+  {
+    Gauge(self.reading - by)
+  }
+}

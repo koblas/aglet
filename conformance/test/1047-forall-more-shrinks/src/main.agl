@@ -1,0 +1,36 @@
+module app
+
+pub type Word = String matching "[a-z]+"
+
+pub type Short = { n: Int }
+
+pub type Late = { by: Int }
+
+// Ordered by a package `cmp`: the reverse of `n`.
+pub type Rev = { n: Int }
+
+impl Ord for Rev {
+  fn cmp(self, other: Rev) -> Ordering {
+    other.n.cmp(self.n)
+  }
+}
+
+// A `cmp` that traps once two items are compared.
+pub type Boom = { n: Int }
+
+impl Ord for Boom {
+  fn cmp(self, other: Boom) -> Ordering {
+    assert self.n == other.n && self.n != other.n, "no order"
+    Ordering.Equal
+  }
+}
+
+// No text of `ab?` is five to nine scalars long.
+pub type Ab = String matching "ab?"
+
+pub type Long = Ab len 5..=9
+
+// Its contract test finds no argument either.
+pub fn first(w: Long) -> Int
+  ensures result == 0
+{ 0 }

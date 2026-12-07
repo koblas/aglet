@@ -1,0 +1,64 @@
+module app
+
+import std.json
+
+fn test_map_shrinks_to_one_entry(t: Test) {
+  t.forall<Map<String, Int>>(fn(each, m) {
+    each.check(that: m.len() == 0, reason: "the map has an entry")
+  })
+}
+
+fn test_set_shrinks_to_one_item(t: Test) {
+  t.forall<Set<Int>>(fn(each, s) { each.check(that: s.len() == 0, reason: "the set has an item") })
+}
+
+fn test_json_value_shrinks(t: Test) {
+  t.forall<json.Value>(fn(each, v) { each.check(that: v == json.Null, reason: "not null") })
+}
+
+fn test_matching_shrinks(t: Test) {
+  t.forall<Word>(fn(each, w) { each.check(that: w.len() < 3, reason: "three letters or more") })
+}
+
+fn test_union_member_fails(t: Test) {
+  t.forall<Result<Int, Short | Late>>(fn(each, r) {
+    match r {
+      Err(Late(_)) => each.fail("a late error"),
+      _ => {},
+    }
+  })
+}
+
+// A package `cmp` is not asked while shrinking: items are dropped, not
+// shrunk, so the one left keeps its value (`Rev(5)`) rather than reaching `Rev(3)`.
+fn test_set_by_package_order_drops_only(t: Test) {
+  t.forall<Set<Rev>>(fn(each, s) {
+    each.check(
+      that: s.to_list()
+        .all(fn(r) { r.n < 3 }),
+      reason: "an item of 3 or more",
+    )
+  })
+}
+
+// Keys are never shrunk; the values are.
+fn test_map_by_package_order_drops_only(t: Test) {
+  t.forall<Map<Rev, Int>>(fn(each, m) {
+    each.check(
+      that: m.keys()
+        .all(fn(r) { r.n < 3 }),
+      reason: "a key of 3 or more",
+    )
+  })
+}
+
+fn test_a_trapping_order_while_generating(t: Test) {
+  t.forall<Set<Boom>>(fn(each, s) { each.check(that: s.len() >= 0, reason: "never") })
+}
+
+fn test_an_unmet_refinement(t: Test) {
+  t.forall<Long>(fn(each, w) {
+    let s: String = w
+    each.check(that: s.len() >= 5, reason: "never")
+  })
+}

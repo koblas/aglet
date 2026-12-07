@@ -1,0 +1,5 @@
+module app
+
+fn test_source_tests_still_pass(t: Test) {
+  t.equal(capped(3), want: 3)
+}

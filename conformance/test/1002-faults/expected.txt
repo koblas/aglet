@@ -58,5 +58,13 @@ FAIL  app.test_debug_text_of_a_shared_value
       src/main_test.agl:142:13: trap OutOfMemory: the heap passed its limit of 16 MiB
 FAIL  app.test_a_list_appended_to_itself
       src/main_test.agl:150:5: trap OutOfMemory: the heap passed its limit of 16 MiB
+FAIL  app.double.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:75:3: trap Contract: `ensures result == n * 2` is false; n = -1, result = -3
+      src/main.agl:74:4: contract test: failed for -1 after 63 shrinks
+FAIL  app.eager_old.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:97:29: trap Overflow: the result does not fit `Int`
+      src/main.agl:96:4: contract test: failed for -2 after 62 shrinks
 
-31 tests: 2 passed, 29 failed
+33 tests: 2 passed, 31 failed

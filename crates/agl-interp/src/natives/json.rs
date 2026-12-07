@@ -724,6 +724,8 @@ fn decode(i: &mut Interp<'_>, c: CodecId, json: &Json, loc: Loc) -> Eval<Decoded
         (Codec::Unsupported(why), _) => {
             return fail(Stop::Unsupported(why.clone()), loc);
         }
+        // `Json` excludes error unions (E0253).
+        (Codec::Union(_), _) => return internal("a JSON codec of an error union"),
         (Codec::List(_) | Codec::Set { .. }, _) => return mismatch(),
     };
     Ok(Ok(v))

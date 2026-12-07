@@ -1,0 +1,17 @@
+module app
+
+pub type Count = Int in 0..=200
+
+// Several thousand steps a call: each of the 100 calls fits the 16 000-step
+// budget, all of them together would not, so each call gets its own.
+pub fn sum_to(n: Count) -> Int
+  ensures result >= 0
+{
+  var total = 0
+  var i = 0
+  while i < 200 {
+    total = total + i + n
+    i = i + 1
+  }
+  return total
+}

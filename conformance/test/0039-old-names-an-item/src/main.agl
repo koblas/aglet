@@ -8,6 +8,7 @@ fn old(n: Int) -> Int {
 }
 
 pub fn bump(n: mut Int)
+  requires n < 1_000_000
   ensures old(n) == n + 1
 {
   n = n + 2
